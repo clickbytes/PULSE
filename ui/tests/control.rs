@@ -932,3 +932,24 @@ fn cl1_1_a_stale_temporary_file_does_not_block_a_screenshot() {
         "only the stale file and the shot: {names:?}"
     );
 }
+
+/// REVIEW-CLOSE1 C83-3: temporary files of the same name left by a crash more than an hour ago are
+/// removed by the next screenshot to that name; a young one (a call in progress) stays.
+#[test]
+fn c83_3_old_crash_leftovers_are_removed_young_ones_stay() {
+    let d = tempfile::tempdir().unwrap();
+    let old = d.path().join(".shot.png.1-0-0.tmp");
+    let young = d.path().join(".shot.png.1-1-0.tmp");
+    std::fs::write(&old, b"old").unwrap();
+    std::fs::write(&young, b"young").unwrap();
+    let two_hours_ago = std::time::SystemTime::now() - Duration::from_secs(7200);
+    std::fs::File::options()
+        .write(true)
+        .open(&old)
+        .unwrap()
+        .set_modified(two_hours_ago)
+        .unwrap();
+    pulse_ui::control::write_shot(&d.path().join("shot.png"), b"\x89PNG x").unwrap();
+    assert!(!old.exists(), "the old leftover is removed");
+    assert!(young.exists(), "a young temporary file stays");
+}

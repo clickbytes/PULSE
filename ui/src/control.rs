@@ -443,6 +443,24 @@ pub fn write_shot(target: &Path, png: &[u8]) -> Result<(), String> {
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("shot.png");
+    // Temporary files of this name older than an hour were left by a crash: remove them
+    // (REVIEW-CLOSE1 C83-3). Younger ones may belong to a call in progress and stay.
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        let prefix = format!(".{name}.");
+        for e in entries.flatten() {
+            let file = e.file_name();
+            let f = file.to_string_lossy();
+            let old = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age > Duration::from_secs(3600));
+            if f.starts_with(&prefix) && f.ends_with(".tmp") && old {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
     // A fresh temporary name per call (REVIEW-CLOSE1 CL1-1): a temporary file left by a crash
     // must not block later screenshots, and it is removed on every path below.
     static SEQ: AtomicUsize = AtomicUsize::new(0);
