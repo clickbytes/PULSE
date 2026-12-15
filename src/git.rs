@@ -43,6 +43,10 @@ pub struct Tag {
 /// started again, after any error, so a damaged conversation never leaks into a later read.
 type Shared = Arc<Mutex<Option<Batch>>>;
 
+/// One repository, read through `git`. Clones share one long-running batch reader and its cache
+/// (D30): on Windows that process keeps the folder in use, so drop every clone before deleting the
+/// repository, and open a new `Git` to see objects changed by `git replace` or pruning
+/// (REVIEW-IT3 S8, S9).
 #[derive(Clone)]
 pub struct Git {
     dir: PathBuf,

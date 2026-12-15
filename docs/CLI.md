@@ -21,7 +21,7 @@ Run `pulse help` for the exact synopsis. Times were measured on 2026-12-15 on on
 | `retro <repo> <ID> --rev THEN [--now REV]` | What did the record say at THEN, and what did later commits correct (status, statement, support, dependants)? | not timed |
 | `pins <consumer> <source> --source-name N` | Do the inputs a consumer pins still match the source repository? | not timed |
 | `inputs <repo>` | Declared external inputs and whether their bytes are in the repository. | not timed |
-| `since <repo> <from>` | What changed between two revisions; says when `from` is not an ancestor. | not timed |
+| `since <repo> <from>` | What changed between two revisions; says when `from` is not an ancestor. A summary of the window: one class per claim, and a claim deleted and added again counts as an edit; `pulse edits` lists single edits and re-use (D28). | not timed |
 | `eval`, `sample` | Evaluate a synthetic fixture with its declared rule (`exp-v1`, `budget-v1`). | not timed |
 | `capture`, `reopen`, `compare`, `visit` | Freeze a record at a commit, reopen it unchanged, compare it with another revision, see changes since the last visit. | not timed |
 
