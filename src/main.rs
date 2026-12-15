@@ -8,7 +8,8 @@ use serde_json::Value;
 
 const USAGE: &str = "pulse <command> [options]
 
-  workspace <root> [--no-status]                  every submodule against the commit the workspace pins
+  workspace <root> [--no-status] [--inbox]        every submodule against the commit the workspace pins;
+                                                  --inbox adds what waits for a decision in each
   formats  <repo> [--rev REV]                     which record formats the repository uses
   scan     <repo> [--rev REV]                     record counts, identity checks, malformed records
   relations <repo> [--rev REV]                    declared relations and Markdown mentions between records
@@ -75,9 +76,10 @@ fn run(args: &[String]) -> Result<Value> {
             need(&pos, 1)?,
             need(&pos, 2)?,
         ),
-        "workspace" => workspace::report(
+        "workspace" => workspace::report_with(
             std::path::Path::new(need(&pos, 0)?),
             !rest.iter().any(|a| a == "--no-status"),
+            rest.iter().any(|a| a == "--inbox"),
         ),
         "formats" => formats::detect(&repo()?, &rev),
         "scan" => Ok(record::load(&repo()?, &rev)?.summary()),

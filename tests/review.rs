@@ -1139,3 +1139,58 @@ fn it5_r1_a_non_ascii_name_is_reported_and_r4_a_failed_listing_is_an_error() {
         .unwrap()
         .is_empty());
 }
+
+#[test]
+fn workspace_inbox_sums_what_waits_in_each_project() {
+    let sub = Scratch::new();
+    let q = "---\nid: Q-0001\nkind: question\nstatus: open\ntitle: \"q\"\nneeds: [author]\n---\n\n## Statement\n\nWhy?\n";
+    let t = "---\nid: T-0001\nkind: task\nstatus: open\ntitle: \"t\"\n---\n\n## Statement\n\nDo.\n";
+    let head = sub.commit(
+        &[
+            ("IDS.txt", "Q-0001\nT-0001\n"),
+            ("questions/Q-0001.md", q),
+            ("tasks/T-0001.md", t),
+        ],
+        "records",
+    );
+    let w = Scratch::new();
+    w.commit(&[("README.md", "workspace")], "one");
+    let out = std::process::Command::new("git")
+        .args(["clone", "--quiet"])
+        .arg(sub.path())
+        .arg(w.path().join("sub"))
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    git(
+        w.path(),
+        &["config", "-f", ".gitmodules", "submodule.sub.path", "sub"],
+    );
+    git(
+        w.path(),
+        &["config", "-f", ".gitmodules", "submodule.sub.url", "../sub"],
+    );
+    git(w.path(), &["add", ".gitmodules"]);
+    git(
+        w.path(),
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("160000,{head},sub"),
+        ],
+    );
+    git(w.path(), &["commit", "--quiet", "-m", "pin"]);
+    let r = workspace::report_with(w.path(), false, true).unwrap();
+    assert_eq!(r["rows"][0]["inbox"]["waiting"], 2, "{r}");
+    assert_eq!(r["rows"][0]["inbox"]["needs_author"], 1, "{r}");
+    assert_eq!(
+        (r["waiting"].as_u64(), r["needs_author"].as_u64()),
+        (Some(2), Some(1))
+    );
+    let plain = workspace::report(w.path(), false).unwrap();
+    assert!(
+        plain["rows"][0]["inbox"].is_null() && plain["waiting"].is_null(),
+        "opt-in only"
+    );
+}

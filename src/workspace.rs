@@ -53,7 +53,7 @@ fn relation(sub: &Git, pin: &str, head: &str) -> (String, usize, Option<(usize, 
     }
 }
 
-fn row(root: &Git, root_dir: &Path, path: &str, with_status: bool) -> Value {
+fn row(root: &Git, root_dir: &Path, path: &str, with_status: bool, with_inbox: bool) -> Value {
     let pin = pinned(root, path);
     let dir = root_dir.join(path);
     // A folder that is not itself a repository (an uninitialised submodule) must not be read as the
@@ -103,10 +103,27 @@ fn row(root: &Git, root_dir: &Path, path: &str, with_status: bool) -> Value {
         "uncommitted_tracked_changes": dirty,
         "latest_tag": tags.last().map(|t| t.name.clone()),
         "formats": fmt,
+        // What waits for a decision at HEAD (opt-in: it reads every record of every project).
+        "inbox": if with_inbox { inbox_summary(&sub) } else { Value::Null },
     })
 }
 
+fn inbox_summary(sub: &Git) -> Value {
+    match crate::inbox::inbox(sub, "HEAD") {
+        Ok(v) => {
+            json!({"waiting": v["count"], "needs_author": v["needs_author"], "ready": v["ready"]})
+        }
+        Err(e) => json!({"error": e.to_string()}),
+    }
+}
+
 pub fn report(root_dir: &Path, with_status: bool) -> Result<Value> {
+    report_with(root_dir, with_status, false)
+}
+
+/// The report, optionally with each project's inbox at HEAD: the workspace-wide answer to "what
+/// needs my decision".
+pub fn report_with(root_dir: &Path, with_status: bool, with_inbox: bool) -> Result<Value> {
     let root = Git::open(root_dir)?;
     let paths = submodule_paths(&root);
     let next = Mutex::new(0usize);
@@ -121,7 +138,7 @@ pub fn report(root_dir: &Path, with_status: bool) -> Result<Value> {
                     i
                 };
                 let Some(path) = paths.get(i) else { break };
-                let r = row(&root, root_dir, path, with_status);
+                let r = row(&root, root_dir, path, with_status, with_inbox);
                 rows.lock().unwrap().push((i, r));
             });
         }
@@ -130,6 +147,9 @@ pub fn report(root_dir: &Path, with_status: bool) -> Result<Value> {
     rows.sort_by_key(|(i, _)| *i);
     let rows: Vec<Value> = rows.into_iter().map(|(_, r)| r).collect();
     let count = |s: &str| rows.iter().filter(|r| r["state"] == s).count();
+    let total = |k: &str| -> Option<u64> {
+        with_inbox.then(|| rows.iter().filter_map(|r| r["inbox"][k].as_u64()).sum())
+    };
     Ok(json!({
         "submodules": rows.len(),
         "pinned": count("pinned"),
@@ -137,6 +157,8 @@ pub fn report(root_dir: &Path, with_status: bool) -> Result<Value> {
         "behind_pin": count("behind pin"),
         "diverged": count("diverged from pin"),
         "not_checked_out": count("not checked out"),
+        "waiting": total("waiting"),
+        "needs_author": total("needs_author"),
         "rows": rows,
     }))
 }
