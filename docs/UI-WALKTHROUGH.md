@@ -33,6 +33,8 @@ test runs each step and queries the expected text through AccessKit.
 
 When a filter hides the selected row, J goes to the first visible row and K to the last one, not to the neighbour of the hidden row.
 
+F5 reads HEAD again; when the window follows HEAD and HEAD has moved (checked by the worker when the window gains focus and every 10 seconds), the status bar says "HEAD moved to <short>; F5 reads it", and a view pinned to another revision shows no such note.
+
 ## Steps
 
 Each step is "press X, expect Y". Y is one text that a kittest query must find on screen.

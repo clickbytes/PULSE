@@ -443,16 +443,28 @@ pub fn write_shot(target: &Path, png: &[u8]) -> Result<(), String> {
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("shot.png");
-    let tmp = dir.join(format!(".{name}.tmp"));
+    // A fresh temporary name per call (REVIEW-CLOSE1 CL1-1): a temporary file left by a crash
+    // must not block later screenshots, and it is removed on every path below.
+    static SEQ: AtomicUsize = AtomicUsize::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos());
+    let tmp = dir.join(format!(
+        ".{name}.{}-{}-{nanos}.tmp",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::SeqCst)
+    ));
     let mut f = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&tmp)
         .map_err(|_| "cannot create the file".to_string())?;
-    f.write_all(png)
-        .and_then(|_| f.sync_all())
-        .map_err(|_| "cannot write the file".to_string())?;
+    let written = f.write_all(png).and_then(|_| f.sync_all());
     drop(f);
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return Err("cannot write the file".into());
+    }
     // Place the file with a hard link, which fails if the name exists (REVIEW-UI3 K4): unlike
     // `rename`, it cannot replace a file another process created after the checks. A file system
     // without hard links fails closed.
@@ -499,6 +511,8 @@ pub struct Control {
     token_path: PathBuf,
     rx: Receiver<UiRequest>,
     shared: Arc<Shared>,
+    /// The accept thread; `shutdown` waits for it, so the listener is closed when it returns.
+    acceptor: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 impl Control {
@@ -589,13 +603,14 @@ impl Control {
             log,
         });
         let sh = shared.clone();
-        std::thread::spawn(move || accept_loop(listener, sh));
+        let acceptor = std::thread::spawn(move || accept_loop(listener, sh));
         Ok(Control {
             port,
             token,
             token_path,
             rx,
             shared,
+            acceptor: Mutex::new(Some(acceptor)),
         })
     }
 
@@ -619,11 +634,15 @@ impl Control {
         if self.shared.stop.swap(true, Ordering::SeqCst) {
             return;
         }
-        // Wake the accept loop so it drops the listener.
+        // Wake the accept loop so it drops the listener, and wait for it: until it returns, the
+        // listener would still accept (found as a rare failure of test 44 under load).
         let _ = TcpStream::connect_timeout(
             &SocketAddr::from((Ipv4Addr::LOCALHOST, self.port)),
             Duration::from_millis(500),
         );
+        if let Some(h) = self.acceptor.lock().unwrap().take() {
+            let _ = h.join();
+        }
         if let Ok(text) = std::fs::read_to_string(&self.token_path) {
             if token_eq(text.trim(), &self.token) {
                 let _ = std::fs::remove_file(&self.token_path);
@@ -658,20 +677,32 @@ fn accept_loop(listener: TcpListener, sh: Arc<Shared>) {
             // Answer and close politely on a short-lived thread (REVIEW-UI3 K12): dropping the
             // socket with the client's request unread lets Windows reset the connection before
             // the client reads `busy`. The accept loop does not wait for it.
+            // At most MAX_BUSY such threads at once, each done within about 1.2 s (write 1 s,
+            // drain 200 ms in all); past the cap the socket is dropped (REVIEW-CLOSE1 CL1-3).
+            static BUSY: AtomicUsize = AtomicUsize::new(0);
+            const MAX_BUSY: usize = 16;
+            if BUSY.fetch_add(1, Ordering::SeqCst) >= MAX_BUSY {
+                BUSY.fetch_sub(1, Ordering::SeqCst);
+                continue;
+            }
             std::thread::spawn(move || {
-                let mut s = stream;
-                let _ = s.set_write_timeout(Some(Duration::from_secs(5)));
-                let _ = writeln!(s, "{}", failure(Kind::Busy, "too many connections"));
-                let _ = s.shutdown(Shutdown::Write);
-                let _ = s.set_read_timeout(Some(Duration::from_millis(200)));
+                let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
+                let mut out = &stream;
+                let _ = writeln!(out, "{}", failure(Kind::Busy, "too many connections"));
+                let _ = stream.shutdown(Shutdown::Write);
+                let mut r = DeadlineRead {
+                    inner: stream,
+                    deadline: Instant::now() + Duration::from_millis(200),
+                };
                 let mut sink = [0u8; 4096];
                 let mut drained = 0usize;
                 while drained < MAX_LINE {
-                    match s.read(&mut sink) {
+                    match r.read(&mut sink) {
                         Ok(0) | Err(_) => break,
                         Ok(n) => drained += n,
                     }
                 }
+                BUSY.fetch_sub(1, Ordering::SeqCst);
             });
             continue;
         }

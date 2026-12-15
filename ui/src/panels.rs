@@ -332,6 +332,9 @@ pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
                 if !m.status.is_empty() {
                     ui.label(status_text(m));
                 }
+                if let Some(n) = m.head_note() {
+                    ui.label(muted(n));
+                }
             });
         });
 }

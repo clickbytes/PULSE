@@ -912,3 +912,23 @@ fn k10_the_window_refuses_bad_start_arguments() {
         assert!(err.starts_with("pulse-ui: "), "{args:?}: {err}");
     }
 }
+
+/// REVIEW-CLOSE1 CL1-1: a temporary file left by a crash (old fixed name `.<name>.tmp`) no longer
+/// blocks a screenshot to that name, and no temporary file is left after a call.
+#[test]
+fn cl1_1_a_stale_temporary_file_does_not_block_a_screenshot() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join(".shot.png.tmp"), b"left by a crash").unwrap();
+    let target = d.path().join("shot.png");
+    pulse_ui::control::write_shot(&target, b"\x89PNG new").unwrap();
+    assert_eq!(std::fs::read(&target).unwrap(), b"\x89PNG new");
+    let names: Vec<String> = std::fs::read_dir(d.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        names.len(),
+        2,
+        "only the stale file and the shot: {names:?}"
+    );
+}

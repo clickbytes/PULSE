@@ -102,6 +102,10 @@ pub struct Model {
     pub pending_inspector: Option<(RevSpec, String)>,
     pub pending_retro: Option<(RevSpec, String)>,
     pub pending_revisions: bool,
+    /// The commit HEAD named at the last check, when it differs from the session's.
+    pub head_moved: Option<String>,
+    pub pending_head: bool,
+    last_head_check: Option<Instant>,
     /// The state file; `None` when no file is used or the saved one could not be read.
     pub store: Option<State>,
     /// The selection the last `Capture` froze.
@@ -147,6 +151,9 @@ impl Model {
             pending_inspector: None,
             pending_retro: None,
             pending_revisions: false,
+            head_moved: None,
+            pending_head: false,
+            last_head_check: None,
             store: None,
             last_captured: None,
         };
@@ -219,6 +226,9 @@ impl Model {
         self.retro = None;
         self.revisions = vec![];
         self.revisions_error = None;
+        self.head_moved = None;
+        self.pending_head = false;
+        self.last_head_check = None;
         self.pending_queue = None;
         self.pending_base = None;
         self.pending_inspector = None;
@@ -330,6 +340,8 @@ impl Model {
                 self.pending_base = None;
                 self.pending_inspector = None;
                 self.pending_retro = None;
+                self.head_moved = None;
+                self.pending_head = false;
                 if let Some(w) = &self.worker {
                     for k in worker::KINDS {
                         w.cancel(k);
@@ -393,6 +405,26 @@ impl Model {
             || self.pending_inspector.is_some()
             || self.pending_retro.is_some()
             || self.pending_revisions
+            || self.pending_head
+    }
+
+    /// Asks the worker to resolve HEAD; the answer says whether it moved (never calls git here).
+    pub fn check_head(&mut self) {
+        self.last_head_check = Some(Instant::now());
+        if self.pending_head {
+            return;
+        }
+        if let Some(w) = &self.worker {
+            w.submit(Kind::Head, Job::Head);
+            self.pending_head = true;
+        }
+    }
+
+    /// The quiet note for a view that follows HEAD while HEAD has moved on.
+    pub fn head_note(&self) -> Option<String> {
+        let c = self.head_moved.as_ref()?;
+        (self.ui.revision == RevSpec::Head)
+            .then(|| format!("HEAD moved to {}; F5 reads it", pulse::git::Git::short(c)))
     }
 
     fn bind_ctx(&self, ctx: &egui::Context) {
@@ -438,6 +470,7 @@ impl Model {
                     self.pending_inspector = None;
                     self.pending_retro = None;
                     self.pending_revisions = false;
+                    self.pending_head = false;
                     self.set_error("the view worker stopped; restart the window".into());
                     break;
                 }
@@ -461,6 +494,13 @@ impl Model {
                 (Kind::Retro, Done::Retro(a)) => {
                     if let Some(k) = self.pending_retro.take() {
                         self.retro = Some((k, a));
+                    }
+                }
+                (Kind::Head, Done::Head(a)) => {
+                    self.pending_head = false;
+                    // A failed check says nothing; the next one tries again.
+                    if let (Ok(c), Some(s)) = (a, &self.session) {
+                        self.head_moved = (c != s.head()).then_some(c);
                     }
                 }
                 (Kind::Revisions, Done::Revisions(a)) => {
@@ -639,6 +679,9 @@ pub struct PulseApp {
 }
 
 /// Below this window width the right-hand tabs collapse into one leaf under the Queue.
+/// How often an idle window asks whether HEAD moved.
+const HEAD_CHECK: Duration = Duration::from_secs(10);
+
 pub const NARROW_WIDTH: f32 = 900.0;
 
 fn narrow_dock() -> DockState<Tab> {
@@ -914,6 +957,23 @@ impl PulseApp {
     }
 
     /// Draws one frame into `ui`. Used by the window and by headless tests.
+    /// On gaining focus, and otherwise every `HEAD_CHECK` while the window is open.
+    fn check_head_when_due(&mut self, ctx: &egui::Context) {
+        if self.model.session.is_none() {
+            return;
+        }
+        let focused = ctx.input(|i| {
+            i.events
+                .iter()
+                .any(|e| matches!(e, egui::Event::WindowFocused(true)))
+        });
+        let last = *self.model.last_head_check.get_or_insert_with(Instant::now);
+        if focused || last.elapsed() >= HEAD_CHECK {
+            self.model.check_head();
+        }
+        ctx.request_repaint_after(HEAD_CHECK);
+    }
+
     pub fn draw(&mut self, ui: &mut egui::Ui) {
         let t0 = Instant::now();
         let ctx = ui.ctx().clone();
@@ -926,6 +986,7 @@ impl PulseApp {
             self.model.refresh_head();
         }
         self.model.refresh();
+        self.check_head_when_due(&ctx);
         let narrow = ctx.content_rect().width() < NARROW_WIDTH;
 
         if self.model.session.is_none() {

@@ -16,14 +16,16 @@ pub enum Kind {
     Inspect,
     Retro,
     Revisions,
+    Head,
 }
 
-pub const KINDS: [Kind; 5] = [
+pub const KINDS: [Kind; 6] = [
     Kind::Queue,
     Kind::Base,
     Kind::Inspect,
     Kind::Retro,
     Kind::Revisions,
+    Kind::Head,
 ];
 
 pub enum Job {
@@ -32,6 +34,8 @@ pub enum Job {
     Inspect(RevSpec, String),
     Retro(RevSpec, String),
     Revisions,
+    /// Resolves HEAD again, to tell the reader that it moved.
+    Head,
     /// Panics inside the worker; lets a test prove a panic becomes an error answer.
     #[doc(hidden)]
     TestPanic,
@@ -43,6 +47,7 @@ pub enum Done {
     Inspect(Answer<Inspector>),
     Retro(Answer<RetroView>),
     Revisions(Answer<Vec<Revision>>),
+    Head(Answer<String>),
 }
 
 pub struct Resp {
@@ -65,7 +70,7 @@ struct Raw {
 pub struct Worker {
     tx: Sender<Msg>,
     rx: Receiver<Raw>,
-    gens: Arc<[AtomicU64; 5]>,
+    gens: Arc<[AtomicU64; 6]>,
     ctx: Arc<Mutex<Option<egui::Context>>>,
 }
 
@@ -76,6 +81,7 @@ fn failed(kind: Kind, msg: String) -> Done {
         Kind::Inspect => Done::Inspect(Err(msg)),
         Kind::Retro => Done::Retro(Err(msg)),
         Kind::Revisions => Done::Revisions(Err(msg)),
+        Kind::Head => Done::Head(Err(msg)),
     }
 }
 
@@ -94,6 +100,7 @@ fn compute(s: &Session, job: Job) -> (Kind, Done) {
             Done::Retro(s.retro(&id, &r, &RevSpec::Head).map_err(e)),
         ),
         Job::Revisions => (Kind::Revisions, Done::Revisions(s.revisions().map_err(e))),
+        Job::Head => (Kind::Head, Done::Head(s.git().commit("HEAD").map_err(e))),
         Job::TestPanic => panic!("test panic in a view call"),
     }
 }
@@ -102,7 +109,7 @@ impl Worker {
     pub fn spawn(session: Session) -> Worker {
         let (tx, wrx) = channel::<Msg>();
         let (wtx, rx) = channel::<Raw>();
-        let gens: Arc<[AtomicU64; 5]> = Arc::new(Default::default());
+        let gens: Arc<[AtomicU64; 6]> = Arc::new(Default::default());
         let ctx: Arc<Mutex<Option<egui::Context>>> = Arc::new(Mutex::new(None));
         let (g, c) = (gens.clone(), ctx.clone());
         std::thread::spawn(move || {
