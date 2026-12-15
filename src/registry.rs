@@ -37,7 +37,7 @@ pub fn load(git: &Git, batch: &mut Batch, rev: &str) -> Result<(Vec<Claim>, Vec<
             let n = |k: &str| c.get(k).and_then(|v| v.as_array()).map_or(0, Vec::len);
             claims.push(Claim {
                 id: s("id"),
-                file: name.clone(),
+                file: path.clone(),
                 status: s("status"),
                 kind: s("kind"),
                 statement: s("statement"),

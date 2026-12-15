@@ -192,3 +192,69 @@ fn reopen_in_a_separate_process_after_the_source_moved_on() {
         .unwrap()
         .starts_with("For the Fe"));
 }
+
+#[test]
+fn ra09_relations_in_half_life_3() {
+    let (_t, hl) = bundle("half-life-3");
+    let got = pulse::relations::graph(&record::load(&hl, "main").unwrap());
+    let text =
+        std::fs::read_to_string(root().join("fixtures/real/expected_relations.json")).unwrap();
+    let all: Value = serde_json::from_str(&text).unwrap();
+    let want = &all["RA09"];
+    for k in [
+        "records",
+        "edge_count",
+        "counts_by_kind",
+        "declared_only_count",
+        "mentions_only_count",
+        "dangling",
+        "edges",
+    ] {
+        assert_eq!(got[k], want[k], "{k}");
+    }
+}
+
+/// Opt-in: needs the time-matters checkout at the pinned commit. Set PULSE_TIME_MATTERS to its path.
+#[test]
+fn ra10_time_matters_registry_when_available() {
+    let Ok(path) = std::env::var("PULSE_TIME_MATTERS") else {
+        eprintln!("skipped: PULSE_TIME_MATTERS is not set");
+        return;
+    };
+    let git = pulse::git::Git::open(path).unwrap();
+    let want: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("fixtures/real/expected_registry.json")).unwrap(),
+    )
+    .unwrap();
+    let want = &want["RA10"];
+    let pinned = want["_pin"].as_str().or(want["head"].as_str());
+    if let Some(p) = pinned {
+        assert_eq!(
+            git.commit("HEAD").unwrap(),
+            p,
+            "checkout is not at the pinned commit"
+        );
+    }
+    let s = pulse::registry::summary(&git, "HEAD").unwrap();
+    for k in [
+        "claims",
+        "status_counts",
+        "kind_counts",
+        "claims_per_file",
+        "with_assumes",
+        "with_evidence",
+    ] {
+        assert_eq!(s[k], want[k], "{k}");
+    }
+    let h = pulse::registry::history(&git, "HEAD").unwrap();
+    for k in [
+        "commits_touching_registry",
+        "status_transitions",
+        "claims_with_transition",
+        "transition_pairs",
+        "statement_edits",
+        "transitions",
+    ] {
+        assert_eq!(h[k], want[k], "{k}");
+    }
+}
