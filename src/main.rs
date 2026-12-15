@@ -1,0 +1,104 @@
+//! `pulse` command line. Every command reads git objects only and prints JSON.
+use pulse::git::{Error, Git, Result};
+use pulse::state::State;
+use pulse::{inputs, pins, record, since, timeline};
+use serde_json::Value;
+
+const USAGE: &str = "pulse <command> [options]
+
+  scan     <repo> [--rev REV]                     record counts, identity checks, malformed records
+  claim    <repo> <ID> [--rev REV]                status history, first tag and statement edits of a claim
+  edits    <repo> [--rev REV]                     draft and post-release statement edits of all claims
+  pins     <consumer> <source> --source-name N    verify a consumer's pinned inputs against a source repository
+           [--consumer-rev R] [--source-rev R] [--file PATH]
+  inputs   <repo> [--rev REV] [--file PATH]       declared external inputs and whether they are available
+  since    <repo> <from-rev> [--rev REV]          changes between two revisions
+  capture  <repo> <ID> [--rev REV] --state FILE   freeze a record at a commit (idempotent)
+  reopen   <repo> <selection> --state FILE        show the frozen record; unavailable sources are reported
+  compare  <repo> <selection> [--rev REV] --state FILE   frozen record against another revision
+  visit    <repo> [--rev REV] [--advance] --state FILE   changes since the last visit; --advance moves the cursor
+
+Revisions default to HEAD. Nothing is written to the repositories.";
+
+fn opt(args: &[String], name: &str) -> Option<String> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+}
+
+fn positional(args: &[String]) -> Vec<&String> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--advance" {
+            i += 1;
+        } else if args[i].starts_with("--") {
+            i += 2;
+        } else {
+            out.push(&args[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+fn need<'a>(p: &[&'a String], n: usize) -> Result<&'a String> {
+    p.get(n)
+        .copied()
+        .ok_or_else(|| Error(format!("missing argument\n\n{USAGE}")))
+}
+
+fn run(args: &[String]) -> Result<Value> {
+    let (cmd, rest) = args.split_first().ok_or_else(|| Error(USAGE.into()))?;
+    let pos = positional(rest);
+    let rev = opt(rest, "--rev").unwrap_or_else(|| "HEAD".into());
+    let repo = || Git::open(need(&pos, 0)?.as_str());
+    match cmd.as_str() {
+        "scan" => Ok(record::load(&repo()?, &rev)?.summary()),
+        "claim" => timeline::claim_report(&repo()?, &rev, need(&pos, 1)?),
+        "edits" => timeline::all_statement_edits(&repo()?, &rev),
+        "pins" => {
+            let source = Git::open(need(&pos, 1)?.as_str())?;
+            let name = opt(rest, "--source-name")
+                .ok_or_else(|| Error("--source-name is required".into()))?;
+            let file = opt(rest, "--file").unwrap_or_else(|| "src/data/data.js".into());
+            let (crev, srev) = (
+                opt(rest, "--consumer-rev").unwrap_or(rev.clone()),
+                opt(rest, "--source-rev").unwrap_or("HEAD".into()),
+            );
+            pins::check(&repo()?, &crev, &file, &source, &name, &srev)
+        }
+        "inputs" => inputs::check(
+            &repo()?,
+            &rev,
+            &opt(rest, "--file").unwrap_or_else(|| "data/inputs.tsv".into()),
+        ),
+        "since" => since::changes(&repo()?, need(&pos, 1)?, &rev),
+        "capture" | "reopen" | "compare" | "visit" => {
+            let mut st = State::open(
+                opt(rest, "--state").ok_or_else(|| Error("--state FILE is required".into()))?,
+            )?;
+            let git = repo()?;
+            match cmd.as_str() {
+                "capture" => st.capture(&git, need(&pos, 1)?, &rev),
+                "reopen" => st.reopen(&git, need(&pos, 1)?),
+                "compare" => st.compare(&git, need(&pos, 1)?, &rev),
+                _ => st.visit(&git, &rev, rest.iter().any(|a| a == "--advance")),
+            }
+        }
+        "-h" | "--help" | "help" => Err(Error(USAGE.into())),
+        other => Err(Error(format!("unknown command {other}\n\n{USAGE}"))),
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args) {
+        Ok(v) => println!("{}", serde_json::to_string_pretty(&v).unwrap()),
+        Err(e) => {
+            eprintln!("pulse: {e}");
+            std::process::exit(2);
+        }
+    }
+}

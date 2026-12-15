@@ -1,6 +1,6 @@
 # Plan · PULSE on real research repositories
 
-**Status:** proposed, 2026-12-15. It revises the first scope in [INITIAL_AGENT.md](../prompts/INITIAL_AGENT.md) after the owner chose real repositories as the first targets. The synthetic fixtures stay as the contract layer. Nothing here is implemented yet.
+**Status:** accepted by the owner 2026-12-15; WP0 to WP5 are implemented (see [the report](IMPLEMENTATION-REPORT.md)). It revises the first scope in [INITIAL_AGENT.md](../prompts/INITIAL_AGENT.md) after the owner chose real repositories as the first targets. The synthetic fixtures stay as the contract layer. Nothing here is implemented yet.
 
 ## Question
 
@@ -24,9 +24,9 @@ All findings below are reproducible from the pinned commits.
 2. **paradox-studies is small and complete, but its history is flat.** It has 6 claims, 5 questions, 3 decisions, 8 tasks, 3 iterations, 17 sources, 44 IDs, tags v0.1.0 to v0.3.0 and 39 commits, all from one day. No claim changes status after it is created. Two inputs (arXiv PDFs) are not committed. `data/inputs.tsv` gives their size and SHA-256, so offline PULSE must report them as explicitly unavailable, not as verified.
 3. **half-life-3 has the history.** It has 33 claims, tags v0.1.0 to v0.7.0 and 72 commits.
    - C-0012 changes from `reported` to `withdrawn` in `9444f6d`.
-   - 13 claims have their statement text rewritten. Examples are C-0013 (corrected author list and values), C-0020 (new figures) and C-0028.
+   - 12 claim statements are rewritten after creation. Examples are C-0013 (corrected author list and values), C-0020 (new figures) and C-0028.
    - **Every rewrite happened before the first tag that contains the claim.** These are draft revisions inside an open iteration, not edits to published claims. A commit is therefore not automatically a revision. The published revision is the record at a release tag.
-   - C-0001 and C-0002 were deleted at project start (`c335e7a`). They are boilerplate examples removed at setup, which `IDS.txt` notes.
+   - **Identifiers are reused.** C-0001 and C-0002 were boilerplate examples, deleted at project start (`c335e7a`), and then issued again as real claims in `3c1912f`. Both are in `IDS.txt` and exist at HEAD. This breaks the stated rule "an identifier is never reused". An identifier alone is therefore not a stable identity. PULSE must treat a re-added path as a new lineage and not as an edit of the deleted record.
 4. **The demo has machine-readable provenance.** `src/data/data.js` lists 10 tables.
    - Six come from half-life-3 at tag v0.6.0 (`9368822`). Each entry records repo, commit, path, sha256 and URL.
    - Four are local, with `tag: "local"` and an empty commit.
@@ -72,11 +72,11 @@ The order goes WP0, then WP1, then WP2 and WP3 in parallel, then WP4 and WP5. WP
 | RA01 | paradox-studies records at `4fc33a7` | 6 claims, 5 questions, 3 decisions, 8 tasks, 3 iterations, 17 sources. Every ID present in `IDS.txt`. |
 | RA02 | Same at v0.1.0 | Exact subset, computed from the bundle by the oracle |
 | RA03 | half-life-3 C-0012 | Withdrawn in `9444f6d`, before its first tag v0.1.0. Record and history kept. |
-| RA04 | half-life-3 statement edits | 13 draft edits, 0 post-release edits. Each edit names its commit and the tag that first published the claim. |
-| RA05 | half-life-3 C-0001 and C-0002 | Deleted at setup in `c335e7a`, as boilerplate, consistent with the note in `IDS.txt`. Not reported as lost evidence. |
-| RA06 | Demo provenance against half-life-3 | 6 pins verified at v0.6.0. 1 release behind HEAD. 6 of 6 inputs unchanged. Upstream additions: C-0033 and `data/lenses.csv`. 4 local tables listed separately. |
-| RA07 | Cursor at half-life-3 v0.6.0, reopened in a new process | Same selected revision of a record as before. Change list since the cursor: 13 commits, the v0.7.0 tag, C-0033, the `lenses` files. |
-| RA08 | paradox-studies `inputs.tsv` offline | 2 inputs unavailable, with their expected bytes and SHA-256. Nothing reported as verified. |
+| RA04 | half-life-3 statement edits | 12 draft edits, 0 post-release edits. Each edit names its commit and the tag that first published the claim. The re-added C-0001 and C-0002 are reported as reintroduced, not as edits. |
+| RA05 | half-life-3 C-0001 and C-0002 | Deleted in `c335e7a`, present again at HEAD after `3c1912f`, listed in `IDS.txt`. Reported as identifier reuse. |
+| RA06 | Demo provenance against half-life-3 | 10 provenance entries: 6 pinned to half-life-3 at v0.6.0, all verified, 4 local. 1 release behind HEAD. 6 of 6 pinned inputs unchanged. Upstream additions: C-0033, `data/lenses.csv` and `data/lenses-summary.csv`. |
+| RA07 | Cursor at half-life-3 v0.6.0, reopened in a new process | Same selected revision of a record as before. Change list since the cursor: 13 commits, the v0.7.0 tag, C-0033, the two `lenses` files. |
+| RA08 | paradox-studies `inputs.tsv` offline | 2 inputs unavailable, with their source, expected bytes and SHA-256. Nothing reported as verified. `inputs.tsv` has five columns: path, source, version or access date, bytes, sha256. |
 
 Exact counts for RA02 and RA07 come from the oracle in WP0. They are not typed here by hand.
 

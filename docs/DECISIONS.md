@@ -16,6 +16,11 @@ These are handoff positions. Record later changes with the evidence, trade-off a
 | D10 | Topic, repository and ownership of the next concurrent research project. | Open, intentionally unassigned |
 | D11 | Stable data interchange, clock semantics, backups, large artifact policy and highest supported dataset size. | Validate with fixtures and failure cases |
 | D12 | Provider versions, supported questions, authority, user consent, budget and retry rules. | Validate per adapter |
+| D13 | Git is the source of truth for research records. PULSE reads objects at a commit and never needs a checkout. SQLite or files are a rebuildable cache plus PULSE's own state: cursors, selections, frozen task targets. | Accepted by the owner 2026-12-15. Refines D05 and D11. See [the real-repository plan](PLAN-REAL-REPOS.md). |
+| D14 | A revision of a record is its content at a commit. A published revision is its content at a release tag. Edits before a record's first tag are draft history. Edits after it are post-release changes and are flagged. | Accepted 2026-12-15. Check against RA04. |
+| D15 | The importer keeps unknown front-matter fields and records the format variant. It does not reject a repository for project-specific fields. | Accepted 2026-12-15. |
+| D16 | Git access goes through one narrow interface. First adapter: the `git` CLI. gitoxide is evaluated later against the same tests. | Accepted 2026-12-15. |
+| D17 | Real-repository tests use CC0 git bundles at pinned commits under `fixtures/real/` and expected answers computed by an independent Python oracle. | Accepted 2026-12-15. The bundles contain the original commit author metadata. |
 
 ## Risks that can block release
 
