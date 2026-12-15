@@ -1,11 +1,14 @@
 //! `pulse` command line. Every command reads git objects only and prints JSON.
 use pulse::git::{Error, Git, Result};
 use pulse::state::State;
-use pulse::{formats, inputs, pins, record, registry, relations, rules, since, timeline};
+use pulse::{
+    formats, inputs, pins, record, registry, relations, rules, since, timeline, workspace,
+};
 use serde_json::Value;
 
 const USAGE: &str = "pulse <command> [options]
 
+  workspace <root> [--no-status]                  every submodule against the commit the workspace pins
   formats  <repo> [--rev REV]                     which record formats the repository uses
   scan     <repo> [--rev REV]                     record counts, identity checks, malformed records
   relations <repo> [--rev REV]                    declared relations and Markdown mentions between records
@@ -36,7 +39,7 @@ fn positional(args: &[String]) -> Vec<&String> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < args.len() {
-        if args[i] == "--advance" || args[i] == "--history" {
+        if matches!(args[i].as_str(), "--advance" | "--history" | "--no-status") {
             i += 1;
         } else if args[i].starts_with("--") {
             i += 2;
@@ -67,6 +70,10 @@ fn run(args: &[String]) -> Result<Value> {
             &manifest,
             need(&pos, 1)?,
             need(&pos, 2)?,
+        ),
+        "workspace" => workspace::report(
+            std::path::Path::new(need(&pos, 0)?),
+            !rest.iter().any(|a| a == "--no-status"),
         ),
         "formats" => formats::detect(&repo()?, &rev),
         "scan" => Ok(record::load(&repo()?, &rev)?.summary()),

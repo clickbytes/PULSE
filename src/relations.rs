@@ -139,7 +139,11 @@ pub fn cites(snap: &Snapshot) -> Value {
     let mut top: Vec<(&String, usize)> = cited.into_iter().collect();
     top.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
     let triple = |e: &(String, String, String)| json!([e.0, e.1, e.2]);
-    let dangling: Vec<Value> = edges.iter().filter(|e| !known.contains(&e.2)).map(triple).collect();
+    let dangling: Vec<Value> = edges
+        .iter()
+        .filter(|e| !known.contains(&e.2))
+        .map(triple)
+        .collect();
     json!({
         "edge_count": edges.len(),
         "by_target_prefix": by_prefix,
@@ -184,9 +188,19 @@ mod tests {
 
     #[test]
     fn prose_citations_ignore_link_targets_and_glued_identifiers() {
-        assert_eq!(prose_ids("See C-0003, and (Q-0002). Not FC-0004 or C-00055 or X-1234567."), ["C-0003", "Q-0002"]);
-        assert_eq!(prose_ids("[the claim](../claims/C-0009.md) and D-0001"), ["D-0001"]);
-        assert_eq!(prose_ids("[C-0007](C-0007.md)"), ["C-0007"], "link text is prose, the target is not");
+        assert_eq!(
+            prose_ids("See C-0003, and (Q-0002). Not FC-0004 or C-00055 or X-1234567."),
+            ["C-0003", "Q-0002"]
+        );
+        assert_eq!(
+            prose_ids("[the claim](../claims/C-0009.md) and D-0001"),
+            ["D-0001"]
+        );
+        assert_eq!(
+            prose_ids("[C-0007](C-0007.md)"),
+            ["C-0007"],
+            "link text is prose, the target is not"
+        );
         assert!(prose_ids("").is_empty());
     }
 
