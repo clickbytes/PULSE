@@ -52,7 +52,7 @@ Working record of sustained iterations. Newest first. The plan for iteration 2 (
 
 **Session accounting.** Started 17:07; this table was written at 19:30; the iteration closes at 20:07. 42 commits on `iter/it2-m2-ui`. The plan's tasks P0 to T9 finished by minute 30, so phase 2 (section 11 of the plan) pulled forward the replay CLI, the non-blocking window, the control channel with its threat model, security review and independent client, and a workspace-wide decision count. Reviews in this iteration: REVIEW-UI1 (view layer), REVIEW-UI2 (window), REVIEW-UI3 (control channel), plus the lead's review of the worker thread.
 
-**Open at the end.** REVIEW-UI3 K1-K5 and K7-K11 (screenshot path allowlist, token checked before other validation, busy means not applied, hard-link placement, token-path warning, log size, unknown flags, whole-line timeout) unless they land before 20:07; the accessibility check stays off for egui_dock's two splitters; a person has not yet used the window by keyboard; Linux has only CI and container runs, no desktop run.
+**Open at the end.** REVIEW-UI3 K3, K4, K5, K7, K9, K10 and K11 (busy means not applied, hard-link placement, token-path warning, port-file errors, log size, unknown flags, whole-line timeout); K1 and K2 were fixed at 19:36; the accessibility check stays off for egui_dock's two splitters; a person has not yet used the window by keyboard; Linux has only CI and container runs, no desktop run.
 
 **Findings so far.**
 - `timeline::id_of` stripped only `claims/`, so `status_history` of every question, task and decision was silently empty since iteration 1. The tests covered only claims. Found by timing the view on fate-of-carbon.
