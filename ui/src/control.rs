@@ -210,8 +210,14 @@ fn absolutize(p: &Path) -> PathBuf {
     } else {
         std::env::current_dir().unwrap_or_default().join(p)
     };
+    // The last component is never resolved: a symbolic link at the token path must be replaced by
+    // the rename, not followed to its target (found on Linux CI, test t15).
     let mut rest = Vec::new();
     let mut cur = p.as_path();
+    if let (Some(parent), Some(name)) = (cur.parent(), cur.file_name()) {
+        rest.push(name.to_os_string());
+        cur = parent;
+    }
     loop {
         if let Ok(c) = cur.canonicalize() {
             let mut out = c;
