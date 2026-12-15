@@ -29,6 +29,8 @@ struct Analysis {
     snap: record::Snapshot,
     edges: Vec<Edge>,
     cites: Value,
+    /// The inbox answer of this commit, computed on first use (it also reads the TOML registry).
+    inbox: std::sync::OnceLock<std::result::Result<Value, String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -280,6 +282,7 @@ impl Session {
         let a = Arc::new(Analysis {
             edges: edges_of(&snap),
             cites: relations::cites(&snap),
+            inbox: std::sync::OnceLock::new(),
             snap,
         });
         self.analyses
@@ -317,7 +320,11 @@ impl Session {
     pub fn queue(&self, rev: &RevSpec, f: &QueueFilter) -> Result<QueueView> {
         let commit = self.resolve(rev)?;
         let an = self.analysis(&commit)?;
-        let v = inbox::inbox_in(&self.git, &an.snap)?;
+        let v = an
+            .inbox
+            .get_or_init(|| inbox::inbox_in(&self.git, &an.snap).map_err(|e| e.to_string()))
+            .clone()
+            .map_err(Error)?;
         let mut rows: Vec<QueueRow> = v["items"]
             .as_array()
             .into_iter()

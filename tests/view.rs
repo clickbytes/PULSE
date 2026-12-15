@@ -570,3 +570,20 @@ fn replay_applies_commands_like_the_window_and_records_refusals() {
     assert_eq!(out["retro"]["now"]["status"], "withdrawn");
     assert_eq!(out["queue"]["total"], 8);
 }
+
+/// C2: the window runs view calls on a worker thread, so a session must cross threads.
+#[test]
+fn a_session_can_be_shared_with_a_worker_thread() {
+    fn send_sync<T: Send + Sync + Clone + 'static>() {}
+    send_sync::<Session>();
+    let (_t, s) = hl3();
+    let s2 = s.clone();
+    let n = std::thread::spawn(move || {
+        s2.queue(&RevSpec::Head, &QueueFilter::default())
+            .unwrap()
+            .total
+    })
+    .join()
+    .unwrap();
+    assert_eq!(n, 11);
+}
