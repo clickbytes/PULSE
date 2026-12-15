@@ -716,3 +716,50 @@ fn shared_reader_keeps_absent_vs_error_and_sees_later_commits() {
     // and it still works after an error
     assert_eq!(g.read("HEAD~1", "a.txt").unwrap().unwrap(), b"one");
 }
+
+#[test]
+fn inbox_reports_blockers_that_are_not_settled() {
+    let r = Scratch::new();
+    let rec = |id: &str, kind: &str, status: &str, extra: &str| {
+        format!("---\nid: {id}\nkind: {kind}\ntitle: \"title of {id}\"\nstatus: {status}\n{extra}---\n\n## The item\n")
+    };
+    r.commit(
+        &[
+            ("IDS.txt", "T-0001\nT-0002\nT-0003\nQ-0001\n"),
+            (
+                "tasks/T-0001.md",
+                &rec(
+                    "T-0001",
+                    "task",
+                    "open",
+                    "needs: [author]\nblocked_by: [T-0002]\n",
+                ),
+            ),
+            (
+                "tasks/T-0002.md",
+                &rec("T-0002", "task", "open", "needs: [data]\n"),
+            ),
+            ("tasks/T-0003.md", &rec("T-0003", "task", "done", "")),
+            (
+                "questions/Q-0001.md",
+                &rec("Q-0001", "question", "proposed", "blocked_by: [T-0003]\n"),
+            ),
+        ],
+        "records",
+    );
+    let got = pulse::inbox::inbox(&r.git(), "HEAD").unwrap();
+    assert_eq!(got["count"], 3);
+    assert_eq!(
+        got["ready"], 2,
+        "T-0001 waits on an open task; Q-0001's blocker is done"
+    );
+    let t1 = got["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == "T-0001")
+        .unwrap();
+    assert_eq!(t1["waiting_on"], json!(["T-0002"]));
+    assert_eq!(t1["needs"], json!(["author"]));
+    assert_eq!(got["needs_author"], 1);
+}

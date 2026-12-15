@@ -1,6 +1,7 @@
 //! PULSE core (M0-M1): reads ResearchGraph repositories at any commit, without a checkout.
 pub mod formats;
 pub mod git;
+pub mod inbox;
 pub mod inputs;
 pub mod pins;
 pub mod record;

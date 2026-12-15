@@ -15,7 +15,10 @@ jobs:
       - name: Handoff baseline
         run: python tools/verify.py
       - name: Oracle reproduces the frozen answers
-        run: python tools/oracle_real.py
+        run: |
+          python tools/oracle_real.py
+          python tools/oracle_inbox.py
+          git diff --exit-code -- fixtures
       - name: Format, lint, test
         run: |
           cargo fmt --check

@@ -271,6 +271,32 @@ fn ra12_withdrawal_of_c_0012_is_visible_in_the_retrospective_answer() {
     assert_eq!(got["historical"], again["historical"]);
 }
 
+#[test]
+fn ra13_the_inbox_of_half_life_3_matches_the_independent_count() {
+    let (_t, hl) = bundle("half-life-3");
+    let got = pulse::inbox::inbox(&hl, "main").unwrap();
+    let text = std::fs::read_to_string(root().join("fixtures/real/expected_inbox.json")).unwrap();
+    let all: Value = serde_json::from_str(&text).unwrap();
+    let want = &all["RA13"];
+    assert_eq!(got["count"], want["count"]);
+    assert_eq!(got["counts"], want["counts"]);
+    assert_eq!(got["needs_author"], want["needs_author"]);
+    let mut ids: Vec<&str> = got["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["id"].as_str().unwrap())
+        .collect();
+    ids.sort();
+    let want_ids: Vec<&str> = want["ids"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(ids, want_ids);
+}
+
 /// Opt-in: needs the time-matters checkout at the pinned commit. Set PULSE_TIME_MATTERS to its path.
 #[test]
 fn ra10_time_matters_registry_when_available() {

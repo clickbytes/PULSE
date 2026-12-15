@@ -85,6 +85,7 @@ fn run(args: &[String]) -> Result<Value> {
         }
         "registry" if rest.iter().any(|a| a == "--history") => registry::history(&repo()?, &rev),
         "registry" => registry::summary(&repo()?, &rev),
+        "inbox" => pulse::inbox::inbox(&repo()?, &rev),
         "retro" => pulse::retro::retrospect(
             &repo()?,
             need(&pos, 1)?,

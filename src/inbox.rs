@@ -1,0 +1,112 @@
+//! What needs the author's attention in one repository: records whose status says "not decided yet",
+//! each with the records it waits for. Nothing here changes any record.
+use crate::git::{Git, Result};
+use crate::{record, relations};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+/// Statuses that mean someone still has to act or decide.
+const ATTENTION: [&str; 2] = ["open", "proposed"];
+/// Statuses that mean a record no longer holds anything up.
+const SETTLED: [&str; 8] = [
+    "done",
+    "answered",
+    "accepted",
+    "closed",
+    "superseded",
+    "dropped",
+    "withdrawn",
+    "refuted",
+];
+
+fn first_line(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("")
+        .chars()
+        .take(160)
+        .collect()
+}
+
+pub fn inbox(git: &Git, rev: &str) -> Result<Value> {
+    let snap = record::load(git, rev)?;
+    let status: BTreeMap<&str, &str> = snap
+        .records
+        .iter()
+        .filter_map(|r| r.status().map(|s| (r.id.as_str(), s)))
+        .collect();
+    let graph = relations::graph(&snap);
+    let mut waits: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for e in graph["edges"].as_array().into_iter().flatten() {
+        if e[1] == "blocked_by" {
+            waits
+                .entry(e[0].as_str().unwrap_or("").to_string())
+                .or_default()
+                .push(e[2].as_str().unwrap_or("").to_string());
+        }
+    }
+    let mut items = Vec::new();
+    for r in &snap.records {
+        let Some(s) = r.status().filter(|s| ATTENTION.contains(s)) else {
+            continue;
+        };
+        // A blocker that is not in a settled state, or is not a record here at all, still blocks.
+        let blockers: Vec<&String> = waits
+            .get(&r.id)
+            .into_iter()
+            .flatten()
+            .filter(|b| {
+                !status
+                    .get(b.as_str())
+                    .is_some_and(|st| SETTLED.contains(st))
+            })
+            .collect();
+        let field = |k: &str| {
+            r.fields
+                .get(k)
+                .map(|v| v.trim().trim_matches('"').to_string())
+                .filter(|v| !v.is_empty())
+        };
+        let title =
+            field("title").unwrap_or_else(|| first_line(&r.statement().unwrap_or_default()));
+        // `needs: [author]` names who has to act; the brackets are a list, not part of the name.
+        let needs: Vec<String> = field("needs")
+            .map(|v| {
+                v.trim_matches(['[', ']'])
+                    .split(',')
+                    .map(|x| x.trim().to_string())
+                    .filter(|x| !x.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+        items.push(json!({
+            "id": r.id,
+            "kind": r.dir,
+            "status": s,
+            "title": title,
+            "sort": field("sort"),
+            "needs": needs,
+            "waiting_on": blockers,
+            "ready": blockers.is_empty(),
+        }));
+    }
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for i in &items {
+        *counts
+            .entry(format!(
+                "{} {}",
+                i["kind"].as_str().unwrap_or(""),
+                i["status"].as_str().unwrap_or("")
+            ))
+            .or_default() += 1;
+    }
+    Ok(json!({
+        "commit": Git::short(&snap.commit),
+        "count": items.len(),
+        "ready": items.iter().filter(|i| i["ready"] == true).count(),
+        "needs_author": items.iter().filter(|i| i["needs"].as_array().is_some_and(|n| n.iter().any(|x| x == "author"))).count(),
+        "counts": counts,
+        "items": items,
+    }))
+}

@@ -16,7 +16,8 @@
 | Relations | `src/relations.rs` | Declared edges and prose citations as a separate edge kind. |
 | Registry | `src/registry.rs` | `registry/*.toml` claims, history over every parent; malformed entries, duplicate ids and unreadable files are reported. |
 | Formats, workspace | `src/formats.rs`, `src/workspace.rs` | Format detector; per-submodule pin report, local read only. |
-| CLI | `src/main.rs` | `eval`, `sample`, `workspace`, `formats`, `scan`, `relations`, `claim`, `registry`, `edits`, `pins`, `inputs`, `since`, `capture`, `reopen`, `compare`, `visit`. JSON on stdout. Nothing is written to a research repository. |
+| Views | `src/retro.rs`, `src/inbox.rs` | Historical vs retrospective answer for a record (A06); records awaiting a decision with their unsettled blockers. |
+| CLI | `src/main.rs` | `eval`, `sample`, `workspace`, `formats`, `scan`, `relations`, `inbox`, `retro`, `claim`, `registry`, `edits`, `pins`, `inputs`, `since`, `capture`, `reopen`, `compare`, `visit`. JSON on stdout. Nothing is written to a research repository. |
 
 Dependencies: `sha2`, `serde_json` and `toml`; `tempfile` for tests. SQLite was not needed. D13 allows a plain file as the cache.
 
