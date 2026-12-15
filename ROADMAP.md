@@ -12,6 +12,10 @@ Review numbers refer to past experiments or pending investigations. Milestones b
 | M5 · portability | Windows and Linux validation, second adapter and terminal client | Same object identity across clients, bounded resources, handoff across agents |
 | M6 · optional integrations | Scoped MCP, configurable skills and widgets, research-specific adapters | Optional features can be removed without losing historical access |
 
+## First targets on real repositories
+
+The proposed [real-repository plan](docs/PLAN-REAL-REPOS.md) applies M0 and M1 to three public CC0 repositories (time-matters-paradox-studies, half-life-3 and half-life-3-demo) before the GUI. The synthetic fixtures remain the contract layer.
+
 ## Open research backlog
 
 - R06 — historical knowledge vs retrospective corrections, late evidence, withdrawal and changed assumptions.
