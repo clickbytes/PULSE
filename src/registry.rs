@@ -1,6 +1,6 @@
 //! A second record format: claims kept as `[[claim]]` tables in `registry/*.toml` (time-matters).
 //! The history is read the same way as for Markdown records: from git objects, never a checkout.
-use crate::git::{Error, Git, Result};
+use crate::git::{Batch, Error, Git, Result};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -15,7 +15,7 @@ pub struct Claim {
 }
 
 /// Claims of every parsable registry file at one commit, and the files that could not be parsed.
-pub fn load(git: &Git, rev: &str) -> Result<(Vec<Claim>, Vec<String>)> {
+pub fn load(git: &Git, batch: &mut Batch, rev: &str) -> Result<(Vec<Claim>, Vec<String>)> {
     let (mut claims, mut bad) = (Vec::new(), Vec::new());
     for name in git.list(rev, "registry")? {
         if !name.ends_with(".toml") {
@@ -58,7 +58,7 @@ fn counts<'a>(it: impl Iterator<Item = &'a str>) -> BTreeMap<String, usize> {
 }
 
 pub fn summary(git: &Git, rev: &str) -> Result<Value> {
-    let (claims, bad) = load(git, rev)?;
+    let (claims, bad) = load(git, &mut git.batch()?, rev)?;
     if claims.is_empty() && bad.is_empty() {
         return Err(Error(
             "no registry/*.toml with [[claim]] tables at this revision".into(),
@@ -82,10 +82,11 @@ pub fn history(git: &Git, rev: &str) -> Result<Value> {
         v.reverse();
         v
     };
+    let mut batch = git.batch()?;
     let mut prev: BTreeMap<String, (String, String)> = BTreeMap::new();
     let (mut transitions, mut edits) = (Vec::new(), Vec::new());
     for c in &commits {
-        let (claims, _) = load(git, c)?;
+        let (claims, _) = load(git, &mut batch, c)?;
         let now: BTreeMap<String, (String, String)> = claims
             .into_iter()
             .map(|c| (c.id, (c.status, c.statement)))

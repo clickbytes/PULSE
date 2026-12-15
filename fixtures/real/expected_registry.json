@@ -1,0 +1,299 @@
+{
+  "RA10": {
+    "claims": 248,
+    "claims_per_file": {
+      "registry/archive.toml": 95,
+      "registry/d1.toml": 124,
+      "registry/d3.toml": 15,
+      "registry/d5.toml": 14
+    },
+    "claims_with_transition": 27,
+    "commits_touching_registry": 91,
+    "head": "d5a13735bbb0a6959e480645c4eba931214e0908",
+    "kind_counts": {
+      "assumption": 13,
+      "computation": 88,
+      "conjecture": 9,
+      "model": 1,
+      "question": 59,
+      "theorem": 78
+    },
+    "statement_edits": [
+      [
+        "ARC-026",
+        "095c65b"
+      ],
+      [
+        "ARC-028",
+        "e0d8359"
+      ],
+      [
+        "ARC-031",
+        "e0d8359"
+      ],
+      [
+        "D1-104",
+        "8f2094f"
+      ]
+    ],
+    "status_counts": {
+      "answered": 18,
+      "assumed": 13,
+      "checked": 3,
+      "computed": 56,
+      "derived": 74,
+      "open": 48,
+      "refuted": 1,
+      "reported": 10,
+      "reproduced": 24,
+      "withdrawn": 1
+    },
+    "status_transitions": 39,
+    "transition_pairs": {
+      "checked->derived": 12,
+      "derived->checked": 12,
+      "open->answered": 12,
+      "open->derived": 1,
+      "reproduced->derived": 2
+    },
+    "transitions": [
+      [
+        "ARC-012",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-017",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-018",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-019",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-020",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-021",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-023",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-026",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-028",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-029",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-030",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-031",
+        "095c65b",
+        "derived",
+        "checked"
+      ],
+      [
+        "ARC-011",
+        "c7a7ba5",
+        "reproduced",
+        "derived"
+      ],
+      [
+        "ARC-012",
+        "c7a7ba5",
+        "checked",
+        "derived"
+      ],
+      [
+        "ARC-013",
+        "c7a7ba5",
+        "reproduced",
+        "derived"
+      ],
+      [
+        "D5-005",
+        "899013f",
+        "open",
+        "answered"
+      ],
+      [
+        "D5-006",
+        "899013f",
+        "open",
+        "answered"
+      ],
+      [
+        "ARC-017",
+        "45f5dee",
+        "checked",
+        "derived"
+      ],
+      [
+        "D5-004",
+        "128ddd1",
+        "open",
+        "derived"
+      ],
+      [
+        "D1-003",
+        "913bb48",
+        "open",
+        "answered"
+      ],
+      [
+        "ARC-018",
+        "e0d8359",
+        "checked",
+        "derived"
+      ],
+      [
+        "ARC-019",
+        "e0d8359",
+        "checked",
+        "derived"
+      ],
+      [
+        "ARC-020",
+        "e0d8359",
+        "checked",
+        "derived"
+      ],
+      [
+        "ARC-021",
+        "e0d8359",
+        "checked",
+        "derived"
+      ],
+      [
+        "ARC-023",
+        "e0d8359",
+        "checked",
+        "derived"
+      ],
+      [
+        "ARC-026",
+        "e0d8359",
+        "checked",
+        "derived"
+      ],
+      [
+        "ARC-028",
+        "e0d8359",
+        "checked",
+        "derived"
+      ],
+      [
+        "ARC-029",
+        "e0d8359",
+        "checked",
+        "derived"
+      ],
+      [
+        "ARC-030",
+        "e0d8359",
+        "checked",
+        "derived"
+      ],
+      [
+        "ARC-031",
+        "e0d8359",
+        "checked",
+        "derived"
+      ],
+      [
+        "D3-007",
+        "6a3914d",
+        "open",
+        "answered"
+      ],
+      [
+        "ARC-048",
+        "7abd146",
+        "open",
+        "answered"
+      ],
+      [
+        "D1-013",
+        "d53fb10",
+        "open",
+        "answered"
+      ],
+      [
+        "D1-048",
+        "e871c8e",
+        "open",
+        "answered"
+      ],
+      [
+        "ARC-058",
+        "949a027",
+        "open",
+        "answered"
+      ],
+      [
+        "D1-047",
+        "994bc14",
+        "open",
+        "answered"
+      ],
+      [
+        "D1-063",
+        "2f45c59",
+        "open",
+        "answered"
+      ],
+      [
+        "D1-067",
+        "5acc674",
+        "open",
+        "answered"
+      ],
+      [
+        "ARC-059",
+        "92ac2f6",
+        "open",
+        "answered"
+      ]
+    ],
+    "unparsable_files": 0,
+    "with_assumes": 173,
+    "with_evidence": 159
+  }
+}

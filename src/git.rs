@@ -1,7 +1,8 @@
 //! The only module that talks to git. It shells out to the `git` CLI (decision D16) and reads
 //! objects at a revision, so no checkout is needed (D13).
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
-use std::process::{Command, Output};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio};
 
 #[derive(Debug)]
 pub struct Error(pub String);
@@ -218,5 +219,70 @@ impl Git {
     /// Seven-character abbreviation, as used in reports.
     pub fn short(sha: &str) -> String {
         sha.chars().take(7).collect()
+    }
+}
+
+/// One long-running `git cat-file --batch` process. Reading many files through it costs one process
+/// instead of one per file.
+pub struct Batch {
+    child: Child,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+}
+
+impl Git {
+    pub fn batch(&self) -> Result<Batch> {
+        let mut child = Command::new("git")
+            .args(["-c", "safe.directory=*", "-c", "core.autocrlf=false", "-C"])
+            .arg(&self.dir)
+            .args(["cat-file", "--batch"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let stdin = child.stdin.take().ok_or_else(|| Error("no stdin for git".into()))?;
+        let stdout = BufReader::new(child.stdout.take().ok_or_else(|| Error("no stdout for git".into()))?);
+        Ok(Batch { child, stdin, stdout })
+    }
+}
+
+impl Batch {
+    /// Bytes of `rev:path`, or `None` when absent.
+    pub fn read(&mut self, rev: &str, path: &str) -> Result<Option<Vec<u8>>> {
+        writeln!(self.stdin, "{rev}:{path}")?;
+        self.stdin.flush()?;
+        let mut head = String::new();
+        self.stdout.read_line(&mut head)?;
+        let parts: Vec<&str> = head.split_whitespace().collect();
+        match parts.as_slice() {
+            [_, "missing"] => Ok(None),
+            [_, "blob", size] => {
+                let mut buf = vec![0; size.parse::<usize>().map_err(|_| Error(format!("bad size line {head:?}")))?];
+                self.stdout.read_exact(&mut buf)?;
+                let mut nl = [0u8; 1];
+                self.stdout.read_exact(&mut nl)?;
+                Ok(Some(buf))
+            }
+            [_, other, size] => {
+                let mut skip = vec![0; size.parse::<usize>().unwrap_or(0) + 1];
+                self.stdout.read_exact(&mut skip)?;
+                Err(Error(format!("{rev}:{path} is a {other}, not a file")))
+            }
+            _ => Err(Error(format!("unexpected answer from git: {head:?}"))),
+        }
+    }
+
+    pub fn read_text(&mut self, rev: &str, path: &str) -> Result<Option<String>> {
+        match self.read(rev, path)? {
+            None => Ok(None),
+            Some(b) => String::from_utf8(b).map(Some).map_err(|_| Error(format!("{path} at {rev} is not valid UTF-8"))),
+        }
+    }
+}
+
+impl Drop for Batch {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
