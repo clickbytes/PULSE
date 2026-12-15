@@ -20,6 +20,9 @@ jobs:
           python tools/oracle_inbox.py
           python tools/oracle_view.py
           git diff --exit-code -- fixtures
+      - name: Fixture checksums
+        shell: bash
+        run: cd fixtures/real && sed 's/ \*/  /' SHA256SUMS | sha256sum -c --quiet
       - name: Format, lint, test
         run: |
           cargo fmt --check
