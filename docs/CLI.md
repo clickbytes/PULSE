@@ -37,6 +37,8 @@ cargo run -p pulse-ui --release -- D:\Git\origins\half-life-3
 
 `pulse replay <repo> <commands.json> [--state FILE]` applies the window's commands without a window, in order, and prints each step (refused ones with the reason), the final window state and the views the window would draw: queue, inspector and the correction overlay. The commands are the JSON form of `pulse::command::Command`, for example a list holding `{"command": "set_revision", "arg": {"Commit": "9444f6d^"}}` and `{"command": "select", "arg": "C-0012"}`. With `--state` it starts from the saved window state, and `capture` writes there.
 
+Window options: `--state FILE` (default `%APPDATA%\pulse\state.json`, else `$HOME/.config/pulse/state.json`); `--control PORT` turns on the control channel for agents (`0` picks a free port; off by default); `--control-token-file FILE` (default `%LOCALAPPDATA%\pulse\control\token`; a file elsewhere is protected only as well as its folder is); `--control-write-root DIR` allows screenshots inside that folder. The protocol and its threat model are in `docs/CONTROL-CHANNEL.md`; `tools/control_client.py` is an independent client (`state`, `command`, `screenshot`, `walkthrough`, `attack`).
+
 One repository per window (D23). The window draws `pulse::view` and changes state only through `pulse::command` (D21); the keys are in `pulse::command::CATALOG` and `docs/UI-WALKTHROUGH.md`. `cargo test` at the root still tests only the core; `cargo test -p pulse-ui` tests the window headless.
 
 ## Reading the answers
