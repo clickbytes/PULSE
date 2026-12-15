@@ -44,6 +44,31 @@ fn view(git: &Git, rev: &str, id: &str) -> Result<(Value, BTreeSet<String>)> {
     Ok((v, support))
 }
 
+/// Records that declare a reliance on `id`, directly or through others, breadth first: (record, the
+/// field it was reached by, distance). Prose mentions are not reliance. One pass over an index, so a
+/// chain of tens of thousands of records stays linear.
+pub(crate) fn dependants(edges: &[Edge], id: &str) -> Vec<(String, String, usize)> {
+    let mut into: std::collections::HashMap<&str, Vec<(&str, &str)>> =
+        std::collections::HashMap::new();
+    for (f, k, t) in edges.iter().filter(|e| e.1 != "mentions") {
+        into.entry(t.as_str())
+            .or_default()
+            .push((f.as_str(), k.as_str()));
+    }
+    let mut seen = BTreeSet::from([id.to_string()]);
+    let mut queue = VecDeque::from([(id.to_string(), 0usize)]);
+    let mut out = Vec::new();
+    while let Some((cur, depth)) = queue.pop_front() {
+        for (f, k) in into.get(cur.as_str()).into_iter().flatten() {
+            if seen.insert((*f).to_string()) {
+                out.push(((*f).to_string(), (*k).to_string(), depth + 1));
+                queue.push_back(((*f).to_string(), depth + 1));
+            }
+        }
+    }
+    out
+}
+
 /// The record as it stood at `at`, and what a later look at `now` corrects.
 pub fn retrospect(git: &Git, id: &str, at: &str, now: &str) -> Result<Value> {
     if !git.is_ancestor(at, now)? {
@@ -56,17 +81,10 @@ pub fn retrospect(git: &Git, id: &str, at: &str, now: &str) -> Result<Value> {
     // Records that depend on this one, directly or through other records, as of `now`.
     let snap = record::load(git, now)?;
     let all = edges_of(&snap);
-    let mut seen = BTreeSet::from([id.to_string()]);
-    let mut queue = VecDeque::from([(id.to_string(), 0usize)]);
-    let mut affected = Vec::new();
-    while let Some((cur_id, depth)) = queue.pop_front() {
-        for (f, k, t) in &all {
-            if t == &cur_id && k != "mentions" && seen.insert(f.clone()) {
-                affected.push(json!({"record": f, "via": k, "depth": depth + 1}));
-                queue.push_back((f.clone(), depth + 1));
-            }
-        }
-    }
+    let affected: Vec<Value> = dependants(&all, id)
+        .into_iter()
+        .map(|(f, k, depth)| json!({"record": f, "via": k, "depth": depth}))
+        .collect();
     // Prose citations are a separate kind of evidence and are not mixed into `affected`.
     let cited_in_prose: Vec<String> = relations::cites(&snap)["edges"]
         .as_array()

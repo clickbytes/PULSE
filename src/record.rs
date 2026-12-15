@@ -188,7 +188,7 @@ pub fn load(git: &Git, rev: &str) -> Result<Snapshot> {
         }),
     }
     for dir in KINDS {
-        for name in git.list(&commit, dir)? {
+        for (name, kind, sha) in git.tree_entries(&commit, dir)? {
             let path = format!("{dir}/{name}");
             let Some(id) = name.strip_suffix(".md").filter(|s| is_id(s)) else {
                 // A name that is a record identifier in any other spelling is reported, not dropped.
@@ -208,13 +208,20 @@ pub fn load(git: &Git, rev: &str) -> Result<Snapshot> {
                 }
                 continue;
             };
-            match text_or_problem(&mut batch, &commit, &path, &mut snap)? {
-                None if snap.problems.iter().any(|p| p.path == path) => {}
-                None => snap.problems.push(Problem {
+            if kind != "blob" {
+                snap.problems.push(Problem {
                     path,
-                    message: "listed but unreadable".into(),
-                }),
-                Some(text) => match parse(dir, id, &text) {
+                    message: format!("is a {kind}, not a file"),
+                });
+                continue;
+            }
+            let text = match batch.read_blob(&sha) {
+                Ok(bytes) => String::from_utf8(bytes).map_err(|_| "not valid UTF-8".to_string()),
+                Err(e) => Err(e.to_string()),
+            };
+            match text {
+                Err(message) => snap.problems.push(Problem { path, message }),
+                Ok(text) => match parse(dir, id, &text) {
                     Ok(r) => snap.records.push(r),
                     Err(message) => snap.problems.push(Problem { path, message }),
                 },

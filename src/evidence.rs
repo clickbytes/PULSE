@@ -2,10 +2,10 @@
 //! "what changes if this evidence changes"). Read from declared fields only; prose citations are
 //! listed separately because they do not say that a record relies on another.
 use crate::git::{Git, Result};
-use crate::retro::{edges_of, SUPPORT};
+use crate::retro::{dependants, edges_of, SUPPORT};
 use crate::{record, relations};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub fn evidence(git: &Git, rev: &str, id: &str) -> Result<Value> {
     let snap = record::load(git, rev)?;
@@ -38,17 +38,10 @@ pub fn evidence(git: &Git, rev: &str, id: &str) -> Result<Value> {
         })
         .collect();
     // Everything that declares a reliance on this record, directly or through others.
-    let mut seen = BTreeSet::from([id.to_string()]);
-    let mut queue = VecDeque::from([id.to_string()]);
-    let mut rests_on_it = Vec::new();
-    while let Some(cur) = queue.pop_front() {
-        for (f, k, t) in &edges {
-            if *t == cur && k != "mentions" && seen.insert(f.clone()) {
-                rests_on_it.push(f.clone());
-                queue.push_back(f.clone());
-            }
-        }
-    }
+    let rests_on_it: Vec<String> = dependants(&edges, id)
+        .into_iter()
+        .map(|(f, _, _)| f)
+        .collect();
     let cites = relations::cites(&snap);
     let cited_by: Vec<&str> = cites["edges"]
         .as_array()

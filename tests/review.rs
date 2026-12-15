@@ -1083,3 +1083,30 @@ fn evidence_lists_support_shared_support_and_transitive_dependants() {
     );
     assert_eq!(got["rests_on_it"], json!(["C-0002", "C-0003"]));
 }
+
+#[test]
+fn a_directory_named_like_a_record_is_a_problem_and_blobs_are_read_by_id() {
+    let r = Scratch::new();
+    r.commit(
+        &[
+            (
+                "claims/C-0001.md/inner.txt",
+                "a directory where a record should be",
+            ),
+            ("claims/C-0002.md", &claim("C-0002", "assumed", "fine")),
+        ],
+        "odd tree",
+    );
+    let snap = record::load(&r.git(), "HEAD").unwrap();
+    assert_eq!(snap.records.len(), 1);
+    assert!(
+        snap.problems
+            .iter()
+            .any(|p| p.path == "claims/C-0001.md" && p.message.contains("not a file")),
+        "{:?}",
+        snap.problems
+            .iter()
+            .map(|p| (&p.path, &p.message))
+            .collect::<Vec<_>>()
+    );
+}

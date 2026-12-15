@@ -202,6 +202,31 @@ impl Git {
             .collect())
     }
 
+    /// Entries directly inside `dir` at `rev` as (name, object type, object id). Reading a file by
+    /// its object id costs the same however large the directory is; reading it by path walks the
+    /// directory every time, which is quadratic over a directory of thousands of records.
+    pub fn tree_entries(&self, rev: &str, dir: &str) -> Result<Vec<(String, String, String)>> {
+        let spec = format!("{dir}/");
+        let out = self.raw(&["ls-tree", "-z", rev, &spec])?;
+        if !out.status.success() {
+            return Ok(vec![]);
+        }
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        Ok(text
+            .split('\0')
+            .filter_map(|e| {
+                let (meta, path) = e.split_once('\t')?;
+                let mut m = meta.split_whitespace();
+                let (_, kind, sha) = (m.next()?, m.next()?, m.next()?);
+                Some((
+                    path.rsplit('/').next()?.to_string(),
+                    kind.to_string(),
+                    sha.to_string(),
+                ))
+            })
+            .collect())
+    }
+
     /// Paths of the submodules named in `.gitmodules` at HEAD. Read with `-z`, because a submodule
     /// name may contain a space.
     pub fn submodule_paths(&self) -> Vec<String> {
@@ -451,6 +476,34 @@ impl Batch {
             }
         }
         Ok(Some(names))
+    }
+
+    /// Bytes of the blob with this object id.
+    pub fn read_blob(&mut self, sha: &str) -> Result<Vec<u8>> {
+        Self::check_line(sha, "")?;
+        if !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(Error(format!("{sha:?} is not an object id")));
+        }
+        writeln!(self.stdin, "{sha}")?;
+        self.stdin.flush()?;
+        let mut head = String::new();
+        self.stdout.read_line(&mut head)?;
+        let parts: Vec<&str> = head.split_whitespace().collect();
+        let [_, kind, size] = parts.as_slice() else {
+            return Err(Error(format!("object {sha} is missing")));
+        };
+        let mut buf = vec![
+            0;
+            size.parse::<usize>()
+                .map_err(|_| Error(format!("bad size line {head:?}")))?
+                + 1
+        ];
+        self.stdout.read_exact(&mut buf)?;
+        buf.pop();
+        if *kind != "blob" {
+            return Err(Error(format!("object {sha} is a {kind}, not a file")));
+        }
+        Ok(buf)
     }
 
     /// Whether `rev` names something that has a tree (a commit or a tree).
