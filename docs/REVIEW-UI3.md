@@ -84,3 +84,10 @@ Reviewer: independent security pass against `docs/CONTROL-CHANNEL.md` (decisions
 - K4: the PNG is placed with a hard link from the temporary file (fails if the name exists), then the temporary file is removed.
 - K6: the likely cause is the lead's instruction to stop windows with `taskkill /IM pulse-ui.exe`, which ends every PULSE window of the user, including other agents' test windows. Windows are stopped by process id from now on.
 - K8-K11: K8 (dot-only components) is covered by (c); K9 (log growth): the log is cut to its last 1 MiB at start; K10 (stray flags): unknown flags are an error; K11 (per-read idle timeout): a whole request line must arrive within 30 s.
+
+### Done before the close (lead, 19:36)
+
+- K1 fixed: path components use the allowlist; test `k1_screenshot_path_allowlist` covers every form the review found (spaces, superscript digits, `CONIN$`, `CONOUT$`, trailing dots, non-ASCII, over-long names).
+- K2 fixed: the token is read from the raw JSON and checked before the envelope is validated. A line that is not JSON gets the authentication delay and counts toward the three failures; its answer stays `bad_request` (test 23 keeps its expectation).
+- Verified on Windows (28 control tests) and on Linux in the container (29 with the Unix-only ones).
+- Still open for iteration 3: K3, K4, K5, K7 (port-file errors), K9, K10, K11.

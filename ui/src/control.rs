@@ -332,6 +332,16 @@ fn is_reserved(name: &str) -> bool {
     false
 }
 
+fn allowed_component(n: &str) -> bool {
+    let b = n.as_bytes();
+    !b.is_empty()
+        && b.len() <= 64
+        && b[0].is_ascii_alphanumeric()
+        && !n.ends_with('.')
+        && b.iter()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'-' | b'_'))
+}
+
 fn is_link(p: &Path) -> bool {
     let Ok(m) = std::fs::symlink_metadata(p) else {
         return false;
@@ -364,6 +374,14 @@ pub fn check_shot_path(root: &Path, rel: &str) -> Result<PathBuf, String> {
         match c {
             Component::Normal(n) => {
                 let n = n.to_str().ok_or("the path is not valid text")?;
+                // Allowlist (REVIEW-UI3 K1): ASCII letters and digits first, then letters, digits,
+                // dot, dash or underscore, at most 64 characters, not ending in a dot. Spaces,
+                // superscript digits, `$` and trailing dots are refused by construction.
+                if !allowed_component(n) {
+                    return refuse(
+                        "the path may hold only letters, digits, dot, dash and underscore",
+                    );
+                }
                 if is_reserved(n) {
                     return refuse("the path names a reserved device");
                 }
@@ -439,6 +457,9 @@ fn write_shot(target: &Path, png: &[u8]) -> Result<(), String> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Envelope {
+    // Checked from the raw JSON before the envelope is read; declared so `deny_unknown_fields`
+    // accepts it.
+    #[allow(dead_code)]
     token: Option<String>,
     op: Option<String>,
     command: Option<Command>,
@@ -732,10 +753,22 @@ fn handle_line(bytes: &[u8], first: bool, auth_failures: &mut usize, sh: &Shared
         log("?", "bad_request");
         return (failure(Kind::BadRequest, "not a JSON object"), true);
     }
-    let Ok(env) = serde_json::from_str::<Envelope>(text) else {
-        return bad("malformed request");
+    // The token is checked before anything else in the request is validated (REVIEW-UI3 K2): a
+    // line that is not JSON costs the same delay and counts as a failed authentication, so an
+    // unauthenticated peer cannot probe the parser cheaply; it is still answered bad_request.
+    let Ok(value) = serde_json::from_str::<Value>(text) else {
+        std::thread::sleep(sh.cfg.auth_delay);
+        *auth_failures += 1;
+        log("?", "bad_request");
+        return (
+            failure(Kind::BadRequest, "malformed request"),
+            *auth_failures >= 3,
+        );
     };
-    let authed = env.token.as_deref().is_some_and(|t| token_eq(t, &sh.token));
+    let authed = value
+        .get("token")
+        .and_then(Value::as_str)
+        .is_some_and(|t| token_eq(t, &sh.token));
     if !authed {
         std::thread::sleep(sh.cfg.auth_delay);
         *auth_failures += 1;
@@ -746,6 +779,9 @@ fn handle_line(bytes: &[u8], first: bool, auth_failures: &mut usize, sh: &Shared
             *auth_failures >= 3,
         );
     }
+    let Ok(env) = serde_json::from_value::<Envelope>(value) else {
+        return bad("malformed request");
+    };
     let Some(op) = env.op.as_deref() else {
         return bad("no op");
     };

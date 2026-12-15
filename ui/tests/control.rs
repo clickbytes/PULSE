@@ -769,3 +769,35 @@ fn a_state_after_a_command_shows_what_the_command_caused() {
     assert_eq!(rows, 1);
     assert_eq!(insp, "C-0013");
 }
+
+/// REVIEW-UI3 K1: the forms the blocklist missed are refused by the allowlist.
+#[test]
+fn k1_screenshot_path_allowlist() {
+    let root = tempfile::tempdir().unwrap();
+    for bad in [
+        "NUL .png",
+        "CON .png",
+        "COM\u{b9}.png",
+        "COM\u{b2} .png",
+        "LPT\u{b9}.png",
+        "CONIN$.png",
+        "CONOUT$.png",
+        "a .png",
+        "dir./a.png",
+        ".hidden.png",
+        "-x.png",
+        "a\u{e9}.png",
+        &format!("{}.png", "a".repeat(70)),
+    ] {
+        assert!(
+            pulse_ui::control::check_shot_path(root.path(), bad).is_err(),
+            "{bad:?} must be refused"
+        );
+    }
+    for good in ["a.png", "shots/c0013-live.png", "x_1.y-2.PNG"] {
+        assert!(
+            pulse_ui::control::check_shot_path(root.path(), good).is_ok(),
+            "{good:?} must be allowed"
+        );
+    }
+}
