@@ -565,7 +565,12 @@ impl Control {
         let token = new_token().map_err(refuse)?;
         write_token_file(&token_path, &token).map_err(refuse)?;
         let dir = token_path.parent().unwrap_or(Path::new("."));
-        let _ = std::fs::write(port_file(&token_path), format!("{port}\n"));
+        // REVIEW-UI3 K7: without the port file a second window cannot tell this one is live, so
+        // a failure to write it stops the channel (and takes the token file back).
+        if let Err(e) = std::fs::write(port_file(&token_path), format!("{port}\n")) {
+            let _ = std::fs::remove_file(&token_path);
+            return Err(refuse(format!("cannot write the port file: {e}")));
+        }
         let log = Log::open(dir);
         log.line(&format!("listening on 127.0.0.1 port {port}"));
         let (tx, rx) = channel();

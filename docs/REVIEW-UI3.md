@@ -114,4 +114,5 @@ Commit: none. The only file changed by this final check is this section of `docs
 - K10 fixed (19:50): an unknown option, an option without its value, or a second repository path stops the start with exit code 2 and a message (`--contrl 0`, `--state`, two paths and `-x` tried on the release binary); a normal start still opens the window.
 - K9 fixed (19:51): the log is cut to its last 1 MiB at start, on a line boundary; test `k9_the_log_is_cut_to_its_last_mebibyte`.
 - K5 fixed (19:51): a token file outside the per-user default folder prints a warning at start (no ACL check, as decided).
-- Still open for iteration 3: K3 (busy means not applied), K4 (hard-link placement), K7 (port-file write errors), K11 (whole-line timeout).
+- K7 fixed (19:54): a failure to write the port file stops the channel and removes the token file.
+- Still open for iteration 3: K3 (busy means not applied), K4 (hard-link placement), K11 (whole-line timeout).
