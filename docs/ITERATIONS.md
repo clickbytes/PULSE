@@ -30,6 +30,7 @@ Working record of sustained iterations. Newest first. Each entry has the questio
 | T8 | Fix review findings, with a regression test per finding | lead | T5 | done (`tests/review.rs`, 15 tests) |
 | T9 | `pulse workspace` over the whole lab | lead | | done: 120+ s to 13 s |
 | T10 | Second review pass and its fixes | worker, lead | T8 | done (`docs/REVIEW-IT2.md`): 7 fixed, 5 decided and recorded |
+| T12 | Performance of history walks after the parent-based change | lead | T10 | done: `edits` on half-life-3 48.8 s to 2 s, registry history 7–14 s to 1–2 s, real tests 13 s to 4 s |
 | T11 | A06 at core level: historical vs retrospective answer (`pulse retro`) | lead | T3 | done: synthetic test and RA12 on C-0012 |
 
 **Failed or discarded**
@@ -48,3 +49,5 @@ Working record of sustained iterations. Newest first. Each entry has the questio
 - A broken-link check caught my own review document quoting an example link. The check works.
 - The second review found defects in my own fixes: a claim brought back by a merge was not reported as re-introduced, and a submodule name with a space gave a wrong path. Fixing a review finding is itself code that needs review; the second pass was worth it.
 - **A06 on real data (RA12).** C-0012 of half-life-3 was `reported` before `9444f6d` and is `withdrawn` now; its support is S-0002; the only record that cites it in prose is I-0001; no record declares a dependency on it. The retrospective answer therefore has no affected dependants through declared fields, only one prose citation. A tool that read declared fields alone would say the withdrawal affects nothing.
+- **A fix can be a regression elsewhere.** The parent-based history walk (T8) made `pulse edits` on half-life-3 take 48.8 s, because every record read started up to three `git` processes. Found by timing the other commands, not by a test. The remedy is one shared `cat-file --batch` per `Git` value that restarts itself after any error, a cache of the per-path commit lists, and directory listing from the tree object. Results are unchanged (12 draft edits, 0 post-release, 2 reused identifiers; RA10 equal to the oracle). A test now pins the reader's semantics: an absent file is `None`, a bad revision is an error, a later commit is visible.
+- The persistent reader is not used for the abort path of `Git::read` precision (R1): on any doubt it drops the reader and takes the slow path, which names the failure.

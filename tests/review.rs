@@ -691,3 +691,28 @@ fn a06_the_historical_answer_is_unchanged_and_the_retrospective_one_exposes_the_
     assert_eq!(same["corrections"]["status_changed"], false);
     assert_eq!(same["corrections"]["withdrawn"], false);
 }
+
+// ---- the shared reader keeps the exact semantics of the slow path
+
+#[test]
+fn shared_reader_keeps_absent_vs_error_and_sees_later_commits() {
+    let r = Scratch::new();
+    r.commit(&[("a.txt", "one")], "one");
+    let g = r.git();
+    assert_eq!(g.read("HEAD", "a.txt").unwrap().unwrap(), b"one");
+    assert!(
+        g.read("HEAD", "missing.txt").unwrap().is_none(),
+        "absent file is None"
+    );
+    assert!(
+        g.read("no-such-rev", "a.txt").is_err(),
+        "a bad revision is an error, not an absent file"
+    );
+    assert!(g.read("HEAD", "").is_err(), "a directory is not a file");
+    // a commit made after the reader started is visible to it
+    r.commit(&[("a.txt", "two"), ("b.txt", "new")], "two");
+    assert_eq!(g.read("HEAD", "a.txt").unwrap().unwrap(), b"two");
+    assert_eq!(g.read("HEAD", "b.txt").unwrap().unwrap(), b"new");
+    // and it still works after an error
+    assert_eq!(g.read("HEAD~1", "a.txt").unwrap().unwrap(), b"one");
+}

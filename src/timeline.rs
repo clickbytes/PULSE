@@ -98,6 +98,8 @@ pub fn statement_edits(git: &Git, rev: &str, tags: &[Tag], path: &str) -> Result
 
 /// Statement edits for every claim ever present, ordered by history and then claim.
 pub fn all_statement_edits(git: &Git, rev: &str) -> Result<Value> {
+    // Resolve once, so every per-claim query hits the same cache key.
+    let rev = &git.commit(rev)?;
     let tags = git.tags()?;
     let mut edits = Vec::new();
     for p in claim_paths(git, rev)? {

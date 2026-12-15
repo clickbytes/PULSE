@@ -27,7 +27,11 @@ pub struct Loaded {
 /// Claims of every registry file at one commit.
 pub fn load(git: &Git, batch: &mut Batch, rev: &str) -> Result<Loaded> {
     let mut out = Loaded::default();
-    for name in git.list(rev, "registry")? {
+    let names = match batch.list(rev, "registry") {
+        Ok(Some(n)) => n,
+        _ => git.list(rev, "registry")?,
+    };
+    for name in names {
         if !name.ends_with(".toml") {
             continue;
         }

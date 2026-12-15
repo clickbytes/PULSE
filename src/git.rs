@@ -1,8 +1,10 @@
 //! The only module that talks to git. It shells out to the `git` CLI (decision D16) and reads
 //! objects at a revision, so no checkout is needed (D13).
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio};
+use std::sync::{Arc, Mutex};
 
 #[derive(Debug)]
 pub struct Error(pub String);
@@ -37,15 +39,39 @@ pub struct Tag {
     pub time: i64,
 }
 
-#[derive(Clone, Debug)]
+/// A reader shared by the clones of one `Git` value. It is started on first use and dropped, to be
+/// started again, after any error, so a damaged conversation never leaks into a later read.
+type Shared = Arc<Mutex<Option<Batch>>>;
+
+#[derive(Clone)]
 pub struct Git {
     dir: PathBuf,
+    shared: Shared,
+    /// Results of `changes_of`, which several analyses ask for the same path. Keyed by the commit
+    /// the revision resolved to, so a moved branch never returns stale answers.
+    changes: Arc<Mutex<ChangeCache>>,
+}
+
+/// A commit that may have changed a path, with all its parents.
+pub type Change = (String, Vec<String>);
+
+/// Cache of `changes_of`, keyed by (commit id, path).
+type ChangeCache = HashMap<(String, String), Vec<Change>>;
+
+impl std::fmt::Debug for Git {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Git").field("dir", &self.dir).finish()
+    }
 }
 
 impl Git {
     /// Opens a repository (working tree, bare repository or clone of a bundle).
     pub fn open(dir: impl Into<PathBuf>) -> Result<Git> {
-        let git = Git { dir: dir.into() };
+        let git = Git {
+            dir: dir.into(),
+            shared: Shared::default(),
+            changes: Arc::default(),
+        };
         git.run(&["rev-parse", "--git-dir"])
             .map_err(|e| Error(format!("{}: not a git repository ({e})", git.dir.display())))?;
         Ok(git)
@@ -107,6 +133,30 @@ impl Git {
     /// Bytes of a file at a revision, or `None` when the path is absent from that tree. Any other
     /// failure (a bad revision, a corrupt store, a directory in place of a file) is an error.
     pub fn read(&self, rev: &str, path: &str) -> Result<Option<Vec<u8>>> {
+        // Fast path: one persistent reader for all reads of this repository.
+        if let Ok(mut slot) = self.shared.lock() {
+            if slot.is_none() {
+                *slot = self.batch().ok();
+            }
+            if let Some(b) = slot.as_mut() {
+                match b.read(rev, path) {
+                    Ok(Some(bytes)) => return Ok(Some(bytes)),
+                    // "missing" also answers a revision that does not exist; only a revision with a
+                    // tree makes it a plain absent file.
+                    Ok(None) => match b.has_tree(rev) {
+                        Ok(true) => return Ok(None),
+                        _ => *slot = None,
+                    },
+                    // Anything unexpected: forget the reader and take the slow path, which
+                    // explains the failure precisely.
+                    Err(_) => *slot = None,
+                }
+            }
+        }
+        self.read_slow(rev, path)
+    }
+
+    fn read_slow(&self, rev: &str, path: &str) -> Result<Option<Vec<u8>>> {
         let spec = format!("{rev}:{path}");
         let out = self.raw(&["cat-file", "blob", &spec])?;
         if out.status.success() {
@@ -214,8 +264,21 @@ impl Git {
     /// merge. `--full-history` drops a merge only when it equals ALL its parents for the path, so a
     /// merge that differs from at least one parent is listed. Callers therefore compare a listed
     /// commit with its parents and count a value only if no parent had it.
-    pub fn changes_of(&self, rev: &str, path: &str) -> Result<Vec<(String, Vec<String>)>> {
-        let mut v: Vec<(String, Vec<String>)> = self
+    pub fn changes_of(&self, rev: &str, path: &str) -> Result<Vec<Change>> {
+        // A full commit id needs no lookup; anything else is resolved first so the key is exact.
+        let is_sha = rev.len() == 40 && rev.bytes().all(|b| b.is_ascii_hexdigit());
+        let key = (
+            if is_sha {
+                rev.to_string()
+            } else {
+                self.commit(rev)?
+            },
+            path.to_string(),
+        );
+        if let Some(hit) = self.changes.lock().ok().and_then(|m| m.get(&key).cloned()) {
+            return Ok(hit);
+        }
+        let mut v: Vec<Change> = self
             .lines(&["log", "--full-history", "--format=%H %P", rev, "--", path])?
             .iter()
             .map(|l| {
@@ -224,6 +287,9 @@ impl Git {
             })
             .collect();
         v.reverse();
+        if let Ok(mut m) = self.changes.lock() {
+            m.insert(key, v.clone());
+        }
         Ok(v)
     }
 
@@ -325,6 +391,60 @@ impl Git {
 }
 
 impl Batch {
+    /// File names directly inside `dir` at `rev`, read from the tree object with no new process.
+    /// `None` when the directory is absent or the tree cannot be parsed as 20-byte object ids, so
+    /// the caller can use `Git::list` instead.
+    pub fn list(&mut self, rev: &str, dir: &str) -> Result<Option<Vec<String>>> {
+        writeln!(self.stdin, "{rev}:{dir}")?;
+        self.stdin.flush()?;
+        let mut head = String::new();
+        self.stdout.read_line(&mut head)?;
+        let parts: Vec<&str> = head.split_whitespace().collect();
+        let [_, kind, size] = parts.as_slice() else {
+            return Ok(None);
+        };
+        let mut buf = vec![0; size.parse::<usize>().unwrap_or(0) + 1];
+        self.stdout.read_exact(&mut buf)?;
+        if *kind != "tree" {
+            return Ok(None);
+        }
+        buf.pop();
+        let (mut names, mut i) = (Vec::new(), 0);
+        while i < buf.len() {
+            let Some(nul) = buf[i..].iter().position(|b| *b == 0) else {
+                return Ok(None);
+            };
+            let entry = &buf[i..i + nul];
+            let Some(sp) = entry.iter().position(|b| *b == b' ') else {
+                return Ok(None);
+            };
+            names.push(String::from_utf8_lossy(&entry[sp + 1..]).into_owned());
+            i += nul + 1 + 20;
+            if i > buf.len() {
+                return Ok(None);
+            }
+        }
+        Ok(Some(names))
+    }
+
+    /// Whether `rev` names something that has a tree (a commit or a tree).
+    fn has_tree(&mut self, rev: &str) -> Result<bool> {
+        writeln!(self.stdin, "{rev}^{{tree}}")?;
+        self.stdin.flush()?;
+        let mut head = String::new();
+        self.stdout.read_line(&mut head)?;
+        let parts: Vec<&str> = head.split_whitespace().collect();
+        match parts.as_slice() {
+            [_, "missing"] | [_, "ambiguous"] => Ok(false),
+            [_, kind, size] => {
+                let mut skip = vec![0; size.parse::<usize>().unwrap_or(0) + 1];
+                self.stdout.read_exact(&mut skip)?;
+                Ok(*kind == "tree")
+            }
+            _ => Err(Error(format!("unexpected answer from git: {head:?}"))),
+        }
+    }
+
     /// Bytes of `rev:path`, or `None` when absent.
     pub fn read(&mut self, rev: &str, path: &str) -> Result<Option<Vec<u8>>> {
         writeln!(self.stdin, "{rev}:{path}")?;
