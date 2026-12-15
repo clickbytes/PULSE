@@ -38,3 +38,12 @@ fn snapshot_narrow_800() {
     w.key(Key::J);
     w.h.snapshot("window_narrow");
 }
+
+#[test]
+fn snapshot_history_c0012_at_head() {
+    let mut w = window();
+    w.select("C-0012");
+    w.h.state_mut().focus_tab(pulse_ui::Tab::History);
+    w.h.run();
+    w.h.snapshot("window_history_c0012");
+}

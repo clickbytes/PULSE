@@ -37,6 +37,16 @@ impl Tab {
 
 type Answer<T> = Result<T, String>;
 
+#[derive(Clone, Copy)]
+enum EvStep {
+    Home,
+    End,
+    Next,
+    Prev,
+}
+
+const PANEL_ORDER: [Tab; 4] = [Tab::Queue, Tab::Inspector, Tab::Evidence, Tab::History];
+
 /// Everything the panels read. View answers are cached by their inputs and recomputed only when a
 /// command changed those inputs (never git in an unchanged frame).
 pub struct Model {
@@ -60,6 +70,12 @@ pub struct Model {
     pub reset_layout: bool,
     pub close_focused: bool,
     pub refresh_requested: bool,
+    /// The panel that has keyboard focus (Tab / Shift+Tab); J/K/Home/End/Enter act on it.
+    pub focus: Tab,
+    /// Highlighted support card in the Evidence panel (moved with J/K, opened with Enter).
+    pub ev_cursor: Option<usize>,
+    /// Scroll the highlighted card into view once.
+    pub ev_scroll: std::cell::Cell<bool>,
     /// Counts git-backed recomputations; tests use it to prove idle frames do no work.
     pub recomputations: usize,
     /// The state file; `None` when no file is used or the saved one could not be read.
@@ -90,6 +106,9 @@ impl Model {
             reset_layout: false,
             close_focused: false,
             refresh_requested: false,
+            focus: Tab::Queue,
+            ev_cursor: None,
+            ev_scroll: std::cell::Cell::new(false),
             recomputations: 0,
             store: None,
             last_captured: None,
@@ -136,6 +155,7 @@ impl Model {
         }
         if self.ui.selected != before {
             self.scroll_to_selected = true;
+            self.ev_cursor = None;
         }
         if self.ui.filter.text != self.filter_text {
             self.filter_text = self.ui.filter.text.clone();
@@ -205,6 +225,29 @@ impl Model {
         }
     }
 
+    pub fn support_ids(&self) -> Vec<String> {
+        match &self.inspector {
+            Some((_, Ok(i))) => i.support.iter().map(|s| s.id.clone()).collect(),
+            _ => vec![],
+        }
+    }
+
+    /// Moves the Evidence highlight: `Some(delta)` relative, `None` for Home (`to_end` false) / End.
+    fn move_ev_cursor(&mut self, step: EvStep) {
+        let n = self.support_ids().len();
+        if n == 0 {
+            self.ev_cursor = None;
+            return;
+        }
+        self.ev_cursor = Some(match (step, self.ev_cursor) {
+            (EvStep::Home, _) | (EvStep::Next, None) => 0,
+            (EvStep::End, _) | (EvStep::Prev, None) => n - 1,
+            (EvStep::Next, Some(i)) => (i + 1).min(n - 1),
+            (EvStep::Prev, Some(i)) => i.saturating_sub(1),
+        });
+        self.ev_scroll.set(true);
+    }
+
     pub fn queue_view(&self) -> Option<&Answer<QueueView>> {
         self.queue.as_ref().map(|(_, v)| v)
     }
@@ -261,6 +304,8 @@ pub struct PulseApp {
     last_check: Instant,
     /// Save at most once per second while running; tests turn this off and call `save_now`.
     pub autosave: bool,
+    /// The tab the dock last reported as focused, to notice clicks on tabs.
+    last_dock_focus: Tab,
 }
 
 /// Below this window width the right-hand tabs collapse into one leaf under the Queue.
@@ -308,7 +353,15 @@ impl TabViewer for Viewer<'_> {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Tab) {
-        let frame = egui::Frame::new().inner_margin(egui::Margin::same(10));
+        // 1 px outline on the panel with keyboard focus (always 1 px, so nothing shifts).
+        let outline = if self.model.focus == *tab {
+            theme::SELECTION
+        } else {
+            egui::Color32::TRANSPARENT
+        };
+        let frame = egui::Frame::new()
+            .inner_margin(egui::Margin::same(10))
+            .stroke(egui::Stroke::new(1.0, outline));
         frame.show(ui, |ui| match tab {
             Tab::Queue => panels::queue(ui, self.model, self.out),
             Tab::Inspector => panels::inspector(ui, self.model, self.out),
@@ -327,6 +380,7 @@ impl PulseApp {
             last_saved: None,
             last_check: Instant::now(),
             autosave: false,
+            last_dock_focus: Tab::Queue,
         }
     }
 
@@ -456,6 +510,7 @@ impl PulseApp {
                         .show_inside(ui, &mut viewer);
                 });
         }
+        self.sync_focus_from_dock(narrow);
         panels::revision_picker(&ctx, &mut self.model, &mut out);
         self.close_focused_tab(narrow);
         let any = !out.is_empty();
@@ -476,25 +531,84 @@ impl PulseApp {
         }
     }
 
+    /// Draws the bars and the four panels one under the other, without the dock. Only for tests
+    /// that check our own widgets for accessibility: egui_dock 0.23 names none of its splitters.
+    pub fn draw_flat(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        theme::apply(&ctx);
+        let mut out: Vec<Command> = Vec::new();
+        self.handle_keys(&ctx, &mut out);
+        self.model.refresh();
+        panels::top_bar(ui, &mut self.model, &mut out);
+        panels::status_bar(ui, &self.model);
+        let mut viewer = Viewer {
+            model: &self.model,
+            out: &mut out,
+        };
+        egui::CentralPanel::default().show(ui, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                for mut tab in PANEL_ORDER {
+                    ui.push_id(tab.title(), |ui| {
+                        ui.set_height(260.0);
+                        viewer.ui(ui, &mut tab);
+                    });
+                }
+            });
+        });
+        panels::revision_picker(&ctx, &mut self.model, &mut out);
+        for cmd in out {
+            self.model.run(cmd);
+        }
+    }
+
+    fn dock_mut(&mut self, narrow: bool) -> &mut DockState<Tab> {
+        if narrow {
+            &mut self.dock_narrow
+        } else {
+            &mut self.dock
+        }
+    }
+
+    /// A click on a tab or inside a leaf makes that panel the keyboard focus.
+    fn sync_focus_from_dock(&mut self, narrow: bool) {
+        let found = self.dock_mut(narrow).find_active_focused().map(|(_, t)| *t);
+        if let Some(t) = found {
+            if t != self.last_dock_focus {
+                self.last_dock_focus = t;
+                self.model.focus = t;
+            }
+        }
+    }
+
+    /// Gives keyboard focus to a panel and shows its tab.
+    pub fn focus_tab(&mut self, tab: Tab) {
+        self.model.focus = tab;
+        self.last_dock_focus = tab;
+        for dock in [&mut self.dock, &mut self.dock_narrow] {
+            if let Some(path) = dock.find_tab(&tab) {
+                let _ = dock.set_active_tab(path);
+                dock.set_focused_node_and_surface(path.node_path());
+            }
+        }
+    }
+
     fn close_focused_tab(&mut self, narrow: bool) {
         if !std::mem::take(&mut self.model.close_focused) {
             return;
         }
-        let dock = if narrow {
-            &mut self.dock_narrow
-        } else {
-            &mut self.dock
-        };
-        let Some((_, &mut tab)) = dock.find_active_focused() else {
-            self.model.set_error("no tab has focus".into());
-            return;
-        };
+        let tab = self.model.focus;
         if tab == Tab::Queue {
             self.model.set_error("The Queue cannot be closed".into());
-        } else if let Some(path) = dock.find_tab(&tab) {
+            return;
+        }
+        let dock = self.dock_mut(narrow);
+        if let Some(path) = dock.find_tab(&tab) {
             dock.remove_tab(path);
             self.model.status = format!("closed {}", tab.title());
             self.model.status_is_error = false;
+            self.focus_tab(Tab::Queue);
+        } else {
+            self.model.set_error(format!("{} is not open", tab.title()));
         }
     }
 
@@ -530,19 +644,71 @@ impl PulseApp {
                 }
             });
         }
-        if ctx.egui_wants_keyboard_input() {
+        // Only a text field keeps the keys. Another focused widget (egui moves focus on Tab and
+        // the arrows) is dropped: panel focus is ours, see `Model::focus`.
+        if ctx.text_edit_focused() {
             return;
         }
-        ctx.input_mut(|i| {
-            if i.consume_key(Modifiers::NONE, Key::J)
-                || i.consume_key(Modifiers::NONE, Key::ArrowDown)
-            {
-                out.push(Command::SelectNext);
+        ctx.memory_mut(|mem| {
+            if let Some(id) = mem.focused() {
+                mem.surrender_focus(id);
             }
-            if i.consume_key(Modifiers::NONE, Key::K)
-                || i.consume_key(Modifiers::NONE, Key::ArrowUp)
-            {
-                out.push(Command::SelectPrev);
+        });
+        let focus = m.focus;
+        let mut cycle: i32 = 0;
+        ctx.input_mut(|i| {
+            if i.consume_key(Modifiers::SHIFT, Key::Tab) {
+                cycle = -1;
+            } else if i.consume_key(Modifiers::NONE, Key::Tab) {
+                cycle = 1;
+            }
+            let next = i.consume_key(Modifiers::NONE, Key::J)
+                || i.consume_key(Modifiers::NONE, Key::ArrowDown);
+            let prev = i.consume_key(Modifiers::NONE, Key::K)
+                || i.consume_key(Modifiers::NONE, Key::ArrowUp);
+            let home = i.consume_key(Modifiers::NONE, Key::Home);
+            let end = i.consume_key(Modifiers::NONE, Key::End);
+            let enter = i.consume_key(Modifiers::NONE, Key::Enter);
+            match focus {
+                Tab::Queue => {
+                    let rows: Vec<String> = match m.queue_view() {
+                        Some(Ok(q)) => q.rows.iter().map(|r| r.id.clone()).collect(),
+                        _ => vec![],
+                    };
+                    if next {
+                        out.push(Command::SelectNext);
+                    }
+                    if prev {
+                        out.push(Command::SelectPrev);
+                    }
+                    if home {
+                        out.extend(rows.first().cloned().map(Command::Select));
+                    }
+                    if end {
+                        out.extend(rows.last().cloned().map(Command::Select));
+                    }
+                }
+                Tab::Evidence => {
+                    if next {
+                        m.move_ev_cursor(EvStep::Next);
+                    }
+                    if prev {
+                        m.move_ev_cursor(EvStep::Prev);
+                    }
+                    if home {
+                        m.move_ev_cursor(EvStep::Home);
+                    }
+                    if end {
+                        m.move_ev_cursor(EvStep::End);
+                    }
+                    if enter {
+                        let ids = m.support_ids();
+                        if let Some(id) = m.ev_cursor.and_then(|c| ids.get(c)) {
+                            out.push(Command::Select(id.clone()));
+                        }
+                    }
+                }
+                Tab::Inspector | Tab::History => {}
             }
             if i.consume_key(Modifiers::NONE, Key::A) {
                 out.push(Command::ToggleAuthorFilter);
@@ -551,6 +717,11 @@ impl PulseApp {
                 out.push(Command::ToggleReadyFilter);
             }
         });
+        if cycle != 0 {
+            let at = PANEL_ORDER.iter().position(|t| *t == focus).unwrap_or(0) as i32;
+            let to = (at + cycle).rem_euclid(PANEL_ORDER.len() as i32) as usize;
+            self.focus_tab(PANEL_ORDER[to]);
+        }
     }
 }
 

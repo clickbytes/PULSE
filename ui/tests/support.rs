@@ -61,8 +61,65 @@ pub fn window_at(tmp: TempDir, repo: PathBuf, state: PathBuf, size: egui::Vec2) 
     let app = PulseApp::with_state(Some(&repo), Some(state.clone()));
     let mut h = Harness::builder()
         .with_size(size)
+        // Only egui_dock's two splitters lack a name (checked again 2026-12-15); see a11y.rs.
         .with_accessibility_check(false)
         .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+    h.run();
+    Win {
+        h,
+        repo,
+        state,
+        _tmp: tmp,
+    }
+}
+
+/// A scratch git repository with the given files in one commit.
+pub fn scratch_repo(files: &[(&str, &str)]) -> (TempDir, PathBuf) {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("scratch");
+    std::fs::create_dir_all(&dir).unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args([
+                "-c",
+                "safe.directory=*",
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "-C",
+            ])
+            .arg(&dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    git(&["init", "--quiet", "-b", "main"]);
+    for (p, c) in files {
+        let full = dir.join(p);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(full, c).unwrap();
+    }
+    git(&["add", "-A"]);
+    git(&["commit", "--quiet", "-m", "scratch"]);
+    (tmp, dir)
+}
+
+/// The bars and the four panels without the dock, with kittest's accessibility check ON.
+pub fn flat_window() -> Win {
+    let (tmp, repo) = clone_bundle("half-life-3");
+    let state = tmp.path().join("state.json");
+    let app = PulseApp::with_state(Some(&repo), Some(state.clone()));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 1400.0))
+        .build_ui_state(|ui, app: &mut PulseApp| app.draw_flat(ui), app);
     h.run();
     Win {
         h,

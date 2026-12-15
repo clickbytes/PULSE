@@ -1,6 +1,6 @@
 //! The panels: pure drawing of `pulse::view` answers. Clicks and keys become `Command`s in `out`.
 use crate::theme::{AMBER, CARD, LINE, MINT, MUTED, ROSE, SELECTION, SKY};
-use crate::{amber, status_text, Model};
+use crate::{amber, status_text, Model, Tab};
 use eframe::egui::{
     self, Color32, CornerRadius, Frame, Label, Margin, RichText, Sense, Stroke, TextEdit,
 };
@@ -28,6 +28,14 @@ fn kind_letter(kind: &str) -> String {
             .next()
             .map(|c| c.to_uppercase().to_string())
             .unwrap_or_default(),
+    }
+}
+
+fn problems_text(n: usize) -> String {
+    if n == 1 {
+        "1 file could not be read".to_string()
+    } else {
+        format!("{n} files could not be read")
     }
 }
 
@@ -176,7 +184,17 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                 if filter.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     let t = m.filter_text.trim();
                     if looks_like_id(t) {
-                        out.push(Command::Select(t.to_uppercase()));
+                        // Rule: the record is selected. If it is among the rows the filter
+                        // shows, the filter text stays (it narrowed the queue to it). If it is not
+                        // in the queue (a claim, say), the text is cleared, so the queue does not
+                        // show "0 shown" next to a record that was found.
+                        let id = t.to_uppercase();
+                        let in_rows = matches!(m.queue_view(),
+                            Some(Ok(q)) if q.rows.iter().any(|r| r.id == id));
+                        out.push(Command::Select(id));
+                        if !in_rows {
+                            out.push(Command::SetFilterText(String::new()));
+                        }
                     }
                 }
 
@@ -321,10 +339,8 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             .iter()
             .map(|(p, r)| format!("{p}: {r}"))
             .collect();
-        ui.label(
-            RichText::new(format!("{} files could not be read", q.problems.len())).color(ROSE),
-        )
-        .on_hover_text(list.join("\n"));
+        ui.label(RichText::new(problems_text(q.problems.len())).color(ROSE))
+            .on_hover_text(list.join("\n"));
     }
     let (needs, waiting): (Vec<&QueueRow>, Vec<&QueueRow>) =
         q.rows.iter().partition(|r| is_author(r));
@@ -599,8 +615,14 @@ pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             if i.support.is_empty() {
                 ui.label(muted("none"));
             }
-            for s in &i.support {
-                card().show(ui, |ui| {
+            for (idx, s) in i.support.iter().enumerate() {
+                let here = m.focus == Tab::Evidence && m.ev_cursor == Some(idx);
+                let frame = if here {
+                    card().stroke(Stroke::new(1.5, SELECTION))
+                } else {
+                    card()
+                };
+                let shown = frame.show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         id_link(ui, &s.id, out);
@@ -633,6 +655,9 @@ pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                         )));
                     }
                 });
+                if here && m.ev_scroll.take() {
+                    shown.response.scroll_to_me(None);
+                }
             }
             section(ui, format!("Rests on it ({})", i.rests_on_it.len()));
             list_or_none(ui, &i.rests_on_it, out);
