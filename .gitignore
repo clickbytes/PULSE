@@ -6,3 +6,7 @@ __pycache__/
 *.sqlite*
 *.db
 /.pulse-local/
+# egui_kittest writes these next to a snapshot when it differs
+ui/tests/snapshots/*.diff.png
+ui/tests/snapshots/*.old.png
+ui/tests/snapshots/*.new.png
