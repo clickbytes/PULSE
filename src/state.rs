@@ -84,6 +84,17 @@ impl State {
         Ok(())
     }
 
+    /// The window's saved state (key `ui`), if any. Owned by the view layer, opaque here.
+    pub fn ui(&self) -> Option<&Value> {
+        self.doc.get("ui")
+    }
+
+    /// Replaces the window's saved state and writes the file atomically.
+    pub fn set_ui(&mut self, ui: Value) -> Result<()> {
+        self.doc["ui"] = ui;
+        self.save()
+    }
+
     fn map(&mut self, key: &str) -> &mut Map<String, Value> {
         self.doc[key].as_object_mut().expect("state section")
     }

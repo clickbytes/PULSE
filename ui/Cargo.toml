@@ -1,0 +1,9 @@
+[package]
+name = "pulse-ui"
+version = "0.0.1"
+edition = "2021"
+description = "PULSE read-only window (M2 slice). Draws pulse::view; never reads git itself."
+publish = false
+
+[dependencies]
+pulse = { path = ".." }

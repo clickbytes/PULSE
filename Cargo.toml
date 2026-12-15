@@ -11,6 +11,14 @@ sha2 = "0.10"
 # The time-matters claim registry is TOML.
 toml = "0.8"
 serde_json = "1"
+# Typed view structs (src/view.rs) are serialisable so the window can save its state.
+serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 tempfile = "3"
+
+# The window lives in its own crate so the core never depends on a GUI (D20). `cargo test` at the
+# root still runs only the core; use `-p pulse-ui` or `--workspace` for the window.
+[workspace]
+members = [".", "ui"]
+default-members = ["."]

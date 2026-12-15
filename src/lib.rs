@@ -13,4 +13,5 @@ pub mod rules;
 pub mod since;
 pub mod state;
 pub mod timeline;
+pub mod view;
 pub mod workspace;

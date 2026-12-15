@@ -1,0 +1,457 @@
+//! The view layer (D21): typed, serialisable answers the window draws. Every function here is
+//! deterministic for a given commit and does no drawing. The window (`pulse-ui`) never reads git
+//! itself; a terminal client could render the same structs.
+//!
+//! Absent things are explicit (`Presence::Absent`), never filled from another revision.
+use crate::git::{Error, Git, Result};
+use crate::{evidence, inbox, record, registry, retro, timeline};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+
+/// One opened repository. The head is resolved once, when the session opens, so every answer in a
+/// session refers to the same commit until `refresh` is called.
+#[derive(Debug, Clone)]
+pub struct Session {
+    git: Git,
+    path: PathBuf,
+    head: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RevKind {
+    Head,
+    Tag,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Revision {
+    pub label: String,
+    /// Full commit id.
+    pub commit: String,
+    pub kind: RevKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum RevSpec {
+    #[default]
+    Head,
+    Commit(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct QueueFilter {
+    pub only_author: bool,
+    pub only_ready: bool,
+    /// Kinds to show (`questions`, `tasks`, `registry claim`, ...); empty shows all.
+    pub kinds: Vec<String>,
+    /// Case-insensitive substring of the id or the title.
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QueueRow {
+    pub id: String,
+    pub kind: String,
+    pub status: String,
+    pub title: String,
+    pub needs: Vec<String>,
+    pub waiting_on: Vec<String>,
+    pub ready: bool,
+    /// `records` (ResearchGraph files) or `registry` (TOML claims).
+    pub source: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QueueView {
+    pub commit: String,
+    pub rows: Vec<QueueRow>,
+    pub total: usize,
+    pub hidden_by_filter: usize,
+    pub unreadable_registry_files: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SupportRow {
+    pub id: String,
+    pub kind: Option<String>,
+    pub status: Option<String>,
+    pub title: Option<String>,
+    pub also_supports: Vec<String>,
+    /// The support is named but no record with that id exists at this revision.
+    pub missing: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Presence {
+    Present,
+    /// Not present at this revision; `at` is the short commit that was asked about.
+    Absent {
+        at: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Inspector {
+    pub id: String,
+    pub commit: String,
+    pub presence: Presence,
+    pub kind: Option<String>,
+    pub status: Option<String>,
+    pub title: Option<String>,
+    pub statement: Option<String>,
+    pub fields: Vec<(String, String)>,
+    pub support: Vec<SupportRow>,
+    pub rests_on_it: Vec<String>,
+    pub cited_in_prose_by: Vec<String>,
+    /// Status changes up to this revision, oldest first: (short commit, status).
+    pub history: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RetroView {
+    pub then: Inspector,
+    pub now: Inspector,
+    pub status_changed: bool,
+    pub statement_changed: bool,
+    pub withdrawn: bool,
+    pub absent_at_now: bool,
+    pub support_added: Option<Vec<String>>,
+    pub support_removed: Option<Vec<String>>,
+    /// Records that rest on this one as of `now`: (record, field, distance).
+    pub affected: Vec<(String, String, usize)>,
+}
+
+/// What the window saves under the state file's `ui` key.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiState {
+    pub version: u32,
+    pub repo: Option<PathBuf>,
+    pub revision: RevSpec,
+    pub selected: Option<String>,
+    pub filter: QueueFilter,
+    /// Opaque to the core; owned by `pulse-ui` (the dock arrangement).
+    pub layout: Option<Value>,
+}
+
+impl Default for UiState {
+    fn default() -> Self {
+        UiState {
+            version: UI_STATE_VERSION,
+            repo: None,
+            revision: RevSpec::Head,
+            selected: None,
+            filter: QueueFilter::default(),
+            layout: None,
+        }
+    }
+}
+
+pub const UI_STATE_VERSION: u32 = 1;
+
+impl UiState {
+    /// Reads a saved state. A missing value gives the default; a value of another version or shape
+    /// is an error, so the caller can say so instead of silently starting over.
+    pub fn from_value(v: Option<&Value>) -> Result<UiState> {
+        let Some(v) = v else {
+            return Ok(UiState::default());
+        };
+        let s: UiState = serde_json::from_value(v.clone())
+            .map_err(|e| Error(format!("saved window state is not readable: {e}")))?;
+        if s.version != UI_STATE_VERSION {
+            return Err(Error(format!(
+                "saved window state has version {}, this build reads {UI_STATE_VERSION}",
+                s.version
+            )));
+        }
+        Ok(s)
+    }
+
+    pub fn to_value(&self) -> Value {
+        serde_json::to_value(self).unwrap_or(Value::Null)
+    }
+}
+
+fn strings(v: &Value) -> Vec<String> {
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn opt_str(v: &Value) -> Option<String> {
+    v.as_str().map(str::to_string)
+}
+
+/// Position of a kind in the queue order rule.
+fn kind_rank(kind: &str) -> usize {
+    [
+        "questions",
+        "decisions",
+        "tasks",
+        "claims",
+        "registry claim",
+    ]
+    .iter()
+    .position(|k| *k == kind)
+    .unwrap_or(5)
+}
+
+/// The queue order rule of `docs/PLAN-IT2.md` (P0): `needs` contains `author` first; then kind in
+/// the order questions, decisions, tasks, claims, registry claim; then `open` before `proposed`;
+/// then id ascending.
+pub fn queue_order(a: &QueueRow, b: &QueueRow) -> std::cmp::Ordering {
+    let key = |r: &QueueRow| {
+        (
+            !r.needs.iter().any(|n| n == "author"),
+            kind_rank(&r.kind),
+            r.status != "open",
+            r.id.clone(),
+        )
+    };
+    key(a).cmp(&key(b))
+}
+
+impl Session {
+    pub fn open(path: &Path) -> Result<Session> {
+        let git = Git::open(path)?;
+        let head = git.commit("HEAD")?;
+        Ok(Session {
+            git,
+            path: path.to_path_buf(),
+            head,
+        })
+    }
+
+    /// Resolves HEAD again (after the repository moved on).
+    pub fn refresh(&mut self) -> Result<()> {
+        self.head = self.git.commit("HEAD")?;
+        Ok(())
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn head(&self) -> &str {
+        &self.head
+    }
+
+    pub fn git(&self) -> &Git {
+        &self.git
+    }
+
+    /// The commit a revision names. A commit that does not exist is an error, never HEAD.
+    pub fn resolve(&self, rev: &RevSpec) -> Result<String> {
+        match rev {
+            RevSpec::Head => Ok(self.head.clone()),
+            RevSpec::Commit(c) => self.git.commit(c),
+        }
+    }
+
+    /// HEAD first, then tags, newest tagged commit first (ties by name).
+    pub fn revisions(&self) -> Result<Vec<Revision>> {
+        let mut tags = self.git.tags()?;
+        tags.sort_by(|a, b| b.time.cmp(&a.time).then(a.name.cmp(&b.name)));
+        let mut out = vec![Revision {
+            label: "HEAD".into(),
+            commit: self.head.clone(),
+            kind: RevKind::Head,
+        }];
+        out.extend(tags.into_iter().map(|t| Revision {
+            label: t.name,
+            commit: t.commit,
+            kind: RevKind::Tag,
+        }));
+        Ok(out)
+    }
+
+    pub fn queue(&self, rev: &RevSpec, f: &QueueFilter) -> Result<QueueView> {
+        let commit = self.resolve(rev)?;
+        let v = inbox::inbox(&self.git, &commit)?;
+        let mut rows: Vec<QueueRow> = v["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|i| QueueRow {
+                id: i["id"].as_str().unwrap_or("").to_string(),
+                kind: i["kind"].as_str().unwrap_or("").to_string(),
+                status: i["status"].as_str().unwrap_or("").to_string(),
+                title: i["title"].as_str().unwrap_or("").to_string(),
+                needs: strings(&i["needs"]),
+                waiting_on: strings(&i["waiting_on"]),
+                ready: i["ready"].as_bool().unwrap_or(false),
+                source: if i["kind"] == "registry claim" {
+                    "registry"
+                } else {
+                    "records"
+                }
+                .into(),
+            })
+            .collect();
+        rows.sort_by(queue_order);
+        let total = rows.len();
+        let text = f.text.to_lowercase();
+        rows.retain(|r| {
+            (!f.only_author || r.needs.iter().any(|n| n == "author"))
+                && (!f.only_ready || r.ready)
+                && (f.kinds.is_empty() || f.kinds.contains(&r.kind))
+                && (text.is_empty()
+                    || r.id.to_lowercase().contains(&text)
+                    || r.title.to_lowercase().contains(&text))
+        });
+        Ok(QueueView {
+            commit: Git::short(&commit),
+            hidden_by_filter: total - rows.len(),
+            total,
+            rows,
+            unreadable_registry_files: strings(&v["unreadable_registry_files"]),
+        })
+    }
+
+    pub fn inspect(&self, rev: &RevSpec, id: &str) -> Result<Inspector> {
+        let commit = self.resolve(rev)?;
+        let short = Git::short(&commit);
+        let snap = record::load(&self.git, &commit)?;
+        let Some(rec) = snap.records.iter().find(|r| r.id == id) else {
+            // A claim of a TOML registry is a record too, without declared edges.
+            let reg = registry::load(&self.git, &mut self.git.batch()?, &commit)?;
+            if let Some(c) = reg.claims.iter().find(|c| c.id == id) {
+                return Ok(Inspector {
+                    id: id.into(),
+                    commit: short,
+                    presence: Presence::Present,
+                    kind: Some("registry claim".into()),
+                    status: Some(c.status.clone()),
+                    title: None,
+                    statement: Some(c.statement.clone()),
+                    fields: vec![
+                        ("file".into(), c.file.clone()),
+                        ("kind".into(), c.kind.clone()),
+                    ],
+                    support: vec![],
+                    rests_on_it: vec![],
+                    cited_in_prose_by: vec![],
+                    history: vec![],
+                });
+            }
+            return Ok(Inspector {
+                id: id.into(),
+                commit: short.clone(),
+                presence: Presence::Absent { at: short },
+                kind: None,
+                status: None,
+                title: None,
+                statement: None,
+                fields: vec![],
+                support: vec![],
+                rests_on_it: vec![],
+                cited_in_prose_by: vec![],
+                history: vec![],
+            });
+        };
+        let ev = evidence::evidence(&self.git, &commit, id)?;
+        let support = ev["support"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|s| SupportRow {
+                id: s["id"].as_str().unwrap_or("").to_string(),
+                kind: opt_str(&s["kind"]),
+                status: opt_str(&s["status"]),
+                title: opt_str(&s["title"]),
+                also_supports: strings(&s["also_supports"]),
+                missing: s["missing"] == true,
+            })
+            .collect();
+        let path = format!("{}/{id}.md", rec.dir);
+        let history = timeline::status_history(&self.git, &commit, &path)?
+            .iter()
+            .map(|h| {
+                (
+                    h["commit"].as_str().unwrap_or("").to_string(),
+                    h["status"].as_str().unwrap_or("").to_string(),
+                )
+            })
+            .collect();
+        Ok(Inspector {
+            id: id.into(),
+            commit: short,
+            presence: Presence::Present,
+            kind: Some(rec.dir.clone()),
+            status: rec.status().map(str::to_string),
+            title: rec
+                .fields
+                .get("title")
+                .map(|t| t.trim().trim_matches('"').to_string()),
+            statement: rec.statement(),
+            fields: rec
+                .fields
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+            support,
+            rests_on_it: strings(&ev["rests_on_it"]),
+            cited_in_prose_by: strings(&ev["cited_in_prose_by"]),
+            history,
+        })
+    }
+
+    /// The record at `at` and at `now`, with what later commits corrected. `at` must be an
+    /// ancestor of `now`.
+    pub fn retro(&self, id: &str, at: &RevSpec, now: &RevSpec) -> Result<RetroView> {
+        let (a, n) = (self.resolve(at)?, self.resolve(now)?);
+        let r = retro::retrospect(&self.git, id, &a, &n)?;
+        let c = &r["corrections"];
+        let opt_list = |v: &Value| v.as_array().map(|_| strings(v));
+        Ok(RetroView {
+            then: self.inspect(&RevSpec::Commit(a.clone()), id)?,
+            now: self.inspect(&RevSpec::Commit(n.clone()), id)?,
+            status_changed: c["status_changed"] == true,
+            statement_changed: c["statement_changed"] == true,
+            withdrawn: c["withdrawn"] == true,
+            absent_at_now: c["absent_at_now"] == true,
+            support_added: opt_list(&c["support_added"]),
+            support_removed: opt_list(&c["support_removed"]),
+            affected: r["affected"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|x| {
+                    (
+                        x["record"].as_str().unwrap_or("").to_string(),
+                        x["via"].as_str().unwrap_or("").to_string(),
+                        x["depth"].as_u64().unwrap_or(0) as usize,
+                    )
+                })
+                .collect(),
+        })
+    }
+}
+
+/// The row after the selected one; the first row when nothing (or an unknown id) is selected; the
+/// last row stays selected at the end.
+pub fn next_row(rows: &[QueueRow], selected: Option<&str>) -> Option<String> {
+    let i = selected.and_then(|s| rows.iter().position(|r| r.id == s));
+    match i {
+        None => rows.first(),
+        Some(i) => rows.get(i + 1).or(rows.get(i)),
+    }
+    .map(|r| r.id.clone())
+}
+
+/// The row before the selected one; the first row stays selected at the start; the last row when
+/// nothing (or an unknown id) is selected.
+pub fn prev_row(rows: &[QueueRow], selected: Option<&str>) -> Option<String> {
+    let i = selected.and_then(|s| rows.iter().position(|r| r.id == s));
+    match i {
+        None => rows.last(),
+        Some(i) => rows.get(i.saturating_sub(1)),
+    }
+    .map(|r| r.id.clone())
+}
