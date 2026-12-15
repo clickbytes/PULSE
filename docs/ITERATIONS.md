@@ -2,6 +2,29 @@
 
 Working record of sustained iterations. Newest first. The plan for iteration 2 (first read-only window, 3 hours, lead + Sonnet + Haiku) is in `docs/PLAN-IT2.md`. Each entry has the question, the evidence and what it changed. Team: lead (integration, Rust, review, records) and one worker (independent Python oracles, then review). The worker never edits the same files as the lead.
 
+## Iteration 2 · 2026-12-15 17:07 → (planned end 20:07)
+
+**Question.** Can a native window answer the three PULSE questions on one real repository, with every visible number traced to an oracle? Plan and exit criteria X1 to X9: `docs/PLAN-IT2.md`. Team: lead (Opus), one Sonnet worker (`ui/`), one Haiku worker (oracle, walkthrough, reviews).
+
+| Task | Owner | State | Evidence |
+|---|---|---|---|
+| P0 workspace + view contract | lead | done 17:10 | `src/view.rs`, `cargo build --workspace` |
+| T2 view layer | lead | done | `tests/view.rs`, 13 tests |
+| T3 oracle for the view | Haiku | done | `tools/oracle_view.py`, `fixtures/real/expected_view.json`, run twice byte-identical |
+| G2 view equals oracle | lead | passed | `view_equals_the_independent_oracle` |
+| T5 keyboard walkthrough | Haiku | done, keys fixed by lead | `docs/UI-WALKTHROUGH.md` (20 steps; gaps G1, G2, G4 closed) |
+| T1 stack spike | Sonnet | done, G1 go | `ui/SPIKE.md`; lead ran the release binary: process "PULSE" responding |
+| T6 command registry | lead | done | `src/command.rs`, 3 tests |
+| IT5 R1/R3/R4 | lead | fixed | regression in `tests/review.rs` |
+| CI: view oracle, UI job, fixture sums | lead | pushed | `.github/workflows/ci.yml` |
+| T4 panels | Sonnet | running | owner's first look at the spike: "slabo" (weak); T4 brief carries a visual spec |
+| R1 review of view + commands | Haiku | running | `docs/REVIEW-UI1.md` |
+
+**Findings so far.**
+- The fixture checksum of `expected_relations.json` was stale since iteration 1 and nothing checked it. Fixed; CI now checks every sum.
+- egui_dock 0.23 draws its splitters without an accessible name, so kittest's accessibility check is off in the smoke test (open item).
+- The release build is 74 s clean, 8 s incremental, the binary is 7.6 MiB, and the core keeps zero GUI dependencies (`cargo tree -p pulse`).
+
 ## Iteration 1 · 2026-12-15 13:55 →
 
 **Questions.** (a) Do the synthetic rules of M0 pass A01 to A05 in Rust? (b) How much of a repository's real structure sits outside front-matter fields? (c) Can the second real format, the TOML registry of time-matters, be read with the same discipline?
