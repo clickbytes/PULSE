@@ -111,3 +111,4 @@ Commit: none. The only file changed by this final check is this section of `docs
 ### K12 (lead, 19:45)
 
 - K12 fixed: a connection over the limit gets `busy`, a FIN and a short drain on its own thread, so Windows no longer resets it before the client reads the answer. Against the release window the independent client's `attack` then passed 20 of 20 in four runs in a row (before: intermittent failures of 27, 29 and 31-34). Control tests: 28 on Windows, three runs; 29 on Linux.
+- K10 fixed (19:53): an unknown option, an option without its value, or a second repository path stops the start with exit code 2 and a message (`--contrl 0`, `--state`, two paths and `-x` tried on the release binary); a normal start still opens the window.

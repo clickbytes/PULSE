@@ -12,7 +12,7 @@ fn main() -> eframe::Result {
     let mut args = std::env::args_os().skip(1);
     while let Some(a) = args.next() {
         if a == "--state" {
-            state = args.next().map(PathBuf::from);
+            state = Some(value(&mut args, "--state"));
         } else if a == "--control" {
             let text = args
                 .next()
@@ -34,9 +34,14 @@ fn main() -> eframe::Result {
                 None => refuse_start("--size needs WIDTHxHEIGHT, for example 1440x900"),
             }
         } else if a == "--control-token-file" {
-            token_file = args.next().map(PathBuf::from);
+            token_file = Some(value(&mut args, "--control-token-file"));
         } else if a == "--control-write-root" {
-            write_root = args.next().map(PathBuf::from);
+            write_root = Some(value(&mut args, "--control-write-root"));
+        } else if a.to_string_lossy().starts_with('-') {
+            // An unknown or misspelt option is an error, not a repository path (REVIEW-UI3 K10).
+            refuse_start(&format!("unknown option {}", a.to_string_lossy()));
+        } else if repo.is_some() {
+            refuse_start("one repository per window (D23): give one path");
         } else {
             repo = Some(PathBuf::from(a));
         }
@@ -71,4 +76,12 @@ fn default_state_path() -> Option<PathBuf> {
 fn refuse_start(msg: &str) -> ! {
     eprintln!("pulse-ui: {msg}");
     std::process::exit(2);
+}
+
+/// The value after an option; a missing value stops the start instead of being ignored.
+fn value(args: &mut impl Iterator<Item = std::ffi::OsString>, name: &str) -> PathBuf {
+    match args.next() {
+        Some(v) if !v.to_string_lossy().starts_with("--") => PathBuf::from(v),
+        _ => refuse_start(&format!("{name} needs a value")),
+    }
 }
