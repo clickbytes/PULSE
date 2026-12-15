@@ -111,8 +111,9 @@ with `tests/support/mod.rs::bundle`). Live checkouts for manual runs: `D:\Git\or
   Re-read the file after formatting; prefer the Edit tool with the exact current text.
 - Git Bash `/tmp` is not visible to Windows Python. Use the scratchpad path.
 - Files written by Python on Windows get CRLF unless `newline="\n"`; CI on Linux then sees a diff.
-- `tools/verify.py` treats `[x](y.md)` in docs as a link and fails if `y.md` does not exist, also
-  inside back-ticks. Describe example links in words.
+- `tools/verify.py` treats any Markdown link syntax in docs as a link, also inside back-ticks, and
+  fails if the target file does not exist. Describe example links in words. Run it without a pipe,
+  so its exit code is not hidden (this very file first failed that way).
 - Run git with `-c safe.directory=*` in temporary clones and worktrees on this machine.
 - Paths from repository content are untrusted: a newline or NUL in a path broke the batch protocol.
 - A speed-up is code that needs a review: two optimisations in iteration 1 introduced defects.
