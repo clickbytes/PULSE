@@ -28,6 +28,8 @@ Working record of sustained iterations. Newest first. The plan for iteration 2 (
 **Findings so far.**
 - `timeline::id_of` stripped only `claims/`, so `status_history` of every question, task and decision was silently empty since iteration 1. The tests covered only claims. Found by timing the view on fate-of-carbon.
 - Timing on a quiet machine (fate-of-carbon, 34 queue rows, release): queue 255-278 ms on first open, inspect 25-50 ms after the commit is cached (`examples/view_timing.rs`). Timings taken while other builds ran were 3-6 times higher and are not used.
+- Large repositories (release, 2 compilers running in the background): the synthetic 9 900-record repository of T19 takes 962 ms for the first queue (the commit is loaded once) and then 20-40 ms for each inspect. time-matters (48 registry claims) takes 247 ms for the queue. A revision change on a large repository would freeze the window for about a second, so view calls move off the frame thread (C2).
+- `pulse replay` (C1) applies window commands headless: the command registry is shared by the window and the CLI.
 - The fixture checksum of `expected_relations.json` was stale since iteration 1 and nothing checked it. Fixed; CI now checks every sum.
 - egui_dock 0.23 draws its splitters without an accessible name, so kittest's accessibility check is off in the smoke test (open item).
 - The release build is 74 s clean, 8 s incremental, the binary is 7.6 MiB, and the core keeps zero GUI dependencies (`cargo tree -p pulse`).
