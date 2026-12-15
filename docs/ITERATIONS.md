@@ -29,7 +29,11 @@ Working record of sustained iterations. Newest first. The plan for iteration 2 (
 | C5 large-repository timing | lead | done | 9 900 records: first queue 962 ms, inspect 20-40 ms |
 | revision guard | lead | done | `a_revision_that_looks_like_an_option_is_refused`; every git call with a revision checks it |
 | C3 spec + independent client | Haiku | done | `docs/CONTROL-CHANNEL.md` (44 tests, lead's decisions), `tools/control_client.py` |
-| C3 control channel | Sonnet | running | |
+| C3 control channel | Sonnet | done | `ui/tests/control.rs` 27 tests; independent client against the real window: walkthrough 2-17 pass; first real-window screenshot opened by the lead |
+| worker panic hardening | Sonnet (lead review) | done | lead's review of `worker.rs` found a dead worker would show "loading" forever; 2 tests |
+| C6 workspace inbox | lead | done | `pulse workspace --inbox`: 438 waiting in 20 projects, 63 for the author in 16 |
+| C4 security review + live attack | Haiku | running | `docs/REVIEW-UI3.md` |
+| polish round 2, start screen, help | Sonnet | running | |
 
 **Findings so far.**
 - `timeline::id_of` stripped only `claims/`, so `status_history` of every question, task and decision was silently empty since iteration 1. The tests covered only claims. Found by timing the view on fate-of-carbon.
