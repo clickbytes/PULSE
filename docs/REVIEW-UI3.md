@@ -91,3 +91,23 @@ Reviewer: independent security pass against `docs/CONTROL-CHANNEL.md` (decisions
 - K2 fixed: the token is read from the raw JSON and checked before the envelope is validated. A line that is not JSON gets the authentication delay and counts toward the three failures; its answer stays `bad_request` (test 23 keeps its expectation).
 - Verified on Windows (28 control tests) and on Linux in the container (29 with the Unix-only ones).
 - Still open for iteration 3: K3, K4, K5, K7 (port-file errors), K9, K10, K11.
+
+## Final check (HEAD 0ec0f87, K1 and K2 fixes)
+
+Run 19:36 to 19:41, by the reviewer. Windows: scratch folder `c5` (window pid 71112, port 64760) and folder `c5/b` (window pid 92220). Both were stopped by process id.
+
+- Build: `cargo build -p pulse-ui --release` ok.
+- K2 (auth before parse): fixed. 20 malformed lines with no token: the first three get `unauthorized` after 1.0 s each, then the connection closes. A token-less request with a valid body also gets `unauthorized` after the delay. A valid token with an unknown command variant gets `bad_request`.
+- K1 (path allowlist): fixed for the names in the list. Each of the 21 probe paths sent to `screenshot`: 20 refused with "the path may hold only letters, digits, dot, dash and underscore" or the existing reserved-name, component or suffix messages; 1 allowed (`probe/ok.png`, a valid path, written inside the write root). Refused names: `NUL .png`, `nul. .png`, `CON .png`, `COM¹.png`, `COM² .png`, `LPT¹.png`, `CONIN$.png`, `CONOUT$.png`, `..\x.png`, `...\p.png`, `a.png.`, `a.png ` (trailing space), `a/../b.png`, `./a.png`, `\\?\x.png`, `C:x.png`, `x.png:s`, `shots/CON/x.png`, `con.PNG`, `NUL.txt.png`. No file was written for any refused name; `...` was not created.
+- Attack, window c5, run 1 and run 2: 15 PASS, 2 SKIP (14, 28), 1 SKIP (37: write root set, not applicable), and FAIL on tests 29, 31, 32, 33 and 34 in both runs. The failures are "no answer" (29, 32) and "busy" (31, 33, 34), which suggests the connection slots were not free after test 29. Not root-caused.
+- Attack, window b: run 1 FAIL on test 27 (the ninth connection got no answer, closed=true, not busy); run 2 FAIL on 29, 31, 32, 33, 34; run 3 20 PASS. So the failures are intermittent, not tied to one run.
+- Walkthrough on window c5 (`--write-root`): 16 of 16 steps PASS; screenshots written for steps 9 and 16.
+- Screenshot of C-0013: `select` applied; state shows selected C-0013; PNG at `C:\Users\ppotepa\AppData\Local\Temp\claude\s\643139544036\scratchpad\c5\shots\c0013.png` (207418 bytes). The image shows the Inspector for C-0013 and the queue with 8 shown of 8 (filters on from the walkthrough).
+
+New finding (K12, risk, run): when the connection limit is reached, `accept_loop` writes the `busy` line and drops the socket without reading the client's request (`ui/src/control.rs`, the busy branch). If the client's bytes are unread on close, Windows can send a reset, and the client sees no answer. Test 27 showed this once (window b, run 1). Expected: write `busy`, then shut down the write side and drain briefly, as `serve` does. The same reasoning may explain the "no answer" on request 201 in test 29 (the refusal path also closes after reading), but that is not confirmed.
+
+Commit: none. The only file changed by this final check is this section of `docs/REVIEW-UI3.md`.
+
+### K12 (lead, 19:45)
+
+- K12 fixed: a connection over the limit gets `busy`, a FIN and a short drain on its own thread, so Windows no longer resets it before the client reads the answer. Against the release window the independent client's `attack` then passed 20 of 20 in four runs in a row (before: intermittent failures of 27, 29 and 31-34). Control tests: 28 on Windows, three runs; 29 on Linux.

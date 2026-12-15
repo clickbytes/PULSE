@@ -623,10 +623,25 @@ fn accept_loop(listener: TcpListener, sh: Arc<Shared>) {
         let peer_port = peer.map(|p| p.port()).unwrap_or(0);
         if sh.conns.fetch_add(1, Ordering::SeqCst) >= sh.cfg.max_connections {
             sh.conns.fetch_sub(1, Ordering::SeqCst);
-            let mut s = stream;
-            let _ = s.set_write_timeout(Some(Duration::from_secs(5)));
-            let _ = writeln!(s, "{}", failure(Kind::Busy, "too many connections"));
             sh.log.line("connection refused busy");
+            // Answer and close politely on a short-lived thread (REVIEW-UI3 K12): dropping the
+            // socket with the client's request unread lets Windows reset the connection before
+            // the client reads `busy`. The accept loop does not wait for it.
+            std::thread::spawn(move || {
+                let mut s = stream;
+                let _ = s.set_write_timeout(Some(Duration::from_secs(5)));
+                let _ = writeln!(s, "{}", failure(Kind::Busy, "too many connections"));
+                let _ = s.shutdown(Shutdown::Write);
+                let _ = s.set_read_timeout(Some(Duration::from_millis(200)));
+                let mut sink = [0u8; 4096];
+                let mut drained = 0usize;
+                while drained < MAX_LINE {
+                    match s.read(&mut sink) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => drained += n,
+                    }
+                }
+            });
             continue;
         }
         let sh2 = sh.clone();
