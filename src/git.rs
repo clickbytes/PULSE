@@ -481,7 +481,7 @@ impl Batch {
     /// Bytes of the blob with this object id.
     pub fn read_blob(&mut self, sha: &str) -> Result<Vec<u8>> {
         Self::check_line(sha, "")?;
-        if !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        if sha.is_empty() || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(Error(format!("{sha:?} is not an object id")));
         }
         writeln!(self.stdin, "{sha}")?;
