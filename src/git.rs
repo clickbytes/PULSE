@@ -456,6 +456,39 @@ impl Git {
     }
 }
 
+/// One answer line of `git cat-file --batch`.
+enum Head<'a> {
+    /// `<request> missing` or `<request> ambiguous`. The request echoes the name, which may hold
+    /// spaces, so this is recognised by its last word, never by the number of words (REVIEW-IT1
+    /// R2: a missing `data/a b.csv` was read as an object of kind `b.csv` and size `missing`,
+    /// and the reader then waited for a byte that never came).
+    Missing,
+    /// `<request> ambiguous`: a short revision that names more than one object.
+    Ambiguous,
+    /// `<object id> <kind> <size>`: object ids hold no spaces.
+    Object { kind: &'a str, size: usize },
+}
+
+fn parse_head(head: &str) -> Result<Head<'_>> {
+    let line = head.trim_end_matches(['\n', '\r']);
+    if line.ends_with(" missing") {
+        return Ok(Head::Missing);
+    }
+    if line.ends_with(" ambiguous") {
+        return Ok(Head::Ambiguous);
+    }
+    let parts: Vec<&str> = line.split(' ').collect();
+    match parts.as_slice() {
+        [sha, kind, size] if sha.bytes().all(|b| b.is_ascii_hexdigit()) => Ok(Head::Object {
+            kind,
+            size: size
+                .parse()
+                .map_err(|_| Error(format!("bad size line {head:?}")))?,
+        }),
+        _ => Err(Error(format!("unexpected answer from git: {head:?}"))),
+    }
+}
+
 impl Batch {
     /// The batch protocol is line based: a newline in a name would split one request into two and
     /// answer for another object. Such names are refused here and the caller takes the slow path.
@@ -477,13 +510,12 @@ impl Batch {
         self.stdin.flush()?;
         let mut head = String::new();
         self.stdout.read_line(&mut head)?;
-        let parts: Vec<&str> = head.split_whitespace().collect();
-        let [_, kind, size] = parts.as_slice() else {
+        let Head::Object { kind, size } = parse_head(&head)? else {
             return Ok(None);
         };
-        let mut buf = vec![0; size.parse::<usize>().unwrap_or(0) + 1];
+        let mut buf = vec![0; size + 1];
         self.stdout.read_exact(&mut buf)?;
-        if *kind != "tree" {
+        if kind != "tree" {
             return Ok(None);
         }
         buf.pop();
@@ -515,19 +547,13 @@ impl Batch {
         self.stdin.flush()?;
         let mut head = String::new();
         self.stdout.read_line(&mut head)?;
-        let parts: Vec<&str> = head.split_whitespace().collect();
-        let [_, kind, size] = parts.as_slice() else {
+        let Head::Object { kind, size } = parse_head(&head)? else {
             return Err(Error(format!("object {sha} is missing")));
         };
-        let mut buf = vec![
-            0;
-            size.parse::<usize>()
-                .map_err(|_| Error(format!("bad size line {head:?}")))?
-                + 1
-        ];
+        let mut buf = vec![0; size + 1];
         self.stdout.read_exact(&mut buf)?;
         buf.pop();
-        if *kind != "blob" {
+        if kind != "blob" {
             return Err(Error(format!("object {sha} is a {kind}, not a file")));
         }
         Ok(buf)
@@ -540,15 +566,13 @@ impl Batch {
         self.stdin.flush()?;
         let mut head = String::new();
         self.stdout.read_line(&mut head)?;
-        let parts: Vec<&str> = head.split_whitespace().collect();
-        match parts.as_slice() {
-            [_, "missing"] | [_, "ambiguous"] => Ok(false),
-            [_, kind, size] => {
-                let mut skip = vec![0; size.parse::<usize>().unwrap_or(0) + 1];
+        match parse_head(&head)? {
+            Head::Missing | Head::Ambiguous => Ok(false),
+            Head::Object { kind, size } => {
+                let mut skip = vec![0; size + 1];
                 self.stdout.read_exact(&mut skip)?;
-                Ok(*kind == "tree")
+                Ok(kind == "tree")
             }
-            _ => Err(Error(format!("unexpected answer from git: {head:?}"))),
         }
     }
 
@@ -559,26 +583,21 @@ impl Batch {
         self.stdin.flush()?;
         let mut head = String::new();
         self.stdout.read_line(&mut head)?;
-        let parts: Vec<&str> = head.split_whitespace().collect();
-        match parts.as_slice() {
-            [_, "missing"] => Ok(None),
-            [_, "blob", size] => {
-                let mut buf = vec![
-                    0;
-                    size.parse::<usize>()
-                        .map_err(|_| Error(format!("bad size line {head:?}")))?
-                ];
+        match parse_head(&head)? {
+            Head::Missing => Ok(None),
+            Head::Ambiguous => Err(Error(format!("unexpected answer from git: {head:?}"))),
+            Head::Object { kind: "blob", size } => {
+                let mut buf = vec![0; size];
                 self.stdout.read_exact(&mut buf)?;
                 let mut nl = [0u8; 1];
                 self.stdout.read_exact(&mut nl)?;
                 Ok(Some(buf))
             }
-            [_, other, size] => {
-                let mut skip = vec![0; size.parse::<usize>().unwrap_or(0) + 1];
+            Head::Object { kind, size } => {
+                let mut skip = vec![0; size + 1];
                 self.stdout.read_exact(&mut skip)?;
-                Err(Error(format!("{rev}:{path} is a {other}, not a file")))
+                Err(Error(format!("{rev}:{path} is a {kind}, not a file")))
             }
-            _ => Err(Error(format!("unexpected answer from git: {head:?}"))),
         }
     }
 

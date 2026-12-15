@@ -1194,3 +1194,33 @@ fn workspace_inbox_sums_what_waits_in_each_project() {
         "opt-in only"
     );
 }
+
+/// REVIEW-IT1 R2 (reproduced in iteration 3 by the open-items register): a missing path with a
+/// space made the batch reader wait for ever, because `HEAD:a b.csv missing` was read as an
+/// object of kind `b.csv` and size `missing`. Each call runs on a thread with a time limit.
+#[test]
+fn it1_r2_a_missing_path_with_a_space_does_not_hang_the_batch_reader() {
+    let r = Scratch::new();
+    r.commit_bytes(&[("data/x y.csv", b"a,b\n"), ("data/z.csv", b"c\n")], "c");
+    let git = r.git();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut b = git.batch().unwrap();
+        let missing = b.read("HEAD", "data/a b.csv").unwrap();
+        let missing_dir = b.list("HEAD", "no such/dir").unwrap();
+        let present = b.read("HEAD", "data/x y.csv").unwrap();
+        let after = b.read("HEAD", "data/z.csv").unwrap();
+        tx.send((missing, missing_dir, present, after)).unwrap();
+    });
+    let (missing, missing_dir, present, after) = rx
+        .recv_timeout(std::time::Duration::from_secs(20))
+        .expect("the batch reader hung on a missing path with a space");
+    assert_eq!(missing, None);
+    assert_eq!(missing_dir, None);
+    assert_eq!(present.as_deref(), Some(&b"a,b\n"[..]));
+    assert_eq!(
+        after.as_deref(),
+        Some(&b"c\n"[..]),
+        "the stream stays in step"
+    );
+}

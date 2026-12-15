@@ -54,6 +54,9 @@ const PANEL_ORDER: [Tab; 4] = [Tab::Queue, Tab::Inspector, Tab::Evidence, Tab::H
 /// command changed those inputs (never git in an unchanged frame).
 pub struct Model {
     pub session: Option<Session>,
+    /// Why the last attempt to open a repository failed; repeated when a command needs one, so a
+    /// later command does not hide the reason behind "no repository is open".
+    pub open_error: Option<String>,
     pub repo: Option<PathBuf>,
     pub ui: UiState,
     pub revisions: Vec<Revision>,
@@ -109,6 +112,7 @@ impl Model {
     fn new(repo: Option<&Path>) -> Model {
         let mut m = Model {
             session: None,
+            open_error: None,
             repo: repo.map(Path::to_path_buf),
             ui: UiState::default(),
             revisions: vec![],
@@ -149,6 +153,7 @@ impl Model {
         if let Some(p) = repo {
             m.open_text = p.display().to_string();
             if let Err(e) = m.install(&p.display().to_string()) {
+                m.open_error = Some(e.clone());
                 m.set_error(e);
             }
         }
@@ -167,7 +172,18 @@ impl Model {
                 self.status = format!("opened {typed}");
                 self.status_is_error = false;
             }
-            Err(e) => self.set_error(e),
+            Err(e) => {
+                self.open_error = Some(e.clone());
+                self.set_error(e);
+            }
+        }
+    }
+
+    /// The message for a command that needs an open repository.
+    fn no_repository(&self) -> String {
+        match &self.open_error {
+            Some(e) => format!("no repository is open ({e})"),
+            None => "no repository is open".into(),
         }
     }
 
@@ -175,15 +191,19 @@ impl Model {
         let path = PathBuf::from(typed);
         let session = match Session::open(&path) {
             Ok(s) => s,
-            Err(_) => {
-                // A repository without a commit opens as a repository, then has no HEAD.
-                return Err(if pulse::git::Git::open(&path).is_ok() {
-                    "This repository has no commits yet".to_string()
-                } else {
-                    format!("not a git repository: {typed}")
+            Err(e) => {
+                // A repository without a commit opens as a repository, then has no HEAD. Any
+                // other failure keeps git's own reason.
+                return Err(match pulse::git::Git::open(&path) {
+                    Ok(g) if g.commit("HEAD").is_err() => {
+                        "This repository has no commits yet".to_string()
+                    }
+                    Ok(_) => format!("cannot open {typed}: {e}"),
+                    Err(_) => format!("not a git repository: {typed}"),
                 });
             }
         };
+        self.open_error = None;
         if let Some(w) = self.worker.take() {
             w.quit();
         }
@@ -232,8 +252,9 @@ impl Model {
     /// Like `run`, and says whether the command was applied (the control channel needs that).
     pub fn try_run(&mut self, cmd: Command) -> Result<(), String> {
         let Some(session) = self.session.clone() else {
-            self.set_error("no repository is open".into());
-            return Err("no repository is open".into());
+            let e = self.no_repository();
+            self.set_error(e.clone());
+            return Err(e);
         };
         // The row commands read the queue; ignore them until the queue they would walk is loaded,
         // so a press never makes the UI thread load a commit.
@@ -287,8 +308,12 @@ impl Model {
 
     /// F5: resolve HEAD again, drop every cached answer.
     pub fn refresh_head(&mut self) {
+        if self.session.is_none() {
+            let e = self.no_repository();
+            self.set_error(e);
+            return;
+        }
         let Some(s) = self.session.as_mut() else {
-            self.set_error("no repository is open".into());
             return;
         };
         match s.refresh() {

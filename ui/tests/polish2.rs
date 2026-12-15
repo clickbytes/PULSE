@@ -97,6 +97,33 @@ fn an_empty_repository_says_it_has_no_commits() {
     );
 }
 
+/// Found by the Linux window run of iteration 3: after a failed open, every later command said
+/// only "no repository is open", hiding why the open failed. The reason now stays.
+#[test]
+fn a_command_after_a_failed_open_repeats_why_it_failed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("empty");
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = std::process::Command::new("git")
+        .args(["init", "--quiet", "-b", "main"])
+        .arg(&dir)
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let mut app = pulse_ui::PulseApp::new(Some(&dir));
+    let e = app
+        .model
+        .try_run(pulse::command::Command::SelectNext)
+        .unwrap_err();
+    assert!(e.contains("no commits yet"), "{e}");
+    app.model.open_repo(tmp.path().to_str().unwrap());
+    assert!(
+        app.model.status.contains("not a git repository"),
+        "{}",
+        app.model.status
+    );
+}
+
 #[test]
 fn f1_lists_the_catalogue_and_escape_closes_it() {
     let mut w = window();
