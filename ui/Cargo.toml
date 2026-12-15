@@ -5,5 +5,26 @@ edition = "2021"
 description = "PULSE read-only window (M2 slice). Draws pulse::view; never reads git itself."
 publish = false
 
+[lib]
+name = "pulse_ui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pulse-ui"
+path = "src/main.rs"
+
 [dependencies]
 pulse = { path = ".." }
+# glow (OpenGL) renderer: no GPU stack beyond a normal driver; accesskit lets tests query labels.
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "accesskit", "x11", "wayland"] }
+egui_dock = { version = "0.23", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# No wgpu/snapshot here: CI has no GPU. See the `snapshots` feature.
+egui_kittest = "0.38.1"
+
+[features]
+# Local PNG snapshots (needs a GPU): cargo test -p pulse-ui --features snapshots
+snapshots = ["egui_kittest/snapshot", "egui_kittest/wgpu"]
