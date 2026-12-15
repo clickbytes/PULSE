@@ -1,0 +1,36 @@
+{
+  "contract": 1,
+  "synthetic": true,
+  "scope": {
+    "lab": "systems",
+    "project": "synapse"
+  },
+  "claim": {
+    "alias": "C-017",
+    "revision": 2,
+    "text": "Each workload stays within its latency budget."
+  },
+  "dataset": {
+    "alias": "D-031",
+    "revision": 1,
+    "file": "synapse.csv",
+    "key": "id",
+    "sha256": "10a8f159e5498ae026e695a8b79b0fad24a575bbb6f86317796eaf9a46a316db",
+    "required_ids": [
+      "S013",
+      "S001",
+      "S002"
+    ]
+  },
+  "rule": "budget-v1",
+  "unit": "ms",
+  "threshold": 0,
+  "comparison": "upper",
+  "views": {
+    "all": [
+      "S013",
+      "S001",
+      "S002"
+    ]
+  }
+}

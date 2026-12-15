@@ -1,0 +1,37 @@
+# PULSE · Research Studio
+
+**Product handoff · 2026-12-15 · Clickbytes · working name**
+
+[Polski start](START_PL.md) · [Offline index](START.html) · [Reference prototype](prototypes/PULSE_SEED.html) · [First agent task](prompts/INITIAL_AGENT.md)
+
+PULSE is a local workspace for coordinating research across projects and AI agents. A researcher can inspect why a claim changed, follow the evidence to a specific sample, ask for a check and see what happened to that request in another project. The terminal and code editor are supporting tools.
+
+This repository seed contains the product specification, interactive design references, synthetic acceptance data, experiments and a first implementation brief. The native application has yet to be built. Unpack the whole directory and open START.html in a browser. The prototype alone also works offline. Use the original files locally if a repository viewer displays HTML as text.
+
+## A five-minute walkthrough
+
+1. Open SEED and select C-017. Inspect F-042 and F-057. A finding about nine samples and a counterexample to a broader claim can both be valid.
+2. Compare revisions in History. Open the residual chart, select s = 0.0125, then try Queue verification. The agent and clock are simulated.
+3. Propose F-042 to SEED-G and inspect LINKZ. Try Queue, Dev, Extensions and Ctrl+K. Reload clears demo edits.
+4. Read the [prototype corrections](docs/UX.md) before turning any interaction into a requirement. The mockup deliberately remains an immutable record.
+
+## Read by purpose
+
+| Need | Start here |
+|---|---|
+| Product and user outcomes | [Product](docs/PRODUCT.md) |
+| Workspace, graph, charts and inspection | [UX](docs/UX.md) |
+| Data, identity, provenance and time | [Domain](docs/DOMAIN.md) |
+| Execution boundaries, technical choices | [Architecture](docs/ARCHITECTURE.md) |
+| LINKZ, agents, MCP, skills, LAMB | [Integrations](docs/INTEGRATIONS.md) |
+| Choices, risks and unresolved research | [Decision register](docs/DECISIONS.md) |
+| Implementation order | [Roadmap](ROADMAP.md) |
+| Testable outcomes | [Acceptance](docs/ACCEPTANCE.md) · [Fixture contract](contracts/README.md) |
+| Prior work and evidence | [Archive guide](archive/README.md) |
+| Instructions for coding agents | [AGENTS.md](AGENTS.md) · [Launch prompt](prompts/INITIAL_AGENT.md) |
+
+## Reproduce the baseline
+
+From this directory run `python3 -B tools/verify.py` or `py -3 -B tools/verify.py` with Python 3.10+. Only the standard library is needed. This verifies the handoff files and synthetic examples. Historical experiments have separate instructions. Python and Node are tools for reproducing prior work, with no proposed runtime dependency for PULSE.
+
+The archive is historical evidence. Current product documents take priority over old reviews and interactive shortcuts. Technical recommendations are revisable. No external accounts, sibling repositories, credentials or submodules are required to explore the package. There is no license grant or release declaration in this handoff.

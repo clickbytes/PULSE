@@ -1,0 +1,225 @@
+{
+  "baseline_passed": 32,
+  "baseline_total": 32,
+  "fixtures": [
+    {
+      "name": "Old success, newer failure",
+      "events": [
+        "start a",
+        "finish a pass",
+        "start b",
+        "finish b fail"
+      ],
+      "delivery_indices": [
+        1,
+        2,
+        3,
+        4,
+        1,
+        2
+      ],
+      "want": {
+        "check": "fail",
+        "run": "b",
+        "turn": "running",
+        "pending": []
+      },
+      "stats": {
+        "orders": 180,
+        "raw_wrong": 165,
+        "raw_false_pass": 48,
+        "raw_phantom_question": 0,
+        "ordered_wrong": 0,
+        "snapshot_wrong": 0,
+        "snapshot_bad_prefix": 0
+      },
+      "example": {
+        "order": [
+          1,
+          1,
+          2,
+          2,
+          4,
+          3
+        ],
+        "got": {
+          "check": "running",
+          "run": "b",
+          "turn": "running",
+          "pending": []
+        }
+      }
+    },
+    {
+      "name": "Duplicate across resync",
+      "events": [
+        "open r",
+        "gap",
+        "resync running"
+      ],
+      "delivery_indices": [
+        1,
+        2,
+        3,
+        1
+      ],
+      "want": {
+        "check": "not_run",
+        "run": "",
+        "turn": "running",
+        "pending": []
+      },
+      "stats": {
+        "orders": 12,
+        "raw_wrong": 9,
+        "raw_false_pass": 0,
+        "raw_phantom_question": 3,
+        "ordered_wrong": 0,
+        "snapshot_wrong": 0,
+        "snapshot_bad_prefix": 0
+      },
+      "example": {
+        "order": [
+          1,
+          1,
+          3,
+          2
+        ],
+        "got": {
+          "check": "not_run",
+          "run": "",
+          "turn": "unknown",
+          "pending": []
+        }
+      }
+    },
+    {
+      "name": "Two requests, one resolved",
+      "events": [
+        "open r",
+        "open s",
+        "resolve r"
+      ],
+      "delivery_indices": [
+        1,
+        2,
+        3,
+        1
+      ],
+      "want": {
+        "check": "not_run",
+        "run": "",
+        "turn": "running",
+        "pending": [
+          "s"
+        ]
+      },
+      "stats": {
+        "orders": 12,
+        "raw_wrong": 0,
+        "raw_false_pass": 0,
+        "raw_phantom_question": 0,
+        "ordered_wrong": 0,
+        "snapshot_wrong": 0,
+        "snapshot_bad_prefix": 0
+      },
+      "example": null
+    },
+    {
+      "name": "Edit invalidates verified inputs",
+      "events": [
+        "start a",
+        "finish a pass",
+        "change B"
+      ],
+      "delivery_indices": [
+        1,
+        2,
+        3,
+        1
+      ],
+      "want": {
+        "check": "stale",
+        "run": "a",
+        "turn": "running",
+        "pending": []
+      },
+      "stats": {
+        "orders": 12,
+        "raw_wrong": 10,
+        "raw_false_pass": 2,
+        "raw_phantom_question": 0,
+        "ordered_wrong": 0,
+        "snapshot_wrong": 0,
+        "snapshot_bad_prefix": 0
+      },
+      "example": {
+        "order": [
+          1,
+          2,
+          1,
+          3
+        ],
+        "got": {
+          "check": "running",
+          "run": "a",
+          "turn": "running",
+          "pending": []
+        }
+      }
+    },
+    {
+      "name": "Old snapshot after interruption",
+      "events": [
+        "resync running",
+        "open r",
+        "end interrupted"
+      ],
+      "delivery_indices": [
+        1,
+        2,
+        3,
+        1
+      ],
+      "want": {
+        "check": "not_run",
+        "run": "",
+        "turn": "interrupted",
+        "pending": []
+      },
+      "stats": {
+        "orders": 12,
+        "raw_wrong": 8,
+        "raw_false_pass": 0,
+        "raw_phantom_question": 2,
+        "ordered_wrong": 0,
+        "snapshot_wrong": 0,
+        "snapshot_bad_prefix": 0
+      },
+      "example": {
+        "order": [
+          1,
+          2,
+          3,
+          1
+        ],
+        "got": {
+          "check": "not_run",
+          "run": "",
+          "turn": "running",
+          "pending": []
+        }
+      }
+    }
+  ],
+  "controls": {
+    "replay_restores_delta_reader": true,
+    "middle_gap_requires_replay_for_deltas": true,
+    "lost_final_stays_stale": true,
+    "resync_repairs": true,
+    "wrong_epoch_rejected": true,
+    "upstream_duplicate_still_misleads": true,
+    "final_view_has_no_pending_history": true
+  },
+  "scope": "Final current state only. No transport, terminal, agent, or real failure frequency."
+}

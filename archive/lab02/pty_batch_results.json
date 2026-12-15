@@ -1,0 +1,606 @@
+[
+  {
+    "workers": 1,
+    "results": [
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 11776,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      }
+    ]
+  },
+  {
+    "workers": 10,
+    "results": [
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 11776,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 11776,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 11776,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      }
+    ]
+  },
+  {
+    "workers": 20,
+    "results": [
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 11776,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 11776,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      },
+      {
+        "result": "pass",
+        "platform": "linux",
+        "python": "3.12.16",
+        "initial_columns_rows": [
+          120,
+          40
+        ],
+        "resized_columns_rows": [
+          80,
+          24
+        ],
+        "paused_read_EAGAIN_after_bytes": 13824,
+        "verified_payload_bytes_without_viewers": 1048576,
+        "same_child": true,
+        "input_writes": 1,
+        "child_exit": 0,
+        "limits": "Raw Linux PTY only. No GUI/TUI, full VT, agent, Windows, or actual client reconnection. EAGAIN byte count varies."
+      }
+    ]
+  }
+]

@@ -1,0 +1,738 @@
+{
+  "passed": 32,
+  "total": 32,
+  "cases": [
+    {
+      "label": "Codex completed without test",
+      "events": [
+        "end completed"
+      ],
+      "expected_subset": {
+        "turn": "completed",
+        "check": "not_run"
+      },
+      "actual": {
+        "turn": "completed",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Codex cancellation",
+      "events": [
+        "end interrupted"
+      ],
+      "expected_subset": {
+        "turn": "interrupted",
+        "check": "not_run"
+      },
+      "actual": {
+        "turn": "interrupted",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Codex API error",
+      "events": [
+        "end failed"
+      ],
+      "expected_subset": {
+        "turn": "failed",
+        "check": "not_run"
+      },
+      "actual": {
+        "turn": "failed",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Non-terminal enum on terminal event",
+      "events": [
+        "end inProgress"
+      ],
+      "expected_subset": {
+        "turn": "unknown"
+      },
+      "actual": {
+        "turn": "unknown",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Unknown enum",
+      "events": [
+        "end new_status"
+      ],
+      "expected_subset": {
+        "turn": "unknown"
+      },
+      "actual": {
+        "turn": "unknown",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Claude background",
+      "events": [
+        "start b",
+        "stop active"
+      ],
+      "expected_subset": {
+        "turn": "response_seen",
+        "background": "active",
+        "check": "running"
+      },
+      "actual": {
+        "turn": "response_seen",
+        "check": "running",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "active",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Claude absent list",
+      "events": [
+        "stop unknown"
+      ],
+      "expected_subset": {
+        "turn": "response_seen",
+        "background": "unknown",
+        "check": "not_run"
+      },
+      "actual": {
+        "turn": "response_seen",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Continuation after stop",
+      "events": [
+        "stop empty",
+        "continue"
+      ],
+      "expected_subset": {
+        "turn": "running",
+        "check": "not_run"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "empty",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Hook without confirmed request",
+      "events": [
+        "hook_hint"
+      ],
+      "expected_subset": {
+        "pending": [],
+        "advice": true,
+        "alerts": 0
+      },
+      "actual": {
+        "turn": "running",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": true
+      },
+      "ok": true
+    },
+    {
+      "label": "Confirmed request",
+      "events": [
+        "S1/E1/T1|open r"
+      ],
+      "expected_subset": {
+        "pending": [
+          "r"
+        ],
+        "alerts": 1
+      },
+      "actual": {
+        "turn": "running",
+        "check": "not_run",
+        "pending": [
+          "r"
+        ],
+        "alerts": 1,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Duplicate across views",
+      "events": [
+        "open r",
+        "view GUI",
+        "open r",
+        "view TUI"
+      ],
+      "expected_subset": {
+        "pending": [
+          "r"
+        ],
+        "alerts": 1
+      },
+      "actual": {
+        "turn": "running",
+        "check": "not_run",
+        "pending": [
+          "r"
+        ],
+        "alerts": 1,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Clear on interrupt",
+      "events": [
+        "open r",
+        "end interrupted",
+        "resolve r",
+        "open r"
+      ],
+      "expected_subset": {
+        "pending": [],
+        "alerts": 1,
+        "turn": "interrupted"
+      },
+      "actual": {
+        "turn": "interrupted",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 1,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Resolve before old replay",
+      "events": [
+        "resolve r",
+        "open r"
+      ],
+      "expected_subset": {
+        "pending": [],
+        "alerts": 0
+      },
+      "actual": {
+        "turn": "running",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Parallel requests",
+      "events": [
+        "open r",
+        "open s",
+        "resolve r"
+      ],
+      "expected_subset": {
+        "pending": [
+          "s"
+        ],
+        "alerts": 2
+      },
+      "actual": {
+        "turn": "running",
+        "check": "not_run",
+        "pending": [
+          "s"
+        ],
+        "alerts": 2,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Gap freezes pending",
+      "events": [
+        "open r",
+        "gap",
+        "open s"
+      ],
+      "expected_subset": {
+        "pending": [],
+        "connected": false,
+        "turn": "unknown"
+      },
+      "actual": {
+        "turn": "unknown",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 1,
+        "live": true,
+        "connected": false,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Resync no alerts",
+      "events": [
+        "open r",
+        "gap",
+        "resync running"
+      ],
+      "expected_subset": {
+        "pending": [],
+        "alerts": 1,
+        "connected": true,
+        "turn": "running"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 1,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Foreign event filtered",
+      "events": [
+        "S2/E1/T1|end completed",
+        "S1/E1/T0|open r",
+        "S1/E0/T1|finish b pass"
+      ],
+      "expected_subset": {
+        "pending": [],
+        "turn": "running",
+        "check": "not_run"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Shell return",
+      "events": [
+        "open r",
+        "exit",
+        "open s",
+        "resync running"
+      ],
+      "expected_subset": {
+        "live": false,
+        "connected": false,
+        "pending": []
+      },
+      "actual": {
+        "turn": "unknown",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 1,
+        "live": false,
+        "connected": false,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Bogus success text",
+      "events": [
+        "screen SUCCESS",
+        "silence"
+      ],
+      "expected_subset": {
+        "turn": "running",
+        "check": "not_run"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Test outlives turn",
+      "events": [
+        "start b",
+        "end completed"
+      ],
+      "expected_subset": {
+        "turn": "completed",
+        "check": "running"
+      },
+      "actual": {
+        "turn": "completed",
+        "check": "running",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Test failed after reply",
+      "events": [
+        "start b",
+        "end completed",
+        "finish b fail"
+      ],
+      "expected_subset": {
+        "check": "fail",
+        "turn": "completed"
+      },
+      "actual": {
+        "turn": "completed",
+        "check": "fail",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Matching evidence",
+      "events": [
+        "start b",
+        "finish b pass"
+      ],
+      "expected_subset": {
+        "check": "pass",
+        "turn": "running"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "pass",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Stale after success",
+      "events": [
+        "start b",
+        "finish b pass",
+        "change B"
+      ],
+      "expected_subset": {
+        "check": "stale"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "stale",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Input changed then restored",
+      "events": [
+        "start b",
+        "change B",
+        "change A",
+        "finish b pass"
+      ],
+      "expected_subset": {
+        "check": "stale"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "stale",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Different run",
+      "events": [
+        "start b",
+        "start c",
+        "finish b pass"
+      ],
+      "expected_subset": {
+        "check": "running"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "running",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "No input digest",
+      "events": [
+        "change ?",
+        "start b",
+        "finish b pass"
+      ],
+      "expected_subset": {
+        "check": "unknown"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "unknown",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Orphan test result",
+      "events": [
+        "finish b pass"
+      ],
+      "expected_subset": {
+        "check": "not_run"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "not_run",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Conflicting results",
+      "events": [
+        "start b",
+        "finish b fail",
+        "finish b pass"
+      ],
+      "expected_subset": {
+        "check": "unknown"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "unknown",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Same result twice",
+      "events": [
+        "start b",
+        "finish b pass",
+        "finish b pass"
+      ],
+      "expected_subset": {
+        "check": "pass"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "pass",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Another session resolves current question",
+      "events": [
+        "open r",
+        "S2/E1/T1|resolve r"
+      ],
+      "expected_subset": {
+        "pending": [
+          "r"
+        ],
+        "alerts": 1
+      },
+      "actual": {
+        "turn": "running",
+        "check": "not_run",
+        "pending": [
+          "r"
+        ],
+        "alerts": 1,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Passed test independent of agent failure",
+      "events": [
+        "start b",
+        "finish b pass",
+        "end failed"
+      ],
+      "expected_subset": {
+        "turn": "failed",
+        "check": "pass"
+      },
+      "actual": {
+        "turn": "failed",
+        "check": "pass",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    },
+    {
+      "label": "Rerun after edit",
+      "events": [
+        "start b",
+        "finish b pass",
+        "change B",
+        "start c",
+        "finish c pass"
+      ],
+      "expected_subset": {
+        "check": "pass"
+      },
+      "actual": {
+        "turn": "running",
+        "check": "pass",
+        "pending": [],
+        "alerts": 0,
+        "live": true,
+        "connected": true,
+        "background": "unknown",
+        "advice": false
+      },
+      "ok": true
+    }
+  ]
+}

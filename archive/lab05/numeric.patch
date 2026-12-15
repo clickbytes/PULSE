@@ -1,0 +1,23 @@
+--- model_before.py
++++ model.py
+@@ -46,9 +46,20 @@
+     c.execute('insert or ignore into blob values(?,?)',(h,data))
+     return h
+ def evaluate(obj,data):
++    if obj['rule']=='exp-v1' and obj.get('series') not in ('coarse','fine'):
++        raise ValueError('invalid series')
++    try: result=_values(obj,data)
++    except (OverflowError, ZeroDivisionError, KeyError, TypeError) as e:
++        raise ValueError('invalid data') from e
++    if not result or any(not math.isfinite(v) for _,v in result):
++        raise ValueError('invalid result')
++    return result
++def _values(obj,data):
+     if digest(data)!=obj['artifact']: raise ValueError('wrong artifact')
+     rows=lines(data)
+     if obj['rule']=='exp-v1':
++        if any(r['grid'] not in ('both','fine') or not math.isfinite(float(r['s'])) for r in rows):
++            raise ValueError('invalid grid')
+         return [(r['id'],100*(float(r['observed'])/math.exp(float(r['s']))-1))
+             for r in rows if obj['series']=='fine' or r['grid']=='both']
+     if obj['rule']=='budget-v1':

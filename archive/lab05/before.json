@@ -1,0 +1,13 @@
+{
+  "first": {
+    "visible": 40,
+    "challenges": 0,
+    "median_ms": 4.4837
+  },
+  "split": {
+    "visible": 40,
+    "challenges": 1,
+    "median_ms": 0.0287
+  },
+  "nonfinite": "missed"
+}

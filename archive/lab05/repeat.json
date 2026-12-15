@@ -1,0 +1,70 @@
+{
+  "system": "Linux",
+  "python": "3.12.16",
+  "sqlite": "3.55.0",
+  "checks": {
+    "01 coarse": true,
+    "02 refined": true,
+    "03 absent": true,
+    "04 isolated IDs": true,
+    "05 duplicate sample": true,
+    "06 tamper": true,
+    "07 immutable": true,
+    "08 relation types": true,
+    "09 unrelated": true,
+    "10 other lab": true,
+    "11 route": true,
+    "12 redelivery": true,
+    "13 crash before commit": true,
+    "14 crash after commit": true,
+    "15 retry": true,
+    "16 conflict": true,
+    "17 reorder": true,
+    "18 changed input": true,
+    "19 new process": true,
+    "20 dismiss": true,
+    "21 concurrent": true,
+    "22 unchanged findings": true
+  },
+  "metrics": [
+    {
+      "nodes": 1000,
+      "edges": 3000,
+      "write_sec": 0.016,
+      "one_hop_ms": [
+        0.004,
+        0.017
+      ],
+      "closure_ms": [
+        1.628,
+        1.915
+      ]
+    },
+    {
+      "nodes": 10000,
+      "edges": 30000,
+      "write_sec": 0.241,
+      "one_hop_ms": [
+        0.005,
+        0.007
+      ],
+      "closure_ms": [
+        26.564,
+        28.204
+      ]
+    },
+    {
+      "nodes": 50000,
+      "edges": 150000,
+      "write_sec": 1.589,
+      "one_hop_ms": [
+        0.006,
+        0.008
+      ],
+      "closure_ms": [
+        191.077,
+        207.288
+      ]
+    }
+  ]
+}

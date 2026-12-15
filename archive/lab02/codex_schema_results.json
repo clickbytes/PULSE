@@ -1,0 +1,30 @@
+{
+  "version": "codex-cli 0.172.0-alpha.2",
+  "turn_envelope_required": [
+    "threadId",
+    "turn"
+  ],
+  "turn_required": [
+    "id",
+    "items",
+    "status"
+  ],
+  "status_ref": {
+    "$ref": "#/definitions/TurnStatus"
+  },
+  "turn_enum": [
+    "completed",
+    "interrupted",
+    "failed",
+    "inProgress"
+  ],
+  "resolved_required": [
+    "requestId",
+    "threadId"
+  ],
+  "resolved_properties": [
+    "requestId",
+    "threadId"
+  ],
+  "scope": "Generated JSON schemas only. No live event was received."
+}

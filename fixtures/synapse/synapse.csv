@@ -1,0 +1,4 @@
+id,workload,latency_ms,limit_ms
+S013,small,4,5
+S001,medium,9,10
+S002,large,16,12

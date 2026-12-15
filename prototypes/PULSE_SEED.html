@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PULSE · SEED Research Debugger</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 'Segoe UI',system-ui,sans-serif;background:#f1f4f8;color:#18283d;--blue:#245add;--green:#00836f;--mut:#62738b;--border:#dce3ed}button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;background:transparent;padding:7px 10px;border-radius:7px;font-weight:550;font-size:13px}button:hover{background:#e7edf7}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #68a1ff}svg.i{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}#icons,[hidden]{display:none!important}.flex,header,.top,.title,.tail,.cmd,.tools,.stat{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0}.spread{justify-content:space-between}.mut,small{color:var(--mut)}small{font-size:12px}.blue{color:var(--blue)}.green{color:var(--green)}.amber{color:#aa5b08}.b{font-weight:650}header{background:#102038;color:white;padding:0 3%;height:62px;gap:18px}header button:hover{background:#263b57}header button{color:#e2ebf9}.logo{letter-spacing:2px;font-weight:780;font-size:17px}.logo svg{width:34px}.sep{width:1px;height:21px;background:#354864}.badge,.cap{font:650 10.5px/1.4 'Segoe UI',system-ui;letter-spacing:1.1px;text-transform:uppercase}.badge{color:#a7bdd7;border:1px solid #485b75;padding:4px 8px;border-radius:5px}.cap{color:#677990}.primary{background:var(--blue);color:white;padding:10px 15px}.primary:hover{background:#1548c1}.outline{border:1px solid #cfd9e6;background:white;padding:8px 11px}.soft{color:var(--blue);background:#eaf0ff}.soft:hover{background:#dce7ff}.ico{padding:6px;color:var(--mut)}header .ico{color:white}main{max-width:1670px;margin:auto;padding:21px 3% 30px}.title{margin-bottom:19px;flex-wrap:wrap}h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,2.1vw,32px);letter-spacing:-.8px;font-weight:680;line-height:1.28}h2{font-size:16px;letter-spacing:-.18px;font-weight:650}h3{font-size:14px}#division{margin-bottom:3px}.stat{gap:7px;font-size:13px;color:var(--mut);margin-right:12px}.stat b{color:#203249;font-size:17px}.dot{display:inline-block;width:7px;height:7px;border-radius:100%;background:currentColor;flex:none}.grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,26vw,420px);gap:17px}.card{border:1px solid var(--border);background:white;border-radius:13px;overflow:hidden;box-shadow:0 2px 3px #192e4a04}.top{min-height:51px;border-bottom:1px solid #e4e9f1;padding:8px 18px;gap:8px}.top .i{color:#526885}.num{display:inline-grid;place-items:center;min-width:21px;height:21px;font-weight:600;background:#edf1f7;color:#52637c;border-radius:6px;padding:0 6px;font-size:12px}.seg{background:#eef2f8;padding:3px;display:flex;border-radius:8px}.seg button{font-size:12px;padding:4px 10px;color:var(--mut)}.seg .on{background:white;color:#1e375c;box-shadow:0 1px 3px #0e23401a}.map{position:relative;display:grid;grid-template-columns:37% 26% 37%;grid-template-rows:1fr 67px 1fr;padding:22px clamp(22px,3vw,60px);background-color:#f8fafd;background-image:radial-gradient(#d5deeb .85px,transparent 1px);background-size:15px 15px;min-height:375px;height:clamp(375px,43vh,528px)}.node{position:relative;flex-direction:column;align-items:stretch;justify-content:center;gap:9px;text-align:left;background:white;border-radius:10px;padding:14px 16px;border:1px solid #cdd9e7;box-shadow:0 3px 7px #1a365411,0 1px 2px #1a365407;min-width:0}.node:hover{border-color:#7a9ce9;background:white;box-shadow:0 4px 16px #2b58b81f}.node .name{font-size:15px;font-weight:720;letter-spacing:.1px}.clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mark{width:30px;height:30px;flex:none;display:inline-grid;place-items:center;border-radius:8px;color:var(--accent);background:var(--wash)}.mark .i{width:18px;height:18px}.pill{display:inline-flex;align-items:center;gap:5px;font-weight:600;font-size:11px;white-space:nowrap;border-radius:12px;background:#e6f7f1;color:#007a61;padding:3px 8px}.waiting{background:#fff1d9;color:#a45b0d}.queued,.idle,.paused{background:#eef1f7;color:#526783}.done{background:#eef2ff;color:#425fc5}.node .desc{font-size:13px;font-weight:500;line-height:1.35;color:#3e516b}.tail{font-size:11.5px;color:#63748b;gap:9px}.track{overflow:hidden;background:#e9eef5;height:5px;border-radius:4px;flex:1}.track span{display:block;border-radius:4px;height:100%;background:var(--green);transition:width .32s}.probe{position:relative;align-self:stretch;justify-self:stretch;padding:0;isolation:isolate;color:#4163a7;--c:#7099e0}.probe:hover{background:none}.probe:before{content:'';position:absolute;width:100%;height:2px;background:var(--c);z-index:-1}.probe:after{content:'';position:absolute;right:2px;border-top:2px solid var(--c);border-right:2px solid var(--c);width:7px;height:7px;transform:rotate(45deg)}.probe.rev:after{left:2px;right:auto;transform:rotate(-135deg)}.probe.vert:before{height:100%;width:2px}.probe.vert:after{bottom:2px;right:auto;transform:rotate(135deg)}.probe.vert.rev:after{top:2px;left:auto;transform:rotate(-45deg)}.probe span{display:flex;align-items:center;gap:4px;background:#f3f7ff;border:1px solid #b8cbed;border-radius:20px;padding:4px 8px;font-size:11px;font-weight:600}.probe:hover span{background:#dce8ff}.probe.off{filter:grayscale(1);opacity:.62}.probe i{width:7px;height:7px;background:#336be1;border-radius:50%;position:absolute;left:0;z-index:-1;animation:pulse 3.8s linear infinite}.probe.vert i{left:calc(50% - 3.5px);top:0;animation-name:vertical;animation-duration:3s}.probe.rev i{animation-direction:reverse}.off i{display:none}@keyframes pulse{to{left:calc(100% - 7px)}}@keyframes vertical{to{top:calc(100% - 7px)}}.mapcenter{align-self:center;justify-self:center;letter-spacing:1.5px;color:#64799a;font-size:10px}.legend{min-height:37px;padding:6px 18px;border-top:1px solid #e2e8f0;gap:18px;font-size:11.5px;color:var(--mut);flex-wrap:wrap}.legend .flex{gap:6px}.feed{display:flex;flex-direction:column}.feedlist{flex:1;height:0;overflow:auto;flex-basis:0}.notice{padding:16px 18px;border-bottom:1px solid #e5eaf2}.notice:last-child{border:0}.notice .cap{font-size:10px;display:flex;align-items:center;gap:6px}.notice h3{margin:7px 0 4px;font-size:14px}.notice p,.explain{font-size:13px;line-height:1.5;color:#566984}.notice .tools{margin-top:11px;gap:6px}.notice button{font-size:12px}.notice.warn{background:#fffcf6}.warn .cap{color:#ad610e}.warn .primary{background:#233852}.notice .blue{color:var(--blue)}.notice .green{color:var(--green)}.queue{margin-top:17px}.cmd{padding:12px 17px;border-bottom:1px solid #e5ebf3;flex-wrap:wrap}.cmd input{flex:1;min-width:130px;border:0;background:white;outline-offset:3px;font-size:14px}select,textarea,.text{border:1px solid #d5deea;background:#fff;border-radius:7px;padding:8px;font-size:13px}select{max-width:165px}.cmd>svg{color:#4676cb}.tab{border-radius:0;padding:13px 10px;color:var(--mut);height:48px}.tab.on{box-shadow:inset 0 -2px var(--blue);color:var(--blue)}.queue .top{padding:0 15px}.job{display:grid;grid-template-columns:14% 1fr 14% 17% 96px;align-items:center;gap:12px;min-height:49px;padding:7px 18px;border-bottom:1px solid #ebeff5;font-size:13px}.job:last-child{border:0}.job button{text-align:left;justify-content:start;padding:5px}.job .clip{display:block}.job .flex{gap:6px}.job .tools{justify-content:end;gap:4px}.job .pill{justify-self:start}.job .track{max-width:95px}.job .mark{width:25px;height:25px}.job .mark svg{width:15px;height:15px}.list{overflow:auto;max-height:340px}.empty{padding:28px 20px;text-align:center;color:var(--mut)}.listmap{padding:8px 20px;height:clamp(375px,43vh,528px);overflow:auto}.listmap .node{margin-bottom:8px;width:100%}dialog{border:1px solid #d5dfeb;border-radius:15px;color:inherit;background:white;width:min(94vw,560px);max-height:88dvh;box-shadow:0 18px 90px #0a214a38;padding:0}dialog::backdrop{background:#0b1c3859;backdrop-filter:blur(3px)}#content{padding:18px 22px 22px}#content .row{padding:12px 0;border-bottom:1px solid #e3eaf3;display:flex;align-items:center;gap:10px;flex-wrap:wrap}#content .tools{margin-top:16px;flex-wrap:wrap}#content p{margin:6px 0 12px;overflow-wrap:anywhere}#content .row button{text-align:left}#content .field{display:grid;gap:6px;margin:12px 0;color:#516681;font-size:13px}textarea{width:100%;resize:vertical;min-height:120px}.code,pre{font:13px/1.65 Consolas,monospace;background:#13243d;color:#d9ecff;padding:16px;border:0;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px}.code{height:220px}#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#112844;color:white;border-radius:10px;padding:13px 18px;box-shadow:0 6px 20px #0002;z-index:5;max-width:92vw}footer{margin-top:13px;font-size:12px;color:var(--mut)}.menu{font-size:13px;text-align:left}.menu .grow{text-align:left}
+@media(min-width:1450px){.node{padding:18px 21px;gap:12px}.node .desc{font-size:14px}.notice{padding:18px 21px}}
+@media(max-width:1120px){.grid{grid-template-columns:1fr 300px;gap:12px}.map{padding:16px;grid-template-columns:39% 22% 39%}.node{padding:10px;gap:8px}.node .flex{gap:5px}.node .name{font-size:13px}.stat{margin:0}.title{gap:12px}.wide{display:none}.probe span{font-size:10px;padding:4px 6px}.job{grid-template-columns:15% 1fr 11% 18% 83px}}
+@media(max-width:920px){.grid{grid-template-columns:1fr}.feedlist{height:auto;max-height:310px;flex:auto}.feed{order:2}.stat{display:none}header{gap:6px}.job{grid-template-columns:19% 1fr 20% 76px;gap:6px}.job .agent{display:none}.medium{display:none}.cmd{gap:6px}.cmd input{flex-basis:80%}}
+@media(max-width:610px){header{height:53px;padding:0 10px}.logo{font-size:13px;gap:4px}.logo svg{width:25px}main{padding:15px 10px}.small,.sep{display:none}.title{gap:6px;margin-bottom:12px}.title .grow{flex-basis:100%}.map{padding:10px;grid-template-columns:44% 12% 44%;grid-template-rows:1fr 62px 1fr;height:417px}.node .flex{flex-wrap:wrap}.node .pill{font-size:10px}.node .desc{font-size:12px}.node .name{font-size:12px}.mark{width:23px;height:23px}.mapcenter{display:none}.probe:not(.vert) span{writing-mode:vertical-rl;font-size:10px;padding:5px 2px;transform:translateY(-42px)}.probe:not(.vert) span svg{display:none}.top{padding:7px 10px}.seg button{padding:4px 6px}.job{padding:9px 10px;grid-template-columns:1fr 1fr auto}.job .task{grid-column:1/-1;grid-row:1}.job .tools{grid-column:3}.queue .top{padding:0 5px;gap:0}.tab{padding:10px 7px;font-size:12px}.cmd{padding:12px 9px}.cmd select{width:29%;font-size:12px}.cmd button{flex:1;font-size:12px;padding:8px}.legend{font-size:10px;gap:8px;padding:5px 9px}.badge{font-size:9px}.name{max-width:100%}.tail{font-size:10px;gap:4px}header .ico{padding:4px}}
+@media(prefers-reduced-motion:reduce){.probe i{display:none}.track span{transition:none}}
+#views{display:flex;align-items:center;margin-bottom:16px;border-bottom:1px solid #d5deeb;gap:14px;overflow:auto}#views button{white-space:nowrap;padding:12px 14px;border-radius:0;color:#526682;border-bottom:3px solid transparent}#views .active{color:#2156d3;border-color:currentColor}#views .num{background:#dfe7f3}#views .hot{background:#ffebc4;color:#985316}
+body:not(.v3) #dev,.v3 .grid,.v3 .queue,.v1 .grid,.v2 .grid>section{display:none}.v2 main{display:grid;grid-template-columns:minmax(0,1fr) 335px;gap:16px}.v2 main>*{grid-column:1/-1}.v2 .grid{grid-column:2;grid-row:3;display:block}.v2 .feed{height:530px}.v2 .queue{grid-column:1;grid-row:3;margin:0}.v2 .title,.v2 nav,.v1 .queue{margin:0}.v1 .list,.v2 .list{max-height:62vh}
+.studio{display:grid;grid-template-columns:218px minmax(0,1fr)}.studio aside{background:#f8fafd;border-right:1px solid var(--border);padding:10px;overflow:auto}.studio aside button{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}.studio aside svg{vertical-align:middle;margin-right:8px}.studio .cap{margin:14px 10px 8px}#related button{white-space:normal;font-size:12px;overflow-wrap:anywhere}#related .pill{margin:6px 0;display:table}#buffers{display:flex;overflow:auto;background:#182941}#buffers button{border-radius:0;padding:12px 17px;color:#aabed9;white-space:nowrap}#buffers button:hover,#buffers button.soft{color:white;background:#101d31;box-shadow:inset 0 2px #56dbb1}
+#editor{display:flex;height:clamp(280px,39vh,670px);background:#101d31}#source,#lines,#log,#command{background:transparent;color:#d9e8fc;font:14px/22px Consolas,monospace;border:none;margin:0;padding:14px;tab-size:4;outline:none;border-radius:0}#lines{white-space:pre;text-align:right;color:#6380a3;overflow:hidden;padding-right:2px;min-width:48px}#source{height:100%;resize:none;white-space:pre}#log{background:#f8faff;color:#354965;height:98px;overflow:auto;padding:8px 16px;font-size:13px}.strip{padding:5px 16px;font-size:12px;border-bottom:1px solid var(--border)}#editor+.strip{background:#233856;color:#bfd6f5}#console{display:flex;align-items:center;padding:0 16px}#command{color:#192940;flex:1;padding:9px}
+@media(max-width:980px){.v2 main{display:block}.v2 .feed{height:auto}.v2 .grid,.v2 nav,.v2 .title{margin-bottom:12px}.studio{grid-template-columns:165px minmax(0,1fr)}}
+@media(max-width:680px){#views{gap:0;justify-content:space-between}#views button{padding:9px 5px;font-size:12px}#views svg,.studio aside,#context{display:none}.studio{display:block}#dev .top{flex-wrap:wrap}#repo{max-width:110px}.strip{padding:5px 8px}#dev button{font-size:12px;padding:8px}#source,#lines{font-size:12px}#lines{min-width:30px;padding-left:4px}}
+:root{color-scheme:dark;--panel:#1b1d24;--line:#343640;--hi:#b2a1ff}
+body{--blue:#b2a1ff;--green:#57deba;--border:var(--line);--mut:#a1a7b9;background:#15171d;color:#e4e6ef;font:13px/1.45 'Segoe UI',system-ui,sans-serif}
+header{height:42px;padding:0 12px;gap:12px;background:#1a1b22;border-bottom:1px solid var(--line)}.logo{font-size:14px}.logo svg{width:26px}.logo svg path{stroke:#ad96ff}header button,button{font-size:12px;color:inherit;font-weight:500;border-radius:4px}button:hover,header button:hover,.job button:hover{background:#30333f;color:white}.badge{color:#c6bbff;border-color:#514873}.searchbar{background:#252630;border:1px solid #414350;width:min(34vw,520px);justify-content:start;padding:4px 10px;color:#b9becc}.searchbar small{font-size:11px}
+#shell{display:flex;height:calc(100dvh - 66px)}#rail,#tree{flex:none;background:#191a21;border-right:1px solid var(--line);overflow:auto}#rail{display:flex;flex-direction:column;width:48px;align-items:stretch;background:#17181e}#rail button{height:48px;flex:none;color:#979caf;border-radius:0;border-left:2px solid transparent;padding:8px}#rail button:hover,#rail .chosen{color:#dfd7ff;background:#262531;border-color:#a48bff}#rail svg{width:21px;height:21px}
+#tree{width:clamp(207px,16vw,280px);resize:horizontal;min-width:184px;max-width:35vw;background:#1e2028;padding-bottom:15px}#tree .cap{padding:14px;font-weight:600;color:#b6baca}#tree button{justify-content:start;width:100%;text-align:left;padding:6px 12px;gap:8px;border-radius:0;min-height:31px;font-size:12.5px}#tree .sub{padding-left:26px}#tree .selected{background:#343049;color:#ded6ff}#tree .group{background:#252730;font-size:10px;font-weight:700;letter-spacing:1px;color:#bbc0d0;margin-top:8px}#tree .i{color:#acafc1;width:15px}#tree .selected .i{color:var(--hi)}#tree .clip{text-align:left}.dot{width:6px;height:6px}.amber{color:#ffc476}
+main{flex:1;min-width:0;padding:0;max-width:none;margin:0;overflow:auto}#views{gap:0;background:#191a21;border-bottom:1px solid var(--line);margin:0}#views button{border-right:1px solid var(--line);border-bottom:0;border-top:2px solid transparent;padding:9px 18px;font-size:12px;color:#aaaec0;min-height:41px}#views .active{color:#f3f0ff;background:#22242d;border-top-color:#ac95ff}#views .active svg,.top .i{color:#b79eff}#views .num,.num{background:#343644;color:#cdd0df;font-size:11px;height:18px;min-width:18px}#views .hot,.waiting{color:#ffd08c;background:#483728}
+.title,.v2 .title{padding:11px 18px;gap:12px;margin:0;background:#1c1e26;border-bottom:1px solid var(--line)}h1{font-size:19px;letter-spacing:-.3px}.cap{color:#9ba2b6;font-size:10px}.stat,.stat b{font-size:12px;color:#b8c0d2}.stat b{color:#eee}.primary,.primary:hover{color:white;background:#7153d6;padding:7px 13px}.primary:hover{background:#8365ee}.outline,.seg,select,textarea,.text,.soft,.cmd input{background:#282a34;border-color:#414452;color:#dfe3ef}.outline{padding:6px 10px}.soft{background:#383151;color:#d5c8ff}.soft:hover,.seg .on{background:#484063;color:#eee}.grid{grid-template-columns:minmax(0,1fr) clamp(285px,23vw,380px);gap:1px;background:var(--line)}.card,dialog{background:var(--panel);border:0;border-radius:0;box-shadow:none}.top,.legend,.notice,.job,.cmd,.queue .top,#content .row,.strip,.studio aside{border-color:var(--line)}.top{min-height:40px;padding:5px 15px}h2{font-size:13px}.map{background-color:#16171e;background-image:radial-gradient(#333541 .85px,transparent 1px);height:clamp(335px,42vh,610px);min-height:335px;padding:17px 4%;grid-template-columns:38% 24% 38%;grid-template-rows:1fr 62px 1fr}.node,.node:hover{background:#222530;color:#e8eaf3;border:1px solid #414657;border-radius:7px;padding:12px;gap:10px;box-shadow:0 4px 12px #08080d42}.node:hover{border-color:#a996ff;background:#292b38}.node .name{font-size:14px}.node .desc{font-size:12.5px;color:#c1c6d6}.mark{background:color-mix(in srgb,var(--accent) 25%,#252634);color:color-mix(in srgb,var(--accent) 44%,white);width:26px;height:26px;border-radius:5px}.tail,.legend,.notice p,.explain,.probe,.mapcenter{color:#a7afc4}.track{background:#3a3f51}.pill{font-size:10px}.pill.running{background:#1d413d;color:#6be0c1}.pill.done{background:#293853;color:#9bbfff}.pill.queued,.pill.idle,.pill.paused{background:#373945;color:#c7c9d6}
+.probe{--c:#8974d2}.probe span,.probe:hover span{background:#2c2742;border-color:#5a4a87;color:#c8b7ff}.probe:hover span{background:#423566}.probe i{background:#dbcfff}.probe.off{opacity:.72}.legend{min-height:30px;font-size:11px}.notice{padding:12px 15px}.notice h3{font-size:13px}.notice p{font-size:12px}.notice.warn{background:#302923}.warn .cap{color:#ffc77e}.warn .primary{background:#7555d6}.queue{margin:0;border-top:1px solid var(--line)}.tab{height:39px;border-radius:0}.cmd{padding:8px 14px}.cmd input{background:transparent;color:#e3e5ee}.job{min-height:40px;padding:4px 12px;font-size:12px}select{padding:6px}.job .ico{color:#bbc1d3}.v2 main{display:flex;flex-direction:column;gap:0}.v2 main>*{flex:none}.v2 .feed{height:auto}.v2 .feedlist{flex:auto;height:auto;max-height:300px}.v2 .grid{margin:0}.v2 .queue{order:6}
+footer{padding:0 11px;height:24px;margin:0;background:#372d57;color:#eee;font-size:11px}footer button{font-size:11px;padding:1px 5px}footer .mut{color:white}dialog{border:1px solid #4a4b60;border-radius:9px;box-shadow:0 20px 70px #080911aa}dialog::backdrop{background:#080913aa}.studio aside,#log,#buffers{background:#20222c}#log,#command{color:#ccd0df}#editor{background:#171920}.studio aside{min-height:60vh}#editor+.strip{background:#373050}#toast{background:#473975;border:1px solid #9c87dc}#actions button{width:100%;justify-content:start}.group svg{width:12px!important}#shell.noTree #tree,.v0 #shell.noFeed .feed,.v0 #shell.noQueue .queue,.v0 #shell.noStats #stats{display:none}.v0 #shell.noFeed .grid{grid-template-columns:1fr}.v0 #shell.noQueue .map{height:calc(100dvh - 260px)}#shell.noTree #tree{display:none}
+@media(max-width:1250px){.map{padding:15px;grid-template-columns:39% 22% 39%}.node .flex{gap:5px}.node .name{font-size:12px}.node{padding:9px}.probe span{font-size:10px;padding:4px 6px}.probe:not(.vert) svg{display:none}.stat{display:none}.node .mark{display:none}}
+@media(max-width:1100px){#tree{position:absolute;z-index:4;height:calc(100dvh - 66px);left:48px;box-shadow:10px 0 25px #0005;width:248px;max-width:76vw}.grid{grid-template-columns:minmax(0,1fr) 280px}.v2 .grid{display:block}}
+@media(max-width:920px){.grid{grid-template-columns:1fr}.feedlist{height:auto;max-height:260px}.node .mark{display:grid}.title{gap:7px}.searchbar{width:auto}.searchbar span,.searchbar small{display:none}}
+@media(max-width:680px){#rail{width:36px}#rail button{height:40px;padding:5px}#tree{left:36px}#views button{padding:8px 5px;font-size:11px;gap:4px}.title{padding:9px}.title .grow{flex-basis:100%}.map{padding:8px;grid-template-columns:44% 12% 44%;height:390px}.node .flex{flex-wrap:wrap}.node .mark,header .badge,.tiny{display:none}.node{padding:6px}.node .name{flex-basis:100%}.probe:not(.vert) span{writing-mode:vertical-rl;transform:translateY(-42px)}header{gap:3px;padding:0 5px}.logo{font-size:12px}.logo svg{width:18px}header button{padding:5px}.job{padding:5px 8px}.cmd input{flex-basis:78%}.tab{padding:6px;font-size:11px}.cmd{padding:7px}.legend{gap:5px}}
+body.v4 main>.title,body.v4 main>.grid,body.v4 main>.queue,body:not(.v4) #desk{display:none!important}
+#desk{--mint:#56d6b7;--lav:#b29afa;--pink:#ff889f;--sky:#79baff;background:#181920;min-height:calc(100% - 42px)}
+#desk .top{flex-wrap:wrap}#desk p{line-height:1.6;color:#c1c6d6;margin:9px 0 14px;overflow-wrap:anywhere}
+#desk h2{font-size:18px;font-weight:600;letter-spacing:-.3px;line-height:1.35}#desk h3{font-size:14px}#desk button{font-size:12px}
+#desk .stripx,.crumb,.xrow,.under,.xhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.crumb{padding:9px 16px;font-size:12px;color:#aab1c3;border-bottom:1px solid #30313b}.crumb button{padding:3px 4px}
+#docs{position:relative;background:#16171d;display:flex;overflow:auto;border-bottom:1px solid #343541}#docs>span{display:flex;align-items:center;padding:0 6px;border-right:1px solid #363640;flex:none;border-top:2px solid transparent}#docs>span.on{background:#242531;border-color:#9381ef}#docs button{font-size:12px;padding:8px;color:#b1b5c7}#docs .on button{color:#eee}
+.xlayout{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,22vw,350px);min-height:500px}.xlayout.full{grid-template-columns:1fr}
+#inspect{border-left:1px solid #363743;background:#1f212a;min-width:0}#inspect>.inside,.inside{padding:18px}.xhead{padding:12px 16px;border-bottom:1px solid #343541;background:#1c1e26}.xhead button,.under button{padding:6px 9px}.xhead select{max-width:100%}.xrow{padding:10px 0;border-bottom:1px solid #323540}.xrow button{white-space:normal;text-align:left;overflow-wrap:anywhere}.xrow .grow{min-width:110px}.under{padding:10px 14px;border-block:1px solid var(--line);font-size:11px;color:#a0a9bf;gap:14px}
+#desk .token{font:600 11px/1.5 Consolas,monospace;letter-spacing:.4px;padding:3px 7px;border-radius:4px;background:#ffffff0b}
+#desk .labelx{font:600 10.5px/1.5 system-ui;letter-spacing:1.1px;text-transform:uppercase;color:#9da5bb;margin:15px 0 8px}#desk .inside>.labelx:first-child{margin-top:0}
+#desk .openx{width:100%;margin-top:10px;padding:9px}
+.mesh{background-color:#14161e;background-image:radial-gradient(ellipse at center,#38305055,transparent 65%),radial-gradient(#303341 .8px, transparent 1px);background-size:auto,18px 18px;position:relative;overflow:hidden}
+.mesh>svg{display:block;width:100%;height:clamp(355px,48vh,640px);touch-action:none;cursor:grab}
+.mesh [data-do],.plot [data-do]{cursor:pointer}.mesh g[role=button]:hover .halo,.mesh g:focus .halo{stroke-width:3;opacity:1}.mesh text,.plot text{user-select:none;font-family:'Segoe UI',system-ui,sans-serif}
+.zoom{position:absolute;bottom:9px;right:9px;background:#232631;border:1px solid #414354;border-radius:5px}.zoom button{padding:5px 9px}
+.xfeed{padding:12px 18px}.xfeed .xrow{padding:6px 0}.xfeed button{padding:4px 6px}.xfeed .token{min-width:50px;text-align:center}
+#desk .linkx{color:#c3b4ff;justify-content:start;padding:5px 0;text-align:left;white-space:normal}
+#desk .shade{padding:13px 15px;background:#222530;border:1px solid #393b4b;border-radius:6px;margin:12px 0}
+#desk .minus,#desk .plus{padding:10px 14px;font:12px/1.7 Consolas,monospace;background:#49263466;color:#ffafbb;border-left:2px solid #ea8093}#desk .plus{background:#1d443c66;color:#9de6cb;border-color:#59caa2}
+#desk .timeline{border-left:1px solid #49455f;margin-left:12px;padding-left:17px}
+#desk .timeline button{position:relative;width:100%;display:flex;justify-content:start;padding:10px;gap:10px;text-align:left;margin:3px 0}
+.timeline button:before{content:'';position:absolute;left:-22px;width:9px;height:9px;background:#757394;border-radius:50%}.timeline button.soft:before{background:#bca2ff;box-shadow:0 0 0 4px #a88cff20}
+.plot{display:block;width:100%;max-height:430px;background:#161821;border:1px solid #333645;border-radius:5px;margin:15px 0}.plot circle:hover{stroke:white;stroke-width:3}
+#desk table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}#desk td,#desk th{text-align:right;border-bottom:1px solid #333641;padding:8px;white-space:nowrap}#desk th{color:#a7afc6;font-weight:500;position:sticky;top:0;background:#21232e}#desk tr[data-do]{cursor:pointer}#desk tr:hover,#desk tr.sel{background:#343049}
+#desk input[type=range]{accent-color:#b49aff;min-width:115px;max-width:100%}#desk .formula{font:italic 28px Georgia,serif;text-align:center;color:#e0d6ff;padding:18px}
+#desk .hint{color:#a5adc1;font-size:12px}#desk .stripx{gap:6px}#desk .xmain{min-width:0}
+@media(min-width:1450px){#desk .inside{padding:23px}.mesh>svg{height:52vh}}
+@media(max-width:980px){.xlayout{grid-template-columns:1fr}#inspect{border-left:none;border-top:1px solid #444651}.mesh>svg{height:auto;aspect-ratio:800/470}.xlayout{min-height:0}}
+@media(max-width:600px){#desk .inside,.xhead,.crumb{padding:10px}.mesh{overflow:auto}.mesh>svg{min-width:570px}.xfeed{padding:8px}.plot{min-width:510px}.chartwrap{overflow:auto}#desk .xrow{gap:5px}.xhead .grow{flex-basis:100%}}
+</style>
+<body><svg id="icons"></svg>
+<header><div class="logo flex"><svg viewBox="0 0 36 28" fill="none" stroke="#61e5b3" stroke-width="2.6" stroke-linejoin="round"><path d="M0 15H8L12 3 19 25 24 8H28L30 15H36"/></svg>PULSE</div><div class="sep"></div><button data-do="labs">Clickbytes HQ <span class="small"> / All labs</span> ▾</button><span class="grow"></span><button id="search" class="searchbar" data-do="search" title="Command palette"></button><span class="grow"></span><span class="badge">Demo</span><button id="voice" data-do="voice"></button><button id="help" data-do="help" class="ico" title="How to use">?</button></header>
+<div id="shell"><aside id="rail"></aside><aside id="tree"></aside><main><nav id="views"></nav><section id="desk"></section><div class="title"><div class="grow"><div id="division" class="cap"></div><h1 id="name"></h1></div><div class="flex" id="stats"></div><button data-do="add" class="outline">+ Project</button><button class="primary" data-do="new">+ New task</button></div>
+
+<section id="dev" class="card">
+<div class="top"><select id="repo" aria-label="Project"></select><span class="mut medium">/</span><span id="context" class="grow clip"></span><button class="soft" data-do="changes">Changes</button><button class="primary" data-do="attach">Ask agent ↗</button></div>
+<div class="studio"><aside><div class="cap">Workspace</div><div id="files"></div><div class="cap">Agent tasks</div><div id="related"></div></aside>
+<div style="min-width:0"><div id="buffers"></div>
+<div id="editor"><div id="lines"></div><textarea wrap="off" spellcheck="false" id="source" aria-label="Code editor"></textarea></div>
+<div class="flex strip"><span id="filename" class="grow"></span><span>Session only</span><span>UTF-8</span></div>
+<div class="flex strip"><b class="grow">Terminal · simulation</b><button data-do="test">▷ cargo test</button><button data-do="clearlog">Clear</button></div>
+<pre id="log"></pre><form id="console"><span class="green b">❯</span> <input id="command" autocomplete="off" placeholder="help, ls, cat, git status, cargo test" aria-label="Terminal command"></form></div></div></section>
+<div class="grid"><section class="card"><div class="top" id="maptop"></div><div id="map"></div><div class="legend flex" id="legend"></div></section>
+<aside class="card feed"><div class="top" id="activity"></div><div id="feed" class="feedlist"></div></aside></div>
+<section class="card queue"><div class="top" id="tabs"></div><form class="cmd" id="quick"><span class="blue b">❯</span><input id="task" maxlength="210" placeholder="Describe an investigation for an agent…" required aria-label="Task"><select id="target" aria-label="Project"></select><select id="agent" aria-label="Agent"><option>Codex</option><option>Claude</option><option>Qwen</option></select><button class="primary">Queue task ↗</button></form><div class="list" id="rows"></div></section>
+</main></div><footer class="flex"><span id="status" class="flex clip"></span><span class="tiny"> · Offline simulation</span><span class="grow"></span><button data-do="reset" class="mut">Reset</button><button data-do="widgets">Widgets</button></footer>
+<dialog id="modal"><div class="top"><h2 id="heading" class="grow"></h2><button data-do="close" aria-label="Close">✕</button></div><div id="content"></div></dialog><div id="toast" role="status" hidden></div>
+<script>
+const $=id=>document.getElementById(id),esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const paths={
+folder:'M3 19V5h7l2 3h9v11Z',code:'M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18',chev:'M9 5l7 7-7 7',down:'M5 9l7 7 7-7',plus:'M5 12h14M12 5v14',check:'M4 13l5 5L20 6',play:'M6 4l13 8-13 8Z',search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',panel:'M3 4h18v16H3ZM15 4v16',x:'M5 5l14 14M19 5L5 19',file:'M5 2h9l5 5v15H5ZM14 2v6h5M8 12h8M8 16h6',term:'M3 4h18v16H3ZM6 9l4 3-4 3M12 16h5',enter:'M20 5v10H4m6-6-6 6 6 6',expand:'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6',voice:'M3 10v4M7 6v12M11 2v20M15 8v8M19 5v14M23 10v4',link:'M12 8a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM5 22a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM19 22a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM12 8v4M5 16v-4h14v4',flask:'M9 3h6M10 3v7L4 20q0 1 2 1h12q2 0 2-1l-6-10V3M8 14h8',cube:'M12 2l9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10',alert:'M12 3l10 18H2ZM12 9v5M12 17v1',arrow:'M3 12h17M14 6l6 6-6 6',inbox:'M2 14l4-10h12l4 10v6H2ZM2 14h6l2 3h4l2-3h6',gear:'M12 8a4 4 0 1 0 .1 0ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2M20 12a8 8 0 1 0-16 0 8 8 0 1 0 16 0',branch:'M6 2v13m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 9q0 6-9 8',grid:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',target:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 1v5M12 18v5M1 12h5M18 12h5',pause:'M8 5v14M16 5v14'};
+$('icons').innerHTML=Object.entries(paths).map(([k,p])=>'<symbol id="i-'+k+'" viewBox="0 0 24 24"><path d="'+p+'"/></symbol>').join('');
+const I=(k,c='')=>'<svg class="i '+c+'" aria-hidden="true"><use href="#i-'+k+'"/></svg>',B=(act,label,c='',title='')=>'<button type="button" class="'+c+'" data-do="'+act+'" title="'+esc(title)+'">'+label+'</button>';
+const palette=[['#2d62db','#e8efff','cube'],['#8345cc','#f3eaff','branch'],['#007c76','#def6f1','flask'],['#c36a20','#fff1df','grid']]
+function make(name,area,names,tasks,labels,result){
+let projects=names.map((n,i)=>({n,q:tasks[i],code:'// '+n+' · scratch.rs\nfn main() {\n    println!("Trial 01");\n}'}))
+let edges=[[0,1],[0,2],[1,3],[3,2]].map(([a,b],i)=>({a,b,label:labels[i],on:i!==2}))
+let jobs=tasks.map((t,i)=>({t,p:i,agent:['Codex','Claude','Qwen','Codex'][i],s:['running','waiting','queued','done'][i],pct:[61,35,0,100][i],result:i===3?result:''}))
+return {name,area,projects,edges,jobs,signals:[{edge:3,job:3}],log:[]}}
+let labs=[make('Theory of Objectivity','Physics',['SEED-G','AVED','MATTER','BABE'],['Scan sensitivity to seed parameter s','Test the observer-frame assumption','Compare stability across isotopes','Recheck the baseline abundance curve'],['Seed shift','Stability','Frame','Isotopes'],'Two isotope bins differ from baseline. Check the sampling interval before interpreting the difference.'),
+make('Compute Architecture','Systems',['SYNAPSE','NOVA','NOVA-RAM','NERVE'],['Profile data movement per operation','Compare scheduling policies','Measure memory traffic','Check the reference workload'],['Latency','Traffic','Cache','Trace'],'The reference trace includes warm-up iterations. Recheck the comparison without them.')]
+let L=labs[0],tab=0,list=false,sound=false,tm
+function toast(m){$('toast').hidden=false;$('toast').textContent=m;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,3200)}
+function show(title,html){$('heading').textContent=title;$('content').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
+function hide(){if($('modal').open)$('modal').close()}
+const pn=i=>esc(L.projects[i].n),route=e=>pn(e.a)+' → '+pn(e.b),status=s=>'<span class="pill '+s+'">'+({running:'Running',waiting:'Needs input',queued:'Queued',done:'Complete',paused:'Paused',idle:'Idle'})[s]+'</span>',bar=j=>'<span class="track"><span style="width:'+j.pct+'%;background:'+({waiting:'#dca044',done:'#6681d2'}[j.s]||'var(--green)')+'"></span></span>'+j.pct+'%',mark=i=>{let [a,b,k]=palette[i%4];return '<span class="mark" style="--accent:'+a+';--wash:'+b+'">'+I(k)+'</span>'}
+function options(){return L.projects.map((p,i)=>'<option value="'+i+'">'+pn(i)+'</option>').join('')}
+function sync(){let old=$('target').value;$('target').innerHTML=options();$('target').value=L.projects[old]?old:'0'}
+function node(p,i){
+let j=['waiting','running','paused','queued','done'].map(s=>L.jobs.findLast(x=>x.p===i&&x.s===s)).find(Boolean)
+return '<button class="node" data-do="project:'+i+'" style="grid-area:'+((i<2?1:3)+' / '+(i%2?3:1))+'"><span class="flex">'+mark(i)+'<span class="grow name clip">'+pn(i)+'</span>'+status(j?.s||'idle')+'</span><span class="desc clip" title="'+esc(j?.t||p.q)+'">'+esc(j?.t||p.q)+'</span><span class="tail">'+(j?j.agent+bar(j):'Ready for a new task')+'</span></button>'}
+function render(){
+nav()
+let {jobs:J,edges:E,projects:P,signals:S}=L,r=J.filter(j=>j.s==='running').length,w=J.filter(j=>j.s==='waiting').length,pending=S.filter(s=>!s.state).length
+$('division').textContent=L.area+'  /  Research lab'
+$('name').textContent=L.name
+$('stats').innerHTML='<span class="stat"><i class="dot green"></i><b>'+r+'</b> running</span><span class="stat"><i class="dot amber"></i><b>'+(w+pending)+'</b> to review</span>'
+$('voice').innerHTML=I('voice')+'<span class="small">Voice '+(sound?'on':'off')+'</span>'
+$('voice').title='Toggle spoken completion alerts'
+$('maptop').innerHTML=I('branch')+'<h2 class="grow">Research map</h2><div class="seg">'+B('map','Map',list?'':'on')+B('list','List',list?'on':'')+'</div>'
+$('map').className=list?'listmap':'map'
+$('map').innerHTML=P.slice(0,list?P.length:4).map(node).join('')+(list?'':E.slice(0,4).map((e,i)=>'<button data-do="probe:'+i+'" title="'+route(e)+' · '+(e.on?'Listening':'Off')+'" style="grid-area:'+['1/2','2/1','2/3','3/2'][i]+'" class="probe '+(i===1||i===2?'vert ':'')+(i===3?'rev ':'')+(e.on?'':'off')+'"><i></i><span>'+I('target')+esc(e.label)+'</span></button>').join('')+B('tab:2','LINKZ','mapcenter').replace('<button','<button style="grid-area:2/2"'))
+$('legend').innerHTML='<span class="flex"><i class="dot blue"></i>'+E.filter(e=>e.on).length+' active probes</span><span class="flex"><i class="dot mut"></i>'+E.filter(e=>!e.on).length+' off</span><span class="grow"></span>'+(P.length>4&&!list?B('list','+'+(P.length-4)+' in list','blue'):'<span>LINKZ · Lab only</span>')
+$('activity').innerHTML=I('inbox')+'<h2 class="grow">Review inbox</h2><span class="num">'+(w+pending)+'</span>'
+$('feed').innerHTML=J.map((j,i)=>j.s!=='waiting'?'':'<div class="notice warn"><div class="cap">'+I('alert')+' Decision · '+pn(j.p)+'</div><h3>Extend the sample size?</h3><p>'+j.agent+' requests 500 more trials to check whether the trend holds.</p><div class="tools">'+B('allow:'+i,'Approve','primary')+B('keep:'+i,'Keep baseline','outline')+'</div></div>').join('')+S.map((s,i)=>{let e=E[s.edge];return s.state?'':'<div class="notice"><div class="cap blue">'+I('target')+route(e)+'</div><h3>'+esc(e.label)+' · Review requested</h3><p>'+esc(J[s.job].result)+'</p><div class="tools">'+B('review:'+i,'Queue review ↗','soft')+B('dismiss:'+i,'Dismiss','mut')+'</div></div>'}).join('')+(!pending&&!w?'<div class="empty">All caught up</div>':'')+L.log.slice(0,6).map(t=>'<div class="notice"><div class="cap green">Activity</div><p>'+esc(t)+'</p></div>').join('')+'<div class="notice"><div class="cap green">'+I('check')+' Completed · '+pn(3)+'</div><p>'+esc(J[3].t)+'</p></div>'
+$('tabs').innerHTML=['Agent queue','Findings','Probes'].map((t,i)=>B('tab:'+i,t+' <span class="num">'+[J.filter(j=>j.s!=='done').length,J.filter(j=>j.s==='done').length,E.length][i]+'</span>','tab '+(tab===i?'on':''))).join('')+'<span class="grow"></span>'+(tab===2?B('connect','+ Probe','soft'):B('code:'+($('target').value||0),I('code')+'<span class="small">Dev</span>','ico','Open Dev'))
+$('quick').hidden=tab!==0
+let row=(a,b,c,d,e)=>'<div class="job">'+a+b+'<span class="agent mut">'+c+'</span>'+d+'<div class="tools">'+e+'</div></div>'
+$('rows').innerHTML=tab===2?E.map((e,i)=>row(B('probe:'+i,esc(e.label),'clip blue'),B('probe:'+i,route(e),'task clip'),'LINKZ',status(e.on?'running':'paused'),B('toggle:'+i,e.on?'Disable':'Enable','soft'))).join(''):J.map((j,i)=>[j,i]).reverse().sort(([a],[b])=>(a.s==='done')-(b.s==='done')).filter(([j])=>!tab||j.s==='done').map(([j,i])=>row(B('project:'+j.p,pn(j.p),'clip'),B('job:'+i,esc(tab?j.result:j.t),'task clip',j.t),j.agent,j.s==='running'?'<span class="flex">'+bar(j)+'</span>':tab?'<span class="mut">Unverified</span>':status(j.s),(j.s==='running'?B('pause:'+i,I('pause'),'ico','Pause')+B('finish:'+i,I('check'),'ico','Simulate completion'):j.s==='paused'?B('resume:'+i,I('play'),'ico','Resume'):j.s==='waiting'?B('job:'+i,'Decide','soft'):'')+B('job:'+i,I('chev'),'ico','Details'))).join('')
+}
+function schedule(l){for(let j of l.jobs)if(j.s==='queued'&&!l.jobs.some(x=>x.p===j.p&&['waiting','running','paused'].includes(x.s)))j.s='running'}
+function enqueue(p,t,agent){L.jobs.push({p,t,agent,s:'queued',pct:0});schedule(L);tab=0;$('rows').scrollTop=0;toast('Task added · '+L.projects[p].n)}
+function finish(l,j){
+if(j.s!=='running')return
+j.s='done';j.pct=100;j.result='Demo output for “'+j.t+'”. Replication pending.'
+let n=0
+l.edges.forEach((e,i)=>{if(e.on&&e.a===j.p){l.signals.unshift({edge:i,job:l.jobs.indexOf(j)});n++}})
+let msg=l.projects[j.p].n+' finished · '+n+' review requests'
+l.log.unshift(msg);toast(msg)
+if(sound&&window.speechSynthesis){let u=new SpeechSynthesisUtterance(msg);u.lang='en-US';speechSynthesis.speak(u)}
+schedule(l)}
+let view=0
+const fileNames=['src/main.rs','AGENTS.md','CLAUDE.md','notes.md']
+function project(){return L.projects[+$('target').value]}
+function initDev(){
+let p=project()
+if(!p.docs){
+p.docs=['// '+p.n+' · reproducible trial\nfn sample(s: f64) -> f64 {\n    s.exp()\n}\n\nfn main() {\n    for i in -5..=5 {\n        let s = i as f64 / 100.;\n        println!("{s},{}", sample(s));\n    }\n}\n\n#[test]\nfn baseline() {\n    assert_eq!(sample(0.), 1.);\n}', '# '+p.n+'\n\n- Record input parameters and random seeds.\n- Separate observations from hypotheses.\n- Ask before sharing findings outside this lab.', '# Claude\n\nFollow AGENTS.md. Report independent replication results.', '# Research notes\n\n'+p.q+'\n']
+p.base=p.docs.slice();p.f=0;p.log='PULSE / '+p.n+' · simulated shell · type help\n'
+}
+$('repo').innerHTML=options();$('repo').value=$('target').value
+$('source').value=p.docs[p.f];$('source').scrollTop=0
+$('command').value=p.command||'';drawFiles();showLog()
+}
+function drawFiles(){
+let p=project(),html=fileNames.map((n,k)=>B('file:'+k,I(k?'file':'code')+n+(p.base[k]!==p.docs[k]?' •':''),p.f===k?'soft':'')).join('')
+$('buffers').innerHTML=$('files').innerHTML=html
+$('lines').textContent=p.docs[p.f].split('\n').map((_,k)=>k+1).join('\n')
+$('filename').textContent=p.n+' / '+fileNames[p.f]
+}
+let panel=0,folded={},layout=[innerWidth>1100,true,true,true]
+const skills=[['Replicate','Repeat the selected experiment independently. Record the seed, input data and uncertainty.'],['Find counterexamples','Identify the strongest counterexample to the working hypothesis. Propose a falsification test.'],['Compare evidence','Compare the incoming finding with local evidence. List conflicts and missing controls.']]
+const widgets=['Research explorer','Review inbox','Agent queue','Run counters']
+function shell(){
+$('shell').className=layout.map((on,k)=>on?'':['noTree','noFeed','noQueue','noStats'][k]).join(' ')
+$('search').innerHTML=I('search')+'<span class="grow">Search research or run command</span><small>Ctrl K</small>'
+let item=(cmd,icon,n,cl='',suffix='')=>B(cmd,I(icon)+'<span class="grow clip">'+esc(n)+'</span>'+suffix,cl,n)
+$('rail').innerHTML=['flask','branch','clock','grid','code'].map((ic,k)=>B(['panel:0','view:2','view:1','panel:1','view:3'][k],I(ic),(k===0&&view===0&&panel===0&&layout[0]||k===3&&panel===1&&layout[0]||k===1&&view===2||k===2&&view===1||k===4&&view===3)?'chosen':'',['Research explorer','LINKZ','Agent queue','Extensions & skills','Dev'][k])).join('')+'<span class="grow"></span>'+B('widgets',I('panel'),'','Widgets')+B('settings',I('gear'),'','Workspace settings')
+let group=(k,n,html)=>item('fold:'+k,folded[k]?'chev':'down',n,'group')+(folded[k]?'':html)
+let modules=L.modules??=[true,true,true]
+$('tree').innerHTML=panel===0?'<div class="cap">Research explorer</div>'+item('labs','folder',L.area+' / '+L.name)+item('view:0','flask','Lab overview',view===0?'selected':'')+group(0,'Projects · '+L.projects.length,L.projects.map((p,i)=>item('project:'+i,'cube',p.n,'sub','<i class="dot '+(L.jobs.some(j=>j.p===i&&j.s==='waiting')?'amber':L.jobs.some(j=>j.p===i&&j.s==='running')?'green':'mut')+'"></i>')).join('')+item('add','plus','Add project','sub mut'))+(L===seedLab?group(8,'SEED · Research',item('rx:open:Graph','branch','Relation graph','sub')+item('rx:open:C-017','target','C-017 · Claim','sub')+item('rx:open:F-042','check','F-042 · Finding','sub')+item('rx:open:F-057','alert','F-057 · Conflict','sub')+item('rx:open:Timeline','clock','Claim history','sub')+item('rx:open:Data','grid','Data explorer','sub')+item('rx:open:Formula','code','Formula','sub')+item('rx:import','file','Open CSV','sub')):'')+group(1,'Knowledge',item('findings','file','Findings','sub','<span class="num">'+L.jobs.filter(j=>j.s==='done').length+'</span>')+item('view:2','target','LINKZ probes','sub','<span class="num">'+L.edges.filter(e=>e.on).length+'</span>'))+group(2,'Workspace',item('panel:1','grid','Extensions & skills','sub')+item('widgets','panel','Widgets','sub')):'<div class="cap">Extensions & skills</div>'+item('panel:0','flask','Research explorer')+group(3,'Lab extensions',['Research skills','Voice alerts','Dev workspace'].map((n,k)=>item('plugin:'+k,'grid',n,'',modules[k]?'<small class="green">On</small>':'<small>Off</small>')).join(''))+group(4,'Run skill',modules[0]?skills.map(([n],k)=>item('skill:'+k,'play',n)).join(''):'<p class="notice">Enable Research skills.</p>')+item('widgets','panel','Configure widgets')
+$('status').innerHTML=I('flask')+' '+esc(L.area)+' &nbsp; / &nbsp; '+esc(L.name)
+}
+function configure(){
+show('Research widgets',widgets.map((n,k)=>'<div class="row"><span class="grow">'+n+'</span>'+B('widget:'+k,layout[k]?'Visible ✓':'Hidden',layout[k]?'soft':'outline')+'</div>').join('')+'<p class="explain">Applies to the research overview for this session. Ctrl+B toggles the explorer. Ctrl+J toggles the queue.</p>'+B('close','Done','primary'))
+}
+function paletteOpen(){
+let actions=[...(L===seedLab?Object.keys(rec).map(k=>[k+' · '+rec[k][1],'rx:open:'+k]):[]),['Research overview','view:0'],['New task','new'],['Agent queue','view:1'],['Findings','findings'],['LINKZ probes','view:2'],['Add probe','connect'],['Dev workspace','view:3'],['Widgets','widgets'],['Extensions & skills','extensions'],...L.projects.map((p,k)=>[p.n,'project:'+k]),...skills.map(([n],k)=>['Skill · '+n,'skill:'+k]),...L.jobs.map((j,k)=>[j.t,'job:'+k])]
+show('Command palette','<input class="text" style="width:100%" id="query" placeholder="Search projects, tasks and commands"><div id="actions"></div>')
+let input=$('query'),matches=actions
+input.oninput=()=>{matches=actions.filter(([n])=>n.toLowerCase().includes(input.value.toLowerCase()));$('actions').innerHTML=matches.map(([n,c])=>B(c,esc(n))).join('')||'<p>No results</p>'}
+input.value='';input.oninput();input.onkeydown=e=>{if(e.key==='Enter'&&matches.length){e.preventDefault();act(matches[0][1])}};input.focus()
+}
+document.addEventListener('keydown',e=>{if($('modal').open||!(e.ctrlKey||e.metaKey))return
+let cmd={k:'search',b:'sidebar',j:'dock','1':'view:0','2':'view:1','3':'view:2','4':'view:3'}[e.key.toLowerCase()]
+if(cmd){e.preventDefault();act(cmd)}})
+function nav(){
+shell()
+let count=L.jobs.filter(x=>x.s==='waiting').length+L.signals.filter(x=>!x.state).length
+$('views').innerHTML=['Research','Queue','LINKZ','Dev'].map((n,k)=>B('view:'+k,I(['grid','clock','branch','code'][k])+n+(k===1?' <span class="num">'+L.jobs.filter(x=>x.s!=='done').length+'</span>':k===2&&count?' <span class="num hot">'+count+'</span>':''),view===k?'active':'')).join('')
+if(L===seedLab)$('views').innerHTML+=B('view:4',I('flask')+' SEED',view===4?'active':'')
+if(view===3){
+let p=project()
+$('context').textContent=L.jobs[p.job]?.t||p.q
+$('related').innerHTML=L.jobs.map((x,k)=>x.p===+$('target').value?B('job:'+k,esc(x.t)+status(x.s),p.job===k?'soft':''):'').reverse().join('')||'<small>No tasks</small>'
+}}
+function go(v){
+view=v;document.body.className='v'+v
+if(v===2)tab=2
+if(v<2)tab=0
+if(v===3)initDev()
+hide();render();if(v===4)paint()
+}
+$('repo').onchange=()=>{$('target').value=$('repo').value;go(3)}
+$('source').oninput=()=>{let p=project();p.docs[p.f]=$('source').value;drawFiles()}
+$('source').onscroll=()=>{$('lines').scrollTop=$('source').scrollTop}
+$('source').onkeydown=ev=>{if(ev.key==='Tab'&&!ev.shiftKey){ev.preventDefault();let x=$('source');x.setRangeText('    ',x.selectionStart,x.selectionEnd,'end');x.oninput()}}
+function showLog(){$('log').textContent=project().log;$('log').scrollTop=$('log').scrollHeight}
+function run(c){
+let p=project(),res='Unknown demo command. Type help.'
+if(c==='help')res='ls · cat <file> · git status · cargo test · clear'
+if(c==='ls')res=fileNames.join('   ')
+if(c==='git status')res=fileNames.filter((n,i)=>p.docs[i]!==p.base[i]).join('\n')||'Clean demo workspace'
+if(c.startsWith('cat '))res=p.docs[fileNames.indexOf(c.slice(4))]??'File not found'
+if(c==='cargo test')res='[simulation] baseline ... ok · illustrative output only, code was not compiled'
+p.log=c==='clear'?'':p.log+'❯ '+c+'\n'+res+'\n';showLog()
+}
+$('command').oninput=()=>project().command=$('command').value
+$('console').onsubmit=ev=>{ev.preventDefault();run($('command').value.trim());$('command').value=project().command=''}
+function goNew(){go(1);$('task').focus()}
+function brief(i){
+let p=L.projects[i],physics=L===labs[0]
+let q=p.question??(physics?['How sensitive are the model outputs to a small change in s?','Does changing observer frame alter the predicted observable?','Do the two isotope bins still differ after matching the sampling interval?','Can the baseline abundance curve be reproduced from the same inputs?']:['How much data moves per operation?','Which scheduler reduces idle time for the same workload?','How does working set size affect memory traffic?','Does excluding warm-up change the comparison?'])[i]??p.q
+let rule=p.rule??(physics?['Repeat the scan at half the step size and compare the slopes.','Transform both outputs to the same frame and compare residuals.','Repeat both runs with the same bin edges and report uncertainty.','Fix the seed and compare each bin with the recorded baseline.']:[])[i]??'Repeat independently using identical inputs and compare the measured values.'
+return {q,rule}}
+function summary(i){let {q,rule}=brief(i);return '<div class="cap">Research question</div><p>'+esc(q)+'</p><div class="cap">Verification plan</div><p class="explain">'+esc(rule)+'</p><div class="tools" style="margin:0 0 18px">'+B('checkplan:'+i,'Queue verification ↗','soft')+B('editplan:'+i,'Edit plan','outline')+'</div>'}
+function act(action){
+let [a,id]=action.split(':'),i=Number(id),{projects:P,jobs:J,edges:E,signals:S}=L,j=J[i],e=E[i],p=P[i],s=S[i]
+if(a==='rx')return rx(id,action.split(':')[2])
+if(a==='project'&&L===seedLab&&i===4)return enterX('SEED')
+if(a==='search')return paletteOpen()
+if(a==='panel'||a==='extensions'){hide();let k=a==='extensions'?1:i;layout[0]=a==='extensions'||panel!==k||!layout[0];panel=k;return shell()}
+if(a==='fold'){folded[i]=!folded[i];return shell()}
+if(a==='sidebar'||a==='dock'){let k=a==='sidebar'?0:2;layout[k]=!layout[k];if(k===2&&view!==0){layout[k]=true;return go(0)}return shell()}
+if(a==='widgets')return configure()
+if(a==='widget'){layout[i]=!layout[i];shell();return configure()}
+if(a==='settings')return show('Workspace settings',B('widgets','Widgets','soft')+B('extensions','Extensions & skills')+B('help','Help')+B('reset','Reset demo'))
+if(a==='plugin'){L.modules[i]=!L.modules[i];if(i===1&&!L.modules[i])sound=false;if(i===2&&!L.modules[i]&&view===3)return go(0);return render()}
+if(a==='skill'){if(!L.modules[0])return act('extensions');show(skills[i][0],'<label class="field">Project<select id="skillProject">'+options()+'</select></label><textarea id="instructions">'+skills[i][1]+'</textarea><div class="tools"><select id="skillAgent">'+$('agent').innerHTML+'</select>'+B('runskill','Queue task','primary')+'</div>');$('skillProject').value=$('target').value;$('skillAgent').value=$('agent').value;return}
+if(a==='runskill'){let t=$('instructions').value.trim();if(!t)return;$('target').value=$('skillProject').value;enqueue(+$('target').value,t,$('skillAgent').value);return go(1)}
+if(a==='findings'){go(2);tab=1;return render()}
+if(a==='voice'&&!L.modules[1]||((a==='view'&&i===3)||a==='work'||a==='code')&&!L.modules[2])return show('Extension disabled',B('extensions','Manage extensions','soft'))
+if(innerWidth<=1100&&!['close','map','list'].includes(a)){layout[0]=false;$('shell').className+=' noTree'}
+if(a==='view')return go(i)
+if(a==='code'||a==='work'){$('target').value=String(a==='work'?j.p:i);if(a==='work')project().job=i;return go(3)}
+if(a==='file'){project().f=i;initDev();return}
+if(a==='test'||a==='clearlog')return run(a==='test'?'cargo test':'clear')
+if(a==='changes'){let d=project();return show('Session changes',d.docs.map((x,k)=>x===d.base[k]?'':'<h3>'+fileNames[k]+'</h3><pre>'+esc(d.base[k])+'</pre><div class="cap">Current</div><pre>'+esc(x)+'</pre>').join('')||'No changes yet.')}
+if(a==='attach'){let d=project();show('New task · '+d.n,'<p>Attach current snapshot of '+fileNames[d.f]+'</p><textarea id="brief" maxlength="240">Review assumptions and suggest a regression test.</textarea><div class="tools"><select id="who">'+$('agent').innerHTML+'</select>'+B('send','Queue task ↗','primary')+'</div>');$('who').value=$('agent').value;return}
+if(a==='send'){let d=project(),t=$('brief').value.trim();if(!t)return $('brief').focus();enqueue(+$('target').value,t,$('who').value);d.job=J.length-1;J.at(-1).snapshot=fileNames[d.f]+'\n'+d.docs[d.f];hide();render();return}
+if(a==='labs')return show('Clickbytes HQ',labs.map((l,k)=>'<div class="row">'+B('lab:'+k,esc(l.name),'blue')+'<span class="grow"></span><small>'+l.projects.length+' projects · '+(l.signals.filter(x=>!x.state).length+l.jobs.filter(x=>x.s==='waiting').length)+' to review</small></div>').join(''))
+if(a==='help')return show('Research cockpit','<p>SEED contains a synthetic case study. Select a graph node or edge to inspect it. Use Open in the inspector for details. Drag the canvas to pan. Compare F-042 with F-057 in Data explorer. All sessions reset on reload.</p><p>Open a project to inspect its tasks. Click a link to see which project will receive a review request when a run ends.</p><p>Each project runs one simulated task at a time. Use ✓ to finish early. Queue review uses the agent selected in the queue. No finding is accepted automatically.</p><p>The map shows four core projects. List and Probes include additions. Reloading clears all changes. No files are written and no code runs.</p>')
+if(a==='project'&&view!==3)$('target').value=String(i)
+if(a==='checkplan'){let b=brief(i);$('target').value=String(i);enqueue(i,b.q+' '+b.rule,$('agent').value);return go(1)}
+if(a==='editplan'){let b=brief(i);return show('Research plan · '+p.n,'<label class="field">Question<textarea id="question">'+esc(b.q)+'</textarea></label><label class="field">Verification<textarea id="rule">'+esc(b.rule)+'</textarea></label>'+B('updateplan:'+i,'Save plan','primary'))}
+if(a==='updateplan'){p.question=$('question').value.trim()||brief(i).q;p.rule=$('rule').value.trim()||brief(i).rule;return act('project:'+i)}
+if(a==='project')return show(p.n,summary(i)+'<div class="cap">Linked probes</div>'+E.map((x,k)=>x.a===i||x.b===i?B('probe:'+k,route(x)+' · '+esc(x.label)+(x.on?'':' (off)'),'blue'):'').join('')+'<div class="cap" style="margin-top:14px">Tasks</div>'+J.map((x,k)=>x.p===i?'<div class="row">'+B('job:'+k,esc(x.t),'grow menu')+status(x.s)+'</div>':'').join('')+'<div class="tools">'+B('new:'+i,'+ New task','primary')+B('code:'+i,I('code')+' Dev','outline')+'</div>')
+if(a==='probe')return show(e.label+' · LINKZ','<h3>'+route(e)+'</h3><p class="explain">'+(e.on?'Listening':'Disabled')+' · Each completed run in '+pn(e.a)+' creates a review request for '+pn(e.b)+' while this probe is enabled. The topic guides the reviewer. No automatic changes are made.</p>'+S.map(x=>x.edge===i?'<div class="row">'+B('job:'+x.job,esc(J[x.job].t),'grow blue')+esc(x.state||'Pending')+'</div>':'').join('')+'<div class="tools">'+B('toggle:'+i,e.on?'Disable probe':'Enable probe','primary')+'</div>')
+if(a==='job')return show(P[j.p].n+' · '+j.agent,(j.object?X('open:'+j.object,'Open '+j.object,'soft'):'')+B('work:'+i,I('code')+' Open in Dev','soft')+(j.snapshot?'<details><summary>Attached snapshot</summary><pre>'+esc(j.snapshot)+'</pre></details>':'')+'<p>'+esc(j.t)+'</p>'+status(j.s)+'<p class="explain">'+esc(j.result||j.pct+'% · Simulated run')+'</p>'+(j.source!=null?B('job:'+j.source,'View source run','blue'):'')+(j.s==='waiting'?'<p>Extend the sample by 500 trials?</p>'+B('allow:'+i,'Approve','primary')+B('keep:'+i,'Keep baseline','outline'):j.s==='running'?B('finish:'+i,'Simulate completion','soft'):j.s==='done'?'<p>Unverified · Demo data</p>'+B('verify:'+i,'Queue replication','soft'):''))
+if(a==='add'||a==='connect'){
+let link=a==='connect'
+show(link?'New LINKZ probe':'Add research project','<label class="field">'+(link?'Review topic':'Project name')+'<input class="text" id="label" maxlength="36"></label>'+(link?'<label class="field">From<select id="from">'+options()+'</select></label><label class="field">To<select id="to">'+options()+'</select></label>':'<label class="field">Research question<input class="text" id="q" maxlength="130"></label><p class="explain">New projects appear in List and can be connected in Probes.</p>')+'<p class="amber" id="error"></p>'+B(link?'wire':'create','Add','primary'))
+if(link)$('to').value='1';$('label').focus();return}
+if(a==='create'||a==='wire'){
+let n=$('label').value.trim()
+if(!n)return $('error').textContent='Enter a name.'
+if(a==='wire'){let x=+$('from').value,y=+$('to').value;if(x===y||E.some(z=>z.a===x&&z.b===y))return $('error').textContent='Choose two different projects without an existing probe in this direction.'
+E.push({a:x,b:y,label:n,on:true});tab=2;toast('Probe enabled')}
+else{if(P.some(x=>x.n.toLowerCase()===n.toLowerCase()))return $('error').textContent='Name already used.'
+P.push({n,q:$('q').value.trim()||'New investigation',code:'fn main() {\n\n}'});sync();$('target').value=P.length-1;list=true;tab=0}}
+if(a==='reset')return show('Reset both labs?','<p>All demo tasks, projects and scratchpad changes will be cleared.</p>'+B('clear','Reset demo','primary')+B('close','Cancel'))
+if(a==='clear')return location.reload()
+if(a==='lab'){L.selected=$('target').value;L.draft=$('task').value;L=labs[i];list=false;tab=0;$('task').value='';sync();$('task').value=L.draft||'';$('target').value=L.selected||'0';$('feed').scrollTop=0}
+if(a==='map'||a==='list')list=a==='list'
+if(a==='voice'){sound=!sound&&!!window.speechSynthesis;toast(sound?'Voice alerts on':window.speechSynthesis?'Voice alerts off':'Speech unavailable')}
+if(a==='tab'){if(i===2&&view!==2)return go(2);if(i===0&&view===2)return go(1);tab=i}
+if(a==='toggle')e.on=!e.on
+if(a==='allow'||a==='keep'){j.s='running';L.log.unshift(P[j.p].n+(a==='allow'?' · Added 500 trials':' · Kept baseline'))}
+if(a==='review'||a==='dismiss'){let link=E[s.edge];s.state=a==='review'?'Queued':'Dismissed'
+if(a==='review'){enqueue(link.b,'Check '+link.label+' against '+P[link.a].n+' · '+J[s.job].t,$('agent').value);J.at(-1).source=s.job;if(J[s.job].object)J.at(-1).object=J[s.job].object}
+L.log.unshift(s.state+' · '+link.label)}
+if(a==='verify'){enqueue(j.p,'Replicate · '+j.t,$('agent').value);J.at(-1).source=i}
+if(a==='new'){tab=0;if(p)$('target').value=i;return goNew()}
+if(a==='pause')j.s='paused'
+if(a==='resume')j.s='running'
+if(a==='finish')finish(L,j)
+if(a==='create'){go(0);$('map').scrollTop=$('map').scrollHeight;return}
+if(a==='lab')return go(0)
+hide();render()
+if(a==='wire')go(2)
+if(a==='wire')$('rows').scrollTop=$('rows').scrollHeight
+}
+document.addEventListener('click',ev=>{let b=ev.target.closest('[data-do]');if(b)act(b.dataset.do)})
+$('target').onchange=render
+$('quick').onsubmit=ev=>{ev.preventDefault();let t=$('task').value.trim();if(t){enqueue(+$('target').value,t,$('agent').value);$('task').value='';render()}}
+const seedLab=labs[0]
+seedLab.projects.push({n:'SEED',q:'Can one parameter describe the scan?',code:''})
+seedLab.edges.push({a:4,b:0,label:'Parameter fit',on:true},{a:4,b:2,label:'Stability bounds',on:false})
+const colors={Claim:'#b69afa',Hypothesis:'#c798ff',Finding:'#55dabb',Conflict:'#ff879f',Run:'#ffb96a',Dataset:'#7cbcff',Model:'#7cbcff',Project:'#9dacf9',Parameter:'#ffbd75',Experiment:'#ffbc70'}
+const revs=[
+['003','Proposed','One parameter may explain the scan.','Created the working hypothesis.'],
+['005','Formalized','The normalized series follows exp(s).','Fixed the reference slope at a = 1.'],
+['009','Preliminary','The relative deviation from exp(s) is at most 0.2%.','Defined an acceptance threshold before the comparison.'],
+['014','Supported','Relative deviation is at most 0.2% over all sampled s.','First pass used a coarse grid.'],
+['019','Contested','Relative deviation is at most 0.2% over all sampled s.','A wider scan exceeded the threshold at s = 0.03.'],
+['023','Revised','For |s| ≤ 0.02 the normalized series differs from exp(s) by at most 0.2%.','Restricted the domain after the wider scan.'],
+['031','Supported','For |s| ≤ 0.02 the normalized series differs from exp(s) by at most 0.2%.','F-042 met the criterion on the coarse grid.'],
+['041','Contested','For |s| ≤ 0.02 the normalized series differs from exp(s) by at most 0.2%.','F-057 exceeded the threshold between two grid points.']]
+const rec={
+'C-017':['Claim','Single-parameter fit',revs[7][2],'Contested'],
+'H-03':['Hypothesis','Shared seed','Could one common parameter account for several normalized series? This example checks only one series.','Open'],
+'F-042':['Finding','Coarse grid fit','All nine coarse-grid samples fall within the 0.2% tolerance. The largest absolute deviation is 0.16%.','Supports'],
+'F-057':['Conflict','Midpoint anomaly','At s = 0.0125 the refined scan gives +0.34%. Repeat with a different generator before revising the model.','Challenges'],
+'R-031':['Run','Coarse scan','Nine equally spaced samples with Δs = 0.005. Compared normalized values against exp(s).','Complete'],
+'R-041':['Run','Refined scan','Seventeen samples with Δs = 0.0025. The coarse points were reused, so this is not an independent replication.','Complete'],
+'D-031':['Dataset','seed_scan.csv','Synthetic normalized observations, model predictions and relative differences. The coarse grid contains every second row.','17 rows'],
+'EXP-03':['Experiment','Grid refinement','Halve the spacing while keeping the reference curve and the ±0.2% acceptance threshold fixed.','Reviewed'],
+'M-01':['Model','Exponential law','α(s) / α₀ = exp(a·s). The reference uses a = 1. A toy model for this workspace.','Illustrative'],
+'s':['Parameter','Seed parameter','Dimensionless input on the interval [−0.02, 0.02].','Input'],
+'a':['Parameter','Slope','Controls the sensitivity of the normalized output to s.','Fixed at 1'],
+'α':['Model','Normalized α','Ratio of the illustrative observable to its reference value at s = 0.','Observable'],
+'SEED':['Project','SEED','Explore a one-parameter family of dimensionless observables.','Research'],
+'SEED-G':['Project','SEED-G','Checks parameter sensitivity and grid resolution.','Research'],
+'AVED':['Project','AVED','Studies observer assumptions for related models.','Research'],
+'MATTER':['Project','MATTER','Checks stability bounds using parameter constraints.','Research'],
+'BABE':['Project','BABE','Provides baseline abundance comparisons.','Research']}
+const graphs={
+Evidence:[{'EXP-03':[112,83],'R-031':[305,83],'R-041':[305,355],'D-031':[112,355],'F-042':[493,83],'F-057':[493,355],'C-017':[645,217],'H-03':[651,45]},[
+['EXP-03','R-031','defines'],['D-031','R-041','input'],['D-031','R-031','subset'],['R-031','F-042','yields'],['R-041','F-057','yields'],['F-042','C-017','supports'],['F-057','C-017','challenges'],['C-017','H-03','tests']]],
+Projects:[{SEED:[393,210],'SEED-G':[150,95],AVED:[650,95],MATTER:[150,340],BABE:[650,340]},[['SEED','SEED-G','informs'],['SEED','AVED','shares model'],['SEED-G','MATTER','constrains'],['BABE','MATTER','baseline'],['SEED','MATTER','bounds']]],
+Knowledge:[{s:[115,97],a:[115,339],'M-01':[350,205],'α':[350,50],'C-017':[630,205],'H-03':[630,50],'F-057':[630,360]},[['s','M-01','input'],['a','M-01','slope'],['M-01','α','predicts'],['M-01','C-017','reference'],['C-017','H-03','tests'],['F-057','C-017','challenges']]],
+Impact:[{'D-031':[95,205],'F-042':[280,78],'F-057':[280,335],'C-017':[470,205],'H-03':[673,78],'SEED-G':[673,335]},[['D-031','F-042','affects'],['D-031','F-057','affects'],['F-042','C-017','supports'],['F-057','C-017','challenges'],['C-017','H-03','tests'],['C-017','SEED-G','review']]]}
+let mode='Evidence',focusId='C-017',edge=-1,docs=['Graph','C-017','F-042','Data'],doc='Graph',version=7,zoom=1,dx=0,dy=0,isolated=false,wide=false,chartType='Residual',series='Both',point=13,slope=1,runSeed=0
+let scan=[-.16,-.13,-.09,-.065,-.04,.02,.055,.02,0,.03,.07,.095,.13,.34,.15,.11,.08].map((err,i)=>{let x=(i-8)/400,y=Math.exp(x);return [x,y*(1+err/100),y,err]})
+let imports=null,ix=0,iy=1
+const X=(a,t,c='',h='')=>B('rx:'+a,t,c,h),label=t=>'<div class="labelx">'+t+'</div>',token=k=>'<span class="token" style="color:'+colors[rec[k][0]]+'">'+k+'</span>',openX=(k,t)=>X('open:'+k,t||k,'linkx'),rowX=(a,b)=>'<div class="xrow"><span class="grow">'+a+'</span>'+b+'</div>',optionsX=(values,v)=>values.map(t=>'<option '+(t===v?'selected':'')+'>'+esc(t)+'</option>').join('')
+function nameX(k){return ({Graph:'Relation graph',Data:'Data explorer',Timeline:'History',Formula:'Formula',Import:'CSV viewer'})[k]||k}
+function enterX(k){
+if(L!==seedLab)return
+if(k==='D-031')k='Data'
+if(k==='M-01'||k==='s'||k==='a'||k==='α')k='Formula'
+if(!docs.includes(k))docs.push(k)
+doc=k;hide();if($('desk').parentElement)$('desk').parentElement.scrollTop=0
+if(view!==4)return go(4)
+paint()
+}
+function relations(k){
+let seen=new Set(),out=[]
+for(let [,links] of Object.values(graphs))for(let [a,b,t] of links)if((a===k||b===k)&&!seen.has(a+b)){seen.add(a+b);out.push(rowX('<small>'+esc(a===k?t:'← '+t)+'</small>',openX(a===k?b:a)))}
+return out.join('')
+}
+function summaryX(k){
+let [kind,title,desc,state]=rec[k]
+return '<div class="inside"><div class="stripx">'+token(k)+'<span class="grow"></span><small style="color:'+colors[kind]+'">'+kind+'</small></div><h2 style="margin-top:14px">'+title+'</h2><p>'+desc+'</p><div class="stripx"><span class="token" style="color:'+(state==='Contested'||kind==='Conflict'?'var(--pink)':'var(--mint)')+'">'+state+'</span>'+(k==='C-017'?openX('Timeline','8 revisions ↗'):'')+'</div>'+X('open:'+k,'Open '+k+' ↗','primary openx')+X('ask:'+k,'Queue verification','outline openx')+label('Direct relations')+relations(k)+'</div>'
+}
+function graphX(){
+let [pos,links]=graphs[mode],shown=new Set([focusId])
+links.forEach(([a,b])=>{if(a===focusId||b===focusId){shown.add(a);shown.add(b)}})
+let svg='<defs><marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#9ca2bc"/></marker></defs>'
+links.forEach(([a,b,t],i)=>{
+if(isolated&&a!==focusId&&b!==focusId)return
+let [x,y]=pos[a],[u,v]=pos[b],d=Math.hypot(u-x,v-y),cx=(u-x)/d,cy=(v-y)/d,m=(x+u)/2,n=(y+v)/2
+if(Math.abs(cx)<.15){m+=43;n+=12}
+if(mode==='Projects'&&i===4)n+=12
+if(mode==='Evidence'&&i===5)m+=18
+let col=i===edge?'#eee':t==='supports'?'#54d7b4':t==='challenges'?'#ff8b9b':'#838ca9'
+let line=`M${x+cx*31} ${y+cy*31} L${u-cx*34} ${v-cy*34}`
+svg+=`<g role="button" tabindex="0" data-do="rx:edge:${i}"><title>${a} → ${b} · ${t}</title><path d="${line}" stroke="transparent" stroke-width="16"/><path d="${line}" stroke="${col}" stroke-width="${i===edge?2.8:1.55}" marker-end="url(#arr)" ${t==='challenges'?'stroke-dasharray="6 4"':''}/><rect x="${m-t.length*3.6-6}" y="${n-11}" width="${t.length*7.2+12}" height="22" rx="5" fill="#1a1c27"/><text x="${m}" y="${n+4}" text-anchor="middle" fill="${col}" font-size="12">${t}</text></g>`})
+for(let [k,[x,y]] of Object.entries(pos)){
+if(isolated&&!shown.has(k))continue
+let [kind,title]=rec[k],c=colors[kind],sel=k===focusId&&edge<0,icon=({Dataset:'grid',Claim:'target',Hypothesis:'branch',Run:'play',Experiment:'flask',Conflict:'alert',Finding:'check',Project:'cube',Model:'code',Parameter:'gear'})[kind]
+svg+=`<g role="button" tabindex="0" transform="translate(${x} ${y})" data-do="rx:pick:${k}"><title>${title} · inspect</title><circle r="${sel?43:32}" fill="${c}" opacity="${sel?.12:.045}"/><circle class="halo" r="${sel?34:27}" fill="#1c1f2c" stroke="${c}" stroke-width="${sel?2:1.3}"/><circle r="24" fill="${c}" opacity=".13"/><svg x="-13" y="-13" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[icon]}"/></svg><g stroke="#171923" stroke-width="5" paint-order="stroke" text-anchor="middle"><text y="54" font-size="15" font-weight="650" fill="${c}">${k}</text>${kind==='Project'?'':'<text y="72" font-size="13" fill="#d2d6e5">'+title+'</text>'}</g></g>`}
+let side=summaryX(focusId)
+if(edge>=0){let [a,b,t]=links[edge];side='<div class="inside">'+label('Relationship')+'<h2>'+a+' → '+b+'</h2><p>'+token(a)+' '+t+' '+token(b)+'</p><p>'+rec[a][2]+'</p>'+openX(a,'Open source ↗')+'<p>'+rec[b][2]+'</p>'+openX(b,'Open target ↗')+X('ask:'+a,'Check this relationship','primary openx')+'</div>'}
+let controls=Object.keys(graphs).map(t=>X('mode:'+t,t,mode===t?'soft':'')).join('')
+return [`<div class="xhead">${controls}<span class="grow"></span>${X('isolate',isolated?'Show all':'1 hop',isolated?'soft':'outline','Only direct neighbors')}</div><div class="mesh"><svg id="network" aria-label="Select a node or relation to inspect it" viewBox="0 0 800 455"><g id="scene">${svg}</g></svg><div class="zoom">${X('minus','−')+X('fit','Fit')+X('plus','+')}</div></div><div class="under">${[...new Set(Object.keys(pos).map(k=>rec[k][0]))].map(t=>'<span><i class="dot" style="color:'+colors[t]+'"></i> '+t+'</span>').join('')}</div>`+eventsX(),side]
+}
+function eventsX(){return '<div class="xfeed"><div class="stripx"><b class="grow">Research timeline</b>'+openX('Timeline','Full history ↗')+'</div>'+[7,6,5].map(i=>rowX('<span class="token">R-'+revs[i][0]+'</span> &nbsp; '+revs[i][1],X('revision:'+i,esc(revs[i][3]),'linkx'))).join('')+'</div>'}
+
+function historyX(){
+let [id,state,claim,why]=revs[version],prev=revs[version-1]
+return ['<div class="inside">'+label('C-017   /   Research history')+'<h2>Single-parameter fit</h2><p>Select a revision to compare its scope and evidence with the previous version.</p><div class="timeline">'+revs.map(([r,s,c,w],i)=>X('revision:'+i,'<span class="token">R-'+r+'</span><span class="grow"><b>'+s+'</b><br><small>'+w+'</small></span>',version===i?'soft':'')).join('')+'</div><div class="stripx">'+X('revision:'+Math.max(0,version-1),'←')+'<input type="range" min="0" max="7" value="'+version+'" onchange="rx(\'revision\',this.value)" aria-label="Revision">'+X('revision:'+Math.min(7,version+1),'→')+'</div></div>',
+'<div class="inside">'+label('Snapshot  ·  R-'+id)+'<h2>'+state+'</h2><p>'+why+'</p>'+label('Research diff')+(prev&&prev[2]!==claim?'<div class="minus">− '+prev[2]+'</div>':'')+'<div class="plus">'+(prev?.[2]===claim?'= ':'+ ')+claim+'</div>'+label('Status')+(prev?prev[1]+' → ':'')+state+label('Evidence in this workspace')+(version>=6?openX('F-042'):'<small>No linked dataset for this revision.</small>')+(version===7?' &nbsp; '+openX('F-057'):'')+X('open:C-017','Current claim ↗','outline openx')+X('ask:C-017','Review revision '+id,'primary openx')+'</div>']
+}
+function detailX(k){
+let [kind,title,desc,state]=rec[k],finding=['Finding','Conflict'].includes(kind),coarse=k==='F-042'||k==='R-031',run=coarse?'R-031':'R-041',start='<div class="inside"><div class="stripx">'+token(k)+'<span class="grow">'+kind+'</span><span class="token">'+state+'</span></div><h2 style="margin-top:16px">'+title+'</h2><p>'+desc+'</p>',body='',side=''
+if(kind==='Project'){
+let i=seedLab.projects.findIndex(p=>p.n===k)
+body=label('Research question')+'<p>'+esc(brief(i).q)+'</p>'+label('Verification plan')+'<p>'+esc(brief(i).rule)+'</p>'+X('mode:Projects','Project graph','soft')+B('new:'+i,'New task','outline')+B('code:'+i,'Dev')+label('Related agents')+seedLab.jobs.map((j,n)=>j.p===i?rowX(B('job:'+n,esc(j.t)),status(j.s)):'').join('')+label('LINKZ probes')+seedLab.edges.map((e,n)=>e.a===i||e.b===i?rowX(B('probe:'+n,route(e)),e.on?'Active':'Off'):'').join('')
+if(k==='SEED')body+='<div class="shade">'+openX('C-017','C-017 · Single-parameter fit')+'<p>'+rec['C-017'][2]+'</p>'+openX('Graph','Explore evidence →')+'</div>'
+}else if(k==='C-017'||k==='H-03'){
+body=(k==='H-03'?rowX('Tested by',openX('C-017')):'')+label('Evidence balance')+['F-042','F-057'].map(n=>'<div class="shade">'+token(n)+' &nbsp; '+rec[n][3]+'<p>'+rec[n][2]+'</p>'+openX(n,'Inspect finding →')+'</div>').join('')+'<p>Both scans share inputs. They do not constitute independent confirmations.</p>'+X('mode:Evidence','Evidence graph','soft')+X('mode:Impact','Analyze impact')+X('open:Timeline','History · 8 revisions','outline')
+}else{
+body=label('Provenance')+rowX('Protocol',openX('EXP-03','EXP-03 · Grid refinement'))+rowX('Reference',openX('Formula','α(s) / α₀ = exp(a·s)'))+rowX('Dataset',openX('Data','D-031 · seed_scan.csv'))+(k==='EXP-03'?rowX('Coarse',openX('R-031'))+rowX('Refined',openX('R-041')):rowX('Run',openX(run))+rowX('Finding',openX(coarse?'F-042':'F-057')))+label('Reproduction')+'<div class="shade">Use '+(k==='EXP-03'?'both grids':coarse?'every second CSV row, starting at row 1':'all 17 rows')+'. Compute 100 × (observed / exp(s) − 1). Compare absolute residuals to 0.2%.</div>'+label('Limitations')+'<p>Synthetic samples. No measurement uncertainty or independent data source. The threshold is illustrative.</p>'+X('locate:'+(coarse?'0':'13'),'View in dataset ↗','soft')+X('mode:Evidence','Evidence graph')
+}
+if(finding)body+=label('Propagation')+propagation(k)
+side='<div class="inside">'+label('Research actions')+X('ask:'+k,'Queue verification','primary openx')+X('challenge:'+k,'Find counterexample','outline openx')+label('Related objects')+relations(k)+label('Linked tasks')+seedLab.jobs.map((j,i)=>j.object===k?B('job:'+i,esc(j.t),'linkx'):'').join('')+'</div>'
+return [start+body+'</div>',side]
+}
+const deliveries=[]
+function propagation(k){return seedLab.edges.map((e,i)=>e.a===4?rowX(pn(e.b)+' · '+esc(e.label),!e.on?B('probe:'+i,'Disabled','mut'):deliveries.some(d=>d.k===k&&d.i===i)?B('view:2','Sent to inbox','green'):X('send:'+i,'Propose →','soft')):'').join('')+B('connect','+ Probe')}
+function plotX(data,names,limit,selected,action='point'){
+let xs=data.map(x=>x[0]),ys=data.flatMap(x=>x.slice(1)).filter(Number.isFinite)
+let lo=Math.min(...xs),hi=Math.max(...xs),low=Math.min(...ys),high=Math.max(...ys)
+if(limit){low=Math.min(-.24,low);high=Math.max(.24,high)}
+let pad=(high-low||1)*.12;low-=pad;high+=pad
+let Xp=x=>78+625*(x-lo)/(hi-lo||1),Yp=y=>22+255*(high-y)/(high-low),fmt=x=>Number(x.toPrecision(4)),parts=[]
+for(let i=0;i<5;i++){
+let y=low+(high-low)*i/4,x=lo+(hi-lo)*i/4
+parts.push(`<path d="M78 ${Yp(y)}H703" stroke="#313441"/><text x="66" y="${Yp(y)+4}" text-anchor="end">${fmt(y)}</text><text x="${Xp(x)}" y="300" text-anchor="middle">${fmt(x)}</text>`)}
+if(limit)for(let y of [-.2,.2])parts.push(`<path d="M78 ${Yp(y)}H703" stroke="#f3b363" stroke-dasharray="5 4"/><text fill="#f3b363" x="655" y="${Yp(y)-6}">${y}%</text>`)
+if(data[selected])parts.push('<path d="M'+Xp(data[selected][0])+' 20V278" stroke="#b09af8" stroke-dasharray="4 4"/>')
+names.forEach((name,n)=>{
+let c=['#56d6b7','#ab99ff','#ffbf6a'][n],pts=data.map((r,i)=>[Xp(r[0]),Yp(r[n+1]),i]).filter(p=>Number.isFinite(p[1]))
+parts.push('<polyline points="'+pts.map(([x,y])=>x+','+y).join(' ')+'" fill="none" stroke="'+c+'" stroke-width="2.3" opacity=".92"/>')
+pts.forEach(([x,y,i])=>parts.push(`<circle cx="${x}" cy="${y}" r="${i===selected?7:data.length>80?2.5:4.7}" fill="${limit&&Math.abs(data[i][n+1])>.2?'#ff839b':c}" stroke="${i===selected?'white':'#161821'}" stroke-width="1.5" data-do="rx:${action}:${i}"><title>${esc(name)} · ${data[i][0]} → ${fmt(data[i][n+1])}</title></circle>`))
+parts.push('<text x="'+(80+n*212)+'" y="330" fill="'+c+'">● '+esc(name.slice(0,24))+'</text>')})
+return '<div class="chartwrap"><svg class="plot" viewBox="0 0 740 350" fill="#aeb6ce" font-size="12">'+parts.join('')+'</svg></div>'
+}
+function dataX(){
+let residual=chartType==='Residual',coarse=series==='Coarse',both=series==='Both',filtered=scan.map(([x,y,m,r],i)=>{let a=residual?r:y;return [x,coarse&&i%2?NaN:a,...(both?[i%2?NaN:a]:[]),...(residual?[]:[m])]})
+let titles=[coarse?'R-031':'R-041',...(both?['R-031']:[]),...(residual?[]:['exp(s)'])]
+let [x,y,m,r]=scan[point],f=point%2?'F-057':'F-042'
+return ['<div class="inside"><div class="stripx"><h2 class="grow">seed_scan.csv</h2>'+X('csv','↓ CSV','outline')+X('import','Open CSV','soft')+'</div><p>D-031 · Synthetic scan · '+(coarse?9:17)+' samples</p><div class="stripx">'+['Residual','Values'].map(n=>X('chart:'+n,n,chartType===n?'soft':'')).join('')+'<span class="grow"></span><select aria-label="Grid" onchange="rx(\'series\',this.value)">'+optionsX(['Both','Coarse','Refined'],series)+'</select></div>'+plotX(filtered,titles,residual,point)+'<small>x = s · y = '+(residual?'relative deviation (%) · dashed lines at ±0.2%':'normalized value')+'</small><div style="overflow:auto;max-height:255px;margin-top:12px"><table><thead><tr><th>s</th><th>Observed</th><th>exp(s)</th><th>Δ %</th></tr></thead><tbody>'+scan.map(([s,o,e,d],i)=>coarse&&i%2?'':`<tr class="${i===point?'sel':''}" data-do="rx:point:${i}"><td>${s.toFixed(4)}</td><td>${o.toFixed(6)}</td><td>${e.toFixed(6)}</td><td style="color:${Math.abs(d)>.2?'var(--pink)':'var(--mint)'}">${d.toFixed(3)}</td></tr>`).join('')+'</tbody></table></div></div>',
+'<div class="inside">'+label('Selected sample')+'<h2>s = '+x.toFixed(4)+'</h2>'+rowX('Observed',y.toFixed(7))+rowX('Expected',m.toFixed(7))+rowX('Residual',r.toFixed(3)+'%')+'<p style="color:'+(Math.abs(r)>.2?'var(--pink)':'var(--mint)')+'">'+(Math.abs(r)>.2?'Outside tolerance':'Within tolerance')+'</p>'+label('Source runs')+(! (point%2)?rowX('Coarse',openX('R-031')):'')+rowX('Refined',openX('R-041'))+label('Related findings')+(!(point%2)?openX('F-042','F-042 · Coarse grid fit')+'<br>':'')+openX('F-057','F-057 · Midpoint anomaly')+X('ask:D-031','Verify selected sample','primary openx')+X('open:Formula','Explore formula','outline openx')+'</div>']
+}
+
+function formulaX(){
+return ['<div class="inside">'+label('M-01 · Interactive model')+'<div class="formula">α(s) / α₀ = e<sup>as</sup></div><div class="stripx">Slope a <input aria-label="Slope" type="range" min="-2" max="3" step=".05" value="'+slope+'" oninput="slope=+this.value;curve()"><b id="aval"></b>'+X('resetSlope','Reset')+'</div><div id="curve"></div><small>Horizontal axis · s &nbsp; / &nbsp; Vertical axis · normalized α. Changing the slope only affects this preview.</small></div>','<div class="inside">'+label('Parameters')+['s','a','α'].map(k=>'<h3>'+k+' · '+rec[k][1]+'</h3><p>'+rec[k][2]+'</p>').join('')+openX('C-017','C-017 · Reference claim')+X('mode:Knowledge','Knowledge graph','outline openx')+X('ask:M-01','Test this slope','primary openx')+'</div>']
+}
+function curve(){$('aval').textContent=slope.toFixed(2);$('curve').innerHTML=plotX(scan.map(([x,y])=>[x,Math.exp(x*slope),y]),['Model a = '+slope,'Observed'],false,point,'locate')}
+function importX(){
+let {names,rows}=imports
+let fields=['x','y'].map((k,j)=>k+' <select aria-label="'+k+'" onchange="rx(\'axis'+k+'\',this.value)">'+names.map((n,i)=>'<option value="'+i+'" '+(i===(j?iy:ix)?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select>').join(' ')
+return ['<div class="inside"><h2>Local CSV</h2><p>'+rows.length+' rows · connected in file order</p>'+fields+plotX(rows.map(r=>[r[ix],r[iy]]),[names[iy]],false,runSeed,'local')+X('import','Replace data','outline')+'</div>','<div class="inside">'+label('Row '+(runSeed+1))+names.map((n,i)=>rowX(esc(n),rows[runSeed][i])).join('')+'<p>This local preview is separate from the SEED dataset. No external transfer.</p></div>']
+}
+function parseX(s){
+let lines=s.trim().split(/\r?\n/),sep=lines[0].includes(';')?';':',',names=lines.shift().split(sep).map(n=>n.trim()),rows=lines.map(r=>r.split(sep).map(v=>v.trim()?Number(v):NaN))
+if(!rows.length||rows.length>1000||names.length<2||names.length>24||rows.some(r=>r.length!==names.length||r.some(v=>!Number.isFinite(v)||Math.abs(v)>1e100)))return $('errCSV').textContent='Use 2–24 numeric columns, a header, and 1–1,000 data rows. Use a decimal point.'
+imports={names,rows};ix=runSeed=0;iy=1;enterX('Import')}
+function transformX(){if($('scene'))$('scene').setAttribute('transform','translate('+(400*(1-zoom)+dx)+' '+(225*(1-zoom)+dy)+') scale('+zoom+')')}
+function dragX(){
+let g=$('network'),start
+transformX()
+g.onpointerdown=e=>{if(e.target.closest('[data-do]'))return;start=[e.clientX,e.clientY,dx,dy];g.setPointerCapture(e.pointerId)}
+g.onpointermove=e=>{if(!start)return;let r=1/g.getScreenCTM().a;dx=start[2]+(e.clientX-start[0])*r;dy=start[3]+(e.clientY-start[1])*r;transformX()}
+g.onpointerup=g.onpointercancel=()=>start=null
+g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.closest('[data-do]')?.dispatchEvent(new MouseEvent('click',{bubbles:true}))}}}
+function paint(){
+if(view!==4)return
+let [body,side]=doc==='Graph'?graphX():doc==='Timeline'?historyX():doc==='Data'?dataX():doc==='Formula'?formulaX():doc==='Import'?importX():detailX(doc)
+$('desk').innerHTML='<div class="crumb">'+B('view:0','Physics')+' / '+openX('SEED')+' / <b>'+nameX(doc)+'</b><span class="grow"></span><small class="amber">Synthetic data</small>'+X('wide',wide?'Show inspector':'Hide inspector','outline')+'</div><div id="docs">'+docs.map(k=>'<span class="'+(k===doc?'on':'')+'">'+X('open:'+k,(k==='Graph'?I('branch'):'')+nameX(k))+(k==='Graph'?'':X('close:'+k,'×','','Close tab'))+'</span>').join('')+'</div><div class="xlayout '+(wide?'full':'')+'"><div class="xmain">'+body+'</div><aside id="inspect" '+(wide?'hidden':'')+'><div class="top">'+I('panel')+'<b>Inspector</b></div>'+side+'</aside></div>'
+if(doc==='Graph')dragX()
+if(doc==='Formula')curve()
+let active=$('docs').querySelector('.on');if(active&&active.offsetLeft+active.offsetWidth>$('docs').clientWidth)$('docs').scrollLeft=active.offsetLeft
+}
+let requestX=null
+function rx(a,k){
+let i=Number(k)
+if(a==='open'){if(innerWidth<=1100){layout[0]=false;shell()}return enterX(k)}
+if(a==='close'){let n=docs.indexOf(k);docs.splice(n,1);if(doc===k)doc=docs[n-1]||'Graph'}
+if(a==='wide')wide=!wide
+if(a==='mode'){mode=k;edge=-1;isolated=false;zoom=1;dx=dy=0;focusId=mode==='Projects'?'SEED':'C-017';return enterX('Graph')}
+if(a==='pick'||a==='edge'){if(a==='pick'){focusId=k;edge=-1}else edge=i;wide=false}
+if(a==='isolate'){edge=-1;isolated=!isolated}
+if(a==='plus'||a==='minus'||a==='fit'){zoom=a==='fit'?1:Math.max(.5,Math.min(3,zoom*(a==='plus'?1.25:.8)));if(a==='fit')dx=dy=0;return transformX()}
+if(a==='revision'){version=i;wide=false;enterX('Timeline');if(innerWidth<981)$('inspect').scrollIntoView?.({block:'nearest'});return}
+if(a==='resetSlope')slope=1
+if(a==='chart')chartType=k
+if(a==='series'){series=k;if(k==='Coarse')point-=point%2}
+if(a==='point'||a==='locate'){point=i;wide=false;if(a==='locate'){series=i===0?'Coarse':'Both';chartType='Residual';return enterX('Data')}}
+if(a==='local')runSeed=i
+if(a==='axisx')ix=i
+if(a==='axisy')iy=i
+if(a==='csv'){let link=document.createElement('a');link.download='seed_scan_demo.csv';link.href='data:text/csv;charset=utf-8,'+encodeURIComponent('s,observed,model,residual_pct\n'+scan.map(r=>r.join(',')).join('\n'));return link.click()}
+if(a==='import'){show('Open numeric CSV','<p class="explain">Choose a file or paste comma- or semicolon-separated values with a header. Up to 1,000 rows. Decimal point, no quoted fields.</p><input type="file" id="fileCSV" accept=".csv,text/csv"><textarea style="margin-top:12px" id="csvArea" placeholder="x,y&#10;0,2&#10;1,5"></textarea><p id="errCSV" class="amber"></p>'+X('load','Plot data','primary'));$('fileCSV').onchange=async e=>{let f=e.target.files[0];if(f&&f.size<1500000)$('csvArea').value=await f.text();else $('errCSV').textContent='Maximum file size 1.5 MB.'};return}
+if(a==='load')return parseX($('csvArea').value)
+if(a==='ask'||a==='challenge'){
+let context=doc==='Timeline'?'R-'+revs[version][0]+' · '+revs[version][2]:k==='D-031'&&doc==='Data'?'s = '+scan[point][0]+', residual = '+scan[point][3]+'%':k==='M-01'?'Preview slope a = '+slope:doc==='Graph'&&edge>=0?graphs[mode][1][edge].join(' · '):rec[k][2]
+requestX={k,context,p:rec[k][0]==='Project'?seedLab.projects.findIndex(p=>p.n===k):4}
+return show('SEED · '+k,'<p>'+esc(context)+'</p><textarea id="queryX">'+(a==='ask'?'Verify independently':'Find a counterexample to')+' '+k+' — '+esc(context)+'</textarea><div class="tools"><select id="whoX"><option>Codex</option><option>Claude</option><option>Qwen</option></select>'+X('queue','Queue task ↗','primary')+'</div>')}
+if(a==='queue'){let t=$('queryX').value.trim();if(!t)return;enqueue(requestX.p,t,$('whoX').value);Object.assign(L.jobs.at(-1),{object:requestX.k,snapshot:requestX.context});$('target').value=String(requestX.p);return go(1)}
+if(a==='send'){
+let e=L.edges[i];if(!e.on)return
+deliveries.push({i,k:doc});L.jobs.push({p:4,t:'Review '+doc,object:doc,s:'done',pct:100,agent:'LINKZ',result:doc+' · '+rec[doc][2]});L.signals.unshift({edge:i,job:L.jobs.length-1});return go(2)}
+paint()
+if(innerWidth<981&&['point','pick','edge','revision'].includes(a))$('inspect').scrollIntoView?.({block:'nearest'})
+}
+
+
+sync();go(4)
+setInterval(()=>{if($('modal').open||document.hidden)return
+let changed=false
+for(let l of labs)for(let j of l.jobs.filter(x=>x.s==='running')){if(++j.pct>=100)finish(l,j);if(l===L)changed=true}
+if(changed)render()},1800)
+</script></body></html>

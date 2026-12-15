@@ -1,0 +1,80 @@
+{
+  "contract": 1,
+  "synthetic": true,
+  "scope": {
+    "lab": "physics",
+    "project": "seed"
+  },
+  "claim": {
+    "alias": "C-017",
+    "revision": 2,
+    "text": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%."
+  },
+  "dataset": {
+    "alias": "D-031",
+    "revision": 1,
+    "file": "seed.csv",
+    "key": "id",
+    "sha256": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7",
+    "required_ids": [
+      "S000",
+      "S001",
+      "S002",
+      "S003",
+      "S004",
+      "S005",
+      "S006",
+      "S007",
+      "S008",
+      "S009",
+      "S010",
+      "S011",
+      "S012",
+      "S013",
+      "S014",
+      "S015",
+      "S016"
+    ]
+  },
+  "rule": "exp-v1",
+  "unit": "percent",
+  "threshold": 0.2,
+  "comparison": "absolute",
+  "views": {
+    "coarse": [
+      "S000",
+      "S002",
+      "S004",
+      "S006",
+      "S008",
+      "S010",
+      "S012",
+      "S014",
+      "S016"
+    ],
+    "fine": [
+      "S000",
+      "S001",
+      "S002",
+      "S003",
+      "S004",
+      "S005",
+      "S006",
+      "S007",
+      "S008",
+      "S009",
+      "S010",
+      "S011",
+      "S012",
+      "S013",
+      "S014",
+      "S015",
+      "S016"
+    ]
+  },
+  "grid": {
+    "start": -0.02,
+    "step": 0.0025,
+    "end": 0.02
+  }
+}

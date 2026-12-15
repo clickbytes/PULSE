@@ -1,0 +1,16 @@
+{
+  "coarse": {
+    "count": 9,
+    "exceeds": [],
+    "maximum_abs": 0.16
+  },
+  "fine": {
+    "count": 17,
+    "exceeds": [
+      "S013"
+    ],
+    "sample": {
+      "S013": 0.34
+    }
+  }
+}

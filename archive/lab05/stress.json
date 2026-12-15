@@ -1,0 +1,26 @@
+{
+  "all": {
+    "median_ms": 154.158,
+    "p95_ms": 181.991,
+    "bytes": 4438891
+  },
+  "first_40": {
+    "median_ms": 0.092,
+    "p95_ms": 0.115,
+    "bytes": 3550
+  },
+  "plan": [
+    [
+      6,
+      0,
+      56,
+      "SEARCH link USING COVERING INDEX sqlite_autoindex_link_1 (a=?)"
+    ],
+    [
+      14,
+      0,
+      46,
+      "SEARCH rev USING INDEX sqlite_autoindex_rev_1 (id=?)"
+    ]
+  ]
+}
