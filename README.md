@@ -27,6 +27,7 @@ This repository seed contains the product specification, interactive design refe
 | Choices, risks and unresolved research | [Decision register](docs/DECISIONS.md) |
 | Implementation order | [Roadmap](ROADMAP.md) |
 | Testable outcomes | [Acceptance](docs/ACCEPTANCE.md) · [Fixture contract](contracts/README.md) |
+| The Rust core, its commands and what was verified | [CLI](docs/CLI.md) · [Implementation report](docs/IMPLEMENTATION-REPORT.md) · [Iteration log](docs/ITERATIONS.md) |
 | Prior work and evidence | [Archive guide](archive/README.md) |
 | Instructions for coding agents | [AGENTS.md](AGENTS.md) · [Launch prompt](prompts/INITIAL_AGENT.md) |
 
