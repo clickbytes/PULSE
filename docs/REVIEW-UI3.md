@@ -115,4 +115,5 @@ Commit: none. The only file changed by this final check is this section of `docs
 - K9 fixed (19:51): the log is cut to its last 1 MiB at start, on a line boundary; test `k9_the_log_is_cut_to_its_last_mebibyte`.
 - K5 fixed (19:51): a token file outside the per-user default folder prints a warning at start (no ACL check, as decided).
 - K7 fixed (19:54): a failure to write the port file stops the channel and removes the token file.
-- Still open for iteration 3: K3 (busy means not applied), K4 (hard-link placement), K11 (whole-line timeout).
+- K3 settled in the spec (19:57): `busy` after a wait may still apply; clients read `state` before a retry (`docs/CONTROL-CHANNEL.md`, Limits). An expiry deadline in the request stays an option for iteration 3.
+- Still open for iteration 3: K4 (hard-link placement), K11 (whole-line timeout).

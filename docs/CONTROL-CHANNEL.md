@@ -100,6 +100,7 @@ Other rules, both platforms:
 - Unknown fields are refused (`deny_unknown_fields` on the envelope and the body). Test 24.
 - Connections: at most 8 at once (the 9th gets `busy` and is closed); at most 200 requests per connection (the 201st gets `refused` and the connection is closed); idle timeout 30 s; write timeout 5 s.
 - A request waits for the window at most 5 s; after that it gets `busy`.
+- `busy` after a wait does not mean "not applied" (REVIEW-UI3 K3): the request stays queued and the window may still apply it on its next frame. A client that wants to retry a `command` after `busy` reads `state` first and retries only if the command's effect is not there. A `busy` for a ninth connection is different: that request was never read and is not applied.
 - HTTP-looking input: a first line that is not a JSON object is `bad_request`, and the connection is closed. Test 21 and test 22.
 - Failed authentication: `unauthorized` after a 1 s delay; the connection is closed after the third failure on it.
 
