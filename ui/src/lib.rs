@@ -1,6 +1,7 @@
 //! PULSE window: app state and drawing. Draws `pulse::view`; never reads git itself and changes
 //! its state only through `pulse::command::apply`. The binary (`main.rs`) is thin so tests can
 //! drive the app without a window.
+pub mod control;
 mod panels;
 pub mod theme;
 mod worker;
@@ -16,7 +17,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use theme::{AMBER, MUTED, ROSE};
-use worker::{Done, Job, Kind, Worker};
+use worker::{Done, Job, Kind, Poll, Worker};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tab {
@@ -157,20 +158,25 @@ impl Model {
     /// Runs one command through the registry. A refused command leaves the state unchanged and
     /// puts its error on the status bar until the next command.
     pub fn run(&mut self, cmd: Command) {
+        let _ = self.try_run(cmd);
+    }
+
+    /// Like `run`, and says whether the command was applied (the control channel needs that).
+    pub fn try_run(&mut self, cmd: Command) -> Result<(), String> {
         let Some(session) = self.session.clone() else {
             self.set_error("no repository is open".into());
-            return;
+            return Err("no repository is open".into());
         };
         // The row commands read the queue; ignore them until the queue they would walk is loaded,
         // so a press never makes the UI thread load a commit.
         if matches!(cmd, Command::SelectNext | Command::SelectPrev)
             && (self.pending_queue.is_some() || self.queue.is_none())
         {
-            return;
+            return Ok(());
         }
         let before = self.ui.selected.clone();
         let is_reset = cmd == Command::ResetLayout;
-        match apply(&mut self.ui, &session, self.store.as_mut(), cmd) {
+        let result = match apply(&mut self.ui, &session, self.store.as_mut(), cmd) {
             Ok(effect) => {
                 if effect.captured.is_some() {
                     self.last_captured = effect.captured;
@@ -180,9 +186,13 @@ impl Model {
                 if is_reset {
                     self.reset_layout = true;
                 }
+                Ok(())
             }
-            Err(e) => self.set_error(e.to_string()),
-        }
+            Err(e) => {
+                self.set_error(e.to_string());
+                Err(e.to_string())
+            }
+        };
         if self.ui.selected != before {
             self.scroll_to_selected.set(true);
             self.ev_cursor = None;
@@ -190,6 +200,7 @@ impl Model {
         if self.ui.filter.text != self.filter_text {
             self.filter_text = self.ui.filter.text.clone();
         }
+        result
     }
 
     fn revisions_arrived(&mut self, a: Result<Vec<Revision>, String>) {
@@ -241,6 +252,47 @@ impl Model {
         }
     }
 
+    /// Makes the worker panic inside a view call for the Inspector (a test of the panic guard).
+    #[doc(hidden)]
+    pub fn inject_worker_panic(&mut self) {
+        if let Some(w) = &self.worker {
+            w.submit(Kind::Inspect, Job::TestPanic);
+            let id = self.ui.selected.clone().unwrap_or_else(|| "T-PANIC".into());
+            self.pending_inspector = Some((self.ui.revision.clone(), id));
+        }
+    }
+
+    /// Stops the worker thread for good (a test of the disconnect path).
+    #[doc(hidden)]
+    pub fn kill_worker(&mut self) {
+        if let Some(w) = &self.worker {
+            w.quit();
+        }
+    }
+
+    /// True when every cached answer belongs to the current state and none is on its way.
+    pub fn is_settled(&self) -> bool {
+        if self.worker.is_none() {
+            return true; // nothing can ever answer; do not make a client wait for it
+        }
+        if self.is_pending() {
+            return false;
+        }
+        let rev = &self.ui.revision;
+        let queue_ok =
+            self.queue.as_ref().map(|(k, _)| k) == Some(&(rev.clone(), self.ui.filter.clone()));
+        let base_ok = self.base.as_ref().map(|(k, _)| k) == Some(rev);
+        let Some(id) = &self.ui.selected else {
+            return queue_ok && base_ok;
+        };
+        let key = (rev.clone(), id.clone());
+        let insp_ok = self.inspector.as_ref().map(|(k, _)| k) == Some(&key);
+        let present = matches!(&self.inspector, Some((k, Ok(i))) if *k == key && i.presence == Presence::Present);
+        let retro_ok =
+            *rev == RevSpec::Head || !present || self.retro.as_ref().map(|(k, _)| k) == Some(&key);
+        queue_ok && base_ok && insp_ok && retro_ok
+    }
+
     /// True while the worker still owes an answer.
     pub fn is_pending(&self) -> bool {
         self.pending_queue.is_some()
@@ -281,7 +333,22 @@ impl Model {
     /// Takes the answers that arrived, then asks the worker for what the state now needs. Never
     /// waits: the old answers stay until a newer one replaces them.
     fn refresh(&mut self) {
-        while let Some(r) = self.worker.as_ref().and_then(Worker::try_recv) {
+        while let Some(polled) = self.worker.as_ref().map(Worker::poll) {
+            let r = match polled {
+                Poll::Answer(r) => r,
+                Poll::Empty => break,
+                Poll::Stopped => {
+                    // Nothing will answer any more: stop showing "loading" and say so.
+                    self.worker = None;
+                    self.pending_queue = None;
+                    self.pending_base = None;
+                    self.pending_inspector = None;
+                    self.pending_retro = None;
+                    self.pending_revisions = false;
+                    self.set_error("the view worker stopped; restart the window".into());
+                    break;
+                }
+            };
             match (r.kind, r.done) {
                 (Kind::Queue, Done::Queue(a)) => {
                     if let Some(k) = self.pending_queue.take() {
@@ -442,6 +509,10 @@ pub struct PulseApp {
     pub autosave: bool,
     /// The longest `draw` so far (the frame never waits for git).
     pub max_frame: Duration,
+    /// The control channel, when started with `--control`.
+    pub control: Option<control::Control>,
+    /// `state` requests waiting for the cached answers to catch up with the state.
+    deferred: Vec<control::UiRequest>,
     /// The tab the dock last reported as focused, to notice clicks on tabs.
     last_dock_focus: Tab,
 }
@@ -519,6 +590,8 @@ impl PulseApp {
             last_check: Instant::now(),
             autosave: false,
             max_frame: Duration::ZERO,
+            control: None,
+            deferred: Vec::new(),
             last_dock_focus: Tab::Queue,
         }
     }
@@ -589,6 +662,102 @@ impl PulseApp {
         app
     }
 
+    /// Starts the control channel. A refusal to start is an error for the caller (exit code 2);
+    /// a busy port or another live window leaves this window running without a channel, and says so.
+    pub fn start_control(
+        &mut self,
+        mut cfg: control::ControlConfig,
+    ) -> Result<(), control::StartError> {
+        cfg.read_root = self.model.repo.clone();
+        match control::Control::start(cfg) {
+            Ok(c) => {
+                self.control = Some(c);
+                Ok(())
+            }
+            Err(e @ (control::StartError::PortInUse(_) | control::StartError::OtherWindowLive)) => {
+                self.model.set_error(e.to_string());
+                Ok(())
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    fn flush_deferred(&mut self) {
+        if self.deferred.is_empty() || !self.model.is_settled() {
+            return;
+        }
+        let state = self.control_state();
+        for req in self.deferred.drain(..) {
+            let _ = req.reply.send(control::Reply::Done(Ok(state.clone())));
+        }
+    }
+
+    fn control_state(&self) -> Value {
+        let m = &self.model;
+        fn val<T: serde::Serialize>(a: Option<&Result<T, String>>) -> Value {
+            match a {
+                Some(Ok(x)) => serde_json::to_value(x).unwrap_or(Value::Null),
+                _ => Value::Null,
+            }
+        }
+        let mut ui = m.ui.clone();
+        ui.layout = None;
+        serde_json::json!({
+            "ui": ui.to_value(),
+            "queue": val(m.queue.as_ref().map(|(_, a)| a)),
+            "inspector": val(m.inspector.as_ref().map(|(_, a)| a)),
+            "retro": val(m.retro.as_ref().map(|(_, a)| a)),
+            "revisions": serde_json::to_value(&m.revisions).unwrap_or(Value::Null),
+        })
+    }
+
+    fn control_command(&mut self, cmd: Command) -> control::Outcome {
+        use control::Kind;
+        // No option can reach `git rev-parse`.
+        if let Command::SetRevision(RevSpec::Commit(c)) = &cmd {
+            if control::revision_is_option(c) {
+                return Err((Kind::Refused, "unknown revision".into()));
+            }
+        }
+        match self.model.try_run(cmd) {
+            Ok(()) => Ok(serde_json::json!({"applied": true})),
+            Err(e) => Err((Kind::Refused, e)),
+        }
+    }
+
+    /// Answers the requests the control channel has queued. Runs on the UI thread, once a frame.
+    fn service_control(&mut self, ctx: &egui::Context) {
+        use control::{Reply, UiOp};
+        let Some(c) = &self.control else {
+            return;
+        };
+        c.bind_ctx(ctx);
+        let mut any = false;
+        while let Some(req) = self.control.as_ref().and_then(|c| c.try_next()) {
+            any = true;
+            match req.op {
+                // Answered once the views match the state, so a `state` after a `command` shows
+                // what that command caused (see `flush_deferred`).
+                UiOp::State => self.deferred.push(req),
+                UiOp::Command(cmd) => {
+                    let r = self.control_command(cmd);
+                    let _ = req.reply.send(Reply::Done(r));
+                }
+                UiOp::Screenshot => {
+                    let tx = req.reply;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
+                        egui::ScreenshotCallback::new(move |img| {
+                            let _ = tx.send(Reply::Shot(img));
+                        }),
+                    ));
+                }
+            }
+        }
+        if any {
+            ctx.request_repaint();
+        }
+    }
+
     fn ui_value(&self) -> Value {
         let mut ui = self.model.ui.clone();
         ui.layout = serde_json::to_value(&self.dock).ok().map(|mut v| {
@@ -619,6 +788,7 @@ impl PulseApp {
         let t0 = Instant::now();
         let ctx = ui.ctx().clone();
         self.model.bind_ctx(&ctx);
+        self.service_control(&ctx);
         theme::apply(&ctx);
         let mut out: Vec<Command> = Vec::new();
         self.handle_keys(&ctx, &mut out);
@@ -674,6 +844,7 @@ impl PulseApp {
             // The worker repaints when it answers; this covers an answer that beat the first frame.
             ctx.request_repaint_after(Duration::from_millis(16));
         }
+        self.flush_deferred();
         self.max_frame = self.max_frame.max(t0.elapsed());
     }
 
@@ -879,6 +1050,9 @@ impl eframe::App for PulseApp {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.save_now();
+        if let Some(c) = &self.control {
+            c.shutdown();
+        }
     }
 }
 

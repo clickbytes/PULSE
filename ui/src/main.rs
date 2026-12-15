@@ -1,29 +1,50 @@
+use pulse_ui::control::ControlConfig;
 use pulse_ui::PulseApp;
 use std::path::PathBuf;
 
 fn main() -> eframe::Result {
     let mut repo = None;
     let mut state = None;
+    let mut control: Option<ControlConfig> = None;
+    let mut token_file = None;
+    let mut write_root = None;
     let mut args = std::env::args_os().skip(1);
     while let Some(a) = args.next() {
         if a == "--state" {
             state = args.next().map(PathBuf::from);
+        } else if a == "--control" {
+            let text = args
+                .next()
+                .map(|t| t.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            match ControlConfig::parse_port(&text) {
+                Ok(p) => control = Some(ControlConfig::new(p)),
+                Err(e) => refuse_start(&e),
+            }
+        } else if a == "--control-token-file" {
+            token_file = args.next().map(PathBuf::from);
+        } else if a == "--control-write-root" {
+            write_root = args.next().map(PathBuf::from);
         } else {
             repo = Some(PathBuf::from(a));
         }
     }
     let state = state.or_else(default_state_path);
+    let mut app = PulseApp::with_state(repo.as_deref(), state);
+    if let Some(mut cfg) = control {
+        cfg.token_file = token_file;
+        cfg.write_root = write_root;
+        if let Err(e) = app.start_control(cfg) {
+            refuse_start(&e.to_string());
+        }
+    }
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("PULSE")
             .with_inner_size([1200.0, 760.0]),
         ..Default::default()
     };
-    eframe::run_native(
-        "PULSE",
-        options,
-        Box::new(move |_cc| Ok(Box::new(PulseApp::with_state(repo.as_deref(), state)))),
-    )
+    eframe::run_native("PULSE", options, Box::new(move |_cc| Ok(Box::new(app))))
 }
 
 /// `%APPDATA%\pulse\state.json`, else `$HOME/.config/pulse/state.json`.
@@ -32,4 +53,10 @@ fn default_state_path() -> Option<PathBuf> {
         return Some(PathBuf::from(a).join("pulse").join("state.json"));
     }
     std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config/pulse/state.json"))
+}
+
+/// A start that is refused exits with code 2 before any window or listener exists.
+fn refuse_start(msg: &str) -> ! {
+    eprintln!("pulse-ui: {msg}");
+    std::process::exit(2);
 }

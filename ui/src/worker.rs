@@ -32,6 +32,9 @@ pub enum Job {
     Inspect(RevSpec, String),
     Retro(RevSpec, String),
     Revisions,
+    /// Panics inside the worker; lets a test prove a panic becomes an error answer.
+    #[doc(hidden)]
+    TestPanic,
 }
 
 #[allow(clippy::large_enum_variant)] // sent once per answer; boxing buys nothing
@@ -48,6 +51,7 @@ pub struct Resp {
 }
 
 enum Msg {
+    Quit,
     Session(Session),
     Work { kind: Kind, gen: u64, job: Job },
 }
@@ -65,6 +69,16 @@ pub struct Worker {
     ctx: Arc<Mutex<Option<egui::Context>>>,
 }
 
+/// What an answer of this kind looks like when the call failed.
+fn failed(kind: Kind, msg: String) -> Done {
+    match kind {
+        Kind::Queue | Kind::Base => Done::Queue(Err(msg)),
+        Kind::Inspect => Done::Inspect(Err(msg)),
+        Kind::Retro => Done::Retro(Err(msg)),
+        Kind::Revisions => Done::Revisions(Err(msg)),
+    }
+}
+
 fn compute(s: &Session, job: Job) -> (Kind, Done) {
     let e = |x: pulse::git::Error| x.to_string();
     match job {
@@ -80,6 +94,7 @@ fn compute(s: &Session, job: Job) -> (Kind, Done) {
             Done::Retro(s.retro(&id, &r, &RevSpec::Head).map_err(e)),
         ),
         Job::Revisions => (Kind::Revisions, Done::Revisions(s.revisions().map_err(e))),
+        Job::TestPanic => panic!("test panic in a view call"),
     }
 }
 
@@ -94,12 +109,28 @@ impl Worker {
             let mut session = session;
             while let Ok(msg) = wrx.recv() {
                 match msg {
+                    Msg::Quit => return,
                     Msg::Session(s) => session = s,
                     Msg::Work { kind, gen, job } => {
                         if gen < g[kind as usize].load(Ordering::SeqCst) {
                             continue; // superseded before it started
                         }
-                        let (kind, done) = compute(&session, job);
+                        // A panic in a view call becomes an error answer for this request; the
+                        // thread lives on.
+                        let done =
+                            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                compute(&session, job)
+                            })) {
+                                Ok((_, done)) => done,
+                                Err(p) => {
+                                    let m = p
+                                        .downcast_ref::<&str>()
+                                        .map(|s| s.to_string())
+                                        .or_else(|| p.downcast_ref::<String>().cloned())
+                                        .unwrap_or_else(|| "unknown panic".into());
+                                    failed(kind, format!("internal error in {kind:?}: {m}"))
+                                }
+                            };
                         if wtx.send(Raw { kind, gen, done }).is_err() {
                             return;
                         }
@@ -120,6 +151,11 @@ impl Worker {
         }
     }
 
+    /// Ends the thread (tests of the disconnect path).
+    pub fn quit(&self) {
+        let _ = self.tx.send(Msg::Quit);
+    }
+
     pub fn set_session(&self, s: Session) {
         let _ = self.tx.send(Msg::Session(s));
     }
@@ -135,15 +171,28 @@ impl Worker {
     }
 
     /// The next answer that is still wanted; stale ones are dropped.
-    pub fn try_recv(&self) -> Option<Resp> {
-        while let Ok(raw) = self.rx.try_recv() {
-            if raw.gen == self.gens[raw.kind as usize].load(Ordering::SeqCst) {
-                return Some(Resp {
-                    kind: raw.kind,
-                    done: raw.done,
-                });
+    pub fn poll(&self) -> Poll {
+        loop {
+            match self.rx.try_recv() {
+                Ok(raw) => {
+                    if raw.gen == self.gens[raw.kind as usize].load(Ordering::SeqCst) {
+                        return Poll::Answer(Resp {
+                            kind: raw.kind,
+                            done: raw.done,
+                        });
+                    }
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => return Poll::Empty,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => return Poll::Stopped,
             }
         }
-        None
     }
+}
+
+#[allow(clippy::large_enum_variant)] // one value per poll; boxing buys nothing
+pub enum Poll {
+    Answer(Resp),
+    Empty,
+    /// The worker thread is gone; no answer will ever come.
+    Stopped,
 }

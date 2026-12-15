@@ -92,3 +92,33 @@ fn no_frame_waits_for_git() {
     println!("worst draw time over the walkthrough (debug build): {worst:?}");
     assert!(worst.as_millis() < 400, "{worst:?}");
 }
+
+#[test]
+fn a_panic_in_a_view_call_becomes_an_error_answer() {
+    let mut w = window();
+    w.h.state_mut().model.ui.selected = Some("C-0012".into());
+    w.h.state_mut().model.inject_worker_panic();
+    w.settle();
+    let m = &w.h.state().model;
+    let (_, ans) = m.inspector.as_ref().expect("an answer arrived");
+    let e = ans.as_ref().unwrap_err();
+    assert!(e.contains("internal error in Inspect"), "{e}");
+    assert!(!m.is_pending(), "no loading forever");
+    // The worker thread lives on: a normal request still works.
+    w.select("C-0013");
+    assert!(w.has(C13_TITLE));
+}
+
+#[test]
+fn a_dead_worker_is_reported_once_and_loading_stops() {
+    let mut w = window();
+    w.h.state_mut().model.kill_worker();
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    w.h.state_mut().model.run(Command::Select("C-0013".into()));
+    w.settle();
+    let m = &w.h.state().model;
+    assert!(!m.is_pending());
+    assert!(m.status_is_error);
+    assert!(m.status.contains("the view worker stopped"), "{}", m.status);
+    assert!(w.has("Error: the view worker stopped; restart the window"));
+}

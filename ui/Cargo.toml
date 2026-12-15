@@ -21,6 +21,8 @@ egui_dock = { version = "0.23", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 egui_extras = "0.38"
+getrandom = "0.4.4"
+png = "0.18.1"
 
 [dev-dependencies]
 # No wgpu/snapshot here: CI has no GPU. See the `snapshots` feature.
