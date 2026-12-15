@@ -15,6 +15,7 @@ const USAGE: &str = "pulse <command> [options]
   registry <repo> [--rev REV] [--history]         TOML claim registry: counts, or status transitions over history
   inbox    <repo> [--rev REV]                     records awaiting a decision (open or proposed), with unsettled blockers
   retro    <repo> <ID> --rev THEN [--now REV]     the record as it stood at THEN, and what a later revision corrected
+  evidence <repo> <ID> [--rev REV]                declared support of a record, who else rests on the same support
   claim    <repo> <ID> [--rev REV]                status history, first tag and statement edits of a claim
   edits    <repo> [--rev REV]                     draft and post-release statement edits of all claims
   pins     <consumer> <source> --source-name N    verify a consumer's pinned inputs against a source repository
@@ -87,6 +88,7 @@ fn run(args: &[String]) -> Result<Value> {
         }
         "registry" if rest.iter().any(|a| a == "--history") => registry::history(&repo()?, &rev),
         "registry" => registry::summary(&repo()?, &rev),
+        "evidence" => pulse::evidence::evidence(&repo()?, &rev, need(&pos, 1)?),
         "inbox" => pulse::inbox::inbox(&repo()?, &rev),
         "retro" => pulse::retro::retrospect(
             &repo()?,

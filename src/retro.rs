@@ -9,12 +9,12 @@ use std::collections::{BTreeSet, VecDeque};
 /// Statuses that mean the record no longer stands.
 const WITHDRAWN: [&str; 2] = ["withdrawn", "retracted"];
 /// Edge kinds that are a record's own support, as opposed to a mention in prose.
-const SUPPORT: [&str; 4] = ["assumes", "evidence", "sources", "needs"];
+pub(crate) const SUPPORT: [&str; 4] = ["assumes", "evidence", "sources", "needs"];
 
 /// One declared edge: (from record, field, to record).
-type Edge = (String, String, String);
+pub(crate) type Edge = (String, String, String);
 
-fn edges_of(snap: &record::Snapshot) -> Vec<Edge> {
+pub(crate) fn edges_of(snap: &record::Snapshot) -> Vec<Edge> {
     let text = |e: &Value, i: usize| e[i].as_str().unwrap_or("").to_string();
     relations::graph(snap)["edges"]
         .as_array()

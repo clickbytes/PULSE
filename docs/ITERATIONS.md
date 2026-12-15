@@ -36,6 +36,7 @@ Working record of sustained iterations. Newest first. Each entry has the questio
 | T15 | Third review of the new code and its fixes | worker, lead | T12, T13 | done (`docs/REVIEW-IT3.md`): 8 fixed, 5 decided |
 | T16 | `since` and `visit` classify claim statement edits | lead | T8 | done: all 12 oracle edits found in their windows (RA15) |
 | T17 | Fourth review (narrow) of the S-fixes and `since` classes | worker, lead | T15, T16 | done (`docs/REVIEW-IT4.md`): S1–S7, S10 confirmed; 2 more fixed, 7 recorded as limits |
+| T18 | `pulse evidence`: support of a record and what rests on it | lead | T3 | done: all 33 claims of half-life-3 equal the RA09 edges (RA16) |
 | T11 | A06 at core level: historical vs retrospective answer (`pulse retro`) | lead | T3 | done: synthetic test and RA12 on C-0012 |
 
 **Failed or discarded**

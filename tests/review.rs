@@ -1037,3 +1037,49 @@ fn n5_n6_inbox_names_unreadable_registry_files_and_nul_paths_are_refused() {
         "{out:?}"
     );
 }
+
+#[test]
+fn evidence_lists_support_shared_support_and_transitive_dependants() {
+    let r = Scratch::new();
+    let rec = |id: &str, kind: &str, extra: &str| {
+        format!("---\nid: {id}\nkind: {kind}\nstatus: reported\ntitle: \"t {id}\"\n{extra}---\n\n## Statement\n\nx\n")
+    };
+    r.commit(
+        &[
+            (
+                "claims/C-0001.md",
+                &rec("C-0001", "claim", "evidence: [S-0001, S-0009]\n"),
+            ),
+            (
+                "claims/C-0002.md",
+                &rec("C-0002", "claim", "evidence: [S-0001]\nassumes: [C-0001]\n"),
+            ),
+            (
+                "claims/C-0003.md",
+                &rec("C-0003", "claim", "assumes: [C-0002]\n"),
+            ),
+            ("sources/S-0001.md", &rec("S-0001", "source", "")),
+        ],
+        "graph",
+    );
+    let got = pulse::evidence::evidence(&r.git(), "HEAD", "C-0001").unwrap();
+    let s1 = got["support"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == "S-0001")
+        .unwrap();
+    assert_eq!(s1["also_supports"], json!(["C-0002"]));
+    assert_eq!(s1["title"], "t S-0001");
+    let missing = got["support"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == "S-0009")
+        .unwrap();
+    assert_eq!(
+        missing["missing"], true,
+        "support that has no record is flagged"
+    );
+    assert_eq!(got["rests_on_it"], json!(["C-0002", "C-0003"]));
+}

@@ -335,6 +335,61 @@ fn ra15_since_lists_each_oracle_edit_in_the_window_that_contains_it() {
     assert!(head["statement_edits"].as_array().unwrap().is_empty());
 }
 
+#[test]
+fn ra16_evidence_of_every_claim_follows_the_oracle_edges() {
+    let (_t, hl) = bundle("half-life-3");
+    let text =
+        std::fs::read_to_string(root().join("fixtures/real/expected_relations.json")).unwrap();
+    let all: Value = serde_json::from_str(&text).unwrap();
+    let edges: Vec<(&str, &str, &str)> = all["RA09"]["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            (
+                e[0].as_str().unwrap(),
+                e[1].as_str().unwrap(),
+                e[2].as_str().unwrap(),
+            )
+        })
+        .collect();
+    let support_kinds = ["assumes", "evidence", "sources", "needs"];
+    let mut checked = 0;
+    for n in 1..=33 {
+        let id = format!("C-{n:04}");
+        let got = pulse::evidence::evidence(&hl, "main", &id).unwrap();
+        let want: std::collections::BTreeSet<&str> = edges
+            .iter()
+            .filter(|(f, k, _)| *f == id && support_kinds.contains(k))
+            .map(|(_, _, t)| *t)
+            .collect();
+        let have: std::collections::BTreeSet<&str> = got["support"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(have, want, "support of {id}");
+        for s in got["support"].as_array().unwrap() {
+            let t = s["id"].as_str().unwrap();
+            let also: std::collections::BTreeSet<&str> = edges
+                .iter()
+                .filter(|(f, k, to)| *to == t && *f != id && support_kinds.contains(k))
+                .map(|(f, _, _)| *f)
+                .collect();
+            let have: std::collections::BTreeSet<&str> = s["also_supports"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap())
+                .collect();
+            assert_eq!(have, also, "{id} via {t}");
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 33);
+}
+
 /// Opt-in: needs the time-matters checkout at the pinned commit. Set PULSE_TIME_MATTERS to its path.
 #[test]
 fn ra10_time_matters_registry_when_available() {

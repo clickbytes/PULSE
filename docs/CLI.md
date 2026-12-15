@@ -14,6 +14,7 @@ Run `pulse help` for the exact synopsis. Times were measured on 2026-12-15 on on
 | `scan <repo>` | How many records of each kind, which are malformed, which identifiers have no record? | < 1 s |
 | `relations <repo>` | Declared edges between records, and prose citations as a separate kind. | < 1 s |
 | `registry <repo> [--history]` | Claims of `registry/*.toml`; with `--history` the status transitions and statement edits over all commits. | 1 to 2 s on 131 commits |
+| `evidence <repo> <ID>` | Which records does this one declare as support, which other records rest on the same support, and what rests on this record (transitively)? A support with no record is flagged `missing`. | not timed |
 | `claim <repo> <ID>` | Status history, first tag, statement edits of one claim. | not timed |
 | `edits <repo>` | All statement edits, split into draft / post-release / unreleased, and reused identifiers. | 2 s on half-life-3 |
 | `inbox <repo>` | Which records are `open` or `proposed`, what each `needs`, which blockers are not settled. | not timed |
