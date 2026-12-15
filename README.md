@@ -28,6 +28,7 @@ This repository seed contains the product specification, interactive design refe
 | Implementation order | [Roadmap](ROADMAP.md) |
 | Testable outcomes | [Acceptance](docs/ACCEPTANCE.md) · [Fixture contract](contracts/README.md) |
 | The Rust core, its commands and what was verified | [CLI](docs/CLI.md) · [Implementation report](docs/IMPLEMENTATION-REPORT.md) · [Iteration log](docs/ITERATIONS.md) |
+| The first read-only window (M2 slice): how it was planned, its keys and its reviews | [Plan of iteration 2](docs/PLAN-IT2.md) · [Keyboard walkthrough](docs/UI-WALKTHROUGH.md) · [Review of the view layer](docs/REVIEW-UI1.md) · [Review of the window](docs/REVIEW-UI2.md) |
 | Prior work and evidence | [Archive guide](archive/README.md) |
 | Instructions for coding agents | [AGENTS.md](AGENTS.md) · [Launch prompt](prompts/INITIAL_AGENT.md) |
 
