@@ -253,6 +253,13 @@ impl Git {
     /// Paths of the submodules named in `.gitmodules` at HEAD. Read with `-z`, because a submodule
     /// name may contain a space.
     pub fn submodule_paths(&self) -> Vec<String> {
+        self.submodule_paths_and_skipped().0
+    }
+
+    /// The submodule paths of HEAD's `.gitmodules`, and the ones left out because they would leave
+    /// the workspace (`..`, absolute, a drive letter or any `:`), so a report can name them
+    /// (REVIEW-IT4 N9).
+    pub fn submodule_paths_and_skipped(&self) -> (Vec<String>, Vec<String>) {
         let Ok(out) = self.raw(&[
             "config",
             "-z",
@@ -261,10 +268,10 @@ impl Git {
             "--get-regexp",
             r"^submodule\..*\.path$",
         ]) else {
-            return vec![];
+            return (vec![], vec![]);
         };
         if !out.status.success() {
-            return vec![];
+            return (vec![], vec![]);
         }
         let text = String::from_utf8_lossy(&out.stdout).into_owned();
         let mut v: Vec<String> = text
@@ -272,13 +279,14 @@ impl Git {
             .filter_map(|e| e.split_once('\n').map(|(_, p)| p.to_string()))
             .collect();
         // A path that leaves the workspace (`..`, absolute, drive letter) is never a project folder.
-        v.retain(|p| {
+        let (mut v, mut skipped): (Vec<String>, Vec<String>) = v.drain(..).partition(|p| {
             !p.starts_with(['/', '\\'])
                 && !p.contains(':')
                 && !p.split(['/', '\\']).any(|part| part == "..")
         });
         v.sort();
-        v
+        skipped.sort();
+        (v, skipped)
     }
 
     /// Tags that resolve to a commit, ordered by the commit date of what they point at and then by

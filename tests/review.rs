@@ -1224,3 +1224,74 @@ fn it1_r2_a_missing_path_with_a_space_does_not_hang_the_batch_reader() {
         "the stream stays in step"
     );
 }
+
+/// IT1-R9: `compare` names a record that no longer parses or is not UTF-8, instead of giving a
+/// `null` status.
+#[test]
+fn it1_r9_compare_reports_a_record_that_no_longer_parses() {
+    let r = Scratch::new();
+    let good = "---\nid: Q-0001\nkind: question\nstatus: open\n---\n\n## Statement\n\nx\n";
+    r.commit(&[("questions/Q-0001.md", good)], "good");
+    let (_d, p) = temp_state();
+    let mut st = State::open(&p).unwrap();
+    let snap = st.capture(&r.git(), "Q-0001", "HEAD").unwrap();
+    let id = snap["id"].as_str().unwrap().to_string();
+    r.commit(&[("questions/Q-0001.md", "no front matter\n")], "broken");
+    let e = st.compare(&r.git(), &id, "HEAD").unwrap_err().to_string();
+    assert!(e.contains("questions/Q-0001.md"), "{e}");
+    r.commit_bytes(
+        &[("questions/Q-0001.md", &[0xff, 0xfe, b'x'][..])],
+        "binary",
+    );
+    let e = st.compare(&r.git(), &id, "HEAD").unwrap_err().to_string();
+    assert!(e.contains("UTF-8"), "{e}");
+}
+
+/// Builds a workspace whose `.gitmodules` names `path` and pins it to the workspace's own HEAD.
+fn workspace_with_submodule(w: &Scratch, path: &str) {
+    w.commit(&[("README.md", "workspace")], "one");
+    let head = git(w.path(), &["rev-parse", "HEAD"]);
+    std::fs::write(
+        w.path().join(".gitmodules"),
+        format!("[submodule \"s\"]\n\tpath = {path}\n\turl = https://example.invalid/s.git\n"),
+    )
+    .unwrap();
+    git(w.path(), &["add", ".gitmodules"]);
+    if !path.contains(':') {
+        git(
+            w.path(),
+            &[
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                &format!("160000,{head},{path}"),
+            ],
+        );
+    }
+    git(w.path(), &["commit", "--quiet", "-m", "pin a submodule"]);
+}
+
+/// REVIEW-IT4 N7: a `.git` file that points back at the workspace's git directory is not read
+/// as a project (its HEAD would be the workspace's own).
+#[test]
+fn it4_n7_a_gitfile_pointing_at_the_workspace_is_not_a_project() {
+    let w = Scratch::new();
+    workspace_with_submodule(&w, "sub");
+    std::fs::create_dir_all(w.path().join("sub")).unwrap();
+    std::fs::write(w.path().join("sub/.git"), "gitdir: ../.git\n").unwrap();
+    let r = workspace::report(w.path(), false).unwrap();
+    assert_eq!(
+        r["rows"][0]["state"], "points at the workspace repository",
+        "{r}"
+    );
+}
+
+/// REVIEW-IT4 N9: a `.gitmodules` path with `:` is not read, and the report names it.
+#[test]
+fn it4_n9_a_path_that_leaves_the_workspace_is_named_not_dropped() {
+    let w = Scratch::new();
+    workspace_with_submodule(&w, "c:/elsewhere");
+    let r = workspace::report(w.path(), false).unwrap();
+    assert_eq!(r["submodules"], 0, "{r}");
+    assert_eq!(r["skipped_paths"], json!(["c:/elsewhere"]), "{r}");
+}

@@ -197,14 +197,16 @@ impl State {
         let current = match &now {
             None => json!("absent"),
             Some(b) => {
-                let text = String::from_utf8_lossy(b).to_string();
+                let text = std::str::from_utf8(b).map_err(|_| {
+                    Error(format!("{path} is not UTF-8 at {}", Git::short(&commit)))
+                })?;
                 let r = record::parse(
                     path.split('/').next().unwrap_or(""),
                     s["record"].as_str().unwrap_or(""),
-                    &text,
+                    text,
                 )
-                .ok();
-                json!({"commit": commit, "status": r.as_ref().and_then(|r| r.status().map(str::to_string)), "statement": r.and_then(|r| r.statement())})
+                .map_err(|m| Error(format!("{path} at {}: {m}", Git::short(&commit))))?;
+                json!({"commit": commit, "status": r.status().map(str::to_string), "statement": r.statement()})
             }
         };
         let same =

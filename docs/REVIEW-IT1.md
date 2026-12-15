@@ -91,3 +91,5 @@ Decisions taken for the open items:
 - R3 recorded as decision D24 (first tag in history order).
 - R10 fixed earlier: a single `[claim]` table is reported as a malformed entry.
 - R11 fixed earlier: tags and per-claim reads go through the shared batch reader.
+
+Status of R9: fixed. `compare` returns an error naming the path when the record is not UTF-8 or does not parse, as `capture` does. Test: `it1_r9_compare_reports_a_record_that_no_longer_parses` in tests/review.rs.

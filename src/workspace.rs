@@ -10,8 +10,13 @@ use std::sync::Mutex;
 
 const THREADS: usize = 8;
 
-fn submodule_paths(root: &Git) -> Vec<String> {
-    root.submodule_paths()
+/// The repository's shared git directory, as an absolute path, to tell two repositories apart.
+fn common_dir(g: &Git) -> Option<String> {
+    g.lines_pub(&["rev-parse", "--path-format=absolute", "--git-common-dir"])
+        .ok()?
+        .into_iter()
+        .next()
+        .map(|l| l.trim().replace('\\', "/").to_lowercase())
 }
 
 /// The commit the workspace records for a submodule path.
@@ -27,33 +32,41 @@ fn pinned(root: &Git, path: &str) -> Option<String> {
 
 /// State of the submodule against its pin, with commit counts. For `ahead` and `behind` the count is
 /// the distance; for `diverged` both sides are counted, because "0 commits between" would mislead.
-fn relation(sub: &Git, pin: &str, head: &str) -> (String, usize, Option<(usize, usize)>) {
+/// A git failure is an error, never a count of 0 or a guessed "diverged" (REVIEW-IT3 S13).
+/// State, commit count (ahead or behind) and, when diverged, the commits on each side.
+type Relation = (String, usize, Option<(usize, usize)>);
+
+fn relation(sub: &Git, pin: &str, head: &str) -> Result<Relation> {
     if pin == head {
-        return ("pinned".into(), 0, None);
+        return Ok(("pinned".into(), 0, None));
     }
     if sub.commit(pin).is_err() {
-        return ("pin not available locally".into(), 0, None);
+        return Ok(("pin not available locally".into(), 0, None));
     }
-    if sub.is_ancestor(pin, head).unwrap_or(false) {
+    let count = |range: String| sub.count(&range);
+    Ok(if sub.is_ancestor(pin, head)? {
         (
             "ahead of pin".into(),
-            sub.count(&format!("{pin}..{head}")).unwrap_or(0),
+            count(format!("{pin}..{head}"))?,
             None,
         )
-    } else if sub.is_ancestor(head, pin).unwrap_or(false) {
-        (
-            "behind pin".into(),
-            sub.count(&format!("{head}..{pin}")).unwrap_or(0),
-            None,
-        )
+    } else if sub.is_ancestor(head, pin)? {
+        ("behind pin".into(), count(format!("{head}..{pin}"))?, None)
     } else {
-        let only_head = sub.count(&format!("{pin}..{head}")).unwrap_or(0);
-        let only_pin = sub.count(&format!("{head}..{pin}")).unwrap_or(0);
+        let only_head = count(format!("{pin}..{head}"))?;
+        let only_pin = count(format!("{head}..{pin}"))?;
         ("diverged from pin".into(), 0, Some((only_head, only_pin)))
-    }
+    })
 }
 
-fn row(root: &Git, root_dir: &Path, path: &str, with_status: bool, with_inbox: bool) -> Value {
+fn row(
+    root: &Git,
+    root_common: Option<&str>,
+    root_dir: &Path,
+    path: &str,
+    with_status: bool,
+    with_inbox: bool,
+) -> Value {
     let pin = pinned(root, path);
     let dir = root_dir.join(path);
     // A folder that is not itself a repository (an uninitialised submodule) must not be read as the
@@ -66,14 +79,22 @@ fn row(root: &Git, root_dir: &Path, path: &str, with_status: bool, with_inbox: b
     let Some(sub) = sub else {
         return json!({"path": path, "state": "not checked out", "pinned": pin.as_deref().map(Git::short)});
     };
+    // A `.git` file that points back at the workspace's own git directory is not a project: its
+    // HEAD would be the workspace's (REVIEW-IT4 N7).
+    if root_common.is_some() && common_dir(&sub).as_deref() == root_common {
+        return json!({"path": path, "state": "points at the workspace repository", "pinned": pin.as_deref().map(Git::short)});
+    }
     let Ok(head) = sub.commit("HEAD") else {
         return json!({"path": path, "state": "no commits"});
     };
-    let (rel, n, split) = pin
-        .as_deref()
-        .map_or(("no pin recorded".into(), 0, None), |p| {
-            relation(&sub, p, &head)
-        });
+    let (rel, n, split) = match pin.as_deref().map(|p| relation(&sub, p, &head)) {
+        None => ("no pin recorded".into(), 0, None),
+        Some(Ok(r)) => r,
+        Some(Err(e)) => {
+            return json!({"path": path, "state": "error", "error": e.to_string(),
+                "pinned": pin.as_deref().map(Git::short), "head": Git::short(&head)});
+        }
+    };
     let dirty = if with_status {
         sub.lines_pub(&["status", "--porcelain", "--untracked-files=no"])
             .map(|l| l.len())
@@ -125,7 +146,8 @@ pub fn report(root_dir: &Path, with_status: bool) -> Result<Value> {
 /// needs my decision".
 pub fn report_with(root_dir: &Path, with_status: bool, with_inbox: bool) -> Result<Value> {
     let root = Git::open(root_dir)?;
-    let paths = submodule_paths(&root);
+    let (paths, skipped) = root.submodule_paths_and_skipped();
+    let root_common = common_dir(&root);
     let next = Mutex::new(0usize);
     let rows: Mutex<Vec<(usize, Value)>> = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
@@ -138,7 +160,14 @@ pub fn report_with(root_dir: &Path, with_status: bool, with_inbox: bool) -> Resu
                     i
                 };
                 let Some(path) = paths.get(i) else { break };
-                let r = row(&root, root_dir, path, with_status, with_inbox);
+                let r = row(
+                    &root,
+                    root_common.as_deref(),
+                    root_dir,
+                    path,
+                    with_status,
+                    with_inbox,
+                );
                 rows.lock().unwrap().push((i, r));
             });
         }
@@ -160,5 +189,7 @@ pub fn report_with(root_dir: &Path, with_status: bool, with_inbox: bool) -> Resu
         "waiting": total("waiting"),
         "needs_author": total("needs_author"),
         "rows": rows,
+        // `.gitmodules` paths that would leave the workspace, so they are not read (REVIEW-IT4 N9).
+        "skipped_paths": skipped,
     }))
 }
