@@ -29,6 +29,8 @@ Working record of sustained iterations. Newest first. Each entry has the questio
 | T7 | Format detector so `scan` names the format it found | lead | | done (`pulse formats`) |
 | T8 | Fix review findings, with a regression test per finding | lead | T5 | done (`tests/review.rs`, 15 tests) |
 | T9 | `pulse workspace` over the whole lab | lead | | done: 120+ s to 13 s |
+| T10 | Second review pass and its fixes | worker, lead | T8 | done (`docs/REVIEW-IT2.md`): 7 fixed, 5 decided and recorded |
+| T11 | A06 at core level: historical vs retrospective answer (`pulse retro`) | lead | T3 | done: synthetic test and RA12 on C-0012 |
 
 **Failed or discarded**
 
@@ -44,3 +46,5 @@ Working record of sustained iterations. Newest first. Each entry has the questio
 - The first `workspace` run took more than 120 s: one `git log` per tag (271 tags in one project). One `for-each-ref` call, the batch reader for records and a presence-only format detector, then 8 threads, brought it to 13 s for 47 submodules.
 - **Workspace state on 2026-12-15** (local read, no fetch): 40 of 47 projects at the pinned commit, 1 ahead (SEED-G, 7 commits), 1 behind (origins-of-organization, 69 commits), 5 diverged (quasars, fate-of-carbon, recurrent-abiogenesis-supplement, dessert, mass-confusion). Divergence usually means the local checkout is on another branch than the one the workspace pinned, which a workspace owner should look at.
 - A broken-link check caught my own review document quoting an example link. The check works.
+- The second review found defects in my own fixes: a claim brought back by a merge was not reported as re-introduced, and a submodule name with a space gave a wrong path. Fixing a review finding is itself code that needs review; the second pass was worth it.
+- **A06 on real data (RA12).** C-0012 of half-life-3 was `reported` before `9444f6d` and is `withdrawn` now; its support is S-0002; the only record that cites it in prose is I-0001; no record declares a dependency on it. The retrospective answer therefore has no affected dependants through declared fields, only one prose citation. A tool that read declared fields alone would say the withdrawal affects nothing.

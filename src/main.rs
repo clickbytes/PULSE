@@ -85,6 +85,12 @@ fn run(args: &[String]) -> Result<Value> {
         }
         "registry" if rest.iter().any(|a| a == "--history") => registry::history(&repo()?, &rev),
         "registry" => registry::summary(&repo()?, &rev),
+        "retro" => pulse::retro::retrospect(
+            &repo()?,
+            need(&pos, 1)?,
+            &rev,
+            &opt(rest, "--now").unwrap_or_else(|| "HEAD".into()),
+        ),
         "claim" => timeline::claim_report(&repo()?, &rev, need(&pos, 1)?),
         "edits" => timeline::all_statement_edits(&repo()?, &rev),
         "pins" => {

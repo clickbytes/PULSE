@@ -234,6 +234,43 @@ fn ra11_prose_citations_in_half_life_3_match_the_independent_oracle() {
     }
 }
 
+#[test]
+fn ra12_withdrawal_of_c_0012_is_visible_in_the_retrospective_answer() {
+    let (_t, hl) = bundle("half-life-3");
+    let before = hl.commit("9444f6d^").unwrap();
+    let got = pulse::retro::retrospect(&hl, "C-0012", &before, "main").unwrap();
+    assert_eq!(got["historical"]["status"], "reported");
+    assert_eq!(got["current"]["status"], "withdrawn");
+    assert_eq!(got["corrections"]["withdrawn"], true);
+    // the declared and cited neighbours are the ones the independent oracles found (RA09, RA11)
+    let text =
+        std::fs::read_to_string(root().join("fixtures/real/expected_relations.json")).unwrap();
+    let all: Value = serde_json::from_str(&text).unwrap();
+    let cited: Vec<&str> = all["RA11"]["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e[2] == "C-0012")
+        .map(|e| e[0].as_str().unwrap())
+        .collect();
+    let got_cited: Vec<&str> = got["cited_in_prose_by"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(got_cited, cited);
+    assert!(all["RA09"]["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e[0] == "C-0012" && e[2] == "S-0002"));
+    assert_eq!(got["current"]["support"], json!(["S-0002"]));
+    // the historical answer is the same when asked again later
+    let again = pulse::retro::retrospect(&hl, "C-0012", &before, &before).unwrap();
+    assert_eq!(got["historical"], again["historical"]);
+}
+
 /// Opt-in: needs the time-matters checkout at the pinned commit. Set PULSE_TIME_MATTERS to its path.
 #[test]
 fn ra10_time_matters_registry_when_available() {

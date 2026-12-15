@@ -6,6 +6,7 @@ pub mod pins;
 pub mod record;
 pub mod registry;
 pub mod relations;
+pub mod retro;
 pub mod rules;
 pub mod since;
 pub mod state;

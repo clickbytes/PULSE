@@ -619,3 +619,75 @@ fn n13_a_file_name_that_is_not_utf8_is_reported() {
     );
     assert_eq!(snap.records.len(), 1);
 }
+
+// ---- A06 at core level: historical answer, then delayed evidence and a withdrawal
+
+#[test]
+fn a06_the_historical_answer_is_unchanged_and_the_retrospective_one_exposes_the_correction() {
+    let r = Scratch::new();
+    let rec = |id: &str, status: &str, extra: &str| {
+        format!("---\nid: {id}\nkind: claim\nstatus: {status}\n{extra}---\n\n## Statement\n\ntext of {id}\n")
+    };
+    let at = r.commit(
+        &[
+            ("IDS.txt", "C-0001\nC-0002\nC-0003\nS-0001\nS-0002\n"),
+            (
+                "claims/C-0001.md",
+                &rec("C-0001", "reported", "evidence: S-0001\n"),
+            ),
+            (
+                "claims/C-0002.md",
+                &rec("C-0002", "assumed", "assumes: C-0001\n"),
+            ),
+            (
+                "claims/C-0003.md",
+                &rec("C-0003", "assumed", "assumes: C-0002\n"),
+            ),
+            (
+                "sources/S-0001.md",
+                "---\nid: S-0001\nkind: source\nstatus: kept\n---\n\n## Statement\n\nsource one\n",
+            ),
+            (
+                "sources/S-0002.md",
+                "---\nid: S-0002\nkind: source\nstatus: kept\n---\n\n## Statement\n\nsource two\n",
+            ),
+        ],
+        "first answer",
+    );
+    let before = pulse::retro::retrospect(&r.git(), "C-0001", &at, &at).unwrap();
+    r.commit(
+        &[(
+            "claims/C-0001.md",
+            &rec("C-0001", "reported", "evidence: S-0001, S-0002\n"),
+        )],
+        "delayed evidence",
+    );
+    r.commit(
+        &[(
+            "claims/C-0001.md",
+            &rec("C-0001", "withdrawn", "evidence: S-0001, S-0002\n"),
+        )],
+        "withdrawal",
+    );
+    let got = pulse::retro::retrospect(&r.git(), "C-0001", &at, "HEAD").unwrap();
+    assert_eq!(
+        got["historical"], before["historical"],
+        "the historical answer must not move"
+    );
+    assert_eq!(got["historical"]["status"], "reported");
+    assert_eq!(got["historical"]["support"], json!(["S-0001"]));
+    assert_eq!(got["corrections"]["status_changed"], true);
+    assert_eq!(got["corrections"]["withdrawn"], true);
+    assert_eq!(got["corrections"]["support_added"], json!(["S-0002"]));
+    let affected: Vec<(&str, i64)> = got["affected"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| (a["record"].as_str().unwrap(), a["depth"].as_i64().unwrap()))
+        .collect();
+    assert_eq!(affected, [("C-0002", 1), ("C-0003", 2)], "{got}");
+    // a claim that nothing corrected reports no correction
+    let same = pulse::retro::retrospect(&r.git(), "C-0002", &at, "HEAD").unwrap();
+    assert_eq!(same["corrections"]["status_changed"], false);
+    assert_eq!(same["corrections"]["withdrawn"], false);
+}
