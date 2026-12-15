@@ -687,10 +687,10 @@ pub struct PulseApp {
     last_dock_focus: Tab,
 }
 
-/// Below this window width the right-hand tabs collapse into one leaf under the Queue.
 /// How often an idle window asks whether HEAD moved.
 const HEAD_CHECK: Duration = Duration::from_secs(10);
 
+/// Below this window width the right-hand tabs collapse into one leaf under the Queue.
 pub const NARROW_WIDTH: f32 = 900.0;
 
 fn narrow_dock() -> DockState<Tab> {
@@ -965,7 +965,6 @@ impl PulseApp {
         }
     }
 
-    /// Draws one frame into `ui`. Used by the window and by headless tests.
     /// On gaining focus, and otherwise every `HEAD_CHECK` while the window is open.
     fn check_head_when_due(&mut self, ctx: &egui::Context) {
         if self.model.session.is_none() {
@@ -983,6 +982,7 @@ impl PulseApp {
         ctx.request_repaint_after(HEAD_CHECK);
     }
 
+    /// Draws one frame into `ui`. Used by the window and by headless tests.
     pub fn draw(&mut self, ui: &mut egui::Ui) {
         let t0 = Instant::now();
         let ctx = ui.ctx().clone();

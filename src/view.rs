@@ -252,7 +252,18 @@ pub fn queue_order(a: &QueueRow, b: &QueueRow) -> std::cmp::Ordering {
 impl Session {
     pub fn open(path: &Path) -> Result<Session> {
         let git = Git::open(path)?;
-        let head = git.commit("HEAD")?;
+        // A repository with no commit says so, as `state.rs` does (REVIEW-UI1 U9), instead of
+        // git's "unknown revision HEAD".
+        let head = git.commit("HEAD").map_err(|e| {
+            let empty = git
+                .lines_pub(&["rev-list", "-1", "--all"])
+                .is_ok_and(|l| l.is_empty());
+            if empty {
+                Error("repository has no commits".into())
+            } else {
+                e
+            }
+        })?;
         Ok(Session {
             git,
             path: path.to_path_buf(),

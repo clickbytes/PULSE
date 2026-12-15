@@ -215,5 +215,5 @@ Decided, not changed:
 - **N4** (clones sharing a root share a cursor): intended for now. A cursor says "this history was seen up to here", which is true for a clone with the same history. A per-checkout cursor needs a checkout identity (D13 follow-up, open question for the owner).
 - **N5, N6** (root rewritten, fork sharing only the root): the message says what is known (the commit is absent). A rewritten root is a rewritten history; no attempt is made to guess. Wording of N6 to be improved with the GUI work.
 - **N9** (`{}` state file refused): kept. A file of the wrong shape is more likely damage than a new file; an absent file is the first-run case.
-- **N11** (side-branch edit named `post-release`): the class means "after the first tag in history order", not "released". Renaming the class is a format change; deferred, noted in D14's follow-ups.
+- **N11** (side-branch edit named `post-release`): the class means "after the first tag in history order", not "released". Renaming the class is a format change; deferred, recorded as decision D27 (a follow-up of D14).
 - **N12**: documented already.

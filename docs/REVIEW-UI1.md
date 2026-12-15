@@ -78,3 +78,4 @@ None of the 13 tests in `tests/view.rs` exercises: duplicate ids (U1, U2); lower
 4. U3 and U4 (silent misses): case-insensitive lookup with a hint, and a `problems` list on `QueueView`.
 5. U5 (`needs` case): casefold in `inbox.rs` to match the oracle, with a test.
 6. The nits, when touched.
+- U9 (lead, iteration 3): `Session::open` on a repository with no commit now says "repository has no commits" (test `u9_an_empty_repository_says_it_has_no_commits`); the window says "This repository has no commits yet".

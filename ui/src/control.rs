@@ -640,8 +640,20 @@ impl Control {
             &SocketAddr::from((Ipv4Addr::LOCALHOST, self.port)),
             Duration::from_millis(500),
         );
+        // At most 2 s (REVIEW-CLOSE1 C83-1): if the wake connection failed, the thread stays in
+        // `accept` and is left behind rather than hanging the window's exit.
         if let Some(h) = self.acceptor.lock().unwrap().take() {
-            let _ = h.join();
+            let until = Instant::now() + Duration::from_secs(2);
+            while !h.is_finished() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            if h.is_finished() {
+                let _ = h.join();
+            } else {
+                self.shared
+                    .log
+                    .line("accept thread did not stop; left behind");
+            }
         }
         if let Ok(text) = std::fs::read_to_string(&self.token_path) {
             if token_eq(text.trim(), &self.token) {
@@ -683,6 +695,9 @@ fn accept_loop(listener: TcpListener, sh: Arc<Shared>) {
             const MAX_BUSY: usize = 16;
             if BUSY.fetch_add(1, Ordering::SeqCst) >= MAX_BUSY {
                 BUSY.fetch_sub(1, Ordering::SeqCst);
+                // Past the cap the socket is dropped without an answer (C83-2); say so in the log.
+                sh.log
+                    .line("connection dropped, too many busy answers in flight");
                 continue;
             }
             std::thread::spawn(move || {

@@ -80,3 +80,76 @@ Tags: **[run]** = reproduced by a probe in the scratch copy; **[read]** = readin
 - The full existing test suites in the scratch copy. Only the probes were run there. The repository
   itself was not built or tested by this review.
 - The uncommitted working-tree edits (`src/state.rs`, `tests/review.rs`, `ui/tests/async_view.rs`).
+
+## Lead status (21:05)
+
+- CL1-1 fixed: a fresh temporary name per call, removed on every path (`cl1_1_a_stale_temporary_file_does_not_block_a_screenshot`).
+- CL1-2 accepted as D38: a token holder is trusted as the user.
+- CL1-3 fixed: busy connections are answered on at most 16 threads, each with one 200 ms drain deadline and a 1 s write timeout.
+- CL1-4, CL1-5 fixed: a gitlink to an absent commit reads "is a submodule, not a file"; an ambiguous id says "ambiguous".
+- CL1-6 fixed: objects over 256 MiB are skipped in chunks (the stream stays in step) and reported; non-blob answers are skipped without loading them.
+- CL1-7 documented in CONTROL-CHANNEL.md (file systems without hard links).
+- CL1-8: no change; `open_error` is read only when no repository is open, as its comment says.
+- CL1-9, CL1-10: given to the Sonnet worker (F5 retries a failed open; all format characters refused).
+- CL1-11 fixed: a symbolic link named like a record is the problem "is a symbolic link, not a file".
+- Test for CL1-4, CL1-11 and the stream after skips: `close1_symlinks_and_gitlinks_are_named_and_the_reader_stays_in_step`.
+- Also found by the lead while fixing CL1-3: `Control::shutdown` did not wait for the accept thread, so a closed window's port could still accept for a moment (test 44 failed once in five runs); fixed in 83291d0.
+
+## Review of 83291d0 and the uncommitted `src/git.rs`
+
+Scope: the committed diff `git show 83291d0` (the head-moved check in `ui/src/lib.rs` and
+`ui/src/worker.rs`, the control changes in `ui/src/control.rs`) and the uncommitted `src/git.rs`
+(CL1-4, 5, 6, 11). Checked on a scratch copy of 83291d0 with the working-tree `src/git.rs` and
+`tests/review.rs` copied in, built with its own target directory. The repository was not changed.
+
+| ID | Kind | Where | Input | Observed (expected) | Tag |
+|---|---|---|---|---|---|
+| C83-1 | risk | `ui/src/control.rs`, `Control::shutdown` (joins the accept thread) | The wake connection fails (`connect_timeout` returns an error after 500 ms, for example when the listen backlog is full) while the accept thread is still in `accept`. | Observed: `join()` has no timeout, so `shutdown` waits for ever. `on_exit` calls `shutdown`, so closing the window can hang. Expected: a bounded wait, for example polling `JoinHandle::is_finished` against a deadline, then giving up and logging it. | [read] |
+| C83-2 | nit | `ui/src/control.rs`, busy branch of `accept_loop`, static `BUSY` (cap 16) | More than 16 connections over the limit at once. | Observed: the socket is dropped without the `busy` line, so the client sees a reset (the effect CL1-3 set out to avoid, now for the connections past 16), and nothing is logged. `BUSY` is one process-wide static. Expected: a log line for each dropped connection, and the cap stated in CONTROL-CHANNEL.md. | [read] |
+| C83-3 | nit | `ui/src/control.rs`, `write_shot` (temporary name `.name.<pid>-<seq>-<nanos>.tmp`) | A crash between create and remove. | Observed: nothing removes the leftover file, so such files accumulate in the target folder. They no longer block a shot (CL1-1 fixed), but they stay. Expected: a sweep of `.<name>.*.tmp` at start or before a write. | [read] |
+| C83-4 | nit | `ui/src/lib.rs`, doc comments above `check_head_when_due`, `draw`, `HEAD_CHECK` and `NARROW_WIDTH` | Read the code. | Observed: the doc "Draws one frame into `ui`" now sits above `check_head_when_due`, so `pub fn draw` has no doc. The doc "Below this window width ..." now sits above `HEAD_CHECK`, so `NARROW_WIDTH` has no doc. Expected: each doc above its own item. | [read] |
+| C83-5 | nit | `src/git.rs`, `Batch::list` with `take` (uncommitted) | A tree bigger than `MAX_OBJECT` (256 MiB). | Observed: `take` skips the bytes and returns an error, so `list` returns no names for that directory. The stream stays in step. Expected: a message that names the directory and the limit, and a note in the library docs. A very large object also costs its full size in time, because it is streamed to be skipped. | [read] |
+
+Checked and found correct:
+
+- **Head-moved check (`lib.rs`, `worker.rs`).** `check_head` only submits a job and never calls git on
+  the UI thread. A stale answer is dropped by the generation check: F5 cancels every kind, including
+  `Head`. Nothing leaves `pending_head` set: F5 clears it, the worker-stopped path clears it, and no
+  other `cancel` call covers `Head` (`cancel` is used for `Inspect` and `Retro` only). A pinned view
+  shows no note. `ui/tests/head_moved.rs` (2 tests) passes [run].
+- **Accept-thread join.** `shutdown` sets `stop` before the wake connection, so the accept loop returns
+  on the wake connection and `join` completes. C83-1 is the one way it can wait for ever.
+- **Busy timing.** The write timeout is 1 s and the drain deadline 200 ms, so a busy thread ends
+  within about 1.2 s, as the comment says [read].
+- **Uncommitted `src/git.rs`.** The `Submodule` answer is matched only as `[sha, "submodule"]`, so a
+  request that echoes `missing` or `ambiguous` cannot match it. `skip` reads in 64 KiB chunks and keeps
+  the stream in step. Every reader path that gets an object of the wrong kind now skips its bytes
+  before it returns an error. The symbolic-link kind is read only by `record.rs:216` (`kind != "blob"`),
+  which gives "is a symbolic link, not a file" [read].
+
+Test results [run]:
+
+- Workspace suite on 83291d0 with the working-tree `src/git.rs` and `tests/review.rs` in scratch:
+  194 tests pass, 0 failed, 1 ignored in the committed suite (t42, a screenshot test that kittest cannot render).
+- `close1_symlinks_and_gitlinks_are_named_and_the_reader_stays_in_step` passes.
+- The named tests for the closed rows of `docs/OPEN-ITEMS.md` passed at 83291d0, including
+  `cl1_1_...`, `k4_...`, `k11_...`, `k2_...`, `k10_...`, the `u10` to `u15` tests, `head_moved`,
+  `it2_oct_tg_...`, `it5_dep_tg_...`, `ui1_u_tg_...`, and `polish2` tests 81, 147 and 168.
+
+## Not run
+
+- A `shutdown` whose wake connection fails (C83-1). Only the normal path ran.
+- More than 16 busy connections at once (C83-2).
+- Leftover temporary files after a crash (C83-3).
+- An object over 256 MiB, and a tree over that size (C83-5). No such object was created.
+- Test 44 under load. The "six runs pass since" claim in the commit message was not re-run here.
+- The doc-comment placement (C83-4) was read from the diff, not from `cargo doc` output.
+
+## Lead status of the second pass (21:13)
+
+- C83-1 fixed: `shutdown` waits at most 2 s for the accept thread, then logs and leaves it behind; the window's exit can no longer hang.
+- C83-2 fixed: a socket dropped past the busy cap is logged.
+- C83-3 accepted: a crash between creating and removing a temporary file leaves one hidden `.tmp` file per crash; it blocks nothing now.
+- C83-4 fixed: the doc comments are above their items again.
+- C83-5: the error from `take` names the size and the limit; `list` passes it on.
+- UI1-U9 closed in the core (`u9_an_empty_repository_says_it_has_no_commits`); IT2-N11 points at D27; IT2 N8 and N10 were fixes, not decisions, so they need no row in the decision register.

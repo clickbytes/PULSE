@@ -753,3 +753,20 @@ mod review_ui1_nits {
         assert!(snap2.get("requested_label").is_none_or(|v| v.is_null()));
     }
 }
+
+/// REVIEW-UI1 U9: a repository with no commit says so, not "unknown revision HEAD".
+#[test]
+fn u9_an_empty_repository_says_it_has_no_commits() {
+    let d = tempfile::tempdir().unwrap();
+    let out = std::process::Command::new("git")
+        .args(["init", "--quiet"])
+        .arg(d.path())
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let e = pulse::view::Session::open(d.path())
+        .err()
+        .unwrap()
+        .to_string();
+    assert_eq!(e, "repository has no commits");
+}
