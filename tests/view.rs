@@ -229,3 +229,98 @@ fn a_registry_claim_can_be_inspected() {
     assert_eq!(i.kind.as_deref(), Some("registry claim"));
     assert_eq!(i.statement.as_deref(), Some("Is it exact?"));
 }
+
+mod commands {
+    use super::*;
+    use pulse::command::{apply, Command, CATALOG};
+
+    #[test]
+    fn every_command_changes_state_only_through_apply_and_refusals_change_nothing() {
+        let (_t, s) = hl3();
+        let mut ui = UiState::default();
+        apply(&mut ui, &s, None, Command::SelectNext).unwrap();
+        let first = s
+            .queue(&RevSpec::Head, &QueueFilter::default())
+            .unwrap()
+            .rows[0]
+            .id
+            .clone();
+        assert_eq!(ui.selected.as_deref(), Some(first.as_str()));
+        apply(&mut ui, &s, None, Command::SelectPrev).unwrap();
+        assert_eq!(
+            ui.selected.as_deref(),
+            Some(first.as_str()),
+            "stays at the top"
+        );
+        apply(&mut ui, &s, None, Command::ToggleAuthorFilter).unwrap();
+        assert!(ui.filter.only_author);
+        apply(&mut ui, &s, None, Command::SetFilterText("T-".into())).unwrap();
+        assert_eq!(ui.filter.text, "T-");
+
+        let before = ui.clone();
+        assert!(apply(
+            &mut ui,
+            &s,
+            None,
+            Command::SetRevision(RevSpec::Commit("nope".into()))
+        )
+        .is_err());
+        assert!(apply(&mut ui, &s, None, Command::Select("two words".into())).is_err());
+        assert!(
+            apply(&mut ui, &s, None, Command::Capture).is_err(),
+            "no state file"
+        );
+        assert_eq!(ui, before, "refused commands leave the state as it was");
+
+        apply(
+            &mut ui,
+            &s,
+            None,
+            Command::SetRevision(RevSpec::Commit("9444f6d^".into())),
+        )
+        .unwrap();
+        assert_eq!(ui.revision, RevSpec::Commit("9444f6d^".into()));
+        ui.layout = Some(json!({"x": 1}));
+        apply(&mut ui, &s, None, Command::ResetLayout).unwrap();
+        assert_eq!(ui.layout, None);
+    }
+
+    #[test]
+    fn capture_freezes_the_selected_record_at_the_viewed_revision() {
+        let (t, s) = hl3();
+        let mut st = State::open(t.path().join("state.json")).unwrap();
+        let mut ui = UiState {
+            selected: Some("C-0012".into()),
+            ..Default::default()
+        };
+        apply(
+            &mut ui,
+            &s,
+            None,
+            Command::SetRevision(RevSpec::Commit("9444f6d^".into())),
+        )
+        .unwrap();
+        let e = apply(&mut ui, &s, Some(&mut st), Command::Capture).unwrap();
+        let snap = e.captured.unwrap();
+        let again = st
+            .reopen(s.git(), snap["id"].as_str().unwrap())
+            .unwrap();
+        assert_eq!(again["status"], "reported", "{again}");
+    }
+
+    #[test]
+    fn commands_serialise_for_replay_and_the_catalog_names_each_once() {
+        let c = Command::SetRevision(RevSpec::Commit("v1".into()));
+        let back: Command = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back, c);
+        let mut names: Vec<&str> = CATALOG.iter().map(|c| c.name).collect();
+        let n = names.len();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), n);
+        let mut keys: Vec<&str> = CATALOG.iter().map(|c| c.key).collect();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), n, "no key bound twice");
+    }
+}

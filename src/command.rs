@@ -1,0 +1,171 @@
+//! One command registry for every surface (PhotoCraft pattern, D22 note in docs/DECISIONS.md):
+//! the window turns key presses and clicks into `Command`s and changes its state only through
+//! `apply`; a CLI or an automation channel can replay the same commands. `CATALOG` names each
+//! command once, with its default key, so help text and key handling cannot drift apart.
+use crate::git::{Error, Result};
+use crate::state::State;
+use crate::view::{next_row, prev_row, QueueFilter, RevSpec, Session, UiState};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "command", content = "arg", rename_all = "snake_case")]
+pub enum Command {
+    SetRevision(RevSpec),
+    Select(String),
+    SelectNext,
+    SelectPrev,
+    SetFilter(QueueFilter),
+    ToggleAuthorFilter,
+    ToggleReadyFilter,
+    SetFilterText(String),
+    /// Freeze the selected record at the current revision in the state file.
+    Capture,
+    ResetLayout,
+}
+
+/// What a command did, for the status bar.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Effect {
+    pub changed: bool,
+    pub message: Option<String>,
+    /// The frozen selection a `Capture` produced.
+    pub captured: Option<Value>,
+}
+
+pub struct CommandInfo {
+    pub name: &'static str,
+    pub key: &'static str,
+    pub help: &'static str,
+}
+
+/// Default keys. The window binds exactly these; `docs/UI-WALKTHROUGH.md` uses the same table.
+pub const CATALOG: &[CommandInfo] = &[
+    CommandInfo {
+        name: "select_next",
+        key: "J / Down",
+        help: "next row of the queue",
+    },
+    CommandInfo {
+        name: "select_prev",
+        key: "K / Up",
+        help: "previous row of the queue",
+    },
+    CommandInfo {
+        name: "toggle_author_filter",
+        key: "A",
+        help: "show only records that need the author",
+    },
+    CommandInfo {
+        name: "toggle_ready_filter",
+        key: "R",
+        help: "show only records that are ready",
+    },
+    CommandInfo {
+        name: "set_filter_text",
+        key: "Ctrl+K",
+        help: "filter by id or title",
+    },
+    CommandInfo {
+        name: "set_revision",
+        key: "Ctrl+R",
+        help: "choose the revision to view",
+    },
+    CommandInfo {
+        name: "capture",
+        key: "Ctrl+S",
+        help: "freeze the selected record at this revision",
+    },
+    CommandInfo {
+        name: "reset_layout",
+        key: "Ctrl+Shift+0",
+        help: "restore the default panel layout",
+    },
+];
+
+fn changed(message: impl Into<Option<String>>) -> Effect {
+    Effect {
+        changed: true,
+        message: message.into(),
+        captured: None,
+    }
+}
+
+/// Applies one command. On error the state is unchanged, so a refused command never leaves the
+/// window half-updated. `store` is the state file; only `Capture` needs it.
+pub fn apply(
+    ui: &mut UiState,
+    session: &Session,
+    store: Option<&mut State>,
+    cmd: Command,
+) -> Result<Effect> {
+    match cmd {
+        Command::SetRevision(rev) => {
+            let commit = session.resolve(&rev)?;
+            ui.revision = rev;
+            Ok(changed(format!(
+                "viewing {}",
+                crate::git::Git::short(&commit)
+            )))
+        }
+        Command::Select(id) => {
+            let id = id.trim().to_string();
+            if id.is_empty() || id.chars().any(char::is_whitespace) {
+                return Err(Error(format!("{id:?} is not an identifier")));
+            }
+            ui.selected = Some(id);
+            Ok(changed(None))
+        }
+        Command::SelectNext | Command::SelectPrev => {
+            let rows = session.queue(&ui.revision, &ui.filter)?.rows;
+            let sel = ui.selected.as_deref();
+            let next = if cmd == Command::SelectNext {
+                next_row(&rows, sel)
+            } else {
+                prev_row(&rows, sel)
+            };
+            let moved = next != ui.selected;
+            if next.is_some() {
+                ui.selected = next;
+            }
+            Ok(Effect {
+                changed: moved,
+                ..Effect::default()
+            })
+        }
+        Command::SetFilter(f) => {
+            ui.filter = f;
+            Ok(changed(None))
+        }
+        Command::ToggleAuthorFilter => {
+            ui.filter.only_author = !ui.filter.only_author;
+            Ok(changed(None))
+        }
+        Command::ToggleReadyFilter => {
+            ui.filter.only_ready = !ui.filter.only_ready;
+            Ok(changed(None))
+        }
+        Command::SetFilterText(t) => {
+            ui.filter.text = t;
+            Ok(changed(None))
+        }
+        Command::Capture => {
+            let id = ui
+                .selected
+                .clone()
+                .ok_or_else(|| Error("nothing is selected".into()))?;
+            let store = store.ok_or_else(|| Error("no state file is open".into()))?;
+            let commit = session.resolve(&ui.revision)?;
+            let snap = store.capture(session.git(), &id, &commit)?;
+            Ok(Effect {
+                changed: false,
+                message: Some(format!("froze {id} at {}", crate::git::Git::short(&commit))),
+                captured: Some(snap),
+            })
+        }
+        Command::ResetLayout => {
+            ui.layout = None;
+            Ok(changed("layout reset".to_string()))
+        }
+    }
+}
