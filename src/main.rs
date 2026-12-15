@@ -28,6 +28,7 @@ const USAGE: &str = "pulse <command> [options]
   reopen   <repo> <selection> --state FILE        show the frozen record; unavailable sources are reported
   compare  <repo> <selection> [--rev REV] --state FILE   frozen record against another revision
   visit    <repo> [--rev REV] [--advance] --state FILE   changes since the last visit; --advance moves the cursor
+  replay   <repo> <commands.json> [--state FILE]  apply window commands headless; print the window state and its views
 
 Revisions default to HEAD. Nothing is written to the repositories.";
 
@@ -126,6 +127,21 @@ fn run(args: &[String]) -> Result<Value> {
                 "compare" => st.compare(&git, need(&pos, 1)?, &rev),
                 _ => st.visit(&git, &rev, rest.iter().any(|a| a == "--advance")),
             }
+        }
+        "replay" => {
+            let session = pulse::view::Session::open(std::path::Path::new(need(&pos, 0)?))?;
+            let text = std::fs::read_to_string(need(&pos, 1)?)?;
+            let commands: Vec<pulse::command::Command> = serde_json::from_str(&text)
+                .map_err(|e| Error(format!("commands file is not a JSON list of commands: {e}")))?;
+            let mut st = match opt(rest, "--state") {
+                Some(f) => Some(State::open(f)?),
+                None => None,
+            };
+            let ui = match &st {
+                Some(s) => pulse::view::UiState::from_value(s.ui())?,
+                None => pulse::view::UiState::default(),
+            };
+            pulse::command::replay(&session, ui, st.as_mut(), commands)
         }
         "-h" | "--help" | "help" => Err(Error(USAGE.into())),
         other => Err(Error(format!("unknown command {other}\n\n{USAGE}"))),

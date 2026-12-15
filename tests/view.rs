@@ -543,3 +543,30 @@ fn live_fate_of_carbon_equals_the_oracle() {
         assert_eq!(got, want, "{id}");
     }
 }
+
+/// C1: the CLI replays window commands and reports the views the window would draw.
+#[test]
+fn replay_applies_commands_like_the_window_and_records_refusals() {
+    let (_t, s) = hl3();
+    let commands: Vec<pulse::command::Command> = serde_json::from_value(json!([
+        {"command": "set_revision", "arg": {"Commit": "9444f6d^"}},
+        {"command": "select", "arg": "c-0012"},
+        {"command": "set_revision", "arg": {"Commit": "no-such"}}
+    ]))
+    .unwrap();
+    let out = pulse::command::replay(&s, UiState::default(), None, commands).unwrap();
+    let oks: Vec<bool> = out["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["ok"] == true)
+        .collect();
+    assert_eq!(oks, [true, true, false]);
+    assert_eq!(
+        out["ui"]["revision_label"], "9444f6d^",
+        "the refused command changed nothing"
+    );
+    assert_eq!(out["inspector"]["status"], "reported");
+    assert_eq!(out["retro"]["now"]["status"], "withdrawn");
+    assert_eq!(out["queue"]["total"], 8);
+}

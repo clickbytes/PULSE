@@ -204,3 +204,40 @@ pub fn apply(
         }
     }
 }
+
+/// Applies commands in order, as the window would, and returns each step's effect and the final
+/// window state with the views the window would draw (`pulse replay`). A refused command is
+/// recorded and the replay goes on, as in the window.
+pub fn replay(
+    session: &Session,
+    mut ui: UiState,
+    mut store: Option<&mut State>,
+    commands: Vec<Command>,
+) -> Result<Value> {
+    let mut steps = Vec::new();
+    for c in commands {
+        let shown = serde_json::to_value(&c)?;
+        match apply(&mut ui, session, store.as_deref_mut(), c) {
+            Ok(e) => steps.push(serde_json::json!({"command": shown, "ok": true, "effect": e})),
+            Err(e) => steps
+                .push(serde_json::json!({"command": shown, "ok": false, "error": e.to_string()})),
+        }
+    }
+    let queue = session.queue(&ui.revision, &ui.filter)?;
+    let inspector = match &ui.selected {
+        Some(id) => Some(session.inspect(&ui.revision, id)?),
+        None => None,
+    };
+    // The correction overlay the window shows when viewing an earlier revision.
+    let retro = match (&ui.selected, &ui.revision) {
+        (Some(id), RevSpec::Commit(_)) => session.retro(id, &ui.revision, &RevSpec::Head).ok(),
+        _ => None,
+    };
+    Ok(serde_json::json!({
+        "steps": steps,
+        "ui": ui.to_value(),
+        "queue": queue,
+        "inspector": inspector,
+        "retro": retro,
+    }))
+}
