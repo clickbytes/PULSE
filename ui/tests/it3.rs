@@ -18,3 +18,54 @@ fn a_space_typed_in_the_filter_box_stays() {
     assert_eq!(w.h.state().model.filter_text, "dead c");
     assert_eq!(w.h.state().model.ui.filter.text, "dead c");
 }
+
+/// CL1-9: F5 retries the path of a failed open. An empty repository gets its first commit, and
+/// F5 then opens it and the queue appears.
+#[test]
+fn f5_retries_a_failed_open() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("fresh");
+    std::fs::create_dir_all(&dir).unwrap();
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+            .args(["-c", "commit.gpgsign=false", "-C"])
+            .arg(&dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}");
+    };
+    git(&["init", "--quiet", "-b", "main"]);
+    let app = pulse_ui::PulseApp::new(Some(&dir));
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(1280.0, 800.0))
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut pulse_ui::PulseApp| app.draw(ui), app);
+    h.run();
+    assert!(h.state().model.session.is_none());
+    // Still empty: F5 tries, fails, and says why.
+    h.key_press(egui::Key::F5);
+    h.run();
+    assert!(h.state().model.session.is_none());
+    assert!(
+        h.state().model.status.contains("no commits yet"),
+        "{}",
+        h.state().model.status
+    );
+    std::fs::write(dir.join("a.txt"), "x").unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "--quiet", "-m", "first"]);
+    h.key_press(egui::Key::F5);
+    for _ in 0..200 {
+        h.run();
+        if h.state().model.session.is_some() && !h.state().model.is_pending() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let m = &h.state().model;
+    assert!(m.session.is_some());
+    assert!(m.open_error.is_none());
+    assert!(matches!(m.queue_view(), Some(Ok(_))), "the queue appears");
+}

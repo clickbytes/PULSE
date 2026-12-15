@@ -138,8 +138,17 @@ pub fn apply(
         }
         Command::Select(id) => {
             let id = id.trim().to_string();
-            let format_char =
-                |c: char| matches!(c, '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}');
+            let format_char = |c: char| {
+                matches!(
+                    c,
+                    '\u{00AD}'
+                        | '\u{200B}'..='\u{200F}'
+                        | '\u{202A}'..='\u{202E}'
+                        | '\u{2060}'..='\u{2064}'
+                        | '\u{2066}'..='\u{2069}'
+                        | '\u{FEFF}'
+                )
+            };
             if id.is_empty()
                 || id
                     .chars()

@@ -55,7 +55,9 @@ const PANEL_ORDER: [Tab; 4] = [Tab::Queue, Tab::Inspector, Tab::Evidence, Tab::H
 pub struct Model {
     pub session: Option<Session>,
     /// Why the last attempt to open a repository failed; repeated when a command needs one, so a
-    /// later command does not hide the reason behind "no repository is open".
+    /// later command does not hide the reason behind "no repository is open". F5 retries the open
+    /// while it is set. It is read only when there is no session; a failed open while a
+    /// repository is open leaves the old session in place and the value unused (CL1-8).
     pub open_error: Option<String>,
     pub repo: Option<PathBuf>,
     pub ui: UiState,
@@ -319,8 +321,15 @@ impl Model {
     /// F5: resolve HEAD again, drop every cached answer.
     pub fn refresh_head(&mut self) {
         if self.session.is_none() {
-            let e = self.no_repository();
-            self.set_error(e);
+            // CL1-9: F5 tries the last typed or launched path again, so a folder that was fixed
+            // since the failed open can be read without retyping it.
+            let typed = self.open_text.trim().to_string();
+            if self.open_error.is_some() && !typed.is_empty() {
+                self.open_repo(&typed);
+            } else {
+                let e = self.no_repository();
+                self.set_error(e);
+            }
             return;
         }
         let Some(s) = self.session.as_mut() else {

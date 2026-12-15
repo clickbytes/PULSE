@@ -1295,3 +1295,59 @@ fn it4_n9_a_path_that_leaves_the_workspace_is_named_not_dropped() {
     assert_eq!(r["submodules"], 0, "{r}");
     assert_eq!(r["skipped_paths"], json!(["c:/elsewhere"]), "{r}");
 }
+
+/// REVIEW-CLOSE1 CL1-11, CL1-4 and the stream after a skip: a symbolic link named like a record
+/// is reported as a link, not read as the record's text; a gitlink read through the batch reader
+/// says "submodule"; and after either answer the reader stays in step.
+#[test]
+fn close1_symlinks_and_gitlinks_are_named_and_the_reader_stays_in_step() {
+    let r = Scratch::new();
+    r.commit_bytes(
+        &[(
+            "claims/C-0002.md",
+            claim("C-0002", "assumed", "fine").as_bytes(),
+        )],
+        "c",
+    );
+    let blob = {
+        std::fs::write(r.path().join("t.txt"), "../elsewhere.md").unwrap();
+        git(r.path(), &["hash-object", "-w", "t.txt"])
+    };
+    // A gitlink to a commit this repository does not have: git answers "<id> submodule".
+    let absent = "1234567890abcdef1234567890abcdef12345678";
+    git(
+        r.path(),
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("120000,{blob},claims/C-0001.md"),
+        ],
+    );
+    git(
+        r.path(),
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("160000,{absent},sub"),
+        ],
+    );
+    git(r.path(), &["commit", "--quiet", "-m", "link and gitlink"]);
+    let g = r.git();
+    let snap = record::load(&g, "HEAD").unwrap();
+    let p = snap
+        .problems
+        .iter()
+        .find(|p| p.path == "claims/C-0001.md")
+        .expect("the link is reported");
+    assert_eq!(p.message, "is a symbolic link, not a file");
+    assert_eq!(snap.records.len(), 1, "C-0002 still loads");
+    let mut b = g.batch().unwrap();
+    let e = b.read("HEAD", "sub").unwrap_err().to_string();
+    assert!(e.contains("is a submodule, not a file"), "{e}");
+    let e = b.read("HEAD", "claims").unwrap_err().to_string();
+    assert!(e.contains("is a tree, not a file"), "{e}");
+    let text = b.read_text("HEAD", "claims/C-0002.md").unwrap().unwrap();
+    assert!(text.contains("C-0002"), "in step after the skips");
+}

@@ -237,7 +237,14 @@ impl Git {
             .map(|e| {
                 let parsed = e.split_once('\t').and_then(|(meta, path)| {
                     let mut m = meta.split_whitespace();
-                    let (_, kind, sha) = (m.next()?, m.next()?, m.next()?);
+                    let (mode, kind, sha) = (m.next()?, m.next()?, m.next()?);
+                    // A symbolic link is stored as a blob holding the target's name; it is not a
+                    // record, so it gets its own kind (REVIEW-CLOSE1 CL1-11).
+                    let kind = if mode == "120000" {
+                        "symbolic link"
+                    } else {
+                        kind
+                    };
                     Some((
                         path.rsplit('/').next()?.to_string(),
                         kind.to_string(),
@@ -475,7 +482,14 @@ enum Head<'a> {
     Ambiguous,
     /// `<object id> <kind> <size>`: object ids hold no spaces.
     Object { kind: &'a str, size: usize },
+    /// `<object id> submodule`: a gitlink, which has no content in this repository
+    /// (REVIEW-CLOSE1 CL1-4).
+    Submodule,
 }
+
+/// The largest object the batch reader loads into memory (REVIEW-CLOSE1 CL1-6). A larger one is
+/// skipped in chunks, which keeps the stream in step, and reported as an error.
+pub const MAX_OBJECT: usize = 256 << 20;
 
 fn parse_head(head: &str) -> Result<Head<'_>> {
     let line = head.trim_end_matches(['\n', '\r']);
@@ -487,6 +501,7 @@ fn parse_head(head: &str) -> Result<Head<'_>> {
     }
     let parts: Vec<&str> = line.split(' ').collect();
     match parts.as_slice() {
+        [sha, "submodule"] if sha.bytes().all(|b| b.is_ascii_hexdigit()) => Ok(Head::Submodule),
         [sha, kind, size] if sha.bytes().all(|b| b.is_ascii_hexdigit()) => Ok(Head::Object {
             kind,
             size: size
@@ -498,6 +513,34 @@ fn parse_head(head: &str) -> Result<Head<'_>> {
 }
 
 impl Batch {
+    /// Reads `size` bytes of content and the newline after them. Above `MAX_OBJECT` the bytes are
+    /// skipped and the answer is an error.
+    fn take(&mut self, size: usize, what: &str) -> Result<Vec<u8>> {
+        if size > MAX_OBJECT {
+            self.skip(size)?;
+            return Err(Error(format!(
+                "{what} is {size} bytes, more than the {} MiB this reader loads",
+                MAX_OBJECT >> 20
+            )));
+        }
+        let mut buf = vec![0; size + 1];
+        self.stdout.read_exact(&mut buf)?;
+        buf.pop();
+        Ok(buf)
+    }
+
+    /// Discards `size` bytes of content and the newline after them, in chunks.
+    fn skip(&mut self, size: usize) -> Result<()> {
+        let mut left = size as u64 + 1;
+        let mut chunk = [0u8; 64 * 1024];
+        while left > 0 {
+            let n = left.min(chunk.len() as u64) as usize;
+            self.stdout.read_exact(&mut chunk[..n])?;
+            left -= n as u64;
+        }
+        Ok(())
+    }
+
     /// The batch protocol is line based: a newline in a name would split one request into two and
     /// answer for another object. Such names are refused here and the caller takes the slow path.
     fn check_line(rev: &str, path: &str) -> Result<()> {
@@ -521,12 +564,11 @@ impl Batch {
         let Head::Object { kind, size } = parse_head(&head)? else {
             return Ok(None);
         };
-        let mut buf = vec![0; size + 1];
-        self.stdout.read_exact(&mut buf)?;
         if kind != "tree" {
+            self.skip(size)?;
             return Ok(None);
         }
-        buf.pop();
+        let buf = self.take(size, &format!("{rev}:{dir}"))?;
         let (mut names, mut i) = (Vec::new(), 0);
         while i < buf.len() {
             let Some(nul) = buf[i..].iter().position(|b| *b == 0) else {
@@ -555,16 +597,19 @@ impl Batch {
         self.stdin.flush()?;
         let mut head = String::new();
         self.stdout.read_line(&mut head)?;
-        let Head::Object { kind, size } = parse_head(&head)? else {
-            return Err(Error(format!("object {sha} is missing")));
+        let (kind, size) = match parse_head(&head)? {
+            Head::Object { kind, size } => (kind, size),
+            Head::Missing => return Err(Error(format!("object {sha} is missing"))),
+            Head::Ambiguous => return Err(Error(format!("object id {sha} is ambiguous"))),
+            Head::Submodule => {
+                return Err(Error(format!("object {sha} is a submodule, not a file")))
+            }
         };
-        let mut buf = vec![0; size + 1];
-        self.stdout.read_exact(&mut buf)?;
-        buf.pop();
         if kind != "blob" {
+            self.skip(size)?;
             return Err(Error(format!("object {sha} is a {kind}, not a file")));
         }
-        Ok(buf)
+        self.take(size, &format!("object {sha}"))
     }
 
     /// Whether `rev` names something that has a tree (a commit or a tree).
@@ -575,10 +620,9 @@ impl Batch {
         let mut head = String::new();
         self.stdout.read_line(&mut head)?;
         match parse_head(&head)? {
-            Head::Missing | Head::Ambiguous => Ok(false),
+            Head::Missing | Head::Ambiguous | Head::Submodule => Ok(false),
             Head::Object { kind, size } => {
-                let mut skip = vec![0; size + 1];
-                self.stdout.read_exact(&mut skip)?;
+                self.skip(size)?;
                 Ok(kind == "tree")
             }
         }
@@ -593,17 +637,13 @@ impl Batch {
         self.stdout.read_line(&mut head)?;
         match parse_head(&head)? {
             Head::Missing => Ok(None),
-            Head::Ambiguous => Err(Error(format!("unexpected answer from git: {head:?}"))),
+            Head::Ambiguous => Err(Error(format!("{rev} is ambiguous"))),
+            Head::Submodule => Err(Error(format!("{rev}:{path} is a submodule, not a file"))),
             Head::Object { kind: "blob", size } => {
-                let mut buf = vec![0; size];
-                self.stdout.read_exact(&mut buf)?;
-                let mut nl = [0u8; 1];
-                self.stdout.read_exact(&mut nl)?;
-                Ok(Some(buf))
+                self.take(size, &format!("{rev}:{path}")).map(Some)
             }
             Head::Object { kind, size } => {
-                let mut skip = vec![0; size + 1];
-                self.stdout.read_exact(&mut skip)?;
+                self.skip(size)?;
                 Err(Error(format!("{rev}:{path} is a {kind}, not a file")))
             }
         }

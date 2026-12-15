@@ -621,7 +621,12 @@ mod review_ui1_nits {
     #[test]
     fn u11_format_characters_in_a_typed_id_are_refused() {
         let (_t, s) = hl3();
-        for c in ['\u{200B}', '\u{200C}', '\u{200D}', '\u{2060}', '\u{FEFF}'] {
+        let bidi = ('\u{202A}'..='\u{202E}').chain('\u{2066}'..='\u{2069}');
+        let marks = [
+            '\u{00AD}', '\u{2061}', '\u{2062}', '\u{2063}', '\u{2064}', '\u{200B}', '\u{200C}',
+            '\u{200D}', '\u{200E}', '\u{200F}', '\u{2060}', '\u{FEFF}',
+        ];
+        for c in marks.into_iter().chain(bidi) {
             let mut ui = UiState::default();
             let e = apply(&mut ui, &s, None, Command::Select(format!("Q-0001{c}"))).unwrap_err();
             assert!(e.to_string().contains("not an identifier"), "{c:?}: {e}");
