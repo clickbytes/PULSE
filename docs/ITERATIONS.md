@@ -33,7 +33,26 @@ Working record of sustained iterations. Newest first. The plan for iteration 2 (
 | worker panic hardening | Sonnet (lead review) | done | lead's review of `worker.rs` found a dead worker would show "loading" forever; 2 tests |
 | C6 workspace inbox | lead | done | `pulse workspace --inbox`: 438 waiting in 20 projects, 63 for the author in 16 |
 | C4 security review + live attack | Haiku | running | `docs/REVIEW-UI3.md` |
-| polish round 2, start screen, help | Sonnet | running | |
+| polish round 2, start screen, help | Sonnet | done | start, help and queue images opened by the lead |
+| Linux symlink fix of the token path | lead | done | `tools/linux_test.sh`: 28/28 control tests on Linux |
+
+**Exit criteria of `docs/PLAN-IT2.md` (checked 19:30).**
+
+| ID | State | Evidence |
+|---|---|---|
+| X1 window with Queue, Inspector, Evidence, History | met | lead ran the release window (process "PULSE", responding); screenshot of the real window through the control channel |
+| X2 queue order and filters | met | `view_equals_the_independent_oracle` (11 rows, 2 for the author), live fate-of-carbon test (34 and 10) |
+| X3 support of C-0013 and shared support | met | view tests against RA16 and the oracle; Evidence cards in the snapshots |
+| X4 revision picker and correction overlay | met | view test (RA12), walkthrough steps 13-16, `window_retro_c0012.png` |
+| X5 explicit absent state | met | view test and walkthrough step 17 ("absent at 3c1912f") |
+| X6 every action by keyboard | met in tests | each of the 20 walkthrough steps maps to a kittest test driving keys; not yet tried by a person on the real window |
+| X7 layout saved and restored, reset, Queue not closable | met | `ui/tests/persist.rs`; the real window wrote its layout to the state file on close |
+| X8 core without GUI dependencies; core CI time | met | `cargo tree -p pulse` has no egui; Windows core job +16 % on average before the cargo cache was added |
+| X9 fmt, clippy, tests, oracles, CI on ubuntu and windows | met | 170 tests pass locally; CI green after the Linux symlink fix |
+
+**Session accounting.** Started 17:07; this table was written at 19:30; the iteration closes at 20:07. 42 commits on `iter/it2-m2-ui`. The plan's tasks P0 to T9 finished by minute 30, so phase 2 (section 11 of the plan) pulled forward the replay CLI, the non-blocking window, the control channel with its threat model, security review and independent client, and a workspace-wide decision count. Reviews in this iteration: REVIEW-UI1 (view layer), REVIEW-UI2 (window), REVIEW-UI3 (control channel), plus the lead's review of the worker thread.
+
+**Open at the end.** REVIEW-UI3 K1-K5 and K7-K11 (screenshot path allowlist, token checked before other validation, busy means not applied, hard-link placement, token-path warning, log size, unknown flags, whole-line timeout) unless they land before 20:07; the accessibility check stays off for egui_dock's two splitters; a person has not yet used the window by keyboard; Linux has only CI and container runs, no desktop run.
 
 **Findings so far.**
 - `timeline::id_of` stripped only `claims/`, so `status_history` of every question, task and decision was silently empty since iteration 1. The tests covered only claims. Found by timing the view on fate-of-carbon.
