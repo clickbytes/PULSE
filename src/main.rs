@@ -70,7 +70,12 @@ fn run(args: &[String]) -> Result<Value> {
         ),
         "formats" => formats::detect(&repo()?, &rev),
         "scan" => Ok(record::load(&repo()?, &rev)?.summary()),
-        "relations" => Ok(relations::graph(&record::load(&repo()?, &rev)?)),
+        "relations" => {
+            let snap = record::load(&repo()?, &rev)?;
+            let mut g = relations::graph(&snap);
+            g["cites"] = relations::cites(&snap);
+            Ok(g)
+        }
         "registry" if rest.iter().any(|a| a == "--history") => registry::history(&repo()?, &rev),
         "registry" => registry::summary(&repo()?, &rev),
         "claim" => timeline::claim_report(&repo()?, &rev, need(&pos, 1)?),
