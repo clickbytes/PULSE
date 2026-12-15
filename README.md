@@ -6,7 +6,7 @@
 
 PULSE is a local workspace for coordinating research across projects and AI agents. A researcher can inspect why a claim changed, follow the evidence to a specific sample, ask for a check and see what happened to that request in another project. The terminal and code editor are supporting tools.
 
-This repository contains the product specification, interactive design references, synthetic acceptance data, experiments, and the first implementation: a Rust core with a command line (`pulse`) and a read-only window (`pulse-ui`) that work on real research repositories. Run the window with `cargo run -p pulse-ui --release -- <path to a research repository>`. What is built and verified is listed in [Architecture, as built](docs/ARCHITECTURE.md#as-built-iterations-1-to-3). Unpack the whole directory and open START.html in a browser. The prototype alone also works offline. Use the original files locally if a repository viewer displays HTML as text.
+This repository contains the product specification, interactive design references, synthetic acceptance data, experiments, and the first implementation: a Rust core with a command line (`pulse`) and a window (`pulse-ui`), both of which read real research repositories without changing them. Run the window with `cargo run -p pulse-ui --release -- <path to a research repository>`. What is built and verified is listed in [Architecture, as built](docs/ARCHITECTURE.md#as-built-iterations-1-to-3). Unpack the whole directory and open START.html in a browser. The prototype alone also works offline. Use the original files locally if a repository viewer displays HTML as text.
 
 ## A five-minute walkthrough
 

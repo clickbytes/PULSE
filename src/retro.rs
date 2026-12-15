@@ -26,9 +26,8 @@ pub(crate) fn edges_of(snap: &record::Snapshot) -> Vec<Edge> {
         .unwrap_or_default()
 }
 
-fn view(git: &Git, rev: &str, id: &str) -> Result<(Value, BTreeSet<String>)> {
-    let snap = record::load(git, rev)?;
-    let support: BTreeSet<String> = edges_of(&snap)
+fn view(snap: &record::Snapshot, id: &str) -> (Value, BTreeSet<String>) {
+    let support: BTreeSet<String> = edges_of(snap)
         .into_iter()
         .filter(|(f, k, _)| f == id && SUPPORT.contains(&k.as_str()))
         .map(|(_, _, t)| t)
@@ -41,7 +40,7 @@ fn view(git: &Git, rev: &str, id: &str) -> Result<(Value, BTreeSet<String>)> {
         "statement": rec.and_then(|r| r.statement()),
         "support": support,
     });
-    Ok((v, support))
+    (v, support)
 }
 
 /// Records that declare a reliance on `id`, directly or through others, breadth first: (record, the
@@ -76,10 +75,16 @@ pub fn retrospect(git: &Git, id: &str, at: &str, now: &str) -> Result<Value> {
             "{at} is not an ancestor of {now}; a retrospective answer looks forward in history"
         )));
     }
-    let (then, then_support) = view(git, at, id)?;
-    let (cur, cur_support) = view(git, now, id)?;
-    // Records that depend on this one, directly or through other records, as of `now`.
+    // Each commit is read once (REVIEW-IT3 S12), also when `at` and `now` name the same commit.
     let snap = record::load(git, now)?;
+    let then_snap = if git.commit(at)? == snap.commit {
+        None
+    } else {
+        Some(record::load(git, at)?)
+    };
+    let (then, then_support) = view(then_snap.as_ref().unwrap_or(&snap), id);
+    let (cur, cur_support) = view(&snap, id);
+    // Records that depend on this one, directly or through other records, as of `now`.
     let all = edges_of(&snap);
     let affected: Vec<Value> = dependants(&all, id)
         .into_iter()

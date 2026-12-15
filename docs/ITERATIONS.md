@@ -33,6 +33,7 @@ Goal set by the owner: close what is open, UI or not. Branch `iter/it3-closing` 
 | UI1-U9 | the core names an empty repository | `u9_...` |
 | Stale documents | README said the application was not built; M0-M1 report said WP6 not started; ARCHITECTURE gained "As built"; ACCEPTANCE gained the status of A01-A05 | |
 | What only the owner can close | `docs/OWNER-DECISIONS.md`: nine questions, each with a recommendation | |
+| The Linux real-window run becomes a CI job (Sonnet) | `window-linux` in `ci.yml`; the script fails on any FAIL or a missing screenshot | first run in GitHub Actions at 0d71233: walkthrough 16/16, attack 20/20, "window run: OK" |
 
 **Register state at 21:15.** 56 rows: 39 closed, 17 open, of which 0 bugs; the open ones are deferred by a recorded decision or wait for the owner (`docs/OPEN-ITEMS.md`). Tests: 197 in the workspace, all passing on Windows; CI green on ubuntu and windows at each pushed commit except 07bb1a5 (the flake above).
 
