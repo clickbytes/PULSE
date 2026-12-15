@@ -28,6 +28,8 @@ COUNT_KEYS = {
     "no pin in HEAD": "no_pin",
 }
 COMPARED_FIELDS = ("state", "commits_between", "pinned", "head")
+# Oracle name -> name in the Rust output. Divergence is reported as two one-sided counts.
+SIDE_FIELDS = {"head_only_commits": "commits_only_in_head", "pin_only_commits": "commits_only_in_pin"}
 
 
 def git(cwd, *args):
@@ -161,6 +163,11 @@ def compare(ours, rust):
             a, b = our_rows[path].get(field), rust_rows[path].get(field)
             if a != b:
                 fields[field] = {"oracle": a, "rust": b}
+        for ours_key, rust_key in SIDE_FIELDS.items():
+            a, b = our_rows[path].get(ours_key), rust_rows[path].get(rust_key)
+            # The Rust output prints these only for diverged rows.
+            if our_rows[path].get("state") == "diverged from pin" and a != b:
+                fields[ours_key] = {"oracle": a, "rust": b}
         if fields:
             differing.append({"path": path, "fields": fields})
 

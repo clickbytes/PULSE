@@ -25,25 +25,31 @@ fn pinned(root: &Git, path: &str) -> Option<String> {
     meta.split_whitespace().nth(2).map(str::to_string)
 }
 
-fn relation(sub: &Git, pin: &str, head: &str) -> (String, usize) {
+/// State of the submodule against its pin, with commit counts. For `ahead` and `behind` the count is
+/// the distance; for `diverged` both sides are counted, because "0 commits between" would mislead.
+fn relation(sub: &Git, pin: &str, head: &str) -> (String, usize, Option<(usize, usize)>) {
     if pin == head {
-        return ("pinned".into(), 0);
+        return ("pinned".into(), 0, None);
     }
     if sub.commit(pin).is_err() {
-        return ("pin not available locally".into(), 0);
+        return ("pin not available locally".into(), 0, None);
     }
     if sub.is_ancestor(pin, head).unwrap_or(false) {
         (
             "ahead of pin".into(),
             sub.count(&format!("{pin}..{head}")).unwrap_or(0),
+            None,
         )
     } else if sub.is_ancestor(head, pin).unwrap_or(false) {
         (
             "behind pin".into(),
             sub.count(&format!("{head}..{pin}")).unwrap_or(0),
+            None,
         )
     } else {
-        ("diverged from pin".into(), 0)
+        let only_head = sub.count(&format!("{pin}..{head}")).unwrap_or(0);
+        let only_pin = sub.count(&format!("{head}..{pin}")).unwrap_or(0);
+        ("diverged from pin".into(), 0, Some((only_head, only_pin)))
     }
 }
 
@@ -63,9 +69,11 @@ fn row(root: &Git, root_dir: &Path, path: &str, with_status: bool) -> Value {
     let Ok(head) = sub.commit("HEAD") else {
         return json!({"path": path, "state": "no commits"});
     };
-    let (rel, n) = pin
+    let (rel, n, split) = pin
         .as_deref()
-        .map_or(("no pin recorded".into(), 0), |p| relation(&sub, p, &head));
+        .map_or(("no pin recorded".into(), 0, None), |p| {
+            relation(&sub, p, &head)
+        });
     let dirty = if with_status {
         sub.lines_pub(&["status", "--porcelain", "--untracked-files=no"])
             .map(|l| l.len())
@@ -87,7 +95,9 @@ fn row(root: &Git, root_dir: &Path, path: &str, with_status: bool) -> Value {
     json!({
         "path": path,
         "state": rel,
-        "commits_between": n,
+        "commits_between": if split.is_some() { Value::Null } else { json!(n) },
+        "commits_only_in_head": split.map(|x| x.0),
+        "commits_only_in_pin": split.map(|x| x.1),
         "pinned": pin.as_deref().map(Git::short),
         "head": Git::short(&head),
         "uncommitted_tracked_changes": dirty,

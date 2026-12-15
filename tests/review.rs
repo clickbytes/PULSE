@@ -763,3 +763,69 @@ fn inbox_reports_blockers_that_are_not_settled() {
     assert_eq!(t1["needs"], json!(["author"]));
     assert_eq!(got["needs_author"], 1);
 }
+
+#[test]
+fn a_diverged_submodule_reports_both_sides_not_zero() {
+    let sub = Scratch::new();
+    let c1 = sub.commit(&[("a.txt", "1")], "c1");
+    let c2 = sub.commit(&[("a.txt", "2")], "c2");
+    let w = Scratch::new();
+    w.commit(&[("README.md", "workspace")], "one");
+    git(
+        w.path(),
+        &["config", "-f", ".gitmodules", "submodule.sub.path", "sub"],
+    );
+    git(
+        w.path(),
+        &["config", "-f", ".gitmodules", "submodule.sub.url", "../sub"],
+    );
+    git(w.path(), &["add", ".gitmodules"]);
+    git(
+        w.path(),
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("160000,{c2},sub"),
+        ],
+    );
+    git(w.path(), &["commit", "--quiet", "-m", "pin c2"]);
+    let out = std::process::Command::new("git")
+        .args(["clone", "--quiet"])
+        .arg(sub.path())
+        .arg(w.path().join("sub"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    git(&w.path().join("sub"), &["checkout", "--quiet", &c1]);
+    std::fs::write(w.path().join("sub/a.txt"), "diverged").unwrap();
+    git(
+        &w.path().join("sub"),
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.invalid",
+            "commit",
+            "--quiet",
+            "-am",
+            "d1",
+        ],
+    );
+    let r = workspace::report(w.path(), false).unwrap();
+    let row = &r["rows"][0];
+    assert_eq!(row["state"], "diverged from pin", "{r}");
+    assert!(row["commits_between"].is_null());
+    assert_eq!(
+        (
+            row["commits_only_in_head"].as_i64(),
+            row["commits_only_in_pin"].as_i64()
+        ),
+        (Some(1), Some(1)),
+        "{row}"
+    );
+}
