@@ -30,7 +30,11 @@ fn first_line(text: &str) -> String {
 }
 
 pub fn inbox(git: &Git, rev: &str) -> Result<Value> {
-    let snap = record::load(git, rev)?;
+    inbox_in(git, &record::load(git, rev)?)
+}
+
+/// The same answer from an already loaded snapshot (the window's per-commit cache).
+pub(crate) fn inbox_in(git: &Git, snap: &record::Snapshot) -> Result<Value> {
     // Every status an identifier has: a duplicated id must not let one settled copy hide an open one.
     let mut status: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for r in &snap.records {
@@ -41,7 +45,7 @@ pub fn inbox(git: &Git, rev: &str) -> Result<Value> {
                 .push(s.to_ascii_lowercase());
         }
     }
-    let graph = relations::graph(&snap);
+    let graph = relations::graph(snap);
     let mut waits: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for e in graph["edges"].as_array().into_iter().flatten() {
         if e[1] == "blocked_by" {

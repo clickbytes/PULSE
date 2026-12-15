@@ -316,7 +316,8 @@ impl Session {
 
     pub fn queue(&self, rev: &RevSpec, f: &QueueFilter) -> Result<QueueView> {
         let commit = self.resolve(rev)?;
-        let v = inbox::inbox(&self.git, &commit)?;
+        let an = self.analysis(&commit)?;
+        let v = inbox::inbox_in(&self.git, &an.snap)?;
         let mut rows: Vec<QueueRow> = v["items"]
             .as_array()
             .into_iter()
@@ -354,8 +355,7 @@ impl Session {
             total,
             rows,
             unreadable_registry_files: strings(&v["unreadable_registry_files"]),
-            problems: self
-                .analysis(&commit)?
+            problems: an
                 .snap
                 .problems
                 .iter()
