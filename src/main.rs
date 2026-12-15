@@ -1,11 +1,12 @@
 //! `pulse` command line. Every command reads git objects only and prints JSON.
 use pulse::git::{Error, Git, Result};
 use pulse::state::State;
-use pulse::{inputs, pins, record, registry, relations, rules, since, timeline};
+use pulse::{formats, inputs, pins, record, registry, relations, rules, since, timeline};
 use serde_json::Value;
 
 const USAGE: &str = "pulse <command> [options]
 
+  formats  <repo> [--rev REV]                     which record formats the repository uses
   scan     <repo> [--rev REV]                     record counts, identity checks, malformed records
   relations <repo> [--rev REV]                    declared relations and Markdown mentions between records
   registry <repo> [--rev REV] [--history]         TOML claim registry: counts, or status transitions over history
@@ -67,6 +68,7 @@ fn run(args: &[String]) -> Result<Value> {
             need(&pos, 1)?,
             need(&pos, 2)?,
         ),
+        "formats" => formats::detect(&repo()?, &rev),
         "scan" => Ok(record::load(&repo()?, &rev)?.summary()),
         "relations" => Ok(relations::graph(&record::load(&repo()?, &rev)?)),
         "registry" if rest.iter().any(|a| a == "--history") => registry::history(&repo()?, &rev),

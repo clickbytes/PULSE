@@ -225,3 +225,64 @@ fn rewritten_history_is_reported_by_visit() {
     let report = st.visit(&r.git(), "HEAD", false).unwrap();
     assert_eq!(report["history_rewritten"], true);
 }
+
+#[test]
+fn formats_are_named_and_unknown_repositories_say_so() {
+    let toml = Scratch::new();
+    toml.commit(
+        &[(
+            "registry/d1.toml",
+            "[[claim]]\nid = \"D1-001\"\nstatus = \"open\"\nstatement = \"x\"\n",
+        )],
+        "registry",
+    );
+    let f = pulse::formats::detect(&toml.git(), "HEAD").unwrap();
+    assert_eq!(f["formats"][0]["format"], "registry-toml");
+    let (c, _) =
+        pulse::registry::load(&toml.git(), &mut toml.git().batch().unwrap(), "HEAD").unwrap();
+    assert_eq!(
+        (c.len(), c[0].id.as_str(), c[0].status.as_str()),
+        (1, "D1-001", "open")
+    );
+
+    let none = Scratch::new();
+    none.commit(&[("notes.txt", "nothing here")], "unknown");
+    let f = pulse::formats::detect(&none.git(), "HEAD").unwrap();
+    assert!(f["formats"].as_array().unwrap().is_empty());
+    assert!(f["note"].as_str().unwrap().contains("nothing was read"));
+}
+
+#[test]
+fn an_unparsable_registry_file_is_reported_not_skipped() {
+    let r = Scratch::new();
+    r.commit(
+        &[
+            ("registry/d1.toml", "[[claim]\nbroken"),
+            (
+                "registry/d3.toml",
+                "[[claim]]\nid = \"D3-001\"\nstatus = \"open\"\n",
+            ),
+        ],
+        "mixed",
+    );
+    let (claims, bad) =
+        pulse::registry::load(&r.git(), &mut r.git().batch().unwrap(), "HEAD").unwrap();
+    assert_eq!(claims.len(), 1);
+    assert_eq!(bad, ["registry/d1.toml"]);
+}
+
+#[test]
+fn registry_history_finds_a_status_change_and_a_statement_edit() {
+    let r = Scratch::new();
+    let doc = |status: &str, text: &str| {
+        format!("[[claim]]\nid = \"D1-001\"\nstatus = \"{status}\"\nstatement = \"{text}\"\n")
+    };
+    r.commit(&[("registry/d1.toml", &doc("open", "a"))], "one");
+    r.commit(&[("registry/d1.toml", &doc("answered", "a"))], "two");
+    r.commit(&[("registry/d1.toml", &doc("answered", "b"))], "three");
+    let h = pulse::registry::history(&r.git(), "HEAD").unwrap();
+    assert_eq!(h["commits_touching_registry"], 3);
+    assert_eq!(h["status_transitions"], 1);
+    assert_eq!(h["transition_pairs"]["open->answered"], 1);
+    assert_eq!(h["statement_edits"].as_array().unwrap().len(), 1);
+}

@@ -240,9 +240,21 @@ impl Git {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()?;
-        let stdin = child.stdin.take().ok_or_else(|| Error("no stdin for git".into()))?;
-        let stdout = BufReader::new(child.stdout.take().ok_or_else(|| Error("no stdout for git".into()))?);
-        Ok(Batch { child, stdin, stdout })
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| Error("no stdin for git".into()))?;
+        let stdout = BufReader::new(
+            child
+                .stdout
+                .take()
+                .ok_or_else(|| Error("no stdout for git".into()))?,
+        );
+        Ok(Batch {
+            child,
+            stdin,
+            stdout,
+        })
     }
 }
 
@@ -257,7 +269,11 @@ impl Batch {
         match parts.as_slice() {
             [_, "missing"] => Ok(None),
             [_, "blob", size] => {
-                let mut buf = vec![0; size.parse::<usize>().map_err(|_| Error(format!("bad size line {head:?}")))?];
+                let mut buf = vec![
+                    0;
+                    size.parse::<usize>()
+                        .map_err(|_| Error(format!("bad size line {head:?}")))?
+                ];
                 self.stdout.read_exact(&mut buf)?;
                 let mut nl = [0u8; 1];
                 self.stdout.read_exact(&mut nl)?;
@@ -275,7 +291,9 @@ impl Batch {
     pub fn read_text(&mut self, rev: &str, path: &str) -> Result<Option<String>> {
         match self.read(rev, path)? {
             None => Ok(None),
-            Some(b) => String::from_utf8(b).map(Some).map_err(|_| Error(format!("{path} at {rev} is not valid UTF-8"))),
+            Some(b) => String::from_utf8(b)
+                .map(Some)
+                .map_err(|_| Error(format!("{path} at {rev} is not valid UTF-8"))),
         }
     }
 }
