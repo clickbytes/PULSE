@@ -51,3 +51,23 @@ jobs:
           cargo fmt -p pulse-ui --check
           cargo clippy -p pulse-ui --all-targets -- -D warnings
           cargo test -p pulse-ui
+  # The real window on Linux, driven through the control channel under Xvfb with software OpenGL.
+  # The script fails on any walkthrough or attack FAIL and when no screenshot is written.
+  window-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: window
+      - name: System libraries and the virtual display
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libxkbcommon-dev libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcursor1 libxrandr2 libxi6
+      - name: Run the window and drive it
+        run: OUT="$PWD/window-out" TARGET_DIR="$PWD/target" sh tools/linux_window.sh
+      - name: Keep the screenshot and the client output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-linux
+          path: window-out
+          if-no-files-found: warn
