@@ -64,6 +64,15 @@ impl std::fmt::Debug for Git {
     }
 }
 
+/// A revision argument must not reach git as an option or carry a control byte (it may come from
+/// JSON: `pulse replay`, the window, the control channel).
+fn check_rev(rev: &str) -> Result<()> {
+    if rev.is_empty() || rev.starts_with('-') || rev.chars().any(char::is_control) {
+        return Err(Error(format!("{rev:?} is not a revision")));
+    }
+    Ok(())
+}
+
 impl Git {
     /// Opens a repository (working tree, bare repository or clone of a bundle).
     pub fn open(dir: impl Into<PathBuf>) -> Result<Git> {
@@ -122,6 +131,9 @@ impl Git {
 
     /// Resolves a revision to a full commit id. Fails when it does not exist.
     pub fn commit(&self, rev: &str) -> Result<String> {
+        // A revision comes from people and, through `pulse replay` and the window, from JSON: it
+        // must never reach git as an option (`--short=…`, `--prefix=…`) or carry a control byte.
+        check_rev(rev)?;
         let spec = format!("{rev}^{{commit}}");
         Ok(self
             .run(&["rev-parse", "--verify", "--quiet", &spec])
@@ -157,6 +169,7 @@ impl Git {
     }
 
     fn read_slow(&self, rev: &str, path: &str) -> Result<Option<Vec<u8>>> {
+        check_rev(rev)?;
         let spec = format!("{rev}:{path}");
         let out = self.raw(&["cat-file", "blob", &spec])?;
         if out.status.success() {
@@ -187,6 +200,7 @@ impl Git {
 
     /// Names (not paths) of the entries directly inside `dir` at a revision. Empty when absent.
     pub fn list(&self, rev: &str, dir: &str) -> Result<Vec<String>> {
+        check_rev(rev)?;
         let spec = format!("{dir}/");
         let out = self.raw(&["ls-tree", "-z", "--name-only", rev, &spec])?;
         if !out.status.success() {
@@ -206,6 +220,7 @@ impl Git {
     /// its object id costs the same however large the directory is; reading it by path walks the
     /// directory every time, which is quadratic over a directory of thousands of records.
     pub fn tree_entries(&self, rev: &str, dir: &str) -> Result<Vec<(String, String, String)>> {
+        check_rev(rev)?;
         let spec = format!("{dir}/");
         let out = self.raw(&["ls-tree", "-z", rev, &spec])?;
         // A path that does not exist exits 0 with no output; a failure is a damaged tree or a bad
@@ -293,6 +308,7 @@ impl Git {
 
     /// Commits that touched `path`, oldest first, with default history simplification.
     pub fn log_commits(&self, rev: &str, path: &str) -> Result<Vec<String>> {
+        check_rev(rev)?;
         let mut v = self.lines(&["log", "--format=%H", rev, "--", path])?;
         v.reverse();
         Ok(v)
@@ -334,6 +350,7 @@ impl Git {
 
     /// Every path ever added under `dir` in the history of `rev`, including paths deleted later.
     pub fn added_paths(&self, rev: &str, dir: &str) -> Result<Vec<String>> {
+        check_rev(rev)?;
         let mut v = self.lines(&[
             "log",
             "--format=",
@@ -357,6 +374,8 @@ impl Git {
     }
 
     pub fn is_ancestor(&self, ancestor: &str, descendant: &str) -> Result<bool> {
+        check_rev(ancestor)?;
+        check_rev(descendant)?;
         let out = self.raw(&["merge-base", "--is-ancestor", ancestor, descendant])?;
         match out.status.code() {
             Some(0) => Ok(true),

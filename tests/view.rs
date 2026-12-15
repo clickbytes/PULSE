@@ -587,3 +587,14 @@ fn a_session_can_be_shared_with_a_worker_thread() {
     .unwrap();
     assert_eq!(n, 11);
 }
+
+/// A revision from JSON (replay, window, control channel) never reaches git as an option.
+#[test]
+fn a_revision_that_looks_like_an_option_is_refused() {
+    let (_t, s) = hl3();
+    for bad in ["--short=4", "-h", "", "HEAD\n--all", "--output=x"] {
+        let e = s.resolve(&RevSpec::Commit(bad.into())).unwrap_err();
+        assert!(e.to_string().contains("not a revision"), "{bad:?}: {e}");
+    }
+    assert!(s.resolve(&RevSpec::Commit("HEAD~1".into())).is_ok());
+}
