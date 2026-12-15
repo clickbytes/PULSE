@@ -21,13 +21,20 @@ Working record of sustained iterations. Newest first. Each entry has the questio
 | ID | Task | Owner | Depends on | Status |
 |---|---|---|---|---|
 | T1 | WP6: exp-v1, budget-v1, A01–A05 | lead | | done |
-| T2 | Oracle RA09 (relations) and RA10 (registry) | worker | | running |
-| T3 | Compare Rust with RA09 and RA10 | lead | T2 | waiting |
-| T4 | `cites` edges: identifier mentions in prose | lead + worker oracle | T3 | planned |
-| T5 | Independent review of `src/` | worker | T3 | planned |
-| T6 | Registry history performance (91 commits take 18 to 27 s) | lead | quiet machine | planned, measurement noisy |
-| T7 | Format detector so `scan` names the format it found | lead | | planned |
+| T2 | Oracle RA09 (relations) and RA10 (registry) | worker | | done, Rust matches both |
+| T3 | Compare Rust with RA09 and RA10 | lead | T2 | done |
+| T4 | `cites` edges: identifier mentions in prose | lead + worker oracle | T3 | oracle running, Rust next |
+| T5 | Independent review of `src/` | worker | T3 | running |
+| T6 | Registry history performance (91 commits took 14 to 27 s) | lead | | done: 2.7 s |
+| T7 | Format detector so `scan` names the format it found | lead | | done (`pulse formats`) |
 
 **Failed or discarded**
 
-- A guess that spawning one `git` process per file was the registry bottleneck. A persistent `cat-file --batch` reader did not make it faster on a noisy machine. The reader stays, since it is correct and cheaper in process count, but no speed claim is made until a quiet measurement.
+- First conclusion on speed: "a persistent `cat-file --batch` reader does not help". **Wrong.** `cargo fmt` had reformatted a `let ... else` line, so my text replacement silently did not apply and `registry::load` still spawned one `git` process per file. The comparison measured the same code twice. After fixing the call, the 91-commit history takes 2.7 s instead of 14 to 24 s. Lesson: a mechanical edit by string replacement must be checked by reading the result, and a performance claim needs a profile before and after.
+- The first shuffle test compared sample references that include the dataset revision, so it failed for a correct implementation. The test was wrong.
+- RA10 first failed on a naming difference only (`registry/d1.toml` vs `d1.toml`), a definition mismatch, not a result mismatch.
+
+**Findings**
+
+- The relations in half-life-3 declared in front matter are 49 edges. The oracle counted about 234 identifier mentions in prose, and 0 Markdown links to records. A graph from declared fields alone shows a small part of the real structure. Task T4 adds a separate `cites` kind so nothing from prose is mistaken for a declared dependency.
+- The registry transitions are 39 on 27 claims. The earlier hand count named three pair types; the oracle has five (adds `open->derived` 1 and `reproduced->derived` 2).

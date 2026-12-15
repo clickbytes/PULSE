@@ -22,7 +22,7 @@ pub fn load(git: &Git, batch: &mut Batch, rev: &str) -> Result<(Vec<Claim>, Vec<
             continue;
         }
         let path = format!("registry/{name}");
-        let Some(text) = git.read_text(rev, &path)? else {
+        let Some(text) = batch.read_text(rev, &path)? else {
             continue;
         };
         let Ok(doc) = text.parse::<toml::Table>() else {

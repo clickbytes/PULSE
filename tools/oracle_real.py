@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +40,9 @@ DECLARED_FIELDS = ("assumes", "evidence", "sources", "blocks", "blocked_by", "an
 ID_IN_TEXT = re.compile(ID)
 LINK = re.compile(r"\[[^\]]*\]\(([^)]*)\)")
 LINK_TARGET_ID = re.compile(r"([A-Z]-\d{4})\.md$")
+# RA11: prose identifiers in a record body, after Markdown link targets are removed.
+LINK_TARGET = re.compile(r"\]\([^)]*\)")
+PROSE_ID = re.compile(r"(?<![A-Za-z0-9])[A-Z]-\d{4}(?!\d)")
 
 
 def run_git(args, repo=None):
@@ -340,6 +344,31 @@ def ra09(hl3):
     }
 
 
+def ra11(hl3):
+    records = record_files(hl3.path, "main")
+    edges = set()
+    for rid, path in records.items():
+        _, body = parse_record(text_at(hl3.path, "main", path))
+        for target in PROSE_ID.findall(LINK_TARGET.sub("]", body)):
+            if target != rid:
+                edges.add((rid, "cites", target))
+    ordered = sorted(edges)
+    targets = Counter(t for _, _, t in ordered)
+    prefixes = Counter(t[0] for _, _, t in ordered)
+    distinct_prefixes = Counter(t[0] for t in targets)
+    return {
+        "by_target_prefix": dict(sorted(prefixes.items())),
+        "dangling": [list(e) for e in ordered if e[2] not in records],
+        "dangling_count": sum(e[2] not in records for e in ordered),
+        "distinct_targets": len(targets),
+        "distinct_targets_by_prefix": dict(sorted(distinct_prefixes.items())),
+        "edge_count": len(ordered),
+        "edges": [list(e) for e in ordered],
+        "records": len(records),
+        "top_ten_targets": [[t, n] for t, n in sorted(targets.items(), key=lambda x: (-x[1], x[0]))[:10]],
+    }
+
+
 def compute():
     with tempfile.TemporaryDirectory() as tmp:
         heads = {}
@@ -362,7 +391,7 @@ def compute():
             "RA08": ra08(ps),
             "_meta": {"DEMO_main": heads["DEMO"], "HL3_main": heads["HL3"], "PS_main": heads["PS"]},
         }
-        return {OUT: answers, RELATIONS_OUT: {"RA09": ra09(hl3)}}
+        return {OUT: answers, RELATIONS_OUT: {"RA09": ra09(hl3), "RA11": ra11(hl3)}}
 
 
 def render(obj):
