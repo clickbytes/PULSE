@@ -297,6 +297,23 @@ fn ra13_the_inbox_of_half_life_3_matches_the_independent_count() {
     assert_eq!(ids, want_ids);
 }
 
+/// Opt-in, like RA10: the registry claims that wait equal the oracle's count of `open` claims.
+#[test]
+fn ra14_inbox_of_time_matters_counts_open_registry_claims() {
+    let Ok(path) = std::env::var("PULSE_TIME_MATTERS") else {
+        eprintln!("skipped: PULSE_TIME_MATTERS is not set");
+        return;
+    };
+    let git = pulse::git::Git::open(path).unwrap();
+    let want: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("fixtures/real/expected_registry.json")).unwrap(),
+    )
+    .unwrap();
+    let open = want["RA10"]["status_counts"]["open"].as_u64().unwrap();
+    let got = pulse::inbox::inbox(&git, "HEAD").unwrap();
+    assert_eq!(got["counts"]["registry claim open"].as_u64().unwrap(), open);
+}
+
 /// Opt-in: needs the time-matters checkout at the pinned commit. Set PULSE_TIME_MATTERS to its path.
 #[test]
 fn ra10_time_matters_registry_when_available() {

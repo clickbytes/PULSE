@@ -1,7 +1,7 @@
 //! What needs the author's attention in one repository: records whose status says "not decided yet",
 //! each with the records it waits for. Nothing here changes any record.
 use crate::git::{Git, Result};
-use crate::{record, relations};
+use crate::{record, registry, relations};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -89,6 +89,26 @@ pub fn inbox(git: &Git, rev: &str) -> Result<Value> {
             "needs": needs,
             "waiting_on": blockers,
             "ready": blockers.is_empty(),
+        }));
+    }
+    // Claims of a TOML registry (`registry/*.toml`) wait in the same way: `open` means undecided.
+    let reg = registry::load(git, &mut git.batch()?, &snap.commit)?;
+    for c in reg
+        .claims
+        .iter()
+        .filter(|c| ATTENTION.contains(&c.status.as_str()))
+    {
+        items.push(json!({
+            "id": c.id,
+            "kind": "registry claim",
+            "status": c.status,
+            "title": first_line(&c.statement),
+            "claim_kind": c.kind,
+            "file": c.file,
+            "sort": null,
+            "needs": [],
+            "waiting_on": [],
+            "ready": true,
         }));
     }
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();

@@ -829,3 +829,15 @@ fn a_diverged_submodule_reports_both_sides_not_zero() {
         "{row}"
     );
 }
+
+#[test]
+fn inbox_includes_open_registry_claims() {
+    let r = Scratch::new();
+    r.commit(&[("registry/d1.toml", "[[claim]]\nid = \"D1-001\"\nstatus = \"open\"\nkind = \"question\"\nstatement = \"Is it exact?\"\n\n[[claim]]\nid = \"D1-002\"\nstatus = \"derived\"\nstatement = \"x\"\n")], "registry only");
+    let got = pulse::inbox::inbox(&r.git(), "HEAD");
+    // a repository with no ResearchGraph records may not load as records; the registry still counts
+    let got = got.unwrap();
+    assert_eq!(got["count"], 1, "{got}");
+    assert_eq!(got["items"][0]["id"], "D1-001");
+    assert_eq!(got["counts"]["registry claim open"], 1);
+}
