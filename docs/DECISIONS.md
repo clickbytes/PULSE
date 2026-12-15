@@ -22,6 +22,11 @@ These are handoff positions. Record later changes with the evidence, trade-off a
 | D16 | Git access goes through one narrow interface. First adapter: the `git` CLI. gitoxide is evaluated later against the same tests. | Accepted 2026-12-15. |
 | D17 | Real-repository tests use CC0 git bundles at pinned commits under `fixtures/real/` and expected answers computed by an independent Python oracle. | Accepted 2026-12-15. The bundles contain the original commit author metadata. |
 | D18 | LAMB is an optional submodule at `related/LAMB`, pinned to a commit, with `update = none`. PULSE builds, tests and runs in CI without it. It is developed in parallel and on equal footing; a later pin update is a deliberate commit. LINKZ stays a separate repository, not a submodule. | Accepted by the owner 2026-12-15. Refines D08. |
+| D19 | GUI stack for M2: eframe/egui 0.38, egui_dock 0.23 for dockable tabs, egui_kittest 0.38 for headless interaction tests. Snapshot images are an opt-in feature, not a CI gate. | Accepted 2026-12-15 under the owner's go-ahead for iteration 2 (docs/PLAN-IT2.md). Revisit if the spike fails. |
+| D20 | Cargo workspace: the root package `pulse` stays the core and has no GUI dependency; the window is the member crate `ui/` (`pulse-ui`). `cargo test` at the root runs only the core. | Accepted 2026-12-15 (iteration 2). |
+| D21 | The window draws only `pulse::view` and changes state only through `pulse::command::apply`. It never calls git. Absent records are explicit and never filled from another revision. | Accepted 2026-12-15 (iteration 2). |
+| D22 | PhotoCraft (storytold/photocraft, MIT OR Apache-2.0) is inspiration for patterns only: thin UI over an engine, one command registry, layout as saved data, interaction tests. No dependency on its egui fork, no ArtCraft name or assets. Copied code would keep its licence header and get an attribution row. | Accepted 2026-12-15 (iteration 2). No code copied so far. |
+| D23 | One repository per window in M2. A workspace switcher comes after the single-repository window is verified. | Accepted 2026-12-15 (iteration 2, recommended default of PLAN-IT2 section 10). |
 
 ## Risks that can block release
 
