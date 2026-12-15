@@ -71,3 +71,24 @@ jobs:
           name: window-linux
           path: window-out
           if-no-files-found: warn
+  # The real window on Windows, driven through the control channel; stopped by process id, and its
+  # exit code is kept in window-exit.txt.
+  window-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: window-win
+      - name: Run the window and drive it
+        shell: pwsh
+        run: |
+          $env:OUT = Join-Path $PWD 'window-out'
+          ./tools/windows_window.ps1
+      - name: Keep the screenshot, the client output and the exit code
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-windows
+          path: window-out
+          if-no-files-found: warn
