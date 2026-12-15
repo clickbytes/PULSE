@@ -1,12 +1,13 @@
 //! `pulse` command line. Every command reads git objects only and prints JSON.
 use pulse::git::{Error, Git, Result};
 use pulse::state::State;
-use pulse::{inputs, pins, record, rules, since, timeline};
+use pulse::{inputs, pins, record, relations, rules, since, timeline};
 use serde_json::Value;
 
 const USAGE: &str = "pulse <command> [options]
 
   scan     <repo> [--rev REV]                     record counts, identity checks, malformed records
+  relations <repo> [--rev REV]                    declared relations and Markdown mentions between records
   claim    <repo> <ID> [--rev REV]                status history, first tag and statement edits of a claim
   edits    <repo> [--rev REV]                     draft and post-release statement edits of all claims
   pins     <consumer> <source> --source-name N    verify a consumer's pinned inputs against a source repository
@@ -66,6 +67,7 @@ fn run(args: &[String]) -> Result<Value> {
             need(&pos, 2)?,
         ),
         "scan" => Ok(record::load(&repo()?, &rev)?.summary()),
+        "relations" => Ok(relations::graph(&record::load(&repo()?, &rev)?)),
         "claim" => timeline::claim_report(&repo()?, &rev, need(&pos, 1)?),
         "edits" => timeline::all_statement_edits(&repo()?, &rev),
         "pins" => {

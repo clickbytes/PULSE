@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Independent test oracle for the PULSE real-repository fixtures (RA01-RA08).
+"""Independent test oracle for the PULSE real-repository fixtures (RA01-RA09).
 
 Clones the three pinned bundles in fixtures/real into a temp folder and computes
-every answer from git history, trees and blobs. Without --write it prints the
-JSON and exits 1 if it differs from fixtures/real/expected.json; --write saves it.
+every answer from git history, trees and blobs. RA01-RA08 go to
+fixtures/real/expected.json; RA09 (record relations of half-life-3) goes to
+fixtures/real/expected_relations.json. Without --write it prints the JSON and
+exits 1 if a file differs from its computed content; --write saves both.
 """
 import argparse
 import hashlib
@@ -17,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REAL = ROOT / "fixtures" / "real"
 OUT = REAL / "expected.json"
+RELATIONS_OUT = REAL / "expected_relations.json"
 PINS = {  # key: (bundle name, pinned refs/heads/main commit)
     "PS": ("time-matters-paradox-studies", "4fc33a7f4332376b82e36e2fd82d855c9dd0b64c"),
     "HL3": ("half-life-3", "dfb5cec41d9df2a896a1897455ca6dd6311a4dd8"),
@@ -29,6 +32,13 @@ PROVENANCE_PREFIX = "window.HL3_DATA = "
 HL3_REPO = "clickbytes/half-life-3"
 # Column order of data/inputs.tsv (its header comment line); see RA08 notes in the report.
 INPUT_COLUMNS = ["path", "source", "version_or_access_date", "bytes", "sha256"]
+# RA09: front-matter fields whose identifiers are declared edges, and body links to records.
+ID = r"[A-Z]-\d{4}"
+DECLARED_FIELDS = ("assumes", "evidence", "sources", "blocks", "blocked_by", "answered_by",
+                   "needs", "supersedes", "superseded_by", "question")
+ID_IN_TEXT = re.compile(ID)
+LINK = re.compile(r"\[[^\]]*\]\(([^)]*)\)")
+LINK_TARGET_ID = re.compile(r"([A-Z]-\d{4})\.md$")
 
 
 def run_git(args, repo=None):
@@ -103,6 +113,27 @@ def statement(text):
 
 def claim_id(path):
     return path[len("claims/"):-len(".md")]
+
+
+def parse_record(text):
+    """Front matter (fields, with continuation lines joined to their key) and body of a record."""
+    rows = text.splitlines()
+    marks = [i for i, row in enumerate(rows) if row == "---"][:2]
+    if len(marks) != 2 or marks[0] != 0:
+        raise SystemExit("record without front matter between the first two '---' lines")
+    fields, last = {}, None
+    for row in rows[marks[0] + 1:marks[1]]:
+        if row[:1] in (" ", "\t") or row.startswith("- "):
+            if last is None:
+                raise SystemExit(f"continuation line before any key: {row!r}")
+            fields[last] = fields[last] + "\n" + row
+            continue
+        key, sep, value = row.partition(":")
+        if not sep:
+            raise SystemExit(f"front matter line without a key: {row!r}")
+        last = key.strip()
+        fields[last] = value.strip()
+    return fields, "\n".join(rows[marks[1] + 1:])
 
 
 class Repo:
@@ -264,6 +295,51 @@ def ra08(ps):
     return {"inputs": rows, "verified_count": sum(r["verified"] for r in rows)}
 
 
+def record_files(repo, rev):
+    """RA09: record ID -> path for the record files of the six record directories at rev."""
+    found = {}
+    for path in tree(repo, rev):
+        directory, _, name = path.rpartition("/")
+        if directory in RECORD_DIRS and RECORD_FILE.fullmatch(name):
+            if name[:-len(".md")] in found:
+                raise SystemExit(f"two record files with ID {name[:-len('.md')]} at {rev}")
+            found[name[:-len(".md")]] = path
+    return found
+
+
+def ra09(hl3):
+    records = record_files(hl3.path, "main")
+    edges = set()
+    for rid, path in records.items():
+        fields, body = parse_record(text_at(hl3.path, "main", path))
+        for field in DECLARED_FIELDS:
+            for target in ID_IN_TEXT.findall(fields.get(field, "")):
+                if target != rid:
+                    edges.add((rid, field, target))
+        for raw in LINK.findall(body):
+            target = raw.split()[0] if raw.split() else ""
+            if target.startswith("http"):
+                continue
+            match = LINK_TARGET_ID.search(target.split("#", 1)[0])
+            if match:
+                edges.add((rid, "mentions", match.group(1)))
+    ordered = sorted(edges)
+    declared = {(s, t) for s, k, t in ordered if k != "mentions"}
+    mentioned = {(s, t) for s, k, t in ordered if k == "mentions"}
+    counts = {}
+    for _, kind, _ in ordered:
+        counts[kind] = counts.get(kind, 0) + 1
+    return {
+        "counts_by_kind": dict(sorted(counts.items())),
+        "declared_only_count": sum(k != "mentions" and (s, t) not in mentioned for s, k, t in ordered),
+        "dangling": [list(e) for e in ordered if e[2] not in records],
+        "edge_count": len(ordered),
+        "edges": [list(e) for e in ordered],
+        "mentions_only_count": sum(k == "mentions" and (s, t) not in declared for s, k, t in ordered),
+        "records": len(records),
+    }
+
+
 def compute():
     with tempfile.TemporaryDirectory() as tmp:
         heads = {}
@@ -275,7 +351,7 @@ def compute():
             if heads[key] != pin:
                 raise SystemExit(f"{key} main is {heads[key]}, expected pinned {pin}")
         ps, hl3, demo = (Repo(Path(tmp) / k) for k in ("PS", "HL3", "DEMO"))
-        return {
+        answers = {
             "RA01": record_report(ps.path, "main"),
             "RA02": record_report(ps.path, "v0.1.0"),
             "RA03": ra03(hl3),
@@ -286,28 +362,41 @@ def compute():
             "RA08": ra08(ps),
             "_meta": {"DEMO_main": heads["DEMO"], "HL3_main": heads["HL3"], "PS_main": heads["PS"]},
         }
+        return {OUT: answers, RELATIONS_OUT: {"RA09": ra09(hl3)}}
+
+
+def render(obj):
+    return json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
 def main():
-    parser = argparse.ArgumentParser(description="PULSE real-fixture oracle (RA01-RA08).")
-    parser.add_argument("--write", action="store_true", help="write fixtures/real/expected.json")
+    parser = argparse.ArgumentParser(description="PULSE real-fixture oracle (RA01-RA09).")
+    parser.add_argument("--write", action="store_true",
+                        help="write fixtures/real/expected.json and expected_relations.json")
     args = parser.parse_args()
-    text = json.dumps(compute(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-    if args.write:
-        with open(OUT, "w", encoding="utf-8", newline="") as handle:
-            handle.write(text)
-        print(f"wrote {OUT}")
-        return 0
-    sys.stdout.buffer.write(text.encode("utf-8"))
-    if not OUT.exists():
-        print(f"{OUT} missing; run with --write", file=sys.stderr)
-        return 1
-    with open(OUT, encoding="utf-8", newline="") as handle:
-        if handle.read() != text:
-            print(f"{OUT} differs from computed output", file=sys.stderr)
-            return 1
-    print("matches fixtures/real/expected.json", file=sys.stderr)
-    return 0
+    outputs = compute()
+    # stdout: the computed answers of both files as one JSON object (written or compared alike)
+    merged = {k: v for obj in outputs.values() for k, v in obj.items()}
+    sys.stdout.buffer.write(render(merged).encode("utf-8"))
+    status = 0
+    for path, obj in outputs.items():
+        text = render(obj)
+        if args.write:
+            with open(path, "w", encoding="utf-8", newline="") as handle:
+                handle.write(text)
+            print(f"wrote {path}", file=sys.stderr)
+            continue
+        if not path.exists():
+            print(f"{path} missing; run with --write", file=sys.stderr)
+            status = 1
+            continue
+        with open(path, encoding="utf-8", newline="") as handle:
+            if handle.read() != text:
+                print(f"{path} differs from computed output", file=sys.stderr)
+                status = 1
+            else:
+                print(f"matches {path}", file=sys.stderr)
+    return status
 
 
 if __name__ == "__main__":
