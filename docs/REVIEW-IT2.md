@@ -30,7 +30,7 @@ Second pass over the fixes for the findings of `REVIEW-IT1.md`, and over the cod
 | F13 tag on a blob | fixed | `since`, `claim`, `edits`, `scan` all succeed. |
 | F14 integer `status` | fixed | `malformed_claims` entry: `status is missing or not text`. |
 | F15 glued identifier in a declared field (`sources: [C-00121]`) | fixed in Rust | No edge. The Python RA09 regex still accepts it (N8). |
-| F16 link with a title (`[t](C-0001.md "title")`) | fixed | Mention edge produced. |
+| F16 link with a title (a Markdown link with a quoted title) | fixed | Mention edge produced. |
 | F17 upper-case SHA-256 in `inputs.tsv` | fixed | `verified: true`. |
 | F18 BOM in a record or CSV | fixed | Record accepted (`claims: 2`); CSV accepted and evaluated. |
 | R1 `Git::read` hides all git errors | fixed | Only a missing path is `None`; other failures are errors. Side effect: a raw git message can surface (N10). |
