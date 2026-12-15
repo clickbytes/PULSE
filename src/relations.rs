@@ -6,7 +6,18 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Front-matter fields whose values name other records. The edge kind is the field name.
-pub const DECLARED_FIELDS: [&str; 10] = ["assumes", "evidence", "sources", "blocks", "blocked_by", "answered_by", "needs", "supersedes", "superseded_by", "question"];
+pub const DECLARED_FIELDS: [&str; 10] = [
+    "assumes",
+    "evidence",
+    "sources",
+    "blocks",
+    "blocked_by",
+    "answered_by",
+    "needs",
+    "supersedes",
+    "superseded_by",
+    "question",
+];
 
 /// Every `X-0000` found anywhere in `s`, in order.
 pub fn ids_in(s: &str) -> Vec<String> {
@@ -34,7 +45,10 @@ pub fn link_targets(body: &str) -> Vec<String> {
         let target = after[..end].split('#').next().unwrap_or("");
         if !target.starts_with("http") {
             if let Some(stem) = target.strip_suffix(".md") {
-                if stem.len() >= 6 && stem.is_char_boundary(stem.len() - 6) && is_id(&stem[stem.len() - 6..]) {
+                if stem.len() >= 6
+                    && stem.is_char_boundary(stem.len() - 6)
+                    && is_id(&stem[stem.len() - 6..])
+                {
                     out.push(stem[stem.len() - 6..].to_string());
                 }
             }

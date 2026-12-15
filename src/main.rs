@@ -1,13 +1,14 @@
 //! `pulse` command line. Every command reads git objects only and prints JSON.
 use pulse::git::{Error, Git, Result};
 use pulse::state::State;
-use pulse::{inputs, pins, record, relations, rules, since, timeline};
+use pulse::{inputs, pins, record, registry, relations, rules, since, timeline};
 use serde_json::Value;
 
 const USAGE: &str = "pulse <command> [options]
 
   scan     <repo> [--rev REV]                     record counts, identity checks, malformed records
   relations <repo> [--rev REV]                    declared relations and Markdown mentions between records
+  registry <repo> [--rev REV] [--history]         TOML claim registry: counts, or status transitions over history
   claim    <repo> <ID> [--rev REV]                status history, first tag and statement edits of a claim
   edits    <repo> [--rev REV]                     draft and post-release statement edits of all claims
   pins     <consumer> <source> --source-name N    verify a consumer's pinned inputs against a source repository
@@ -34,7 +35,7 @@ fn positional(args: &[String]) -> Vec<&String> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < args.len() {
-        if args[i] == "--advance" {
+        if args[i] == "--advance" || args[i] == "--history" {
             i += 1;
         } else if args[i].starts_with("--") {
             i += 2;
@@ -68,6 +69,8 @@ fn run(args: &[String]) -> Result<Value> {
         ),
         "scan" => Ok(record::load(&repo()?, &rev)?.summary()),
         "relations" => Ok(relations::graph(&record::load(&repo()?, &rev)?)),
+        "registry" if rest.iter().any(|a| a == "--history") => registry::history(&repo()?, &rev),
+        "registry" => registry::summary(&repo()?, &rev),
         "claim" => timeline::claim_report(&repo()?, &rev, need(&pos, 1)?),
         "edits" => timeline::all_statement_edits(&repo()?, &rev),
         "pins" => {

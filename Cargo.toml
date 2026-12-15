@@ -8,6 +8,8 @@ publish = false
 [dependencies]
 # SHA-256 for artifact digests. serde_json reads provenance lists and writes machine-readable output.
 sha2 = "0.10"
+# The time-matters claim registry is TOML.
+toml = "0.8"
 serde_json = "1"
 
 [dev-dependencies]
