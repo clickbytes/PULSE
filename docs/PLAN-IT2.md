@@ -449,3 +449,21 @@ oracle, keyboard reachability.
 1. Accept D19–D22 (section 2)?
 2. One repository per window for now (recommended), or the workspace switcher already?
 3. Should the PR chain #1–#4 be merged first, so iteration 2 starts from `main`?
+
+---
+
+## 11. Re-plan at minute 30 (17:37): phase 2
+
+P0 to T7, G1, G2 and R1 finished by minute 30, far ahead of the timeline in section 7, because the
+view layer was mostly a wrapper over tested modules. T8 and R2 part 1 are running. The rest of the
+3 hours pulls work forward from section 9, in this order of value:
+
+| ID | Owner | Task | Done when |
+|---|---|---|---|
+| C1 | lead | `pulse replay <repo> <commands.json>`: applies `pulse::command` commands headless and prints the window state and the views it would draw (the shared command registry reaches the CLI) | test in `tests/view.rs`; documented in `docs/CLI.md` |
+| C2 | Sonnet | The window never blocks: view calls run on a worker thread; a frame shows "loading" with the revision named; stale answers for an older request are dropped | kittest test with a slow repository; no frame over 50 ms in the walkthrough |
+| C3 | Sonnet | Control channel, off by default: `--control <port> --control-token-file <file>`, loopback only, every request carries the token; requests are `pulse::command::Command` JSON plus `state` (UiState and visible view) and `screenshot` (PNG path); refuses non-loopback addresses | tests with a wrong token, a non-loopback bind, a command and a screenshot; the lead drives the real window through it |
+| C4 | Haiku | R2 part 2: the walkthrough by keyboard through the control channel on the real window, with fate-of-carbon and the 9 900-record synthetic repository | `docs/REVIEW-UI2.md` |
+| C5 | lead | Large repository timing: time-matters and the synthetic 9 900-record repository through `examples/view_timing.rs` | numbers in `docs/ITERATIONS.md` |
+
+Still out of scope: editing, agents, LINKZ, the graph canvas and the workspace switcher (D23).
