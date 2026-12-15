@@ -230,3 +230,7 @@ Reliability and shutdown:
 2. Screenshots take the `path` of section 9: a relative path checked by every rule there. This replaces the phrase "a file name the window chooses" in decision 4: the window chooses nothing, it checks.
 3. The token file holds the token as 64 lower-case hex characters and one LF, nothing else.
 4. Test 23 uses 30 000 nesting levels, which fits under the 64 KiB line limit, and expects `bad_request` (serde_json's recursion limit). A deeper line is `too_large`, as the line limit says.
+
+## Port file
+
+Beside the token file the window writes `control.port`: the port number in decimal and one LF. A second window reads it to tell whether the first still listens (test 6) and replaces a stale token only when that port does not answer (test 7). Both files are removed on a clean exit; a failure to write either stops the channel from starting.

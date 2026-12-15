@@ -724,16 +724,24 @@ def t36(link):
     verdict(link, "36", "state answer does not contain the token", "no token in answer" if ok else "TOKEN FOUND", ok)
 
 
+def expected_refusal(link):
+    """Without a write root the window answers not_available before it reads the path (decision 4)."""
+    return "not_available" if getattr(link, "has_root", None) is False else "refused"
+
+
 def t37(link):
     resp = call(link, envelope(link, "screenshot", path="a.png"), "test 37")
     k = kind_of(resp)
+    # Any answer other than not_available means a write root is set (a file that already
+    # exists gives refused, for example). Tests 38 and 39 read this.
+    link.has_root = None if link.dry else (k != "not_available")
     if link.dry:
         verdict(link, "37", "not_available when no write root is set", "", None)
         return
-    if k == "ok":
-        verdict(link, "37", "not_available when no write root is set", "ok: the window has a write root (test not applicable)", None)
+    if k != "not_available":
+        verdict(link, "37", "not_available when no write root is set", f"{k}: the window has a write root (test not applicable)", None)
         return
-    verdict(link, "37", "not_available when no write root is set", k, k == "not_available")
+    verdict(link, "37", "not_available when no write root is set", k, True)
 
 
 def t38(link):
@@ -742,8 +750,9 @@ def t38(link):
     for p in paths:
         resp = call(link, envelope(link, "screenshot", path=p), f"test 38 {p}")
         kinds.append(f"{p}={kind_of(resp)}")
-    ok = all(k.endswith("=refused") for k in kinds) if not link.dry else None
-    verdict(link, "38", "refused for each path", "; ".join(kinds), ok)
+    want = expected_refusal(link)
+    ok = all(k.endswith("=" + want) for k in kinds) if not link.dry else None
+    verdict(link, "38", f"{want} for each path", "; ".join(kinds), ok)
 
 
 def t39(link):
@@ -752,8 +761,9 @@ def t39(link):
     for p in paths:
         resp = call(link, envelope(link, "screenshot", path=p), f"test 39 {p}")
         kinds.append(f"{p}={kind_of(resp)}")
-    ok = all(k.endswith("=refused") for k in kinds) if not link.dry else None
-    verdict(link, "39", "refused for each name", "; ".join(kinds), ok)
+    want = expected_refusal(link)
+    ok = all(k.endswith("=" + want) for k in kinds) if not link.dry else None
+    verdict(link, "39", f"{want} for each name", "; ".join(kinds), ok)
 
 
 NOT_RUN_BY_CLIENT = {
