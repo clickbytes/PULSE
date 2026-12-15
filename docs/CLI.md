@@ -27,7 +27,7 @@ Run `pulse help` for the exact synopsis. Times were measured on 2026-12-15 on on
 
 ## What waits for a decision across the workspace
 
-`pulse workspace <root> --inbox` adds to each project row the records that wait for a decision at its HEAD (`waiting`, `needs_author`, `ready`) and sums them for the workspace. It reads every record of every checked-out project, so it is opt-in: on this machine's lab of 47 projects it took 34 s while a build ran in parallel (not timed on a quiet machine). On 2026-12-15 it reported 438 waiting records, 63 of them for the author, in 8 projects.
+`pulse workspace <root> --inbox` adds to each project row the records that wait for a decision at its HEAD (`waiting`, `needs_author`, `ready`) and sums them for the workspace. It reads every record of every checked-out project, so it is opt-in: on this machine's lab of 47 projects it took 34 s while a build ran in parallel (not timed on a quiet machine). On 2026-12-15 it reported 438 waiting records in 20 projects; 63 of them, in 16 projects, wait for the author.
 
 ## The window (iteration 2, M2 slice)
 
