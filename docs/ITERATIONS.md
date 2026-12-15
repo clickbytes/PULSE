@@ -17,10 +17,17 @@ Working record of sustained iterations. Newest first. The plan for iteration 2 (
 | T6 command registry | lead | done | `src/command.rs`, 3 tests |
 | IT5 R1/R3/R4 | lead | fixed | regression in `tests/review.rs` |
 | CI: view oracle, UI job, fixture sums | lead | pushed | `.github/workflows/ci.yml` |
-| T4 panels | Sonnet | running | owner's first look at the spike: "slabo" (weak); T4 brief carries a visual spec |
-| R1 review of view + commands | Haiku | running | `docs/REVIEW-UI1.md` |
+| T4 panels | Sonnet | done | owner's first look at the spike: "slabo" (weak); T4 brief carried a visual spec; lead opened the PNGs and sent two polish rounds |
+| R1 review of view + commands | Haiku | done | `docs/REVIEW-UI1.md`: 1 bug, 7 risks, 8 nits; U1-U5, U7 fixed with tests, U6 decided (F5), U8 cache |
+| T9 fixes + analysis cache | lead | done | `tests/view.rs` 16 tests; status history of non-claims was always empty (iteration 1 bug), fixed |
+| live oracle fate-of-carbon | Haiku + lead | done | `expected_view_live.json`; opt-in `live_fate_of_carbon_equals_the_oracle` passes |
+| T7 layout persistence | Sonnet | done | `ui/tests/persist.rs` 6 tests; lead ran the release window with `--state`: closing it wrote `ui` with the dock layout |
+| T8 walkthrough + focus | Sonnet | running | |
+| R2 part 1 review of the window | Haiku | running | `docs/REVIEW-UI2.md` |
 
 **Findings so far.**
+- `timeline::id_of` stripped only `claims/`, so `status_history` of every question, task and decision was silently empty since iteration 1. The tests covered only claims. Found by timing the view on fate-of-carbon.
+- Timing on a quiet machine (fate-of-carbon, 34 queue rows, release): queue 255-278 ms on first open, inspect 25-50 ms after the commit is cached (`examples/view_timing.rs`). Timings taken while other builds ran were 3-6 times higher and are not used.
 - The fixture checksum of `expected_relations.json` was stale since iteration 1 and nothing checked it. Fixed; CI now checks every sum.
 - egui_dock 0.23 draws its splitters without an accessible name, so kittest's accessibility check is off in the smoke test (open item).
 - The release build is 74 s clean, 8 s incremental, the binary is 7.6 MiB, and the core keeps zero GUI dependencies (`cargo tree -p pulse`).
