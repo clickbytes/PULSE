@@ -223,3 +223,10 @@ Reliability and shutdown:
 2. Windows: the token file goes by default into a per-user directory, `%LOCALAPPDATA%\pulse\control\`, whose inherited access list already limits it to the user, SYSTEM and administrators. No `icacls` call. On Unix the file is created with mode 0600 and its directory with 0700. An explicit `--control-token-file` elsewhere is the user's choice and is said so in `docs/CLI.md`.
 3. `control.log` beside the token file is accepted. It records time, request kind, result and refusal reason, never the token or a request body.
 4. Screenshots are part of C3, because they are how an agent sees the live window. A screenshot is refused unless `--control-write-root` is given, and it writes only inside that root, to a file name the window chooses.
+
+## Protocol answers (lead, after the independent client was written)
+
+1. The `state` result is an object with the keys `ui` (UiState), `queue` (QueueView), `inspector` (Inspector or null), `retro` (RetroView or null) and `revisions` (list of Revision), the same shapes as `pulse replay` prints. The `screenshot` result is `{"path": "<relative path under the write root>"}`.
+2. Screenshots take the `path` of section 9: a relative path checked by every rule there. This replaces the phrase "a file name the window chooses" in decision 4: the window chooses nothing, it checks.
+3. The token file holds the token as 64 lower-case hex characters and one LF, nothing else.
+4. Test 23 uses 30 000 nesting levels, which fits under the 64 KiB line limit, and expects `bad_request` (serde_json's recursion limit). A deeper line is `too_large`, as the line limit says.
