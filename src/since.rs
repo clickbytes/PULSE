@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 pub fn changes(git: &Git, from: &str, to: &str) -> Result<Value> {
     let (a, b) = (git.commit(from)?, git.commit(to)?);
     let tags = git.tags()?;
+    let linear = git.is_ancestor(&a, &b)?;
     let tags_after: Vec<String> = tags
         .iter()
         .filter(|t| {
@@ -32,6 +33,7 @@ pub fn changes(git: &Git, from: &str, to: &str) -> Result<Value> {
         .collect();
     let dirs = ["data"];
     Ok(json!({
+        "from_is_ancestor_of_to": linear,
         "from": Git::short(&a),
         "to": Git::short(&b),
         "commits": git.count(&format!("{a}..{b}"))?,

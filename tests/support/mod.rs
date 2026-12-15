@@ -81,6 +81,16 @@ impl Scratch {
         git(self.path(), &["commit", "--quiet", "-m", message]);
         git(self.path(), &["rev-parse", "HEAD"])
     }
+    pub fn commit_bytes(&self, files: &[(&str, &[u8])], message: &str) -> String {
+        for (p, c) in files {
+            let full = self.path().join(p);
+            std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+            std::fs::write(full, c).unwrap();
+        }
+        git(self.path(), &["add", "-A"]);
+        git(self.path(), &["commit", "--quiet", "-m", message]);
+        git(self.path(), &["rev-parse", "HEAD"])
+    }
     pub fn remove(&self, path: &str, message: &str) -> String {
         git(self.path(), &["rm", "--quiet", path]);
         git(self.path(), &["commit", "--quiet", "-m", message]);

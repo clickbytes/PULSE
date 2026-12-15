@@ -42,7 +42,13 @@ pub fn link_targets(body: &str) -> Vec<String> {
     while let Some(i) = rest.find("](") {
         let after = &rest[i + 2..];
         let Some(end) = after.find(')') else { break };
-        let target = after[..end].split('#').next().unwrap_or("");
+        let target = after[..end]
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .split('#')
+            .next()
+            .unwrap_or("");
         if !target.starts_with("http") {
             if let Some(stem) = target.strip_suffix(".md") {
                 if stem.len() >= 6
@@ -61,7 +67,7 @@ pub fn link_targets(body: &str) -> Vec<String> {
 fn edges_of(r: &Record, out: &mut BTreeSet<(String, String, String)>) {
     for f in DECLARED_FIELDS {
         if let Some(v) = r.fields.get(f) {
-            for t in ids_in(v).into_iter().filter(|t| *t != r.id) {
+            for t in bounded_ids(v).into_iter().filter(|t| *t != r.id) {
                 out.insert((r.id.clone(), f.to_string(), t));
             }
         }
@@ -92,11 +98,15 @@ fn without_link_targets(body: &str) -> String {
 
 /// Identifiers cited in running text: `X-0000` not glued to a letter or digit on either side.
 pub fn prose_ids(body: &str) -> Vec<String> {
-    let text = without_link_targets(body);
+    bounded_ids(&without_link_targets(body))
+}
+
+/// Identifiers not glued to a letter or digit on either side.
+pub fn bounded_ids(text: &str) -> Vec<String> {
     let b = text.as_bytes();
-    ids_in(&text)
+    ids_in(text)
         .into_iter()
-        .zip(positions(&text))
+        .zip(positions(text))
         .filter(|(_, at)| {
             let before_ok = *at == 0 || !b[*at - 1].is_ascii_alphanumeric();
             let after_ok = b.get(*at + 6).is_none_or(|c| !c.is_ascii_digit());

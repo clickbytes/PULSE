@@ -9,8 +9,8 @@ fn submodule_paths(root: &Git) -> Result<Vec<String>> {
     let mut v: Vec<String> = root
         .lines_pub(&[
             "config",
-            "-f",
-            ".gitmodules",
+            "--blob",
+            "HEAD:.gitmodules",
             "--get-regexp",
             r"^submodule\..*\.path$",
         ])
@@ -62,7 +62,13 @@ pub fn report(root_dir: &std::path::Path, with_status: bool) -> Result<Value> {
         let started = std::time::Instant::now();
         let pin = pinned(&root, &path);
         let dir = root_dir.join(&path);
-        let Ok(sub) = Git::open(&dir) else {
+        let own_repository = dir.join(".git").exists();
+        let sub = if own_repository {
+            Git::open(&dir).ok()
+        } else {
+            None
+        };
+        let Some(sub) = sub else {
             rows.push(json!({"path": path, "state": "not checked out", "pinned": pin.as_deref().map(Git::short)}));
             continue;
         };

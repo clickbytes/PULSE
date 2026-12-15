@@ -9,8 +9,9 @@ pub fn detect(git: &Git, rev: &str) -> Result<Value> {
     if !snap.ids.is_empty() || !snap.records.is_empty() {
         found.push(json!({"format": "researchgraph", "evidence": format!("{} records, {} identifiers in IDS.txt", snap.records.len(), snap.ids.len()), "command": "pulse scan"}));
     }
-    let (claims, bad) = registry::load(git, &mut git.batch()?, rev)?;
-    if !claims.is_empty() || !bad.is_empty() {
+    let reg = registry::load(git, &mut git.batch()?, rev)?;
+    let (claims, bad) = (&reg.claims, &reg.unparsable);
+    if !claims.is_empty() || !bad.is_empty() || !reg.malformed.is_empty() {
         found.push(json!({"format": "registry-toml", "evidence": format!("{} claims in registry/*.toml", claims.len()), "command": "pulse registry"}));
     }
     let unread = snap.problems.iter().filter(|p| p.path != "IDS.txt").count();

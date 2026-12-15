@@ -238,8 +238,9 @@ fn formats_are_named_and_unknown_repositories_say_so() {
     );
     let f = pulse::formats::detect(&toml.git(), "HEAD").unwrap();
     assert_eq!(f["formats"][0]["format"], "registry-toml");
-    let (c, _) =
-        pulse::registry::load(&toml.git(), &mut toml.git().batch().unwrap(), "HEAD").unwrap();
+    let c = pulse::registry::load(&toml.git(), &mut toml.git().batch().unwrap(), "HEAD")
+        .unwrap()
+        .claims;
     assert_eq!(
         (c.len(), c[0].id.as_str(), c[0].status.as_str()),
         (1, "D1-001", "open")
@@ -265,10 +266,9 @@ fn an_unparsable_registry_file_is_reported_not_skipped() {
         ],
         "mixed",
     );
-    let (claims, bad) =
-        pulse::registry::load(&r.git(), &mut r.git().batch().unwrap(), "HEAD").unwrap();
-    assert_eq!(claims.len(), 1);
-    assert_eq!(bad, ["registry/d1.toml"]);
+    let loaded = pulse::registry::load(&r.git(), &mut r.git().batch().unwrap(), "HEAD").unwrap();
+    assert_eq!(loaded.claims.len(), 1);
+    assert_eq!(loaded.unparsable, ["registry/d1.toml"]);
 }
 
 #[test]

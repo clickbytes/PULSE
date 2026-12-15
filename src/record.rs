@@ -72,7 +72,10 @@ pub fn statement_of(body: &str) -> Option<String> {
 
 /// Parses one record file. `dir` and `id` come from its path; the file must agree with them.
 pub fn parse(dir: &str, id: &str, text: &str) -> std::result::Result<Record, String> {
-    let mut lines = text.lines().map(|l| l.trim_end_matches('\r'));
+    let mut lines = text
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .map(|l| l.trim_end_matches('\r'));
     if lines.next() != Some("---") {
         return Err("missing opening --- of front matter".into());
     }
@@ -140,14 +143,44 @@ pub fn parse_ids(text: &str) -> BTreeSet<String> {
 }
 
 /// Loads every record and `IDS.txt` at a revision.
+/// Reads a file as UTF-8 text. Anything else becomes a problem entry, so one bad file never hides the rest.
+fn text_or_problem(
+    git: &Git,
+    commit: &str,
+    path: &str,
+    snap: &mut Snapshot,
+) -> Result<Option<String>> {
+    match git.read(commit, path) {
+        Ok(None) => Ok(None),
+        Ok(Some(bytes)) => match String::from_utf8(bytes) {
+            Ok(t) => Ok(Some(t)),
+            Err(_) => {
+                snap.problems.push(Problem {
+                    path: path.into(),
+                    message: "not valid UTF-8".into(),
+                });
+                Ok(None)
+            }
+        },
+        Err(e) => {
+            snap.problems.push(Problem {
+                path: path.into(),
+                message: e.to_string(),
+            });
+            Ok(None)
+        }
+    }
+}
+
 pub fn load(git: &Git, rev: &str) -> Result<Snapshot> {
     let commit = git.commit(rev)?;
     let mut snap = Snapshot {
         commit: commit.clone(),
         ..Default::default()
     };
-    match git.read_text(&commit, "IDS.txt")? {
+    match text_or_problem(git, &commit, "IDS.txt", &mut snap)? {
         Some(t) => snap.ids = parse_ids(&t),
+        None if snap.problems.iter().any(|p| p.path == "IDS.txt") => {}
         None => snap.problems.push(Problem {
             path: "IDS.txt".into(),
             message: "missing at this revision".into(),
@@ -155,11 +188,20 @@ pub fn load(git: &Git, rev: &str) -> Result<Snapshot> {
     }
     for dir in KINDS {
         for name in git.list(&commit, dir)? {
+            let path = format!("{dir}/{name}");
             let Some(id) = name.strip_suffix(".md").filter(|s| is_id(s)) else {
+                // A name that is a record identifier in any other spelling is reported, not dropped.
+                let upper = name.to_ascii_uppercase();
+                if upper.strip_suffix(".MD").is_some_and(|s| is_id(s.trim())) {
+                    snap.problems.push(Problem {
+                        path,
+                        message: "file name is not exactly <ID>.md".into(),
+                    });
+                }
                 continue;
             };
-            let path = format!("{dir}/{name}");
-            match git.read_text(&commit, &path)? {
+            match text_or_problem(git, &commit, &path, &mut snap)? {
+                None if snap.problems.iter().any(|p| p.path == path) => {}
                 None => snap.problems.push(Problem {
                     path,
                     message: "listed but unreadable".into(),

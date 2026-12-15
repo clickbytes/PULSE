@@ -37,35 +37,49 @@ fn record_at(git: &Git, commit: &str, path: &str) -> Result<Option<record::Recor
         .and_then(|t| record::parse(dir, id_of(path), &t).ok()))
 }
 
-/// Status changes of one record, oldest first. The first entry is the status at creation.
+fn parents_of(git: &Git, parents: &[String], path: &str) -> Result<Vec<record::Record>> {
+    let mut v = Vec::new();
+    for p in parents {
+        if let Some(r) = record_at(git, p, path)? {
+            v.push(r);
+        }
+    }
+    Ok(v)
+}
+
+/// Status changes of one record, oldest first. An entry is made when a record appears (or is added
+/// again after a deletion) and whenever a commit gives it a status that no parent had.
 pub fn status_history(git: &Git, rev: &str, path: &str) -> Result<Vec<Value>> {
     let mut out = Vec::new();
-    let mut prev: Option<String> = None;
-    for c in git.log_commits(rev, path)? {
-        let Some(r) = record_at(git, &c, path)? else {
+    for (c, parents) in git.changes_of(rev, path)? {
+        let Some(now) = record_at(git, &c, path)? else {
             continue;
         };
-        let status = r.status().unwrap_or("").to_string();
-        if prev.as_deref() != Some(status.as_str()) {
+        let before = parents_of(git, &parents, path)?;
+        let status = now.status().unwrap_or("").to_string();
+        if before.iter().all(|r| r.status().unwrap_or("") != status) {
             out.push(json!({"commit": Git::short(&c), "status": status}));
-            prev = Some(status);
         }
     }
     Ok(out)
 }
 
-/// Statement edits of one claim: consecutive commits that both contain the file and differ in text.
+/// Statement edits of one claim: a commit whose statement equals no parent's. A claim that is added,
+/// deleted and added again is a new lineage, not an edit.
 pub fn statement_edits(git: &Git, rev: &str, tags: &[Tag], path: &str) -> Result<Vec<Value>> {
     let first = first_tag(git, tags, path)?;
     let mut out = Vec::new();
-    let mut prev: Option<String> = None;
-    for c in git.log_commits(rev, path)? {
-        let Some(r) = record_at(git, &c, path)? else {
-            prev = None; // deleted here: a later re-add starts a new lineage, not an edit
+    for (c, parents) in git.changes_of(rev, path)? {
+        let Some(now) = record_at(git, &c, path)? else {
             continue;
         };
-        let text = r.statement().unwrap_or_default();
-        if prev.as_ref().is_some_and(|p| *p != text) {
+        let before = parents_of(git, &parents, path)?;
+        let text = now.statement().unwrap_or_default();
+        if !before.is_empty()
+            && before
+                .iter()
+                .all(|r| r.statement().unwrap_or_default() != text)
+        {
             let class = match first {
                 None => "unreleased",
                 Some(t) if git.is_ancestor(&c, &t.commit)? => "draft",
@@ -78,7 +92,6 @@ pub fn statement_edits(git: &Git, rev: &str, tags: &[Tag], path: &str) -> Result
                 "class": class,
             }));
         }
-        prev = Some(text);
     }
     Ok(out)
 }
@@ -134,17 +147,19 @@ pub fn claim_report(git: &Git, rev: &str, id: &str) -> Result<Value> {
 pub fn reintroduced(git: &Git, rev: &str) -> Result<Vec<Value>> {
     let mut out = Vec::new();
     for p in claim_paths(git, rev)? {
-        let commits = git.log_commits(rev, &p)?;
         let mut deleted: Option<String> = None;
-        for c in commits {
-            let present = git.read(&c, &p)?.is_some();
-            match (present, &deleted) {
-                (false, _) => deleted = Some(c),
-                (true, Some(d)) => {
-                    out.push(json!({"claim": id_of(&p), "deleted_in": Git::short(d), "re_added_in": Git::short(&c)}));
-                    deleted = None;
+        for (c, parents) in git.changes_of(rev, &p)? {
+            let here = git.read(&c, &p)?.is_some();
+            let mut before = false;
+            for q in &parents {
+                before |= git.read(q, &p)?.is_some();
+            }
+            if !here && before {
+                deleted = Some(c);
+            } else if here && !before {
+                if let Some(d) = deleted.take() {
+                    out.push(json!({"claim": id_of(&p), "deleted_in": Git::short(&d), "re_added_in": Git::short(&c)}));
                 }
-                _ => {}
             }
         }
     }

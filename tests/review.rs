@@ -1,0 +1,479 @@
+//! Regression tests for the findings of the independent review (docs/REVIEW-IT1.md). Each test
+//! reproduces the input the reviewer used. Names carry the finding number.
+mod support;
+use pulse::state::State;
+use pulse::{formats, inputs, pins, record, registry, relations, since, timeline, workspace};
+use serde_json::json;
+use support::*;
+
+fn temp_state() -> (tempfile::TempDir, std::path::PathBuf) {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("state.json");
+    (d, p)
+}
+
+#[test]
+fn f1_a_state_file_of_the_wrong_shape_is_an_error_not_a_panic() {
+    for bad in [
+        "{}",
+        "{\"version\":1}",
+        "[]",
+        "{\"version\":2,\"cursors\":{},\"snapshots\":{}}",
+        "not json",
+    ] {
+        let (_d, p) = temp_state();
+        std::fs::write(&p, bad).unwrap();
+        assert!(State::open(&p).is_err(), "{bad} must be rejected");
+    }
+}
+
+#[test]
+fn f2_an_empty_submodule_folder_is_not_checked_out() {
+    let w = Scratch::new();
+    w.commit(&[("README.md", "workspace")], "one");
+    let head = git(w.path(), &["rev-parse", "HEAD"]);
+    std::fs::write(
+        w.path().join(".gitmodules"),
+        "[submodule \"sub\"]\n\tpath = sub\n\turl = https://example.invalid/sub.git\n",
+    )
+    .unwrap();
+    git(w.path(), &["add", ".gitmodules"]);
+    git(
+        w.path(),
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("160000,{head},sub"),
+        ],
+    );
+    git(w.path(), &["commit", "--quiet", "-m", "pin a submodule"]);
+    std::fs::create_dir_all(w.path().join("sub")).unwrap();
+    let r = workspace::report(w.path(), false).unwrap();
+    assert_eq!(r["rows"][0]["state"], "not checked out", "{r}");
+    assert_eq!(r["not_checked_out"], 1);
+}
+
+fn rules_manifest_with(
+    f: &dyn Fn(&mut serde_json::Value),
+    fixture: &str,
+) -> pulse::git::Result<serde_json::Value> {
+    let d = tempfile::tempdir().unwrap();
+    for e in std::fs::read_dir(root().join("fixtures").join(fixture)).unwrap() {
+        let e = e.unwrap();
+        std::fs::copy(e.path(), d.path().join(e.file_name())).unwrap();
+    }
+    let mut m: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(d.path().join("manifest.json")).unwrap())
+            .unwrap();
+    f(&mut m);
+    std::fs::write(d.path().join("manifest.json"), m.to_string()).unwrap();
+    pulse::rules::evaluate(d.path(), "manifest.json")
+}
+
+#[test]
+fn f3_to_f6_and_r7_grid_and_range_validation() {
+    let seed = "seed";
+    assert!(
+        rules_manifest_with(&|m| m["grid"]["step"] = json!(0), seed).is_err(),
+        "F3 step 0"
+    );
+    assert!(
+        rules_manifest_with(&|m| m["grid"]["step"] = json!(-0.0025), seed).is_err(),
+        "negative step"
+    );
+    assert!(
+        rules_manifest_with(&|m| m["grid"]["end"] = json!(0.0213), seed).is_err(),
+        "F6 end off the grid"
+    );
+    assert!(
+        rules_manifest_with(
+            &|m| m["grid"] = json!({"start": 0, "step": 1, "end": 2}),
+            "synapse"
+        )
+        .is_err(),
+        "F4 grid on budget-v1"
+    );
+    assert!(
+        rules_manifest_with(&|m| m["dataset"]["revision"] = json!(1.9), seed).is_err(),
+        "R7 fractional revision"
+    );
+    assert!(rules_manifest_with(&|m| m["claim"]["revision"] = json!(-1), seed).is_err());
+}
+
+#[test]
+fn f5_an_exponent_out_of_range_is_an_error() {
+    let d = tempfile::tempdir().unwrap();
+    for e in std::fs::read_dir(root().join("fixtures/seed")).unwrap() {
+        let e = e.unwrap();
+        std::fs::copy(e.path(), d.path().join(e.file_name())).unwrap();
+    }
+    let csv = std::fs::read_to_string(d.path().join("seed.csv"))
+        .unwrap()
+        .replace("S016,0.02,", "S016,800,");
+    let mut m: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(d.path().join("manifest.json")).unwrap())
+            .unwrap();
+    std::fs::write(d.path().join("seed.csv"), &csv).unwrap();
+    m["dataset"]["sha256"] = json!(pins::sha256_hex(csv.as_bytes()));
+    m["grid"] = json!(null);
+    m.as_object_mut().unwrap().remove("grid");
+    std::fs::write(d.path().join("manifest.json"), m.to_string()).unwrap();
+    let err = pulse::rules::evaluate(d.path(), "manifest.json").unwrap_err();
+    assert!(err.to_string().contains("out of range"), "{err}");
+}
+
+#[test]
+fn f7_a_provenance_file_with_a_brace_before_the_first_one_is_an_error() {
+    assert!(pins::parse_provenance("x} y {").is_err());
+    assert!(pins::parse_provenance("}{").is_err());
+}
+
+#[test]
+fn f8_a_change_on_a_side_branch_is_not_hidden_by_an_ours_merge() {
+    let r = Scratch::new();
+    let p = "claims/C-0001.md";
+    r.commit(
+        &[(p, &claim("C-0001", "assumed", "text")), ("a.txt", "1")],
+        "base",
+    );
+    git(r.path(), &["checkout", "--quiet", "-b", "side"]);
+    r.commit(&[(p, &claim("C-0001", "reported", "text"))], "side change");
+    git(r.path(), &["checkout", "--quiet", "main"]);
+    r.commit(&[("a.txt", "2")], "unrelated on main");
+    git(
+        r.path(),
+        &[
+            "merge",
+            "--quiet",
+            "-s",
+            "ours",
+            "side",
+            "-m",
+            "merge, ours",
+        ],
+    );
+    let h = timeline::status_history(&r.git(), "HEAD", p).unwrap();
+    let statuses: Vec<_> = h.iter().map(|e| e["status"].as_str().unwrap()).collect();
+    assert_eq!(
+        statuses,
+        ["assumed", "reported"],
+        "the side branch change must stay visible"
+    );
+}
+
+#[test]
+fn f8_a_status_that_only_a_merge_introduces_is_counted_once_at_the_merge() {
+    let r = Scratch::new();
+    let doc = |status: &str| {
+        format!("[[claim]]\nid = \"D1-001\"\nstatus = \"{status}\"\nstatement = \"x\"\n")
+    };
+    r.commit(
+        &[("registry/d1.toml", &doc("open")), ("a.txt", "0")],
+        "base",
+    );
+    git(r.path(), &["checkout", "--quiet", "-b", "side"]);
+    r.commit(&[("b.txt", "side")], "side work");
+    git(r.path(), &["checkout", "--quiet", "main"]);
+    r.commit(&[("a.txt", "main")], "main work");
+    git(
+        r.path(),
+        &["merge", "--quiet", "--no-commit", "--no-ff", "side"],
+    );
+    std::fs::write(r.path().join("a.txt"), "merged").unwrap();
+    std::fs::write(r.path().join("registry/d1.toml"), doc("answered")).unwrap();
+    git(r.path(), &["add", "-A"]);
+    git(
+        r.path(),
+        &[
+            "commit",
+            "--quiet",
+            "-m",
+            "merge that also answers the claim",
+        ],
+    );
+    let h = registry::history(&r.git(), "HEAD").unwrap();
+    assert_eq!(h["status_transitions"], 1, "{h}");
+    // a branch merged cleanly is counted at its own commit, not again at the merge
+    let c = Scratch::new();
+    c.commit(
+        &[("registry/d1.toml", &doc("open")), ("a.txt", "0")],
+        "base",
+    );
+    git(c.path(), &["checkout", "--quiet", "-b", "side"]);
+    c.commit(&[("registry/d1.toml", &doc("answered"))], "side answers");
+    git(c.path(), &["checkout", "--quiet", "main"]);
+    c.commit(&[("a.txt", "1")], "main work");
+    git(
+        c.path(),
+        &["merge", "--quiet", "--no-ff", "side", "-m", "merge side"],
+    );
+    assert_eq!(
+        registry::history(&c.git(), "HEAD").unwrap()["status_transitions"],
+        1
+    );
+}
+
+#[test]
+fn f9_a_selection_survives_unshallowing_and_an_unrelated_history_merge() {
+    let origin = Scratch::new();
+    origin.commit(
+        &[
+            ("IDS.txt", "C-0001\n"),
+            ("claims/C-0001.md", &claim("C-0001", "assumed", "one")),
+        ],
+        "one",
+    );
+    origin.commit(
+        &[("claims/C-0001.md", &claim("C-0001", "assumed", "two"))],
+        "two",
+    );
+    let (dir, state) = temp_state();
+    let shallow = dir.path().join("shallow");
+    let out = std::process::Command::new("git")
+        .args([
+            "clone",
+            "--quiet",
+            "--depth",
+            "1",
+            &format!("file://{}", origin.path().display()),
+        ])
+        .arg(&shallow)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let g = pulse::git::Git::open(&shallow).unwrap();
+    let snap = State::open(&state)
+        .unwrap()
+        .capture(&g, "C-0001", "HEAD")
+        .unwrap();
+    State::open(&state)
+        .unwrap()
+        .visit(&g, "HEAD", true)
+        .unwrap();
+    git(&shallow, &["fetch", "--quiet", "--unshallow"]);
+    let id = snap["id"].as_str().unwrap();
+    assert_eq!(
+        State::open(&state).unwrap().reopen(&g, id).unwrap()["state"],
+        "ok"
+    );
+    assert!(
+        State::open(&state)
+            .unwrap()
+            .visit(&g, "HEAD", false)
+            .unwrap()
+            .get("first_visit")
+            .is_none(),
+        "cursor kept"
+    );
+    // unrelated history merged in: the earlier identity stays valid
+    let m = Scratch::new();
+    m.commit(
+        &[
+            ("IDS.txt", "C-0001\n"),
+            ("claims/C-0001.md", &claim("C-0001", "assumed", "one")),
+        ],
+        "one",
+    );
+    let snap = State::open(&state)
+        .unwrap()
+        .capture(&m.git(), "C-0001", "HEAD")
+        .unwrap();
+    git(m.path(), &["checkout", "--quiet", "--orphan", "other"]);
+    git(m.path(), &["rm", "-rf", "--quiet", "."]);
+    m.commit(&[("other.txt", "x")], "unrelated root");
+    git(m.path(), &["checkout", "--quiet", "main"]);
+    git(
+        m.path(),
+        &[
+            "merge",
+            "--quiet",
+            "--allow-unrelated-histories",
+            "other",
+            "-m",
+            "join",
+        ],
+    );
+    assert_eq!(
+        State::open(&state)
+            .unwrap()
+            .reopen(&m.git(), snap["id"].as_str().unwrap())
+            .unwrap()["state"],
+        "ok"
+    );
+}
+
+#[test]
+fn f10_to_f12_unreadable_and_oddly_named_records_are_reported() {
+    let r = Scratch::new();
+    r.commit_bytes(
+        &[
+            ("IDS.txt", b"C-0001\nC-0002\n"),
+            ("claims/C-0001.md", &[0xff, 0xfe, 0x00, 0x41]),
+            (
+                "claims/c-0002.md",
+                claim("C-0002", "assumed", "x").as_bytes(),
+            ),
+            (
+                "claims/C-0003.MD",
+                claim("C-0003", "assumed", "x").as_bytes(),
+            ),
+            (
+                "claims/C-0004.md",
+                claim("C-0004", "assumed", "fine").as_bytes(),
+            ),
+            ("claims/README.md", b"ignored"),
+        ],
+        "records",
+    );
+    let snap = record::load(&r.git(), "HEAD").unwrap();
+    assert_eq!(snap.records.len(), 1);
+    let problems: Vec<(&str, &str)> = snap
+        .problems
+        .iter()
+        .map(|p| (p.path.as_str(), p.message.as_str()))
+        .collect();
+    assert!(
+        problems
+            .iter()
+            .any(|(p, m)| *p == "claims/C-0001.md" && m.contains("UTF-8")),
+        "{problems:?}"
+    );
+    assert!(
+        problems
+            .iter()
+            .any(|(p, m)| *p == "claims/c-0002.md" && m.contains("not exactly")),
+        "{problems:?}"
+    );
+    assert!(
+        problems.iter().any(|(p, _)| *p == "claims/C-0003.MD"),
+        "{problems:?}"
+    );
+    assert!(!problems.iter().any(|(p, _)| p.ends_with("README.md")));
+    // a non-UTF-8 IDS.txt is a problem too
+    let b = Scratch::new();
+    b.commit_bytes(
+        &[
+            ("IDS.txt", &[0xff, 0xff]),
+            (
+                "claims/C-0001.md",
+                claim("C-0001", "assumed", "x").as_bytes(),
+            ),
+        ],
+        "bad ids",
+    );
+    let snap = record::load(&b.git(), "HEAD").unwrap();
+    assert!(snap
+        .problems
+        .iter()
+        .any(|p| p.path == "IDS.txt" && p.message.contains("UTF-8")));
+    assert_eq!(snap.records.len(), 1);
+}
+
+#[test]
+fn f11_and_f14_registry_oddities_are_reported() {
+    let r = Scratch::new();
+    r.commit_bytes(
+        &[
+            ("registry/binary.toml", &[0xff, 0xfe]),
+            ("registry/dir.toml/inner.txt", b"a directory named like a registry file"),
+            ("registry/ok.toml", b"[[claim]]\nid = \"D1-001\"\nstatus = \"open\"\n\n[[claim]]\nid = \"D1-002\"\nstatus = 1\n\n[[claim]]\nstatus = \"open\"\n\n[[claim]]\nid = \"D1-001\"\nstatus = \"open\"\n"),
+            ("registry/single.toml", b"[claim]\nid = \"D1-009\"\nstatus = \"open\"\n"),
+        ],
+        "oddities",
+    );
+    let s = registry::summary(&r.git(), "HEAD").unwrap();
+    let bad: Vec<&str> = s["unparsable_files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap())
+        .collect();
+    assert!(
+        bad.contains(&"registry/binary.toml") && bad.contains(&"registry/dir.toml"),
+        "{bad:?}"
+    );
+    assert_eq!(s["claims"], 2, "two valid entries (one duplicated id)");
+    assert_eq!(s["malformed_claims"].as_array().unwrap().len(), 3, "{s}");
+    assert_eq!(s["duplicate_ids"], json!(["D1-001"]));
+    assert_eq!(
+        formats::detect(&r.git(), "HEAD").unwrap()["formats"][0]["format"],
+        "registry-toml"
+    );
+}
+
+#[test]
+fn f13_a_tag_on_a_blob_is_ignored_and_other_tags_still_work() {
+    let r = Scratch::new();
+    r.commit(&[("a.txt", "x")], "one");
+    git(r.path(), &["tag", "lightweight"]);
+    git(r.path(), &["tag", "-a", "annotated", "-m", "annotated"]);
+    let blob = git(r.path(), &["rev-parse", "HEAD:a.txt"]);
+    git(r.path(), &["tag", "blobtag", &blob]);
+    let names: Vec<String> = r
+        .git()
+        .tags()
+        .unwrap()
+        .into_iter()
+        .map(|t| t.name)
+        .collect();
+    assert_eq!(names, ["annotated", "lightweight"]);
+    r.commit(&[("a.txt", "y")], "two");
+    assert!(since::changes(&r.git(), "lightweight", "HEAD").is_ok());
+}
+
+#[test]
+fn f15_f16_identifier_boundaries_and_link_titles() {
+    assert_eq!(relations::bounded_ids("[C-00121, S-0003]"), ["S-0003"]);
+    assert_eq!(
+        relations::link_targets("[t](C-0012.md \"a title\") and [u](Q-0002.md#x \"t\")"),
+        ["C-0012", "Q-0002"]
+    );
+}
+
+#[test]
+fn f17_an_upper_case_digest_verifies() {
+    let r = Scratch::new();
+    let content = "pdf bytes";
+    let digest = pins::sha256_hex(content.as_bytes()).to_uppercase();
+    r.commit(
+        &[
+            ("data/x.pdf", content),
+            (
+                "data/inputs.tsv",
+                &format!(
+                    "# header\ndata/x.pdf\thttps://example.org\tv1\t{}\t{digest}\n",
+                    content.len()
+                ),
+            ),
+        ],
+        "inputs",
+    );
+    let got = inputs::check(&r.git(), "HEAD", "data/inputs.tsv").unwrap();
+    assert_eq!(got["verified_count"], 1, "{got}");
+}
+
+#[test]
+fn f18_a_byte_order_mark_is_ignored() {
+    let text = format!("\u{feff}{}", claim("C-0001", "assumed", "x"));
+    assert_eq!(
+        record::parse("claims", "C-0001", &text).unwrap().status(),
+        Some("assumed")
+    );
+}
+
+#[test]
+fn r6_since_says_when_the_range_is_not_linear() {
+    let r = Scratch::new();
+    r.commit(&[("a.txt", "1")], "base");
+    git(r.path(), &["checkout", "--quiet", "-b", "side"]);
+    let side = r.commit(&[("a.txt", "side")], "side");
+    git(r.path(), &["checkout", "--quiet", "main"]);
+    r.commit(&[("a.txt", "main")], "main");
+    let got = since::changes(&r.git(), &side, "main").unwrap();
+    assert_eq!(got["from_is_ancestor_of_to"], false);
+}

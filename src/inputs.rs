@@ -19,8 +19,8 @@ pub fn check(git: &Git, rev: &str, file: &str) -> Result<Value> {
             return Err(Error(format!("{file}: expected 5 tab-separated columns (path, source, version, bytes, sha256): {line}")));
         }
         let bytes = git.read(rev, c[0])?;
-        let want = Some(c[4]).filter(|s| !s.is_empty());
-        let verified_here = matches!((&bytes, want), (Some(b), Some(w)) if sha256_hex(b) == w);
+        let want = Some(c[4].trim().to_ascii_lowercase()).filter(|s| !s.is_empty());
+        let verified_here = matches!((&bytes, &want), (Some(b), Some(w)) if sha256_hex(b) == *w);
         verified += verified_here as usize;
         rows.push(json!({
             "path": c[0],

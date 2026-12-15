@@ -104,6 +104,17 @@ fn number(v: &Value, path: &[&str]) -> Result<f64> {
     })
 }
 
+fn revision(v: &Value, path: &[&str]) -> Result<i64> {
+    let n = number(v, path)?;
+    if n.fract() != 0.0 || n < 0.0 {
+        return Err(Error(format!(
+            "manifest {} must be a whole number",
+            path.join(".")
+        )));
+    }
+    Ok(n as i64)
+}
+
 fn id_list(v: &Value) -> Result<Vec<String>> {
     v.as_array()
         .ok_or_else(|| Error("expected a list of identifiers".into()))?
@@ -140,22 +151,36 @@ fn parse_manifest(v: &Value) -> Result<Manifest> {
     }
     let grid = match v.get("grid") {
         None => None,
-        Some(_) => Some((
-            number(v, &["grid", "start"])?,
-            number(v, &["grid", "step"])?,
-            number(v, &["grid", "end"])?,
-        )),
+        Some(_) if rule != Rule::Exp => {
+            return Err(Error(
+                "a grid is only defined for rules over s (exp-v1)".into(),
+            ))
+        }
+        Some(_) => {
+            let (start, step, end) = (
+                number(v, &["grid", "start"])?,
+                number(v, &["grid", "step"])?,
+                number(v, &["grid", "end"])?,
+            );
+            let points = (end - start) / step;
+            if step <= 0.0 || end < start || (points - points.round()).abs() > GRID_TOLERANCE {
+                return Err(Error(
+                    "grid needs a positive step and an end that lies on the grid".into(),
+                ));
+            }
+            Some((start, step, end))
+        }
     };
     Ok(Manifest {
         scope: (text(v, &["scope", "lab"])?, text(v, &["scope", "project"])?),
         claim: (
             text(v, &["claim", "alias"])?,
-            number(v, &["claim", "revision"])? as i64,
+            revision(v, &["claim", "revision"])?,
             text(v, &["claim", "text"])?,
         ),
         dataset: (
             text(v, &["dataset", "alias"])?,
-            number(v, &["dataset", "revision"])? as i64,
+            revision(v, &["dataset", "revision"])?,
         ),
         file: text(v, &["dataset", "file"])?,
         key: text(v, &["dataset", "key"])?,
@@ -193,6 +218,7 @@ fn parse_csv(text: &str, key: &str) -> Result<Table> {
         return Err(Error("quoted CSV fields are not supported".into()));
     }
     let mut lines = text
+        .trim_start_matches('\u{feff}')
         .lines()
         .map(|l| l.trim_end_matches('\r'))
         .filter(|l| !l.is_empty());
@@ -320,6 +346,9 @@ pub fn evaluate(dir: &Path, manifest_name: &str) -> Result<Value> {
     let mut index: BTreeMap<&String, usize> = BTreeMap::new();
     for (id, row) in &table.cells {
         let n = numeric(row, id, m.rule.columns())?;
+        if m.rule == Rule::Exp && !(n["s"].exp().is_finite() && n["s"].exp() > 0.0) {
+            return Err(Error(format!("{id}: exp(s) is out of range")));
+        }
         let v = m.rule.value(&n);
         if !v.is_finite() {
             return Err(Error(format!("{id}: the result is not finite")));

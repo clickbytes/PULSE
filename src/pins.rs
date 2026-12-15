@@ -19,6 +19,9 @@ pub fn parse_provenance(text: &str) -> Result<Vec<Value>> {
     let (Some(a), Some(b)) = (a, b) else {
         return Err(Error("no JSON object in the provenance file".into()));
     };
+    if a >= b {
+        return Err(Error("no JSON object in the provenance file".into()));
+    }
     let v: Value = serde_json::from_str(&text[a..=b])?;
     v.get("provenance")
         .and_then(Value::as_array)

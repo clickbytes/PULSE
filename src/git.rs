@@ -104,15 +104,26 @@ impl Git {
             .to_string())
     }
 
-    /// Bytes of a file at a revision, or `None` when the path is absent from that tree.
+    /// Bytes of a file at a revision, or `None` when the path is absent from that tree. Any other
+    /// failure (a bad revision, a corrupt store, a directory in place of a file) is an error.
     pub fn read(&self, rev: &str, path: &str) -> Result<Option<Vec<u8>>> {
         let spec = format!("{rev}:{path}");
         let out = self.raw(&["cat-file", "blob", &spec])?;
-        Ok(if out.status.success() {
-            Some(out.stdout)
+        if out.status.success() {
+            return Ok(Some(out.stdout));
+        }
+        let listing = self.raw(&["ls-tree", "--name-only", rev, "--", path])?;
+        if !listing.status.success() {
+            return Err(Error(format!(
+                "cannot read {path} at {rev}: {}",
+                String::from_utf8_lossy(&listing.stderr).trim()
+            )));
+        }
+        if listing.stdout.is_empty() {
+            Ok(None)
         } else {
-            None
-        })
+            Err(Error(format!("{path} at {rev} is not a file")))
+        }
     }
 
     pub fn read_text(&self, rev: &str, path: &str) -> Result<Option<String>> {
@@ -139,16 +150,26 @@ impl Git {
             .collect())
     }
 
-    /// Tags ordered by the commit time of what they point at, then by name.
+    /// Tags that resolve to a commit, ordered by the commit date of what they point at and then by
+    /// name. Tags on trees or blobs are left out. One git process, however many tags there are.
     pub fn tags(&self) -> Result<Vec<Tag>> {
+        let format = "%(refname:lstrip=2)%09%(objecttype)%09%(objectname)%09%(committerdate:unix)%09%(*objecttype)%09%(*objectname)%09%(*committerdate:unix)";
         let mut tags = Vec::new();
-        for name in self.lines(&["for-each-ref", "--format=%(refname:short)", "refs/tags"])? {
-            let spec = format!("{name}^{{commit}}");
-            let line = self.run(&["log", "-1", "--format=%H %ct", &spec])?;
-            let mut parts = line.split_whitespace();
-            let commit = parts.next().unwrap_or_default().to_string();
-            let time = parts.next().unwrap_or("0").parse().unwrap_or(0);
-            tags.push(Tag { name, commit, time });
+        for line in self.lines(&["for-each-ref", &format!("--format={format}"), "refs/tags"])? {
+            let f: Vec<&str> = line.split('\t').collect();
+            if f.len() != 7 {
+                continue;
+            }
+            let (commit, time) = match (f[1], f[4]) {
+                ("commit", _) => (f[2], f[3]),
+                ("tag", "commit") => (f[5], f[6]),
+                _ => continue,
+            };
+            tags.push(Tag {
+                name: f[0].to_string(),
+                commit: commit.to_string(),
+                time: time.parse().unwrap_or(0),
+            });
         }
         tags.sort_by(|a, b| (a.time, &a.name).cmp(&(b.time, &b.name)));
         Ok(tags)
@@ -157,6 +178,23 @@ impl Git {
     /// Commits that touched `path`, oldest first, with default history simplification.
     pub fn log_commits(&self, rev: &str, path: &str) -> Result<Vec<String>> {
         let mut v = self.lines(&["log", "--format=%H", rev, "--", path])?;
+        v.reverse();
+        Ok(v)
+    }
+
+    /// Commits that introduced a change to `path` anywhere in the history of `rev`, oldest first, with
+    /// all their parents. History is not simplified, so a change on a side branch is not hidden by a
+    /// merge. A merge is listed only when it differs from every parent (git's combined-diff rule), so
+    /// a branch merged cleanly is counted at its own commits and not a second time at the merge.
+    pub fn changes_of(&self, rev: &str, path: &str) -> Result<Vec<(String, Vec<String>)>> {
+        let mut v: Vec<(String, Vec<String>)> = self
+            .lines(&["log", "--full-history", "--format=%H %P", rev, "--", path])?
+            .iter()
+            .map(|l| {
+                let mut it = l.split_whitespace().map(str::to_string);
+                (it.next().unwrap_or_default(), it.collect())
+            })
+            .collect();
         v.reverse();
         Ok(v)
     }

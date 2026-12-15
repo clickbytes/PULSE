@@ -24,14 +24,21 @@ fn kind_dir(id: &str) -> Result<&'static str> {
     })
 }
 
-/// Stable repository identity: the first root commit. Renaming or moving the folder does not change it.
-pub fn repo_id(git: &Git) -> Result<String> {
+/// Root commits of the history, sorted. A repository is known by any of them: merging an unrelated
+/// history or deepening a shallow clone adds roots, and the earlier ones stay valid.
+fn roots(git: &Git) -> Result<Vec<String>> {
     let mut roots = git.lines_pub(&["rev-list", "--max-parents=0", "HEAD"])?;
     roots.sort();
-    roots
-        .into_iter()
-        .next()
-        .ok_or_else(|| Error("repository has no commits".into()))
+    if roots.is_empty() {
+        return Err(Error("repository has no commits".into()));
+    }
+    Ok(roots)
+}
+
+/// Identity recorded when something is first saved: the first root commit. Renaming or moving the
+/// folder does not change it.
+pub fn repo_id(git: &Git) -> Result<String> {
+    Ok(roots(git)?.remove(0))
 }
 
 impl State {
@@ -39,7 +46,18 @@ impl State {
         let path = path.as_ref().to_path_buf();
         let doc = match std::fs::read_to_string(&path) {
             Ok(t) => {
-                serde_json::from_str(&t).map_err(|e| Error(format!("{}: {e}", path.display())))?
+                let doc: Value = serde_json::from_str(&t)
+                    .map_err(|e| Error(format!("{}: {e}", path.display())))?;
+                let shaped = doc.get("version") == Some(&json!(1))
+                    && doc.get("cursors").is_some_and(Value::is_object)
+                    && doc.get("snapshots").is_some_and(Value::is_object);
+                if !shaped {
+                    return Err(Error(format!(
+                        "{} is not a PULSE state file (version 1)",
+                        path.display()
+                    )));
+                }
+                doc
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 json!({"version": 1, "cursors": {}, "snapshots": {}})
@@ -53,8 +71,15 @@ impl State {
         if let Some(dir) = self.path.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir)?;
         }
-        let tmp = self.path.with_extension("tmp");
-        std::fs::write(&tmp, serde_json::to_string_pretty(&self.doc)? + "\n")?;
+        let mut tmp = self.path.clone().into_os_string();
+        tmp.push(".pulse-tmp");
+        let tmp = PathBuf::from(tmp);
+        let mut file = std::fs::File::create(&tmp)?;
+        std::io::Write::write_all(
+            &mut file,
+            (serde_json::to_string_pretty(&self.doc)? + "\n").as_bytes(),
+        )?;
+        file.sync_all()?;
         std::fs::rename(&tmp, &self.path)?;
         Ok(())
     }
@@ -103,7 +128,9 @@ impl State {
     /// Reopens a selection exactly. An unavailable source is reported, never replaced.
     pub fn reopen(&self, git: &Git, snap_id: &str) -> Result<Value> {
         let s = self.snapshot(snap_id)?;
-        if repo_id(git)? != s["repo_id"].as_str().unwrap_or("") {
+        let saved = s["repo_id"].as_str().unwrap_or("");
+        let frozen_here = s["commit"].as_str().is_some_and(|c| git.commit(c).is_ok());
+        if !frozen_here && git.commit(saved).is_err() {
             return Err(Error(
                 "this selection belongs to a different repository".into(),
             ));
@@ -158,7 +185,15 @@ impl State {
 
     /// Changes since the last visit. The cursor moves only with `advance`.
     pub fn visit(&mut self, git: &Git, rev: &str, advance: bool) -> Result<Value> {
-        let (repo, head) = (repo_id(git)?, git.commit(rev)?);
+        let head = git.commit(rev)?;
+        let first = roots(git)?.remove(0);
+        // A saved key names this repository if that commit exists here. Deepening a shallow clone or
+        // merging an unrelated history changes the roots but never removes a commit.
+        let repo = self.doc["cursors"]
+            .as_object()
+            .and_then(|m| m.keys().find(|k| git.commit(k).is_ok()))
+            .cloned()
+            .unwrap_or(first);
         let last = self.doc["cursors"]
             .get(&repo)
             .and_then(|c| c["commit"].as_str())
