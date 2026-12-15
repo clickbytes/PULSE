@@ -5,6 +5,7 @@ use std::path::PathBuf;
 fn main() -> eframe::Result {
     let mut repo = None;
     let mut state = None;
+    let mut size = [1200.0_f32, 760.0];
     let mut control: Option<ControlConfig> = None;
     let mut token_file = None;
     let mut write_root = None;
@@ -20,6 +21,17 @@ fn main() -> eframe::Result {
             match ControlConfig::parse_port(&text) {
                 Ok(p) => control = Some(ControlConfig::new(p)),
                 Err(e) => refuse_start(&e),
+            }
+        } else if a == "--size" {
+            // WIDTHxHEIGHT of the window, for screenshots at a known size.
+            let t = args.next().map(|t| t.to_string_lossy().into_owned());
+            let parsed = t
+                .as_deref()
+                .and_then(|t| t.split_once('x'))
+                .and_then(|(w, h)| Some([w.parse::<f32>().ok()?, h.parse::<f32>().ok()?]));
+            match parsed {
+                Some(sz) => size = sz,
+                None => refuse_start("--size needs WIDTHxHEIGHT, for example 1440x900"),
             }
         } else if a == "--control-token-file" {
             token_file = args.next().map(PathBuf::from);
@@ -41,7 +53,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("PULSE")
-            .with_inner_size([1200.0, 760.0]),
+            .with_inner_size(size),
         ..Default::default()
     };
     eframe::run_native("PULSE", options, Box::new(move |_cc| Ok(Box::new(app))))

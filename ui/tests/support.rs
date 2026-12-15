@@ -9,10 +9,15 @@ use tempfile::TempDir;
 
 pub fn clone_bundle(name: &str) -> (TempDir, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
+    let dest = tmp.path().join(name);
+    clone_into(name, &dest);
+    (tmp, dest)
+}
+
+fn clone_into(name: &str, dest: &Path) {
     let src = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../fixtures/real")
         .join(format!("{name}.bundle"));
-    let dest = tmp.path().join(name);
     let run = |args: &[&str], dir: Option<&Path>| {
         let mut c = Command::new("git");
         c.args(["-c", "safe.directory=*"]);
@@ -35,8 +40,7 @@ pub fn clone_bundle(name: &str) -> (TempDir, PathBuf) {
         ],
         None,
     );
-    run(&["checkout", "--quiet", "main"], Some(&dest));
-    (tmp, dest)
+    run(&["checkout", "--quiet", "main"], Some(dest));
 }
 
 pub struct Win {
@@ -48,6 +52,22 @@ pub struct Win {
 
 pub fn window() -> Win {
     window_sized(egui::vec2(1280.0, 800.0))
+}
+
+/// A window whose repository path is the same on every run, so the status bar (which shows the
+/// path) gives the same pixels. For image snapshots only.
+pub fn window_stable(name: &str, size: egui::Vec2) -> Win {
+    let tmp = tempfile::tempdir().unwrap();
+    // Outside any other git repository: under the system temp directory, one folder per test.
+    let fixed = std::env::temp_dir()
+        .join("pulse-snapshot-repo")
+        .join(name)
+        .join("half-life-3");
+    let _ = std::fs::remove_dir_all(&fixed);
+    std::fs::create_dir_all(fixed.parent().unwrap()).unwrap();
+    clone_into("half-life-3", &fixed);
+    let state = tmp.path().join("state.json");
+    window_at(tmp, fixed, state, size)
 }
 
 pub fn window_sized(size: egui::Vec2) -> Win {

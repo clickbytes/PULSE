@@ -83,17 +83,14 @@ fn status_pill(ui: &mut egui::Ui, status: &str) {
     pill(ui, status, status_color(status), status != "proposed");
 }
 
-fn kind_chip(ui: &mut egui::Ui, kind: &str) {
-    let r = ui.add(
-        Label::new(
-            RichText::new(kind_letter(kind))
-                .monospace()
-                .strong()
-                .color(MUTED),
-        )
-        .selectable(false),
-    );
-    r.on_hover_text(kind);
+fn kind_color(kind: &str) -> Color32 {
+    match kind_letter(kind).as_str() {
+        "Q" => SKY,
+        "T" => MINT,
+        "D" => AMBER,
+        "C" => SELECTION,
+        _ => MUTED,
+    }
 }
 
 fn mono(text: impl Into<String>) -> RichText {
@@ -165,6 +162,10 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                 } else {
                     "no repository".to_string()
                 };
+                if ui.button("Open\u{2026}").clicked() {
+                    m.open_dialog = !m.open_dialog;
+                    m.focus_open = m.open_dialog;
+                }
                 if ui.button(rev_text).clicked() {
                     m.picker_open = !m.picker_open;
                     m.focus_rev = m.picker_open;
@@ -195,6 +196,10 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         if !in_rows {
                             out.push(Command::SetFilterText(String::new()));
                         }
+                    } else if !t.is_empty() {
+                        // The text only filters; say why Enter did not select anything.
+                        m.status = format!("not an identifier: {t}");
+                        m.status_is_error = false;
                     }
                 }
 
@@ -392,7 +397,6 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             .resizable(false)
             .auto_shrink([false, false])
             .column(Column::exact(92.0))
-            .column(Column::exact(36.0))
             .column(Column::exact(84.0))
             .column(Column::remainder().clip(true))
             .column(Column::exact(64.0));
@@ -403,7 +407,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         }
         table
             .header(24.0, |mut h| {
-                for t in ["ID", "KIND", "STATUS", "TITLE", "NEEDS"] {
+                for t in ["ID", "STATUS", "TITLE", "NEEDS"] {
                     h.col(|ui| {
                         ui.label(RichText::new(t).small().color(MUTED));
                     });
@@ -418,7 +422,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                                     .wrap_mode(egui::TextWrapMode::Extend),
                             );
                         });
-                        for _ in 0..4 {
+                        for _ in 0..3 {
                             row.col(|_| {});
                         }
                     }
@@ -436,10 +440,14 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                             }
                             ui.horizontal(|ui| {
                                 ui.add_space(6.0);
-                                ui.add(Label::new(mono(&r.id)));
+                                // The id prefix says the kind; the colour and the tooltip repeat it.
+                                ui.add(
+                                    Label::new(mono(&r.id).color(kind_color(&r.kind)))
+                                        .selectable(false),
+                                )
+                                .on_hover_text(kind_word(&r.kind));
                             });
                         });
-                        row.col(|ui| kind_chip(ui, &r.kind));
                         row.col(|ui| status_pill(ui, &r.status));
                         row.col(|ui| {
                             ui.add(Label::new(&r.title).truncate())
@@ -771,4 +779,88 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
                 });
             }
         });
+}
+
+/// The start card: a path field, the recent repositories, one line on the keys. Used as the whole
+/// window when no repository is open, and as a dialog (the "Open..." button) when one is.
+pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
+    card()
+        .inner_margin(Margin::same(20))
+        .show(ui, |ui| {
+            ui.set_width(520.0);
+            ui.label(RichText::new("Open a research repository").size(20.0).strong());
+            ui.add_space(8.0);
+            let edit = ui.add(
+                TextEdit::singleline(&mut m.open_text)
+                    .hint_text("Path to a git repository")
+                    .desired_width(f32::INFINITY),
+            );
+            if std::mem::take(&mut m.focus_open) {
+                edit.request_focus();
+            }
+            if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                let t = m.open_text.clone();
+                m.open_repo(&t);
+                edit.request_focus();
+            }
+            if m.status_is_error && !m.status.is_empty() {
+                ui.add_space(4.0);
+                ui.label(RichText::new(format!("Error: {}", m.status)).color(ROSE));
+            }
+            if !m.recent.is_empty() {
+                ui.add_space(12.0);
+                ui.label(muted("Recent"));
+                let recent = m.recent.clone();
+                for p in recent {
+                    let text = p.display().to_string();
+                    let r = ui.add(Label::new(mono(&text).color(SELECTION)).sense(Sense::click()));
+                    if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        m.open_text = text.clone();
+                        m.open_repo(&text);
+                    }
+                }
+            }
+            ui.add_space(12.0);
+            ui.label(muted(
+                "Keys: J/K move in the queue, Ctrl+K filter, Ctrl+R revision, F5 read HEAD, F1 all keys",
+            ));
+        });
+}
+
+/// The whole window while no repository is open.
+pub fn start_screen(ui: &mut egui::Ui, m: &mut Model) {
+    ui.vertical_centered(|ui| {
+        ui.add_space((ui.available_height() * 0.22).max(24.0));
+        open_card(ui, m);
+    });
+}
+
+/// F1 or "?": every key of the command catalogue, with its help.
+pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
+    if !m.help_open {
+        return;
+    }
+    let mut open = true;
+    egui::Window::new("Keys")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+        .show(ctx, |ui| {
+            egui::Grid::new("keys")
+                .num_columns(2)
+                .spacing([16.0, 6.0])
+                .show(ui, |ui| {
+                    for c in pulse::command::CATALOG {
+                        ui.label(mono(c.key).color(SELECTION));
+                        ui.add(Label::new(c.help).wrap());
+                        ui.end_row();
+                    }
+                });
+            ui.add_space(6.0);
+            ui.label(muted("F1 or ? opens this list, Esc closes it."));
+        });
+    if !open {
+        m.help_open = false;
+    }
 }

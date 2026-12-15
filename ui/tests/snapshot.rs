@@ -3,11 +3,15 @@
 #![cfg(feature = "snapshots")]
 mod support;
 use eframe::egui::Key;
-use support::window;
+use support::window_stable;
+
+fn win(name: &str) -> support::Win {
+    window_stable(name, eframe::egui::vec2(1280.0, 800.0))
+}
 
 #[test]
 fn snapshot_c0013_selected() {
-    let mut w = window();
+    let mut w = win("snapshot_c0013_selected");
     w.select("C-0013");
     // Clear the filter text the jump left behind, so the whole queue is visible.
     w.clear_filter();
@@ -16,7 +20,7 @@ fn snapshot_c0013_selected() {
 
 #[test]
 fn snapshot_queue_row_selected() {
-    let mut w = window();
+    let mut w = win("snapshot_queue_row_selected");
     w.key(Key::J);
     w.key(Key::J);
     w.h.snapshot("window_queue_selected");
@@ -24,7 +28,7 @@ fn snapshot_queue_row_selected() {
 
 #[test]
 fn snapshot_retro_c0012_at_9444f6d_parent() {
-    let mut w = window();
+    let mut w = win("snapshot_retro_c0012_at_9444f6d_parent");
     w.ctrl(Key::R);
     w.type_enter("9444f6d^");
     w.select("C-0012");
@@ -34,16 +38,35 @@ fn snapshot_retro_c0012_at_9444f6d_parent() {
 
 #[test]
 fn snapshot_narrow_800() {
-    let mut w = support::window_sized(eframe::egui::vec2(800.0, 700.0));
+    let mut w = window_stable("snapshot_narrow_800", eframe::egui::vec2(800.0, 700.0));
     w.key(Key::J);
     w.h.snapshot("window_narrow");
 }
 
 #[test]
 fn snapshot_history_c0012_at_head() {
-    let mut w = window();
+    let mut w = win("snapshot_history_c0012_at_head");
     w.select("C-0012");
     w.h.state_mut().focus_tab(pulse_ui::Tab::History);
     w.h.run();
     w.h.snapshot("window_history_c0012");
+}
+
+#[test]
+fn snapshot_start_screen() {
+    let app = pulse_ui::PulseApp::new(None);
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(eframe::egui::vec2(1000.0, 600.0))
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut pulse_ui::PulseApp| app.draw(ui), app);
+    h.run();
+    h.snapshot("window_start");
+}
+
+#[test]
+fn snapshot_help_overlay() {
+    let mut w = win("snapshot_help_overlay");
+    w.key(Key::F1);
+    w.h.snapshot("window_help");
 }

@@ -74,6 +74,13 @@ pub struct Model {
     /// Set when the selection changed; the Queue clears it once its table has scrolled.
     pub scroll_to_selected: std::cell::Cell<bool>,
     pub reset_layout: bool,
+    /// The start card: its path field and whether it is shown over an open repository.
+    pub open_text: String,
+    pub open_dialog: bool,
+    pub focus_open: bool,
+    pub help_open: bool,
+    /// The last repositories opened, newest first (at most 5), kept in the state file.
+    pub recent: Vec<PathBuf>,
     pub close_focused: bool,
     pub refresh_requested: bool,
     /// The panel that has keyboard focus (Tab / Shift+Tab); J/K/Home/End/Enter act on it.
@@ -119,6 +126,11 @@ impl Model {
             focus_rev: false,
             scroll_to_selected: std::cell::Cell::new(false),
             reset_layout: false,
+            open_text: String::new(),
+            open_dialog: false,
+            focus_open: false,
+            help_open: false,
+            recent: vec![],
             close_focused: false,
             refresh_requested: false,
             focus: Tab::Queue,
@@ -135,19 +147,75 @@ impl Model {
             last_captured: None,
         };
         if let Some(p) = repo {
-            match Session::open(p) {
-                Ok(s) => {
-                    let w = Worker::spawn(s.clone());
-                    w.submit(Kind::Revisions, Job::Revisions);
-                    m.pending_revisions = true;
-                    m.worker = Some(w);
-                    m.session = Some(s);
-                    m.ui.repo = Some(p.to_path_buf());
-                }
-                Err(e) => m.set_error(format!("cannot open {}: {e}", p.display())),
+            m.open_text = p.display().to_string();
+            if let Err(e) = m.install(&p.display().to_string()) {
+                m.set_error(e);
             }
         }
+        m.focus_open = m.session.is_none();
         m
+    }
+
+    /// Opens the repository at `typed` and makes it the window's one repository (D23): the caches,
+    /// selection and filter of the previous one are dropped once the new one has opened.
+    /// An invalid path changes nothing but the status line.
+    pub fn open_repo(&mut self, typed: &str) {
+        let typed = typed.trim();
+        match self.install(typed) {
+            Ok(()) => {
+                self.open_dialog = false;
+                self.status = format!("opened {typed}");
+                self.status_is_error = false;
+            }
+            Err(e) => self.set_error(e),
+        }
+    }
+
+    fn install(&mut self, typed: &str) -> Result<(), String> {
+        let path = PathBuf::from(typed);
+        let session = match Session::open(&path) {
+            Ok(s) => s,
+            Err(_) => {
+                // A repository without a commit opens as a repository, then has no HEAD.
+                return Err(if pulse::git::Git::open(&path).is_ok() {
+                    "This repository has no commits yet".to_string()
+                } else {
+                    format!("not a git repository: {typed}")
+                });
+            }
+        };
+        if let Some(w) = self.worker.take() {
+            w.quit();
+        }
+        let layout = self.ui.layout.take();
+        self.ui = UiState {
+            repo: Some(path.clone()),
+            layout,
+            ..UiState::default()
+        };
+        self.queue = None;
+        self.base = None;
+        self.inspector = None;
+        self.retro = None;
+        self.revisions = vec![];
+        self.revisions_error = None;
+        self.pending_queue = None;
+        self.pending_base = None;
+        self.pending_inspector = None;
+        self.pending_retro = None;
+        self.filter_text.clear();
+        self.ev_cursor = None;
+        self.last_captured = None;
+        let w = Worker::spawn(session.clone());
+        w.submit(Kind::Revisions, Job::Revisions);
+        self.pending_revisions = true;
+        self.worker = Some(w);
+        self.session = Some(session);
+        self.repo = Some(path.clone());
+        self.recent.retain(|p| *p != path);
+        self.recent.insert(0, path);
+        self.recent.truncate(5);
+        Ok(())
     }
 
     pub fn set_error(&mut self, msg: String) {
@@ -473,6 +541,34 @@ impl Model {
     }
 }
 
+/// The layout value in the state file: the dock plus the recent repositories.
+pub fn encode_layout<T: serde::Serialize>(dock: &T, recent: &[PathBuf]) -> Result<Value, String> {
+    let mut d = serde_json::to_value(dock).map_err(|e| e.to_string())?;
+    finite_rects(&mut d);
+    let recent: Vec<String> = recent.iter().map(|p| p.display().to_string()).collect();
+    Ok(serde_json::json!({"dock": d, "recent": recent}))
+}
+
+fn split_layout(layout: &Value) -> (Value, Vec<PathBuf>) {
+    match layout.get("dock") {
+        Some(d) => {
+            let recent = layout
+                .get("recent")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(PathBuf::from)
+                        .take(5)
+                        .collect()
+                })
+                .unwrap_or_default();
+            (d.clone(), recent)
+        }
+        None => (layout.clone(), vec![]),
+    }
+}
+
 /// Rectangles that were never laid out are infinite, which JSON writes as null and cannot read
 /// back. They are recomputed on the first frame, so any finite value will do.
 fn finite_rects(v: &mut Value) {
@@ -534,7 +630,7 @@ fn default_dock() -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Queue]);
     let [_, right] =
         dock.main_surface_mut()
-            .split_right(NodeIndex::root(), 0.45, vec![Tab::Inspector]);
+            .split_right(NodeIndex::root(), 0.5, vec![Tab::Inspector]);
     dock.main_surface_mut()
         .split_below(right, 0.6, vec![Tab::Evidence, Tab::History]);
     dock
@@ -635,7 +731,10 @@ impl PulseApp {
         }
         if had_saved {
             if let Some(layout) = &saved.layout {
-                match serde_json::from_value::<DockState<Tab>>(layout.clone()) {
+                // The layout value is {"dock": .., "recent": [..]}; an older file holds the dock alone.
+                let (dock_value, recent) = split_layout(layout);
+                app.model.recent = recent;
+                match serde_json::from_value::<DockState<Tab>>(dock_value) {
                     Ok(d) if d.find_tab(&Tab::Queue).is_some() => {
                         app.dock = d;
                         note = Some(("Layout restored".into(), false));
@@ -758,18 +857,24 @@ impl PulseApp {
         }
     }
 
-    fn ui_value(&self) -> Value {
+    /// The window state to save. A layout that cannot be serialised is reported (W10), and the
+    /// rest of the state is still saved.
+    fn ui_value(&self) -> (Value, Option<String>) {
         let mut ui = self.model.ui.clone();
-        ui.layout = serde_json::to_value(&self.dock).ok().map(|mut v| {
-            finite_rects(&mut v);
-            v
-        });
-        ui.to_value()
+        let (layout, err) = match encode_layout(&self.dock, &self.model.recent) {
+            Ok(v) => (Some(v), None),
+            Err(e) => (None, Some(format!("layout not saved: {e}"))),
+        };
+        ui.layout = layout;
+        (ui.to_value(), err)
     }
 
     /// Writes the window state if it changed since the last write.
     pub fn save_now(&mut self) {
-        let value = self.ui_value();
+        let (value, layout_error) = self.ui_value();
+        if let Some(e) = layout_error {
+            self.model.set_error(e);
+        }
         if self.last_saved.as_ref() == Some(&value) {
             return;
         }
@@ -798,6 +903,16 @@ impl PulseApp {
         self.model.refresh();
         let narrow = ctx.content_rect().width() < NARROW_WIDTH;
 
+        if self.model.session.is_none() {
+            // No repository: the start card is the whole window.
+            panels::status_bar(ui, &self.model);
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(theme::BG))
+                .show(ui, |ui| panels::start_screen(ui, &mut self.model));
+            panels::help_overlay(&ctx, &mut self.model);
+            self.finish_frame(&ctx, t0, Vec::new());
+            return;
+        }
         panels::top_bar(ui, &mut self.model, &mut out);
         panels::status_bar(ui, &self.model);
         {
@@ -823,7 +938,20 @@ impl PulseApp {
         }
         self.sync_focus_from_dock(narrow);
         panels::revision_picker(&ctx, &mut self.model, &mut out);
+        if self.model.open_dialog {
+            egui::Window::new("Open")
+                .collapsible(false)
+                .resizable(false)
+                .title_bar(false)
+                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                .show(&ctx, |ui| panels::open_card(ui, &mut self.model));
+        }
+        panels::help_overlay(&ctx, &mut self.model);
         self.close_focused_tab(narrow);
+        self.finish_frame(&ctx, t0, out);
+    }
+
+    fn finish_frame(&mut self, ctx: &egui::Context, t0: Instant, out: Vec<Command>) {
         let any = !out.is_empty();
         for cmd in out {
             self.model.run(cmd);
@@ -950,12 +1078,17 @@ impl PulseApp {
             if i.consume_key(Modifiers::COMMAND, Key::W) {
                 m.close_focused = true;
             }
+            if i.consume_key(Modifiers::NONE, Key::F1) {
+                m.help_open = !m.help_open;
+            }
             if i.consume_key(Modifiers::NONE, Key::F5) {
                 m.refresh_requested = true;
             }
         });
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             m.picker_open = false;
+            m.help_open = false;
+            m.open_dialog = false;
             ctx.memory_mut(|mem| {
                 if let Some(id) = mem.focused() {
                     mem.surrender_focus(id);
@@ -972,6 +1105,9 @@ impl PulseApp {
                 mem.surrender_focus(id);
             }
         });
+        if ctx.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::Questionmark)) {
+            m.help_open = !m.help_open;
+        }
         let focus = m.focus;
         let mut cycle: i32 = 0;
         ctx.input_mut(|i| {
