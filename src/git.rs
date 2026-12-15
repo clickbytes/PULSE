@@ -223,6 +223,12 @@ impl Git {
             .split('\0')
             .filter_map(|e| e.split_once('\n').map(|(_, p)| p.to_string()))
             .collect();
+        // A path that leaves the workspace (`..`, absolute, drive letter) is never a project folder.
+        v.retain(|p| {
+            !p.starts_with(['/', '\\'])
+                && !p.contains(':')
+                && !p.split(['/', '\\']).any(|part| part == "..")
+        });
         v.sort();
         v
     }
@@ -309,6 +315,14 @@ impl Git {
         Ok(v)
     }
 
+    /// True when the folder is itself the top of a repository. A folder that merely sits inside
+    /// another repository (an empty or broken `.git` inside it) gives a non-empty prefix.
+    pub fn is_toplevel(&self) -> bool {
+        self.raw(&["rev-parse", "--show-prefix"])
+            .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim().is_empty())
+            .unwrap_or(false)
+    }
+
     pub fn is_ancestor(&self, ancestor: &str, descendant: &str) -> Result<bool> {
         let out = self.raw(&["merge-base", "--is-ancestor", ancestor, descendant])?;
         match out.status.code() {
@@ -391,10 +405,22 @@ impl Git {
 }
 
 impl Batch {
+    /// The batch protocol is line based: a newline in a name would split one request into two and
+    /// answer for another object. Such names are refused here and the caller takes the slow path.
+    fn check_line(rev: &str, path: &str) -> Result<()> {
+        if rev.contains(['\n', '\r']) || path.contains(['\n', '\r']) {
+            return Err(Error(
+                "a revision or path with a line break cannot use the batch reader".into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// File names directly inside `dir` at `rev`, read from the tree object with no new process.
     /// `None` when the directory is absent or the tree cannot be parsed as 20-byte object ids, so
     /// the caller can use `Git::list` instead.
     pub fn list(&mut self, rev: &str, dir: &str) -> Result<Option<Vec<String>>> {
+        Self::check_line(rev, dir)?;
         writeln!(self.stdin, "{rev}:{dir}")?;
         self.stdin.flush()?;
         let mut head = String::new();
@@ -429,6 +455,7 @@ impl Batch {
 
     /// Whether `rev` names something that has a tree (a commit or a tree).
     fn has_tree(&mut self, rev: &str) -> Result<bool> {
+        Self::check_line(rev, "")?;
         writeln!(self.stdin, "{rev}^{{tree}}")?;
         self.stdin.flush()?;
         let mut head = String::new();
@@ -447,6 +474,7 @@ impl Batch {
 
     /// Bytes of `rev:path`, or `None` when absent.
     pub fn read(&mut self, rev: &str, path: &str) -> Result<Option<Vec<u8>>> {
+        Self::check_line(rev, path)?;
         writeln!(self.stdin, "{rev}:{path}")?;
         self.stdin.flush()?;
         let mut head = String::new();

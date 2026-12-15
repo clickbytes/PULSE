@@ -841,3 +841,133 @@ fn inbox_includes_open_registry_claims() {
     assert_eq!(got["items"][0]["id"], "D1-001");
     assert_eq!(got["counts"]["registry claim open"], 1);
 }
+
+// ---- third review (docs/REVIEW-IT3.md)
+
+#[test]
+fn s1_a_folder_with_an_empty_git_directory_is_not_read_as_the_workspace() {
+    let w = Scratch::new();
+    w.commit(&[("README.md", "workspace")], "one");
+    let head = git(w.path(), &["rev-parse", "HEAD"]);
+    git(
+        w.path(),
+        &["config", "-f", ".gitmodules", "submodule.sub.path", "sub"],
+    );
+    git(
+        w.path(),
+        &["config", "-f", ".gitmodules", "submodule.sub.url", "../sub"],
+    );
+    git(w.path(), &["add", ".gitmodules"]);
+    git(
+        w.path(),
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("160000,{head},sub"),
+        ],
+    );
+    git(w.path(), &["commit", "--quiet", "-m", "pin"]);
+    std::fs::create_dir_all(w.path().join("sub/.git")).unwrap();
+    let r = workspace::report(w.path(), false).unwrap();
+    assert_eq!(r["rows"][0]["state"], "not checked out", "{r}");
+}
+
+#[test]
+fn s2_a_duplicate_id_does_not_let_a_settled_copy_unblock_a_waiting_record() {
+    let r = Scratch::new();
+    let rec = |id: &str, status: &str, extra: &str| {
+        format!("---\nid: {id}\nkind: task\nstatus: {status}\n{extra}---\n\n## The item\n")
+    };
+    r.commit(
+        &[
+            (
+                "tasks/T-0001.md",
+                &rec("T-0001", "open", "blocked_by: [T-0002]\n"),
+            ),
+            ("tasks/T-0002.md", &rec("T-0002", "done", "")),
+            ("claims/T-0002.md", &rec("T-0002", "open", "")),
+        ],
+        "duplicate id",
+    );
+    let got = pulse::inbox::inbox(&r.git(), "HEAD").unwrap();
+    let t1 = got["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == "T-0001")
+        .unwrap();
+    assert_eq!(t1["ready"], false, "{got}");
+}
+
+#[test]
+fn s3_s4_status_case_and_needs_spellings() {
+    let r = Scratch::new();
+    let rec = |id: &str, status: &str, needs: &str| {
+        format!("---\nid: {id}\nkind: task\nstatus: {status}\n{needs}---\n\n## The item\n")
+    };
+    r.commit(
+        &[
+            (
+                "tasks/T-0001.md",
+                &rec("T-0001", "Open", "needs: [author]\n"),
+            ),
+            (
+                "tasks/T-0002.md",
+                &rec("T-0002", "OPEN", "needs: [\"author\", 'data']\n"),
+            ),
+            (
+                "tasks/T-0003.md",
+                &rec("T-0003", "open", "needs:\n  - author\n  - data\n"),
+            ),
+            (
+                "registry/d1.toml",
+                "[[claim]]\nid = \"D1-001\"\nstatus = \"Open\"\n",
+            ),
+        ],
+        "spellings",
+    );
+    let got = pulse::inbox::inbox(&r.git(), "HEAD").unwrap();
+    assert_eq!(got["count"], 4, "{got}");
+    assert_eq!(got["needs_author"], 3, "{got}");
+}
+
+#[test]
+fn s5_s6_retro_on_a_renamed_record_and_on_backwards_revisions() {
+    let r = Scratch::new();
+    let rec = |id: &str| {
+        format!("---\nid: {id}\nkind: claim\nstatus: reported\nevidence: [S-0001]\n---\n\n## Statement\n\nx\n")
+    };
+    let c1 = r.commit(&[("claims/C-0010.md", &rec("C-0010"))], "one");
+    git(r.path(), &["mv", "claims/C-0010.md", "claims/C-0011.md"]);
+    std::fs::write(r.path().join("claims/C-0011.md"), rec("C-0011")).unwrap();
+    git(r.path(), &["add", "-A"]);
+    git(r.path(), &["commit", "--quiet", "-m", "rename"]);
+    let got = pulse::retro::retrospect(&r.git(), "C-0010", &c1, "HEAD").unwrap();
+    assert_eq!(got["corrections"]["withdrawn"], false, "{got}");
+    assert_eq!(got["corrections"]["absent_at_now"], true);
+    assert!(got["corrections"]["support_removed"].is_null());
+    assert!(
+        pulse::retro::retrospect(&r.git(), "C-0010", "HEAD", &c1).is_err(),
+        "backwards must fail"
+    );
+}
+
+#[test]
+fn s7_a_newline_in_a_path_never_returns_another_files_bytes() {
+    let r = Scratch::new();
+    r.commit(&[("a.txt", "secret-a"), ("b.txt", "secret-b")], "two files");
+    let g = r.git();
+    assert_eq!(g.read("HEAD", "a.txt").unwrap().unwrap(), b"secret-a");
+    // "a.txt\nHEAD:b.txt" would be two requests on a line-based protocol
+    let got = g.read("HEAD", "a.txt\nHEAD:b.txt");
+    assert!(
+        !matches!(got, Ok(Some(ref b)) if b == b"secret-b" || b == b"secret-a"),
+        "{got:?}"
+    );
+    assert_eq!(
+        g.read("HEAD", "b.txt").unwrap().unwrap(),
+        b"secret-b",
+        "the reader still works"
+    );
+}

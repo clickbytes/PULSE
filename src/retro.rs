@@ -46,6 +46,11 @@ fn view(git: &Git, rev: &str, id: &str) -> Result<(Value, BTreeSet<String>)> {
 
 /// The record as it stood at `at`, and what a later look at `now` corrects.
 pub fn retrospect(git: &Git, id: &str, at: &str, now: &str) -> Result<Value> {
+    if !git.is_ancestor(at, now)? {
+        return Err(crate::git::Error(format!(
+            "{at} is not an ancestor of {now}; a retrospective answer looks forward in history"
+        )));
+    }
     let (then, then_support) = view(git, at, id)?;
     let (cur, cur_support) = view(git, now, id)?;
     // Records that depend on this one, directly or through other records, as of `now`.
@@ -74,10 +79,12 @@ pub fn retrospect(git: &Git, id: &str, at: &str, now: &str) -> Result<Value> {
         .unwrap_or_default();
     let status_then = then["status"].as_str().map(str::to_string);
     let status_now = cur["status"].as_str().map(str::to_string);
+    // Only a status says "withdrawn". A record that is absent now was deleted, renamed or moved; the
+    // file path alone cannot tell which, so that is reported as its own fact.
     let withdrawn = status_now
         .as_deref()
-        .is_some_and(|s| WITHDRAWN.contains(&s))
-        || (then["present"] == true && cur["present"] == false);
+        .is_some_and(|s| WITHDRAWN.contains(&s.to_ascii_lowercase().as_str()));
+    let absent_now = then["present"] == true && cur["present"] == false;
     Ok(json!({
         "claim": id,
         "historical": then,
@@ -85,8 +92,9 @@ pub fn retrospect(git: &Git, id: &str, at: &str, now: &str) -> Result<Value> {
         "corrections": {
             "status_changed": status_then != status_now,
             "statement_changed": then["statement"] != cur["statement"],
-            "support_added": cur_support.difference(&then_support).collect::<Vec<_>>(),
-            "support_removed": then_support.difference(&cur_support).collect::<Vec<_>>(),
+            "absent_at_now": absent_now,
+            "support_added": if absent_now { Value::Null } else { json!(cur_support.difference(&then_support).collect::<Vec<_>>()) },
+            "support_removed": if absent_now { Value::Null } else { json!(then_support.difference(&cur_support).collect::<Vec<_>>()) },
             "withdrawn": withdrawn,
         },
         "affected": affected,

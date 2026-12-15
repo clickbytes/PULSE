@@ -59,7 +59,7 @@ fn row(root: &Git, root_dir: &Path, path: &str, with_status: bool) -> Value {
     // A folder that is not itself a repository (an uninitialised submodule) must not be read as the
     // enclosing workspace.
     let sub = if dir.join(".git").exists() {
-        Git::open(&dir).ok()
+        Git::open(&dir).ok().filter(Git::is_toplevel)
     } else {
         None
     };

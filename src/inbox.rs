@@ -31,11 +31,16 @@ fn first_line(text: &str) -> String {
 
 pub fn inbox(git: &Git, rev: &str) -> Result<Value> {
     let snap = record::load(git, rev)?;
-    let status: BTreeMap<&str, &str> = snap
-        .records
-        .iter()
-        .filter_map(|r| r.status().map(|s| (r.id.as_str(), s)))
-        .collect();
+    // Every status an identifier has: a duplicated id must not let one settled copy hide an open one.
+    let mut status: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for r in &snap.records {
+        if let Some(s) = r.status() {
+            status
+                .entry(r.id.as_str())
+                .or_default()
+                .push(s.to_ascii_lowercase());
+        }
+    }
     let graph = relations::graph(&snap);
     let mut waits: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for e in graph["edges"].as_array().into_iter().flatten() {
@@ -48,9 +53,10 @@ pub fn inbox(git: &Git, rev: &str) -> Result<Value> {
     }
     let mut items = Vec::new();
     for r in &snap.records {
-        let Some(s) = r.status().filter(|s| ATTENTION.contains(s)) else {
+        let s = r.status().unwrap_or("").to_ascii_lowercase();
+        if !ATTENTION.contains(&s.as_str()) {
             continue;
-        };
+        }
         // A blocker that is not in a settled state, or is not a record here at all, still blocks.
         let blockers: Vec<&String> = waits
             .get(&r.id)
@@ -59,7 +65,7 @@ pub fn inbox(git: &Git, rev: &str) -> Result<Value> {
             .filter(|b| {
                 !status
                     .get(b.as_str())
-                    .is_some_and(|st| SETTLED.contains(st))
+                    .is_some_and(|all| all.iter().all(|st| SETTLED.contains(&st.as_str())))
             })
             .collect();
         let field = |k: &str| {
@@ -73,9 +79,13 @@ pub fn inbox(git: &Git, rev: &str) -> Result<Value> {
         // `needs: [author]` names who has to act; the brackets are a list, not part of the name.
         let needs: Vec<String> = field("needs")
             .map(|v| {
-                v.trim_matches(['[', ']'])
-                    .split(',')
-                    .map(|x| x.trim().to_string())
+                v.split([',', '\n'])
+                    .map(|x| {
+                        x.trim()
+                            .trim_start_matches("- ")
+                            .trim_matches(['[', ']', '"', '\'', ' '])
+                            .to_string()
+                    })
                     .filter(|x| !x.is_empty())
                     .collect()
             })
@@ -96,12 +106,12 @@ pub fn inbox(git: &Git, rev: &str) -> Result<Value> {
     for c in reg
         .claims
         .iter()
-        .filter(|c| ATTENTION.contains(&c.status.as_str()))
+        .filter(|c| ATTENTION.contains(&c.status.to_ascii_lowercase().as_str()))
     {
         items.push(json!({
             "id": c.id,
             "kind": "registry claim",
-            "status": c.status,
+            "status": c.status.to_ascii_lowercase(),
             "title": first_line(&c.statement),
             "claim_kind": c.kind,
             "file": c.file,
