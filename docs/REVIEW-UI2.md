@@ -90,3 +90,13 @@ The committed walkthrough test (`ui/tests/walkthrough.rs`, steps 1-17 and 19) pa
 5. Walkthrough: make steps 6 and 18 assert the named text (or change the text in the walkthrough), and move step 18 into `walkthrough.rs`; add the steps that name an action (Tab, Home, End, J) to the tests.
 6. W11 (rule D21): move the short-commit helper into `view`, and decide on the state-file import.
 7. The nits.
+
+## Lead's status (2026-12-15, after f26b2ff)
+
+- W1 fixed: system fonts as fallbacks (eframe `system_fonts`) and `MissingGlyphPolicy::Tofu`; kittest test with emoji, CJK, Arabic, check mark, arrow, superscript minus and Celsius sign; the release window ran 6 s on such a title (rendering not seen).
+- W2 fixed: the flag is a `Cell` taken by the frame that scrolls; test.
+- W3, W6, W7, W12 fixed: errors are shown as `Error: ...` in rose, a failed count is `?`, never 0; tests inject errors.
+- W4, W5 fixed: chips read `(on)` / `(off)`; status-bar errors start with `Error: `.
+- W11 decided: D21 covers the panels; the app shell owns the state file and may use `pulse::state` and `Git::short` (comment in `ui/src/lib.rs`).
+- W8, W9, W10 open (nits): empty repository wording, Enter on a non-identifier, a layout that cannot be serialised.
+- Walkthrough steps 6, 18 and 19: the document now names the texts the window shows.
