@@ -19,6 +19,25 @@ Goal set by the owner: close what is open, UI or not. Branch `iter/it3-closing` 
 | DEC-REG review decisions only in reviews; UI3 (a) contradicted the spec | D24 to D35 in `docs/DECISIONS.md`; UI3 (a) superseded by D34 | |
 | WS-DOC, IT2-S11-DOC | oracle comparison rerun: 0 of 47 rows differ (was 5); limit written down | `docs/WORKSPACE-ORACLE.md` |
 | UI2-W8 to W10, IT1-R3, R10, R11, IT2-N9 doc | records updated | |
+| IT2-OCT-TG, UI1-U-TG, IT5-DEP-TG (Haiku) | tests added, all pass | `tests/gaps.rs` |
+| UI1-U10 to U16 (Sonnet) | fixed | `tests/view.rs` module `review_ui1_nits` |
+| Filter regression found in the lead's review of U12: "dead carbon" typed as "deadc" | fixed: the command stores the text as typed, the queue trims | `ui/tests/it3.rs` fails on the trimming version |
+| UI2-W-TG walkthrough steps checked text only (Haiku) | every step presses its key; guide steps 11 and 17 corrected | `ui/tests/walkthrough.rs` |
+| UI3-K6 window vanished | not reproduced: three release windows ran about 290 s and closed cleanly; the earlier cause was most likely `taskkill /IM` | `docs/REVIEW-UI3.md` |
+| IT1-R9 (Sonnet), IT3-S13, IT4-N7, IT4-N9 | fixed | `it1_r9_...`, `it4_n7_...`, `it4_n9_...`; workspace oracle still 0 of 47 rows differ |
+| Frame-time flake (`no_frame_waits_for_git`, failed in CI at 07bb1a5) | test measures the median; trace showed one UI-thread git call (`SetRevision`), accepted as D37 | `ui/tests/async_view.rs` |
+| UI1-U6 window does not say HEAD moved (Sonnet) | note in the status bar, checked on the worker | `ui/tests/head_moved.rs` |
+| Haiku's review of iteration 3 (`docs/REVIEW-CLOSE1.md`): CL1-1 to CL1-11, C83-1 to C83-5 | CL1-1 bug fixed (a stale temporary file blocked all later shots), the rest fixed or decided (D37, D38) | `cl1_1_...`, `close1_symlinks_and_gitlinks_...` |
+| t44 failed once in five runs | fixed: shutdown waits (at most 2 s) for the accept thread | six runs in a row pass |
+| CL1-9, CL1-10 (Sonnet) | F5 retries a failed open; all format and bidi characters refused | `f5_retries_a_failed_open`, `u11_...` |
+| UI1-U9 | the core names an empty repository | `u9_...` |
+| Stale documents | README said the application was not built; M0-M1 report said WP6 not started; ARCHITECTURE gained "As built"; ACCEPTANCE gained the status of A01-A05 | |
+| What only the owner can close | `docs/OWNER-DECISIONS.md`: nine questions, each with a recommendation | |
+
+**Register state at 21:15.** 56 rows: 39 closed, 17 open, of which 0 bugs; the open ones are deferred by a recorded decision or wait for the owner (`docs/OPEN-ITEMS.md`). Tests: 197 in the workspace, all passing on Windows; CI green on ubuntu and windows at each pushed commit except 07bb1a5 (the flake above).
+
+**Practice notes.** (1) A worker that built a scratch copy into the shared `target` folder made the lead's test run execute stale binaries; workers now use their own `CARGO_TARGET_DIR`. (2) `git push` picked a credential of another account (403); pushes go through `gh auth git-credential`. (3) Automatic `git maintenance` reports a failed geometric repack on Windows (a pack of the same name exists); `git fsck` is clean and nothing is lost.
+
 
 ## Iteration 2 · 2026-12-15 17:07 → (planned end 20:07)
 
