@@ -12,6 +12,13 @@ Review numbers refer to past experiments or pending investigations. Milestones b
 | M5 · portability | Windows and Linux validation, second adapter and terminal client | Same object identity across clients, bounded resources, handoff across agents |
 | M6 · optional integrations | Scoped MCP, configurable skills and widgets, research-specific adapters | Optional features can be removed without losing historical access |
 
+## Status on 2026-12-15 (after iteration 3)
+
+- **M0 met.** Both synthetic datasets and three real repositories are evaluated in Rust and compared with independent Python oracles; acceptance A01 to A05 pass (`docs/ACCEPTANCE.md`).
+- **M1 met.** `capture`, `reopen`, `compare` and `visit` persist a selection and reopen it in a separate process; absent records are never filled from another revision.
+- **M2 slice met, with one gap.** The read-only window shows grouped evidence, the correction overlay and historical navigation. Every keyboard step is driven by a test, and the real window runs in CI on Linux. A person has not yet walked it by keyboard and pointer (`docs/OWNER-DECISIONS.md` O2).
+- **M3 to M6 not started.**
+
 ## First targets on real repositories
 
 The proposed [real-repository plan](docs/PLAN-REAL-REPOS.md) applies M0 and M1 to three public CC0 repositories (time-matters-paradox-studies, half-life-3 and half-life-3-demo) before the GUI. The synthetic fixtures remain the contract layer.
