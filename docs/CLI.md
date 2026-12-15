@@ -25,6 +25,14 @@ Run `pulse help` for the exact synopsis. Times were measured on 2026-12-15 on on
 | `eval`, `sample` | Evaluate a synthetic fixture with its declared rule (`exp-v1`, `budget-v1`). | not timed |
 | `capture`, `reopen`, `compare`, `visit` | Freeze a record at a commit, reopen it unchanged, compare it with another revision, see changes since the last visit. | not timed |
 
+## The window (iteration 2, M2 slice)
+
+```
+cargo run -p pulse-ui --release -- D:\Git\origins\half-life-3
+```
+
+One repository per window (D23). The window draws `pulse::view` and changes state only through `pulse::command` (D21); the keys are in `pulse::command::CATALOG` and `docs/UI-WALKTHROUGH.md`. `cargo test` at the root still tests only the core; `cargo test -p pulse-ui` tests the window headless.
+
 ## Reading the answers
 
 - An absent thing is stated, not replaced: `present: false`, `available_in_repo: false`,
