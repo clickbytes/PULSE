@@ -3,6 +3,7 @@
 //! drive the app without a window.
 mod panels;
 pub mod theme;
+mod worker;
 
 use eframe::egui::{self, Key, Modifiers, RichText};
 use egui_dock::{DockArea, DockState, NodeIndex, Style, TabViewer};
@@ -15,6 +16,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use theme::{AMBER, MUTED, ROSE};
+use worker::{Done, Job, Kind, Worker};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tab {
@@ -54,6 +56,8 @@ pub struct Model {
     pub repo: Option<PathBuf>,
     pub ui: UiState,
     pub revisions: Vec<Revision>,
+    /// Why the revision list is empty, if listing failed.
+    pub revisions_error: Option<String>,
     pub queue: Option<((RevSpec, QueueFilter), Answer<QueueView>)>,
     /// The queue without filters, for the chip counts.
     pub base: Option<(RevSpec, Answer<QueueView>)>,
@@ -66,7 +70,8 @@ pub struct Model {
     pub picker_open: bool,
     pub focus_filter: bool,
     pub focus_rev: bool,
-    pub scroll_to_selected: bool,
+    /// Set when the selection changed; the Queue clears it once its table has scrolled.
+    pub scroll_to_selected: std::cell::Cell<bool>,
     pub reset_layout: bool,
     pub close_focused: bool,
     pub refresh_requested: bool,
@@ -78,6 +83,14 @@ pub struct Model {
     pub ev_scroll: std::cell::Cell<bool>,
     /// Counts git-backed recomputations; tests use it to prove idle frames do no work.
     pub recomputations: usize,
+    /// View calls run here, never on the UI thread.
+    worker: Option<Worker>,
+    /// What has been asked of the worker and not answered yet.
+    pub pending_queue: Option<(RevSpec, QueueFilter)>,
+    pub pending_base: Option<RevSpec>,
+    pub pending_inspector: Option<(RevSpec, String)>,
+    pub pending_retro: Option<(RevSpec, String)>,
+    pub pending_revisions: bool,
     /// The state file; `None` when no file is used or the saved one could not be read.
     pub store: Option<State>,
     /// The selection the last `Capture` froze.
@@ -91,6 +104,7 @@ impl Model {
             repo: repo.map(Path::to_path_buf),
             ui: UiState::default(),
             revisions: vec![],
+            revisions_error: None,
             queue: None,
             base: None,
             inspector: None,
@@ -102,7 +116,7 @@ impl Model {
             picker_open: false,
             focus_filter: false,
             focus_rev: false,
-            scroll_to_selected: false,
+            scroll_to_selected: std::cell::Cell::new(false),
             reset_layout: false,
             close_focused: false,
             refresh_requested: false,
@@ -110,13 +124,22 @@ impl Model {
             ev_cursor: None,
             ev_scroll: std::cell::Cell::new(false),
             recomputations: 0,
+            worker: None,
+            pending_queue: None,
+            pending_base: None,
+            pending_inspector: None,
+            pending_retro: None,
+            pending_revisions: false,
             store: None,
             last_captured: None,
         };
         if let Some(p) = repo {
             match Session::open(p) {
                 Ok(s) => {
-                    m.revisions = s.revisions().unwrap_or_default();
+                    let w = Worker::spawn(s.clone());
+                    w.submit(Kind::Revisions, Job::Revisions);
+                    m.pending_revisions = true;
+                    m.worker = Some(w);
                     m.session = Some(s);
                     m.ui.repo = Some(p.to_path_buf());
                 }
@@ -138,6 +161,13 @@ impl Model {
             self.set_error("no repository is open".into());
             return;
         };
+        // The row commands read the queue; ignore them until the queue they would walk is loaded,
+        // so a press never makes the UI thread load a commit.
+        if matches!(cmd, Command::SelectNext | Command::SelectPrev)
+            && (self.pending_queue.is_some() || self.queue.is_none())
+        {
+            return;
+        }
         let before = self.ui.selected.clone();
         let is_reset = cmd == Command::ResetLayout;
         match apply(&mut self.ui, &session, self.store.as_mut(), cmd) {
@@ -154,11 +184,25 @@ impl Model {
             Err(e) => self.set_error(e.to_string()),
         }
         if self.ui.selected != before {
-            self.scroll_to_selected = true;
+            self.scroll_to_selected.set(true);
             self.ev_cursor = None;
         }
         if self.ui.filter.text != self.filter_text {
             self.filter_text = self.ui.filter.text.clone();
+        }
+    }
+
+    fn revisions_arrived(&mut self, a: Result<Vec<Revision>, String>) {
+        match a {
+            Ok(r) => {
+                self.revisions = r;
+                self.revisions_error = None;
+            }
+            Err(e) => {
+                self.revisions.clear();
+                self.set_error(format!("cannot list revisions: {e}"));
+                self.revisions_error = Some(e);
+            }
         }
     }
 
@@ -170,11 +214,26 @@ impl Model {
         };
         match s.refresh() {
             Ok(()) => {
+                // D21 covers the panels, not the app shell: the shell may use
+                // `pulse::git::Git::short` and `pulse::state` (it owns the state file).
                 let short = pulse::git::Git::short(s.head());
+                let s = s.clone();
                 self.queue = None;
                 self.base = None;
                 self.inspector = None;
                 self.retro = None;
+                self.pending_queue = None;
+                self.pending_base = None;
+                self.pending_inspector = None;
+                self.pending_retro = None;
+                if let Some(w) = &self.worker {
+                    for k in worker::KINDS {
+                        w.cancel(k);
+                    }
+                    w.set_session(s);
+                    w.submit(Kind::Revisions, Job::Revisions);
+                    self.pending_revisions = true;
+                }
                 self.status = format!("HEAD is now {short}");
                 self.status_is_error = false;
             }
@@ -182,45 +241,122 @@ impl Model {
         }
     }
 
-    /// Recomputes the cached answers whose inputs changed.
+    /// True while the worker still owes an answer.
+    pub fn is_pending(&self) -> bool {
+        self.pending_queue.is_some()
+            || self.pending_base.is_some()
+            || self.pending_inspector.is_some()
+            || self.pending_retro.is_some()
+            || self.pending_revisions
+    }
+
+    fn bind_ctx(&self, ctx: &egui::Context) {
+        if let Some(w) = &self.worker {
+            w.set_ctx(ctx);
+        }
+    }
+
+    /// The short name of a revision for "loading ... at <rev>" lines.
+    pub fn rev_short(&self, rev: &RevSpec) -> String {
+        match rev {
+            RevSpec::Head => self
+                .session
+                .as_ref()
+                .map(|s| pulse::git::Git::short(s.head()))
+                .unwrap_or_default(),
+            RevSpec::Commit(c) => c.chars().take(7).collect(),
+        }
+    }
+
+    pub fn loading_queue(&self) -> Option<String> {
+        let (rev, _) = self.pending_queue.as_ref()?;
+        Some(format!("loading queue at {}\u{2026}", self.rev_short(rev)))
+    }
+
+    pub fn loading_inspector(&self) -> Option<String> {
+        let (rev, id) = self.pending_inspector.as_ref()?;
+        Some(format!("loading {id} at {}\u{2026}", self.rev_short(rev)))
+    }
+
+    /// Takes the answers that arrived, then asks the worker for what the state now needs. Never
+    /// waits: the old answers stay until a newer one replaces them.
     fn refresh(&mut self) {
-        let Some(s) = self.session.clone() else {
+        while let Some(r) = self.worker.as_ref().and_then(Worker::try_recv) {
+            match (r.kind, r.done) {
+                (Kind::Queue, Done::Queue(a)) => {
+                    if let Some(k) = self.pending_queue.take() {
+                        self.queue = Some((k, a));
+                    }
+                }
+                (Kind::Base, Done::Queue(a)) => {
+                    if let Some(k) = self.pending_base.take() {
+                        self.base = Some((k, a));
+                    }
+                }
+                (Kind::Inspect, Done::Inspect(a)) => {
+                    if let Some(k) = self.pending_inspector.take() {
+                        self.inspector = Some((k, a));
+                    }
+                }
+                (Kind::Retro, Done::Retro(a)) => {
+                    if let Some(k) = self.pending_retro.take() {
+                        self.retro = Some((k, a));
+                    }
+                }
+                (Kind::Revisions, Done::Revisions(a)) => {
+                    self.pending_revisions = false;
+                    self.revisions_arrived(a);
+                }
+                _ => {}
+            }
+        }
+        let Some(w) = self.worker.as_ref() else {
             return;
         };
         let rev = self.ui.revision.clone();
         let qk = (rev.clone(), self.ui.filter.clone());
-        if self.queue.as_ref().map(|(k, _)| k) != Some(&qk) {
-            let v = s.queue(&qk.0, &qk.1).map_err(|e| e.to_string());
-            self.queue = Some((qk, v));
+        if self.queue.as_ref().map(|(k, _)| k) != Some(&qk)
+            && self.pending_queue.as_ref() != Some(&qk)
+        {
+            w.submit(Kind::Queue, Job::Queue(qk.0.clone(), qk.1.clone()));
+            self.pending_queue = Some(qk);
             self.recomputations += 1;
         }
-        if self.base.as_ref().map(|(k, _)| k) != Some(&rev) {
-            let v = s
-                .queue(&rev, &QueueFilter::default())
-                .map_err(|e| e.to_string());
-            self.base = Some((rev.clone(), v));
+        if self.base.as_ref().map(|(k, _)| k) != Some(&rev)
+            && self.pending_base.as_ref() != Some(&rev)
+        {
+            w.submit(Kind::Base, Job::Base(rev.clone()));
+            self.pending_base = Some(rev.clone());
             self.recomputations += 1;
         }
         let Some(id) = self.ui.selected.clone() else {
             self.inspector = None;
             self.retro = None;
+            if self.pending_inspector.take().is_some() {
+                w.cancel(Kind::Inspect);
+            }
+            if self.pending_retro.take().is_some() {
+                w.cancel(Kind::Retro);
+            }
             return;
         };
         let ik = (rev.clone(), id.clone());
-        if self.inspector.as_ref().map(|(k, _)| k) != Some(&ik) {
-            let v = s.inspect(&rev, &id).map_err(|e| e.to_string());
-            self.inspector = Some((ik.clone(), v));
+        if self.inspector.as_ref().map(|(k, _)| k) != Some(&ik)
+            && self.pending_inspector.as_ref() != Some(&ik)
+        {
+            w.submit(Kind::Inspect, Job::Inspect(rev.clone(), id.clone()));
+            self.pending_inspector = Some(ik.clone());
             self.recomputations += 1;
         }
-        let present =
-            matches!(&self.inspector, Some((_, Ok(i))) if i.presence == Presence::Present);
-        if rev == RevSpec::Head || !present {
+        let present = matches!(&self.inspector, Some((k, Ok(i))) if *k == ik && i.presence == Presence::Present);
+        if rev == RevSpec::Head {
             self.retro = None;
-        } else if self.retro.as_ref().map(|(k, _)| k) != Some(&ik) {
-            let v = s
-                .retro(&id, &rev, &RevSpec::Head)
-                .map_err(|e| e.to_string());
-            self.retro = Some((ik, v));
+        } else if present
+            && self.retro.as_ref().map(|(k, _)| k) != Some(&ik)
+            && self.pending_retro.as_ref() != Some(&ik)
+        {
+            w.submit(Kind::Retro, Job::Retro(rev.clone(), id.clone()));
+            self.pending_retro = Some(ik);
             self.recomputations += 1;
         }
     }
@@ -304,6 +440,8 @@ pub struct PulseApp {
     last_check: Instant,
     /// Save at most once per second while running; tests turn this off and call `save_now`.
     pub autosave: bool,
+    /// The longest `draw` so far (the frame never waits for git).
+    pub max_frame: Duration,
     /// The tab the dock last reported as focused, to notice clicks on tabs.
     last_dock_focus: Tab,
 }
@@ -380,6 +518,7 @@ impl PulseApp {
             last_saved: None,
             last_check: Instant::now(),
             autosave: false,
+            max_frame: Duration::ZERO,
             last_dock_focus: Tab::Queue,
         }
     }
@@ -477,7 +616,9 @@ impl PulseApp {
 
     /// Draws one frame into `ui`. Used by the window and by headless tests.
     pub fn draw(&mut self, ui: &mut egui::Ui) {
+        let t0 = Instant::now();
         let ctx = ui.ctx().clone();
+        self.model.bind_ctx(&ctx);
         theme::apply(&ctx);
         let mut out: Vec<Command> = Vec::new();
         self.handle_keys(&ctx, &mut out);
@@ -529,6 +670,11 @@ impl PulseApp {
         if any {
             ctx.request_repaint();
         }
+        if self.model.is_pending() {
+            // The worker repaints when it answers; this covers an answer that beat the first frame.
+            ctx.request_repaint_after(Duration::from_millis(16));
+        }
+        self.max_frame = self.max_frame.max(t0.elapsed());
     }
 
     /// Draws the bars and the four panels one under the other, without the dock. Only for tests
@@ -536,6 +682,7 @@ impl PulseApp {
     pub fn draw_flat(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         theme::apply(&ctx);
+        self.model.bind_ctx(&ctx);
         let mut out: Vec<Command> = Vec::new();
         self.handle_keys(&ctx, &mut out);
         self.model.refresh();
@@ -737,11 +884,11 @@ impl eframe::App for PulseApp {
 
 /// Muted or rose text for one status line.
 pub fn status_text(m: &Model) -> RichText {
-    let t = RichText::new(&m.status);
     if m.status_is_error {
-        t.color(ROSE)
+        // The word, not only the colour, says it is an error.
+        RichText::new(format!("Error: {}", m.status)).color(ROSE)
     } else {
-        t.color(MUTED)
+        RichText::new(&m.status).color(MUTED)
     }
 }
 

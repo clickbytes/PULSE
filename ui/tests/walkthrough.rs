@@ -97,11 +97,11 @@ fn steps_1_to_8_queue_and_filters() {
     assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
     w.key(Key::A);
     assert!(w.has("2 shown of 11"), "needs author");
-    assert!(w.has("Needs author \u{b7} 2"));
+    assert!(w.has("Needs author \u{b7} 2 (on)"));
     w.key(Key::A);
     assert!(w.has("11 shown of 11"));
     w.key(Key::E);
-    assert!(w.has("Ready"));
+    assert!(w.has("Ready (on)"));
     assert!(w.has("11 shown of 11"), "all eleven are ready");
     w.key(Key::E);
     w.ctrl(Key::K);
@@ -245,7 +245,7 @@ fn step_19_the_queue_cannot_be_closed() {
     }
     assert_eq!(w.h.state().model.focus, Tab::Queue);
     w.ctrl(Key::W);
-    assert!(w.has("The Queue cannot be closed"));
+    assert!(w.has("Error: The Queue cannot be closed"));
     assert!(w.has("Queue"));
     // Another panel can be closed, and focus returns to the Queue.
     w.key(Key::Tab);

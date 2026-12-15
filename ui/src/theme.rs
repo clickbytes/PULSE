@@ -19,6 +19,8 @@ pub fn apply(ctx: &egui::Context) {
         return;
     }
     ctx.data_mut(|d| d.insert_temp(flag, true));
+    // A character no font has draws a box; it never panics (kittest would otherwise panic).
+    ctx.set_missing_glyph_policy(egui::epaint::text::MissingGlyphPolicy::Tofu);
     let mut v = egui::Visuals::dark();
     v.panel_fill = PANEL;
     v.window_fill = PANEL;

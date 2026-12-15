@@ -59,18 +59,20 @@ pub fn window_sized(size: egui::Vec2) -> Win {
 /// A window on an existing clone and state file (a second start of the same window).
 pub fn window_at(tmp: TempDir, repo: PathBuf, state: PathBuf, size: egui::Vec2) -> Win {
     let app = PulseApp::with_state(Some(&repo), Some(state.clone()));
-    let mut h = Harness::builder()
+    let h = Harness::builder()
         .with_size(size)
+        .with_max_steps(20)
         // Only egui_dock's two splitters lack a name (checked again 2026-12-15); see a11y.rs.
         .with_accessibility_check(false)
         .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
-    h.run();
-    Win {
+    let mut w = Win {
         h,
         repo,
         state,
         _tmp: tmp,
-    }
+    };
+    w.settle();
+    w
 }
 
 /// A scratch git repository with the given files in one commit.
@@ -117,31 +119,46 @@ pub fn flat_window() -> Win {
     let (tmp, repo) = clone_bundle("half-life-3");
     let state = tmp.path().join("state.json");
     let app = PulseApp::with_state(Some(&repo), Some(state.clone()));
-    let mut h = Harness::builder()
+    let h = Harness::builder()
         .with_size(egui::vec2(1280.0, 1400.0))
+        .with_max_steps(20)
         .build_ui_state(|ui, app: &mut PulseApp| app.draw_flat(ui), app);
-    h.run();
-    Win {
+    let mut w = Win {
         h,
         repo,
         state,
         _tmp: tmp,
-    }
+    };
+    w.settle();
+    w
 }
 
 impl Win {
+    /// Runs frames until the worker owes no answer (with a timeout), then one more so the
+    /// answers are drawn.
+    pub fn settle(&mut self) {
+        let t = std::time::Instant::now();
+        loop {
+            self.h.run();
+            if !self.h.state().model.is_pending() {
+                break;
+            }
+            assert!(t.elapsed().as_secs() < 20, "the worker did not answer");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
     pub fn key(&mut self, k: egui::Key) {
         self.h.key_press(k);
-        self.h.run();
+        self.settle();
     }
     pub fn ctrl(&mut self, k: egui::Key) {
         self.h.key_press_modifiers(egui::Modifiers::COMMAND, k);
-        self.h.run();
+        self.settle();
     }
     /// Types into whatever text field has focus, then Enter.
     pub fn type_enter(&mut self, text: &str) {
         self.h.event(egui::Event::Text(text.to_string()));
-        self.h.run();
+        self.settle();
         self.key(egui::Key::Enter);
     }
     pub fn has(&self, label: &str) -> bool {

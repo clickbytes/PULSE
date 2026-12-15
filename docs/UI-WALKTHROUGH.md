@@ -40,7 +40,7 @@ Each step is "press X, expect Y". Y is one text that a kittest query must find o
 3. Press J. Expect "Q-0001" in the first row, selected in violet. (X2)
 4. Press A. Expect "2 shown of 11". (X2: needs author, Q-0001 and T-0001)
 5. Press A again. Expect "11 shown of 11". (X2)
-6. Press E. Expect "ready only" in the filter chips. The count stays "11 shown of 11", because all eleven records are ready on this repository. (X2, see gap G3)
+6. Press E. Expect "Ready (on)" in the filter chips. The count stays "11 shown of 11", because all eleven records are ready on this repository. (X2, see gap G3)
 7. Press Ctrl+K, type "Q-0002", press Enter. Expect "1 shown of 11". (X2)
 8. Press Ctrl+K, delete the text, press Enter. Expect "11 shown of 11". (X2)
 9. Press Ctrl+K, type "C-0013", press Enter. Expect the Inspector title "S08 Lost City methane: its carbon is radiocarbon-dead". (X3; C-0013 is not in the queue, see gap G1)
@@ -52,8 +52,8 @@ Each step is "press X, expect Y". Y is one text that a kittest query must find o
 15. Press Ctrl+K, type "C-0012", press Enter. Expect "reported" in the Inspector status row. (X4: status at the parent of 9444f6d)
 16. Look at the overlay under the status row. Expect "later correction: withdrawn" (proposed wording). The overlay is a separate line; the status row still says "reported". (X4)
 17. Press Ctrl+K, type "I-0002", press Enter. Expect "absent at 3c1912f" in the Inspector, and no status or title from HEAD. (X5: I-0002 is in main but not at 9444f6d^, which is 3c1912f)
-18. Press Ctrl+Shift+0. Expect "Layout reset" in the status bar (proposed wording). (X7)
-19. Press Tab until the Queue tab has focus, then press Ctrl+W. Expect "The Queue cannot be closed" in the status bar (proposed wording). (X7)
+18. Press Ctrl+Shift+0. Expect "layout reset" in the status bar. (X7)
+19. Press Tab until the Queue tab has focus, then press Ctrl+W. Expect "Error: The Queue cannot be closed" in the status bar. (X7)
 20. Press Alt+F4, then start the window with the command of step 1 again. Expect "Layout restored" in the status bar (proposed wording). (X7: the layout is read from the state file.)
 
 ## Exit criteria covered

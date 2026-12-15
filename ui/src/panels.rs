@@ -198,18 +198,29 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                     }
                 }
 
-                let base = match m.base.as_ref().map(|(_, v)| v) {
-                    Some(Ok(b)) => b.rows.iter().filter(|r| is_author(r)).count(),
-                    _ => 0,
+                // A failed count is shown as an error, never as 0.
+                let (base, count_error) = match m.base.as_ref().map(|(_, v)| v) {
+                    Some(Ok(b)) => (
+                        b.rows.iter().filter(|r| is_author(r)).count().to_string(),
+                        None,
+                    ),
+                    Some(Err(e)) => ("?".to_string(), Some(e.clone())),
+                    None => ("?".to_string(), None),
                 };
                 let a = m.ui.filter.only_author;
-                let author_chip = chip(format!("Needs author \u{b7} {base}"), a, AMBER);
+                let state = if a { "on" } else { "off" };
+                let author_chip = chip(format!("Needs author \u{b7} {base} ({state})"), a, AMBER);
                 if ui.add(author_chip).clicked() {
                     out.push(Command::ToggleAuthorFilter);
                 }
                 let r = m.ui.filter.only_ready;
-                if ui.add(chip("Ready".into(), r, MINT)).clicked() {
+                let state = if r { "on" } else { "off" };
+                if ui.add(chip(format!("Ready ({state})"), r, MINT)).clicked() {
                     out.push(Command::ToggleReadyFilter);
+                }
+                if let Some(e) = count_error {
+                    ui.label(RichText::new("Error: count unavailable").color(ROSE))
+                        .on_hover_text(e);
                 }
             });
         });
@@ -251,6 +262,11 @@ pub fn revision_picker(ctx: &egui::Context, m: &mut Model, out: &mut Vec<Command
             Frame::popup(ui.style()).show(ui, |ui| {
                 ui.set_min_width(260.0);
                 ui.label(muted("Revision"));
+                if let Some(e) = &m.revisions_error {
+                    ui.label(
+                        RichText::new(format!("Error: cannot list revisions: {e}")).color(ROSE),
+                    );
+                }
                 let revs = m.revisions.clone();
                 for r in &revs {
                     let text = match r.kind {
@@ -321,17 +337,26 @@ enum Item<'a> {
 }
 
 pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
+    let loading = m.loading_queue();
+    if let Some(t) = &loading {
+        ui.label(muted(t));
+    }
     let q = match m.queue_view() {
         None => {
-            ui.label(muted("No repository opened."));
+            if loading.is_none() {
+                ui.label(muted("No repository opened."));
+            }
             return;
         }
         Some(Err(e)) => {
-            ui.label(RichText::new(format!("Cannot read repository: {e}")).color(ROSE));
+            ui.label(RichText::new(format!("Error: cannot read repository: {e}")).color(ROSE));
             return;
         }
         Some(Ok(q)) => q,
     };
+    if loading.is_some() {
+        ui.disable();
+    }
     ui.label(muted(format!("{} shown of {}", q.rows.len(), q.total)));
     if !q.problems.is_empty() {
         let list: Vec<String> = q
@@ -371,7 +396,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             .column(Column::exact(84.0))
             .column(Column::remainder().clip(true))
             .column(Column::exact(64.0));
-        if m.scroll_to_selected {
+        if loading.is_none() && m.scroll_to_selected.take() {
             if let Some(i) = scroll_idx {
                 table = table.scroll_to_row(i + 1, None);
             }
@@ -485,14 +510,24 @@ fn id_list(v: &str) -> Option<Vec<String>> {
 }
 
 pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
+    let loading = m.loading_inspector();
+    if let Some(t) = &loading {
+        ui.label(muted(t));
+    }
     let Some((_, ans)) = &m.inspector else {
-        empty_state(ui);
+        if loading.is_none() {
+            empty_state(ui);
+        }
         return;
     };
+    if loading.is_some() {
+        // The old record stays, greyed, until the new answer replaces it.
+        ui.disable();
+    }
     let i = match ans {
         Ok(i) => i,
         Err(e) => {
-            ui.label(RichText::new(e).color(ROSE));
+            ui.label(RichText::new(format!("Error: {e}")).color(ROSE));
             return;
         }
     };
@@ -517,6 +552,14 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     });
             }
             header(ui, i);
+            if m.pending_retro.is_some() {
+                ui.label(muted("loading corrections\u{2026}"));
+            }
+            if let Some((_, Err(e))) = &m.retro {
+                ui.label(
+                    RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE),
+                );
+            }
             if let Some((_, Ok(r))) = &m.retro {
                 if r.status_changed {
                     let now = r.now.status.as_deref().unwrap_or("absent");
@@ -593,14 +636,24 @@ fn section(ui: &mut egui::Ui, title: String) {
 }
 
 pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
+    let loading = m.loading_inspector();
+    if let Some(t) = &loading {
+        ui.label(muted(t));
+    }
     let Some((_, ans)) = &m.inspector else {
-        empty_state(ui);
+        if loading.is_none() {
+            empty_state(ui);
+        }
         return;
     };
+    if loading.is_some() {
+        // The old record stays, greyed, until the new answer replaces it.
+        ui.disable();
+    }
     let i = match ans {
         Ok(i) => i,
         Err(e) => {
-            ui.label(RichText::new(e).color(ROSE));
+            ui.label(RichText::new(format!("Error: {e}")).color(ROSE));
             return;
         }
     };
@@ -676,14 +729,24 @@ fn list_or_none(ui: &mut egui::Ui, ids: &[String], out: &mut Vec<Command>) {
 }
 
 pub fn history(ui: &mut egui::Ui, m: &Model) {
+    let loading = m.loading_inspector();
+    if let Some(t) = &loading {
+        ui.label(muted(t));
+    }
     let Some((_, ans)) = &m.inspector else {
-        empty_state(ui);
+        if loading.is_none() {
+            empty_state(ui);
+        }
         return;
     };
+    if loading.is_some() {
+        // The old record stays, greyed, until the new answer replaces it.
+        ui.disable();
+    }
     let i = match ans {
         Ok(i) => i,
         Err(e) => {
-            ui.label(RichText::new(e).color(ROSE));
+            ui.label(RichText::new(format!("Error: {e}")).color(ROSE));
             return;
         }
     };
