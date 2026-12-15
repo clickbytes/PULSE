@@ -11,20 +11,7 @@ use std::sync::Mutex;
 const THREADS: usize = 8;
 
 fn submodule_paths(root: &Git) -> Vec<String> {
-    let mut v: Vec<String> = root
-        .lines_pub(&[
-            "config",
-            "--blob",
-            "HEAD:.gitmodules",
-            "--get-regexp",
-            r"^submodule\..*\.path$",
-        ])
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|l| l.split_once(' ').map(|(_, p)| p.to_string()))
-        .collect();
-    v.sort();
-    v
+    root.submodule_paths()
 }
 
 /// The commit the workspace records for a submodule path.

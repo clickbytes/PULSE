@@ -37,7 +37,7 @@ INPUT_COLUMNS = ["path", "source", "version_or_access_date", "bytes", "sha256"]
 ID = r"[A-Z]-\d{4}"
 DECLARED_FIELDS = ("assumes", "evidence", "sources", "blocks", "blocked_by", "answered_by",
                    "needs", "supersedes", "superseded_by", "question")
-ID_IN_TEXT = re.compile(ID)
+ID_IN_TEXT = re.compile(r"(?<![A-Za-z0-9])" + ID + r"(?![A-Za-z0-9])")
 LINK = re.compile(r"\[[^\]]*\]\(([^)]*)\)")
 LINK_TARGET_ID = re.compile(r"([A-Z]-\d{4})\.md$")
 # RA11: prose identifiers in a record body, after Markdown link targets are removed.

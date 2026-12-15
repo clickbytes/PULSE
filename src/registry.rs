@@ -127,12 +127,17 @@ fn state_at(
     git: &Git,
     batch: &mut Batch,
     cache: &mut std::collections::HashMap<String, State>,
+    unreadable: &mut std::collections::BTreeSet<String>,
     commit: &str,
 ) -> Result<State> {
     if let Some(s) = cache.get(commit) {
         return Ok(s.clone());
     }
-    let state: State = load(git, batch, commit)?
+    let loaded = load(git, batch, commit)?;
+    if !loaded.unparsable.is_empty() || !loaded.malformed.is_empty() {
+        unreadable.insert(commit.to_string());
+    }
+    let state: State = loaded
         .claims
         .into_iter()
         .map(|c| (c.id, (c.status, c.statement)))
@@ -148,12 +153,13 @@ pub fn history(git: &Git, rev: &str) -> Result<Value> {
     let commits = git.changes_of(rev, "registry")?;
     let mut batch = git.batch()?;
     let mut cache = std::collections::HashMap::new();
+    let mut unreadable = std::collections::BTreeSet::new();
     let (mut transitions, mut edits) = (Vec::new(), Vec::new());
     for (c, parents) in &commits {
-        let now = state_at(git, &mut batch, &mut cache, c)?;
+        let now = state_at(git, &mut batch, &mut cache, &mut unreadable, c)?;
         let mut before = Vec::new();
         for p in parents {
-            before.push(state_at(git, &mut batch, &mut cache, p)?);
+            before.push(state_at(git, &mut batch, &mut cache, &mut unreadable, p)?);
         }
         for (id, (status, statement)) in &now {
             let had: Vec<&(String, String)> = before.iter().filter_map(|s| s.get(id)).collect();
@@ -191,5 +197,8 @@ pub fn history(git: &Git, rev: &str) -> Result<Value> {
         "transition_pairs": pairs,
         "statement_edits": edits,
         "transitions": transitions,
+        // Commits where a registry file did not parse or an entry was malformed. Claims in such a
+        // commit are missing from the comparison, so a change across it can be lost; it is reported.
+        "commits_with_unreadable_registry": unreadable.iter().map(|c| Git::short(c)).collect::<Vec<_>>(),
     }))
 }

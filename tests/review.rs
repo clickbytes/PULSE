@@ -477,3 +477,145 @@ fn r6_since_says_when_the_range_is_not_linear() {
     let got = since::changes(&r.git(), &side, "main").unwrap();
     assert_eq!(got["from_is_ancestor_of_to"], false);
 }
+
+// ---- second review (docs/REVIEW-IT2.md)
+
+#[test]
+fn n1_a_claim_brought_back_by_a_merge_is_reported_as_reintroduced() {
+    let r = Scratch::new();
+    let p = "claims/C-0001.md";
+    r.commit(
+        &[
+            (p, &claim("C-0001", "assumed", "one")),
+            ("claims/C-0002.md", &claim("C-0002", "assumed", "x")),
+        ],
+        "base",
+    );
+    git(r.path(), &["checkout", "--quiet", "-b", "side"]);
+    r.commit(
+        &[(p, &claim("C-0001", "assumed", "edited on side"))],
+        "side edits",
+    );
+    git(r.path(), &["checkout", "--quiet", "main"]);
+    git(r.path(), &["rm", "--quiet", p]);
+    git(
+        r.path(),
+        &["commit", "--quiet", "-m", "main deletes C-0001"],
+    );
+    let _ = std::process::Command::new("git")
+        .current_dir(r.path())
+        .args(["merge", "side", "-m", "merge"])
+        .output();
+    git(r.path(), &["checkout", "--quiet", "side", "--", p]);
+    git(r.path(), &["add", "-A"]);
+    git(
+        r.path(),
+        &["commit", "--quiet", "-m", "merge, keeping the side version"],
+    );
+    let got = timeline::all_statement_edits(&r.git(), "HEAD").unwrap();
+    assert_eq!(
+        got["reintroduced_after_deletion"].as_array().unwrap().len(),
+        1,
+        "{got}"
+    );
+}
+
+#[test]
+fn n3_a_submodule_name_with_a_space_keeps_its_path() {
+    let w = Scratch::new();
+    w.commit(&[("README.md", "workspace")], "one");
+    let head = git(w.path(), &["rev-parse", "HEAD"]);
+    git(
+        w.path(),
+        &[
+            "config",
+            "-f",
+            ".gitmodules",
+            "submodule.my sub.path",
+            "sub",
+        ],
+    );
+    git(
+        w.path(),
+        &[
+            "config",
+            "-f",
+            ".gitmodules",
+            "submodule.my sub.url",
+            "../sub",
+        ],
+    );
+    git(w.path(), &["add", ".gitmodules"]);
+    git(
+        w.path(),
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("160000,{head},sub"),
+        ],
+    );
+    git(w.path(), &["commit", "--quiet", "-m", "pin"]);
+    let r = workspace::report(w.path(), false).unwrap();
+    assert_eq!(r["rows"][0]["path"], "sub", "{r}");
+    assert!(r["rows"][0]["pinned"].is_string());
+}
+
+#[test]
+fn n7_a_registry_commit_that_does_not_parse_is_listed() {
+    let r = Scratch::new();
+    let doc = |s: &str| format!("[[claim]]\nid = \"D1-001\"\nstatus = \"{s}\"\n");
+    r.commit(&[("registry/d1.toml", &doc("derived"))], "c1");
+    r.commit(&[("registry/d1.toml", "[[claim]")], "c2 broken");
+    r.commit(&[("registry/d1.toml", &doc("checked"))], "c3");
+    let h = registry::history(&r.git(), "HEAD").unwrap();
+    assert_eq!(
+        h["commits_with_unreadable_registry"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1,
+        "{h}"
+    );
+}
+
+#[test]
+fn n13_a_file_name_that_is_not_utf8_is_reported() {
+    let r = Scratch::new();
+    r.commit(
+        &[("claims/C-0001.md", &claim("C-0001", "assumed", "x"))],
+        "one",
+    );
+    let blob = {
+        let out = std::process::Command::new("git")
+            .current_dir(r.path())
+            .args(["hash-object", "-w", "claims/C-0001.md"])
+            .output()
+            .unwrap();
+        String::from_utf8(out.stdout).unwrap().trim().to_string()
+    };
+    let idx = format!("100644 {blob}\tclaims/C-0009\u{ff}.md\n");
+    let mut child = std::process::Command::new("git")
+        .current_dir(r.path())
+        .args(["update-index", "--index-info"])
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    use std::io::Write;
+    let mut bytes = idx.into_bytes();
+    // replace the UTF-8 encoding of U+00FF (c3 bf) by the single byte ff
+    let at = bytes.windows(2).position(|w| w == [0xc3, 0xbf]).unwrap();
+    bytes.splice(at..at + 2, [0xff]);
+    child.stdin.take().unwrap().write_all(&bytes).unwrap();
+    assert!(child.wait().unwrap().success());
+    git(r.path(), &["commit", "--quiet", "-m", "odd name"]);
+    let snap = record::load(&r.git(), "HEAD").unwrap();
+    assert!(
+        snap.problems
+            .iter()
+            .any(|p| p.message.contains("not valid UTF-8")),
+        "{:?}",
+        snap.problems.iter().map(|p| &p.message).collect::<Vec<_>>()
+    );
+    assert_eq!(snap.records.len(), 1);
+}

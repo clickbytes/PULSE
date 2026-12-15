@@ -162,6 +162,11 @@ impl State {
         let s = self.snapshot(snap_id)?;
         let commit = git.commit(rev)?;
         let path = s["path"].as_str().unwrap_or("");
+        if path.is_empty() {
+            return Err(Error(
+                "the saved selection has no path; the state file is damaged".into(),
+            ));
+        }
         let now = git.read(&commit, path)?;
         let current = match &now {
             None => json!("absent"),

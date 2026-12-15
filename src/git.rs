@@ -138,16 +138,43 @@ impl Git {
     /// Names (not paths) of the entries directly inside `dir` at a revision. Empty when absent.
     pub fn list(&self, rev: &str, dir: &str) -> Result<Vec<String>> {
         let spec = format!("{dir}/");
-        let out = self.raw(&["ls-tree", "--name-only", rev, &spec])?;
+        let out = self.raw(&["ls-tree", "-z", "--name-only", rev, &spec])?;
         if !out.status.success() {
             return Ok(vec![]);
         }
-        let text = String::from_utf8(out.stdout)?;
+        // Names that are not UTF-8 come back with U+FFFD in them; callers report such names.
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
         Ok(text
-            .lines()
+            .split('\0')
+            .filter(|l| !l.is_empty())
             .filter_map(|l| l.rsplit('/').next())
             .map(str::to_string)
             .collect())
+    }
+
+    /// Paths of the submodules named in `.gitmodules` at HEAD. Read with `-z`, because a submodule
+    /// name may contain a space.
+    pub fn submodule_paths(&self) -> Vec<String> {
+        let Ok(out) = self.raw(&[
+            "config",
+            "-z",
+            "--blob",
+            "HEAD:.gitmodules",
+            "--get-regexp",
+            r"^submodule\..*\.path$",
+        ]) else {
+            return vec![];
+        };
+        if !out.status.success() {
+            return vec![];
+        }
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        let mut v: Vec<String> = text
+            .split('\0')
+            .filter_map(|e| e.split_once('\n').map(|(_, p)| p.to_string()))
+            .collect();
+        v.sort();
+        v
     }
 
     /// Tags that resolve to a commit, ordered by the commit date of what they point at and then by
@@ -182,10 +209,11 @@ impl Git {
         Ok(v)
     }
 
-    /// Commits that introduced a change to `path` anywhere in the history of `rev`, oldest first, with
-    /// all their parents. History is not simplified, so a change on a side branch is not hidden by a
-    /// merge. A merge is listed only when it differs from every parent (git's combined-diff rule), so
-    /// a branch merged cleanly is counted at its own commits and not a second time at the merge.
+    /// Commits that may have changed `path` anywhere in the history of `rev`, oldest first, with all
+    /// their parents. History is not simplified, so a change on a side branch is not hidden by a
+    /// merge. `--full-history` drops a merge only when it equals ALL its parents for the path, so a
+    /// merge that differs from at least one parent is listed. Callers therefore compare a listed
+    /// commit with its parents and count a value only if no parent had it.
     pub fn changes_of(&self, rev: &str, path: &str) -> Result<Vec<(String, Vec<String>)>> {
         let mut v: Vec<(String, Vec<String>)> = self
             .lines(&["log", "--full-history", "--format=%H %P", rev, "--", path])?

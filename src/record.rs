@@ -192,6 +192,13 @@ pub fn load(git: &Git, rev: &str) -> Result<Snapshot> {
             let path = format!("{dir}/{name}");
             let Some(id) = name.strip_suffix(".md").filter(|s| is_id(s)) else {
                 // A name that is a record identifier in any other spelling is reported, not dropped.
+                if name.contains('\u{FFFD}') {
+                    snap.problems.push(Problem {
+                        path,
+                        message: "file name is not valid UTF-8".into(),
+                    });
+                    continue;
+                }
                 let upper = name.to_ascii_uppercase();
                 if upper.strip_suffix(".MD").is_some_and(|s| is_id(s.trim())) {
                     snap.problems.push(Problem {

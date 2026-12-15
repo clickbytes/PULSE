@@ -20,7 +20,7 @@ fn id_of(path: &str) -> &str {
     path.trim_start_matches("claims/").trim_end_matches(".md")
 }
 
-/// The earliest-created tag whose tree contains `path`.
+/// The first tag, ordered by the commit date of the tagged commit, whose tree contains `path`.
 pub fn first_tag<'a>(git: &Git, tags: &'a [Tag], path: &str) -> Result<Option<&'a Tag>> {
     for t in tags {
         if git.read(&t.commit, path)?.is_some() {
@@ -150,13 +150,17 @@ pub fn reintroduced(git: &Git, rev: &str) -> Result<Vec<Value>> {
         let mut deleted: Option<String> = None;
         for (c, parents) in git.changes_of(rev, &p)? {
             let here = git.read(&c, &p)?.is_some();
-            let mut before = false;
+            // `had_any`: some parent had the file; `had_all`: every parent had it. A merge that
+            // brings the file back into a line that had deleted it has a parent without the file.
+            let (mut had_any, mut had_all) = (false, !parents.is_empty());
             for q in &parents {
-                before |= git.read(q, &p)?.is_some();
+                let has = git.read(q, &p)?.is_some();
+                had_any |= has;
+                had_all &= has;
             }
-            if !here && before {
+            if !here && had_any {
                 deleted = Some(c);
-            } else if here && !before {
+            } else if here && !had_all {
                 if let Some(d) = deleted.take() {
                     out.push(json!({"claim": id_of(&p), "deleted_in": Git::short(&d), "re_added_in": Git::short(&c)}));
                 }
