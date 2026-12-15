@@ -24,5 +24,6 @@ for kind in ("claims", "questions", "decisions", "tasks", "iterations"):
             if nd and "author" in [x.strip() for x in nd.group(1).split(",")]:
                 needs_author += 1
 out = {"RA13": {"count": len(ids), "counts": dict(sorted(counts.items())), "needs_author": needs_author, "ids": sorted(ids)}}
-(root / "fixtures/real/expected_inbox.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf8")
+with open(root / "fixtures/real/expected_inbox.json", "w", encoding="utf8", newline="\n") as f:
+    f.write(json.dumps(out, indent=2) + "\n")
 print(json.dumps(out["RA13"]))
