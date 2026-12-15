@@ -12,9 +12,13 @@
 | WP3 pins | `src/pins.rs` | Provenance list, SHA-256 verification at the pinned commit, comparison with the source head, upstream additions. |
 | WP4 state | `src/state.rs`, `src/since.rs` | Frozen selections (repository identity is the first root commit), `visit` cursor, rewritten-history detection. Plain JSON state file, atomic write. |
 | WP5 inputs | `src/inputs.rs` | `inputs.tsv` with five columns. Absent files are `available_in_repo: false`, never verified. |
-| CLI | `src/main.rs` | `scan`, `claim`, `edits`, `pins`, `inputs`, `since`, `capture`, `reopen`, `compare`, `visit`. JSON on stdout. Nothing is written to a research repository. |
+| WP6 rules | `src/rules.rs` | exp-v1 and budget-v1, A01 to A05 with mutations on temporary copies. |
+| Relations | `src/relations.rs` | Declared edges and prose citations as a separate edge kind. |
+| Registry | `src/registry.rs` | `registry/*.toml` claims, history over every parent; malformed entries, duplicate ids and unreadable files are reported. |
+| Formats, workspace | `src/formats.rs`, `src/workspace.rs` | Format detector; per-submodule pin report, local read only. |
+| CLI | `src/main.rs` | `eval`, `sample`, `workspace`, `formats`, `scan`, `relations`, `claim`, `registry`, `edits`, `pins`, `inputs`, `since`, `capture`, `reopen`, `compare`, `visit`. JSON on stdout. Nothing is written to a research repository. |
 
-Dependencies: `sha2` and `serde_json`; `tempfile` for tests. SQLite was not needed. D13 allows a plain file as the cache.
+Dependencies: `sha2`, `serde_json` and `toml`; `tempfile` for tests. SQLite was not needed. D13 allows a plain file as the cache.
 
 ## Commands and results
 
@@ -23,10 +27,11 @@ py -3 -B tools/verify.py            PASS (handoff baseline untouched)
 py -3 -B tools/oracle_real.py       matches fixtures/real/expected.json
 cargo fmt --check                   clean
 cargo clippy --all-targets -- -D warnings   clean
-cargo test                          7 unit + 9 synthetic + 10 real tests, all pass
+cargo test                          10 unit + 12 synthetic + 13 real + 8 rules + 15 review tests, all pass
+                                    (RA10 needs PULSE_TIME_MATTERS pointing at the pinned checkout)
 ```
 
-Real tests compare the Rust output with the oracle for RA01 to RA08. The separate-process reopen (A03 on a real case) runs the built binary three times: `capture`, `reopen`, `compare`.
+Real tests compare the Rust output with the oracle for RA01 to RA11. Every defect found by the independent review has a regression test in `tests/review.rs`. The separate-process reopen (A03 on a real case) runs the built binary three times: `capture`, `reopen`, `compare`.
 
 ## Findings that changed the plan
 
@@ -38,13 +43,13 @@ Real tests compare the Rust output with the oracle for RA01 to RA08. The separat
 ## Limits
 
 - Only the three pinned repositories and synthetic repositories are tested. A different format variant is not tested.
-- Windows and Linux: tests ran on Windows only. CI is configured for both and has not run yet.
+- Windows and Linux: tests ran on Windows only. CI ran green on both for PR #2; later commits are checked by the same workflow.
 - Other format variants are reported, not read. On 2026-12-15 `scan` on LINKZ lists 4 problems (no `IDS.txt`, no front matter in `questions/` and `decisions/`). On time-matters it finds no records because claims live in `registry/*.toml`. A format detector and a TOML registry reader are future work.
-- Links in Markdown, `blocks` and `blocked_by` are not yet read as relations. The graph is not built.
+- Half-life-3 has no Markdown links to records; its relations are declared fields (49) and prose citations (179, a separate kind). Whether a prose citation means support is not decided.
 - `visit` and `since` compare record statuses and added files. They do not yet classify claim edits.
-- Performance was not measured. Each query starts `git` processes.
+- Performance: registry history 2.7 to 6 s on 131 commits, the workspace report 13 s for 47 submodules. Each query still starts `git` processes.
 - No agent execution, GUI, LINKZ delivery or LAMB work.
 
 ## Next acceptance gate
 
-WP6 (A01, A02, A05 at core level), then the relation graph from Markdown links and question fields, then the M2 read-only GUI experiment with the renderer comparison from the review.
+The M2 read-only GUI experiment with the renderer comparison from the review.
