@@ -20,10 +20,12 @@ eframe = { version = "0.38.1", default-features = false, features = ["glow", "de
 egui_dock = { version = "0.23", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+egui_extras = "0.38"
 
 [dev-dependencies]
 # No wgpu/snapshot here: CI has no GPU. See the `snapshots` feature.
 egui_kittest = "0.38.1"
+tempfile = "3"
 
 [features]
 # Local PNG snapshots (needs a GPU): cargo test -p pulse-ui --features snapshots

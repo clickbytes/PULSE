@@ -4,10 +4,13 @@
 //!
 //! Absent things are explicit (`Presence::Absent`), never filled from another revision.
 use crate::git::{Error, Git, Result};
-use crate::{evidence, inbox, record, registry, retro, timeline};
+use crate::retro::{edges_of, Edge};
+use crate::{evidence, inbox, record, registry, relations, retro, timeline};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 /// One opened repository. The head is resolved once, when the session opens, so every answer in a
 /// session refers to the same commit until `refresh` is called.
@@ -16,6 +19,16 @@ pub struct Session {
     git: Git,
     path: PathBuf,
     head: String,
+    /// Per commit: the loaded records, their declared edges and prose citations. A commit never
+    /// changes, so an entry never goes stale; the window asks about many records of one commit.
+    analyses: Arc<Mutex<HashMap<String, Arc<Analysis>>>>,
+}
+
+#[derive(Debug)]
+struct Analysis {
+    snap: record::Snapshot,
+    edges: Vec<Edge>,
+    cites: Value,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,6 +83,8 @@ pub struct QueueView {
     pub total: usize,
     pub hidden_by_filter: usize,
     pub unreadable_registry_files: Vec<String>,
+    /// Files that look like records but could not be read: (path, reason). They are not in `rows`.
+    pub problems: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,6 +122,9 @@ pub struct Inspector {
     pub cited_in_prose_by: Vec<String>,
     /// Status changes up to this revision, oldest first: (short commit, status).
     pub history: Vec<(String, String)>,
+    /// Things the reader must know about this answer, such as a duplicated identifier.
+    #[serde(default)]
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,6 +152,9 @@ pub struct UiState {
     pub filter: QueueFilter,
     /// Opaque to the core; owned by `pulse-ui` (the dock arrangement).
     pub layout: Option<Value>,
+    /// What the reader typed or picked for `revision` (a tag, `9444f6d^`); `revision` holds the
+    /// commit it named then, so a reopened window shows the same commit.
+    pub revision_label: Option<String>,
 }
 
 impl Default for UiState {
@@ -145,6 +166,7 @@ impl Default for UiState {
             selected: None,
             filter: QueueFilter::default(),
             layout: None,
+            revision_label: None,
         }
     }
 }
@@ -208,7 +230,7 @@ fn kind_rank(kind: &str) -> usize {
 pub fn queue_order(a: &QueueRow, b: &QueueRow) -> std::cmp::Ordering {
     let key = |r: &QueueRow| {
         (
-            !r.needs.iter().any(|n| n == "author"),
+            !r.needs.iter().any(|n| n.eq_ignore_ascii_case("author")),
             kind_rank(&r.kind),
             r.status != "open",
             r.id.clone(),
@@ -225,6 +247,7 @@ impl Session {
             git,
             path: path.to_path_buf(),
             head,
+            analyses: Arc::default(),
         })
     }
 
@@ -244,6 +267,23 @@ impl Session {
 
     pub fn git(&self) -> &Git {
         &self.git
+    }
+
+    fn analysis(&self, commit: &str) -> Result<Arc<Analysis>> {
+        if let Some(a) = self.analyses.lock().expect("analysis cache").get(commit) {
+            return Ok(a.clone());
+        }
+        let snap = record::load(&self.git, commit)?;
+        let a = Arc::new(Analysis {
+            edges: edges_of(&snap),
+            cites: relations::cites(&snap),
+            snap,
+        });
+        self.analyses
+            .lock()
+            .expect("analysis cache")
+            .insert(commit.to_string(), a.clone());
+        Ok(a)
     }
 
     /// The commit a revision names. A commit that does not exist is an error, never HEAD.
@@ -298,7 +338,7 @@ impl Session {
         let total = rows.len();
         let text = f.text.to_lowercase();
         rows.retain(|r| {
-            (!f.only_author || r.needs.iter().any(|n| n == "author"))
+            (!f.only_author || r.needs.iter().any(|n| n.eq_ignore_ascii_case("author")))
                 && (!f.only_ready || r.ready)
                 && (f.kinds.is_empty() || f.kinds.contains(&r.kind))
                 && (text.is_empty()
@@ -311,13 +351,21 @@ impl Session {
             total,
             rows,
             unreadable_registry_files: strings(&v["unreadable_registry_files"]),
+            problems: self
+                .analysis(&commit)?
+                .snap
+                .problems
+                .iter()
+                .map(|p| (p.path.clone(), p.message.clone()))
+                .collect(),
         })
     }
 
     pub fn inspect(&self, rev: &RevSpec, id: &str) -> Result<Inspector> {
         let commit = self.resolve(rev)?;
         let short = Git::short(&commit);
-        let snap = record::load(&self.git, &commit)?;
+        let an = self.analysis(&commit)?;
+        let snap = &an.snap;
         let Some(rec) = snap.records.iter().find(|r| r.id == id) else {
             // A claim of a TOML registry is a record too, without declared edges.
             let reg = registry::load(&self.git, &mut self.git.batch()?, &commit)?;
@@ -338,6 +386,7 @@ impl Session {
                     rests_on_it: vec![],
                     cited_in_prose_by: vec![],
                     history: vec![],
+                    warnings: vec![],
                 });
             }
             return Ok(Inspector {
@@ -353,9 +402,10 @@ impl Session {
                 rests_on_it: vec![],
                 cited_in_prose_by: vec![],
                 history: vec![],
+                warnings: vec![],
             });
         };
-        let ev = evidence::evidence(&self.git, &commit, id)?;
+        let ev = evidence::evidence_in(snap, &an.edges, &an.cites, id);
         let support = ev["support"]
             .as_array()
             .into_iter()
@@ -399,6 +449,12 @@ impl Session {
             rests_on_it: strings(&ev["rests_on_it"]),
             cited_in_prose_by: strings(&ev["cited_in_prose_by"]),
             history,
+            warnings: snap
+                .records
+                .iter()
+                .filter(|r| r.id == id && r.dir != rec.dir)
+                .map(|r| format!("{id} also exists in {}/; this shows {}/", r.dir, rec.dir))
+                .collect(),
         })
     }
 
@@ -436,8 +492,9 @@ impl Session {
 
 /// The row after the selected one; the first row when nothing (or an unknown id) is selected; the
 /// last row stays selected at the end.
+/// Rows with the same id (a duplicated identifier) are passed over together, so J never sticks.
 pub fn next_row(rows: &[QueueRow], selected: Option<&str>) -> Option<String> {
-    let i = selected.and_then(|s| rows.iter().position(|r| r.id == s));
+    let i = selected.and_then(|s| rows.iter().rposition(|r| r.id == s));
     match i {
         None => rows.first(),
         Some(i) => rows.get(i + 1).or(rows.get(i)),
@@ -449,6 +506,7 @@ pub fn next_row(rows: &[QueueRow], selected: Option<&str>) -> Option<String> {
 /// nothing (or an unknown id) is selected.
 pub fn prev_row(rows: &[QueueRow], selected: Option<&str>) -> Option<String> {
     let i = selected.and_then(|s| rows.iter().position(|r| r.id == s));
+    // the row before the first copy of the selected id; it has another id unless at the start
     match i {
         None => rows.last(),
         Some(i) => rows.get(i.saturating_sub(1)),

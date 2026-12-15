@@ -1,15 +1,17 @@
-//! PULSE window: app state and drawing. Draws `pulse::view`; never reads git itself.
-//! The binary (`main.rs`) is thin so tests can drive the app without a window.
-use eframe::egui::{self, Color32, RichText};
-use egui_dock::{DockArea, DockState, Style, TabViewer};
-use pulse::view::{QueueFilter, QueueView, RevSpec, Session};
-use std::path::Path;
+//! PULSE window: app state and drawing. Draws `pulse::view`; never reads git itself and changes
+//! its state only through `pulse::command::apply`. The binary (`main.rs`) is thin so tests can
+//! drive the app without a window.
+mod panels;
+pub mod theme;
 
-// Tokens from docs/UX.md and the prototype (plan section 1.8).
-pub const PANEL: Color32 = Color32::from_rgb(0x1b, 0x1d, 0x24);
-pub const LINE: Color32 = Color32::from_rgb(0x34, 0x36, 0x40);
-pub const SELECTION: Color32 = Color32::from_rgb(0xb2, 0xa1, 0xff);
-pub const MUTED: Color32 = Color32::from_rgb(0xa1, 0xa7, 0xb9);
+use eframe::egui::{self, Key, Modifiers, RichText};
+use egui_dock::{DockArea, DockState, NodeIndex, Style, TabViewer};
+use pulse::command::{apply, Command};
+use pulse::view::{
+    Inspector, Presence, QueueFilter, QueueView, RetroView, RevSpec, Revision, Session, UiState,
+};
+use std::path::{Path, PathBuf};
+use theme::{AMBER, MUTED, ROSE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tab {
@@ -30,15 +32,186 @@ impl Tab {
     }
 }
 
-/// Everything the window shows. Built without a window so tests can run frames headless.
+type Answer<T> = Result<T, String>;
+
+/// Everything the panels read. View answers are cached by their inputs and recomputed only when a
+/// command changed those inputs (never git in an unchanged frame).
+pub struct Model {
+    pub session: Option<Session>,
+    pub repo: Option<PathBuf>,
+    pub ui: UiState,
+    pub revisions: Vec<Revision>,
+    pub queue: Option<((RevSpec, QueueFilter), Answer<QueueView>)>,
+    /// The queue without filters, for the chip counts.
+    pub base: Option<(RevSpec, Answer<QueueView>)>,
+    pub inspector: Option<((RevSpec, String), Answer<Inspector>)>,
+    pub retro: Option<((RevSpec, String), Answer<RetroView>)>,
+    pub status: String,
+    pub status_is_error: bool,
+    pub filter_text: String,
+    pub rev_text: String,
+    pub picker_open: bool,
+    pub focus_filter: bool,
+    pub focus_rev: bool,
+    pub scroll_to_selected: bool,
+    pub reset_layout: bool,
+    pub close_focused: bool,
+    /// Counts git-backed recomputations; tests use it to prove idle frames do no work.
+    pub recomputations: usize,
+}
+
+impl Model {
+    fn new(repo: Option<&Path>) -> Model {
+        let mut m = Model {
+            session: None,
+            repo: repo.map(Path::to_path_buf),
+            ui: UiState::default(),
+            revisions: vec![],
+            queue: None,
+            base: None,
+            inspector: None,
+            retro: None,
+            status: String::new(),
+            status_is_error: false,
+            filter_text: String::new(),
+            rev_text: String::new(),
+            picker_open: false,
+            focus_filter: false,
+            focus_rev: false,
+            scroll_to_selected: false,
+            reset_layout: false,
+            close_focused: false,
+            recomputations: 0,
+        };
+        if let Some(p) = repo {
+            match Session::open(p) {
+                Ok(s) => {
+                    m.revisions = s.revisions().unwrap_or_default();
+                    m.session = Some(s);
+                    m.ui.repo = Some(p.to_path_buf());
+                }
+                Err(e) => m.set_error(format!("cannot open {}: {e}", p.display())),
+            }
+        }
+        m
+    }
+
+    pub fn set_error(&mut self, msg: String) {
+        self.status = msg;
+        self.status_is_error = true;
+    }
+
+    /// Runs one command through the registry. A refused command leaves the state unchanged and
+    /// puts its error on the status bar until the next command.
+    pub fn run(&mut self, cmd: Command) {
+        let Some(session) = self.session.clone() else {
+            self.set_error("no repository is open".into());
+            return;
+        };
+        let before = self.ui.selected.clone();
+        let is_reset = cmd == Command::ResetLayout;
+        match apply(&mut self.ui, &session, None, cmd) {
+            Ok(effect) => {
+                self.status = effect.message.unwrap_or_default();
+                self.status_is_error = false;
+                if is_reset {
+                    self.reset_layout = true;
+                }
+            }
+            Err(e) => self.set_error(e.to_string()),
+        }
+        if self.ui.selected != before {
+            self.scroll_to_selected = true;
+        }
+        if self.ui.filter.text != self.filter_text {
+            self.filter_text = self.ui.filter.text.clone();
+        }
+    }
+
+    /// Recomputes the cached answers whose inputs changed.
+    fn refresh(&mut self) {
+        let Some(s) = self.session.clone() else {
+            return;
+        };
+        let rev = self.ui.revision.clone();
+        let qk = (rev.clone(), self.ui.filter.clone());
+        if self.queue.as_ref().map(|(k, _)| k) != Some(&qk) {
+            let v = s.queue(&qk.0, &qk.1).map_err(|e| e.to_string());
+            self.queue = Some((qk, v));
+            self.recomputations += 1;
+        }
+        if self.base.as_ref().map(|(k, _)| k) != Some(&rev) {
+            let v = s
+                .queue(&rev, &QueueFilter::default())
+                .map_err(|e| e.to_string());
+            self.base = Some((rev.clone(), v));
+            self.recomputations += 1;
+        }
+        let Some(id) = self.ui.selected.clone() else {
+            self.inspector = None;
+            self.retro = None;
+            return;
+        };
+        let ik = (rev.clone(), id.clone());
+        if self.inspector.as_ref().map(|(k, _)| k) != Some(&ik) {
+            let v = s.inspect(&rev, &id).map_err(|e| e.to_string());
+            self.inspector = Some((ik.clone(), v));
+            self.recomputations += 1;
+        }
+        let present =
+            matches!(&self.inspector, Some((_, Ok(i))) if i.presence == Presence::Present);
+        if rev == RevSpec::Head || !present {
+            self.retro = None;
+        } else if self.retro.as_ref().map(|(k, _)| k) != Some(&ik) {
+            let v = s
+                .retro(&id, &rev, &RevSpec::Head)
+                .map_err(|e| e.to_string());
+            self.retro = Some((ik, v));
+            self.recomputations += 1;
+        }
+    }
+
+    pub fn queue_view(&self) -> Option<&Answer<QueueView>> {
+        self.queue.as_ref().map(|(_, v)| v)
+    }
+
+    /// The text the user typed or picked for the revision, for banners.
+    pub fn revision_label(&self) -> String {
+        // The core pins a typed revision to its commit and keeps the typed name as the label.
+        match (&self.ui.revision, &self.ui.revision_label) {
+            (RevSpec::Head, _) => "HEAD".into(),
+            (RevSpec::Commit(_), Some(label)) => label.clone(),
+            (RevSpec::Commit(c), None) => c.chars().take(7).collect(),
+        }
+    }
+
+    pub fn short_commit(&self) -> String {
+        match self.queue_view() {
+            Some(Ok(q)) => q.commit.clone(),
+            _ => String::new(),
+        }
+    }
+}
+
+/// The window: dock layout plus the model.
 pub struct PulseApp {
     pub dock: DockState<Tab>,
-    pub queue: Option<Result<QueueView, String>>,
-    pub status: String,
+    pub model: Model,
+}
+
+fn default_dock() -> DockState<Tab> {
+    let mut dock = DockState::new(vec![Tab::Queue]);
+    let [_, right] =
+        dock.main_surface_mut()
+            .split_right(NodeIndex::root(), 0.45, vec![Tab::Inspector]);
+    dock.main_surface_mut()
+        .split_below(right, 0.6, vec![Tab::Evidence, Tab::History]);
+    dock
 }
 
 struct Viewer<'a> {
-    queue: &'a Option<Result<QueueView, String>>,
+    model: &'a Model,
+    out: &'a mut Vec<Command>,
 }
 
 impl TabViewer for Viewer<'_> {
@@ -52,99 +225,158 @@ impl TabViewer for Viewer<'_> {
         egui::Id::unique(("pulse-tab", tab.title()))
     }
 
-    /// The Queue is the only route to pending questions; it is never closable (X7).
+    /// The Queue is the only route to pending questions; it has no close button at all (X7).
     fn is_closeable(&self, tab: &Tab) -> bool {
         *tab != Tab::Queue
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Tab) {
-        match tab {
-            Tab::Queue => match self.queue {
-                None => {
-                    ui.label(RichText::new("No repository opened.").color(MUTED));
-                }
-                Some(Err(e)) => {
-                    ui.label(RichText::new(format!("Cannot read repository: {e}")).color(MUTED));
-                }
-                Some(Ok(q)) => {
-                    ui.label(
-                        RichText::new(format!("{} shown of {}", q.rows.len(), q.total))
-                            .color(MUTED),
-                    );
-                    egui::ScrollArea::vertical().show(ui, |ui| {
-                        for r in &q.rows {
-                            ui.label(format!("{}  {}  {}  {}", r.id, r.kind, r.status, r.title));
-                        }
-                    });
-                }
-            },
-            other => {
-                ui.label(RichText::new(format!("{} (placeholder)", other.title())).color(MUTED));
-            }
-        }
+        let frame = egui::Frame::new().inner_margin(egui::Margin::same(10));
+        frame.show(ui, |ui| match tab {
+            Tab::Queue => panels::queue(ui, self.model, self.out),
+            Tab::Inspector => panels::inspector(ui, self.model),
+            Tab::Evidence => panels::evidence(ui, self.model, self.out),
+            Tab::History => panels::history(ui, self.model),
+        });
     }
 }
 
 impl PulseApp {
     pub fn new(repo: Option<&Path>) -> PulseApp {
-        let mut dock = DockState::new(vec![Tab::Queue]);
-        dock.main_surface_mut().split_right(
-            egui_dock::NodeIndex::root(),
-            0.5,
-            vec![Tab::Inspector],
-        );
-        dock.main_surface_mut().split_below(
-            egui_dock::NodeIndex::root().right(),
-            0.5,
-            vec![Tab::Evidence, Tab::History],
-        );
-        let (queue, status) = match repo {
-            None => (None, "no repository".to_string()),
-            Some(p) => {
-                let r = Session::open(p)
-                    .and_then(|s| s.queue(&RevSpec::Head, &QueueFilter::default()))
-                    .map_err(|e| e.to_string());
-                let status = match &r {
-                    Ok(q) => format!("{} at {}", p.display(), q.commit),
-                    Err(e) => e.clone(),
-                };
-                (Some(r), status)
-            }
-        };
         PulseApp {
-            dock,
-            queue,
-            status,
+            dock: default_dock(),
+            model: Model::new(repo),
         }
     }
 
     /// Draws one frame into `ui`. Used by the window and by headless tests.
     pub fn draw(&mut self, ui: &mut egui::Ui) {
-        apply_theme(ui.ctx());
-        egui::Panel::bottom("status").show(ui, |ui| {
-            ui.label(RichText::new(&self.status).color(MUTED));
-        });
-        let mut viewer = Viewer { queue: &self.queue };
-        DockArea::new(&mut self.dock)
-            .style(Style::from_egui(ui.style()))
-            .show_inside(ui, &mut viewer);
-    }
-}
+        let ctx = ui.ctx().clone();
+        theme::apply(&ctx);
+        let mut out: Vec<Command> = Vec::new();
+        self.handle_keys(&ctx, &mut out);
+        self.model.refresh();
 
-pub fn apply_theme(ctx: &egui::Context) {
-    let mut v = egui::Visuals::dark();
-    v.panel_fill = PANEL;
-    v.window_fill = PANEL;
-    v.extreme_bg_color = PANEL;
-    v.faint_bg_color = LINE;
-    v.selection.bg_fill = SELECTION;
-    v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, LINE);
-    v.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, MUTED);
-    ctx.set_visuals(v);
+        panels::top_bar(ui, &mut self.model, &mut out);
+        panels::status_bar(ui, &self.model);
+        {
+            let mut viewer = Viewer {
+                model: &self.model,
+                out: &mut out,
+            };
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(theme::BG))
+                .show(ui, |ui| {
+                    DockArea::new(&mut self.dock)
+                        .style(Style::from_egui(ui.style()))
+                        .show_close_buttons(true)
+                        .show_leaf_close_all_buttons(false)
+                        .show_leaf_collapse_buttons(false)
+                        .show_inside(ui, &mut viewer);
+                });
+        }
+        panels::revision_picker(&ctx, &mut self.model, &mut out);
+        self.close_focused_tab();
+        let any = !out.is_empty();
+        for cmd in out {
+            self.model.run(cmd);
+        }
+        if self.model.reset_layout {
+            self.model.reset_layout = false;
+            self.dock = default_dock();
+        }
+        if any {
+            ctx.request_repaint();
+        }
+    }
+
+    fn close_focused_tab(&mut self) {
+        if !std::mem::take(&mut self.model.close_focused) {
+            return;
+        }
+        let Some((_, &mut tab)) = self.dock.find_active_focused() else {
+            self.model.set_error("no tab has focus".into());
+            return;
+        };
+        if tab == Tab::Queue {
+            self.model.set_error("The Queue cannot be closed".into());
+        } else if let Some(path) = self.dock.find_tab(&tab) {
+            self.dock.remove_tab(path);
+            self.model.status = format!("closed {}", tab.title());
+            self.model.status_is_error = false;
+        }
+    }
+
+    /// Key bindings of `pulse::command::CATALOG` that the window owns.
+    fn handle_keys(&mut self, ctx: &egui::Context, out: &mut Vec<Command>) {
+        let m = &mut self.model;
+        ctx.input_mut(|i| {
+            if i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Num0) {
+                out.push(Command::ResetLayout);
+            }
+            if i.consume_key(Modifiers::COMMAND, Key::K) {
+                m.focus_filter = true;
+            }
+            if i.consume_key(Modifiers::COMMAND, Key::R) {
+                m.picker_open = true;
+                m.focus_rev = true;
+            }
+            if i.consume_key(Modifiers::COMMAND, Key::S) {
+                out.push(Command::Capture);
+            }
+            if i.consume_key(Modifiers::COMMAND, Key::W) {
+                m.close_focused = true;
+            }
+        });
+        if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            m.picker_open = false;
+            ctx.memory_mut(|mem| {
+                if let Some(id) = mem.focused() {
+                    mem.surrender_focus(id);
+                }
+            });
+        }
+        if ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        ctx.input_mut(|i| {
+            if i.consume_key(Modifiers::NONE, Key::J)
+                || i.consume_key(Modifiers::NONE, Key::ArrowDown)
+            {
+                out.push(Command::SelectNext);
+            }
+            if i.consume_key(Modifiers::NONE, Key::K)
+                || i.consume_key(Modifiers::NONE, Key::ArrowUp)
+            {
+                out.push(Command::SelectPrev);
+            }
+            if i.consume_key(Modifiers::NONE, Key::A) {
+                out.push(Command::ToggleAuthorFilter);
+            }
+            if i.consume_key(Modifiers::NONE, Key::E) {
+                out.push(Command::ToggleReadyFilter);
+            }
+        });
+    }
 }
 
 impl eframe::App for PulseApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.draw(ui);
     }
+}
+
+/// Muted or rose text for one status line.
+pub fn status_text(m: &Model) -> RichText {
+    let t = RichText::new(&m.status);
+    if m.status_is_error {
+        t.color(ROSE)
+    } else {
+        t.color(MUTED)
+    }
+}
+
+/// Amber, for corrections after the viewed revision.
+pub fn amber(text: impl Into<String>) -> RichText {
+    RichText::new(text.into()).color(AMBER)
 }

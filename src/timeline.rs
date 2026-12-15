@@ -16,8 +16,13 @@ fn claim_paths(git: &Git, rev: &str) -> Result<Vec<String>> {
         .collect())
 }
 
+/// The record id of `<kind>/<ID>.md`, for every kind (iteration 1 only stripped `claims/`, so the
+/// history of questions, tasks and decisions was always empty: found in iteration 2).
 fn id_of(path: &str) -> &str {
-    path.trim_start_matches("claims/").trim_end_matches(".md")
+    path.rsplit('/')
+        .next()
+        .unwrap_or(path)
+        .trim_end_matches(".md")
 }
 
 /// The first tag, ordered by the commit date of the tagged commit, whose tree contains `path`.

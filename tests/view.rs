@@ -279,7 +279,23 @@ mod commands {
             Command::SetRevision(RevSpec::Commit("9444f6d^".into())),
         )
         .unwrap();
-        assert_eq!(ui.revision, RevSpec::Commit("9444f6d^".into()));
+        // pinned to the commit it named, with the typed name kept for display (REVIEW-UI1 U7)
+        assert_eq!(
+            ui.revision,
+            RevSpec::Commit("3c1912f2641e3e1aa8339c4ab6390d7b5b5ff355".into())
+        );
+        assert_eq!(ui.revision_label.as_deref(), Some("9444f6d^"));
+        apply(
+            &mut ui,
+            &s,
+            None,
+            Command::SetRevision(RevSpec::Commit("HEAD".into())),
+        )
+        .unwrap();
+        assert_eq!(
+            (ui.revision.clone(), ui.revision_label.clone()),
+            (RevSpec::Head, None)
+        );
         ui.layout = Some(json!({"x": 1}));
         apply(&mut ui, &s, None, Command::ResetLayout).unwrap();
         assert_eq!(ui.layout, None);
@@ -405,4 +421,86 @@ fn view_equals_the_independent_oracle() {
         .collect();
     let want: Vec<String> = serde_json::from_value(h["revisions"].clone()).unwrap();
     assert_eq!(labels, want);
+}
+
+/// Found in iteration 2: the status history of a question or task was always empty.
+#[test]
+fn status_history_covers_every_kind_not_only_claims() {
+    let r = Scratch::new();
+    let q = |status: &str| {
+        format!("---\nid: Q-0001\nkind: question\nstatus: {status}\ntitle: \"q\"\n---\n\n## Statement\n\nWhy?\n")
+    };
+    r.commit(
+        &[("IDS.txt", "Q-0001\n"), ("questions/Q-0001.md", &q("open"))],
+        "open",
+    );
+    r.commit(&[("questions/Q-0001.md", &q("answered"))], "answer");
+    let s = Session::open(r.path()).unwrap();
+    let i = s.inspect(&RevSpec::Head, "Q-0001").unwrap();
+    let statuses: Vec<&str> = i.history.iter().map(|(_, st)| st.as_str()).collect();
+    assert_eq!(statuses, ["open", "answered"]);
+}
+
+/// REVIEW-UI1 U1, U2, U3, U4, U5.
+#[test]
+fn review_ui1_duplicates_case_and_problems() {
+    let r = Scratch::new();
+    let rec = |id: &str, kind: &str, needs: &str| {
+        format!("---\nid: {id}\nkind: {kind}\nstatus: open\ntitle: \"x\"\nneeds: [{needs}]\n---\n\n## Statement\n\nx\n")
+    };
+    r.commit(
+        &[
+            ("IDS.txt", "Q-0001\nT-0001\nT-0002\n"),
+            ("questions/Q-0001.md", &rec("Q-0001", "question", "Author")),
+            ("tasks/Q-0001.md", &rec("Q-0001", "task", "")),
+            ("tasks/T-0001.md", &rec("T-0001", "task", "")),
+            ("tasks/T-0002.md", "no front matter\n"),
+        ],
+        "dups",
+    );
+    let s = Session::open(r.path()).unwrap();
+    let q = s.queue(&RevSpec::Head, &QueueFilter::default()).unwrap();
+    // U5: `Author` counts as the author
+    let author = s
+        .queue(
+            &RevSpec::Head,
+            &QueueFilter {
+                only_author: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(ids(&author), ["Q-0001"]);
+    // U1: J passes over both copies of Q-0001
+    let mut sel = None;
+    let mut seen = vec![];
+    for _ in 0..4 {
+        sel = next_row(&q.rows, sel.as_deref());
+        seen.push(sel.clone().unwrap());
+    }
+    assert!(seen.contains(&"T-0001".to_string()), "{seen:?}");
+    assert_eq!(prev_row(&q.rows, Some("T-0001")).as_deref(), Some("Q-0001"));
+    // U4: the unreadable record is listed as a problem, not silently missing
+    assert!(
+        q.problems.iter().any(|(p, _)| p == "tasks/T-0002.md"),
+        "{:?}",
+        q.problems
+    );
+    // U2: the duplicate is named in the inspector
+    let i = s.inspect(&RevSpec::Head, "Q-0001").unwrap();
+    assert!(
+        i.warnings.iter().any(|w| w.contains("also exists in")),
+        "{:?}",
+        i.warnings
+    );
+    // U3: a lower-case id selects the record
+    let mut ui = UiState::default();
+    pulse::command::apply(
+        &mut ui,
+        &s,
+        None,
+        pulse::command::Command::Select("t-0001".into()),
+    )
+    .unwrap();
+    assert_eq!(ui.selected.as_deref(), Some("T-0001"));
 }

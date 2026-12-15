@@ -82,6 +82,11 @@ pub const CATALOG: &[CommandInfo] = &[
         help: "restore the default panel layout",
     },
     CommandInfo {
+        name: "refresh",
+        key: "F5",
+        help: "read HEAD again; until then the window shows the commit it opened (window only)",
+    },
+    CommandInfo {
         name: "focus_next_panel",
         key: "Tab / Shift+Tab",
         help: "move focus to the next or previous panel (window only)",
@@ -117,7 +122,15 @@ pub fn apply(
     match cmd {
         Command::SetRevision(rev) => {
             let commit = session.resolve(&rev)?;
-            ui.revision = rev;
+            // A typed name is pinned to the commit it names now (REVIEW-UI1 U7); "HEAD" stays the
+            // session's head, which only moves on an explicit refresh (U6).
+            let (spec, label) = match rev {
+                RevSpec::Commit(name) if name.trim() == "HEAD" => (RevSpec::Head, None),
+                RevSpec::Commit(name) => (RevSpec::Commit(commit.clone()), Some(name)),
+                RevSpec::Head => (RevSpec::Head, None),
+            };
+            ui.revision = spec;
+            ui.revision_label = label;
             Ok(changed(format!(
                 "viewing {}",
                 crate::git::Git::short(&commit)
@@ -125,9 +138,16 @@ pub fn apply(
         }
         Command::Select(id) => {
             let id = id.trim().to_string();
-            if id.is_empty() || id.chars().any(char::is_whitespace) {
+            if id.is_empty() || id.chars().any(|c| c.is_whitespace() || c.is_control()) {
                 return Err(Error(format!("{id:?} is not an identifier")));
             }
+            // Identifiers are upper case; `c-0013` means C-0013 (REVIEW-UI1 U3).
+            let upper = id.to_ascii_uppercase();
+            let id = if crate::record::is_id(&upper) {
+                upper
+            } else {
+                id
+            };
             ui.selected = Some(id);
             Ok(changed(None))
         }
