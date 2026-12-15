@@ -159,6 +159,17 @@ struct Log {
 
 impl Log {
     fn open(dir: &Path) -> Log {
+        // REVIEW-UI3 K9: keep the log from growing across starts: cut it to its last 1 MiB.
+        const KEEP: u64 = 1 << 20;
+        let path = dir.join("control.log");
+        if std::fs::metadata(&path).is_ok_and(|m| m.len() > KEEP) {
+            if let Ok(bytes) = std::fs::read(&path) {
+                let tail = &bytes[bytes.len() - KEEP as usize..];
+                // start at a line boundary so no line is cut in half
+                let from = tail.iter().position(|b| *b == b'\n').map_or(0, |i| i + 1);
+                let _ = std::fs::write(&path, &tail[from..]);
+            }
+        }
         let file = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -495,6 +506,17 @@ impl Control {
             .or_else(default_token_path)
             .ok_or_else(|| refuse("no token file: set --control-token-file".into()))?;
         let token_path = absolutize(&token_path);
+        // REVIEW-UI3 K5: outside the per-user default folder the token is protected only as well
+        // as the chosen folder is; say so once at start.
+        if let Some(default) = default_token_path().map(|d| absolutize(&d)) {
+            let (chosen_dir, default_dir) = (token_path.parent(), default.parent());
+            if chosen_dir != default_dir {
+                eprintln!(
+                    "pulse-ui: warning: the control token file is outside the per-user folder; \
+                     anyone who can read that folder can control this window"
+                );
+            }
+        }
         let mut roots: Vec<&Path> = Vec::new();
         if let Some(r) = &cfg.read_root {
             roots.push(r);

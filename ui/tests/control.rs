@@ -801,3 +801,23 @@ fn k1_screenshot_path_allowlist() {
         );
     }
 }
+
+/// REVIEW-UI3 K9: a log over 1 MiB is cut to its last 1 MiB at start, on a line boundary.
+#[test]
+fn k9_the_log_is_cut_to_its_last_mebibyte() {
+    let (_t, repo) = clone_bundle("half-life-3");
+    let tok = tempfile::tempdir().unwrap();
+    let dir = tok.path().join("ctl");
+    std::fs::create_dir_all(&dir).unwrap();
+    let line = "0 request op state result ok\n";
+    std::fs::write(
+        dir.join("control.log"),
+        line.repeat(3 * (1 << 20) / line.len()),
+    )
+    .unwrap();
+    let c = Control::start(cfg_for(&tok, &repo)).unwrap();
+    drop(c);
+    let text = std::fs::read_to_string(dir.join("control.log")).unwrap();
+    assert!(text.len() <= (1 << 20) + 200, "{} bytes", text.len());
+    assert!(text.starts_with('0'), "starts at a line boundary");
+}

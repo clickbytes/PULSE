@@ -112,3 +112,6 @@ Commit: none. The only file changed by this final check is this section of `docs
 
 - K12 fixed: a connection over the limit gets `busy`, a FIN and a short drain on its own thread, so Windows no longer resets it before the client reads the answer. Against the release window the independent client's `attack` then passed 20 of 20 in four runs in a row (before: intermittent failures of 27, 29 and 31-34). Control tests: 28 on Windows, three runs; 29 on Linux.
 - K10 fixed (19:50): an unknown option, an option without its value, or a second repository path stops the start with exit code 2 and a message (`--contrl 0`, `--state`, two paths and `-x` tried on the release binary); a normal start still opens the window.
+- K9 fixed (19:51): the log is cut to its last 1 MiB at start, on a line boundary; test `k9_the_log_is_cut_to_its_last_mebibyte`.
+- K5 fixed (19:51): a token file outside the per-user default folder prints a warning at start (no ACL check, as decided).
+- Still open for iteration 3: K3 (busy means not applied), K4 (hard-link placement), K7 (port-file write errors), K11 (whole-line timeout).
