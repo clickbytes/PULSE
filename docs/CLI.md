@@ -1,0 +1,46 @@
+# `pulse` command line
+
+Every command reads git objects and prints JSON on stdout. Nothing is written to a research
+repository; the only file `pulse` writes is the state file you name with `--state`. Revisions default
+to `HEAD`. Build with `cargo build --release`; the binary is `target/release/pulse`.
+
+Run `pulse help` for the exact synopsis. Times were measured on 2026-12-15 on one Windows machine with the repositories of the lab workspace;
+"not timed" means no measurement was made.
+
+| Command | Question it answers | Measured |
+|---|---|---|
+| `workspace <root> [--no-status]` | Which submodule sits where, against the commit the workspace pins (pinned, ahead, behind, diverged, not checked out)? | 47 submodules, 13 s |
+| `formats <repo>` | Which record format does the repository use (ResearchGraph records, TOML registry)? | < 1 s |
+| `scan <repo>` | How many records of each kind, which are malformed, which identifiers have no record? | < 1 s |
+| `relations <repo>` | Declared edges between records, and prose citations as a separate kind. | < 1 s |
+| `registry <repo> [--history]` | Claims of `registry/*.toml`; with `--history` the status transitions and statement edits over all commits. | 1 to 2 s on 131 commits |
+| `claim <repo> <ID>` | Status history, first tag, statement edits of one claim. | not timed |
+| `edits <repo>` | All statement edits, split into draft / post-release / unreleased, and reused identifiers. | 2 s on half-life-3 |
+| `inbox <repo>` | Which records are `open` or `proposed`, what each `needs`, which blockers are not settled. | not timed |
+| `retro <repo> <ID> --rev THEN [--now REV]` | What did the record say at THEN, and what did later commits correct (status, statement, support, dependants)? | not timed |
+| `pins <consumer> <source> --source-name N` | Do the inputs a consumer pins still match the source repository? | not timed |
+| `inputs <repo>` | Declared external inputs and whether their bytes are in the repository. | not timed |
+| `since <repo> <from>` | What changed between two revisions; says when `from` is not an ancestor. | not timed |
+| `eval`, `sample` | Evaluate a synthetic fixture with its declared rule (`exp-v1`, `budget-v1`). | not timed |
+| `capture`, `reopen`, `compare`, `visit` | Freeze a record at a commit, reopen it unchanged, compare it with another revision, see changes since the last visit. | not timed |
+
+## Reading the answers
+
+- An absent thing is stated, not replaced: `present: false`, `available_in_repo: false`,
+  `unavailable`. No command falls back to newer bytes.
+- Findings the reader could not interpret are listed, not dropped: `problems` (records), 
+  `unparsable_files` and `malformed_claims` (registry), `commits_with_unreadable_registry` (history).
+- The statement of a record is read at the commit you name. A later commit cannot change a historical
+  answer; `retro` shows the difference between two commits and does not edit either.
+- Prose citations (`cites`) are never mixed with declared edges. A tool that read declared fields only
+  would say the withdrawal of C-0012 in half-life-3 affects nothing; the repository's prose cites it once.
+
+## Examples
+
+```
+pulse workspace /path/to/lab --no-status
+pulse inbox /path/to/half-life-3
+pulse retro /path/to/half-life-3 C-0012 --rev 9444f6d^
+pulse registry /path/to/time-matters --history
+pulse capture /path/to/half-life-3 C-0020 --state pulse-state.json
+```

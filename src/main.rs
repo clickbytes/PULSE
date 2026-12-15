@@ -13,6 +13,8 @@ const USAGE: &str = "pulse <command> [options]
   scan     <repo> [--rev REV]                     record counts, identity checks, malformed records
   relations <repo> [--rev REV]                    declared relations and Markdown mentions between records
   registry <repo> [--rev REV] [--history]         TOML claim registry: counts, or status transitions over history
+  inbox    <repo> [--rev REV]                     records awaiting a decision (open or proposed), with unsettled blockers
+  retro    <repo> <ID> --rev THEN [--now REV]     the record as it stood at THEN, and what a later revision corrected
   claim    <repo> <ID> [--rev REV]                status history, first tag and statement edits of a claim
   edits    <repo> [--rev REV]                     draft and post-release statement edits of all claims
   pins     <consumer> <source> --source-name N    verify a consumer's pinned inputs against a source repository
