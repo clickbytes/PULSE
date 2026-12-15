@@ -3,6 +3,7 @@ pub mod git;
 pub mod inputs;
 pub mod pins;
 pub mod record;
+pub mod rules;
 pub mod since;
 pub mod state;
 pub mod timeline;

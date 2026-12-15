@@ -1,7 +1,7 @@
 //! `pulse` command line. Every command reads git objects only and prints JSON.
 use pulse::git::{Error, Git, Result};
 use pulse::state::State;
-use pulse::{inputs, pins, record, since, timeline};
+use pulse::{inputs, pins, record, rules, since, timeline};
 use serde_json::Value;
 
 const USAGE: &str = "pulse <command> [options]
@@ -13,6 +13,8 @@ const USAGE: &str = "pulse <command> [options]
            [--consumer-rev R] [--source-rev R] [--file PATH]
   inputs   <repo> [--rev REV] [--file PATH]       declared external inputs and whether they are available
   since    <repo> <from-rev> [--rev REV]          changes between two revisions
+  eval     <fixture-dir> [--manifest NAME]        evaluate a fixture with its declared rule (never reads expected.json)
+  sample   <fixture-dir> <view> <ID> [--manifest NAME]   one sample in one view; absent is explicit
   capture  <repo> <ID> [--rev REV] --state FILE   freeze a record at a commit (idempotent)
   reopen   <repo> <selection> --state FILE        show the frozen record; unavailable sources are reported
   compare  <repo> <selection> [--rev REV] --state FILE   frozen record against another revision
@@ -54,7 +56,15 @@ fn run(args: &[String]) -> Result<Value> {
     let pos = positional(rest);
     let rev = opt(rest, "--rev").unwrap_or_else(|| "HEAD".into());
     let repo = || Git::open(need(&pos, 0)?.as_str());
+    let manifest = opt(rest, "--manifest").unwrap_or_else(|| "manifest.json".into());
     match cmd.as_str() {
+        "eval" => rules::evaluate(std::path::Path::new(need(&pos, 0)?), &manifest),
+        "sample" => rules::sample(
+            std::path::Path::new(need(&pos, 0)?),
+            &manifest,
+            need(&pos, 1)?,
+            need(&pos, 2)?,
+        ),
         "scan" => Ok(record::load(&repo()?, &rev)?.summary()),
         "claim" => timeline::claim_report(&repo()?, &rev, need(&pos, 1)?),
         "edits" => timeline::all_statement_edits(&repo()?, &rev),
