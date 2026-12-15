@@ -58,18 +58,18 @@ pub const CATALOG: &[CommandInfo] = &[
     },
     CommandInfo {
         name: "toggle_ready_filter",
-        key: "R",
+        key: "E",
         help: "show only records that are ready",
     },
     CommandInfo {
         name: "set_filter_text",
         key: "Ctrl+K",
-        help: "filter by id or title",
+        help: "filter by id or title; Enter on a full identifier selects that record, also outside the queue",
     },
     CommandInfo {
         name: "set_revision",
         key: "Ctrl+R",
-        help: "choose the revision to view",
+        help: "choose the revision to view: HEAD, a tag, or any typed revision such as 9444f6d^",
     },
     CommandInfo {
         name: "capture",
@@ -80,6 +80,21 @@ pub const CATALOG: &[CommandInfo] = &[
         name: "reset_layout",
         key: "Ctrl+Shift+0",
         help: "restore the default panel layout",
+    },
+    CommandInfo {
+        name: "focus_next_panel",
+        key: "Tab / Shift+Tab",
+        help: "move focus to the next or previous panel (window only)",
+    },
+    CommandInfo {
+        name: "close_tab",
+        key: "Ctrl+W",
+        help: "close the focused tab; refused for the Queue (window only)",
+    },
+    CommandInfo {
+        name: "close_picker",
+        key: "Esc",
+        help: "close the revision picker or the filter box (window only)",
     },
 ];
 

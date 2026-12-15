@@ -1,0 +1,103 @@
+{
+  "half-life-3": {
+    "at_parent_of_9444f6d": {
+      "claim": "C-0012",
+      "commit": "3c1912f2641e3e1aa8339c4ab6390d7b5b5ff355",
+      "status": "reported"
+    },
+    "commit": "dfb5cec41d9df2a896a1897455ca6dd6311a4dd8",
+    "inspect": {
+      "C-0012": {
+        "also_supports": {
+          "S-0002": [
+            "C-0015"
+          ]
+        },
+        "dependants": [],
+        "kind": "claims",
+        "present": true,
+        "status": "withdrawn",
+        "support": [
+          "S-0002"
+        ],
+        "title": "S04 Bright structure in rewetted soil crust: the crust's organic carbon is measured, the structure is not"
+      },
+      "C-0013": {
+        "also_supports": {
+          "S-0001": [
+            "C-0006",
+            "C-0014",
+            "C-0016"
+          ],
+          "S-0003": [
+            "C-0006"
+          ],
+          "S-0006": [],
+          "S-0007": []
+        },
+        "dependants": [],
+        "kind": "claims",
+        "present": true,
+        "status": "reported",
+        "support": [
+          "S-0001",
+          "S-0003",
+          "S-0006",
+          "S-0007"
+        ],
+        "title": "S08 Lost City methane: its carbon is radiocarbon-dead"
+      },
+      "Q-0001": {
+        "also_supports": {},
+        "dependants": [],
+        "kind": "questions",
+        "present": true,
+        "status": "proposed",
+        "support": [],
+        "title": "What is the hypothesis, stated so that an observation could refute it?"
+      }
+    },
+    "queue": {
+      "no_filter": [
+        "Q-0001",
+        "T-0001",
+        "Q-0009",
+        "Q-0002",
+        "Q-0004",
+        "Q-0006",
+        "T-0004",
+        "T-0005",
+        "T-0006",
+        "T-0007",
+        "T-0008"
+      ],
+      "only_author": [
+        "Q-0001",
+        "T-0001"
+      ],
+      "only_ready": [
+        "Q-0001",
+        "T-0001",
+        "Q-0009",
+        "Q-0002",
+        "Q-0004",
+        "Q-0006",
+        "T-0004",
+        "T-0005",
+        "T-0006",
+        "T-0007",
+        "T-0008"
+      ]
+    },
+    "revisions": [
+      "HEAD",
+      "v0.7.0",
+      "v0.6.0",
+      "v0.5.0",
+      "v0.4.0",
+      "v0.3.0",
+      "v0.2.0",
+      "v0.1.0"
+    ]
+  }
+}

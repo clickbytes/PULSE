@@ -302,9 +302,7 @@ mod commands {
         .unwrap();
         let e = apply(&mut ui, &s, Some(&mut st), Command::Capture).unwrap();
         let snap = e.captured.unwrap();
-        let again = st
-            .reopen(s.git(), snap["id"].as_str().unwrap())
-            .unwrap();
+        let again = st.reopen(s.git(), snap["id"].as_str().unwrap()).unwrap();
         assert_eq!(again["status"], "reported", "{again}");
     }
 
@@ -323,4 +321,88 @@ mod commands {
         keys.dedup();
         assert_eq!(keys.len(), n, "no key bound twice");
     }
+}
+
+/// G2 of docs/PLAN-IT2.md: the view equals the independent oracle (tools/oracle_view.py).
+#[test]
+fn view_equals_the_independent_oracle() {
+    let exp: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("fixtures/real/expected_view.json")).unwrap(),
+    )
+    .unwrap();
+    let h = &exp["half-life-3"];
+    let (_t, s) = hl3();
+    assert_eq!(s.head(), h["commit"].as_str().unwrap());
+    let filters = [
+        ("no_filter", QueueFilter::default()),
+        (
+            "only_author",
+            QueueFilter {
+                only_author: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "only_ready",
+            QueueFilter {
+                only_ready: true,
+                ..Default::default()
+            },
+        ),
+    ];
+    for (name, f) in filters {
+        let got: Vec<String> = s
+            .queue(&RevSpec::Head, &f)
+            .unwrap()
+            .rows
+            .into_iter()
+            .map(|r| r.id)
+            .collect();
+        let want: Vec<String> = serde_json::from_value(h["queue"][name].clone()).unwrap();
+        assert_eq!(got, want, "queue {name}");
+    }
+    for (id, e) in h["inspect"].as_object().unwrap() {
+        let i = s.inspect(&RevSpec::Head, id).unwrap();
+        assert_eq!(
+            i.presence == Presence::Present,
+            e["present"] == true,
+            "{id}"
+        );
+        assert_eq!(i.kind.as_deref(), e["kind"].as_str(), "{id} kind");
+        assert_eq!(i.status.as_deref(), e["status"].as_str(), "{id} status");
+        assert_eq!(i.title.as_deref(), e["title"].as_str(), "{id} title");
+        let sup: Vec<&str> = i.support.iter().map(|r| r.id.as_str()).collect();
+        let want: Vec<&str> = e["support"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_str().unwrap())
+            .collect();
+        assert_eq!(sup, want, "{id} support");
+        for r in &i.support {
+            let want: Vec<String> =
+                serde_json::from_value(e["also_supports"][&r.id].clone()).unwrap();
+            assert_eq!(r.also_supports, want, "{id} {} also supports", r.id);
+        }
+        let mut deps = i.rests_on_it.clone();
+        deps.sort();
+        let want: Vec<String> = serde_json::from_value(e["dependants"].clone()).unwrap();
+        assert_eq!(deps, want, "{id} dependants");
+    }
+    let at = &h["at_parent_of_9444f6d"];
+    let then = s
+        .inspect(
+            &RevSpec::Commit(at["commit"].as_str().unwrap().into()),
+            "C-0012",
+        )
+        .unwrap();
+    assert_eq!(then.status.as_deref(), at["status"].as_str());
+    let labels: Vec<String> = s
+        .revisions()
+        .unwrap()
+        .into_iter()
+        .map(|r| r.label)
+        .collect();
+    let want: Vec<String> = serde_json::from_value(h["revisions"].clone()).unwrap();
+    assert_eq!(labels, want);
 }

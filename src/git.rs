@@ -208,23 +208,31 @@ impl Git {
     pub fn tree_entries(&self, rev: &str, dir: &str) -> Result<Vec<(String, String, String)>> {
         let spec = format!("{dir}/");
         let out = self.raw(&["ls-tree", "-z", rev, &spec])?;
+        // A path that does not exist exits 0 with no output; a failure is a damaged tree or a bad
+        // revision and must not read as an empty directory (REVIEW-IT5 R4).
         if !out.status.success() {
-            return Ok(vec![]);
+            return Err(Error(format!(
+                "git ls-tree {rev} {spec} failed: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            )));
         }
         let text = String::from_utf8_lossy(&out.stdout).into_owned();
-        Ok(text
-            .split('\0')
-            .filter_map(|e| {
-                let (meta, path) = e.split_once('\t')?;
-                let mut m = meta.split_whitespace();
-                let (_, kind, sha) = (m.next()?, m.next()?, m.next()?);
-                Some((
-                    path.rsplit('/').next()?.to_string(),
-                    kind.to_string(),
-                    sha.to_string(),
-                ))
+        text.split('\0')
+            .filter(|e| !e.is_empty())
+            .map(|e| {
+                let parsed = e.split_once('\t').and_then(|(meta, path)| {
+                    let mut m = meta.split_whitespace();
+                    let (_, kind, sha) = (m.next()?, m.next()?, m.next()?);
+                    Some((
+                        path.rsplit('/').next()?.to_string(),
+                        kind.to_string(),
+                        sha.to_string(),
+                    ))
+                });
+                // Valid git output always parses; anything else is an error, not a lost record (R3).
+                parsed.ok_or_else(|| Error(format!("unexpected answer from git ls-tree: {e:?}")))
             })
-            .collect())
+            .collect()
     }
 
     /// Paths of the submodules named in `.gitmodules` at HEAD. Read with `-z`, because a submodule

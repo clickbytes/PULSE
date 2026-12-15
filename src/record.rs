@@ -200,7 +200,12 @@ pub fn load(git: &Git, rev: &str) -> Result<Snapshot> {
                     continue;
                 }
                 let upper = name.to_ascii_uppercase();
-                if upper.strip_suffix(".MD").is_some_and(|s| is_id(s.trim())) {
+                // Also a name with non-ASCII letters in it, such as `C-0004é.md` (REVIEW-IT5 R1):
+                // an identifier is ASCII, so such a file can only be a misspelt record.
+                if upper
+                    .strip_suffix(".MD")
+                    .is_some_and(|s| is_id(s.trim()) || !s.is_ascii())
+                {
                     snap.problems.push(Problem {
                         path,
                         message: "file name is not exactly <ID>.md".into(),

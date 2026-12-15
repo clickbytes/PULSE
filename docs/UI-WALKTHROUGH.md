@@ -1,0 +1,84 @@
+# Keyboard walkthrough on half-life-3 (exit criteria X1 to X7)
+
+Status: **keys final** (the lead fixed them in `pulse::command::CATALOG` after T5), written for task T5 of iteration 2. Keys and expected texts marked "proposed
+wording" are not yet in the code; the lead records the final table when T4 and T7 are done. A kittest
+test runs each step and queries the expected text through AccessKit.
+
+## Preconditions
+
+- Repository: `D:\Git\origins\half-life-3` at `dfb5cec` (main). The same commit is in the bundle
+  `fixtures/real/half-life-3.bundle`, which the tests clone.
+- Start from a terminal in `D:\Git\PULSE`. Only step 1 is typed in a terminal; every later step is a
+  key press in the window.
+- Expected numbers come from `fixtures/real/expected_view.json`: queue of 11, two need the author,
+  all eleven are ready.
+
+## Keys used (proposed)
+
+| Key | Action |
+|---|---|
+| J | next row in the Queue, or next row in the panel that has focus |
+| K | previous row |
+| Home, End | first row, last row of the focused panel |
+| Enter | open the selected record in the Inspector |
+| Tab, Shift+Tab | move focus to the next or previous panel |
+| Ctrl+K | filter text box; typing an identifier and pressing Enter selects that record in the Inspector, also when it is not in the queue (proposed, see gap G1) |
+| A | toggle "needs author" |
+| E | toggle "ready only" |
+| Ctrl+R | open the revision picker; typing a revision and pressing Enter sets it (proposed, see gap G2) |
+| Esc | close the revision picker |
+| Ctrl+Shift+0 | reset the layout |
+| Ctrl+W | close the focused tab; refused for the Queue |
+| Alt+F4 | close the window (operating system key, not a PULSE action) |
+
+## Steps
+
+Each step is "press X, expect Y". Y is one text that a kittest query must find on screen.
+
+1. Run `cargo run -p pulse-ui --release -- D:\Git\origins\half-life-3`. Expect "Queue". (X1: the four tabs Queue, Inspector, Evidence and History are shown.)
+2. Look at the Queue header. Expect "11 shown of 11". (X2)
+3. Press J. Expect "Q-0001" in the first row, selected in violet. (X2)
+4. Press A. Expect "2 shown of 11". (X2: needs author, Q-0001 and T-0001)
+5. Press A again. Expect "11 shown of 11". (X2)
+6. Press E. Expect "ready only" in the filter chips. The count stays "11 shown of 11", because all eleven records are ready on this repository. (X2, see gap G3)
+7. Press Ctrl+K, type "Q-0002", press Enter. Expect "1 shown of 11". (X2)
+8. Press Ctrl+K, delete the text, press Enter. Expect "11 shown of 11". (X2)
+9. Press Ctrl+K, type "C-0013", press Enter. Expect the Inspector title "S08 Lost City methane: its carbon is radiocarbon-dead". (X3; C-0013 is not in the queue, see gap G1)
+10. Press Tab until the Evidence panel has focus. Expect "S-0007" among the support rows, with S-0001, S-0003 and S-0006 above it. (X3)
+11. Press Home, then J to S-0001. Expect "also supports: C-0006, C-0014, C-0016" (proposed wording). (X3)
+12. Press End. Expect "Cited in prose (not reliance)" as a heading, with I-0002 under it. (X3: prose citations are listed apart from reliance.)
+13. Press Ctrl+R. Expect "HEAD" in the picker, with the tags listed after it. (X4) Press Esc; expect the picker closed (no "v0.7.0" visible). Press Ctrl+R again. (X6, closes G4)
+14. Type "9444f6d^" and press Enter. Expect "Viewing 9444f6d^; later corrections shown in amber" as the banner (proposed wording). (X4)
+15. Press Ctrl+K, type "C-0012", press Enter. Expect "reported" in the Inspector status row. (X4: status at the parent of 9444f6d)
+16. Look at the overlay under the status row. Expect "later correction: withdrawn" (proposed wording). The overlay is a separate line; the status row still says "reported". (X4)
+17. Press Ctrl+K, type "I-0002", press Enter. Expect "absent at 3c1912f" in the Inspector, and no status or title from HEAD. (X5: I-0002 is in main but not at 9444f6d^, which is 3c1912f)
+18. Press Ctrl+Shift+0. Expect "Layout reset" in the status bar (proposed wording). (X7)
+19. Press Tab until the Queue tab has focus, then press Ctrl+W. Expect "The Queue cannot be closed" in the status bar (proposed wording). (X7)
+20. Press Alt+F4, then start the window with the command of step 1 again. Expect "Layout restored" in the status bar (proposed wording). (X7: the layout is read from the state file.)
+
+## Exit criteria covered
+
+| Criterion | Steps |
+|---|---|
+| X1 window and four tabs | 1 |
+| X2 queue order, filters | 2 to 8 |
+| X3 support and also-supports of C-0013 | 9 to 12 |
+| X4 revision picker, correction overlay | 13 to 16 |
+| X5 absent state names the revision | 17 |
+| X6 every action by keyboard | all steps; Esc is not used by any step (gap G4) |
+| X7 layout saved, reset, Queue not closable | 18 to 20 |
+
+## Gaps found while writing this
+
+- **G1 (contract question for the lead).** The queue holds only open and proposed records, so C-0013
+  (status reported) cannot be reached from the queue. The walkthrough assumes that Ctrl+K also
+  selects any record by identifier. If the owner wants a different route, step 9 changes.
+- **G2 (contract question for the lead).** The revision picker lists HEAD and tags. X4 needs
+  `9444f6d^`, which is neither. Step 14 assumes a typed revision is accepted, which needs
+  `Revision` to accept `RevSpec::Commit` from the UI, as the contract already does.
+- **G3.** On half-life-3 every queue member is ready (no record has a blocked-by entry), so the ready
+  filter does not change the list. Step 6 can only check the filter chip, not that rows disappear.
+- **G4.** Esc has no step. Add one, for example after step 13 ("press Esc, expect the picker to close"),
+  if the owner wants it covered.
+- **G5.** Steps 14, 16, 18 and 20 use wording that is not yet in the code or in `docs/UX.md`. Each is marked
+  "proposed wording"; the lead records the final text.

@@ -1110,3 +1110,22 @@ fn a_directory_named_like_a_record_is_a_problem_and_blobs_are_read_by_id() {
             .collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn it5_r1_a_non_ascii_name_is_reported_and_r4_a_failed_listing_is_an_error() {
+    let r = Scratch::new();
+    r.commit(
+        &[
+            ("IDS.txt", "C-0001\n"),
+            ("claims/C-0001.md", &claim("C-0001", "reported", "fine")),
+            ("claims/C-0004\u{e9}.md", &claim("C-0004", "reported", "misspelt")),
+            ("claims/notes.md", "not a record, ASCII, ignored\n"),
+        ],
+        "names",
+    );
+    let snap = pulse::record::load(&r.git(), "HEAD").unwrap();
+    let probs: Vec<&str> = snap.problems.iter().map(|p| p.path.as_str()).collect();
+    assert_eq!(probs, ["claims/C-0004\u{e9}.md"], "{:?}", snap.problems);
+    assert!(r.git().tree_entries("0123456789abcdef0123456789abcdef01234567", "claims").is_err());
+    assert!(r.git().tree_entries("HEAD", "no-such-dir").unwrap().is_empty());
+}

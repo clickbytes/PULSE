@@ -107,3 +107,11 @@ Everything else in `names` is identical, including: a name with a space (`C-0002
 - Review only: no file under `src/` or `tests/` was changed; nothing committed. This report is the only file added to the repository.
 - Result: the commit keeps the old loader's output for every valid repository tested. The only output changes are two problem messages for a gitlink and a tree named like a record (R2 and 1c), both on invalid input.
 - Not run: `cargo test` at `42bdd87`; the timing comparison beyond one run of each binary on the 30 MiB record.
+
+### Lead's status, iteration 2 (2026-12-15)
+
+- R1 fixed: a name with non-ASCII letters that ends in `.md` is a problem `file name is not exactly <ID>.md` (`src/record.rs`). Regression `it5_r1_a_non_ascii_name_is_reported_and_r4_a_failed_listing_is_an_error` in `tests/review.rs`.
+- R2 kept: the problem's `path` carries the file, so the message does not repeat it.
+- R3 fixed: an `ls-tree` line that does not parse is an error, not a dropped record (`Git::tree_entries`).
+- R4 fixed: a failing `ls-tree` is an error; a path that does not exist still lists as empty (git exits 0 for it, checked). Same regression test.
+- R5 was fixed in iteration 1 (`read_blob` refuses an empty id).
