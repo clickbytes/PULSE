@@ -116,6 +116,9 @@ pub struct Inspector {
     pub status: Option<String>,
     pub title: Option<String>,
     pub statement: Option<String>,
+    /// The text after the front matter, for records without a `## Statement` section.
+    #[serde(default)]
+    pub body: Option<String>,
     pub fields: Vec<(String, String)>,
     pub support: Vec<SupportRow>,
     pub rests_on_it: Vec<String>,
@@ -378,6 +381,7 @@ impl Session {
                     status: Some(c.status.clone()),
                     title: None,
                     statement: Some(c.statement.clone()),
+                    body: None,
                     fields: vec![
                         ("file".into(), c.file.clone()),
                         ("kind".into(), c.kind.clone()),
@@ -397,6 +401,7 @@ impl Session {
                 status: None,
                 title: None,
                 statement: None,
+                body: None,
                 fields: vec![],
                 support: vec![],
                 rests_on_it: vec![],
@@ -440,6 +445,7 @@ impl Session {
                 .get("title")
                 .map(|t| t.trim().trim_matches('"').to_string()),
             statement: rec.statement(),
+            body: Some(rec.body.trim().to_string()).filter(|b| !b.is_empty()),
             fields: rec
                 .fields
                 .iter()
