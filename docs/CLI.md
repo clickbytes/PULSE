@@ -1,7 +1,7 @@
 # `pulse` command line
 
 Every command reads git objects and prints JSON on stdout. Nothing is written to a research
-repository; the only file `pulse` writes is the state file you name with `--state`. Revisions default
+repository; the only file `pulse` writes is the state file you name with `--state`. An absent state file is a first run; a file of the wrong shape, `{}` included, is refused as damage (D26). Revisions default
 to `HEAD`. Build with `cargo build --release`; the binary is `target/release/pulse`.
 
 Run `pulse help` for the exact synopsis. Times were measured on 2026-12-15 on one Windows machine with the repositories of the lab workspace;

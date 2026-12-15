@@ -84,3 +84,10 @@ Decisions taken for the open items:
 - **F15/F16.** Declared fields use the same identifier boundaries as prose; a link target is the first
   whitespace-separated token.
 - **R2** (skipped): not a defect for the documented use.
+
+## Status in iteration 3 (lead, 2026-12-15)
+
+- R2 fixed: a missing path with a space hung the batch reader; reproduced by the open-items register, test `it1_r2_a_missing_path_with_a_space_does_not_hang_the_batch_reader` (it hangs on the old code).
+- R3 recorded as decision D24 (first tag in history order).
+- R10 fixed earlier: a single `[claim]` table is reported as a malformed entry.
+- R11 fixed earlier: tags and per-claim reads go through the shared batch reader.

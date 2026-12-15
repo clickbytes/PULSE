@@ -865,3 +865,50 @@ fn k4_placement_never_replaces_an_existing_file() {
     pulse_ui::control::write_shot(&fresh, b"\x89PNG ours").unwrap();
     assert_eq!(std::fs::read(&fresh).unwrap(), b"\x89PNG ours");
 }
+
+/// REVIEW-UI3 K2 (test gap named by the open-items register): without the token nothing about
+/// the request is validated. An unknown field without a token is `unauthorized`, not
+/// `bad_request`; a line that is not JSON pays the authentication delay and counts toward the
+/// three failures that close the connection.
+#[test]
+fn k2_nothing_is_validated_before_the_token() {
+    let r = rig_with(|c| c.auth_delay = Duration::from_millis(200));
+    let mut c = Client::open(r.port);
+    let v = c.call(&json!({"op": "state", "no_such_field": 1}));
+    assert_eq!(err_kind(&v), "unauthorized");
+    let mut c = Client::open(r.port);
+    c.raw(b"{\"op\": \"state\"\n");
+    let start = std::time::Instant::now();
+    assert_eq!(err_kind(&c.line().unwrap()), "bad_request");
+    assert!(
+        start.elapsed() >= Duration::from_millis(150),
+        "the delay applies"
+    );
+    c.raw(b"{nope\n");
+    assert_eq!(err_kind(&c.line().unwrap()), "bad_request");
+    c.raw(b"{nope\n");
+    assert_eq!(err_kind(&c.line().unwrap()), "bad_request");
+    assert!(c.closed(), "the third failure closes the connection");
+    // With the token, an unknown field is a plain bad request.
+    let mut c = Client::open(r.port);
+    let v = c.call(&json!({"token": r.token, "op": "state", "no_such_field": 1}));
+    assert_eq!(err_kind(&v), "bad_request");
+}
+
+/// REVIEW-UI3 K10 (test gap): the window binary refuses an unknown option, an option without
+/// its value and a second repository path, with exit code 2, before any window opens.
+#[test]
+fn k10_the_window_refuses_bad_start_arguments() {
+    let exe = env!("CARGO_BIN_EXE_pulse-ui");
+    for args in [
+        &["--contrl", "0"][..],
+        &["--state"][..],
+        &["a", "b"][..],
+        &["-x"][..],
+    ] {
+        let out = std::process::Command::new(exe).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.starts_with("pulse-ui: "), "{args:?}: {err}");
+    }
+}

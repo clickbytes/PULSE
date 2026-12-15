@@ -2,6 +2,24 @@
 
 Working record of sustained iterations. Newest first. The plan for iteration 2 (first read-only window, 3 hours, lead + Sonnet + Haiku) is in `docs/PLAN-IT2.md`. Each entry has the question, the evidence and what it changed. Team: lead (integration, Rust, review, records) and one worker (independent Python oracles, then review). The worker never edits the same files as the lead.
 
+## Iteration 3 · 2026-12-15 20:23 → (planned end 23:23): closing open topics
+
+Goal set by the owner: close what is open, UI or not. Branch `iter/it3-closing` on top of `iter/it2-m2-ui`. Team: lead (Opus); one Haiku worker (open-items register, then core test gaps in `tests/gaps.rs`); one Sonnet worker from 20:37 (view nits U10 to U16).
+
+**Method.** Haiku first built `docs/OPEN-ITEMS.md` from every review and decision record: 1 bug, 9 risks, 18 nits, 21 deferred by decision, 7 already fixed but still listed as open. Each row below closes one row of that register.
+
+| Item | Result | Evidence |
+|---|---|---|
+| UI3-K11 whole-line timeout | fixed | `k11_a_trickled_line_is_closed_at_the_line_deadline` fails on the old code (connection held 3 s), passes now |
+| UI3-K4 placement race | fixed: hard link, never replace | `k4_placement_never_replaces_an_existing_file`; Linux 32 control tests |
+| IT1-R2 batch reader hang (the register's only open bug, reproduced) | fixed: one parser for git's answer line | `it1_r2_...` hangs on the old code, passes now; 103 core tests with live data, oracles, fixtures unchanged |
+| IT2-LINUX no Linux desktop run | done under Xvfb with software OpenGL (`tools/linux_window.sh`) | release window on Linux: walkthrough 16/16, attack 20/20, `docs/img/linux-window-c0013.png` |
+| Window hid why an open failed (found by the first Linux run, which opened an empty clone) | fixed | `a_command_after_a_failed_open_repeats_why_it_failed` |
+| UI3-K2, K10 test gaps | tests added | `k2_nothing_is_validated_before_the_token`, `k10_the_window_refuses_bad_start_arguments` |
+| DEC-REG review decisions only in reviews; UI3 (a) contradicted the spec | D24 to D35 in `docs/DECISIONS.md`; UI3 (a) superseded by D34 | |
+| WS-DOC, IT2-S11-DOC | oracle comparison rerun: 0 of 47 rows differ (was 5); limit written down | `docs/WORKSPACE-ORACLE.md` |
+| UI2-W8 to W10, IT1-R3, R10, R11, IT2-N9 doc | records updated | |
+
 ## Iteration 2 · 2026-12-15 17:07 → (planned end 20:07)
 
 **Question.** Can a native window answer the three PULSE questions on one real repository, with every visible number traced to an oracle? Plan and exit criteria X1 to X9: `docs/PLAN-IT2.md`. Team: lead (Opus), one Sonnet worker (`ui/`), one Haiku worker (oracle, walkthrough, reviews).

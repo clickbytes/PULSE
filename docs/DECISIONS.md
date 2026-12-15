@@ -31,3 +31,22 @@ These are handoff positions. Record later changes with the evidence, trade-off a
 ## Risks that can block release
 
 An incorrect agent status, silent context substitution, repeated action, leak across scopes, hidden contradicting evidence or incomplete recovery blocks the relevant operation. Fail explicitly and preserve evidence. Excessive complexity, redundant features, UI density and energy cost require measured comparison with the user's current workflow. Avoid treating the review ratings as acceptance tests.
+
+## Decisions taken in reviews
+
+Collected in iteration 3 (2026-12-15) from the status sections of the reviews, so each one lives in this register too. The review file keeps the evidence.
+
+| ID | Position | Source | Status |
+|---|---|---|---|
+| D24 | The first tag of a record is the first tag in history order: tags are ordered by the commit time of the tagged commit, not by when the tag was created. A tag added later to an old commit can move a record's edits from "post-release" to "draft". | REVIEW-IT1 R3, REVIEW-IT2 N2, N14 | Accepted; a creation-order rule would be a format change. |
+| D25 | A cursor belongs to a history, not to a checkout: clones that share a root commit share a cursor. A rewritten root is a rewritten history and is reported as "commit absent", never guessed. | REVIEW-IT2 N4, N5, N6 | Accepted; a per-checkout cursor needs a checkout identity (open question for the owner). |
+| D26 | A state file of the wrong shape, `{}` included, is refused as damage; only an absent file is the first run. | REVIEW-IT2 N9 | Accepted. |
+| D27 | The edit class `post-release` means "after the first tag in history order", not "released". Renaming it is a format change and waits for the next format version. | REVIEW-IT2 N11 | Deferred (follow-up of D14). |
+| D28 | `since` summarises a window; `pulse edits` is the authority for single edits and re-use. One class per claim per window; `across first tag` means the window contains the first tag. | REVIEW-IT4 N1 to N4 | Accepted. |
+| D29 | Hand-made or hostile workspaces (a gitfile pointing at the enclosing repository, a bare directory as `.git`, colon paths in `.gitmodules`) are recorded risks, not handled cases, until folders come from user choice. | REVIEW-IT4 N7 to N9, REVIEW-IT3 S11 | Accepted for the CLI; revisit for the workspace switcher (after D23). |
+| D30 | A `Git` value keeps one reader process and one cache for its lifetime: drop it before deleting the repository; a long-running process that must see `git replace` or pruning opens a new one. | REVIEW-IT3 S8, S9 | Accepted. |
+| D31 | Problems carry the file in `path`; messages do not repeat it. | REVIEW-IT5 R2 | Accepted. |
+| D32 | The window shell owns the state file and may call `pulse::state` and `Git::short`; panels stay under D21. | REVIEW-UI2 W11 | Accepted. |
+| D33 | The window resolves HEAD once per session and shows that commit until F5 reads HEAD again. | REVIEW-UI1 U6 | Accepted (key F5 in the walkthrough). |
+| D34 | Control channel: `busy` after the 5-second wait may still be applied on the next frame; a client reads `state` before a retry. A `busy` for a connection over the limit was never read and is not applied. This supersedes decision (a) of REVIEW-UI3 ("busy means not applied, cancelled"), which the code never implemented. | REVIEW-UI3 K3 | Accepted 2026-12-15; a request deadline that cancels is an option for later. |
+| D35 | A token file outside the per-user default folder is allowed with a warning at start; PULSE does not inspect folder permissions. | REVIEW-UI3 K5 | Accepted. |

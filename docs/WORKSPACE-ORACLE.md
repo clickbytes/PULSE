@@ -41,7 +41,9 @@ The oracle also counts `pin_not_available` = 0 and `no_pin` = 0. Pulse prints no
 
 ## Rows that differ
 
-Field-level comparison of 47 rows. Five rows differ, all in `commits_between` and all of
+**Update, iteration 3 (2026-12-15):** the comparison now gives `differing_row_count` 0 of 47. Since iteration 1, `pulse workspace` prints `commits_between` as null on a diverged row, with the two one-sided counts (test `a_diverged_submodule_reports_both_sides_not_zero`). The table below is the first run, kept as the record of the finding.
+
+Field-level comparison of 47 rows (first run). Five rows differ, all in `commits_between` and all of
 state `diverged from pin`. Every other field matches on every row, including `state`,
 `pinned` and `head`. The row sets are identical.
 
@@ -83,4 +85,8 @@ zero on both sides.
     ./target/release/pulse.exe workspace D:/Git --no-status > <scratch>/ws_rust.json
     py -3 -B tools/oracle_workspace.py D:/Git --compare <scratch>/ws_rust.json
 
-Expected: `differing_row_count` 5, `counts_differing` empty, `rows_compared` 47.
+Expected: `differing_row_count` 0, `counts_differing` empty, `rows_compared` 47 (run on 2026-12-15 in iteration 3; the first run gave 5, see above).
+
+## Limit
+
+The oracle treats a submodule as checked out when `<path>/.git` exists. An empty `.git` folder or a `.git` file pointing at a missing directory is not recognised as broken; the oracle then fails on `rev-parse` (REVIEW-IT3 S11, decision D29). `pulse workspace` checks with `git rev-parse` and reports such a folder as not checked out.

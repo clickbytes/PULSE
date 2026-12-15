@@ -76,7 +76,7 @@ Reviewer: independent security pass against `docs/CONTROL-CHANNEL.md` (decisions
 
 ## Lead's decisions (2026-12-15)
 
-- (a) K3: `busy` means "not applied". A command that has not started when its request times out is cancelled, never applied later.
+- (a) K3: `busy` means "not applied". A command that has not started when its request times out is cancelled, never applied later. **Superseded by D34** (iteration 3): the code never cancelled, and the spec now says `busy` may still apply.
 - (b) K2: the token is checked before anything else in the request is validated. A line that is not JSON, or has no valid token, counts as a failed authentication (1 s delay, closed after the third).
 - (c) K1: screenshot path components use an allowlist instead of a blocklist: each component matches `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`, the stem (before the first dot) is not a reserved device name in any case, and the last component ends in `.png`. Superscript digits, trailing spaces and dots, and `CONIN$`/`CONOUT$` are then refused by construction.
 - (d) K7: `control.port` is part of the specification (added to `docs/CONTROL-CHANNEL.md`); errors writing it are reported, not ignored.

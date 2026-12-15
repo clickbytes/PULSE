@@ -98,5 +98,5 @@ The committed walkthrough test (`ui/tests/walkthrough.rs`, steps 1-17 and 19) pa
 - W3, W6, W7, W12 fixed: errors are shown as `Error: ...` in rose, a failed count is `?`, never 0; tests inject errors.
 - W4, W5 fixed: chips read `(on)` / `(off)`; status-bar errors start with `Error: `.
 - W11 decided: D21 covers the panels; the app shell owns the state file and may use `pulse::state` and `Git::short` (comment in `ui/src/lib.rs`).
-- W8, W9, W10 open (nits): empty repository wording, Enter on a non-identifier, a layout that cannot be serialised.
+- W8, W9, W10 fixed in polish round 2 (commit 4709f8d): tests in `ui/tests/polish2.rs` (`an_empty_repository_says_it_has_no_commits` and the two after it). Iteration 3 added `a_command_after_a_failed_open_repeats_why_it_failed`.
 - Walkthrough steps 6, 18 and 19: the document now names the texts the window shows.
