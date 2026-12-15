@@ -1,6 +1,6 @@
 # Implementation report · M0–M1 on real repositories
 
-**Date:** 2026-12-15 · **Scope:** WP0–WP5 of [PLAN-REAL-REPOS.md](PLAN-REAL-REPOS.md). WP6 (the synthetic SEED and SYNAPSE rules `exp-v1` and `budget-v1` in Rust) is not started.
+**Date:** 2026-12-15 · **Scope:** WP0–WP5 of [PLAN-REAL-REPOS.md](PLAN-REAL-REPOS.md). WP6 (the synthetic SEED and SYNAPSE rules `exp-v1` and `budget-v1` in Rust) is not started. **Later:** WP6 was done in iteration 1 (rules A01 to A05, `docs/ACCEPTANCE.md`); iterations 2 and 3 added the window and closed the review findings. This report is kept as written for M0–M1; the current state is in [Architecture, as built](ARCHITECTURE.md#as-built-iterations-1-to-3) and [the iteration log](ITERATIONS.md).
 
 ## What exists
 

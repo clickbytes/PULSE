@@ -29,3 +29,29 @@ flowchart TB
 ## Packaging and evaluation
 
 A clean checkout of PULSE must eventually build without a sibling lab, language compiler, Git submodules, model credentials or cloud service. Measure cold and warm builds, dependencies, installed size, idle CPU, memory, energy where measurable, input latency, graph expansion and reconnect cost on both platforms. Report hardware, OS, data size, warm-up, sample count and tails. Prior SQLite measurements cover only the queries described in R05. They give no frame-rate or native performance guarantee.
+
+## As built (iterations 1 to 3)
+
+The sections above are the original recommendation. This is what exists on 2026-12-15, with the decisions that changed it.
+
+~~~mermaid
+flowchart TB
+  UI["pulse-ui window (egui, egui_dock)"] -->|draws| View["pulse::view: queue, inspector, retro, revisions"]
+  UI -->|changes state only through| Cmd["pulse::command: one registry"]
+  Worker["worker thread"] --> View
+  UI --> Worker
+  Ctl["control channel: loopback, token"] --> Cmd
+  CLI["pulse CLI: scan, inbox, evidence, retro, replay, workspace"] --> View
+  CLI --> Cmd
+  View --> Core["record, relations, registry, timeline, since, rules"]
+  Core --> Git["pulse::git: one git cat-file --batch reader"]
+  Git --> Repo[("research repository: git objects at a commit")]
+  State["state file: window layout, cursors, frozen selections"] --- Cmd
+~~~
+
+- Git is the store (D13): PULSE reads objects at a commit through one long-running `git cat-file --batch` process and never needs a checkout. No SQLite yet; the only file PULSE writes is the state file.
+- Two crates (D20): `pulse`, the core with no GUI dependency, and `pulse-ui`, the window. The window draws only `pulse::view` and changes state only through `pulse::command` (D21), so the CLI (`pulse replay`), the window and agents share one set of commands.
+- The window loads views on a worker thread; the UI thread runs git only for single explicit actions (D37).
+- Agents can drive the real window through the control channel (`docs/CONTROL-CHANNEL.md`), which is off by default, bound to 127.0.0.1 and protected by a per-start token.
+- Verified on Windows (local) and Linux (CI, and the real window under Xvfb with `tools/linux_window.sh`). Every view is compared with an independent Python oracle on real repositories (`tools/oracle_*.py`).
+- Not built yet: the terminal UI, LINKZ proposals, executor adapters, the session host, MCP. A person has not yet walked the window by keyboard (`docs/UI-WALKTHROUGH.md`).

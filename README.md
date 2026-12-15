@@ -6,7 +6,7 @@
 
 PULSE is a local workspace for coordinating research across projects and AI agents. A researcher can inspect why a claim changed, follow the evidence to a specific sample, ask for a check and see what happened to that request in another project. The terminal and code editor are supporting tools.
 
-This repository seed contains the product specification, interactive design references, synthetic acceptance data, experiments and a first implementation brief. The native application has yet to be built. Unpack the whole directory and open START.html in a browser. The prototype alone also works offline. Use the original files locally if a repository viewer displays HTML as text.
+This repository contains the product specification, interactive design references, synthetic acceptance data, experiments, and the first implementation: a Rust core with a command line (`pulse`) and a read-only window (`pulse-ui`) that work on real research repositories. Run the window with `cargo run -p pulse-ui --release -- <path to a research repository>`. What is built and verified is listed in [Architecture, as built](docs/ARCHITECTURE.md#as-built-iterations-1-to-3). Unpack the whole directory and open START.html in a browser. The prototype alone also works offline. Use the original files locally if a repository viewer displays HTML as text.
 
 ## A five-minute walkthrough
 
@@ -29,6 +29,8 @@ This repository seed contains the product specification, interactive design refe
 | Testable outcomes | [Acceptance](docs/ACCEPTANCE.md) · [Fixture contract](contracts/README.md) |
 | The Rust core, its commands and what was verified | [CLI](docs/CLI.md) · [Implementation report](docs/IMPLEMENTATION-REPORT.md) · [Iteration log](docs/ITERATIONS.md) |
 | The first read-only window (M2 slice): how it was planned, its keys and its reviews | [Plan of iteration 2](docs/PLAN-IT2.md) · [Keyboard walkthrough](docs/UI-WALKTHROUGH.md) · [Review of the view layer](docs/REVIEW-UI1.md) · [Review of the window](docs/REVIEW-UI2.md) |
+| Agents driving the window, its threat model and security reviews | [Control channel](docs/CONTROL-CHANNEL.md) · [Security review](docs/REVIEW-UI3.md) · [Review of iteration 3](docs/REVIEW-CLOSE1.md) |
+| Everything the reviews found and where each item stands | [Open items](docs/OPEN-ITEMS.md) |
 | Prior work and evidence | [Archive guide](archive/README.md) |
 | Instructions for coding agents | [AGENTS.md](AGENTS.md) · [Launch prompt](prompts/INITIAL_AGENT.md) |
 
