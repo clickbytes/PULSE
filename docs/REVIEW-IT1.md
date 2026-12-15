@@ -29,7 +29,7 @@ Reviewer: independent pass over the Rust core, read-only with respect to `src/` 
 | F13 | bug | `src/git.rs:147-150` (`tags`) | A tag pointing at a blob (`git tag blobtag <blob>`) | `since`, `claim`, `edits`, `pins` fail with `expected commit type`, exit 2. `workspace.rs:82` silently uses `unwrap_or_default` (no tags) instead, so the two commands disagree. |
 | F14 | risk | `src/registry.rs:36` (closure `s`) | `status = 1` (integer), or a claim with no `id` | Silently `""`: `status_counts` gets `{"": 1}`; no unparsable entry, no error. |
 | F15 | risk | `src/relations.rs:23-36` (`ids_in`, used at line 64) | Declared field `sources: [C-00121]` | Edge `C-0001 sources C-0012` (the 7-digit token is not an identifier). `prose_ids` (lines 100-104) enforces the boundaries and rejects it. The RA09 brief regex `[A-Z]-\d{4}` has no lookaround, so the Python oracle agrees with Rust; RA11 uses lookarounds. Spec decision needed. |
-| F16 | risk | `src/relations.rs:45-52` (`link_targets`) | Link with a title: `[t](C-0012.md "title")` | No mention edge. The Python oracle takes the first whitespace token and counts it, so Rust and oracle disagree. |
+| F16 | risk | `src/relations.rs:45-52` (`link_targets`) | Link with a title: a Markdown link to a record whose target is followed by a quoted title | No mention edge. The Python oracle takes the first whitespace token and counts it, so Rust and oracle disagree. |
 | F17 | risk | `src/inputs.rs:22-23` | Upper-case SHA-256 in `inputs.tsv` for a file that matches | `verified: false`, `verified_count: 0`. The Python RA08 lowercases the digest. |
 | F18 | nit | `src/record.rs:76`; `src/rules.rs:204` | UTF-8 byte-order mark at the start of a record or CSV | Record: `missing opening --- of front matter` (reported, but the cause is not named). CSV: `CSV has no key column` (loud). Strip a leading U+FEFF in both. |
 
@@ -66,3 +66,21 @@ None of the current tests exercise: non-UTF-8 content or names (F10-F12), a tree
 2. Wrong output: F2 (verify the toplevel is the submodule), F4, F5, F13.
 3. Contract violations: F10, F11, F12 (report instead of abort or skip).
 4. Decisions: F8 (history walk flags), F9 (repository identity), F6 and F15 (grid and identifier semantics).
+
+
+## Status of the findings (lead, same iteration)
+
+All 18 verified findings and the read-only ones that changed behaviour are fixed; each has a
+regression test in `tests/review.rs` that reproduces the reviewer's input (F1-F18, R6, R7).
+Decisions taken for the open items:
+
+- **F8 history walk.** History is no longer simplified and a commit is compared with its own
+  parents, counting a value only if no parent had it (git's combined-diff rule). On the real
+  registry this leaves the 39 transitions and 4 edits unchanged; it only changes how many commits are
+  listed (131 instead of 91). The RA10 test no longer compares that one number, because the oracle
+  counts what default history simplification lists.
+- **F9 repository identity.** A saved key names the repository if that commit still exists here, so
+  deepening a shallow clone and merging an unrelated history keep selections and cursors valid.
+- **F15/F16.** Declared fields use the same identifier boundaries as prose; a link target is the first
+  whitespace-separated token.
+- **R2** (skipped): not a defect for the documented use.

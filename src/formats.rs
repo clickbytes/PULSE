@@ -4,20 +4,27 @@ use crate::{record, registry};
 use serde_json::{json, Value};
 
 pub fn detect(git: &Git, rev: &str) -> Result<Value> {
-    let snap = record::load(git, rev)?;
+    let commit = git.commit(rev)?;
+    // Presence only: nothing is parsed here, so this is cheap enough to run over a whole workspace.
+    let has_ids = git.read(&commit, "IDS.txt").ok().flatten().is_some();
+    let mut record_files = 0;
+    for dir in record::KINDS {
+        record_files += git
+            .list(&commit, dir)?
+            .iter()
+            .filter(|n| n.strip_suffix(".md").is_some_and(record::is_id))
+            .count();
+    }
     let mut found = Vec::new();
-    if !snap.ids.is_empty() || !snap.records.is_empty() {
-        found.push(json!({"format": "researchgraph", "evidence": format!("{} records, {} identifiers in IDS.txt", snap.records.len(), snap.ids.len()), "command": "pulse scan"}));
+    if has_ids || record_files > 0 {
+        found.push(json!({"format": "researchgraph", "evidence": format!("{record_files} record files{}", if has_ids { ", IDS.txt present" } else { "" }), "command": "pulse scan"}));
     }
-    let reg = registry::load(git, &mut git.batch()?, rev)?;
-    let (claims, bad) = (&reg.claims, &reg.unparsable);
-    if !claims.is_empty() || !bad.is_empty() || !reg.malformed.is_empty() {
-        found.push(json!({"format": "registry-toml", "evidence": format!("{} claims in registry/*.toml", claims.len()), "command": "pulse registry"}));
+    let reg = registry::load(git, &mut git.batch()?, &commit)?;
+    if !reg.claims.is_empty() || !reg.unparsable.is_empty() || !reg.malformed.is_empty() {
+        found.push(json!({"format": "registry-toml", "evidence": format!("{} claims in registry/*.toml", reg.claims.len()), "command": "pulse registry"}));
     }
-    let unread = snap.problems.iter().filter(|p| p.path != "IDS.txt").count();
     Ok(json!({
         "formats": found,
-        "unread_record_files": unread,
         "note": if found.is_empty() { "no known record format; nothing was read" } else { "" },
     }))
 }

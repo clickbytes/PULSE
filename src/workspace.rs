@@ -1,11 +1,16 @@
 //! A workspace is a repository whose submodules are research projects. This reports, for each one,
 //! where it stands against the commit the workspace pins: same, ahead, behind, diverged or
-//! missing. It reads local state only and never fetches.
+//! missing. It reads local state only and never fetches. Projects are independent, so they are
+//! examined in parallel.
 use crate::formats;
 use crate::git::{Git, Result};
 use serde_json::{json, Value};
+use std::path::Path;
+use std::sync::Mutex;
 
-fn submodule_paths(root: &Git) -> Result<Vec<String>> {
+const THREADS: usize = 8;
+
+fn submodule_paths(root: &Git) -> Vec<String> {
     let mut v: Vec<String> = root
         .lines_pub(&[
             "config",
@@ -19,7 +24,7 @@ fn submodule_paths(root: &Git) -> Result<Vec<String>> {
         .filter_map(|l| l.split_once(' ').map(|(_, p)| p.to_string()))
         .collect();
     v.sort();
-    Ok(v)
+    v
 }
 
 /// The commit the workspace records for a submodule path.
@@ -55,62 +60,78 @@ fn relation(sub: &Git, pin: &str, head: &str) -> (String, usize) {
     }
 }
 
-pub fn report(root_dir: &std::path::Path, with_status: bool) -> Result<Value> {
-    let root = Git::open(root_dir)?;
-    let mut rows = Vec::new();
-    for path in submodule_paths(&root)? {
-        let started = std::time::Instant::now();
-        let pin = pinned(&root, &path);
-        let dir = root_dir.join(&path);
-        let own_repository = dir.join(".git").exists();
-        let sub = if own_repository {
-            Git::open(&dir).ok()
-        } else {
-            None
-        };
-        let Some(sub) = sub else {
-            rows.push(json!({"path": path, "state": "not checked out", "pinned": pin.as_deref().map(Git::short)}));
-            continue;
-        };
-        let Ok(head) = sub.commit("HEAD") else {
-            rows.push(json!({"path": path, "state": "no commits"}));
-            continue;
-        };
-        let (rel, n) = pin
-            .as_deref()
-            .map_or(("no pin recorded".into(), 0), |p| relation(&sub, p, &head));
-        let dirty = if with_status {
-            sub.lines_pub(&["status", "--porcelain", "--untracked-files=no"])
-                .map(|l| l.len())
-                .ok()
-        } else {
-            None
-        };
-        let tags = sub.tags().unwrap_or_default();
-        let fmt: Vec<String> = formats::detect(&sub, "HEAD")
+fn row(root: &Git, root_dir: &Path, path: &str, with_status: bool) -> Value {
+    let pin = pinned(root, path);
+    let dir = root_dir.join(path);
+    // A folder that is not itself a repository (an uninitialised submodule) must not be read as the
+    // enclosing workspace.
+    let sub = if dir.join(".git").exists() {
+        Git::open(&dir).ok()
+    } else {
+        None
+    };
+    let Some(sub) = sub else {
+        return json!({"path": path, "state": "not checked out", "pinned": pin.as_deref().map(Git::short)});
+    };
+    let Ok(head) = sub.commit("HEAD") else {
+        return json!({"path": path, "state": "no commits"});
+    };
+    let (rel, n) = pin
+        .as_deref()
+        .map_or(("no pin recorded".into(), 0), |p| relation(&sub, p, &head));
+    let dirty = if with_status {
+        sub.lines_pub(&["status", "--porcelain", "--untracked-files=no"])
+            .map(|l| l.len())
             .ok()
-            .and_then(|f| {
-                f["formats"].as_array().map(|a| {
-                    a.iter()
-                        .filter_map(|x| x["format"].as_str().map(str::to_string))
-                        .collect()
-                })
+    } else {
+        None
+    };
+    let tags = sub.tags().unwrap_or_default();
+    let fmt: Vec<String> = formats::detect(&sub, "HEAD")
+        .ok()
+        .and_then(|f| {
+            f["formats"].as_array().map(|a| {
+                a.iter()
+                    .filter_map(|x| x["format"].as_str().map(str::to_string))
+                    .collect()
             })
-            .unwrap_or_default();
-        if std::env::var("PULSE_TRACE").is_ok() {
-            eprintln!("{path}: {:?}", started.elapsed());
+        })
+        .unwrap_or_default();
+    json!({
+        "path": path,
+        "state": rel,
+        "commits_between": n,
+        "pinned": pin.as_deref().map(Git::short),
+        "head": Git::short(&head),
+        "uncommitted_tracked_changes": dirty,
+        "latest_tag": tags.last().map(|t| t.name.clone()),
+        "formats": fmt,
+    })
+}
+
+pub fn report(root_dir: &Path, with_status: bool) -> Result<Value> {
+    let root = Git::open(root_dir)?;
+    let paths = submodule_paths(&root);
+    let next = Mutex::new(0usize);
+    let rows: Mutex<Vec<(usize, Value)>> = Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..THREADS.min(paths.len().max(1)) {
+            scope.spawn(|| loop {
+                let i = {
+                    let mut n = next.lock().unwrap();
+                    let i = *n;
+                    *n += 1;
+                    i
+                };
+                let Some(path) = paths.get(i) else { break };
+                let r = row(&root, root_dir, path, with_status);
+                rows.lock().unwrap().push((i, r));
+            });
         }
-        rows.push(json!({
-            "path": path,
-            "state": rel,
-            "commits_between": n,
-            "pinned": pin.as_deref().map(Git::short),
-            "head": Git::short(&head),
-            "uncommitted_tracked_changes": dirty,
-            "latest_tag": tags.last().map(|t| t.name.clone()),
-            "formats": fmt,
-        }));
-    }
+    });
+    let mut rows = rows.into_inner().unwrap();
+    rows.sort_by_key(|(i, _)| *i);
+    let rows: Vec<Value> = rows.into_iter().map(|(_, r)| r).collect();
     let count = |s: &str| rows.iter().filter(|r| r["state"] == s).count();
     Ok(json!({
         "submodules": rows.len(),

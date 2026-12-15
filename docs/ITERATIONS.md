@@ -23,10 +23,12 @@ Working record of sustained iterations. Newest first. Each entry has the questio
 | T1 | WP6: exp-v1, budget-v1, A01–A05 | lead | | done |
 | T2 | Oracle RA09 (relations) and RA10 (registry) | worker | | done, Rust matches both |
 | T3 | Compare Rust with RA09 and RA10 | lead | T2 | done |
-| T4 | `cites` edges: identifier mentions in prose | lead + worker oracle | T3 | oracle running, Rust next |
-| T5 | Independent review of `src/` | worker | T3 | running |
+| T4 | `cites` edges: identifier mentions in prose | lead + worker oracle | T3 | done: 179 edges, equal to the oracle (test RA11) |
+| T5 | Independent review of `src/` | worker | T3 | done (`docs/REVIEW-IT1.md`); all findings fixed with regression tests; second pass pending |
 | T6 | Registry history performance (91 commits took 14 to 27 s) | lead | | done: 2.7 s |
 | T7 | Format detector so `scan` names the format it found | lead | | done (`pulse formats`) |
+| T8 | Fix review findings, with a regression test per finding | lead | T5 | done (`tests/review.rs`, 15 tests) |
+| T9 | `pulse workspace` over the whole lab | lead | | done: 120+ s to 13 s |
 
 **Failed or discarded**
 
@@ -38,3 +40,7 @@ Working record of sustained iterations. Newest first. Each entry has the questio
 
 - The relations in half-life-3 declared in front matter are 49 edges. The oracle counted about 234 identifier mentions in prose, and 0 Markdown links to records. A graph from declared fields alone shows a small part of the real structure. Task T4 adds a separate `cites` kind so nothing from prose is mistaken for a declared dependency.
 - The registry transitions are 39 on 27 claims. The earlier hand count named three pair types; the oracle has five (adds `open->derived` 1 and `reproduced->derived` 2).
+- The review found real defects the first test suite did not: a registry loader that silently dropped malformed or unreadable files, a history walk that a merge could hide a change from, and a repository identity that broke on unshallowing. The fix for the history walk changed no result on the real data (39 transitions, 4 edits) and only the count of listed commits (91 to 131), which the RA10 test no longer compares because the oracle counts what history simplification lists.
+- The first `workspace` run took more than 120 s: one `git log` per tag (271 tags in one project). One `for-each-ref` call, the batch reader for records and a presence-only format detector, then 8 threads, brought it to 13 s for 47 submodules.
+- **Workspace state on 2026-12-15** (local read, no fetch): 40 of 47 projects at the pinned commit, 1 ahead (SEED-G, 7 commits), 1 behind (origins-of-organization, 69 commits), 5 diverged (quasars, fate-of-carbon, recurrent-abiogenesis-supplement, dessert, mass-confusion). Divergence usually means the local checkout is on another branch than the one the workspace pinned, which a workspace owner should look at.
+- A broken-link check caught my own review document quoting an example link. The check works.

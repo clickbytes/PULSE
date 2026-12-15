@@ -1,6 +1,6 @@
 //! ResearchGraph records: one Markdown file per record with `---` front matter.
 //! Unknown front-matter fields are kept (D15). A malformed record is reported, never skipped.
-use crate::git::{Git, Result};
+use crate::git::{Batch, Git, Result};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -145,12 +145,12 @@ pub fn parse_ids(text: &str) -> BTreeSet<String> {
 /// Loads every record and `IDS.txt` at a revision.
 /// Reads a file as UTF-8 text. Anything else becomes a problem entry, so one bad file never hides the rest.
 fn text_or_problem(
-    git: &Git,
+    batch: &mut Batch,
     commit: &str,
     path: &str,
     snap: &mut Snapshot,
 ) -> Result<Option<String>> {
-    match git.read(commit, path) {
+    match batch.read(commit, path) {
         Ok(None) => Ok(None),
         Ok(Some(bytes)) => match String::from_utf8(bytes) {
             Ok(t) => Ok(Some(t)),
@@ -178,7 +178,8 @@ pub fn load(git: &Git, rev: &str) -> Result<Snapshot> {
         commit: commit.clone(),
         ..Default::default()
     };
-    match text_or_problem(git, &commit, "IDS.txt", &mut snap)? {
+    let mut batch = git.batch()?;
+    match text_or_problem(&mut batch, &commit, "IDS.txt", &mut snap)? {
         Some(t) => snap.ids = parse_ids(&t),
         None if snap.problems.iter().any(|p| p.path == "IDS.txt") => {}
         None => snap.problems.push(Problem {
@@ -200,7 +201,7 @@ pub fn load(git: &Git, rev: &str) -> Result<Snapshot> {
                 }
                 continue;
             };
-            match text_or_problem(git, &commit, &path, &mut snap)? {
+            match text_or_problem(&mut batch, &commit, &path, &mut snap)? {
                 None if snap.problems.iter().any(|p| p.path == path) => {}
                 None => snap.problems.push(Problem {
                     path,

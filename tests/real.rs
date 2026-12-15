@@ -214,6 +214,26 @@ fn ra09_relations_in_half_life_3() {
     }
 }
 
+#[test]
+fn ra11_prose_citations_in_half_life_3_match_the_independent_oracle() {
+    let (_t, hl) = bundle("half-life-3");
+    let snap = record::load(&hl, "main").unwrap();
+    let got = pulse::relations::cites(&snap);
+    let text =
+        std::fs::read_to_string(root().join("fixtures/real/expected_relations.json")).unwrap();
+    let all: Value = serde_json::from_str(&text).unwrap();
+    let want = &all["RA11"];
+    for k in [
+        "edge_count",
+        "dangling",
+        "dangling_count",
+        "by_target_prefix",
+        "edges",
+    ] {
+        assert_eq!(got[k], want[k], "{k}");
+    }
+}
+
 /// Opt-in: needs the time-matters checkout at the pinned commit. Set PULSE_TIME_MATTERS to its path.
 #[test]
 fn ra10_time_matters_registry_when_available() {
