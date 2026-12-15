@@ -31,6 +31,27 @@ pub fn changes(git: &Git, from: &str, to: &str) -> Result<Value> {
         .filter(|(k, v)| so.get(*k).is_some_and(|o| o != *v))
         .map(|(k, v)| json!({"record": k, "from": so[k], "to": v}))
         .collect();
+    // Claims whose statement differs between the two revisions. The class says where the edit sits
+    // relative to the claim's first tag, as in `pulse edits`: after it, before it, or across it.
+    let mut statement_edits = Vec::new();
+    for r in new.records.iter().filter(|r| r.dir == "claims") {
+        let Some(before) = old.records.iter().find(|o| o.id == r.id && o.dir == r.dir) else {
+            continue;
+        };
+        if before.statement() == r.statement() {
+            continue;
+        }
+        let path = format!("claims/{}.md", r.id);
+        let class = match crate::timeline::first_tag(git, &tags, &path)? {
+            None => "unreleased",
+            Some(t) if git.is_ancestor(&t.commit, &a)? => "post-release",
+            // A tag at the end of the window contains every edit in it; one strictly inside
+            // splits the window into edits before and after the release.
+            Some(t) if t.commit != b && git.is_ancestor(&t.commit, &b)? => "across first tag",
+            Some(_) => "draft",
+        };
+        statement_edits.push(json!({"record": r.id, "class": class}));
+    }
     let dirs = ["data"];
     Ok(json!({
         "from_is_ancestor_of_to": linear,
@@ -41,6 +62,7 @@ pub fn changes(git: &Git, from: &str, to: &str) -> Result<Value> {
         "records_added": added,
         "records_removed": removed,
         "status_changes": changed,
+        "statement_edits": statement_edits,
         "data_files_added": git.added_between(&a, &b, &dirs)?,
     }))
 }

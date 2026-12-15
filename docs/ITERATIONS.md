@@ -34,6 +34,7 @@ Working record of sustained iterations. Newest first. Each entry has the questio
 | T13 | `pulse inbox`: what awaits a decision, with blockers | lead | T3 | done: RA13 equals an independent count (11 records, 2 for the author) |
 | T14 | Independent oracle for `pulse workspace` | worker, lead | T9 | done: 47 of 47 rows equal after one fix (`tools/oracle_workspace.py`, `docs/WORKSPACE-ORACLE.md`) |
 | T15 | Third review of the new code and its fixes | worker, lead | T12, T13 | done (`docs/REVIEW-IT3.md`): 8 fixed, 5 decided |
+| T16 | `since` and `visit` classify claim statement edits | lead | T8 | done: all 12 oracle edits found in their windows (RA15) |
 | T11 | A06 at core level: historical vs retrospective answer (`pulse retro`) | lead | T3 | done: synthetic test and RA12 on C-0012 |
 
 **Failed or discarded**

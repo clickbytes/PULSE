@@ -47,7 +47,7 @@ Real tests compare the Rust output with the oracle for RA01 to RA11. Every defec
 - Windows and Linux: tests ran on Windows only. CI ran green on both for PR #2; later commits are checked by the same workflow.
 - Other format variants are reported, not read. On 2026-12-15 `scan` on LINKZ lists 4 problems (no `IDS.txt`, no front matter in `questions/` and `decisions/`). On time-matters it finds no records because claims live in `registry/*.toml`. A format detector and a TOML registry reader are future work.
 - Half-life-3 has no Markdown links to records; its relations are declared fields (49) and prose citations (179, a separate kind). Whether a prose citation means support is not decided.
-- `visit` and `since` compare record statuses and added files. They do not yet classify claim edits.
+- `visit` and `since` compare record statuses, added files and the statement of claims, classed as draft, post-release, across the first tag or unreleased. They compare the two ends of the window, so an edit that was later reverted inside the window is not seen; `pulse edits` walks every commit.
 - Performance: registry history 2.7 to 6 s on 131 commits, the workspace report 13 s for 47 submodules. Each query still starts `git` processes.
 - No agent execution, GUI, LINKZ delivery or LAMB work.
 

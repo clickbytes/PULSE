@@ -314,6 +314,27 @@ fn ra14_inbox_of_time_matters_counts_open_registry_claims() {
     assert_eq!(got["counts"]["registry claim open"].as_u64().unwrap(), open);
 }
 
+#[test]
+fn ra15_since_lists_each_oracle_edit_in_the_window_that_contains_it() {
+    let (_t, hl) = bundle("half-life-3");
+    let text = std::fs::read_to_string(root().join("fixtures/real/expected.json")).unwrap();
+    let all: Value = serde_json::from_str(&text).unwrap();
+    let edits = all["RA04"]["edits"].as_array().unwrap();
+    assert_eq!(edits.len(), 12);
+    for e in edits {
+        let c = hl.commit(e["commit"].as_str().unwrap()).unwrap();
+        let got = pulse::since::changes(&hl, &format!("{c}^"), &c).unwrap();
+        let found = got["statement_edits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["record"] == e["claim"] && x["class"] == e["class"]);
+        assert!(found, "{} at {} missing in {got}", e["claim"], e["commit"]);
+    }
+    let head = pulse::since::changes(&hl, "main", "main").unwrap();
+    assert!(head["statement_edits"].as_array().unwrap().is_empty());
+}
+
 /// Opt-in: needs the time-matters checkout at the pinned commit. Set PULSE_TIME_MATTERS to its path.
 #[test]
 fn ra10_time_matters_registry_when_available() {

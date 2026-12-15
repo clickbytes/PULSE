@@ -971,3 +971,39 @@ fn s7_a_newline_in_a_path_never_returns_another_files_bytes() {
         "the reader still works"
     );
 }
+
+#[test]
+fn since_classifies_statement_edits_as_draft_post_release_or_across() {
+    let r = Scratch::new();
+    let a = r.commit(
+        &[
+            ("claims/C-0001.md", &claim("C-0001", "assumed", "one")),
+            ("claims/C-0002.md", &claim("C-0002", "assumed", "one")),
+        ],
+        "base",
+    );
+    let b = r.commit(
+        &[("claims/C-0001.md", &claim("C-0001", "assumed", "two"))],
+        "edit before any tag",
+    );
+    git(r.path(), &["tag", "v1"]);
+    let c = r.commit(
+        &[("claims/C-0002.md", &claim("C-0002", "assumed", "two"))],
+        "edit after the tag",
+    );
+    let class = |from: &str, to: &str, id: &str| {
+        let got = since::changes(&r.git(), from, to).unwrap();
+        got["statement_edits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["record"] == id)
+            .map(|e| e["class"].as_str().unwrap().to_string())
+    };
+    // C-0001 was first tagged in v1 (it existed there): an edit before the tag is a draft edit
+    assert_eq!(class(&a, &b, "C-0001").as_deref(), Some("draft"));
+    // C-0002 is in v1 too; editing it after the tag is post-release
+    assert_eq!(class(&b, &c, "C-0002").as_deref(), Some("post-release"));
+    // a window that contains the tag is reported as straddling it
+    assert_eq!(class(&a, &c, "C-0002").as_deref(), Some("across first tag"));
+}
