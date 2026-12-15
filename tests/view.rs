@@ -504,3 +504,42 @@ fn review_ui1_duplicates_case_and_problems() {
     .unwrap();
     assert_eq!(ui.selected.as_deref(), Some("T-0001"));
 }
+
+/// Opt-in: the live fate-of-carbon checkout against `fixtures/real/expected_view_live.json`
+/// (written by `tools/oracle_view.py --live`). Set `PULSE_FATE_OF_CARBON` to the checkout.
+#[test]
+fn live_fate_of_carbon_equals_the_oracle() {
+    let Ok(dir) = std::env::var("PULSE_FATE_OF_CARBON") else {
+        eprintln!("skipped: PULSE_FATE_OF_CARBON is not set");
+        return;
+    };
+    let exp: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("fixtures/real/expected_view_live.json")).unwrap(),
+    )
+    .unwrap();
+    let e = &exp["fate-of-carbon"];
+    let s = Session::open(std::path::Path::new(&dir)).unwrap();
+    let at = RevSpec::Commit(e["commit"].as_str().unwrap().into());
+    let queue = |f: QueueFilter| -> Vec<String> {
+        s.queue(&at, &f)
+            .unwrap()
+            .rows
+            .into_iter()
+            .map(|r| r.id)
+            .collect()
+    };
+    let want = |k: &str| -> Vec<String> { serde_json::from_value(e["queue"][k].clone()).unwrap() };
+    assert_eq!(queue(QueueFilter::default()), want("no_filter"));
+    assert_eq!(
+        queue(QueueFilter {
+            only_author: true,
+            ..Default::default()
+        }),
+        want("only_author")
+    );
+    for (id, h) in e["status_history"].as_object().unwrap() {
+        let got = s.inspect(&at, id).unwrap().history;
+        let want: Vec<(String, String)> = serde_json::from_value(h.clone()).unwrap();
+        assert_eq!(got, want, "{id}");
+    }
+}

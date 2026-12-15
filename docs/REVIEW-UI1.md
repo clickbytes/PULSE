@@ -1,5 +1,9 @@
 # Code review UI1: the view layer and the commands (src/view.rs, src/command.rs)
 
+## Lead's status
+
+U1, U2, U3, U4, U5 and U7 are fixed with tests in tests/view.rs (review_ui1_duplicates_case_and_problems and the updated command test). U6: the window shows the commit it opened until F5 (refresh in CATALOG). U8: Session now caches each commit's analysis. On fate-of-carbon the first inspect takes about 0.57 s and later ones 60 to 140 ms (examples/view_timing.rs). New finding of the lead: status history was always empty for non-claims (timeline::id_of); it is fixed. The list does not cover U9 to U16, which remain as written below.
+
 Reviewer: independent pass over `src/view.rs` and `src/command.rs`, read-only with respect to `src/` and `tests/`. Branch `iter/it2-m2-ui`, HEAD `cb5f3eb` (working tree clean apart from the untracked `.claude/`).
 
 ## Scope and method

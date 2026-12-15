@@ -6,9 +6,14 @@ fixtures/real/expected_view.json. It shares no code with the Rust crate. Rules a
 docs/PLAN-IT2.md, section 5 (P0 contract and T3 card).
 
 Usage:  py -3 -B tools/oracle_view.py [--work DIR]
+        py -3 -B tools/oracle_view.py --live DIR
 
 --work DIR is where the bundle is cloned (a temporary directory is created inside it and removed at
 the end). It defaults to the system temporary directory.
+
+--live DIR reads a live checkout (for example the fate-of-carbon repository) with read-only git
+commands at its HEAD, and writes fixtures/real/expected_view_live.json. The checkout is not bundled,
+not cloned and not written to; the JSON records the commit that was read. This mode is not run in CI.
 """
 import json
 import os
@@ -23,7 +28,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 BUNDLE = os.path.join(ROOT, "fixtures", "real", "half-life-3.bundle")
 OUT = os.path.join(ROOT, "fixtures", "real", "expected_view.json")
+LIVE_OUT = os.path.join(ROOT, "fixtures", "real", "expected_view_live.json")
 REPO_KEY = "half-life-3"
+LIVE_KEY = "fate-of-carbon"
+LIVE_HISTORY_IDS = ["Q-0001", "Q-0015", "T-0001", "T-0011", "Q-0009"]
 
 RECORD_DIRS = ["claims", "questions", "decisions", "tasks", "iterations", "sources"]
 QUEUE_DIRS = ["claims", "questions", "decisions", "tasks", "iterations"]
@@ -269,12 +277,78 @@ def build(work):
         remove_tree(tmp)
 
 
+def status_at(git, commit, path):
+    """The raw `status` of the record file at a commit, or None when the file is absent there."""
+    if not git.run("ls-tree", "--name-only", commit, path).strip():
+        return None
+    return front_matter(git.run("show", f"{commit}:{path}")).get("status", "")
+
+
+def status_history(git, tip, path):
+    """Commits (oldest first, topological) where the status of the file differs from every parent.
+
+    A commit with no parent counts when the file exists there. Paths are followed as written, not
+    across renames. Each entry is (first 7 hex digits of the commit, status).
+    """
+    out = []
+    for line in git.run("rev-list", "--reverse", "--topo-order", "--parents", tip).split("\n"):
+        parts = line.split()
+        if not parts:
+            continue
+        commit, parents = parts[0], parts[1:]
+        status = status_at(git, commit, path)
+        if status is None:
+            continue
+        if all(status != status_at(git, p, path) for p in parents):
+            out.append([commit[:7], status])
+    return out
+
+
+def live(repo):
+    """Read-only oracle over a live checkout at its HEAD (no clone, no write to the repository)."""
+    git = Git(repo)
+    head = git.run("rev-parse", "--verify", "HEAD^{commit}").strip()
+    records = load_records(git, head)
+    q = queue(records)
+    history = {}
+    for rid in LIVE_HISTORY_IDS:
+        copies = records.get(rid)
+        if not copies or len(copies) != 1:
+            raise SystemExit(f"{rid} must be declared by exactly one record at {head[:7]}")
+        history[rid] = status_history(git, head, f"{copies[0]['kind']}/{rid}.md")
+    return {
+        LIVE_KEY: {
+            "commit": head,
+            "queue": {
+                "no_filter": [r["id"] for r in q],
+                "only_author": [r["id"] for r in q if "author" in r["needs"]],
+            },
+            "status_history": history,
+        }
+    }
+
+
+def live_main(repo):
+    result = live(repo)
+    text = json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    with open(LIVE_OUT, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+    data = result[LIVE_KEY]
+    print(f"wrote {os.path.relpath(LIVE_OUT, ROOT)} for {data['commit']}")
+    print(f"queue no_filter {len(data['queue']['no_filter'])}, only_author {len(data['queue']['only_author'])}")
+    for rid, entries in data["status_history"].items():
+        print(f"status history {rid}: {len(entries)} entries")
+    return 0
+
+
 def main(argv):
+    if argv[:1] == ["--live"] and len(argv) == 2:
+        return live_main(argv[1])
     work = tempfile.gettempdir()
     if argv[:1] == ["--work"] and len(argv) == 2:
         work = argv[1]
     elif argv:
-        raise SystemExit("usage: py -3 -B tools/oracle_view.py [--work DIR]")
+        raise SystemExit("usage: py -3 -B tools/oracle_view.py [--work DIR] | --live DIR")
     result = build(work)
     text = json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
     with open(OUT, "w", encoding="utf-8", newline="\n") as handle:
