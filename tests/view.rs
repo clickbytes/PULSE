@@ -1,0 +1,231 @@
+//! The view layer (src/view.rs) against the numbers of docs/PLAN-IT2.md section 1.4, which come
+//! from independent oracles, and against its own rules (order, filters, absent state, navigation).
+mod support;
+use pulse::state::State;
+use pulse::view::*;
+use serde_json::{json, Value};
+use support::*;
+
+fn hl3() -> (tempfile::TempDir, Session) {
+    let (t, _git) = bundle("half-life-3");
+    // The bundle clone has `main` checked out; a session reads its HEAD.
+    let s = Session::open(&t.path().join("half-life-3")).unwrap();
+    (t, s)
+}
+
+fn ids(v: &QueueView) -> Vec<&str> {
+    v.rows.iter().map(|r| r.id.as_str()).collect()
+}
+
+#[test]
+fn queue_of_half_life_3_has_the_eleven_records_of_ra13_in_the_documented_order() {
+    let (_t, s) = hl3();
+    let q = s.queue(&RevSpec::Head, &QueueFilter::default()).unwrap();
+    assert_eq!(q.total, 11);
+    assert_eq!(q.hidden_by_filter, 0);
+    let mut sorted = ids(&q);
+    sorted.sort();
+    assert_eq!(
+        sorted,
+        [
+            "Q-0001", "Q-0002", "Q-0004", "Q-0006", "Q-0009", "T-0001", "T-0004", "T-0005",
+            "T-0006", "T-0007", "T-0008"
+        ]
+    );
+    // the order rule: needs author first, then kind, then open before proposed, then id
+    for w in q.rows.windows(2) {
+        assert_ne!(
+            queue_order(&w[0], &w[1]),
+            std::cmp::Ordering::Greater,
+            "{} before {}",
+            w[0].id,
+            w[1].id
+        );
+    }
+    assert!(q.rows[0].needs.iter().any(|n| n == "author"));
+}
+
+#[test]
+fn filters_hide_rows_and_say_how_many() {
+    let (_t, s) = hl3();
+    let author = s
+        .queue(
+            &RevSpec::Head,
+            &QueueFilter {
+                only_author: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!((author.rows.len(), author.hidden_by_filter), (2, 9));
+    let text = s
+        .queue(
+            &RevSpec::Head,
+            &QueueFilter {
+                text: "q-000".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(text.rows.iter().all(|r| r.id.starts_with("Q-")));
+    let none = s
+        .queue(
+            &RevSpec::Head,
+            &QueueFilter {
+                kinds: vec!["decisions".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        (none.rows.len(), none.total),
+        (0, 11),
+        "a filter that hides everything still reports the total"
+    );
+}
+
+#[test]
+fn inspector_of_c_0013_shows_the_support_of_ra16() {
+    let (_t, s) = hl3();
+    let i = s.inspect(&RevSpec::Head, "C-0013").unwrap();
+    assert_eq!(i.presence, Presence::Present);
+    let sup: Vec<&str> = i.support.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(sup, ["S-0001", "S-0003", "S-0006", "S-0007"]);
+    let s1 = i.support.iter().find(|r| r.id == "S-0001").unwrap();
+    assert_eq!(s1.also_supports, ["C-0006", "C-0014", "C-0016"]);
+    assert_eq!(i.cited_in_prose_by, ["I-0002"]);
+    assert_eq!(i.kind.as_deref(), Some("claims"));
+    assert!(i.statement.is_some());
+    assert!(!i.history.is_empty());
+}
+
+#[test]
+fn retro_of_c_0012_shows_the_withdrawal_as_a_correction_not_a_replacement() {
+    let (_t, s) = hl3();
+    let at = RevSpec::Commit("9444f6d^".into());
+    let r = s.retro("C-0012", &at, &RevSpec::Head).unwrap();
+    assert_eq!(r.then.status.as_deref(), Some("reported"));
+    assert_eq!(r.now.status.as_deref(), Some("withdrawn"));
+    assert!(r.withdrawn && r.status_changed && !r.absent_at_now);
+    // the historical answer is the same when asked on its own
+    assert_eq!(s.inspect(&at, "C-0012").unwrap(), r.then);
+    assert!(
+        s.retro("C-0012", &RevSpec::Head, &at).is_err(),
+        "backwards is refused"
+    );
+}
+
+#[test]
+fn an_absent_record_is_explicit_and_never_filled_from_head() {
+    let (_t, s) = hl3();
+    // C-0033 exists only in later upstream history; Q-9999 never exists.
+    let i = s.inspect(&RevSpec::Head, "Q-9999").unwrap();
+    assert!(
+        matches!(i.presence, Presence::Absent { ref at } if at.len() == 7),
+        "{i:?}"
+    );
+    assert!(i.status.is_none() && i.support.is_empty() && i.history.is_empty());
+    // a record present at HEAD but asked about at the first commit
+    let first = s
+        .git()
+        .lines_pub(&["rev-list", "--max-parents=0", "HEAD"])
+        .unwrap()
+        .remove(0);
+    let old = s.inspect(&RevSpec::Commit(first), "C-0013").unwrap();
+    assert!(matches!(old.presence, Presence::Absent { .. }), "{old:?}");
+    assert!(
+        s.inspect(&RevSpec::Commit("no-such-revision".into()), "C-0013")
+            .is_err(),
+        "a bad revision is an error, not HEAD"
+    );
+}
+
+#[test]
+fn revisions_list_head_then_tags_newest_first() {
+    let (_t, s) = hl3();
+    let r = s.revisions().unwrap();
+    assert_eq!(r[0].label, "HEAD");
+    assert_eq!(r[0].kind, RevKind::Head);
+    assert!(r.len() > 1, "half-life-3 has tags");
+    assert!(r[1..].iter().all(|x| x.kind == RevKind::Tag));
+}
+
+#[test]
+fn keyboard_navigation_stays_inside_the_list() {
+    let row = |id: &str| QueueRow {
+        id: id.into(),
+        kind: "tasks".into(),
+        status: "open".into(),
+        title: String::new(),
+        needs: vec![],
+        waiting_on: vec![],
+        ready: true,
+        source: "records".into(),
+    };
+    let rows = vec![row("T-0001"), row("T-0002"), row("T-0003")];
+    assert_eq!(next_row(&rows, None).as_deref(), Some("T-0001"));
+    assert_eq!(next_row(&rows, Some("T-0001")).as_deref(), Some("T-0002"));
+    assert_eq!(next_row(&rows, Some("T-0003")).as_deref(), Some("T-0003"));
+    assert_eq!(next_row(&rows, Some("X-0000")).as_deref(), Some("T-0001"));
+    assert_eq!(prev_row(&rows, Some("T-0001")).as_deref(), Some("T-0001"));
+    assert_eq!(prev_row(&rows, Some("T-0003")).as_deref(), Some("T-0002"));
+    assert_eq!(prev_row(&rows, None).as_deref(), Some("T-0003"));
+    assert_eq!(next_row(&[], None), None);
+    assert_eq!(prev_row(&[], Some("T-0001")), None);
+}
+
+#[test]
+fn window_state_round_trips_through_the_state_file_and_keeps_other_sections() {
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("state.json");
+    let ui = UiState {
+        selected: Some("C-0013".into()),
+        revision: RevSpec::Commit("v0.1.0".into()),
+        filter: QueueFilter {
+            only_author: true,
+            ..Default::default()
+        },
+        layout: Some(json!({"opaque": [1, 2, 3]})),
+        ..Default::default()
+    };
+    let mut st = State::open(&path).unwrap();
+    st.set_ui(ui.to_value()).unwrap();
+    let back = UiState::from_value(State::open(&path).unwrap().ui()).unwrap();
+    assert_eq!(back, ui);
+    let doc: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(
+        doc["cursors"].is_object() && doc["snapshots"].is_object(),
+        "other sections kept"
+    );
+    // nothing saved yet gives the default; another version is refused with a reason
+    assert_eq!(UiState::from_value(None).unwrap(), UiState::default());
+    let err = UiState::from_value(Some(&json!({"version": 2}))).unwrap_err();
+    assert!(err.to_string().contains("version 2"), "{err}");
+    assert!(UiState::from_value(Some(&json!("not an object"))).is_err());
+    // a field added by a later build is ignored, the known ones still read
+    let newer = json!({"version": 1, "selected": "Q-0001", "future_field": true});
+    assert_eq!(
+        UiState::from_value(Some(&newer))
+            .unwrap()
+            .selected
+            .as_deref(),
+        Some("Q-0001")
+    );
+}
+
+#[test]
+fn a_registry_claim_can_be_inspected() {
+    let r = Scratch::new();
+    r.commit(
+        &[("registry/d1.toml", "[[claim]]\nid = \"D1-001\"\nstatus = \"open\"\nkind = \"question\"\nstatement = \"Is it exact?\"\n")],
+        "registry",
+    );
+    let s = Session::open(r.path()).unwrap();
+    let q = s.queue(&RevSpec::Head, &QueueFilter::default()).unwrap();
+    assert_eq!(ids(&q), ["D1-001"]);
+    assert_eq!(q.rows[0].source, "registry");
+    let i = s.inspect(&RevSpec::Head, "D1-001").unwrap();
+    assert_eq!(i.presence, Presence::Present);
+    assert_eq!(i.kind.as_deref(), Some("registry claim"));
+    assert_eq!(i.statement.as_deref(), Some("Is it exact?"));
+}
