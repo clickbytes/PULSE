@@ -8,8 +8,8 @@ These are handoff positions. Record later changes with the evidence, trade-off a
 | D02 | Windows and Linux, local-first operation, GUI and a compatible terminal experience. | Product direction |
 | D03 | One research template first, optional submodules and folder-based projects. | Product direction |
 | D04 | Agent-independent identity, traceable evidence, no silent adoption across projects. | Product direction |
-| D05 | Rust, egui trial, SQLite first, Ratatui candidate for TUI. | Recommendation pending technical tests |
-| D06 | One application process initially, optional session host and scoped MCP later. | Recommendation pending reconnect tests |
+| D05 | Rust, egui trial, SQLite first, Ratatui candidate for TUI. | Rust and egui settled by D19 and the iteration-2 window (CI on Windows and Linux; Linux window run under Xvfb in iteration 3). SQLite: not needed yet, git is the store (D13). Ratatui: still a candidate, no terminal UI planned before M3. |
+| D06 | One application process initially, optional session host and scoped MCP later. | One process is what is built (window plus worker thread, C2). Reconnect tests belong to the session host, which does not exist yet; the control channel (CONTROL-CHANNEL.md) is the local agent interface for now. |
 | D07 | Trusted built-ins first, versioned extension interfaces after real consumers. | Recommendation |
 | D08 | PULSE, LINKZ and LAMB may evolve independently. Preserve a bridge to each. | Product direction |
 | D09 | Working name PULSE. No brand clearance, public license, distribution or release decision. | Open |

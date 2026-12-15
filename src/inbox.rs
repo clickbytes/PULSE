@@ -19,7 +19,7 @@ const SETTLED: [&str; 8] = [
     "refuted",
 ];
 
-fn first_line(text: &str) -> String {
+pub(crate) fn first_line(text: &str) -> String {
     text.lines()
         .map(str::trim)
         .find(|l| !l.is_empty())

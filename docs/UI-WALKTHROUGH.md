@@ -31,6 +31,8 @@ test runs each step and queries the expected text through AccessKit.
 | Ctrl+W | close the focused tab; refused for the Queue |
 | Alt+F4 | close the window (operating system key, not a PULSE action) |
 
+When a filter hides the selected row, J goes to the first visible row and K to the last one, not to the neighbour of the hidden row.
+
 ## Steps
 
 Each step is "press X, expect Y". Y is one text that a kittest query must find on screen.

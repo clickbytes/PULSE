@@ -138,7 +138,13 @@ pub fn apply(
         }
         Command::Select(id) => {
             let id = id.trim().to_string();
-            if id.is_empty() || id.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            let format_char =
+                |c: char| matches!(c, '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}');
+            if id.is_empty()
+                || id
+                    .chars()
+                    .any(|c| c.is_whitespace() || c.is_control() || format_char(c))
+            {
                 return Err(Error(format!("{id:?} is not an identifier")));
             }
             // Identifiers are upper case; `c-0013` means C-0013 (REVIEW-UI1 U3).
@@ -181,6 +187,8 @@ pub fn apply(
             Ok(changed(None))
         }
         Command::SetFilterText(t) => {
+            // Stored as typed: the window shows this text back in its filter box, so trimming here
+            // would eat the space between two typed words. The queue trims when it filters (U12).
             ui.filter.text = t;
             Ok(changed(None))
         }
@@ -191,7 +199,8 @@ pub fn apply(
                 .ok_or_else(|| Error("nothing is selected".into()))?;
             let store = store.ok_or_else(|| Error("no state file is open".into()))?;
             let commit = session.resolve(&ui.revision)?;
-            let snap = store.capture(session.git(), &id, &commit)?;
+            let snap =
+                store.capture_labeled(session.git(), &id, &commit, ui.revision_label.as_deref())?;
             Ok(Effect {
                 changed: false,
                 message: Some(format!("froze {id} at {}", crate::git::Git::short(&commit))),

@@ -185,6 +185,11 @@ impl UiState {
         let Some(v) = v else {
             return Ok(UiState::default());
         };
+        if v.is_object() && v.get("version").is_none() {
+            return Err(Error(
+                "saved window state has no version, this build reads version 1".into(),
+            ));
+        }
         let s: UiState = serde_json::from_value(v.clone())
             .map_err(|e| Error(format!("saved window state is not readable: {e}")))?;
         if s.version != UI_STATE_VERSION {
@@ -347,11 +352,12 @@ impl Session {
             .collect();
         rows.sort_by(queue_order);
         let total = rows.len();
-        let text = f.text.to_lowercase();
+        let text = f.text.trim().to_lowercase();
+        let kinds: Vec<String> = f.kinds.iter().map(|k| k.trim().to_lowercase()).collect();
         rows.retain(|r| {
             (!f.only_author || r.needs.iter().any(|n| n.eq_ignore_ascii_case("author")))
                 && (!f.only_ready || r.ready)
-                && (f.kinds.is_empty() || f.kinds.contains(&r.kind))
+                && (kinds.is_empty() || kinds.contains(&r.kind.to_lowercase()))
                 && (text.is_empty()
                     || r.id.to_lowercase().contains(&text)
                     || r.title.to_lowercase().contains(&text))
@@ -385,8 +391,8 @@ impl Session {
                     commit: short,
                     presence: Presence::Present,
                     kind: Some("registry claim".into()),
-                    status: Some(c.status.clone()),
-                    title: None,
+                    status: Some(c.status.to_ascii_lowercase()),
+                    title: Some(inbox::first_line(&c.statement)).filter(|t| !t.is_empty()),
                     statement: Some(c.statement.clone()),
                     body: None,
                     fields: vec![
@@ -446,7 +452,7 @@ impl Session {
             commit: short,
             presence: Presence::Present,
             kind: Some(rec.dir.clone()),
-            status: rec.status().map(str::to_string),
+            status: rec.status().map(str::to_ascii_lowercase),
             title: rec
                 .fields
                 .get("title")

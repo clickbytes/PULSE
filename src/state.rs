@@ -101,6 +101,18 @@ impl State {
 
     /// Freezes one record at one commit. Repeating the same capture returns the same selection.
     pub fn capture(&mut self, git: &Git, id: &str, rev: &str) -> Result<Value> {
+        self.capture_labeled(git, id, rev, None)
+    }
+
+    /// As `capture`; `label` is what the reader typed for the revision (a tag), kept next to the
+    /// commit as `requested_label`. Selections saved before this field existed still read.
+    pub fn capture_labeled(
+        &mut self,
+        git: &Git,
+        id: &str,
+        rev: &str,
+        label: Option<&str>,
+    ) -> Result<Value> {
         let commit = git.commit(rev)?;
         let path = format!("{}/{id}.md", kind_dir(id)?);
         let bytes = git
@@ -112,7 +124,7 @@ impl State {
             record::parse(kind_dir(id)?, id, &text).map_err(|m| Error(format!("{path}: {m}")))?;
         let (repo, digest) = (repo_id(git)?, sha256_hex(&bytes));
         let key = sha256_hex(format!("{repo}\n{commit}\n{path}\n{digest}").as_bytes());
-        let snap = json!({
+        let mut snap = json!({
             "id": &key[..12],
             "repo_id": repo,
             "commit": commit,
@@ -123,6 +135,9 @@ impl State {
             "statement": rec.statement(),
             "requested_rev": rev,
         });
+        if let Some(l) = label {
+            snap["requested_label"] = json!(l);
+        }
         self.map("snapshots")
             .insert(key[..12].to_string(), snap.clone());
         self.save()?;

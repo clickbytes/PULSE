@@ -36,6 +36,16 @@ Reviewer: independent pass over `src/view.rs` and `src/command.rs`, read-only wi
 | U15 | nit | `src/command.rs:173-174`; `src/state.rs:124` | `Capture` at a tag `v1`. | `requested_rev` is the full commit id, not the label the user chose. The frozen selection is correct (it names `cf52fdf`). [run P10] |
 | U16 | nit | `src/view.rs:331` | A registry claim, e.g. `ARC-040`. | `Inspector.title` is `None`, while the queue row shows a title (the first line of the statement). [read] |
 
+### Status of U10 to U16
+
+- U10: fixed. A saved state without `version` is an error. Test: `review_ui1_nits::u10_a_saved_state_without_version_is_refused` in tests/view.rs.
+- U11: fixed. `Select` refuses U+200B to U+200D, U+2060 and U+FEFF. Test: `review_ui1_nits::u11_format_characters_in_a_typed_id_are_refused`.
+- U12: fixed. Filter text is trimmed and kind names are trimmed and case-folded. Test: `review_ui1_nits::u12_filter_text_is_trimmed_and_kind_names_fold_case`.
+- U13: fixed. The Inspector shows the status in lower case, as the queue does. Test: `review_ui1_nits::u13_u16_status_and_title_agree_between_queue_and_inspector`.
+- U14: kept and documented in docs/UI-WALKTHROUGH.md (keys). Test: `review_ui1_nits::u14_next_and_prev_jump_to_the_ends_when_the_filter_hides_the_selection`.
+- U15: fixed. `Capture` keeps the typed revision as the optional `requested_label` next to the commit; older state files read as before. Test: `review_ui1_nits::u15_capture_at_a_tag_keeps_the_typed_label`.
+- U16: fixed. The Inspector of a registry claim shows the first line of the statement as its title. Test: `review_ui1_nits::u13_u16_status_and_title_agree_between_queue_and_inspector`.
+
 ## Checks that passed
 
 - `queue` on `D:\Git\physics\time-matters` (read-only): 48 rows, all `kind = "registry claim"` and `source = "registry"`, no unreadable files; `only_author` hides all 48 (none needs an author). [run P04]

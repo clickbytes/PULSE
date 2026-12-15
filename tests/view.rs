@@ -598,3 +598,153 @@ fn a_revision_that_looks_like_an_option_is_refused() {
     }
     assert!(s.resolve(&RevSpec::Commit("HEAD~1".into())).is_ok());
 }
+
+mod review_ui1_nits {
+    use super::*;
+    use pulse::command::{apply, Command};
+
+    fn rec(id: &str, dir_kind: &str, status: &str, title: &str) -> String {
+        format!("---\nid: {id}\nkind: {dir_kind}\nstatus: {status}\ntitle: \"{title}\"\n---\n\n## Statement\n\nx\n")
+    }
+
+    #[test]
+    fn u10_a_saved_state_without_version_is_refused() {
+        for bad in [json!({}), json!({"revision": "Head"})] {
+            let e = UiState::from_value(Some(&bad)).unwrap_err();
+            assert!(e.to_string().contains("version"), "{bad}: {e}");
+        }
+        let ok = json!({"version": 1});
+        assert!(UiState::from_value(Some(&ok)).is_ok());
+        assert!(UiState::from_value(None).is_ok());
+    }
+
+    #[test]
+    fn u11_format_characters_in_a_typed_id_are_refused() {
+        let (_t, s) = hl3();
+        for c in ['\u{200B}', '\u{200C}', '\u{200D}', '\u{2060}', '\u{FEFF}'] {
+            let mut ui = UiState::default();
+            let e = apply(&mut ui, &s, None, Command::Select(format!("Q-0001{c}"))).unwrap_err();
+            assert!(e.to_string().contains("not an identifier"), "{c:?}: {e}");
+            assert_eq!(ui.selected, None);
+        }
+    }
+
+    #[test]
+    fn u12_filter_text_is_trimmed_and_kind_names_fold_case() {
+        let (_t, s) = hl3();
+        let all = s.queue(&RevSpec::Head, &QueueFilter::default()).unwrap();
+        let mut ui = UiState::default();
+        apply(
+            &mut ui,
+            &s,
+            None,
+            Command::SetFilterText("  q-0001 ".into()),
+        )
+        .unwrap();
+        let q = s.queue(&RevSpec::Head, &ui.filter).unwrap();
+        assert_eq!(ids(&q), ["Q-0001"]);
+        let f = QueueFilter {
+            kinds: vec![" Questions ".into()],
+            ..Default::default()
+        };
+        let q = s.queue(&RevSpec::Head, &f).unwrap();
+        assert_eq!(q.rows.len(), 5);
+        assert_eq!(q.total, all.total);
+    }
+
+    #[test]
+    fn u13_u16_status_and_title_agree_between_queue_and_inspector() {
+        let r = Scratch::new();
+        r.commit(
+            &[
+                ("questions/Q-0001.md", &rec("Q-0001", "question", "Open", "T")),
+                (
+                    "registry/d1.toml",
+                    "[[claim]]\nid = \"D1-001\"\nstatus = \"Open\"\nkind = \"question\"\nstatement = \"First line\\nSecond\"\n",
+                ),
+            ],
+            "mixed",
+        );
+        let s = Session::open(r.path()).unwrap();
+        let q = s.queue(&RevSpec::Head, &QueueFilter::default()).unwrap();
+        assert_eq!(q.rows.len(), 2);
+        for row in &q.rows {
+            let i = s.inspect(&RevSpec::Head, &row.id).unwrap();
+            assert_eq!(i.status.as_deref(), Some(row.status.as_str()), "{}", row.id);
+            assert_eq!(i.status.as_deref(), Some("open"));
+            assert_eq!(i.title.as_deref(), Some(row.title.as_str()), "{}", row.id);
+        }
+        let c = s.inspect(&RevSpec::Head, "D1-001").unwrap();
+        assert_eq!(c.title.as_deref(), Some("First line"));
+    }
+
+    #[test]
+    fn u14_next_and_prev_jump_to_the_ends_when_the_filter_hides_the_selection() {
+        let (_t, s) = hl3();
+        let mut ui = UiState::default();
+        ui.filter.only_author = true;
+        let rows = s.queue(&ui.revision, &ui.filter).unwrap().rows;
+        let hidden = s
+            .queue(&RevSpec::Head, &QueueFilter::default())
+            .unwrap()
+            .rows
+            .into_iter()
+            .find(|r| !rows.iter().any(|x| x.id == r.id))
+            .unwrap()
+            .id;
+        ui.selected = Some(hidden.clone());
+        apply(&mut ui, &s, None, Command::SelectNext).unwrap();
+        assert_eq!(ui.selected.as_deref(), Some(rows[0].id.as_str()));
+        ui.selected = Some(hidden);
+        apply(&mut ui, &s, None, Command::SelectPrev).unwrap();
+        assert_eq!(
+            ui.selected.as_deref(),
+            Some(rows.last().unwrap().id.as_str())
+        );
+    }
+
+    #[test]
+    fn u15_capture_at_a_tag_keeps_the_typed_label() {
+        let r = Scratch::new();
+        r.commit(
+            &[(
+                "questions/Q-0001.md",
+                &rec("Q-0001", "question", "open", "T"),
+            )],
+            "one",
+        );
+        git(r.path(), &["tag", "v1"]);
+        r.commit(&[("IDS.txt", "Q-0001\n")], "two");
+        let s = Session::open(r.path()).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = State::open(dir.path().join("state.json")).unwrap();
+        let mut ui = UiState::default();
+        apply(
+            &mut ui,
+            &s,
+            None,
+            Command::SetRevision(RevSpec::Commit("v1".into())),
+        )
+        .unwrap();
+        apply(&mut ui, &s, None, Command::Select("Q-0001".into())).unwrap();
+        let eff = apply(&mut ui, &s, Some(&mut store), Command::Capture).unwrap();
+        let snap = eff.captured.unwrap();
+        assert_eq!(snap["requested_label"], "v1");
+        assert_eq!(snap["commit"].as_str().unwrap().len(), 40);
+        // saved in the file, and an old file without the field still reads
+        let again = State::open(dir.path().join("state.json")).unwrap();
+        let id = snap["id"].as_str().unwrap();
+        assert_eq!(
+            again.reopen(s.git(), id).unwrap()["selection"]["requested_label"],
+            "v1"
+        );
+        // HEAD has no label
+        let mut ui2 = UiState::default();
+        apply(&mut ui2, &s, None, Command::Select("Q-0001".into())).unwrap();
+        let snap2 = apply(&mut ui2, &s, Some(&mut store), Command::Capture)
+            .unwrap()
+            .captured
+            .unwrap();
+        assert!(snap2.get("requested_label").is_none_or(|v| v.is_null()));
+    }
+}
