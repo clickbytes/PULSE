@@ -7,10 +7,13 @@ pub mod theme;
 use eframe::egui::{self, Key, Modifiers, RichText};
 use egui_dock::{DockArea, DockState, NodeIndex, Style, TabViewer};
 use pulse::command::{apply, Command};
+use pulse::state::State;
 use pulse::view::{
     Inspector, Presence, QueueFilter, QueueView, RetroView, RevSpec, Revision, Session, UiState,
 };
+use serde_json::Value;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 use theme::{AMBER, MUTED, ROSE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -56,8 +59,13 @@ pub struct Model {
     pub scroll_to_selected: bool,
     pub reset_layout: bool,
     pub close_focused: bool,
+    pub refresh_requested: bool,
     /// Counts git-backed recomputations; tests use it to prove idle frames do no work.
     pub recomputations: usize,
+    /// The state file; `None` when no file is used or the saved one could not be read.
+    pub store: Option<State>,
+    /// The selection the last `Capture` froze.
+    pub last_captured: Option<Value>,
 }
 
 impl Model {
@@ -81,7 +89,10 @@ impl Model {
             scroll_to_selected: false,
             reset_layout: false,
             close_focused: false,
+            refresh_requested: false,
             recomputations: 0,
+            store: None,
+            last_captured: None,
         };
         if let Some(p) = repo {
             match Session::open(p) {
@@ -110,8 +121,11 @@ impl Model {
         };
         let before = self.ui.selected.clone();
         let is_reset = cmd == Command::ResetLayout;
-        match apply(&mut self.ui, &session, None, cmd) {
+        match apply(&mut self.ui, &session, self.store.as_mut(), cmd) {
             Ok(effect) => {
+                if effect.captured.is_some() {
+                    self.last_captured = effect.captured;
+                }
                 self.status = effect.message.unwrap_or_default();
                 self.status_is_error = false;
                 if is_reset {
@@ -125,6 +139,26 @@ impl Model {
         }
         if self.ui.filter.text != self.filter_text {
             self.filter_text = self.ui.filter.text.clone();
+        }
+    }
+
+    /// F5: resolve HEAD again, drop every cached answer.
+    pub fn refresh_head(&mut self) {
+        let Some(s) = self.session.as_mut() else {
+            self.set_error("no repository is open".into());
+            return;
+        };
+        match s.refresh() {
+            Ok(()) => {
+                let short = pulse::git::Git::short(s.head());
+                self.queue = None;
+                self.base = None;
+                self.inspector = None;
+                self.retro = None;
+                self.status = format!("HEAD is now {short}");
+                self.status_is_error = false;
+            }
+            Err(e) => self.set_error(e.to_string()),
         }
     }
 
@@ -193,10 +227,53 @@ impl Model {
     }
 }
 
+/// Rectangles that were never laid out are infinite, which JSON writes as null and cannot read
+/// back. They are recomputed on the first frame, so any finite value will do.
+fn finite_rects(v: &mut Value) {
+    match v {
+        Value::Object(o) => {
+            if o.contains_key("min") && o.contains_key("max") {
+                for corner in ["min", "max"] {
+                    if let Some(Value::Object(c)) = o.get_mut(corner) {
+                        for axis in ["x", "y"] {
+                            if c.get(axis) == Some(&Value::Null) {
+                                c.insert(axis.into(), Value::from(0.0));
+                            }
+                        }
+                    }
+                }
+            }
+            o.values_mut().for_each(finite_rects);
+        }
+        Value::Array(a) => a.iter_mut().for_each(finite_rects),
+        _ => {}
+    }
+}
+
 /// The window: dock layout plus the model.
 pub struct PulseApp {
     pub dock: DockState<Tab>,
+    /// Used instead of `dock` below `NARROW_WIDTH`; never saved.
+    pub dock_narrow: DockState<Tab>,
     pub model: Model,
+    /// Last value written to the state file, to save only on change.
+    last_saved: Option<Value>,
+    last_check: Instant,
+    /// Save at most once per second while running; tests turn this off and call `save_now`.
+    pub autosave: bool,
+}
+
+/// Below this window width the right-hand tabs collapse into one leaf under the Queue.
+pub const NARROW_WIDTH: f32 = 900.0;
+
+fn narrow_dock() -> DockState<Tab> {
+    let mut dock = DockState::new(vec![Tab::Queue]);
+    dock.main_surface_mut().split_below(
+        NodeIndex::root(),
+        0.45,
+        vec![Tab::Inspector, Tab::Evidence, Tab::History],
+    );
+    dock
 }
 
 fn default_dock() -> DockState<Tab> {
@@ -234,7 +311,7 @@ impl TabViewer for Viewer<'_> {
         let frame = egui::Frame::new().inner_margin(egui::Margin::same(10));
         frame.show(ui, |ui| match tab {
             Tab::Queue => panels::queue(ui, self.model, self.out),
-            Tab::Inspector => panels::inspector(ui, self.model),
+            Tab::Inspector => panels::inspector(ui, self.model, self.out),
             Tab::Evidence => panels::evidence(ui, self.model, self.out),
             Tab::History => panels::history(ui, self.model),
         });
@@ -245,7 +322,102 @@ impl PulseApp {
     pub fn new(repo: Option<&Path>) -> PulseApp {
         PulseApp {
             dock: default_dock(),
+            dock_narrow: narrow_dock(),
             model: Model::new(repo),
+            last_saved: None,
+            last_check: Instant::now(),
+            autosave: false,
+        }
+    }
+
+    /// Opens the window state from `state_path` (if any): repository, revision, selection,
+    /// filter and layout come back. An unreadable state is not used and says so; the file is then
+    /// left alone, never overwritten.
+    pub fn with_state(repo: Option<&Path>, state_path: Option<PathBuf>) -> PulseApp {
+        let mut note: Option<(String, bool)> = None;
+        let mut store = None;
+        let mut saved = UiState::default();
+        let mut had_saved = false;
+        if let Some(p) = &state_path {
+            match State::open(p) {
+                Ok(st) => {
+                    match UiState::from_value(st.ui()) {
+                        Ok(u) => {
+                            had_saved = st.ui().is_some();
+                            saved = u;
+                        }
+                        Err(e) => note = Some((format!("saved window state not used: {e}"), true)),
+                    }
+                    store = Some(st);
+                }
+                Err(e) => {
+                    note = Some((format!("saved window state not used: {e}"), true));
+                }
+            }
+        }
+        let same_repo = repo.is_none() || saved.repo.as_deref() == repo;
+        let repo_path = repo.map(Path::to_path_buf).or_else(|| saved.repo.clone());
+        let mut app = PulseApp::new(repo_path.as_deref());
+        app.autosave = state_path.is_some();
+        app.model.store = store;
+        if had_saved && same_repo {
+            app.model.ui = UiState {
+                repo: app.model.ui.repo.clone(),
+                ..saved.clone()
+            };
+            app.model.filter_text = saved.filter.text.clone();
+        }
+        if had_saved {
+            if let Some(layout) = &saved.layout {
+                match serde_json::from_value::<DockState<Tab>>(layout.clone()) {
+                    Ok(d) if d.find_tab(&Tab::Queue).is_some() => {
+                        app.dock = d;
+                        note = Some(("Layout restored".into(), false));
+                    }
+                    Ok(_) => {
+                        note = Some((
+                            "saved window state not used: layout has no Queue tab".into(),
+                            true,
+                        ))
+                    }
+                    Err(e) => {
+                        note = Some((format!("saved window state not used: layout: {e}"), true))
+                    }
+                }
+            }
+        }
+        if let Some((msg, err)) = note {
+            if err || app.model.status.is_empty() {
+                app.model.status = msg;
+                app.model.status_is_error = err;
+            }
+        }
+        app.last_saved = app.model.store.as_ref().and_then(|s| s.ui().cloned());
+        app
+    }
+
+    fn ui_value(&self) -> Value {
+        let mut ui = self.model.ui.clone();
+        ui.layout = serde_json::to_value(&self.dock).ok().map(|mut v| {
+            finite_rects(&mut v);
+            v
+        });
+        ui.to_value()
+    }
+
+    /// Writes the window state if it changed since the last write.
+    pub fn save_now(&mut self) {
+        let value = self.ui_value();
+        if self.last_saved.as_ref() == Some(&value) {
+            return;
+        }
+        if let Some(store) = self.model.store.as_mut() {
+            match store.set_ui(value.clone()) {
+                Ok(()) => self.last_saved = Some(value),
+                Err(e) => self
+                    .model
+                    .set_error(format!("cannot save window state: {e}")),
+            }
         }
     }
 
@@ -255,7 +427,11 @@ impl PulseApp {
         theme::apply(&ctx);
         let mut out: Vec<Command> = Vec::new();
         self.handle_keys(&ctx, &mut out);
+        if std::mem::take(&mut self.model.refresh_requested) {
+            self.model.refresh_head();
+        }
         self.model.refresh();
+        let narrow = ctx.content_rect().width() < NARROW_WIDTH;
 
         panels::top_bar(ui, &mut self.model, &mut out);
         panels::status_bar(ui, &self.model);
@@ -267,7 +443,12 @@ impl PulseApp {
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(theme::BG))
                 .show(ui, |ui| {
-                    DockArea::new(&mut self.dock)
+                    let dock = if narrow {
+                        &mut self.dock_narrow
+                    } else {
+                        &mut self.dock
+                    };
+                    DockArea::new(dock)
                         .style(Style::from_egui(ui.style()))
                         .show_close_buttons(true)
                         .show_leaf_close_all_buttons(false)
@@ -276,7 +457,7 @@ impl PulseApp {
                 });
         }
         panels::revision_picker(&ctx, &mut self.model, &mut out);
-        self.close_focused_tab();
+        self.close_focused_tab(narrow);
         let any = !out.is_empty();
         for cmd in out {
             self.model.run(cmd);
@@ -284,24 +465,34 @@ impl PulseApp {
         if self.model.reset_layout {
             self.model.reset_layout = false;
             self.dock = default_dock();
+            self.dock_narrow = narrow_dock();
+        }
+        if self.autosave && self.last_check.elapsed() >= Duration::from_secs(1) {
+            self.last_check = Instant::now();
+            self.save_now();
         }
         if any {
             ctx.request_repaint();
         }
     }
 
-    fn close_focused_tab(&mut self) {
+    fn close_focused_tab(&mut self, narrow: bool) {
         if !std::mem::take(&mut self.model.close_focused) {
             return;
         }
-        let Some((_, &mut tab)) = self.dock.find_active_focused() else {
+        let dock = if narrow {
+            &mut self.dock_narrow
+        } else {
+            &mut self.dock
+        };
+        let Some((_, &mut tab)) = dock.find_active_focused() else {
             self.model.set_error("no tab has focus".into());
             return;
         };
         if tab == Tab::Queue {
             self.model.set_error("The Queue cannot be closed".into());
-        } else if let Some(path) = self.dock.find_tab(&tab) {
-            self.dock.remove_tab(path);
+        } else if let Some(path) = dock.find_tab(&tab) {
+            dock.remove_tab(path);
             self.model.status = format!("closed {}", tab.title());
             self.model.status_is_error = false;
         }
@@ -326,6 +517,9 @@ impl PulseApp {
             }
             if i.consume_key(Modifiers::COMMAND, Key::W) {
                 m.close_focused = true;
+            }
+            if i.consume_key(Modifiers::NONE, Key::F5) {
+                m.refresh_requested = true;
             }
         });
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
@@ -363,6 +557,10 @@ impl PulseApp {
 impl eframe::App for PulseApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.draw(ui);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.save_now();
     }
 }
 

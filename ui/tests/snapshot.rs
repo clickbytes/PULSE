@@ -10,10 +10,7 @@ fn snapshot_c0013_selected() {
     let mut w = window();
     w.select("C-0013");
     // Clear the filter text the jump left behind, so the whole queue is visible.
-    w.ctrl(Key::K);
-    w.key(Key::Backspace);
-    w.key(Key::Enter);
-    w.key(Key::Escape);
+    w.clear_filter();
     w.h.snapshot("window_c0013");
 }
 
@@ -23,4 +20,21 @@ fn snapshot_queue_row_selected() {
     w.key(Key::J);
     w.key(Key::J);
     w.h.snapshot("window_queue_selected");
+}
+
+#[test]
+fn snapshot_retro_c0012_at_9444f6d_parent() {
+    let mut w = window();
+    w.ctrl(Key::R);
+    w.type_enter("9444f6d^");
+    w.select("C-0012");
+    w.clear_filter();
+    w.h.snapshot("window_retro_c0012");
+}
+
+#[test]
+fn snapshot_narrow_800() {
+    let mut w = support::window_sized(eframe::egui::vec2(800.0, 700.0));
+    w.key(Key::J);
+    w.h.snapshot("window_narrow");
 }

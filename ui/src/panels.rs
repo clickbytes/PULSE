@@ -31,6 +31,19 @@ fn kind_letter(kind: &str) -> String {
     }
 }
 
+fn kind_word(kind: &str) -> String {
+    match kind {
+        "questions" => "question",
+        "tasks" => "task",
+        "decisions" => "decision",
+        "claims" => "claim",
+        "sources" => "source",
+        "iterations" => "iteration",
+        other => other,
+    }
+    .to_string()
+}
+
 fn status_color(status: &str) -> Color32 {
     match status {
         "open" => SKY,
@@ -302,6 +315,17 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         Some(Ok(q)) => q,
     };
     ui.label(muted(format!("{} shown of {}", q.rows.len(), q.total)));
+    if !q.problems.is_empty() {
+        let list: Vec<String> = q
+            .problems
+            .iter()
+            .map(|(p, r)| format!("{p}: {r}"))
+            .collect();
+        ui.label(
+            RichText::new(format!("{} files could not be read", q.problems.len())).color(ROSE),
+        )
+        .on_hover_text(list.join("\n"));
+    }
     let (needs, waiting): (Vec<&QueueRow>, Vec<&QueueRow>) =
         q.rows.iter().partition(|r| is_author(r));
     let mut items: Vec<Item> = vec![];
@@ -326,11 +350,11 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             .sense(Sense::click())
             .resizable(false)
             .auto_shrink([false, false])
-            .column(Column::exact(104.0))
-            .column(Column::exact(34.0))
             .column(Column::exact(92.0))
+            .column(Column::exact(36.0))
+            .column(Column::exact(84.0))
             .column(Column::remainder().clip(true))
-            .column(Column::exact(80.0));
+            .column(Column::exact(64.0));
         if m.scroll_to_selected {
             if let Some(i) = scroll_idx {
                 table = table.scroll_to_row(i + 1, None);
@@ -349,7 +373,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     Item::Head(t) => {
                         row.col(|ui| {
                             ui.add(
-                                Label::new(RichText::new(t).strong().color(MUTED))
+                                Label::new(RichText::new(t).color(MUTED))
                                     .wrap_mode(egui::TextWrapMode::Extend),
                             );
                         });
@@ -369,8 +393,10 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                                 );
                                 ui.painter().rect_filled(bar, 0.0, SELECTION);
                             }
-                            ui.add_space(4.0);
-                            ui.add(Label::new(mono(&r.id)));
+                            ui.horizontal(|ui| {
+                                ui.add_space(6.0);
+                                ui.add(Label::new(mono(&r.id)));
+                            });
                         });
                         row.col(|ui| kind_chip(ui, &r.kind));
                         row.col(|ui| status_pill(ui, &r.status));
@@ -420,15 +446,29 @@ fn header(ui: &mut egui::Ui, i: &Inspector) {
     ui.horizontal(|ui| {
         ui.label(mono(&i.id).size(20.0).strong());
         if let Some(k) = &i.kind {
-            kind_chip(ui, k);
+            pill(ui, &kind_word(k), MUTED, false);
         }
         if let Some(s) = &i.status {
             status_pill(ui, s);
         }
     });
+    for w in &i.warnings {
+        ui.label(amber(w));
+    }
 }
 
-pub fn inspector(ui: &mut egui::Ui, m: &Model) {
+/// `[S-0001, S-0003]` as its items when every item looks like an identifier.
+fn id_list(v: &str) -> Option<Vec<String>> {
+    let inner = v.trim().strip_prefix('[')?.strip_suffix(']')?;
+    let items: Vec<String> = inner
+        .split(',')
+        .map(|x| x.trim().trim_matches('"').to_string())
+        .filter(|x| !x.is_empty())
+        .collect();
+    (!items.is_empty() && items.iter().all(|x| looks_like_id(x))).then_some(items)
+}
+
+pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
     let Some((_, ans)) = &m.inspector else {
         empty_state(ui);
         return;
@@ -470,17 +510,60 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model) {
             if let Some(t) = &i.title {
                 ui.add(Label::new(RichText::new(t).size(17.0).strong()));
             }
+            // First paragraph of the body, without heading lines.
+            let body_first: Option<String> = i.body.as_deref().and_then(|b| {
+                let text = b
+                    .lines()
+                    .filter(|l| !l.trim_start().starts_with('#'))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                text.split("\n\n")
+                    .map(str::trim)
+                    .find(|p| !p.is_empty())
+                    .map(str::to_string)
+            });
             if let Some(s) = &i.statement {
                 card().show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.label(s);
                 });
+            } else if let Some(b) = &body_first {
+                card().show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(
+                        RichText::new("body (no Statement section)")
+                            .small()
+                            .color(MUTED),
+                    );
+                    ui.label(b);
+                });
             }
-            if !i.fields.is_empty() {
+            let shown: Vec<&(String, String)> = i
+                .fields
+                .iter()
+                .filter(|(k, v)| {
+                    let v = v.trim().trim_matches('"');
+                    !["id", "kind", "title", "status"].contains(&k.as_str())
+                        && !v.is_empty()
+                        && v != "[]"
+                })
+                .collect();
+            if !shown.is_empty() {
                 egui::Grid::new("fields").num_columns(2).show(ui, |ui| {
-                    for (k, v) in &i.fields {
+                    for (k, v) in shown {
                         ui.label(muted(k));
-                        ui.label(v);
+                        match id_list(v) {
+                            Some(ids) => {
+                                ui.horizontal_wrapped(|ui| {
+                                    for id in &ids {
+                                        id_link(ui, id, out);
+                                    }
+                                });
+                            }
+                            None => {
+                                ui.add(Label::new(v.trim().trim_matches('"')).wrap());
+                            }
+                        }
                         ui.end_row();
                     }
                 });
@@ -521,16 +604,28 @@ pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         id_link(ui, &s.id, out);
-                        if let Some(st) = &s.status {
-                            status_pill(ui, st);
+                        match (&s.status, &s.kind) {
+                            (Some(st), _) => status_pill(ui, st),
+                            (None, Some(k)) => pill(ui, &kind_word(k), MUTED, false),
+                            _ => {}
                         }
                         if s.missing {
                             pill(ui, "missing", ROSE, true);
                         }
-                        if let Some(t) = &s.title {
-                            ui.add(Label::new(t).truncate());
-                        }
                     });
+                    if let Some(t) = &s.title {
+                        // At most two lines: cut by length, the full title is in the tooltip.
+                        let max = ((ui.available_width() / 7.0) * 2.0) as usize;
+                        let shown = if t.chars().count() > max {
+                            format!(
+                                "{}\u{2026}",
+                                t.chars().take(max.saturating_sub(1)).collect::<String>()
+                            )
+                        } else {
+                            t.clone()
+                        };
+                        ui.add(Label::new(shown).wrap()).on_hover_text(t);
+                    }
                     if !s.also_supports.is_empty() {
                         ui.label(muted(format!(
                             "also supports: {}",

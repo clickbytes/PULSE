@@ -41,18 +41,35 @@ pub fn clone_bundle(name: &str) -> (TempDir, PathBuf) {
 
 pub struct Win {
     pub h: Harness<'static, PulseApp>,
+    pub repo: PathBuf,
+    pub state: PathBuf,
     _tmp: TempDir,
 }
 
 pub fn window() -> Win {
-    let (tmp, path) = clone_bundle("half-life-3");
-    let app = PulseApp::new(Some(&path));
+    window_sized(egui::vec2(1280.0, 800.0))
+}
+
+pub fn window_sized(size: egui::Vec2) -> Win {
+    let (tmp, repo) = clone_bundle("half-life-3");
+    let state = tmp.path().join("state.json");
+    window_at(tmp, repo, state, size)
+}
+
+/// A window on an existing clone and state file (a second start of the same window).
+pub fn window_at(tmp: TempDir, repo: PathBuf, state: PathBuf, size: egui::Vec2) -> Win {
+    let app = PulseApp::with_state(Some(&repo), Some(state.clone()));
     let mut h = Harness::builder()
-        .with_size(egui::vec2(1280.0, 800.0))
+        .with_size(size)
         .with_accessibility_check(false)
         .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
     h.run();
-    Win { h, _tmp: tmp }
+    Win {
+        h,
+        repo,
+        state,
+        _tmp: tmp,
+    }
 }
 
 impl Win {
@@ -77,5 +94,12 @@ impl Win {
     pub fn select(&mut self, id: &str) {
         self.ctrl(egui::Key::K);
         self.type_enter(id);
+    }
+    /// Empties the filter box the jump to an id left behind.
+    pub fn clear_filter(&mut self) {
+        self.ctrl(egui::Key::K);
+        self.key(egui::Key::Backspace);
+        self.key(egui::Key::Enter);
+        self.key(egui::Key::Escape);
     }
 }
