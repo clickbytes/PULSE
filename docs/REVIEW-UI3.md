@@ -117,3 +117,9 @@ Commit: none. The only file changed by this final check is this section of `docs
 - K7 fixed (19:54): a failure to write the port file stops the channel and removes the token file.
 - K3 settled in the spec (19:57): `busy` after a wait may still apply; clients read `state` before a retry (`docs/CONTROL-CHANNEL.md`, Limits). An expiry deadline in the request stays an option for iteration 3.
 - Still open for iteration 3: K4 (hard-link placement), K11 (whole-line timeout).
+
+### Iteration 3 (lead, 20:26)
+
+- K11 fixed: one deadline per request line (`DeadlineRead`); test `k11_a_trickled_line_is_closed_at_the_line_deadline` fails on the old code (connection held for 3 s) and passes on the new.
+- K4 fixed: the screenshot is placed with `hard_link`, which fails on an existing name; test `k4_placement_never_replaces_an_existing_file`. Windows 72 UI tests, Linux 32 control tests.
+- All K items of this review are now closed or settled in the spec (K3, K6 cause unknown, recorded).

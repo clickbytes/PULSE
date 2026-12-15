@@ -821,3 +821,47 @@ fn k9_the_log_is_cut_to_its_last_mebibyte() {
     assert!(text.len() <= (1 << 20) + 200, "{} bytes", text.len());
     assert!(text.starts_with('0'), "starts at a line boundary");
 }
+
+/// REVIEW-UI3 K11: the timeout covers the whole request line, not each read; a client that
+/// trickles bytes faster than the idle timeout is still closed once the line's time is up.
+#[test]
+fn k11_a_trickled_line_is_closed_at_the_line_deadline() {
+    use std::io::{Read as _, Write as _};
+    let r = rig_with(|c| c.idle_timeout = Duration::from_millis(600));
+    let mut s = TcpStream::connect(("127.0.0.1", r.port)).unwrap();
+    let start = std::time::Instant::now();
+    let mut closed_at = None;
+    for _ in 0..20 {
+        std::thread::sleep(Duration::from_millis(150));
+        if s.write_all(b"{").is_err() {
+            closed_at = Some(start.elapsed());
+            break;
+        }
+        s.set_read_timeout(Some(Duration::from_millis(1))).unwrap();
+        let mut b = [0u8; 64];
+        if let Ok(0) = s.read(&mut b) {
+            closed_at = Some(start.elapsed());
+            break;
+        }
+    }
+    let t = closed_at.expect("the server kept a trickling connection open for 3 s");
+    assert!(t < Duration::from_millis(2000), "closed after {t:?}");
+}
+
+/// REVIEW-UI3 K4: the placement step itself never replaces a file, so a name created by another
+/// process after the path checks is left alone (the race is simulated by calling the step with
+/// the name already taken).
+#[test]
+fn k4_placement_never_replaces_an_existing_file() {
+    let d = tempfile::tempdir().unwrap();
+    let target = d.path().join("taken.png");
+    std::fs::write(&target, b"theirs").unwrap();
+    let r = pulse_ui::control::write_shot(&target, b"\x89PNG ours");
+    assert_eq!(r.unwrap_err(), "that file already exists");
+    assert_eq!(std::fs::read(&target).unwrap(), b"theirs");
+    let left: Vec<_> = std::fs::read_dir(d.path()).unwrap().collect();
+    assert_eq!(left.len(), 1, "no temporary file is left behind");
+    let fresh = d.path().join("new.png");
+    pulse_ui::control::write_shot(&fresh, b"\x89PNG ours").unwrap();
+    assert_eq!(std::fs::read(&fresh).unwrap(), b"\x89PNG ours");
+}

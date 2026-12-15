@@ -432,7 +432,8 @@ fn encode_png(img: &egui::ColorImage) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-fn write_shot(target: &Path, png: &[u8]) -> Result<(), String> {
+#[doc(hidden)]
+pub fn write_shot(target: &Path, png: &[u8]) -> Result<(), String> {
     if png.len() > MAX_PNG {
         return Err("the screenshot is larger than 8 MiB".into());
     }
@@ -452,15 +453,18 @@ fn write_shot(target: &Path, png: &[u8]) -> Result<(), String> {
         .and_then(|_| f.sync_all())
         .map_err(|_| "cannot write the file".to_string())?;
     drop(f);
-    // `rename` would replace an existing file on Windows; the file must be new.
-    if std::fs::symlink_metadata(target).is_ok() {
-        let _ = std::fs::remove_file(&tmp);
-        return Err("that file already exists".into());
+    // Place the file with a hard link, which fails if the name exists (REVIEW-UI3 K4): unlike
+    // `rename`, it cannot replace a file another process created after the checks. A file system
+    // without hard links fails closed.
+    let placed = std::fs::hard_link(&tmp, target);
+    let _ = std::fs::remove_file(&tmp);
+    match placed {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            Err("that file already exists".into())
+        }
+        Err(_) => Err("cannot place the file".into()),
     }
-    std::fs::rename(&tmp, target).map_err(|_| {
-        let _ = std::fs::remove_file(&tmp);
-        "cannot place the file".to_string()
-    })
 }
 
 // ---------------------------------------------------------------- the server
@@ -720,20 +724,42 @@ fn read_line<R: BufRead>(r: &mut R) -> Line {
     }
 }
 
+/// A socket reader with one deadline for a whole request line (REVIEW-UI3 K11): a client that
+/// trickles one byte just under the idle timeout cannot hold a connection thread for long.
+struct DeadlineRead {
+    inner: TcpStream,
+    deadline: Instant,
+}
+
+impl Read for DeadlineRead {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let left = self.deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        self.inner
+            .set_read_timeout(Some(left.max(Duration::from_millis(1))))?;
+        self.inner.read(buf)
+    }
+}
+
 /// Serves one connection; returns (requests, failures).
 fn serve(stream: TcpStream, sh: &Shared) -> (usize, usize) {
-    let _ = stream.set_read_timeout(Some(sh.cfg.idle_timeout));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let Ok(mut out) = stream.try_clone() else {
         return (0, 0);
     };
-    let mut reader = BufReader::new(stream);
+    let mut reader = BufReader::new(DeadlineRead {
+        inner: stream,
+        deadline: Instant::now(),
+    });
     let (mut requests, mut failures, mut auth_failures) = (0usize, 0usize, 0usize);
     loop {
         if sh.stop.load(Ordering::SeqCst) {
             break;
         }
         let first = requests == 0;
+        reader.get_mut().deadline = Instant::now() + sh.cfg.idle_timeout;
         let (reply, close) = match read_line(&mut reader) {
             Line::Closed => break,
             Line::TooLarge => (
@@ -767,9 +793,7 @@ fn serve(stream: TcpStream, sh: &Shared) -> (usize, usize) {
     // Close politely: send FIN first and drain what the client still sends, so unread input does
     // not turn the close into a reset that discards the last answer.
     let _ = out.shutdown(Shutdown::Write);
-    let _ = reader
-        .get_ref()
-        .set_read_timeout(Some(Duration::from_millis(200)));
+    reader.get_mut().deadline = Instant::now() + Duration::from_millis(200);
     let mut sink = [0u8; 4096];
     let mut drained = 0usize;
     while drained < MAX_LINE {
