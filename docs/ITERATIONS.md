@@ -22,8 +22,14 @@ Working record of sustained iterations. Newest first. The plan for iteration 2 (
 | T9 fixes + analysis cache | lead | done | `tests/view.rs` 16 tests; status history of non-claims was always empty (iteration 1 bug), fixed |
 | live oracle fate-of-carbon | Haiku + lead | done | `expected_view_live.json`; opt-in `live_fate_of_carbon_equals_the_oracle` passes |
 | T7 layout persistence | Sonnet | done | `ui/tests/persist.rs` 6 tests; lead ran the release window with `--state`: closing it wrote `ui` with the dock layout |
-| T8 walkthrough + focus | Sonnet | running | |
-| R2 part 1 review of the window | Haiku | running | `docs/REVIEW-UI2.md` |
+| T8 walkthrough + focus | Sonnet | done | every one of the 20 steps mapped to a test (`every_walkthrough_step_maps_to_a_test`); accessibility check on our widgets |
+| R2 review of the window | Haiku | done | `docs/REVIEW-UI2.md`: W1 crash on emoji/CJK titles, W2 scroll snap-back, 10 more; W1-W7, W11, W12 fixed |
+| C1 `pulse replay` | lead | done | `replay_applies_commands_like_the_window_and_records_refusals` |
+| C2 non-blocking window | Sonnet | done | `ui/tests/async_view.rs` 5 tests; worst draw 22.5 ms release |
+| C5 large-repository timing | lead | done | 9 900 records: first queue 962 ms, inspect 20-40 ms |
+| revision guard | lead | done | `a_revision_that_looks_like_an_option_is_refused`; every git call with a revision checks it |
+| C3 spec + independent client | Haiku | done | `docs/CONTROL-CHANNEL.md` (44 tests, lead's decisions), `tools/control_client.py` |
+| C3 control channel | Sonnet | running | |
 
 **Findings so far.**
 - `timeline::id_of` stripped only `claims/`, so `status_history` of every question, task and decision was silently empty since iteration 1. The tests covered only claims. Found by timing the view on fate-of-carbon.
