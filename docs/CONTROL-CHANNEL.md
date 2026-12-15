@@ -147,7 +147,7 @@ The connection threads never touch the model or git. Each one parses its request
 - The token is cleartext on loopback. A local administrator can read it. Out of scope.
 - Port squatting before the window starts: a process of another user cannot bind a port that a live window holds. If it takes the port first, a client that connects to that port would send its token to the squatter. Agents must read the port from the token file the window wrote after binding, and check that the file is newer than their last run. This is not solved in C3; it is documented for the agent author.
 - A stale token file stays after a crash until the next start. It is useless once the next start writes a new token, but a squatter could accept connections on the stale port until then.
-- On Windows, the permission step depends on `icacls`. If it fails, the channel is refused (fail closed).
+- On Windows there is no permission step (decision 2 below, D35): the default folder `%LOCALAPPDATA%\pulse\control\` inherits an access list limited to the user, SYSTEM and administrators; a token file elsewhere gets a warning at start. (Iteration 3: this line said that the channel depends on `icacls`, which contradicted decision 2 and the code.)
 
 ## 13. Tests C3 must pass
 
@@ -177,7 +177,7 @@ Token file:
 
 15. Unix: the file mode is `0600` after creation and after replacement.
 16. Unix: a symbolic link planted at the token path → the link's target is not written; the link is replaced or the start is refused.
-17. Windows: after the permission step, `icacls <file>` lists only the current user; if the `icacls` step is made to fail, the start is refused and no token file remains.
+17. Windows: superseded by decision 2 and D35 (no `icacls` step). What is tested instead: a token file outside the default folder prints the warning (K5); the default folder's inherited access list is a property of Windows, not of PULSE.
 18. Clean exit → the token file is removed; if the file's content has been replaced by another token before exit, it is kept.
 19. Unix: the token path in a directory writable by others → start refused.
 
