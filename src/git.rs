@@ -408,7 +408,7 @@ impl Batch {
     /// The batch protocol is line based: a newline in a name would split one request into two and
     /// answer for another object. Such names are refused here and the caller takes the slow path.
     fn check_line(rev: &str, path: &str) -> Result<()> {
-        if rev.contains(['\n', '\r']) || path.contains(['\n', '\r']) {
+        if rev.contains(['\n', '\r', '\0']) || path.contains(['\n', '\r', '\0']) {
             return Err(Error(
                 "a revision or path with a line break cannot use the batch reader".into(),
             ));

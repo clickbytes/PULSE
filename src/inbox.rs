@@ -135,6 +135,9 @@ pub fn inbox(git: &Git, rev: &str) -> Result<Value> {
         "commit": Git::short(&snap.commit),
         "count": items.len(),
         "ready": items.iter().filter(|i| i["ready"] == true).count(),
+        // Registry files that did not parse hide their claims from this list; say so.
+        "unreadable_registry_files": reg.unparsable,
+        "malformed_registry_claims": reg.malformed.len(),
         "needs_author": items.iter().filter(|i| i["needs"].as_array().is_some_and(|n| n.iter().any(|x| x == "author"))).count(),
         "counts": counts,
         "items": items,

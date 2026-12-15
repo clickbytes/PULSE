@@ -1007,3 +1007,33 @@ fn since_classifies_statement_edits_as_draft_post_release_or_across() {
     // a window that contains the tag is reported as straddling it
     assert_eq!(class(&a, &c, "C-0002").as_deref(), Some("across first tag"));
 }
+
+#[test]
+fn n5_n6_inbox_names_unreadable_registry_files_and_nul_paths_are_refused() {
+    let r = Scratch::new();
+    r.commit_bytes(
+        &[
+            ("registry/bad.toml", b"[[claim]"),
+            (
+                "registry/ok.toml",
+                b"[[claim]]\nid = \"D1-001\"\nstatus = \"open\"\n",
+            ),
+            ("a.txt", b"secret-a"),
+            ("b.txt", b"secret-b"),
+        ],
+        "files",
+    );
+    let got = pulse::inbox::inbox(&r.git(), "HEAD").unwrap();
+    assert_eq!(
+        got["unreadable_registry_files"],
+        json!(["registry/bad.toml"]),
+        "{got}"
+    );
+    assert_eq!(got["count"], 1);
+    let g = r.git();
+    let out = g.read("HEAD", "a.txt\0HEAD:b.txt");
+    assert!(
+        !matches!(out, Ok(Some(ref b)) if b == b"secret-b"),
+        "{out:?}"
+    );
+}
