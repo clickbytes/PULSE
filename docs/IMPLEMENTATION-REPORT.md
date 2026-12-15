@@ -39,6 +39,7 @@ Real tests compare the Rust output with the oracle for RA01 to RA08. The separat
 
 - Only the three pinned repositories and synthetic repositories are tested. A different format variant is not tested.
 - Windows and Linux: tests ran on Windows only. CI is configured for both and has not run yet.
+- Other format variants are reported, not read. On 2026-12-15 `scan` on LINKZ lists 4 problems (no `IDS.txt`, no front matter in `questions/` and `decisions/`). On time-matters it finds no records because claims live in `registry/*.toml`. A format detector and a TOML registry reader are future work.
 - Links in Markdown, `blocks` and `blocked_by` are not yet read as relations. The graph is not built.
 - `visit` and `since` compare record statuses and added files. They do not yet classify claim edits.
 - Performance was not measured. Each query starts `git` processes.

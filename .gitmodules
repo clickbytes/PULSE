@@ -1,0 +1,5 @@
+[submodule "related/LAMB"]
+	path = related/LAMB
+	url = https://github.com/clickbytes/LAMB.git
+	update = none
+	shallow = false

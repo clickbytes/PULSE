@@ -21,6 +21,7 @@ These are handoff positions. Record later changes with the evidence, trade-off a
 | D15 | The importer keeps unknown front-matter fields and records the format variant. It does not reject a repository for project-specific fields. | Accepted 2026-12-15. |
 | D16 | Git access goes through one narrow interface. First adapter: the `git` CLI. gitoxide is evaluated later against the same tests. | Accepted 2026-12-15. |
 | D17 | Real-repository tests use CC0 git bundles at pinned commits under `fixtures/real/` and expected answers computed by an independent Python oracle. | Accepted 2026-12-15. The bundles contain the original commit author metadata. |
+| D18 | LAMB is an optional submodule at `related/LAMB`, pinned to a commit, with `update = none`. PULSE builds, tests and runs in CI without it. It is developed in parallel and on equal footing; a later pin update is a deliberate commit. LINKZ stays a separate repository, not a submodule. | Accepted by the owner 2026-12-15. Refines D08. |
 
 ## Risks that can block release
 
