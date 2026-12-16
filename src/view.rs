@@ -272,9 +272,14 @@ impl Session {
         })
     }
 
-    /// Resolves HEAD again (after the repository moved on).
+    /// Resolves HEAD again (after the repository moved on). A refresh starts a new reader and drops
+    /// the analyses read so far, so objects changed by `git replace` or pruning are seen
+    /// (REVIEW-IT3 S9); the old reader stops when its last clone is dropped.
     pub fn refresh(&mut self) -> Result<()> {
-        self.head = self.git.commit("HEAD")?;
+        let git = Git::open(&self.path)?;
+        self.head = git.commit("HEAD")?;
+        self.git = git;
+        self.analyses = Arc::default();
         Ok(())
     }
 

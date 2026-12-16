@@ -770,3 +770,26 @@ fn u9_an_empty_repository_says_it_has_no_commits() {
         .to_string();
     assert_eq!(e, "repository has no commits");
 }
+
+/// REVIEW-IT3 S9: F5 (`Session::refresh`) sees an object changed by `git replace`. The old reader
+/// and the analysis cache keyed by commit id kept showing the replaced content until a restart.
+#[test]
+fn s9_refresh_sees_a_replaced_commit() {
+    let r = Scratch::new();
+    let p = "claims/C-0001.md";
+    let a = r.commit(&[(p, &claim("C-0001", "assumed", "S0"))], "a");
+    // A commit with other content, then back to `a` so HEAD stays at `a`.
+    let b = r.commit(&[(p, &claim("C-0001", "withdrawn", "S1"))], "b");
+    git(r.path(), &["reset", "--quiet", "--hard", &a]);
+    let mut s = Session::open(r.path()).unwrap();
+    let before = s.inspect(&RevSpec::Head, "C-0001").unwrap();
+    assert_eq!(before.status.as_deref(), Some("assumed"));
+    git(r.path(), &["replace", &a, &b]);
+    s.refresh().unwrap();
+    let after = s.inspect(&RevSpec::Head, "C-0001").unwrap();
+    assert_eq!(
+        after.status.as_deref(),
+        Some("withdrawn"),
+        "refresh reads the replacement"
+    );
+}
