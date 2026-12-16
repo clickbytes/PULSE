@@ -35,21 +35,18 @@ fn absent_box(ui: &mut egui::Ui, id: &str, at: &str) {
 }
 
 fn header(ui: &mut egui::Ui, i: &Inspector) {
+    let color = i.kind.as_deref().map_or(MUTED, kind_color);
     ui.horizontal(|ui| {
         Frame::new()
-            .fill(CARD)
+            .fill(color.gamma_multiply(0.14))
             .corner_radius(CornerRadius::same(4))
             .inner_margin(Margin::symmetric(6, 2))
             .show(ui, |ui| {
-                ui.label(mono(&i.id).size(12.0).color(crate::theme::TEXT_STRONG));
+                ui.label(mono(&i.id).size(11.0).color(color));
             });
         if let Some(k) = &i.kind {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(
-                    RichText::new(kind_word(k))
-                        .size(12.0)
-                        .color(crate::theme::ACCENT_LINE),
-                );
+                ui.label(RichText::new(kind_word(k)).size(12.0).color(color));
             });
         }
     });
@@ -60,17 +57,7 @@ fn header(ui: &mut egui::Ui, i: &Inspector) {
 
 /// The full-width primary button of the prototype; as "Open C-017" it shows the record's links.
 fn relations_button(ui: &mut egui::Ui, m: &Model) {
-    let b = egui::Button::new(
-        RichText::new("Show relations")
-            .color(Color32::WHITE)
-            .strong(),
-    )
-    .fill(crate::theme::ACCENT)
-    .corner_radius(CornerRadius::same(6))
-    .min_size(egui::vec2(ui.available_width(), 32.0));
-    if ui
-        .vertical_centered_justified(|ui| ui.add(b))
-        .inner
+    if crate::widgets::primary_button(ui, "Show relations")
         .on_hover_text("Show what this record rests on and what rests on it")
         .clicked()
     {
@@ -115,7 +102,7 @@ fn hairline(ui: &mut egui::Ui) {
 }
 
 fn relations_list(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>) {
-    ui.add_space(6.0);
+    ui.add_space(10.0);
     ui.label(crate::theme::caption("DIRECT RELATIONS"));
     match direct_relations(m, i) {
         None => {
@@ -129,8 +116,7 @@ fn relations_list(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
                 if n > 0 {
                     hairline(ui);
                 }
-                ui.horizontal(|ui| {
-                    ui.set_min_height(24.0);
+                row(ui, 40.0, |ui| {
                     ui.label(muted(field));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let color = if kind.is_empty() {
@@ -153,6 +139,18 @@ fn relations_list(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
     }
 }
 
+/// A full-width row of a fixed height, its content centred vertically.
+fn row(ui: &mut egui::Ui, height: f32, add: impl FnOnce(&mut egui::Ui)) {
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), height),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.set_min_size(egui::vec2(ui.available_width(), height));
+            add(ui);
+        },
+    );
+}
+
 /// `[S-0001, S-0003]` as its items when every item looks like an identifier.
 fn id_list(v: &str) -> Option<Vec<String>> {
     let inner = v.trim().strip_prefix('[')?.strip_suffix(']')?;
@@ -162,6 +160,22 @@ fn id_list(v: &str) -> Option<Vec<String>> {
         .filter(|x| !x.is_empty())
         .collect();
     (!items.is_empty() && items.iter().all(|x| looks_like_id(x))).then_some(items)
+}
+
+/// "N status changes" after the pill; a click brings the History tab forward.
+fn history_link(ui: &mut egui::Ui, m: &Model, i: &Inspector) {
+    let n = i.history.len();
+    if n == 0 {
+        return;
+    }
+    let s = if n == 1 { "" } else { "s" };
+    let text = RichText::new(format!("{n} status change{s} \u{2197}"))
+        .size(12.0)
+        .color(crate::theme::LINK);
+    let r = ui.add(Label::new(text).sense(Sense::click()).selectable(false));
+    if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+        m.focus_request.set(Some(Tab::History));
+    }
 }
 
 pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
@@ -193,108 +207,113 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            if m.ui.revision != RevSpec::Head {
-                Frame::new()
-                    .stroke(Stroke::new(1.0, AMBER))
-                    .fill(AMBER.gamma_multiply(0.12))
-                    .corner_radius(CornerRadius::same(4))
-                    .inner_margin(Margin::symmetric(10, 4))
-                    .show(ui, |ui| {
-                        ui.label(amber(format!(
-                            "Viewing {}; later corrections shown in amber",
-                            m.revision_label()
-                        )));
-                    });
-            }
-            header(ui, i);
-            if let Some(t) = &i.title {
-                ui.add(Label::new(crate::theme::heading(t, crate::theme::size::TITLE)).wrap());
-            }
-            // First paragraph of the body, without heading lines.
-            let body_first: Option<String> = i.body.as_deref().and_then(|b| {
-                let text = b
-                    .lines()
-                    .filter(|l| !l.trim_start().starts_with('#'))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                text.split("\n\n")
-                    .map(str::trim)
-                    .find(|p| !p.is_empty())
-                    .map(str::to_string)
-            });
-            if let Some(s) = &i.statement {
-                ui.label(crate::theme::paragraph(s, crate::theme::TEXT));
-            } else if let Some(b) = &body_first {
-                ui.label(
-                    RichText::new("body (no Statement section)")
-                        .small()
-                        .color(MUTED),
-                );
-                ui.label(crate::theme::paragraph(b, crate::theme::TEXT));
-            }
-            ui.add_space(4.0);
-            ui.horizontal_wrapped(|ui| {
-                if let Some(st) = &i.status {
-                    status_pill(ui, st);
-                }
-                if m.pending_retro.is_some() {
-                    ui.label(muted("loading corrections\u{2026}"));
-                }
-                if let Some((_, Ok(r))) = &m.retro {
-                    if r.status_changed {
-                        let now = r.now.status.as_deref().unwrap_or("absent");
-                        ui.label(amber(format!("later correction: {now}")));
-                    }
-                }
-            });
-            if let Some((_, Err(e))) = &m.retro {
-                ui.label(
-                    RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE),
-                );
-            }
-            ui.add_space(4.0);
-            if i.presence == Presence::Present {
-                relations_button(ui, m);
-            }
-            relations_list(ui, m, i, out);
-            let shown: Vec<&(String, String)> = i
-                .fields
-                .iter()
-                .filter(|(k, v)| {
-                    let v = v.trim().trim_matches('"');
-                    !["id", "kind", "title", "status"].contains(&k.as_str())
-                        && !v.is_empty()
-                        && v != "[]"
-                })
-                .collect();
-            if !shown.is_empty() {
-                ui.add_space(6.0);
-                egui::Grid::new("fields")
-                    .num_columns(2)
-                    .spacing([10.0, 6.0])
-                    .show(ui, |ui| {
-                        for (k, v) in shown {
-                            ui.allocate_ui(egui::vec2(90.0, 16.0), |ui| {
-                                ui.set_min_width(90.0);
-                                ui.label(muted(k));
-                            });
-                            match id_list(v) {
-                                Some(ids) => {
-                                    ui.horizontal_wrapped(|ui| {
-                                        for id in &ids {
-                                            id_link(ui, id, out);
-                                        }
-                                    });
-                                }
-                                None => {
-                                    ui.add(Label::new(v.trim().trim_matches('"')).wrap());
-                                }
-                            }
-                            ui.end_row();
-                        }
-                    });
-            }
+            // The panel's own margin is 12 by 10; this brings the body to 18.
+            Frame::new()
+                .inner_margin(Margin::symmetric(6, 8))
+                .show(ui, |ui| inspector_body(ui, m, i, out));
         });
+}
+
+fn inspector_body(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>) {
+    if m.ui.revision != RevSpec::Head {
+        Frame::new()
+            .stroke(Stroke::new(1.0, AMBER))
+            .fill(AMBER.gamma_multiply(0.12))
+            .corner_radius(CornerRadius::same(4))
+            .inner_margin(Margin::symmetric(10, 4))
+            .show(ui, |ui| {
+                ui.label(amber(format!(
+                    "Viewing {}; later corrections shown in amber",
+                    m.revision_label()
+                )));
+            });
+    }
+    header(ui, i);
+    if let Some(t) = &i.title {
+        ui.add_space(8.0);
+        ui.add(Label::new(crate::theme::heading(t, crate::theme::size::TITLE)).wrap());
+    }
+    // First paragraph of the body, without heading lines.
+    let body_first: Option<String> = i.body.as_deref().and_then(|b| {
+        let text = b
+            .lines()
+            .filter(|l| !l.trim_start().starts_with('#'))
+            .collect::<Vec<_>>()
+            .join("\n");
+        text.split("\n\n")
+            .map(str::trim)
+            .find(|p| !p.is_empty())
+            .map(str::to_string)
+    });
+    if let Some(s) = &i.statement {
+        ui.label(crate::theme::leaded(s, crate::theme::TEXT_SECONDARY, 1.6));
+    } else if let Some(b) = &body_first {
+        ui.label(
+            RichText::new("body (no Statement section)")
+                .small()
+                .color(MUTED),
+        );
+        ui.label(crate::theme::leaded(b, crate::theme::TEXT_SECONDARY, 1.6));
+    }
+    ui.add_space(4.0);
+    ui.horizontal_wrapped(|ui| {
+        if let Some(st) = &i.status {
+            status_pill(ui, st);
+        }
+        history_link(ui, m, i);
+        if m.pending_retro.is_some() {
+            ui.label(muted("loading corrections\u{2026}"));
+        }
+        if let Some((_, Ok(r))) = &m.retro {
+            if r.status_changed {
+                let now = r.now.status.as_deref().unwrap_or("absent");
+                ui.label(amber(format!("later correction: {now}")));
+            }
+        }
+    });
+    if let Some((_, Err(e))) = &m.retro {
+        ui.label(RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE));
+    }
+    ui.add_space(4.0);
+    if i.presence == Presence::Present {
+        relations_button(ui, m);
+    }
+    relations_list(ui, m, i, out);
+    let shown: Vec<&(String, String)> = i
+        .fields
+        .iter()
+        .filter(|(k, v)| {
+            let v = v.trim().trim_matches('"');
+            !["id", "kind", "title", "status"].contains(&k.as_str()) && !v.is_empty() && v != "[]"
+        })
+        .collect();
+    if !shown.is_empty() {
+        ui.add_space(6.0);
+        egui::Grid::new("fields")
+            .num_columns(2)
+            .spacing([10.0, 6.0])
+            .show(ui, |ui| {
+                for (k, v) in shown {
+                    ui.allocate_ui(egui::vec2(90.0, 16.0), |ui| {
+                        ui.set_min_width(90.0);
+                        ui.label(muted(k));
+                    });
+                    match id_list(v) {
+                        Some(ids) => {
+                            ui.horizontal_wrapped(|ui| {
+                                for id in &ids {
+                                    id_link(ui, id, out);
+                                }
+                            });
+                        }
+                        None => {
+                            ui.add(Label::new(v.trim().trim_matches('"')).wrap());
+                        }
+                    }
+                    ui.end_row();
+                }
+            });
+    }
 }
 
 fn section(ui: &mut egui::Ui, title: String) {
@@ -342,7 +361,8 @@ pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     card().stroke(Stroke::new(1.5, SELECTION))
                 } else {
                     card()
-                };
+                }
+                .corner_radius(CornerRadius::same(4));
                 let shown = frame.show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
@@ -396,6 +416,19 @@ fn list_or_none(ui: &mut egui::Ui, ids: &[String], out: &mut Vec<Command>) {
     }
 }
 
+/// A commit hash in a small mono chip, painted so it does not stretch with its row.
+fn commit_chip(ui: &mut egui::Ui, commit: &str) {
+    let font = egui::FontId::monospace(11.0);
+    let galley = ui.painter().layout_no_wrap(commit.to_owned(), font, MUTED);
+    let size = galley.size() + egui::vec2(12.0, 6.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter().rect_filled(rect, CornerRadius::same(4), CARD);
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, MUTED);
+    let t = commit.to_owned();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, t.clone()));
+}
+
 pub fn history(ui: &mut egui::Ui, m: &Model) {
     let loading = m.loading_inspector();
     if let Some(t) = &loading {
@@ -444,8 +477,8 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
             });
             for (commit, status) in i.history.iter().rev() {
                 hairline(ui);
-                ui.horizontal(|ui| {
-                    ui.label(mono(commit).color(MUTED));
+                row(ui, 32.0, |ui| {
+                    commit_chip(ui, commit);
                     status_pill(ui, status);
                 });
             }

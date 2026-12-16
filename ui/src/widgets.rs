@@ -372,3 +372,24 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
     let _ = RichText::new("");
     resp
 }
+
+/// The prototype's primary button: full width, 35 px, accent fill that lightens on hover.
+pub fn primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    ui.scope(|ui| {
+        let v = &mut ui.visuals_mut().widgets;
+        for (w, fill) in [
+            (&mut v.inactive, crate::theme::ACCENT),
+            (&mut v.hovered, crate::theme::ACCENT_HOVER),
+            (&mut v.active, crate::theme::ACCENT_HOVER),
+        ] {
+            w.weak_bg_fill = fill;
+            w.bg_stroke = egui::Stroke::NONE;
+            w.corner_radius = egui::CornerRadius::same(4);
+            w.expansion = 0.0;
+        }
+        let label = egui::RichText::new(text).color(Color32::WHITE).strong();
+        let size = egui::vec2(ui.available_width(), 35.0);
+        ui.add_sized(size, egui::Button::new(label))
+    })
+    .inner
+}

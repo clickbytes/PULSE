@@ -171,6 +171,11 @@ pub mod size {
 /// Running text (a statement, a body, a description): body size at 1.5 line height, wrapped to
 /// the available width, in `color`. egui's default leading is about 1.2, which reads cramped.
 pub fn paragraph(text: &str, color: Color32) -> egui::WidgetText {
+    leaded(text, color, size::LEADING)
+}
+
+/// `paragraph` with its own line height factor.
+pub fn leaded(text: &str, color: Color32, leading: f32) -> egui::WidgetText {
     let mut job = egui::text::LayoutJob::default();
     job.append(
         text,
@@ -178,7 +183,7 @@ pub fn paragraph(text: &str, color: Color32) -> egui::WidgetText {
         egui::TextFormat {
             font_id: FontId::proportional(size::BODY),
             color,
-            line_height: Some(size::BODY * size::LEADING),
+            line_height: Some(size::BODY * leading),
             ..Default::default()
         },
     );

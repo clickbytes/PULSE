@@ -944,11 +944,13 @@ fn narrow_dock() -> DockState<Tab> {
 
 /// Puts hidden tabs back as the left split of the upper part (or of everything) or the bottom split.
 fn put_back(dock: &mut DockState<Tab>, region: Region, tabs: Vec<Tab>) {
+    // The bottom region sits under the Queue's leaf, as in the default layout.
+    let centre = dock.find_tab(&Tab::Queue).map(|p| p.node);
     let s = dock.main_surface_mut();
     let root = NodeIndex::root();
     match region {
         Region::Bottom => {
-            s.split_below(root, 0.8, tabs);
+            s.split_below(centre.unwrap_or(root), 0.8, tabs);
         }
         Region::Left => {
             let target = if s[root].is_vertical() {
@@ -990,11 +992,13 @@ fn clamp_sidebar(dock: &mut DockState<Tab>) {
 fn default_dock() -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Queue, Tab::Relations]);
     let s = dock.main_surface_mut();
-    let [top, _bottom] = s.split_below(NodeIndex::root(), 0.8, vec![Tab::History]);
     // egui_dock returns [old, new]; `fraction` is the share of the left (or top) child, which for
     // split_left is the new node (checked on the snapshot, whatever the doc comment says).
-    let [centre, _left] = s.split_left(top, 0.17, vec![Tab::Explorer]);
-    let [_centre, right] = s.split_right(centre, 0.6, vec![Tab::Inspector]);
+    // The side columns take the full height and the timeline sits under the centre only, as in
+    // the prototype.
+    let [rest, _left] = s.split_left(NodeIndex::root(), 0.17, vec![Tab::Explorer]);
+    let [centre, right] = s.split_right(rest, 0.6, vec![Tab::Inspector]);
+    s.split_below(centre, 0.8, vec![Tab::History]);
     s.split_below(right, 0.66, vec![Tab::Evidence]);
     dock
 }
@@ -1411,12 +1415,7 @@ impl PulseApp {
         }
         self.sync_focus_from_dock(narrow);
         if let Some(t) = self.model.focus_request.take() {
-            // A closed Relations tab comes back beside the Queue.
-            if self.dock.find_tab(&t).is_none() {
-                if let Some(q) = self.dock.find_tab(&Tab::Queue) {
-                    self.dock.main_surface_mut()[q.node].append_tab(t);
-                }
-            }
+            self.reveal_tab(t, narrow);
             self.focus_tab(t);
         }
         if let Some(r) = self.model.toggle_region.take() {
@@ -1576,6 +1575,41 @@ impl PulseApp {
             if t != self.last_dock_focus {
                 self.last_dock_focus = t;
                 self.model.focus = t;
+            }
+        }
+    }
+
+    /// Puts a tab that is hidden or closed back into the drawn dock: a hidden region is shown
+    /// again, a closed History comes back at the bottom, any other closed tab beside the Queue.
+    fn reveal_tab(&mut self, t: Tab, narrow: bool) {
+        if narrow && self.dock_narrow.find_tab(&t).is_none() {
+            if let Some(q) = self.dock_narrow.find_tab(&Tab::Queue) {
+                self.dock_narrow.main_surface_mut()[q.node].append_tab(t);
+            }
+        }
+        let has = |slot: &Option<Vec<Tab>>| slot.as_ref().is_some_and(|v| v.contains(&t));
+        let hidden = if has(&self.hidden_left) {
+            Some(Region::Left)
+        } else if has(&self.hidden_bottom) {
+            Some(Region::Bottom)
+        } else {
+            None
+        };
+        if self.dock.find_tab(&t).is_some() {
+            return;
+        }
+        match hidden {
+            // The narrow dock has no regions; the wide one stays as the user left it.
+            Some(r) => {
+                if !narrow {
+                    self.toggle(r);
+                }
+            }
+            None if t == Tab::History => put_back(&mut self.dock, Region::Bottom, vec![t]),
+            None => {
+                if let Some(q) = self.dock.find_tab(&Tab::Queue) {
+                    self.dock.main_surface_mut()[q.node].append_tab(t);
+                }
             }
         }
     }

@@ -140,3 +140,19 @@ fn the_inspector_lists_direct_relations_and_a_click_selects() {
     settle(&mut h);
     assert_eq!(h.state().model.ui.selected.as_deref(), Some("S-0007"));
 }
+
+/// The Inspector's "N status changes" link brings the History tab forward, also from a hidden
+/// bottom region.
+#[test]
+fn the_status_changes_link_brings_history_forward() {
+    let mut w = support::window();
+    w.select("C-0012");
+    w.h.state_mut().toggle(pulse_ui::Region::Bottom);
+    w.settle();
+    assert!(w.h.state().dock.find_tab(&pulse_ui::Tab::History).is_none());
+    w.h.get_by_label_contains("status change").click();
+    w.settle();
+    assert_eq!(w.h.state().model.focus, pulse_ui::Tab::History);
+    assert!(w.h.state().dock.find_tab(&pulse_ui::Tab::History).is_some());
+    assert!(w.h.state().hidden_bottom.is_none());
+}
