@@ -91,6 +91,11 @@ impl Git {
     }
 
     fn raw(&self, args: &[&str]) -> Result<Output> {
+        self.raw_with(args, &[])
+    }
+
+    /// `raw` with extra environment variables for the child process.
+    fn raw_with(&self, args: &[&str], env: &[(&str, &str)]) -> Result<Output> {
         Ok(Command::new("git")
             .args([
                 "-c",
@@ -103,6 +108,7 @@ impl Git {
             ])
             .arg(&self.dir)
             .args(args)
+            .envs(env.iter().copied())
             .output()?)
     }
 
@@ -139,11 +145,16 @@ impl Git {
         // must never reach git as an option (`--short=…`, `--prefix=…`) or carry a control byte.
         check_rev(rev)?;
         let spec = format!("{rev}^{{commit}}");
-        Ok(self
-            .run(&["rev-parse", "--verify", "--quiet", &spec])
-            .map_err(|_| Error(format!("unknown revision {rev}")))?
-            .trim()
-            .to_string())
+        // Without `--quiet` git says why an id is ambiguous; LC_ALL=C keeps that text in English
+        // (REVIEW-CLOSE3 CL3-10).
+        let out = self.raw_with(&["rev-parse", "--verify", &spec], &[("LC_ALL", "C")])?;
+        if !out.status.success() {
+            if String::from_utf8_lossy(&out.stderr).contains("is ambiguous") {
+                return Err(Error(format!("{rev} is ambiguous")));
+            }
+            return Err(Error(format!("unknown revision {rev}")));
+        }
+        Ok(String::from_utf8(out.stdout)?.trim().to_string())
     }
 
     /// Bytes of a file at a revision, or `None` when the path is absent from that tree. Any other
@@ -194,7 +205,7 @@ impl Git {
         if out.status.success() {
             return Ok(Some(out.stdout));
         }
-        let listing = self.raw(&["ls-tree", "--name-only", rev, "--", path])?;
+        let listing = self.raw(&["ls-tree", rev, "--", path])?;
         if !listing.status.success() {
             return Err(Error(format!(
                 "cannot read {path} at {rev}: {}",
@@ -202,10 +213,14 @@ impl Git {
             )));
         }
         if listing.stdout.is_empty() {
-            Ok(None)
-        } else {
-            Err(Error(format!("{path} at {rev} is not a file")))
+            return Ok(None);
         }
+        // A gitlink has no content here: the batch reader gives the same answer
+        // (REVIEW-CLOSE3 CL3-6).
+        if listing.stdout.starts_with(b"160000 ") {
+            return Err(Error(format!("{rev}:{path} is a submodule, not a file")));
+        }
+        Err(Error(format!("{path} at {rev} is not a file")))
     }
 
     pub fn read_text(&self, rev: &str, path: &str) -> Result<Option<String>> {
@@ -258,11 +273,12 @@ impl Git {
                     let mut m = meta.split_whitespace();
                     let (mode, kind, sha) = (m.next()?, m.next()?, m.next()?);
                     // A symbolic link is stored as a blob holding the target's name; it is not a
-                    // record, so it gets its own kind (REVIEW-CLOSE1 CL1-11).
-                    let kind = if mode == "120000" {
-                        "symbolic link"
-                    } else {
-                        kind
+                    // record, so it gets its own kind (REVIEW-CLOSE1 CL1-11). A gitlink is named
+                    // as a submodule, the word the batch reader uses (REVIEW-CLOSE3 CL3-6).
+                    let kind = match mode {
+                        "120000" => "symbolic link",
+                        "160000" => "submodule",
+                        _ => kind,
                     };
                     Some((
                         path.rsplit('/').next()?.to_string(),
@@ -416,7 +432,17 @@ impl Git {
         match out.status.code() {
             Some(0) => Ok(true),
             Some(1) => Ok(false),
-            _ => Err(Error(format!("cannot compare {ancestor} and {descendant}"))),
+            _ => {
+                // An ambiguous id is named as such, as in `commit` (REVIEW-CLOSE3 CL3-10).
+                for rev in [ancestor, descendant] {
+                    if let Err(e) = self.commit(rev) {
+                        if e.to_string().ends_with(" is ambiguous") {
+                            return Err(e);
+                        }
+                    }
+                }
+                Err(Error(format!("cannot compare {ancestor} and {descendant}")))
+            }
         }
     }
 

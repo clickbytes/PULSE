@@ -1440,3 +1440,128 @@ fn close3_cl3_2_an_object_over_the_limit_is_refused_on_every_path() {
         mismatches.join("\n  ")
     );
 }
+
+/// Runs `git <args>` in `dir` with `input` on its standard input; returns its standard output.
+fn git_with_input(dir: &std::path::Path, args: &[&str], input: &[u8]) -> String {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("git")
+        .args(["-c", "safe.directory=*", "-C"])
+        .arg(dir)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("git runs");
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap().trim().to_string()
+}
+
+/// REVIEW-CLOSE3 CL3-6: a gitlink reads "is a submodule, not a file" on every path: the record
+/// listing (`record::load`), the batch reader, and the slow path (`Git::read` after a batch error).
+#[test]
+fn close3_cl3_6_a_gitlink_is_a_submodule_on_every_path() {
+    let w = Scratch::new();
+    w.commit(
+        &[("claims/C-0002.md", &claim("C-0002", "assumed", "fine"))],
+        "one",
+    );
+    let absent = "1234567890abcdef1234567890abcdef12345678";
+    for path in ["claims/C-0001.md", "sub"] {
+        git(
+            w.path(),
+            &[
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                &format!("160000,{absent},{path}"),
+            ],
+        );
+    }
+    git(w.path(), &["commit", "--quiet", "-m", "gitlinks"]);
+    let g = w.git();
+    let mut mismatches = Vec::new();
+
+    let snap = record::load(&g, "HEAD").unwrap();
+    let listed = snap
+        .problems
+        .iter()
+        .find(|p| p.path == "claims/C-0001.md")
+        .map(|p| p.message.clone());
+    if listed.as_deref() != Some("is a submodule, not a file") {
+        mismatches.push(format!("record listing: {listed:?}"));
+    }
+    let want: Result<(), String> = Err("HEAD:sub is a submodule, not a file".to_string());
+    let mut batch = g.batch().unwrap();
+    let batched = batch
+        .read("HEAD", "sub")
+        .map(|_| ())
+        .map_err(|e| e.to_string());
+    if batched != want {
+        mismatches.push(format!("batch reader: {batched:?}"));
+    }
+    let slow = g.read("HEAD", "sub").map(|_| ()).map_err(|e| e.to_string());
+    if slow != want {
+        mismatches.push(format!("Git::read (slow path): {slow:?}"));
+    }
+    assert!(
+        mismatches.is_empty(),
+        "a gitlink is not a submodule on every path:\n  {}",
+        mismatches.join("\n  ")
+    );
+}
+
+/// REVIEW-CLOSE3 CL3-10: a short id that names two commits is reported as ambiguous, by `Git::commit`
+/// (every `--rev` in the core) and by `retrospect`, not as an unknown revision.
+#[test]
+fn close3_cl3_10_an_ambiguous_revision_is_named_as_ambiguous() {
+    let w = Scratch::new();
+    // A chain of 1500 commits from one fast-import process: some four-character prefix is shared.
+    let mut stream = String::new();
+    for i in 0..1500 {
+        let msg = format!("c{i}");
+        stream.push_str(&format!(
+            "commit refs/heads/main\ncommitter t <t@example.invalid> {} +0000\ndata {}\n{msg}\n",
+            1_700_000_000 + i,
+            msg.len()
+        ));
+    }
+    git_with_input(w.path(), &["fast-import", "--quiet"], stream.as_bytes());
+    let ids = git(w.path(), &["rev-list", "--all"]);
+    let mut seen = std::collections::HashSet::new();
+    let prefix = ids
+        .lines()
+        .find(|id| !seen.insert(&id[..4]))
+        .map(|id| id[..4].to_string())
+        .expect("two commits share a four-character prefix");
+    let g = w.git();
+    let mut mismatches = Vec::new();
+
+    let want: Result<String, String> = Err(format!("{prefix} is ambiguous"));
+    let got: Result<String, String> = g.commit(&prefix).map_err(|e| e.to_string());
+    if got != want {
+        mismatches.push(format!("Git::commit: {got:?}"));
+    }
+    let retro = pulse::retro::retrospect(&g, "C-0001", &prefix, "HEAD")
+        .map(|_| ())
+        .map_err(|e| e.to_string());
+    if retro != Err(format!("{prefix} is ambiguous")) {
+        mismatches.push(format!("retrospect: {retro:?}"));
+    }
+    let unknown = g.commit("nosuch").map_err(|e| e.to_string());
+    if unknown != Err("unknown revision nosuch".to_string()) {
+        mismatches.push(format!("unknown revision: {unknown:?}"));
+    }
+    assert!(
+        mismatches.is_empty(),
+        "an ambiguous revision is not named as ambiguous:\n  {}",
+        mismatches.join("\n  ")
+    );
+}

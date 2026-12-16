@@ -68,4 +68,6 @@ Method, for the evidence labels:
 | CL3-1 | Fixed in 3b69f86: the cleanup accepts only `.<target>.<pid>-<seq>-<nanos>.tmp`; `cl3_1_cleanup_keeps_files_it_did_not_make` fails on the old code. |
 | CL3-2 | Fixed: `read_slow` asks `git cat-file -s` first and refuses over `MAX_OBJECT` with the batch reader's wording; `close3_cl3_2_...` (Haiku) fails on the old code and passes now. |
 | CL3-3 to CL3-5, CL3-8, CL3-9 | Passed to the owner of `tools/windows_window.ps1` (wgpu work in progress). |
-| CL3-6, CL3-7, CL3-10 | Open nits, recorded. |
+| CL3-6 | Fixed (uncommitted): `tree_entries` gives a gitlink the kind `submodule`, and `read_slow` answers `{rev}:{path} is a submodule, not a file`, as the batch reader does; `close3_cl3_6_a_gitlink_is_a_submodule_on_every_path` fails on the old code and passes now. |
+| CL3-7 | Open nit, recorded. |
+| CL3-10 | Fixed (uncommitted): `Git::commit` runs `rev-parse` with `LC_ALL=C` and answers `{rev} is ambiguous`; `is_ancestor` passes that error through, so `retro` names it too; `close3_cl3_10_an_ambiguous_revision_is_named_as_ambiguous` fails on the old code and passes now. |
