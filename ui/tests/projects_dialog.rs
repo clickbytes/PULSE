@@ -282,3 +282,19 @@ fn the_explorer_lists_the_records_and_a_click_selects() {
     settle(&mut h);
     assert_eq!(h.state().model.ui.selected.as_deref(), Some("D-0001"));
 }
+
+/// The Explorer marks the open project; the mark is worked out when the repository or the list
+/// changes, not per frame.
+#[test]
+fn the_open_project_is_marked() {
+    let (_t, mut h, hl3) = with_two_pinned();
+    assert_eq!(h.state().model.project_is_open, [false, false]);
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    assert_eq!(
+        h.state().model.repo.as_deref(),
+        Some(hl3.as_path()),
+        "half-life-3 is the first row"
+    );
+    assert_eq!(h.state().model.project_is_open, [true, false]);
+}

@@ -117,7 +117,7 @@ flowchart TD
 | Step | Done when |
 |---|---|
 | S1 | Adding a pinned project and a root, restarting, and opening an entry by keys works in a kittest test; `tests/projects.rs` covers the scan rules. **Met** (4f60a6e and later), except that the control channel has no project commands yet. |
-| S1b | The scan runs on the worker (R-SH1, SH1-6: 846 ms for 5000 folders in a debug build). |
+| S1b | The scan runs off the UI thread (R-SH1, SH1-6: 846 ms for 5000 folders in a debug build). The view worker exists only while a repository is open, and the start dialog runs without one, so this needs its own short-lived thread. Today's API and tests also expect the scan to finish at once (`add_project` then `visible_projects`). Not started. |
 | S2 | The default layout has the four regions, an old saved layout still loads, and the walkthrough and attack still pass (16/16, 20/20). **Met** in 1413684 and the next commit: the four regions, Explorer (projects), the rail, and the Ctrl+B and Ctrl+J toggles (test `ctrl_b_and_ctrl_j_...`). The real window on Windows passed walkthrough 16/16 and attack 20/20 with exit code 0 on the new layout. |
 | S3 | Explorer lists the open project's claims; Ctrl+B and Ctrl+J toggle and restore. **Met**: `Session::outline` (Haiku; 98 records in half-life-3 at HEAD, counted outside the core) is read on the worker only while an Explorer tab is in the dock. Groups of more than 12 records start folded, and a click selects the record (test `the_explorer_lists_...`). The toggles came with S2. |
 | S4 | Two revisions of one claim open side by side (UX.md "Documents"). |

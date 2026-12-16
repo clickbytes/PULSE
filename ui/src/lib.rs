@@ -101,6 +101,9 @@ pub struct Model {
     pub projects: pulse::projects::ProjectList,
     /// The last scan of `projects`; redone when the dialog opens and after each change.
     pub project_scan: pulse::projects::Scan,
+    /// For each entry of `project_scan`, whether it is the open repository; worked out when the
+    /// scan or the repository changes, never per frame (the Explorer marks it).
+    pub project_is_open: Vec<bool>,
     /// Selected row among the entries the filter shows.
     pub project_sel: usize,
     pub project_filter: String,
@@ -177,6 +180,7 @@ impl Model {
             recent: vec![],
             projects: Default::default(),
             project_scan: Default::default(),
+            project_is_open: vec![],
             project_sel: 0,
             project_filter: String::new(),
             project_note: None,
@@ -237,8 +241,23 @@ impl Model {
     /// Scans the project list again (filesystem only, no git) and keeps the selection in range.
     pub fn rescan_projects(&mut self) {
         self.project_scan = self.projects.scan();
+        self.mark_open_project();
         let n = self.visible_projects().len();
         self.project_sel = self.project_sel.min(n.saturating_sub(1));
+    }
+
+    /// Works out which entry is the open repository (one canonicalize per entry, per change).
+    pub fn mark_open_project(&mut self) {
+        let open = self
+            .repo
+            .as_ref()
+            .and_then(|p| std::fs::canonicalize(p).ok());
+        self.project_is_open = self
+            .project_scan
+            .entries
+            .iter()
+            .map(|e| open.is_some() && std::fs::canonicalize(&e.path).ok() == open)
+            .collect();
     }
 
     /// The entries the filter shows: name or path contains the filter text, case ignored.
@@ -377,6 +396,7 @@ impl Model {
         self.worker = Some(w);
         self.session = Some(session);
         self.repo = Some(path.clone());
+        self.mark_open_project();
         self.recent.retain(|p| *p != path);
         self.recent.insert(0, path);
         self.recent.truncate(5);

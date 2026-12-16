@@ -1032,12 +1032,11 @@ pub fn explorer(
     if m.project_scan.entries.is_empty() {
         ui.label(muted("No projects in the list. Ctrl+O adds them."));
     }
-    let current = m.repo.as_ref().and_then(|p| std::fs::canonicalize(p).ok());
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            for e in &m.project_scan.entries {
-                let here = current.is_some() && std::fs::canonicalize(&e.path).ok() == current;
+            for (i, e) in m.project_scan.entries.iter().enumerate() {
+                let here = m.project_is_open.get(i).copied().unwrap_or(false);
                 let ok = e.health == Health::Repository;
                 let text = RichText::new(&e.name).color(if here {
                     SELECTION
