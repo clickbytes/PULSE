@@ -298,3 +298,39 @@ fn the_open_project_is_marked() {
     );
     assert_eq!(h.state().model.project_is_open, [true, false]);
 }
+
+/// REVIEW-SHELL2 SH2-1: a region hidden when the state is saved comes back after a restart.
+#[test]
+fn sh2_1_a_hidden_region_survives_a_restart() {
+    let (tmp, repo) = clone_bundle("half-life-3");
+    let state = tmp.path().join("state.json");
+    let mut app = PulseApp::with_state(Some(&repo), Some(state.clone()));
+    app.toggle(pulse_ui::Region::Left);
+    assert!(app.dock.find_tab(&pulse_ui::Tab::Explorer).is_none());
+    app.save_now();
+    let app2 = PulseApp::with_state(Some(&repo), Some(state));
+    assert!(app2.dock.find_tab(&pulse_ui::Tab::Explorer).is_some());
+}
+
+/// SH2-2: a closed Explorer (or a layout from before S2) comes back with Ctrl+B.
+#[test]
+fn sh2_2_ctrl_b_brings_back_a_closed_explorer() {
+    let (_t, repo) = clone_bundle("half-life-3");
+    let mut app = PulseApp::new(Some(&repo));
+    let p = app.dock.find_tab(&pulse_ui::Tab::Explorer).unwrap();
+    app.dock.remove_tab(p);
+    app.toggle(pulse_ui::Region::Left);
+    assert!(app.dock.find_tab(&pulse_ui::Tab::Explorer).is_some());
+}
+
+/// SH2-3: Ctrl+B on the start card does nothing, also after a project opens.
+#[test]
+fn sh2_3_ctrl_b_on_the_start_card_is_not_held() {
+    let (_t, mut h, _) = with_two_pinned();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::B);
+    h.run();
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    assert!(h.state().model.session.is_some());
+    assert!(h.state().dock.find_tab(&pulse_ui::Tab::Explorer).is_some());
+}

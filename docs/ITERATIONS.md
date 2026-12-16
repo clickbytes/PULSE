@@ -172,3 +172,18 @@ Goal set by the owner: close what is open, UI or not. Branch `iter/it3-closing` 
 - **Closing check of the by-object-id loader.** The worker's fifth review (narrow, on that one commit) had not reported when the session ended. As a replacement I built the previous commit and compared `scan`, `relations` and `inbox` byte for byte on half-life-3, fate-of-carbon and recurrent-abiogenesis: identical. That checks equal results on valid repositories; it does not replace the worker's attack on odd trees (symlinks, gitlinks, SHA-256, tabs in names), which remains **open** as the first task of the next iteration.
 - **Session accounting.** Elapsed working time about 2 hours (13:55 to 15:53). Completed research iterations: 1, with 4 completed review rounds inside it and a 5th unfinished. Commits are on `iter/it1-wp6-relations` (PR #4), nothing merged.
 - **Fifth review arrived after the session summary.** `docs/REVIEW-IT5.md`: output of `scan`, `relations`, `retro` and `evidence` byte-identical before and after on three real repositories; synthetic odd trees (symlink, gitlink, tabs, non-UTF-8, SHA-256, 30 MiB record, unborn and detached HEAD) behave the same on both builds; only two problem messages changed for invalid input. One nit fixed (an empty object id is refused); the others (a valid non-ASCII name that is not an id is dropped silently, `tree_entries` treats an `ls-tree` failure as an empty directory) are carried over from the old `list` and recorded as open. The first task of the next iteration stands as "attack odd trees" closed; remaining open items are those two.
+
+## Main window session (2026-12-16, from 17:20, lead and Haiku workers)
+
+The owner asked for a start window that picks a project from "our projects". Projects can be added from anywhere on disk, or come from a projects folder. The owner also asked for a docked, IDE-like main screen, planned architecturally. The plan is [SHELL.md](SHELL.md).
+
+| Step | Result | Evidence |
+|---|---|---|
+| Plan | docs/SHELL.md: terms, layers, start dialog, docked shell, steps S1 to S6, D40, O10, O11, R-SH1 | |
+| S1 project list and start dialog | `pulse::projects` (Haiku, 17 tests); the dialog has a filter, keys, add and remove, and the list is saved under `layout.projects` | `ui/tests/projects_dialog.rs`; snapshot `window_projects.png` checked by eye |
+| Review of S1 (Haiku, `docs/REVIEW-SHELL1.md`) | SH1-1 to SH1-5 fixed, four of them with tests that fail on the old code | 4f60a6e..1413684 |
+| S2 shell frame | rail, four-region default layout, Ctrl+B and Ctrl+J toggles, Ctrl+O in the key list | real window on Windows: walkthrough 16/16, attack 20/20, exit code 0 |
+| S3 Explorer records | `Session::outline` (Haiku; 98 records in half-life-3, counted outside the core), read on the worker; click selects | the real window passes 16/16 and 20/20 again at e7f883a |
+| Review of S2 and S3 (Haiku, `docs/REVIEW-SHELL2.md`) | SH2-1 to SH2-5 fixed, three of them with tests that fail on the old code; SH2-6 to SH2-17 recorded | 239 workspace tests and 8 snapshots pass |
+| Not done | S1b (scan off the UI thread), S4 (documents), S5 (labs), S6 (palette); control-channel commands for projects and regions | docs/SHELL.md section 6 |
+

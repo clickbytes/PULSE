@@ -842,9 +842,11 @@ pub struct PulseApp {
     /// Used instead of `dock` below `NARROW_WIDTH`; never saved.
     pub dock_narrow: DockState<Tab>,
     /// Tabs of a region hidden with Ctrl+B (left) or Ctrl+J (bottom), to put back on the next press
-    /// (docs/SHELL.md S2). Not saved: a restart shows every region.
+    /// (docs/SHELL.md S2). The saved layout has them in place, so a restart shows every region.
     pub hidden_left: Option<Vec<Tab>>,
     pub hidden_bottom: Option<Vec<Tab>>,
+    /// Whether the last frame drew the narrow dock.
+    narrow_last: bool,
     pub model: Model,
     /// Last value written to the state file, to save only on change.
     last_saved: Option<Value>,
@@ -875,6 +877,25 @@ fn narrow_dock() -> DockState<Tab> {
         vec![Tab::Inspector, Tab::Evidence, Tab::History],
     );
     dock
+}
+
+/// Puts hidden tabs back as the left split of the upper part (or of everything) or the bottom split.
+fn put_back(dock: &mut DockState<Tab>, region: Region, tabs: Vec<Tab>) {
+    let s = dock.main_surface_mut();
+    let root = NodeIndex::root();
+    match region {
+        Region::Bottom => {
+            s.split_below(root, 0.72, tabs);
+        }
+        Region::Left => {
+            let target = if s[root].is_vertical() {
+                root.left()
+            } else {
+                root
+            };
+            s.split_left(target, 0.17, tabs);
+        }
+    }
 }
 
 /// The four regions of docs/SHELL.md S2: Explorer on the left, the Queue in the centre, Inspector
@@ -941,6 +962,7 @@ impl PulseApp {
             dock_narrow: narrow_dock(),
             hidden_left: None,
             hidden_bottom: None,
+            narrow_last: false,
             model: Model::new(repo),
             last_saved: None,
             last_check: Instant::now(),
@@ -1125,7 +1147,24 @@ impl PulseApp {
     /// rest of the state is still saved.
     fn ui_value(&self) -> (Value, Option<String>) {
         let mut ui = self.model.ui.clone();
-        let (layout, err) = match encode_layout(&self.dock, &self.model.recent) {
+        // Hidden regions are saved as shown, so a restart never loses them (REVIEW-SHELL2 SH2-1).
+        let mut dock = self.dock.clone();
+        for (region, tabs) in [
+            (Region::Left, &self.hidden_left),
+            (Region::Bottom, &self.hidden_bottom),
+        ] {
+            if let Some(t) = tabs {
+                let t: Vec<Tab> = t
+                    .iter()
+                    .filter(|x| dock.find_tab(x).is_none())
+                    .copied()
+                    .collect();
+                if !t.is_empty() {
+                    put_back(&mut dock, region, t);
+                }
+            }
+        }
+        let (layout, err) = match encode_layout(&dock, &self.model.recent) {
             Ok(v) => (Some(v), None),
             Err(e) => (None, Some(format!("layout not saved: {e}"))),
         };
@@ -1196,6 +1235,7 @@ impl PulseApp {
         self.model.refresh();
         self.check_head_when_due(&ctx);
         let narrow = ctx.content_rect().width() < NARROW_WIDTH;
+        self.narrow_last = narrow;
 
         if self.model.session.is_none() {
             // No repository: the start card is the whole window.
@@ -1317,6 +1357,12 @@ impl PulseApp {
     /// Hides a region (the leaf holding Explorer for the left, History for the bottom) and keeps
     /// its tabs; the next call puts them back as the left or bottom split of the main surface.
     pub fn toggle(&mut self, region: Region) {
+        // Below NARROW_WIDTH the narrow dock is drawn; hiding in the wide one would show nothing
+        // and lose the region on widening (REVIEW-SHELL2 SH2-4).
+        if self.narrow_last {
+            self.model.status = "widen the window to hide or show regions".into();
+            return;
+        }
         let (anchor, slot) = match region {
             Region::Left => (Tab::Explorer, &mut self.hidden_left),
             Region::Bottom => (Tab::History, &mut self.hidden_bottom),
@@ -1329,22 +1375,7 @@ impl PulseApp {
             if tabs.is_empty() {
                 return;
             }
-            let s = self.dock.main_surface_mut();
-            match region {
-                Region::Bottom => {
-                    s.split_below(NodeIndex::root(), 0.72, tabs);
-                }
-                Region::Left => {
-                    // Left of the upper part when the bottom region is there, else of everything.
-                    let root = NodeIndex::root();
-                    let target = if s[root].is_vertical() {
-                        root.left()
-                    } else {
-                        root
-                    };
-                    s.split_left(target, 0.17, tabs);
-                }
-            }
+            put_back(&mut self.dock, region, tabs);
             self.model.status = match region {
                 Region::Left => "left region shown".into(),
                 Region::Bottom => "bottom region shown".into(),
@@ -1352,10 +1383,10 @@ impl PulseApp {
             return;
         }
         let Some(path) = self.dock.find_tab(&anchor) else {
-            self.model.status = format!(
-                "no {} tab to hide; Ctrl+Shift+0 restores the layout",
-                anchor.title()
-            );
+            // A closed Explorer or History (or a layout saved before S2) comes back with the same
+            // key (REVIEW-SHELL2 SH2-2).
+            put_back(&mut self.dock, region, vec![anchor]);
+            self.model.status = format!("{} shown", anchor.title());
             return;
         };
         let tabs: Vec<Tab> = match &self.dock[path.surface][path.node] {
@@ -1456,10 +1487,12 @@ impl PulseApp {
             if i.consume_key(Modifiers::COMMAND, Key::W) {
                 m.close_focused = true;
             }
-            if i.consume_key(Modifiers::COMMAND, Key::B) {
+            // Only over the docked panels: on the start card there is nothing to toggle, and a
+            // held request would fire after the next open (REVIEW-SHELL2 SH2-3).
+            if m.session.is_some() && i.consume_key(Modifiers::COMMAND, Key::B) {
                 m.toggle_region = Some(Region::Left);
             }
-            if i.consume_key(Modifiers::COMMAND, Key::J) {
+            if m.session.is_some() && i.consume_key(Modifiers::COMMAND, Key::J) {
                 m.toggle_region = Some(Region::Bottom);
             }
             if i.consume_key(Modifiers::NONE, Key::F5) {
