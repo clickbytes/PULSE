@@ -86,6 +86,21 @@ pub struct Model {
     pub help_open: bool,
     /// The last repositories opened, newest first (at most 5), kept in the state file.
     pub recent: Vec<PathBuf>,
+    /// The user's projects: pinned folders and projects folders (docs/SHELL.md), kept in the
+    /// state file under `layout.projects`.
+    pub projects: pulse::projects::ProjectList,
+    /// The last scan of `projects`; redone when the dialog opens and after each change.
+    pub project_scan: pulse::projects::Scan,
+    /// Selected row among the entries the filter shows.
+    pub project_sel: usize,
+    pub project_filter: String,
+    /// The answer to the last add or remove: (text, is an error).
+    pub project_note: Option<(String, bool)>,
+    /// Whether the path field had focus in the last frame: Enter there opens the typed path (as
+    /// the old Open card did); elsewhere Enter opens the selected entry.
+    pub path_field_focused: bool,
+    /// Scroll the selected project row into view once (after an arrow key).
+    pub project_scroll: bool,
     pub close_focused: bool,
     pub refresh_requested: bool,
     /// The panel that has keyboard focus (Tab / Shift+Tab); J/K/Home/End/Enter act on it.
@@ -141,6 +156,13 @@ impl Model {
             focus_open: false,
             help_open: false,
             recent: vec![],
+            projects: Default::default(),
+            project_scan: Default::default(),
+            project_sel: 0,
+            project_filter: String::new(),
+            project_note: None,
+            path_field_focused: false,
+            project_scroll: false,
             close_focused: false,
             refresh_requested: false,
             focus: Tab::Queue,
@@ -184,6 +206,91 @@ impl Model {
             Err(e) => {
                 self.open_error = Some(e.clone());
                 self.set_error(e);
+            }
+        }
+    }
+
+    /// Scans the project list again (filesystem only, no git) and keeps the selection in range.
+    pub fn rescan_projects(&mut self) {
+        self.project_scan = self.projects.scan();
+        let n = self.visible_projects().len();
+        self.project_sel = self.project_sel.min(n.saturating_sub(1));
+    }
+
+    /// The entries the filter shows: name or path contains the filter text, case ignored.
+    pub fn visible_projects(&self) -> Vec<&pulse::projects::Entry> {
+        let f = self.project_filter.trim().to_lowercase();
+        self.project_scan
+            .entries
+            .iter()
+            .filter(|e| {
+                f.is_empty()
+                    || e.name.to_lowercase().contains(&f)
+                    || e.path.display().to_string().to_lowercase().contains(&f)
+            })
+            .collect()
+    }
+
+    /// Adds the typed path (`open_text`) as a pinned project (`as_root` false) or a projects folder.
+    pub fn add_project(&mut self, as_root: bool) {
+        let typed = self.open_text.trim().to_string();
+        if typed.is_empty() {
+            self.project_note = Some(("type a folder path first".into(), true));
+            return;
+        }
+        let path = PathBuf::from(&typed);
+        let r = if as_root {
+            self.projects.add_root(&path)
+        } else {
+            self.projects.add_pinned(&path)
+        };
+        self.project_note = Some(match r {
+            Ok(()) => {
+                self.open_text.clear();
+                let what = if as_root {
+                    "projects folder"
+                } else {
+                    "project"
+                };
+                (format!("added {what} {typed}"), false)
+            }
+            Err(e) => (format!("{typed}: {e}"), true),
+        });
+        self.rescan_projects();
+    }
+
+    /// Removes a pinned project or a projects folder from the list (never from the disk).
+    pub fn remove_project(&mut self, path: &Path) {
+        if self.projects.remove(path) {
+            self.project_note = Some((format!("removed {} from the list", path.display()), false));
+        }
+        self.rescan_projects();
+    }
+
+    /// Opens the selected entry. A missing or non-repository entry is refused with its reason.
+    pub fn open_selected_project(&mut self) {
+        use pulse::projects::Health;
+        let Some(e) = self
+            .visible_projects()
+            .get(self.project_sel)
+            .map(|e| (*e).clone())
+        else {
+            return;
+        };
+        match e.health {
+            Health::Repository => {
+                let text = e.path.display().to_string();
+                self.open_text = text.clone();
+                self.open_repo(&text);
+            }
+            Health::Missing => {
+                self.project_note = Some((format!("{} is missing", e.path.display()), true))
+            }
+            Health::NotARepository => {
+                self.project_note = Some((
+                    format!("{} is not a git repository", e.path.display()),
+                    true,
+                ))
             }
         }
     }
@@ -811,6 +918,9 @@ impl PulseApp {
                 // The layout value is {"dock": .., "recent": [..]}; an older file holds the dock alone.
                 let (dock_value, recent) = split_layout(layout);
                 app.model.recent = recent;
+                if let Some(p) = layout.get("projects") {
+                    app.model.projects = pulse::projects::ProjectList::from_value(p);
+                }
                 match serde_json::from_value::<DockState<Tab>>(dock_value) {
                     Ok(d) if d.find_tab(&Tab::Queue).is_some() => {
                         app.dock = d;
@@ -828,6 +938,7 @@ impl PulseApp {
                 }
             }
         }
+        app.model.rescan_projects();
         if let Some((msg, err)) = note {
             if err || app.model.status.is_empty() {
                 app.model.status = msg;
@@ -942,7 +1053,10 @@ impl PulseApp {
             Ok(v) => (Some(v), None),
             Err(e) => (None, Some(format!("layout not saved: {e}"))),
         };
-        ui.layout = layout;
+        ui.layout = layout.map(|mut l| {
+            l["projects"] = serde_json::to_value(&self.model.projects).unwrap_or(Value::Null);
+            l
+        });
         (ui.to_value(), err)
     }
 
@@ -1179,6 +1293,11 @@ impl PulseApp {
             if i.consume_key(Modifiers::NONE, Key::F5) {
                 m.refresh_requested = true;
             }
+            if i.consume_key(Modifiers::COMMAND, Key::O) {
+                m.open_dialog = true;
+                m.focus_open = true;
+                m.rescan_projects();
+            }
         });
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             m.picker_open = false;
@@ -1189,6 +1308,41 @@ impl PulseApp {
                     mem.surrender_focus(id);
                 }
             });
+        }
+        // The project dialog (docs/SHELL.md) takes the arrows and Enter, also while its filter
+        // field has focus; the panels behind it get no keys.
+        if m.session.is_none() || m.open_dialog {
+            let (down, up, enter) = ctx.input_mut(|i| {
+                (
+                    i.consume_key(Modifiers::NONE, Key::ArrowDown),
+                    i.consume_key(Modifiers::NONE, Key::ArrowUp),
+                    i.consume_key(Modifiers::NONE, Key::Enter),
+                )
+            });
+            let n = m.visible_projects().len();
+            m.project_scroll |= down || up;
+            // An arrow moves from the path field to the list.
+            if (down || up) && m.path_field_focused {
+                m.path_field_focused = false;
+                ctx.memory_mut(|mem| {
+                    if let Some(id) = mem.focused() {
+                        mem.surrender_focus(id);
+                    }
+                });
+            }
+            if down && n > 0 {
+                m.project_sel = (m.project_sel + 1).min(n - 1);
+            }
+            if up {
+                m.project_sel = m.project_sel.saturating_sub(1);
+            }
+            if enter && m.path_field_focused && !m.open_text.trim().is_empty() {
+                let t = m.open_text.clone();
+                m.open_repo(&t);
+            } else if enter {
+                m.open_selected_project();
+            }
+            return;
         }
         // Only a text field keeps the keys. Another focused widget (egui moves focus on Tab and
         // the arrows) is dropped: panel focus is ours, see `Model::focus`.

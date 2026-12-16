@@ -6,6 +6,7 @@ pub mod git;
 pub mod inbox;
 pub mod inputs;
 pub mod pins;
+pub mod projects;
 pub mod record;
 pub mod registry;
 pub mod relations;

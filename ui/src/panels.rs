@@ -165,6 +165,9 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                 if ui.button("Open\u{2026}").clicked() {
                     m.open_dialog = !m.open_dialog;
                     m.focus_open = m.open_dialog;
+                    if m.open_dialog {
+                        m.rescan_projects();
+                    }
                 }
                 if ui.button(rev_text).clicked() {
                     m.picker_open = !m.picker_open;
@@ -784,34 +787,183 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
         });
 }
 
-/// The start card: a path field, the recent repositories, one line on the keys. Used as the whole
-/// window when no repository is open, and as a dialog (the "Open..." button) when one is.
+/// The start dialog (docs/SHELL.md, slice 1): the user's projects, a filter, a path field that
+/// opens or adds, and the recent repositories. Used as the whole window when no repository is open,
+/// and as a dialog (Ctrl+O, the "Open..." button) when one is.
 pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
+    use pulse::projects::{Health, Origin};
     card()
         .inner_margin(Margin::same(20))
         .show(ui, |ui| {
-            ui.set_width(520.0);
-            ui.label(RichText::new("Open a research repository").size(20.0).strong());
+            ui.set_width(720.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Projects").size(20.0).strong());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let f = ui.add(
+                        TextEdit::singleline(&mut m.project_filter)
+                            .hint_text("filter")
+                            .desired_width(200.0),
+                    );
+                    if f.changed() {
+                        m.project_sel = 0;
+                    }
+                });
+            });
+            ui.horizontal(|ui| {
+                ui.label(muted("Open a research repository"));
+                ui.label(muted("\u{b7} choose one of your projects, or type a path"));
+            });
             ui.add_space(8.0);
-            let edit = ui.add(
-                TextEdit::singleline(&mut m.open_text)
-                    .hint_text("Path to a git repository")
-                    .desired_width(f32::INFINITY),
-            );
-            if std::mem::take(&mut m.focus_open) {
-                edit.request_focus();
+            let rows: Vec<pulse::projects::Entry> =
+                m.visible_projects().into_iter().cloned().collect();
+            if m.project_scan.entries.is_empty() {
+                ui.label(muted(
+                    "No projects yet. Type a folder below and add it as a project, or add a \
+                     projects folder: its git repositories are listed on their own.",
+                ));
+            } else if rows.is_empty() {
+                ui.label(muted("No project matches the filter."));
             }
-            if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                let t = m.open_text.clone();
-                m.open_repo(&t);
-                edit.request_focus();
+            let mut open_row = None;
+            let mut remove = None;
+            egui::ScrollArea::vertical()
+                .max_height(320.0)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    for (i, e) in rows.iter().enumerate() {
+                        let selected = i == m.project_sel;
+                        let ok = e.health == Health::Repository;
+                        let fill = if selected { CARD } else { Color32::TRANSPARENT };
+                        let r = Frame::new()
+                            .fill(fill)
+                            .inner_margin(Margin::symmetric(8, 4))
+                            .stroke(if selected {
+                                Stroke::new(1.0, SELECTION)
+                            } else {
+                                Stroke::NONE
+                            })
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    let name = RichText::new(&e.name).strong().color(if ok {
+                                        Color32::WHITE
+                                    } else {
+                                        MUTED
+                                    });
+                                    ui.add_sized([180.0, 18.0], Label::new(name).truncate());
+                                    ui.add_sized(
+                                        [330.0, 18.0],
+                                        Label::new(mono(e.path.display().to_string()).color(MUTED))
+                                            .truncate(),
+                                    );
+                                    let origin = match &e.origin {
+                                        Origin::Pinned => "pinned".to_string(),
+                                        Origin::Root(r) => folder_name(r),
+                                        Origin::Both(r) => format!("pinned \u{b7} {}", folder_name(r)),
+                                    };
+                                    ui.label(muted(origin));
+                                    match e.health {
+                                        Health::Repository => {}
+                                        Health::Missing => {
+                                            ui.label(RichText::new("missing").color(ROSE));
+                                        }
+                                        Health::NotARepository => {
+                                            ui.label(RichText::new("not a repository").color(AMBER));
+                                        }
+                                    }
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if matches!(e.origin, Origin::Pinned | Origin::Both(_))
+                                                && ui
+                                                    .small_button("\u{2715}")
+                                                    .on_hover_text("remove from the list")
+                                                    .clicked()
+                                            {
+                                                remove = Some(e.path.clone());
+                                            }
+                                        },
+                                    );
+                                });
+                            })
+                            .response
+                            .interact(Sense::click());
+                        if r.clicked() {
+                            m.project_sel = i;
+                            open_row = Some(i);
+                        }
+                        if selected && std::mem::take(&mut m.project_scroll) {
+                            r.scroll_to_me(None);
+                        }
+                    }
+                });
+            if let Some(p) = remove {
+                m.remove_project(&p);
+            } else if let Some(i) = open_row {
+                m.project_sel = i;
+                m.open_selected_project();
+            }
+            ui.add_space(10.0);
+            ui.separator();
+            ui.horizontal(|ui| {
+                let edit = ui.add(
+                    TextEdit::singleline(&mut m.open_text)
+                        .hint_text("Path to a folder")
+                        .desired_width(400.0),
+                );
+                m.path_field_focused = edit.has_focus();
+                // The path field starts with the keys only when there is no project to choose.
+                if std::mem::take(&mut m.focus_open) && m.project_scan.entries.is_empty() {
+                    edit.request_focus();
+                }
+                if ui.button("Open").on_hover_text("open the typed path (Enter)").clicked() {
+                    let t = m.open_text.clone();
+                    m.open_repo(&t);
+                }
+                if ui.button("Add project").on_hover_text("pin this folder to the list").clicked() {
+                    m.add_project(false);
+                }
+                if ui
+                    .button("Add folder")
+                    .on_hover_text("list the git repositories directly inside this folder")
+                    .clicked()
+                {
+                    m.add_project(true);
+                }
+            });
+            if let Some((text, err)) = &m.project_note {
+                ui.label(RichText::new(text).color(if *err { ROSE } else { MINT }));
             }
             if m.status_is_error && !m.status.is_empty() {
                 ui.add_space(4.0);
                 ui.label(RichText::new(format!("Error: {}", m.status)).color(ROSE));
             }
+            let roots = m.projects.roots.clone();
+            let problems = m.project_scan.problems.clone();
+            if !roots.is_empty() {
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(muted("Projects folders:"));
+                    for r in roots {
+                        let problem = problems.iter().find(|p| p.root == r);
+                        let text = r.display().to_string();
+                        match problem {
+                            Some(p) => ui.label(
+                                mono(format!("{text} ({})", p.message)).color(ROSE),
+                            ),
+                            None => ui.label(mono(text).color(MUTED)),
+                        };
+                        if ui
+                            .small_button("\u{2715}")
+                            .on_hover_text("remove this projects folder from the list")
+                            .clicked()
+                        {
+                            m.remove_project(&r);
+                        }
+                    }
+                });
+            }
             if !m.recent.is_empty() {
-                ui.add_space(12.0);
+                ui.add_space(8.0);
                 ui.label(muted("Recent"));
                 let recent = m.recent.clone();
                 for p in recent {
@@ -825,9 +977,16 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
             }
             ui.add_space(12.0);
             ui.label(muted(
-                "Keys: J/K move in the queue, Ctrl+K filter, Ctrl+R revision, F5 read HEAD, F1 all keys",
+                "\u{2191}\u{2193} choose, Enter open (in the path field: the typed path), Ctrl+O this dialog. \
+                 In a repository: J/K move in the queue, Ctrl+K filter, Ctrl+R revision, F5 read HEAD, F1 all keys",
             ));
         });
+}
+
+fn folder_name(p: &std::path::Path) -> String {
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| p.display().to_string())
 }
 
 /// The whole window while no repository is open.

@@ -13,3 +13,5 @@ Written in iteration 3 (2026-12-15) so that every open topic that code cannot cl
 | O7 | Provider and agent rules: versions, consent, budget, retries (D12). | No executor adapter exists yet; nothing runs agents. | Decide when the first adapter is planned, not before. | "later" closes it for now. |
 | O8 | Next concurrent research project (D10). | Intentionally unassigned. | No action until wanted. | None needed. |
 | O9 | Rename the edit class `post-release` (D27)? | It is a format change for every reader of the output. | Defer to the next format version. | "defer" or a new name. |
+| O10 | A native folder picker in the start dialog? | It needs a new dependency (the `rfd` crate) and a system dialog the tests cannot drive. | Yes once the dialog is used daily; a typed path meanwhile. | "add the picker" or "typed path is fine". |
+| O11 | Should a projects folder also list repositories one level deeper (for example `D:\Git\physics\*` under `D:\Git`)? | Deeper scans find more but also list repositories nested inside projects. | Depth 1 only; add `D:\Git\physics` as its own projects folder. | "depth 1" or "depth 2". |
