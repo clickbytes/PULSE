@@ -1,20 +1,22 @@
 //! The panels: pure drawing of `pulse::view` answers. Clicks and keys become `Command`s in `out`.
 use crate::theme::{AMBER, CARD, LINE, MINT, MUTED, ROSE, SELECTION, SKY};
-use crate::{amber, status_text, Model, Tab};
+use crate::{status_text, Model};
 use eframe::egui::{
     self, Color32, CornerRadius, Frame, Label, Margin, RichText, Sense, Stroke, TextEdit,
 };
 use egui_extras::{Column, TableBuilder};
 use pulse::command::Command;
-use pulse::view::{Inspector, Presence, QueueRow, RevKind, RevSpec};
+use pulse::view::{QueueRow, RevKind, RevSpec};
 
-const ROW_H: f32 = 26.0;
+pub(crate) use crate::inspector::{evidence, history, inspector};
 
-fn is_author(r: &QueueRow) -> bool {
+pub(crate) const ROW_H: f32 = 26.0;
+
+pub(crate) fn is_author(r: &QueueRow) -> bool {
     r.needs.iter().any(|n| n == "author")
 }
 
-fn kind_letter(kind: &str) -> String {
+pub(crate) fn kind_letter(kind: &str) -> String {
     match kind {
         "questions" => "Q".into(),
         "tasks" => "T".into(),
@@ -31,7 +33,7 @@ fn kind_letter(kind: &str) -> String {
     }
 }
 
-fn problems_text(n: usize) -> String {
+pub(crate) fn problems_text(n: usize) -> String {
     if n == 1 {
         "1 file could not be read".to_string()
     } else {
@@ -39,7 +41,7 @@ fn problems_text(n: usize) -> String {
     }
 }
 
-fn kind_word(kind: &str) -> String {
+pub(crate) fn kind_word(kind: &str) -> String {
     match kind {
         "questions" => "question",
         "tasks" => "task",
@@ -52,7 +54,7 @@ fn kind_word(kind: &str) -> String {
     .to_string()
 }
 
-fn status_color(status: &str) -> Color32 {
+pub(crate) fn status_color(status: &str) -> Color32 {
     match status {
         "open" => SKY,
         "proposed" => SELECTION,
@@ -64,7 +66,7 @@ fn status_color(status: &str) -> Color32 {
 
 /// A pill with the status as text (never colour alone). As in the prototype: a dark tint of the
 /// colour with pale text, no outline when filled; an outline only for neutral labels.
-fn pill(ui: &mut egui::Ui, text: &str, color: Color32, filled: bool) {
+pub(crate) fn pill(ui: &mut egui::Ui, text: &str, color: Color32, filled: bool) {
     let (fill, stroke) = if filled {
         (color.gamma_multiply(0.2), Stroke::NONE)
     } else {
@@ -85,16 +87,16 @@ fn pill(ui: &mut egui::Ui, text: &str, color: Color32, filled: bool) {
 }
 
 /// A paler version of a colour, for text on its own tint.
-fn lighten(c: Color32) -> Color32 {
+pub(crate) fn lighten(c: Color32) -> Color32 {
     let l = |v: u8| ((v as u16 * 2 + 255) / 3) as u8;
     Color32::from_rgb(l(c.r()), l(c.g()), l(c.b()))
 }
 
-fn status_pill(ui: &mut egui::Ui, status: &str) {
+pub(crate) fn status_pill(ui: &mut egui::Ui, status: &str) {
     pill(ui, status, status_color(status), true);
 }
 
-fn kind_color(kind: &str) -> Color32 {
+pub(crate) fn kind_color(kind: &str) -> Color32 {
     match kind_letter(kind).as_str() {
         "Q" => SKY,
         "T" => MINT,
@@ -104,15 +106,15 @@ fn kind_color(kind: &str) -> Color32 {
     }
 }
 
-fn mono(text: impl Into<String>) -> RichText {
+pub(crate) fn mono(text: impl Into<String>) -> RichText {
     RichText::new(text.into()).monospace()
 }
 
-fn muted(text: impl Into<String>) -> RichText {
+pub(crate) fn muted(text: impl Into<String>) -> RichText {
     RichText::new(text.into()).color(MUTED)
 }
 
-fn card() -> Frame {
+pub(crate) fn card() -> Frame {
     Frame::new()
         .fill(CARD)
         .stroke(Stroke::new(1.0, LINE))
@@ -120,7 +122,7 @@ fn card() -> Frame {
         .inner_margin(Margin::same(10))
 }
 
-fn empty_state(ui: &mut egui::Ui) {
+pub(crate) fn empty_state(ui: &mut egui::Ui) {
     ui.vertical_centered(|ui| {
         ui.add_space((ui.available_height() * 0.3).max(8.0));
         ui.label(muted(
@@ -130,7 +132,7 @@ fn empty_state(ui: &mut egui::Ui) {
 }
 
 /// An identifier that selects its record when clicked.
-fn id_link(ui: &mut egui::Ui, id: &str, out: &mut Vec<Command>) {
+pub(crate) fn id_link(ui: &mut egui::Ui, id: &str, out: &mut Vec<Command>) {
     let r = ui.add(
         Label::new(mono(id).color(SELECTION))
             .sense(Sense::click())
@@ -141,7 +143,7 @@ fn id_link(ui: &mut egui::Ui, id: &str, out: &mut Vec<Command>) {
     }
 }
 
-fn looks_like_id(t: &str) -> bool {
+pub(crate) fn looks_like_id(t: &str) -> bool {
     let Some((a, b)) = t.split_once('-') else {
         return false;
     };
@@ -253,7 +255,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
 }
 
 /// Focuses a text field with its whole text selected, so typing replaces it.
-fn focus_and_select_all(ctx: &egui::Context, r: &egui::Response, text: &str) {
+pub(crate) fn focus_and_select_all(ctx: &egui::Context, r: &egui::Response, text: &str) {
     use egui::text::{CCursor, CCursorRange};
     r.request_focus();
     if let Some(mut st) = egui::text_edit::TextEditState::load(ctx, r.id) {
@@ -264,7 +266,7 @@ fn focus_and_select_all(ctx: &egui::Context, r: &egui::Response, text: &str) {
     }
 }
 
-fn chip(text: String, on: bool, color: Color32) -> egui::Button<'static> {
+pub(crate) fn chip(text: String, on: bool, color: Color32) -> egui::Button<'static> {
     let (fg, fill, stroke) = if on {
         (
             lighten(color),
@@ -505,332 +507,6 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
     });
 }
 
-fn absent_box(ui: &mut egui::Ui, id: &str, at: &str) {
-    Frame::new()
-        .stroke(Stroke::new(1.5, ROSE))
-        .corner_radius(CornerRadius::same(6))
-        .inner_margin(Margin::same(12))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                // The default fonts have no "absent" glyph, so the icon is painted.
-                let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), Sense::hover());
-                let c = rect.center();
-                ui.painter().circle_stroke(c, 7.0, Stroke::new(1.8, ROSE));
-                ui.painter().line_segment(
-                    [c + egui::vec2(-5.0, 5.0), c + egui::vec2(5.0, -5.0)],
-                    Stroke::new(1.8, ROSE),
-                );
-                ui.label(
-                    RichText::new(format!("{id} is absent at {at}"))
-                        .color(ROSE)
-                        .size(15.0),
-                );
-            });
-        });
-}
-
-fn header(ui: &mut egui::Ui, m: &Model, i: &Inspector) {
-    ui.horizontal(|ui| {
-        ui.label(mono(&i.id).size(20.0).strong());
-        if let Some(k) = &i.kind {
-            pill(ui, &kind_word(k), MUTED, false);
-        }
-        if let Some(s) = &i.status {
-            status_pill(ui, s);
-        }
-        // As "Open C-017" in prototypes/PULSE_SEED.html: show this record's links as a graph.
-        if i.presence == pulse::view::Presence::Present {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .small_button("Show relations")
-                    .on_hover_text("Show what this record rests on and what rests on it")
-                    .clicked()
-                {
-                    m.focus_request.set(Some(crate::Tab::Relations));
-                }
-            });
-        }
-    });
-    for w in &i.warnings {
-        ui.label(amber(w));
-    }
-}
-
-/// `[S-0001, S-0003]` as its items when every item looks like an identifier.
-fn id_list(v: &str) -> Option<Vec<String>> {
-    let inner = v.trim().strip_prefix('[')?.strip_suffix(']')?;
-    let items: Vec<String> = inner
-        .split(',')
-        .map(|x| x.trim().trim_matches('"').to_string())
-        .filter(|x| !x.is_empty())
-        .collect();
-    (!items.is_empty() && items.iter().all(|x| looks_like_id(x))).then_some(items)
-}
-
-pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
-    let loading = m.loading_inspector();
-    if let Some(t) = &loading {
-        ui.label(muted(t));
-    }
-    let Some((_, ans)) = &m.inspector else {
-        if loading.is_none() {
-            empty_state(ui);
-        }
-        return;
-    };
-    if loading.is_some() {
-        // The old record stays, greyed, until the new answer replaces it.
-        ui.disable();
-    }
-    let i = match ans {
-        Ok(i) => i,
-        Err(e) => {
-            ui.label(RichText::new(format!("Error: {e}")).color(ROSE));
-            return;
-        }
-    };
-    if let Presence::Absent { at } = &i.presence {
-        absent_box(ui, &i.id, at);
-        return;
-    }
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            if m.ui.revision != RevSpec::Head {
-                Frame::new()
-                    .stroke(Stroke::new(1.0, AMBER))
-                    .fill(AMBER.gamma_multiply(0.12))
-                    .corner_radius(CornerRadius::same(4))
-                    .inner_margin(Margin::symmetric(10, 4))
-                    .show(ui, |ui| {
-                        ui.label(amber(format!(
-                            "Viewing {}; later corrections shown in amber",
-                            m.revision_label()
-                        )));
-                    });
-            }
-            header(ui, m, i);
-            if m.pending_retro.is_some() {
-                ui.label(muted("loading corrections\u{2026}"));
-            }
-            if let Some((_, Err(e))) = &m.retro {
-                ui.label(
-                    RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE),
-                );
-            }
-            if let Some((_, Ok(r))) = &m.retro {
-                if r.status_changed {
-                    let now = r.now.status.as_deref().unwrap_or("absent");
-                    ui.label(amber(format!("later correction: {now}")));
-                }
-            }
-            if let Some(t) = &i.title {
-                ui.add(Label::new(crate::theme::heading(t, 16.0)));
-            }
-            // First paragraph of the body, without heading lines.
-            let body_first: Option<String> = i.body.as_deref().and_then(|b| {
-                let text = b
-                    .lines()
-                    .filter(|l| !l.trim_start().starts_with('#'))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                text.split("\n\n")
-                    .map(str::trim)
-                    .find(|p| !p.is_empty())
-                    .map(str::to_string)
-            });
-            if let Some(s) = &i.statement {
-                card().show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.label(s);
-                });
-            } else if let Some(b) = &body_first {
-                card().show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.label(
-                        RichText::new("body (no Statement section)")
-                            .small()
-                            .color(MUTED),
-                    );
-                    ui.label(b);
-                });
-            }
-            let shown: Vec<&(String, String)> = i
-                .fields
-                .iter()
-                .filter(|(k, v)| {
-                    let v = v.trim().trim_matches('"');
-                    !["id", "kind", "title", "status"].contains(&k.as_str())
-                        && !v.is_empty()
-                        && v != "[]"
-                })
-                .collect();
-            if !shown.is_empty() {
-                egui::Grid::new("fields").num_columns(2).show(ui, |ui| {
-                    for (k, v) in shown {
-                        ui.label(muted(k));
-                        match id_list(v) {
-                            Some(ids) => {
-                                ui.horizontal_wrapped(|ui| {
-                                    for id in &ids {
-                                        id_link(ui, id, out);
-                                    }
-                                });
-                            }
-                            None => {
-                                ui.add(Label::new(v.trim().trim_matches('"')).wrap());
-                            }
-                        }
-                        ui.end_row();
-                    }
-                });
-            }
-        });
-}
-
-fn section(ui: &mut egui::Ui, title: String) {
-    ui.add_space(4.0);
-    ui.label(crate::theme::heading(title, 14.0));
-}
-
-pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
-    let loading = m.loading_inspector();
-    if let Some(t) = &loading {
-        ui.label(muted(t));
-    }
-    let Some((_, ans)) = &m.inspector else {
-        if loading.is_none() {
-            empty_state(ui);
-        }
-        return;
-    };
-    if loading.is_some() {
-        // The old record stays, greyed, until the new answer replaces it.
-        ui.disable();
-    }
-    let i = match ans {
-        Ok(i) => i,
-        Err(e) => {
-            ui.label(RichText::new(format!("Error: {e}")).color(ROSE));
-            return;
-        }
-    };
-    if let Presence::Absent { at } = &i.presence {
-        absent_box(ui, &i.id, at);
-        return;
-    }
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            section(ui, format!("Rests on ({})", i.support.len()));
-            if i.support.is_empty() {
-                ui.label(muted("none"));
-            }
-            for (idx, s) in i.support.iter().enumerate() {
-                let here = m.focus == Tab::Evidence && m.ev_cursor == Some(idx);
-                let frame = if here {
-                    card().stroke(Stroke::new(1.5, SELECTION))
-                } else {
-                    card()
-                };
-                let shown = frame.show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        id_link(ui, &s.id, out);
-                        match (&s.status, &s.kind) {
-                            (Some(st), _) => status_pill(ui, st),
-                            (None, Some(k)) => pill(ui, &kind_word(k), MUTED, false),
-                            _ => {}
-                        }
-                        if s.missing {
-                            pill(ui, "missing", ROSE, true);
-                        }
-                    });
-                    if let Some(t) = &s.title {
-                        // At most two lines: cut by length, the full title is in the tooltip.
-                        let max = ((ui.available_width() / 7.0) * 2.0) as usize;
-                        let shown = if t.chars().count() > max {
-                            format!(
-                                "{}\u{2026}",
-                                t.chars().take(max.saturating_sub(1)).collect::<String>()
-                            )
-                        } else {
-                            t.clone()
-                        };
-                        ui.add(Label::new(shown).wrap()).on_hover_text(t);
-                    }
-                    if !s.also_supports.is_empty() {
-                        ui.label(muted(format!(
-                            "also supports: {}",
-                            s.also_supports.join(", ")
-                        )));
-                    }
-                });
-                if here && m.ev_scroll.take() {
-                    shown.response.scroll_to_me(None);
-                }
-            }
-            section(ui, format!("Rests on it ({})", i.rests_on_it.len()));
-            list_or_none(ui, &i.rests_on_it, out);
-            section(ui, "Cited in prose (not reliance)".to_string());
-            list_or_none(ui, &i.cited_in_prose_by, out);
-        });
-}
-
-fn list_or_none(ui: &mut egui::Ui, ids: &[String], out: &mut Vec<Command>) {
-    if ids.is_empty() {
-        ui.label(muted("none"));
-    }
-    for id in ids {
-        id_link(ui, id, out);
-    }
-}
-
-pub fn history(ui: &mut egui::Ui, m: &Model) {
-    let loading = m.loading_inspector();
-    if let Some(t) = &loading {
-        ui.label(muted(t));
-    }
-    let Some((_, ans)) = &m.inspector else {
-        if loading.is_none() {
-            empty_state(ui);
-        }
-        return;
-    };
-    if loading.is_some() {
-        // The old record stays, greyed, until the new answer replaces it.
-        ui.disable();
-    }
-    let i = match ans {
-        Ok(i) => i,
-        Err(e) => {
-            ui.label(RichText::new(format!("Error: {e}")).color(ROSE));
-            return;
-        }
-    };
-    if let Presence::Absent { at } = &i.presence {
-        absent_box(ui, &i.id, at);
-        return;
-    }
-    if i.history.is_empty() {
-        ui.label(muted("no status changes recorded"));
-        return;
-    }
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            for (commit, status) in i.history.iter().rev() {
-                ui.horizontal(|ui| {
-                    let (rect, _) = ui.allocate_exact_size(egui::vec2(12.0, 16.0), Sense::hover());
-                    ui.painter()
-                        .circle_filled(rect.center(), 4.0, status_color(status));
-                    ui.label(mono(commit).color(MUTED));
-                    status_pill(ui, status);
-                });
-            }
-        });
-}
-
 /// The start dialog (docs/SHELL.md, slice 1): the user's projects, a filter, a path field that
 /// opens or adds, and the recent repositories. Used as the whole window when no repository is open,
 /// and as a dialog (Ctrl+O, the "Open..." button) when one is.
@@ -1047,7 +723,7 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
 }
 
 /// A path cut in the middle so that its last folders stay visible: `D:\\Git\\…\\projects\\seed`.
-fn short_path(p: &std::path::Path, max: usize) -> String {
+pub(crate) fn short_path(p: &std::path::Path, max: usize) -> String {
     let full = p.display().to_string();
     if full.chars().count() <= max {
         return full;
@@ -1060,7 +736,7 @@ fn short_path(p: &std::path::Path, max: usize) -> String {
     format!("{head}\u{2026}{tail}")
 }
 
-fn folder_name(p: &std::path::Path) -> String {
+pub(crate) fn folder_name(p: &std::path::Path) -> String {
     p.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| p.display().to_string())
@@ -1132,7 +808,7 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
 
 /// Icons of the rail, drawn with lines: the theme font has no icon glyphs.
 #[derive(Clone, Copy)]
-enum Icon {
+pub(crate) enum Icon {
     Flask,
     Folder,
     Clock,
@@ -1143,7 +819,13 @@ enum Icon {
 
 /// One rail button: a 34 px square with a drawn icon, a hover text that is also its
 /// accessible name, and a mark on the left when it is the active view.
-fn rail_item(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool, enabled: bool) -> bool {
+pub(crate) fn rail_item(
+    ui: &mut egui::Ui,
+    icon: Icon,
+    label: &str,
+    on: bool,
+    enabled: bool,
+) -> bool {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(34.0, 34.0), egui::Sense::click());
     let resp = if enabled {
         resp
@@ -1183,7 +865,7 @@ fn rail_item(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool, enabled: bool
 }
 
 /// The prototype's SVG path for an icon (24 x 24, stroke 1.75), when it has one.
-fn icon_path(icon: Icon) -> Option<(&'static str, &'static str)> {
+pub(crate) fn icon_path(icon: Icon) -> Option<(&'static str, &'static str)> {
     Some(match icon {
         Icon::Flask => ("flask", "M9 3h6M10 3v7L4 20q0 1 2 1h12q2 0 2-1l-6-10V3M8 14h8"),
         Icon::Folder => ("folder", "M3 19V5h7l2 3h9v11Z"),
@@ -1197,7 +879,7 @@ fn icon_path(icon: Icon) -> Option<(&'static str, &'static str)> {
     })
 }
 
-fn draw_icon(p: &egui::Painter, c: egui::Pos2, icon: Icon, st: Stroke) {
+pub(crate) fn draw_icon(p: &egui::Painter, c: egui::Pos2, icon: Icon, st: Stroke) {
     use egui::{pos2, vec2, Pos2};
     let at = |x: f32, y: f32| -> Pos2 { c + vec2(x, y) };
     let line = |pts: &[Pos2]| p.add(egui::Shape::line(pts.to_vec(), st));
@@ -1258,7 +940,7 @@ fn draw_icon(p: &egui::Painter, c: egui::Pos2, icon: Icon, st: Stroke) {
 }
 
 /// The pulse mark before the name in the top bar.
-fn logo(ui: &mut egui::Ui) {
+pub(crate) fn logo(ui: &mut egui::Ui) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(22.0, 18.0), egui::Sense::hover());
     let c = rect.center();
     let pts: Vec<egui::Pos2> = [

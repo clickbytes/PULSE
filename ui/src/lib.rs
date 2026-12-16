@@ -5,8 +5,10 @@ pub mod control;
 mod explorer;
 mod fonts;
 mod graph;
+mod inspector;
 mod panels;
 pub mod theme;
+mod widgets;
 mod worker;
 
 use eframe::egui::{self, Key, Modifiers, RichText};
@@ -988,7 +990,19 @@ impl TabViewer for Viewer<'_> {
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Tab) {
         // Keyboard focus shows on the tab (the accent title, theme::dock_style), not as an
         // outline round the panel.
-        let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 8));
+        // Each region on its own surface (docs/THEME-COMPARE.md D1): the side tree lighter, the
+        // documents on the dark canvas, the Inspector column on its own tone.
+        let fill = match tab {
+            Tab::Explorer => theme::TREE,
+            Tab::Queue | Tab::Relations => theme::CANVAS,
+            Tab::Inspector | Tab::Evidence => theme::INSPECTOR,
+            Tab::History => theme::PANEL,
+        };
+        ui.painter()
+            .rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, fill);
+        let frame = egui::Frame::new()
+            .fill(fill)
+            .inner_margin(egui::Margin::symmetric(12, 10));
         frame.show(ui, |ui| match tab {
             Tab::Explorer => panels::explorer(ui, self.model, self.explorer, self.out),
             Tab::Queue => panels::queue(ui, self.model, self.out),
