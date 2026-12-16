@@ -60,3 +60,12 @@ Method, for the evidence labels:
 - The 1334cc1 parent (0d71233): not run separately, since its `retro.rs` equals the one at 4a486f3.
 - The uncommitted edits in the shared tree (listed above): not reviewed. In particular the wgpu option in `tools/windows_window.ps1` and the `refresh` change in `src/view.rs` are outside this review.
 - Retro load counts are not instrumented; the "loads once" statement is from reading the code.
+
+## Lead's status (2026-12-16)
+
+| ID | Status |
+|---|---|
+| CL3-1 | Fixed in 3b69f86: the cleanup accepts only `.<target>.<pid>-<seq>-<nanos>.tmp`; `cl3_1_cleanup_keeps_files_it_did_not_make` fails on the old code. |
+| CL3-2 | Fixed: `read_slow` asks `git cat-file -s` first and refuses over `MAX_OBJECT` with the batch reader's wording; `close3_cl3_2_...` (Haiku) fails on the old code and passes now. |
+| CL3-3 to CL3-5, CL3-8, CL3-9 | Passed to the owner of `tools/windows_window.ps1` (wgpu work in progress). |
+| CL3-6, CL3-7, CL3-10 | Open nits, recorded. |

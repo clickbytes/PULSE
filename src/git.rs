@@ -175,6 +175,21 @@ impl Git {
     fn read_slow(&self, rev: &str, path: &str) -> Result<Option<Vec<u8>>> {
         check_rev(rev)?;
         let spec = format!("{rev}:{path}");
+        // The same limit as the batch reader (REVIEW-CLOSE3 CL3-2): this path must not load what
+        // the fast path refused.
+        let size = self.raw(&["cat-file", "-s", &spec])?;
+        if size.status.success() {
+            let n: usize = String::from_utf8_lossy(&size.stdout)
+                .trim()
+                .parse()
+                .unwrap_or(0);
+            if n > MAX_OBJECT {
+                return Err(Error(format!(
+                    "{path} at {rev} is {n} bytes, more than the {} MiB this reader loads",
+                    MAX_OBJECT >> 20
+                )));
+            }
+        }
         let out = self.raw(&["cat-file", "blob", &spec])?;
         if out.status.success() {
             return Ok(Some(out.stdout));
@@ -384,8 +399,10 @@ impl Git {
         Ok(v)
     }
 
-    /// True when the folder is itself the top of a repository. A folder that merely sits inside
-    /// another repository (an empty or broken `.git` inside it) gives a non-empty prefix.
+    /// True when git, run in this folder, finds the repository at this folder itself: the prefix
+    /// that `rev-parse --show-prefix` prints is empty. A worktree root and a bare repository used as
+    /// `.git` both qualify (D29). A folder that merely sits inside another repository (an empty or
+    /// broken `.git` inside it) prints a non-empty prefix, and a failed git call is false.
     pub fn is_toplevel(&self) -> bool {
         self.raw(&["rev-parse", "--show-prefix"])
             .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim().is_empty())

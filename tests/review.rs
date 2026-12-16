@@ -1351,3 +1351,92 @@ fn close1_symlinks_and_gitlinks_are_named_and_the_reader_stays_in_step() {
     let text = b.read_text("HEAD", "claims/C-0002.md").unwrap().unwrap();
     assert!(text.contains("C-0002"), "in step after the skips");
 }
+
+/// Writes `size` zero bytes into the object store of `dir` as a blob. The bytes come from a
+/// reader and go straight into `git hash-object --stdin`, so neither this process nor git holds the
+/// whole content in memory; zeros compress to almost nothing on disk.
+fn hash_zeros(dir: &std::path::Path, size: u64) -> String {
+    use std::io::{Read, Write};
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("git")
+        .args(["-c", "safe.directory=*", "-c", "core.autocrlf=false", "-C"])
+        .arg(dir)
+        .args(["hash-object", "-w", "--stdin"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("git runs");
+    let mut stdin = child.stdin.take().expect("git stdin");
+    let writer = std::thread::spawn(move || {
+        let mut zeros = std::io::repeat(0).take(size);
+        std::io::copy(&mut zeros, &mut stdin).expect("git reads the stream");
+        stdin.flush().ok();
+    });
+    let out = child.wait_with_output().expect("git finishes");
+    writer.join().expect("writer thread");
+    assert!(
+        out.status.success(),
+        "hash-object: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap().trim().to_string()
+}
+
+/// REVIEW-CLOSE3 CL3-2: an object over `MAX_OBJECT` is refused on every path. The batch reader
+/// (`record::load`, behind `pulse scan`) refuses an IDS.txt of 256 MiB + 1 bytes and names the
+/// limit. `Git::read`, behind `pulse formats`, falls back to `git cat-file blob` on that error and
+/// loads all of it, and `formats` then reports "IDS.txt present". The object is streamed into git.
+#[test]
+fn close3_cl3_2_an_object_over_the_limit_is_refused_on_every_path() {
+    let w = Scratch::new();
+    let blob = hash_zeros(w.path(), pulse::git::MAX_OBJECT as u64 + 1);
+    git(
+        w.path(),
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("100644,{blob},IDS.txt"),
+        ],
+    );
+    git(
+        w.path(),
+        &["commit", "--quiet", "-m", "an IDS.txt over the limit"],
+    );
+    let g = w.git();
+    let limit = "more than the 256 MiB";
+    let mut mismatches = Vec::new();
+
+    // scan: the batch reader refuses the file and says why.
+    let snap = record::load(&g, "HEAD").unwrap();
+    match snap.problems.iter().find(|p| p.path == "IDS.txt") {
+        Some(p) if p.message.contains(limit) => {}
+        other => mismatches.push(format!(
+            "scan (record::load): {:?}",
+            other.map(|p| &p.message)
+        )),
+    }
+    // The library function behind `pulse formats`: it must refuse as well, not return the bytes.
+    match g.read("HEAD", "IDS.txt") {
+        Err(e) if e.to_string().contains(limit) => {}
+        Err(e) => mismatches.push(format!("Git::read: an error, but not the limit: {e}")),
+        Ok(None) => mismatches.push("Git::read: absent, although IDS.txt is at HEAD".into()),
+        Ok(Some(bytes)) => mismatches.push(format!("Git::read: loaded {} bytes", bytes.len())),
+    }
+    // What `pulse formats` says about the same file.
+    let f = formats::detect(&g, "HEAD").unwrap();
+    let says_present = f["formats"].as_array().into_iter().flatten().any(|x| {
+        x["evidence"]
+            .as_str()
+            .is_some_and(|e| e.contains("IDS.txt present"))
+    });
+    if says_present {
+        mismatches.push(format!("formats says IDS.txt is present: {f}"));
+    }
+    assert!(
+        mismatches.is_empty(),
+        "the limit is not applied on every path:\n  {}",
+        mismatches.join("\n  ")
+    );
+}
