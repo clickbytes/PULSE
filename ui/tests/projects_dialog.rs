@@ -208,3 +208,45 @@ fn sh1_5_shell_keys_wait_while_the_dialog_is_open() {
     assert!(!h.state().model.picker_open);
     assert!(h.state().model.open_dialog);
 }
+
+/// docs/SHELL.md S2: Ctrl+B and Ctrl+J hide the left and bottom regions and put them back; on the
+/// default layout two presses give back the same layout.
+#[test]
+fn ctrl_b_and_ctrl_j_hide_and_restore_the_side_regions() {
+    let (_t, mut h, _) = with_two_pinned();
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    assert!(h.state().model.session.is_some());
+    let before = serde_json::to_value(&h.state().dock).unwrap();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::B);
+    h.run();
+    assert!(h.state().dock.find_tab(&pulse_ui::Tab::Explorer).is_none());
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::J);
+    h.run();
+    assert!(h.state().dock.find_tab(&pulse_ui::Tab::History).is_none());
+    assert!(h.state().dock.find_tab(&pulse_ui::Tab::Queue).is_some());
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::J);
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::B);
+    h.run();
+    let after = serde_json::to_value(&h.state().dock).unwrap();
+    let tabs = |v: &serde_json::Value| -> Vec<String> {
+        let mut out = vec![];
+        fn walk(v: &serde_json::Value, out: &mut Vec<String>) {
+            match v {
+                serde_json::Value::Object(o) => {
+                    if let Some(serde_json::Value::Array(t)) = o.get("tabs") {
+                        out.push(format!("{t:?}"));
+                    }
+                    o.values().for_each(|x| walk(x, out));
+                }
+                serde_json::Value::Array(a) => a.iter().for_each(|x| walk(x, out)),
+                _ => {}
+            }
+        }
+        walk(v, &mut out);
+        out.sort();
+        out
+    };
+    assert_eq!(tabs(&before), tabs(&after), "the same leaves come back");
+}

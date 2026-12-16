@@ -82,6 +82,21 @@ pub const CATALOG: &[CommandInfo] = &[
         help: "restore the default panel layout",
     },
     CommandInfo {
+        name: "open_projects",
+        key: "Ctrl+O",
+        help: "the projects dialog: choose, add or remove projects and projects folders (window only)",
+    },
+    CommandInfo {
+        name: "toggle_left",
+        key: "Ctrl+B",
+        help: "hide or show the left region (Explorer) and put it back where it was (window only)",
+    },
+    CommandInfo {
+        name: "toggle_bottom",
+        key: "Ctrl+J",
+        help: "hide or show the bottom region (History) and put it back where it was (window only)",
+    },
+    CommandInfo {
         name: "refresh",
         key: "F5",
         help: "read HEAD again; until then the window shows the commit it opened (window only)",

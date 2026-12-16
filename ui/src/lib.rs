@@ -51,6 +51,13 @@ enum EvStep {
     Prev,
 }
 
+/// The two regions that hide and come back (docs/SHELL.md S2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Region {
+    Left,
+    Bottom,
+}
+
 const PANEL_ORDER: [Tab; 4] = [Tab::Queue, Tab::Inspector, Tab::Evidence, Tab::History];
 
 /// Everything the panels read. View answers are cached by their inputs and recomputed only when a
@@ -102,6 +109,8 @@ pub struct Model {
     /// Whether the path field had focus in the last frame: Enter there opens the typed path (as
     /// the old Open card did); elsewhere Enter opens the selected entry.
     pub path_field_focused: bool,
+    /// A region toggle asked for this frame (Ctrl+B, Ctrl+J); the shell applies it.
+    pub toggle_region: Option<Region>,
     /// Whether the dialog's filter field had focus in the last frame.
     pub filter_field_focused: bool,
     /// Scroll the selected project row into view once (after an arrow key).
@@ -169,6 +178,7 @@ impl Model {
             path_field_focused: false,
             project_scroll: false,
             filter_field_focused: false,
+            toggle_region: None,
             close_focused: false,
             refresh_requested: false,
             focus: Tab::Queue,
@@ -784,6 +794,10 @@ pub struct PulseApp {
     pub dock: DockState<Tab>,
     /// Used instead of `dock` below `NARROW_WIDTH`; never saved.
     pub dock_narrow: DockState<Tab>,
+    /// Tabs of a region hidden with Ctrl+B (left) or Ctrl+J (bottom), to put back on the next press
+    /// (docs/SHELL.md S2). Not saved: a restart shows every region.
+    pub hidden_left: Option<Vec<Tab>>,
+    pub hidden_bottom: Option<Vec<Tab>>,
     pub model: Model,
     /// Last value written to the state file, to save only on change.
     last_saved: Option<Value>,
@@ -878,6 +892,8 @@ impl PulseApp {
         PulseApp {
             dock: default_dock(),
             dock_narrow: narrow_dock(),
+            hidden_left: None,
+            hidden_bottom: None,
             model: Model::new(repo),
             last_saved: None,
             last_check: Instant::now(),
@@ -1170,6 +1186,9 @@ impl PulseApp {
                 });
         }
         self.sync_focus_from_dock(narrow);
+        if let Some(r) = self.model.toggle_region.take() {
+            self.toggle(r);
+        }
         if let Some(p) = open_project {
             let text = p.display().to_string();
             self.model.open_text = text.clone();
@@ -1245,6 +1264,71 @@ impl PulseApp {
         for cmd in out {
             self.model.run(cmd);
         }
+    }
+
+    /// Hides a region (the leaf holding Explorer for the left, History for the bottom) and keeps
+    /// its tabs; the next call puts them back as the left or bottom split of the main surface.
+    pub fn toggle(&mut self, region: Region) {
+        let (anchor, slot) = match region {
+            Region::Left => (Tab::Explorer, &mut self.hidden_left),
+            Region::Bottom => (Tab::History, &mut self.hidden_bottom),
+        };
+        if let Some(tabs) = slot.take() {
+            let tabs: Vec<Tab> = tabs
+                .into_iter()
+                .filter(|t| self.dock.find_tab(t).is_none())
+                .collect();
+            if tabs.is_empty() {
+                return;
+            }
+            let s = self.dock.main_surface_mut();
+            match region {
+                Region::Bottom => {
+                    s.split_below(NodeIndex::root(), 0.72, tabs);
+                }
+                Region::Left => {
+                    // Left of the upper part when the bottom region is there, else of everything.
+                    let root = NodeIndex::root();
+                    let target = if s[root].is_vertical() {
+                        root.left()
+                    } else {
+                        root
+                    };
+                    s.split_left(target, 0.17, tabs);
+                }
+            }
+            self.model.status = match region {
+                Region::Left => "left region shown".into(),
+                Region::Bottom => "bottom region shown".into(),
+            };
+            return;
+        }
+        let Some(path) = self.dock.find_tab(&anchor) else {
+            self.model.status = format!(
+                "no {} tab to hide; Ctrl+Shift+0 restores the layout",
+                anchor.title()
+            );
+            return;
+        };
+        let tabs: Vec<Tab> = match &self.dock[path.surface][path.node] {
+            egui_dock::Node::Leaf(leaf) => leaf.tabs().to_vec(),
+            _ => vec![anchor],
+        };
+        // The Queue stays: a region that holds it is never hidden.
+        if tabs.contains(&Tab::Queue) {
+            self.model.status = "the Queue is in that region; it is not hidden".into();
+            return;
+        }
+        for t in &tabs {
+            if let Some(p) = self.dock.find_tab(t) {
+                self.dock.remove_tab(p);
+            }
+        }
+        *slot = Some(tabs);
+        self.model.status = match region {
+            Region::Left => "left region hidden (Ctrl+B shows it)".into(),
+            Region::Bottom => "bottom region hidden (Ctrl+J shows it)".into(),
+        };
     }
 
     fn dock_mut(&mut self, narrow: bool) -> &mut DockState<Tab> {
@@ -1323,6 +1407,12 @@ impl PulseApp {
             }
             if i.consume_key(Modifiers::COMMAND, Key::W) {
                 m.close_focused = true;
+            }
+            if i.consume_key(Modifiers::COMMAND, Key::B) {
+                m.toggle_region = Some(Region::Left);
+            }
+            if i.consume_key(Modifiers::COMMAND, Key::J) {
+                m.toggle_region = Some(Region::Bottom);
             }
             if i.consume_key(Modifiers::NONE, Key::F5) {
                 m.refresh_requested = true;

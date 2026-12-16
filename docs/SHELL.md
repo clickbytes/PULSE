@@ -1,6 +1,6 @@
 # The main window: start dialog and docked shell
 
-Status: written 2026-12-16. Slice 1 (the project list and the start dialog) is built and reviewed (docs/REVIEW-SHELL1.md). S2 is started: the Explorer tab, the activity rail and the four-region default layout. The rest is planned. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) and the surface table of [UX.md](UX.md). What the window does today is in [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3).
+Status: written 2026-12-16. Slice 1 (the project list and the start dialog) is built and reviewed (docs/REVIEW-SHELL1.md). S2 is built: the Explorer tab, the activity rail, the four-region default layout and the region toggles. The rest is planned. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) and the surface table of [UX.md](UX.md). What the window does today is in [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3).
 
 ## 1. What the owner asked for
 
@@ -100,7 +100,7 @@ flowchart LR
 - **Tabs gain kinds:** `Tab` grows from four fixed panels to `Explorer`, `Queue`, `Inspector`, `Evidence`, `History` plus documents that carry an id (`Document(Doc::Claim(id))`). Documents can be opened from Explorer and the queue. The state file reader keeps accepting the current four-tab layouts.
 - **Narrow width:** the existing narrow layout stays, and the side regions become drawers (UX.md).
 - **Rail:** Research (the default), Queue, LINKZ (disabled with its reason until M4), Dev (hidden). Each item shows a pending count.
-- **Commands:** new actions go through `pulse::command` (D21) with keys in `CATALOG`, so the control channel and the tests can drive them: `ToggleLeft`, `ToggleBottom`, `OpenProjects`, `OpenDocument`.
+- **Commands:** every key is in `CATALOG`, so the help lists it: `open_projects` (Ctrl+O), `toggle_left` (Ctrl+B), `toggle_bottom` (Ctrl+J), and later `open_document`. Today the shell handles these as window-only entries, as it does F5 and Ctrl+W. Driving them through the control channel needs `pulse::command` variants, which is a follow-up.
 
 ## 6. Steps
 
@@ -118,7 +118,7 @@ flowchart TD
 |---|---|
 | S1 | Adding a pinned project and a root, restarting, and opening an entry by keys works in a kittest test; `tests/projects.rs` covers the scan rules. **Met** (4f60a6e and later), except that the control channel has no project commands yet. |
 | S1b | The scan runs on the worker (R-SH1, SH1-6: 846 ms for 5000 folders in a debug build). |
-| S2 | The default layout has the four regions, an old saved layout still loads, and the walkthrough and attack still pass (16/16, 20/20). **Started**: the four regions, Explorer (projects) and the rail are in; the walkthrough and attack were not rerun against a real window yet. |
+| S2 | The default layout has the four regions, an old saved layout still loads, and the walkthrough and attack still pass (16/16, 20/20). **Met** in 1413684 and the next commit: the four regions, Explorer (projects), the rail, and the Ctrl+B and Ctrl+J toggles (test `ctrl_b_and_ctrl_j_...`). The real window on Windows passed walkthrough 16/16 and attack 20/20 with exit code 0 on the new layout. |
 | S3 | Explorer lists the open project's claims; Ctrl+B and Ctrl+J toggle and restore. |
 | S4 | Two revisions of one claim open side by side (UX.md "Documents"). |
 | S5 | The header shows the lab, and the dialog groups entries by lab. |
