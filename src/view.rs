@@ -548,3 +548,111 @@ pub fn prev_row(rows: &[QueueRow], selected: Option<&str>) -> Option<String> {
     }
     .map(|r| r.id.clone())
 }
+
+/// The kinds of the Explorer tree, in the order it shows them. A kind not listed here comes after
+/// them, in name order.
+const OUTLINE_ORDER: [&str; 7] = [
+    "questions",
+    "tasks",
+    "decisions",
+    "claims",
+    "registry claim",
+    "sources",
+    "iterations",
+];
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OutlineItem {
+    pub id: String,
+    pub title: String,
+    /// Lower-case, as the Inspector shows it (U13); `None` when the record has no status field.
+    pub status: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OutlineGroup {
+    pub kind: String,
+    /// Sorted by id.
+    pub items: Vec<OutlineItem>,
+}
+
+/// Every record of one commit and every registry claim, grouped by kind (`docs/SHELL.md` S3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Outline {
+    /// Short commit, as `QueueView.commit`.
+    pub commit: String,
+    /// Only the kinds that have items, in `OUTLINE_ORDER`.
+    pub groups: Vec<OutlineGroup>,
+    pub total: usize,
+}
+
+/// Position of a kind in the Explorer order, and the name that orders the kinds not listed there.
+fn outline_rank(kind: &str) -> (usize, &str) {
+    match OUTLINE_ORDER.iter().position(|k| *k == kind) {
+        Some(i) => (i, ""),
+        None => (OUTLINE_ORDER.len(), kind),
+    }
+}
+
+impl Session {
+    /// The Explorer tree of one revision. Nothing is filtered. A revision that does not exist is an
+    /// error, never an empty outline.
+    pub fn outline(&self, rev: &RevSpec) -> Result<Outline> {
+        let commit = self.resolve(rev)?;
+        let an = self.analysis(&commit)?;
+        let mut rows: Vec<(String, OutlineItem)> = an
+            .snap
+            .records
+            .iter()
+            .map(|r| {
+                // The Inspector's title, or else the queue's: the first line of the statement.
+                let title = r
+                    .fields
+                    .get("title")
+                    .map(|t| t.trim().trim_matches('"').to_string())
+                    .filter(|t| !t.is_empty())
+                    .unwrap_or_else(|| inbox::first_line(&r.statement().unwrap_or_default()));
+                (
+                    r.dir.clone(),
+                    OutlineItem {
+                        id: r.id.clone(),
+                        title,
+                        status: r.status().map(str::to_ascii_lowercase),
+                    },
+                )
+            })
+            .collect();
+        // The cached analysis holds only the registry claims the inbox lists (`open`), so every claim
+        // is read here as `inspect` reads one.
+        let reg = registry::load(&self.git, &mut self.git.batch()?, &commit)?;
+        rows.extend(reg.claims.iter().map(|c| {
+            (
+                "registry claim".to_string(),
+                OutlineItem {
+                    id: c.id.clone(),
+                    title: inbox::first_line(&c.statement),
+                    status: Some(c.status.to_ascii_lowercase()),
+                },
+            )
+        }));
+        rows.sort_by(|a, b| {
+            (outline_rank(&a.0), a.1.id.as_str()).cmp(&(outline_rank(&b.0), b.1.id.as_str()))
+        });
+        let mut groups: Vec<OutlineGroup> = Vec::new();
+        for (kind, item) in rows {
+            match groups.last_mut() {
+                Some(g) if g.kind == kind => g.items.push(item),
+                _ => groups.push(OutlineGroup {
+                    kind,
+                    items: vec![item],
+                }),
+            }
+        }
+        let total: usize = groups.iter().map(|g| g.items.len()).sum();
+        Ok(Outline {
+            commit: Git::short(&commit),
+            groups,
+            total,
+        })
+    }
+}

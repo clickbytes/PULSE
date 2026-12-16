@@ -1020,7 +1020,12 @@ fn folder_name(p: &std::path::Path) -> String {
 
 /// The Explorer tab (docs/SHELL.md S2): the user's projects, the open one marked. A click asks
 /// the shell to open a project (`open`); the claims tree of the open project comes with S3.
-pub fn explorer(ui: &mut egui::Ui, m: &Model, open: &mut Option<std::path::PathBuf>) {
+pub fn explorer(
+    ui: &mut egui::Ui,
+    m: &Model,
+    open: &mut Option<std::path::PathBuf>,
+    out: &mut Vec<Command>,
+) {
     use pulse::projects::Health;
     ui.label(muted("PROJECTS"));
     ui.add_space(4.0);
@@ -1048,9 +1053,51 @@ pub fn explorer(ui: &mut egui::Ui, m: &Model, open: &mut Option<std::path::PathB
                     *open = Some(e.path.clone());
                 }
             }
-            ui.add_space(8.0);
+            ui.add_space(4.0);
             ui.label(muted("Ctrl+O manages the list."));
+            ui.add_space(10.0);
+            outline_tree(ui, m, out);
         });
+}
+
+/// The open project's records grouped by kind (docs/SHELL.md S3). A click selects the record, as
+/// the Queue does; the tree is read on the worker.
+fn outline_tree(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
+    let Some((_, answer)) = &m.outline else {
+        if m.pending_outline.is_some() {
+            ui.label(muted("reading records\u{2026}"));
+        }
+        return;
+    };
+    match answer {
+        Err(e) => {
+            ui.label(RichText::new(format!("records: {e}")).color(ROSE));
+        }
+        Ok(o) => {
+            ui.label(muted(format!("RECORDS \u{b7} {}", o.total)));
+            for g in &o.groups {
+                egui::CollapsingHeader::new(format!("{} ({})", g.kind, g.items.len()))
+                    .id_salt(("outline", &g.kind))
+                    .default_open(g.items.len() <= 12)
+                    .show(ui, |ui| {
+                        for it in &g.items {
+                            let selected = m.ui.selected.as_deref() == Some(it.id.as_str());
+                            let text = RichText::new(&it.id).monospace().color(if selected {
+                                SELECTION
+                            } else {
+                                SKY
+                            });
+                            let r = ui
+                                .add(Label::new(text).sense(Sense::click()))
+                                .on_hover_text(&it.title);
+                            if r.clicked() {
+                                out.push(Command::Select(it.id.clone()));
+                            }
+                        }
+                    });
+            }
+        }
+    }
 }
 
 /// The activity rail (UX.md): fixed, never docked, so a route to the queue is never lost.

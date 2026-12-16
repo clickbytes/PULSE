@@ -130,6 +130,11 @@ pub struct Model {
     /// What has been asked of the worker and not answered yet.
     pub pending_queue: Option<(RevSpec, QueueFilter)>,
     pub pending_base: Option<RevSpec>,
+    /// The Explorer's tree of the open project, asked only while an Explorer tab is in the dock.
+    pub outline: Option<(RevSpec, Answer<pulse::view::Outline>)>,
+    pub pending_outline: Option<RevSpec>,
+    /// Set by the shell each frame: whether an Explorer tab is in the dock.
+    pub want_outline: bool,
     pub pending_inspector: Option<(RevSpec, String)>,
     pub pending_retro: Option<(RevSpec, String)>,
     pub pending_revisions: bool,
@@ -187,6 +192,9 @@ impl Model {
             recomputations: 0,
             worker: None,
             pending_queue: None,
+            outline: None,
+            pending_outline: None,
+            want_outline: false,
             pending_base: None,
             pending_inspector: None,
             pending_retro: None,
@@ -346,6 +354,8 @@ impl Model {
             ..UiState::default()
         };
         self.queue = None;
+        self.outline = None;
+        self.pending_outline = None;
         self.base = None;
         self.inspector = None;
         self.retro = None;
@@ -465,6 +475,8 @@ impl Model {
                 let short = pulse::git::Git::short(s.head());
                 let s = s.clone();
                 self.queue = None;
+                self.outline = None;
+                self.pending_outline = None;
                 self.base = None;
                 self.inspector = None;
                 self.retro = None;
@@ -534,6 +546,7 @@ impl Model {
     pub fn is_pending(&self) -> bool {
         self.pending_queue.is_some()
             || self.pending_base.is_some()
+            || self.pending_outline.is_some()
             || self.pending_inspector.is_some()
             || self.pending_retro.is_some()
             || self.pending_revisions
@@ -599,6 +612,7 @@ impl Model {
                     self.worker = None;
                     self.pending_queue = None;
                     self.pending_base = None;
+                    self.pending_outline = None;
                     self.pending_inspector = None;
                     self.pending_retro = None;
                     self.pending_revisions = false;
@@ -626,6 +640,11 @@ impl Model {
                 (Kind::Retro, Done::Retro(a)) => {
                     if let Some(k) = self.pending_retro.take() {
                         self.retro = Some((k, a));
+                    }
+                }
+                (Kind::Outline, Done::Outline(a)) => {
+                    if let Some(k) = self.pending_outline.take() {
+                        self.outline = Some((k, a));
                     }
                 }
                 (Kind::Head, Done::Head(a)) => {
@@ -659,6 +678,14 @@ impl Model {
         {
             w.submit(Kind::Base, Job::Base(rev.clone()));
             self.pending_base = Some(rev.clone());
+            self.recomputations += 1;
+        }
+        if self.want_outline
+            && self.outline.as_ref().map(|(k, _)| k) != Some(&rev)
+            && self.pending_outline.as_ref() != Some(&rev)
+        {
+            w.submit(Kind::Outline, Job::Outline(rev.clone()));
+            self.pending_outline = Some(rev.clone());
             self.recomputations += 1;
         }
         let Some(id) = self.ui.selected.clone() else {
@@ -878,7 +905,7 @@ impl TabViewer for Viewer<'_> {
             .inner_margin(egui::Margin::same(10))
             .stroke(egui::Stroke::new(1.0, outline));
         frame.show(ui, |ui| match tab {
-            Tab::Explorer => panels::explorer(ui, self.model, self.open),
+            Tab::Explorer => panels::explorer(ui, self.model, self.open, self.out),
             Tab::Queue => panels::queue(ui, self.model, self.out),
             Tab::Inspector => panels::inspector(ui, self.model, self.out),
             Tab::Evidence => panels::evidence(ui, self.model, self.out),
@@ -1145,6 +1172,7 @@ impl PulseApp {
         if std::mem::take(&mut self.model.refresh_requested) {
             self.model.refresh_head();
         }
+        self.model.want_outline = self.dock.find_tab(&Tab::Explorer).is_some();
         self.model.refresh();
         self.check_head_when_due(&ctx);
         let narrow = ctx.content_rect().width() < NARROW_WIDTH;

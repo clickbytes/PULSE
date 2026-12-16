@@ -793,3 +793,186 @@ fn s9_refresh_sees_a_replaced_commit() {
         "refresh reads the replacement"
     );
 }
+
+/// The Explorer tree (`Session::outline`, docs/SHELL.md S3). The half-life-3 counts were taken
+/// outside the core, from its git objects at HEAD: the files directly under each kind directory
+/// named `<ID>.md` with a front matter `id` equal to the name (the README files are not records),
+/// and the `[[claim]]` tables of `registry/*.toml`, of which the bundle has no file. The 98 equal
+/// the 98 identifiers of its `IDS.txt`.
+mod outline {
+    use super::*;
+
+    const HL3: [(&str, usize); 6] = [
+        ("questions", 10),
+        ("tasks", 8),
+        ("decisions", 10),
+        ("claims", 33),
+        ("sources", 30),
+        ("iterations", 7),
+    ];
+
+    fn rec(id: &str, status: &str, title: &str) -> String {
+        format!("---\nid: {id}\nstatus: {status}\ntitle: \"{title}\"\n---\n\n## Statement\n\nx\n")
+    }
+
+    #[test]
+    fn half_life_3_lists_every_record_in_its_kind_group() {
+        let (_t, s) = hl3();
+        let o = s.outline(&RevSpec::Head).unwrap();
+        assert_eq!(o.total, 98);
+        let got: Vec<(&str, usize)> = o
+            .groups
+            .iter()
+            .map(|g| (g.kind.as_str(), g.items.len()))
+            .collect();
+        assert_eq!(got, HL3);
+        assert_eq!(o.commit, &s.head()[..7]);
+    }
+
+    #[test]
+    fn items_are_sorted_by_id_inside_each_group() {
+        let (_t, s) = hl3();
+        let o = s.outline(&RevSpec::Head).unwrap();
+        for g in &o.groups {
+            assert!(
+                g.items.windows(2).all(|w| w[0].id <= w[1].id),
+                "{} is not sorted",
+                g.kind
+            );
+        }
+    }
+
+    #[test]
+    fn every_item_has_the_kind_status_and_title_the_inspector_gives() {
+        let (_t, s) = hl3();
+        let o = s.outline(&RevSpec::Head).unwrap();
+        for g in &o.groups {
+            for item in &g.items {
+                let i = s.inspect(&RevSpec::Head, &item.id).unwrap();
+                assert_eq!(i.kind.as_deref(), Some(g.kind.as_str()), "{}", item.id);
+                assert_eq!(i.status, item.status, "{}", item.id);
+                assert_eq!(i.title.as_deref(), Some(item.title.as_str()), "{}", item.id);
+            }
+        }
+        let c = o
+            .groups
+            .iter()
+            .find(|g| g.kind == "claims")
+            .unwrap()
+            .items
+            .iter()
+            .find(|i| i.id == "C-0013")
+            .unwrap();
+        assert!(!c.title.is_empty());
+    }
+
+    #[test]
+    fn groups_follow_the_documented_order_with_registry_claims_after_claims() {
+        let r = Scratch::new();
+        r.commit(
+            &[
+                ("sources/S-0001.md", "---\nid: S-0001\n---\n\n## Statement\n\nA source line\n"),
+                ("iterations/I-0001.md", &rec("I-0001", "done", "Iteration")),
+                ("claims/C-0002.md", &rec("C-0002", "assumed", "Second claim")),
+                ("claims/C-0001.md", &rec("C-0001", "Assumed", "First claim")),
+                ("decisions/X-0001.md", &rec("X-0001", "accepted", "Decision")),
+                ("tasks/T-0001.md", &rec("T-0001", "open", "Task")),
+                ("questions/Q-0002.md", &rec("Q-0002", "open", "Second question")),
+                ("questions/Q-0001.md", &rec("Q-0001", "open", "First question")),
+                (
+                    "registry/d1.toml",
+                    "[[claim]]\nid = \"D1-002\"\nstatus = \"Open\"\nkind = \"question\"\nstatement = \"Second\"\n\n[[claim]]\nid = \"D1-001\"\nstatus = \"answered\"\nkind = \"question\"\nstatement = \"First line\\nMore\"\n",
+                ),
+            ],
+            "all kinds",
+        );
+        let s = Session::open(r.path()).unwrap();
+        let o = s.outline(&RevSpec::Head).unwrap();
+        let got: Vec<(&str, Vec<&str>)> = o
+            .groups
+            .iter()
+            .map(|g| {
+                (
+                    g.kind.as_str(),
+                    g.items.iter().map(|i| i.id.as_str()).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("questions", vec!["Q-0001", "Q-0002"]),
+                ("tasks", vec!["T-0001"]),
+                ("decisions", vec!["X-0001"]),
+                ("claims", vec!["C-0001", "C-0002"]),
+                ("registry claim", vec!["D1-001", "D1-002"]),
+                ("sources", vec!["S-0001"]),
+                ("iterations", vec!["I-0001"]),
+            ]
+        );
+        assert_eq!(o.total, 10);
+        // a record without a title field is titled by the first line of its statement; without a
+        // status field it has none
+        let src = &o.groups[5].items[0];
+        assert_eq!(src.title, "A source line");
+        assert_eq!(src.status, None);
+        // statuses are lower-case in every group
+        assert_eq!(o.groups[3].items[0].status.as_deref(), Some("assumed"));
+        assert_eq!(o.groups[4].items[0].status.as_deref(), Some("answered"));
+        assert_eq!(o.groups[4].items[1].status.as_deref(), Some("open"));
+    }
+
+    #[test]
+    fn a_registry_claim_is_titled_as_the_inspector_titles_it() {
+        let r = Scratch::new();
+        r.commit(
+            &[(
+                "registry/d1.toml",
+                "[[claim]]\nid = \"D1-001\"\nstatus = \"Open\"\nkind = \"question\"\nstatement = \"  First line  \\nSecond\"\n",
+            )],
+            "claim",
+        );
+        let s = Session::open(r.path()).unwrap();
+        let o = s.outline(&RevSpec::Head).unwrap();
+        let item = &o.groups[0].items[0];
+        assert_eq!(o.groups[0].kind, "registry claim");
+        assert_eq!(item.title, "First line");
+        assert_eq!(item.status.as_deref(), Some("open"));
+        let i = s.inspect(&RevSpec::Head, "D1-001").unwrap();
+        assert_eq!(i.title.as_deref(), Some(item.title.as_str()));
+        assert_eq!(i.status, item.status);
+    }
+
+    #[test]
+    fn an_absent_revision_is_an_error_not_an_empty_outline() {
+        let (_t, s) = hl3();
+        assert!(s
+            .outline(&RevSpec::Commit("no-such-revision".into()))
+            .is_err());
+        // the first commit exists and holds 8 records (counted from its git objects, as the note
+        // above says): an outline, not an error
+        let first = s
+            .git()
+            .lines_pub(&["rev-list", "--max-parents=0", "HEAD"])
+            .unwrap()
+            .remove(0);
+        let old = s.outline(&RevSpec::Commit(first)).unwrap();
+        assert_eq!(old.total, 8);
+        let got: Vec<(&str, usize)> = old
+            .groups
+            .iter()
+            .map(|g| (g.kind.as_str(), g.items.len()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("questions", 2),
+                ("tasks", 1),
+                ("decisions", 1),
+                ("claims", 2),
+                ("sources", 1),
+                ("iterations", 1),
+            ]
+        );
+    }
+}

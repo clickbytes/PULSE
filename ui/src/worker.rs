@@ -2,7 +2,9 @@
 //! generation number per kind; an answer for an older generation is dropped, so fast key presses
 //! cannot show a stale record. The worker also skips requests that are already superseded.
 use eframe::egui;
-use pulse::view::{Inspector, QueueFilter, QueueView, RetroView, RevSpec, Revision, Session};
+use pulse::view::{
+    Inspector, Outline, QueueFilter, QueueView, RetroView, RevSpec, Revision, Session,
+};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -17,15 +19,17 @@ pub enum Kind {
     Retro,
     Revisions,
     Head,
+    Outline,
 }
 
-pub const KINDS: [Kind; 6] = [
+pub const KINDS: [Kind; 7] = [
     Kind::Queue,
     Kind::Base,
     Kind::Inspect,
     Kind::Retro,
     Kind::Revisions,
     Kind::Head,
+    Kind::Outline,
 ];
 
 pub enum Job {
@@ -36,6 +40,8 @@ pub enum Job {
     Revisions,
     /// Resolves HEAD again, to tell the reader that it moved.
     Head,
+    /// Every record of a revision, grouped by kind, for the Explorer (docs/SHELL.md S3).
+    Outline(RevSpec),
     /// Panics inside the worker; lets a test prove a panic becomes an error answer.
     #[doc(hidden)]
     TestPanic,
@@ -48,6 +54,7 @@ pub enum Done {
     Retro(Answer<RetroView>),
     Revisions(Answer<Vec<Revision>>),
     Head(Answer<String>),
+    Outline(Answer<Outline>),
 }
 
 pub struct Resp {
@@ -70,7 +77,7 @@ struct Raw {
 pub struct Worker {
     tx: Sender<Msg>,
     rx: Receiver<Raw>,
-    gens: Arc<[AtomicU64; 6]>,
+    gens: Arc<[AtomicU64; KINDS.len()]>,
     ctx: Arc<Mutex<Option<egui::Context>>>,
 }
 
@@ -82,6 +89,7 @@ fn failed(kind: Kind, msg: String) -> Done {
         Kind::Retro => Done::Retro(Err(msg)),
         Kind::Revisions => Done::Revisions(Err(msg)),
         Kind::Head => Done::Head(Err(msg)),
+        Kind::Outline => Done::Outline(Err(msg)),
     }
 }
 
@@ -101,6 +109,7 @@ fn compute(s: &Session, job: Job) -> (Kind, Done) {
         ),
         Job::Revisions => (Kind::Revisions, Done::Revisions(s.revisions().map_err(e))),
         Job::Head => (Kind::Head, Done::Head(s.git().commit("HEAD").map_err(e))),
+        Job::Outline(r) => (Kind::Outline, Done::Outline(s.outline(&r).map_err(e))),
         Job::TestPanic => panic!("test panic in a view call"),
     }
 }
@@ -109,7 +118,7 @@ impl Worker {
     pub fn spawn(session: Session) -> Worker {
         let (tx, wrx) = channel::<Msg>();
         let (wtx, rx) = channel::<Raw>();
-        let gens: Arc<[AtomicU64; 6]> = Arc::new(Default::default());
+        let gens: Arc<[AtomicU64; KINDS.len()]> = Arc::new(Default::default());
         let ctx: Arc<Mutex<Option<egui::Context>>> = Arc::new(Mutex::new(None));
         let (g, c) = (gens.clone(), ctx.clone());
         std::thread::spawn(move || {

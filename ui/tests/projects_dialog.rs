@@ -250,3 +250,35 @@ fn ctrl_b_and_ctrl_j_hide_and_restore_the_side_regions() {
     };
     assert_eq!(tabs(&before), tabs(&after), "the same leaves come back");
 }
+
+/// docs/SHELL.md S3: the Explorer lists every record of the open project by kind (98 in
+/// half-life-3 at HEAD, counted outside the core in tests/view.rs) and a click selects one.
+#[test]
+fn the_explorer_lists_the_records_and_a_click_selects() {
+    let (_t, mut h, _) = with_two_pinned();
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    settle(&mut h);
+    assert!(
+        has(&h, "RECORDS \u{b7} 98"),
+        "{:?}",
+        h.state()
+            .model
+            .outline
+            .as_ref()
+            .map(|o| o.1.as_ref().map(|o| o.total))
+    );
+    assert!(has(&h, "claims (33)"));
+    // Rows out of view are not in the accessibility tree: fold the first two groups so the
+    // decisions are in view, then click one (decisions are not in the Queue).
+    for g in ["questions (10)", "tasks (8)"] {
+        h.get_by_label(g).click();
+        for _ in 0..30 {
+            h.run();
+        }
+    }
+    h.get_by_label("D-0001").click();
+    h.run();
+    settle(&mut h);
+    assert_eq!(h.state().model.ui.selected.as_deref(), Some("D-0001"));
+}

@@ -1,6 +1,6 @@
 # The main window: start dialog and docked shell
 
-Status: written 2026-12-16. Slice 1 (the project list and the start dialog) is built and reviewed (docs/REVIEW-SHELL1.md). S2 is built: the Explorer tab, the activity rail, the four-region default layout and the region toggles. The rest is planned. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) and the surface table of [UX.md](UX.md). What the window does today is in [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3).
+Status: written 2026-12-16. Slice 1 (the project list and the start dialog) is built and reviewed (docs/REVIEW-SHELL1.md). S2 and S3 are built: the activity rail, the four-region default layout, the region toggles, and the Explorer with the projects and the records of the open project. S4 to S6 are planned. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) and the surface table of [UX.md](UX.md). What the window does today is in [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3).
 
 ## 1. What the owner asked for
 
@@ -119,7 +119,7 @@ flowchart TD
 | S1 | Adding a pinned project and a root, restarting, and opening an entry by keys works in a kittest test; `tests/projects.rs` covers the scan rules. **Met** (4f60a6e and later), except that the control channel has no project commands yet. |
 | S1b | The scan runs on the worker (R-SH1, SH1-6: 846 ms for 5000 folders in a debug build). |
 | S2 | The default layout has the four regions, an old saved layout still loads, and the walkthrough and attack still pass (16/16, 20/20). **Met** in 1413684 and the next commit: the four regions, Explorer (projects), the rail, and the Ctrl+B and Ctrl+J toggles (test `ctrl_b_and_ctrl_j_...`). The real window on Windows passed walkthrough 16/16 and attack 20/20 with exit code 0 on the new layout. |
-| S3 | Explorer lists the open project's claims; Ctrl+B and Ctrl+J toggle and restore. |
+| S3 | Explorer lists the open project's claims; Ctrl+B and Ctrl+J toggle and restore. **Met**: `Session::outline` (Haiku; 98 records in half-life-3 at HEAD, counted outside the core) is read on the worker only while an Explorer tab is in the dock. Groups of more than 12 records start folded, and a click selects the record (test `the_explorer_lists_...`). The toggles came with S2. |
 | S4 | Two revisions of one claim open side by side (UX.md "Documents"). |
 | S5 | The header shows the lab, and the dialog groups entries by lab. |
 | S6 | Ctrl+K finds a claim id, a term and a command. |
