@@ -664,24 +664,29 @@ impl Control {
             return;
         }
         // Wake the accept loop so it drops the listener, and wait for it: until it returns, the
-        // listener would still accept (found as a rare failure of test 44 under load).
-        let _ = TcpStream::connect_timeout(
-            &SocketAddr::from((Ipv4Addr::LOCALHOST, self.port)),
-            Duration::from_millis(500),
-        );
-        // At most 2 s (REVIEW-CLOSE1 C83-1): if the wake connection failed, the thread stays in
-        // `accept` and is left behind rather than hanging the window's exit.
+        // listener would still accept (found as a rare failure of test 44 under load). One deadline
+        // bounds the whole call to 2 s (REVIEW-CLOSE1 C83-1, REVIEW-CLOSE3 CL3-7): the wake is
+        // repeated until the thread has finished, because a wake can fail (a full backlog under
+        // load) while the thread is still in `accept`. A thread that is still there at the
+        // deadline is left behind: it keeps the port until its next accept returns, and that
+        // returns at once and exits on the stop check, or the process exits first.
+        let until = Instant::now() + Duration::from_secs(2);
         if let Some(h) = self.acceptor.lock().unwrap().take() {
-            let until = Instant::now() + Duration::from_secs(2);
+            let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, self.port));
             while !h.is_finished() && Instant::now() < until {
-                std::thread::sleep(Duration::from_millis(5));
+                let left = until.saturating_duration_since(Instant::now());
+                let _ = TcpStream::connect_timeout(&addr, left.min(Duration::from_millis(500)));
+                let round = (Instant::now() + Duration::from_millis(50)).min(until);
+                while !h.is_finished() && Instant::now() < round {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
             }
             if h.is_finished() {
                 let _ = h.join();
             } else {
-                self.shared
-                    .log
-                    .line("accept thread did not stop; left behind");
+                self.shared.log.line(
+                    "accept thread did not stop within 2 s; left behind, the port stays bound until its next connection",
+                );
             }
         }
         if let Ok(text) = std::fs::read_to_string(&self.token_path) {
