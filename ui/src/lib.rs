@@ -950,6 +950,30 @@ fn put_back(dock: &mut DockState<Tab>, region: Region, tabs: Vec<Tab>) {
     }
 }
 
+/// Keeps the side tree between 200 and 320 px wide (docs/THEME-COMPARE.md row 4): a saved layout
+/// or a drag can leave it at a third of the window. Read from the split's last drawn rectangle.
+fn clamp_sidebar(dock: &mut DockState<Tab>) {
+    let Some(path) = dock.find_tab(&Tab::Explorer) else {
+        return;
+    };
+    let node = path.node;
+    let Some(parent) = node.parent() else {
+        return;
+    };
+    let s = dock.main_surface_mut();
+    if parent.left() != node {
+        return;
+    }
+    if let egui_dock::Node::Horizontal(split) = &mut s[parent] {
+        let w = split.rect.width();
+        if w > 0.0 && w.is_finite() {
+            let lo = (200.0 / w).min(0.5);
+            let hi = (320.0 / w).clamp(lo, 0.5);
+            split.fraction = split.fraction.clamp(lo, hi);
+        }
+    }
+}
+
 /// The four regions of docs/SHELL.md S2: Explorer on the left, the Queue in the centre, Inspector
 /// and Evidence on the right, History at the bottom. Every tab can be dragged elsewhere.
 fn default_dock() -> DockState<Tab> {
@@ -1326,6 +1350,7 @@ impl PulseApp {
                     let dock = if narrow {
                         &mut self.dock_narrow
                     } else {
+                        clamp_sidebar(&mut self.dock);
                         &mut self.dock
                     };
                     DockArea::new(dock)

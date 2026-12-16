@@ -34,30 +34,121 @@ fn absent_box(ui: &mut egui::Ui, id: &str, at: &str) {
         });
 }
 
-fn header(ui: &mut egui::Ui, m: &Model, i: &Inspector) {
+fn header(ui: &mut egui::Ui, i: &Inspector) {
     ui.horizontal(|ui| {
-        ui.label(mono(&i.id).size(20.0).strong());
+        Frame::new()
+            .fill(CARD)
+            .corner_radius(CornerRadius::same(4))
+            .inner_margin(Margin::symmetric(6, 2))
+            .show(ui, |ui| {
+                ui.label(mono(&i.id).size(12.0).color(crate::theme::TEXT_STRONG));
+            });
         if let Some(k) = &i.kind {
-            pill(ui, &kind_word(k), MUTED, false);
-        }
-        if let Some(s) = &i.status {
-            status_pill(ui, s);
-        }
-        // As "Open C-017" in prototypes/PULSE_SEED.html: show this record's links as a graph.
-        if i.presence == pulse::view::Presence::Present {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .small_button("Show relations")
-                    .on_hover_text("Show what this record rests on and what rests on it")
-                    .clicked()
-                {
-                    m.focus_request.set(Some(crate::Tab::Relations));
-                }
+                ui.label(
+                    RichText::new(kind_word(k))
+                        .size(12.0)
+                        .color(crate::theme::ACCENT_LINE),
+                );
             });
         }
     });
     for w in &i.warnings {
         ui.label(amber(w));
+    }
+}
+
+/// The full-width primary button of the prototype; as "Open C-017" it shows the record's links.
+fn relations_button(ui: &mut egui::Ui, m: &Model) {
+    let b = egui::Button::new(
+        RichText::new("Show relations")
+            .color(Color32::WHITE)
+            .strong(),
+    )
+    .fill(crate::theme::ACCENT)
+    .corner_radius(CornerRadius::same(6))
+    .min_size(egui::vec2(ui.available_width(), 32.0));
+    if ui
+        .add(b)
+        .on_hover_text("Show what this record rests on and what rests on it")
+        .clicked()
+    {
+        m.focus_request.set(Some(crate::Tab::Relations));
+    }
+}
+
+/// The declared links of the record from the Relations answer, when it is for this record at
+/// this revision: (field as shown, other id, its kind).
+fn direct_relations(m: &Model, i: &Inspector) -> Option<Vec<(String, String, String)>> {
+    let (key, ans) = m.graph.as_ref()?;
+    let (rev, id) = &m.inspector.as_ref()?.0;
+    if key.0 != *rev || key.1 != *id || *id != i.id {
+        return None;
+    }
+    let g = ans.as_ref().ok()?;
+    let kind_of = |x: &str| {
+        g.nodes
+            .iter()
+            .find(|n| n.id == x)
+            .map(|n| n.kind.clone())
+            .unwrap_or_default()
+    };
+    let mut rows = Vec::new();
+    for e in &g.edges {
+        if e.from == i.id {
+            rows.push((e.field.clone(), e.to.clone(), kind_of(&e.to)));
+        } else if e.to == i.id {
+            rows.push((
+                format!("\u{2190} {}", e.field),
+                e.from.clone(),
+                kind_of(&e.from),
+            ));
+        }
+    }
+    Some(rows)
+}
+
+fn hairline(ui: &mut egui::Ui) {
+    let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().rect_filled(r, 0.0, LINE);
+}
+
+fn relations_list(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>) {
+    ui.add_space(6.0);
+    ui.label(crate::theme::caption("DIRECT RELATIONS"));
+    match direct_relations(m, i) {
+        None => {
+            ui.label(muted("Open Relations to list the links"));
+        }
+        Some(rows) if rows.is_empty() => {
+            ui.label(muted("none"));
+        }
+        Some(rows) => {
+            for (n, (field, id, kind)) in rows.iter().enumerate() {
+                if n > 0 {
+                    hairline(ui);
+                }
+                ui.horizontal(|ui| {
+                    ui.set_min_height(24.0);
+                    ui.label(muted(field));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let color = if kind.is_empty() {
+                            MUTED
+                        } else {
+                            kind_color(kind)
+                        };
+                        let r = ui.add(
+                            Label::new(mono(id).color(color))
+                                .sense(Sense::click())
+                                .selectable(false),
+                        );
+                        if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                            out.push(Command::Select(id.clone()));
+                        }
+                    });
+                });
+            }
+        }
     }
 }
 
@@ -114,23 +205,9 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                         )));
                     });
             }
-            header(ui, m, i);
-            if m.pending_retro.is_some() {
-                ui.label(muted("loading corrections\u{2026}"));
-            }
-            if let Some((_, Err(e))) = &m.retro {
-                ui.label(
-                    RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE),
-                );
-            }
-            if let Some((_, Ok(r))) = &m.retro {
-                if r.status_changed {
-                    let now = r.now.status.as_deref().unwrap_or("absent");
-                    ui.label(amber(format!("later correction: {now}")));
-                }
-            }
+            header(ui, i);
             if let Some(t) = &i.title {
-                ui.add(Label::new(crate::theme::heading(t, 16.0)));
+                ui.add(Label::new(crate::theme::heading(t, 17.0)).wrap());
             }
             // First paragraph of the body, without heading lines.
             let body_first: Option<String> = i.body.as_deref().and_then(|b| {
@@ -160,6 +237,31 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     ui.label(b);
                 });
             }
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                if let Some(st) = &i.status {
+                    status_pill(ui, st);
+                }
+                if m.pending_retro.is_some() {
+                    ui.label(muted("loading corrections\u{2026}"));
+                }
+                if let Some((_, Ok(r))) = &m.retro {
+                    if r.status_changed {
+                        let now = r.now.status.as_deref().unwrap_or("absent");
+                        ui.label(amber(format!("later correction: {now}")));
+                    }
+                }
+            });
+            if let Some((_, Err(e))) = &m.retro {
+                ui.label(
+                    RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE),
+                );
+            }
+            ui.add_space(4.0);
+            if i.presence == Presence::Present {
+                relations_button(ui, m);
+            }
+            relations_list(ui, m, i, out);
             let shown: Vec<&(String, String)> = i
                 .fields
                 .iter()
@@ -171,31 +273,39 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                 })
                 .collect();
             if !shown.is_empty() {
-                egui::Grid::new("fields").num_columns(2).show(ui, |ui| {
-                    for (k, v) in shown {
-                        ui.label(muted(k));
-                        match id_list(v) {
-                            Some(ids) => {
-                                ui.horizontal_wrapped(|ui| {
-                                    for id in &ids {
-                                        id_link(ui, id, out);
-                                    }
-                                });
+                ui.add_space(6.0);
+                egui::Grid::new("fields")
+                    .num_columns(2)
+                    .spacing([10.0, 6.0])
+                    .show(ui, |ui| {
+                        for (k, v) in shown {
+                            ui.allocate_ui(egui::vec2(90.0, 16.0), |ui| {
+                                ui.set_min_width(90.0);
+                                ui.label(muted(k));
+                            });
+                            match id_list(v) {
+                                Some(ids) => {
+                                    ui.horizontal_wrapped(|ui| {
+                                        for id in &ids {
+                                            id_link(ui, id, out);
+                                        }
+                                    });
+                                }
+                                None => {
+                                    ui.add(Label::new(v.trim().trim_matches('"')).wrap());
+                                }
                             }
-                            None => {
-                                ui.add(Label::new(v.trim().trim_matches('"')).wrap());
-                            }
+                            ui.end_row();
                         }
-                        ui.end_row();
-                    }
-                });
+                    });
             }
         });
 }
 
 fn section(ui: &mut egui::Ui, title: String) {
-    ui.add_space(4.0);
-    ui.label(crate::theme::heading(title, 14.0));
+    ui.add_space(6.0);
+    ui.label(crate::theme::caption(&title));
+    ui.add_space(2.0);
 }
 
 pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
@@ -324,14 +434,30 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            for (commit, status) in i.history.iter().rev() {
-                ui.horizontal(|ui| {
-                    let (rect, _) = ui.allocate_exact_size(egui::vec2(12.0, 16.0), Sense::hover());
-                    ui.painter()
-                        .circle_filled(rect.center(), 4.0, status_color(status));
-                    ui.label(mono(commit).color(MUTED));
-                    status_pill(ui, status);
+            card()
+                .inner_margin(Margin::symmetric(10, 6))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.label(crate::theme::heading("Timeline", 14.0));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(muted(format!(
+                                "{} change{}",
+                                i.history.len(),
+                                if i.history.len() == 1 { "" } else { "s" }
+                            )));
+                        });
+                    });
+                    for (commit, status) in i.history.iter().rev() {
+                        hairline(ui);
+                        // 31 px rows: the pill keeps its own height, the padding gives the rest.
+                        ui.add_space(5.0);
+                        ui.horizontal(|ui| {
+                            ui.label(mono(commit).color(MUTED));
+                            status_pill(ui, status);
+                        });
+                        ui.add_space(5.0);
+                    }
                 });
-            }
         });
 }

@@ -1,7 +1,6 @@
 //! Shared drawing pieces for the panels (docs/THEME-COMPARE.md): the prototype's icons, section
 //! bands and tree rows. Panels call these instead of styling widgets inline, so one change here
 //! changes every panel.
-#![allow(dead_code)] // until every panel uses these; removed at the end of the D-steps
 use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Stroke};
 
 use crate::theme::{ACCENT_LINE, CAPTION, HOVER, MUTED, ROW_SELECTED, TEXT, TEXT_STRONG};
@@ -61,13 +60,6 @@ pub fn paint_icon(ui: &egui::Ui, name: &str, rect: Rect, color: Color32) {
     egui::Image::from_bytes(format!("bytes://pulse-icon-{name}.svg"), svg.into_bytes())
         .tint(color)
         .paint_at(ui, rect);
-}
-
-/// Allocates `size` and paints icon `name` there.
-pub fn icon(ui: &mut egui::Ui, name: &str, size: f32, color: Color32) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(size, size), Sense::hover());
-    paint_icon(ui, name, rect, color);
-    resp
 }
 
 /// The icon of a record kind (the kind directory, as in `pulse::view`).

@@ -15,7 +15,7 @@ fn the_explorer_shows_its_sections() {
         "KNOWLEDGE",
         "Needs author",
         "Ready",
-        "+ Add project",
+        "Add project",
     ] {
         assert!(w.has(label), "no label {label:?}");
     }
@@ -30,7 +30,7 @@ fn the_explorer_shows_its_sections() {
 fn add_project_asks_for_the_projects_dialog() {
     let mut w = window_stable("explorer_add_project", vec2(1280.0, 800.0));
     assert!(!w.h.state().model.open_dialog);
-    w.h.get_by_label("+ Add project").click();
+    w.h.get_by_label("Add project").click();
     w.h.run();
     assert!(w.h.state().model.open_dialog);
 }

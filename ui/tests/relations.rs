@@ -109,3 +109,34 @@ fn sh3_2_an_absent_record_says_there_is_nothing_to_draw() {
         .is_some());
     assert!(h.query_by_label_contains("loading relations").is_none());
 }
+
+/// docs/THEME-COMPARE.md D6: the Inspector card lists the record's declared links from the
+/// Relations answer, one row each, and a click on a row's id selects it.
+#[test]
+fn the_inspector_lists_direct_relations_and_a_click_selects() {
+    let (_t, repo) = clone_bundle("half-life-3");
+    let app = PulseApp::new(Some(&repo));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1800.0))
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+    settle(&mut h);
+    h.state_mut()
+        .model
+        .run(pulse::command::Command::Select("C-0013".into()));
+    settle(&mut h);
+    settle(&mut h);
+    assert!(
+        h.query_by_label("Open Relations to list the links")
+            .is_none(),
+        "the graph answer is there, so the list is drawn"
+    );
+    // C-0013 names four sources (tests/view.rs graph_view); each is a "sources" row.
+    let rows = h.query_all_by_label("sources").count();
+    assert!(rows >= 4, "{rows} \"sources\" rows");
+    // S-0007 is in the list only (the Evidence tab shares the Inspector's column and is not shown).
+    h.query_all_by_label("S-0007").last().unwrap().click();
+    settle(&mut h);
+    assert_eq!(h.state().model.ui.selected.as_deref(), Some("S-0007"));
+}

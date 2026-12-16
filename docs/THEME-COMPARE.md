@@ -4,6 +4,21 @@ Status: written 2026-12-16 from two screenshots the owner sent:
 - the prototype, [PULSE_SEED.html](../prototypes/PULSE_SEED.html), at 1915×934;
 - the window at 330fd3f, at 1920×1080 on Windows, with Q-0009 selected.
 
+**Built (2026-12-16, the lead and three Sonnet workers):**
+- D1, region surfaces. The lead, in lib.rs.
+- D2 and D3, the Explorer: section bands and 31 px rows with kind icons. Sonnet A, in explorer.rs.
+- D3, the side tree width. The lead, in lib.rs: kept between 200 and 320 px whatever the saved layout says, tested by `ui/tests/sidebar_width.rs`. Without the clamp the test sees 769 px.
+- D4 and D8, the header and the status bar: a centred filter with a search icon and a Ctrl K hint, ghost buttons with icons, and "project / revision" in the status bar. Sonnet C, in panels.rs.
+- Queue: group bands, hairlines and 31 px rows. Sonnet C, in panels.rs.
+- D6, the Inspector card: an id chip, the kind, a 17 px title, a full-width "Show relations" button, and DIRECT RELATIONS from the Relations answer. Sonnet B, in inspector.rs, tested in `ui/tests/relations.rs`.
+- D7, the timeline card. Sonnet B, in inspector.rs.
+- Shared pieces in `ui/src/widgets.rs`: the 27 prototype icons, `section_band` and `tree_row`.
+
+**Open:**
+- D5, tab icons and counts: egui_dock titles are text only.
+- The chips keep "(on)" and "(off)" because tests and UI-WALKTHROUGH.md quote them.
+- D9, the full grid pass.
+
 The owner's verdict: "our application lacks depth". This file compares the two by region and names the causes. It ends with an ordering plan. The tokens it cites are in [THEME.md](THEME.md) section 3, and the extract it rests on is the prototype's CSS.
 
 ## 1. The finding in one paragraph

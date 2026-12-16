@@ -10,7 +10,7 @@ use pulse::view::{QueueRow, RevKind, RevSpec};
 
 pub(crate) use crate::inspector::{evidence, history, inspector};
 
-pub(crate) const ROW_H: f32 = 26.0;
+pub(crate) const ROW_H: f32 = 31.0;
 
 pub(crate) fn is_author(r: &QueueRow) -> bool {
     r.needs.iter().any(|n| n == "author")
@@ -153,104 +153,213 @@ pub(crate) fn looks_like_id(t: &str) -> bool {
         && b.chars().all(|c| c.is_ascii_digit())
 }
 
+/// A ghost button: no frame until hovered, an icon of the prototype's set before the text.
+fn ghost_button(ui: &mut egui::Ui, icon: &str, text: &str) -> egui::Response {
+    let img = match crate::widgets::icon_path(icon) {
+        Some(d) => {
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{d}"/></svg>"#
+            );
+            Some(
+                egui::Image::from_bytes(format!("bytes://pulse-icon-{icon}.svg"), svg.into_bytes())
+                    .tint(MUTED)
+                    .fit_to_exact_size(egui::vec2(14.0, 14.0)),
+            )
+        }
+        None => None,
+    };
+    let label = RichText::new(text).size(12.5).color(crate::theme::TEXT);
+    let b = match img {
+        Some(i) => egui::Button::image_and_text(i, label),
+        None => egui::Button::new(label),
+    };
+    ui.add(b.frame_when_inactive(false))
+}
+
 pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
     egui::Panel::top("topbar")
-        .exact_size(40.0)
+        .exact_size(42.0)
         .frame(
             Frame::new()
                 .fill(crate::theme::HEADER)
-                .inner_margin(Margin::symmetric(12, 6))
+                .inner_margin(Margin::symmetric(crate::widgets::PAD, 6))
                 .stroke(Stroke::new(1.0, LINE)),
         )
         .show(ui, |ui| {
-            ui.horizontal_centered(|ui| {
-                logo(ui);
-                ui.label(
-                    RichText::new("PULSE")
-                        .font(crate::fonts::semibold(15.0))
-                        .extra_letter_spacing(2.0)
-                        .color(SELECTION),
-                );
-                if let Some(name) = m.repo.as_ref().and_then(|p| p.file_name()) {
-                    ui.label(muted(name.to_string_lossy()));
-                }
-                ui.add_space(16.0);
-
-                let rev_text = if m.session.is_some() {
-                    format!("{} \u{b7} {}", m.revision_label(), m.short_commit())
-                } else {
-                    "no repository".to_string()
-                };
-                if ui.button("Open\u{2026}").clicked() {
-                    m.open_dialog = !m.open_dialog;
-                    m.focus_open = m.open_dialog;
-                    if m.open_dialog {
-                        m.rescan_projects();
-                    }
-                }
-                if ui.button(rev_text).clicked() {
-                    m.picker_open = !m.picker_open;
-                    m.focus_rev = m.picker_open;
-                }
-
-                let filter = ui.add(
-                    TextEdit::singleline(&mut m.filter_text)
-                        .hint_text("Filter\u{2026} (Ctrl+K)")
-                        .desired_width(300.0)
-                        .margin(egui::Margin::symmetric(8, 3)),
-                );
-                if std::mem::take(&mut m.focus_filter) {
-                    focus_and_select_all(ui.ctx(), &filter, &m.filter_text);
-                }
-                if filter.changed() {
-                    out.push(Command::SetFilterText(m.filter_text.clone()));
-                }
-                if filter.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                    let t = m.filter_text.trim();
-                    if looks_like_id(t) {
-                        // Rule: the record is selected. If it is among the rows the filter
-                        // shows, the filter text stays (it narrowed the queue to it). If it is not
-                        // in the queue (a claim, say), the text is cleared, so the queue does not
-                        // show "0 shown" next to a record that was found.
-                        let id = t.to_uppercase();
-                        let in_rows = matches!(m.queue_view(),
-                            Some(Ok(q)) if q.rows.iter().any(|r| r.id == id));
-                        out.push(Command::Select(id));
-                        if !in_rows {
-                            out.push(Command::SetFilterText(String::new()));
+            let full = ui.max_rect();
+            let centered = egui::Layout::left_to_right(egui::Align::Center);
+            // Left cluster.
+            let left = ui
+                .scope_builder(
+                    egui::UiBuilder::new().max_rect(full).layout(centered),
+                    |ui| {
+                        logo(ui);
+                        ui.label(
+                            RichText::new("PULSE")
+                                .font(crate::fonts::semibold(15.0))
+                                .extra_letter_spacing(2.0)
+                                .color(SELECTION),
+                        );
+                        ui.add_space(4.0);
+                        let (dr, _) = ui.allocate_exact_size(egui::vec2(1.0, 20.0), Sense::hover());
+                        ui.painter().rect_filled(dr, 0.0, LINE);
+                        ui.add_space(4.0);
+                        if let Some(name) = m.repo.as_ref().and_then(|p| p.file_name()) {
+                            ui.label(
+                                RichText::new(name.to_string_lossy())
+                                    .font(crate::fonts::medium(13.0))
+                                    .color(crate::theme::TEXT),
+                            );
                         }
-                    } else if !t.is_empty() {
-                        // The text only filters; say why Enter did not select anything.
-                        m.status = format!("not an identifier: {t}");
-                        m.status_is_error = false;
-                    }
-                }
+                        ui.add_space(8.0);
+                        let rev_text = if m.session.is_some() {
+                            format!("{} \u{b7} {}", m.revision_label(), m.short_commit())
+                        } else {
+                            "no repository".to_string()
+                        };
+                        if ghost_button(ui, "folder", "Open\u{2026}").clicked() {
+                            m.open_dialog = !m.open_dialog;
+                            m.focus_open = m.open_dialog;
+                            if m.open_dialog {
+                                m.rescan_projects();
+                            }
+                        }
+                        if ghost_button(ui, "branch", &rev_text).clicked() {
+                            m.picker_open = !m.picker_open;
+                            m.focus_rev = m.picker_open;
+                        }
+                    },
+                )
+                .response
+                .rect;
 
-                // A failed count is shown as an error, never as 0.
-                let (base, count_error) = match m.base.as_ref().map(|(_, v)| v) {
-                    Some(Ok(b)) => (
-                        b.rows.iter().filter(|r| is_author(r)).count().to_string(),
-                        None,
-                    ),
-                    Some(Err(e)) => ("?".to_string(), Some(e.clone())),
-                    None => ("?".to_string(), None),
-                };
-                let a = m.ui.filter.only_author;
-                let state = if a { "on" } else { "off" };
-                let author_chip = chip(format!("Needs author \u{b7} {base} ({state})"), a, AMBER);
-                if ui.add(author_chip).clicked() {
-                    out.push(Command::ToggleAuthorFilter);
+            // Right cluster: the chips, from the right edge.
+            let right = ui
+                .scope_builder(
+                    egui::UiBuilder::new()
+                        .max_rect(full)
+                        .layout(egui::Layout::right_to_left(egui::Align::Center)),
+                    |ui| {
+                        // A failed count is shown as an error, never as 0.
+                        let (base, count_error) = match m.base.as_ref().map(|(_, v)| v) {
+                            Some(Ok(b)) => (
+                                b.rows.iter().filter(|r| is_author(r)).count().to_string(),
+                                None,
+                            ),
+                            Some(Err(e)) => ("?".to_string(), Some(e.clone())),
+                            None => ("?".to_string(), None),
+                        };
+                        // Laid out right to left: Ready first, then Needs author.
+                        let r = m.ui.filter.only_ready;
+                        let state = if r { "on" } else { "off" };
+                        if ui.add(chip(format!("Ready ({state})"), r, MINT)).clicked() {
+                            out.push(Command::ToggleReadyFilter);
+                        }
+                        let a = m.ui.filter.only_author;
+                        let state = if a { "on" } else { "off" };
+                        let author_chip =
+                            chip(format!("Needs author \u{b7} {base} ({state})"), a, AMBER);
+                        if ui.add(author_chip).clicked() {
+                            out.push(Command::ToggleAuthorFilter);
+                        }
+                        if let Some(e) = count_error {
+                            ui.label(RichText::new("Error: count unavailable").color(ROSE))
+                                .on_hover_text(e);
+                        }
+                    },
+                )
+                .response
+                .rect;
+
+            // The filter: centred in the bar, as wide as the clusters allow.
+            let cx = full.center().x;
+            let room = (cx - left.right()).min(right.left() - cx) * 2.0 - 24.0;
+            let w = room.clamp(120.0, 420.0);
+            let field =
+                egui::Rect::from_center_size(egui::pos2(cx, full.center().y), egui::vec2(w, 28.0));
+            ui.painter().rect(
+                field,
+                CornerRadius::same(6),
+                crate::theme::INPUT,
+                Stroke::new(1.0, crate::theme::INPUT_LINE),
+                egui::StrokeKind::Inside,
+            );
+            crate::widgets::paint_icon(
+                ui,
+                "search",
+                egui::Rect::from_center_size(
+                    egui::pos2(field.left() + 16.0, field.center().y),
+                    egui::vec2(14.0, 14.0),
+                ),
+                MUTED,
+            );
+            ui.painter().text(
+                egui::pos2(field.right() - 10.0, field.center().y),
+                egui::Align2::RIGHT_CENTER,
+                "Ctrl K",
+                egui::FontId::proportional(11.0),
+                MUTED.gamma_multiply(0.8),
+            );
+            let filter = ui
+                .scope_builder(
+                    egui::UiBuilder::new()
+                        .max_rect(field)
+                        .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                    |ui| {
+                        // The bar paints the field's box; the editor itself is transparent.
+                        let wv = &mut ui.visuals_mut().widgets;
+                        for v in [
+                            &mut wv.inactive,
+                            &mut wv.hovered,
+                            &mut wv.active,
+                            &mut wv.open,
+                        ] {
+                            v.bg_fill = Color32::TRANSPARENT;
+                            v.weak_bg_fill = Color32::TRANSPARENT;
+                            v.bg_stroke = Stroke::NONE;
+                        }
+                        ui.visuals_mut().extreme_bg_color = Color32::TRANSPARENT;
+                        ui.visuals_mut().selection.stroke = Stroke::NONE;
+                        ui.add(
+                            TextEdit::singleline(&mut m.filter_text)
+                                .hint_text("Filter\u{2026} (Ctrl+K)")
+                                .desired_width(w)
+                                .margin(Margin {
+                                    left: 30,
+                                    right: 56,
+                                    top: 3,
+                                    bottom: 3,
+                                }),
+                        )
+                    },
+                )
+                .inner;
+            if std::mem::take(&mut m.focus_filter) {
+                focus_and_select_all(ui.ctx(), &filter, &m.filter_text);
+            }
+            if filter.changed() {
+                out.push(Command::SetFilterText(m.filter_text.clone()));
+            }
+            if filter.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                let t = m.filter_text.trim();
+                if looks_like_id(t) {
+                    // Rule: the record is selected. If it is among the rows the filter
+                    // shows, the filter text stays (it narrowed the queue to it). If it is not
+                    // in the queue (a claim, say), the text is cleared, so the queue does not
+                    // show "0 shown" next to a record that was found.
+                    let id = t.to_uppercase();
+                    let in_rows = matches!(m.queue_view(),
+                        Some(Ok(q)) if q.rows.iter().any(|r| r.id == id));
+                    out.push(Command::Select(id));
+                    if !in_rows {
+                        out.push(Command::SetFilterText(String::new()));
+                    }
+                } else if !t.is_empty() {
+                    // The text only filters; say why Enter did not select anything.
+                    m.status = format!("not an identifier: {t}");
+                    m.status_is_error = false;
                 }
-                let r = m.ui.filter.only_ready;
-                let state = if r { "on" } else { "off" };
-                if ui.add(chip(format!("Ready ({state})"), r, MINT)).clicked() {
-                    out.push(Command::ToggleReadyFilter);
-                }
-                if let Some(e) = count_error {
-                    ui.label(RichText::new("Error: count unavailable").color(ROSE))
-                        .on_hover_text(e);
-                }
-            });
+            }
         });
 }
 
@@ -352,15 +461,23 @@ pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
         .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 if let Some(p) = &m.repo {
-                    ui.label(
-                        RichText::new(p.display().to_string())
-                            .size(11.5)
-                            .color(pale),
-                    );
-                }
-                let c = m.short_commit();
-                if !c.is_empty() {
-                    ui.label(mono(c).size(11.5).color(pale));
+                    let (rect, _) = ui.allocate_exact_size(egui::vec2(13.0, 13.0), Sense::hover());
+                    crate::widgets::paint_icon(ui, "folder", rect, pale);
+                    let c = m.short_commit();
+                    let rev = if c.is_empty() {
+                        m.revision_label()
+                    } else {
+                        format!("{} {c}", m.revision_label())
+                    };
+                    ui.add(
+                        Label::new(
+                            RichText::new(format!("{} / {rev}", folder_name(p)))
+                                .size(11.5)
+                                .color(pale),
+                        )
+                        .selectable(false),
+                    )
+                    .on_hover_text(p.display().to_string());
                 }
                 if !m.status.is_empty() {
                     ui.label(status_text(m));
@@ -370,6 +487,26 @@ pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
                 }
             });
         });
+}
+
+/// Paints a table cell's row slice: an optional fill and a 1 px hairline under it. The slice is
+/// widened by half the item spacing, so the cells of a row join without seams.
+fn cell_fill(ui: &egui::Ui, fill: Option<Color32>, hairline: bool) {
+    let sp = ui.spacing().item_spacing.x;
+    let rect = ui.max_rect().expand2(egui::vec2(sp, 0.0));
+    let p = ui
+        .painter()
+        .with_clip_rect(ui.clip_rect().expand2(egui::vec2(sp * 2.0, 0.0)));
+    if let Some(f) = fill {
+        p.rect_filled(rect, 0.0, f);
+    }
+    if hairline {
+        p.hline(
+            rect.x_range(),
+            rect.bottom() - 0.5,
+            Stroke::new(1.0, Color32::from_rgb(0x33, 0x36, 0x41)),
+        );
+    }
 }
 
 enum Item<'a> {
@@ -427,8 +564,14 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
     });
     ui.scope(|ui| {
         ui.style_mut().interaction.selectable_labels = false;
+        let head_top = ui.cursor().min.y;
+        let band = ui.max_rect().x_range();
+        ui.painter().rect_filled(
+            egui::Rect::from_x_y_ranges(band, head_top..=head_top + 24.0),
+            0.0,
+            Color32::from_rgb(0x21, 0x23, 0x2e),
+        );
         let mut table = TableBuilder::new(ui)
-            .striped(true)
             .sense(Sense::click())
             .resizable(false)
             .auto_shrink([false, false])
@@ -443,9 +586,14 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         }
         table
             .header(24.0, |mut h| {
-                for t in ["ID", "STATUS", "TITLE", "NEEDS"] {
+                for (i, t) in ["ID", "STATUS", "TITLE", "NEEDS"].into_iter().enumerate() {
                     h.col(|ui| {
-                        ui.label(crate::theme::caption(t));
+                        ui.horizontal(|ui| {
+                            if i == 0 {
+                                ui.add_space(crate::widgets::PAD as f32);
+                            }
+                            ui.label(crate::theme::caption(t));
+                        });
                     });
                 }
             })
@@ -453,23 +601,28 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                 body.rows(ROW_H, items.len(), |mut row| match &items[row.index()] {
                     Item::Head(t) => {
                         row.col(|ui| {
-                            ui.add(
-                                Label::new(
-                                    RichText::new(t)
-                                        .font(crate::fonts::semibold(12.0))
-                                        .color(crate::theme::CAPTION),
-                                )
-                                .wrap_mode(egui::TextWrapMode::Extend),
-                            );
+                            cell_fill(ui, Some(crate::widgets::BAND_FILL), false);
+                            ui.horizontal(|ui| {
+                                ui.add_space(crate::widgets::PAD as f32);
+                                ui.add(
+                                    Label::new(
+                                        RichText::new(t)
+                                            .font(crate::fonts::semibold(12.0))
+                                            .color(crate::theme::CAPTION),
+                                    )
+                                    .wrap_mode(egui::TextWrapMode::Extend),
+                                );
+                            });
                         });
                         for _ in 0..3 {
-                            row.col(|_| {});
+                            row.col(|ui| cell_fill(ui, Some(crate::widgets::BAND_FILL), false));
                         }
                     }
                     Item::Row(r) => {
                         let sel = selected == Some(r.id.as_str());
                         row.set_selected(sel);
                         row.col(|ui| {
+                            cell_fill(ui, None, true);
                             if sel {
                                 let rect = ui.max_rect();
                                 let bar = egui::Rect::from_min_size(
@@ -479,7 +632,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                                 ui.painter().rect_filled(bar, 0.0, SELECTION);
                             }
                             ui.horizontal(|ui| {
-                                ui.add_space(6.0);
+                                ui.add_space(crate::widgets::PAD as f32);
                                 // The id prefix says the kind; the colour and the tooltip repeat it.
                                 ui.add(
                                     Label::new(mono(&r.id).color(kind_color(&r.kind)))
@@ -488,12 +641,17 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                                 .on_hover_text(kind_word(&r.kind));
                             });
                         });
-                        row.col(|ui| status_pill(ui, &r.status));
                         row.col(|ui| {
+                            cell_fill(ui, None, true);
+                            status_pill(ui, &r.status)
+                        });
+                        row.col(|ui| {
+                            cell_fill(ui, None, true);
                             ui.add(Label::new(&r.title).truncate())
                                 .on_hover_text(&r.title);
                         });
                         row.col(|ui| {
+                            cell_fill(ui, None, true);
                             if is_author(r) {
                                 pill(ui, "author", AMBER, true);
                             }
@@ -962,11 +1120,11 @@ pub(crate) fn logo(ui: &mut egui::Ui) {
 /// region switches on the right, as "Hide inspector" in prototypes/PULSE_SEED.html.
 pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
     egui::Panel::top("breadcrumbs")
-        .exact_size(28.0)
+        .exact_size(34.0)
         .frame(
             Frame::new()
                 .fill(crate::theme::BG)
-                .inner_margin(Margin::symmetric(12, 4))
+                .inner_margin(Margin::symmetric(crate::widgets::PAD, 4))
                 .stroke(Stroke::new(1.0, LINE)),
         )
         .show(ui, |ui| {
@@ -986,7 +1144,10 @@ pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
                     None => ui.label(muted("Queue")),
                 };
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let b = |t: &str| egui::Button::new(RichText::new(t).size(12.0)).small();
+                    let b = |t: &str| {
+                        egui::Button::new(RichText::new(t).size(12.0).color(MUTED))
+                            .frame_when_inactive(false)
+                    };
                     if ui
                         .add(b("History (Ctrl+J)"))
                         .on_hover_text("Hide or show the bottom region")
