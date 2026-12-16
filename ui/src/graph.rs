@@ -341,10 +341,10 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                 let side = if center { 23.0 } else { 18.0 };
                 let icon = Rect::from_center_size(c, vec2(side, side) * z);
                 crate::widgets::paint_icon(ui, crate::widgets::kind_icon(&n.kind), icon, color);
-                p.text(
+                backed_text(
+                    &p,
                     c + vec2(0.0, nr + 10.0 * z),
-                    Align2::CENTER_CENTER,
-                    &n.id,
+                    n.id.clone(),
                     crate::fonts::semibold(14.0 * z),
                     color,
                 );
@@ -354,9 +354,9 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     } else {
                         "no record at this revision".into()
                     };
-                    p.text(
+                    backed_text(
+                        &p,
                         c + vec2(0.0, nr + 26.0 * z),
-                        Align2::CENTER_CENTER,
                         title,
                         FontId::proportional(12.0 * z),
                         TITLE.gamma_multiply(0.8),
@@ -370,6 +370,14 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         .inner_rect;
     zoom_buttons(ui, m, canvas, z);
     legend(ui, g);
+}
+
+/// Text centred on `at`, on a canvas-coloured backing so that edges do not run through it.
+fn backed_text(p: &egui::Painter, at: Pos2, text: String, font: FontId, color: Color32) {
+    let galley = p.layout_no_wrap(text, font, color);
+    let rect = Rect::from_center_size(at, galley.size());
+    p.rect_filled(rect.expand2(vec2(3.0, 0.0)), CornerRadius::same(4), CANVAS);
+    p.galley(rect.min, galley, color);
 }
 
 /// "\u{2212}", "Fit" and "+" over the bottom right of the canvas; they do not scroll with it.

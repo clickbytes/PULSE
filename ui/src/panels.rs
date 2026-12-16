@@ -108,7 +108,7 @@ pub(crate) fn empty_state(ui: &mut egui::Ui) {
     ui.vertical_centered(|ui| {
         ui.add_space((ui.available_height() * 0.3).max(8.0));
         ui.label(muted(
-            "Select a record in the Queue \u{2014} J/K to move, Ctrl+K to jump to an id",
+            "Select a record in the Queue\nJ/K to move, Ctrl+K to jump to an id",
         ));
     });
 }
@@ -791,7 +791,7 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                                         |ui| {
                                             if matches!(e.origin, Origin::Pinned | Origin::Both(_))
                                                 && ui
-                                                    .small_button("Remove")
+                                                    .button("Remove")
                                                     .on_hover_text("remove from the list (the folder stays on disk)")
                                                     .clicked()
                                             {
@@ -873,7 +873,7 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                             None => ui.label(mono(text).color(MUTED)),
                         };
                         if ui
-                            .small_button("Remove")
+                            .button("Remove")
                             .on_hover_text("remove this projects folder from the list (it stays on disk)")
                             .clicked()
                         {
@@ -897,7 +897,7 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
             }
             ui.add_space(12.0);
             ui.label(muted(
-                "Up/Down choose, Enter open (in the path field: the typed path), Ctrl+O this dialog. \
+                "Up/Down choose, Enter open (in the path field: the typed path), Ctrl+O this dialog.\n\
                  In a repository: J/K move in the queue, Ctrl+K filter, Ctrl+R revision, F5 read HEAD, F1 all keys",
             ));
         });
@@ -1016,7 +1016,7 @@ pub(crate) fn rail_item(
     };
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     let color = if !enabled {
-        LINE
+        crate::theme::RAIL_ICON.gamma_multiply(0.5)
     } else if on || resp.hovered() {
         SELECTION
     } else {
@@ -1217,10 +1217,15 @@ pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
             ui.set_width(600.0);
             ui.label(muted("F1 or ? opens this list, Esc closes it."));
             ui.add_space(4.0);
-            let max_h = (ctx.content_rect().height() - 240.0).max(160.0);
+            let max_h = (ctx.content_rect().height() - 180.0).max(160.0);
+            // A solid bar: a floating one is not seen until the pointer is over it.
+            ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
             egui::ScrollArea::vertical()
                 .max_height(max_h)
+                // Otherwise the window's first height holds the list short of `max_h`.
+                .min_scrolled_height(max_h)
                 .auto_shrink([false, true])
+                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
                 .show(ui, |ui| {
                     egui::Grid::new("keys")
                         .num_columns(2)

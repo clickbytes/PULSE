@@ -102,6 +102,7 @@ fn hairline(ui: &mut egui::Ui) {
 }
 
 fn relations_list(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>) {
+    let gap = ui.spacing().item_spacing.y;
     ui.add_space(10.0);
     ui.label(crate::theme::caption("DIRECT RELATIONS"));
     match direct_relations(m, i) {
@@ -112,12 +113,22 @@ fn relations_list(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
             ui.label(muted("none"));
         }
         Some(rows) => {
+            // Rows touch; a hairline only separates one field's run from the next.
+            ui.spacing_mut().item_spacing.y = 0.0;
             for (n, (field, id, kind)) in rows.iter().enumerate() {
-                if n > 0 {
+                if n > 0 && rows[n - 1].0 != *field {
                     hairline(ui);
                 }
-                row(ui, 40.0, |ui| {
-                    ui.label(muted(field));
+                // The field is shown once for a run of rows that share it; the later rows keep
+                // it, unpainted, as their accessible text.
+                let first = n == 0 || rows[n - 1].0 != *field;
+                row(ui, 28.0, |ui| {
+                    let name = muted(field);
+                    ui.label(if first {
+                        name
+                    } else {
+                        name.color(Color32::TRANSPARENT)
+                    });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let color = if kind.is_empty() {
                             MUTED
@@ -137,6 +148,8 @@ fn relations_list(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
             }
         }
     }
+    ui.spacing_mut().item_spacing.y = gap;
+    ui.add_space(8.0);
 }
 
 /// A full-width row of a fixed height, its content centred vertically.
@@ -227,33 +240,12 @@ fn inspector_body(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
                     m.revision_label()
                 )));
             });
+        ui.add_space(8.0);
     }
     header(ui, i);
     if let Some(t) = &i.title {
         ui.add_space(8.0);
         ui.add(Label::new(crate::theme::heading(t, crate::theme::size::TITLE)).wrap());
-    }
-    // First paragraph of the body, without heading lines.
-    let body_first: Option<String> = i.body.as_deref().and_then(|b| {
-        let text = b
-            .lines()
-            .filter(|l| !l.trim_start().starts_with('#'))
-            .collect::<Vec<_>>()
-            .join("\n");
-        text.split("\n\n")
-            .map(str::trim)
-            .find(|p| !p.is_empty())
-            .map(str::to_string)
-    });
-    if let Some(s) = &i.statement {
-        ui.label(crate::theme::leaded(s, crate::theme::TEXT_SECONDARY, 1.6));
-    } else if let Some(b) = &body_first {
-        ui.label(
-            RichText::new("body (no Statement section)")
-                .small()
-                .color(MUTED),
-        );
-        ui.label(crate::theme::leaded(b, crate::theme::TEXT_SECONDARY, 1.6));
     }
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
@@ -278,7 +270,30 @@ fn inspector_body(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
     if i.presence == Presence::Present {
         relations_button(ui, m);
     }
+    ui.add_space(6.0);
     relations_list(ui, m, i, out);
+    // First paragraph of the body, without heading lines.
+    let body_first: Option<String> = i.body.as_deref().and_then(|b| {
+        let text = b
+            .lines()
+            .filter(|l| !l.trim_start().starts_with('#'))
+            .collect::<Vec<_>>()
+            .join("\n");
+        text.split("\n\n")
+            .map(str::trim)
+            .find(|p| !p.is_empty())
+            .map(str::to_string)
+    });
+    if let Some(s) = &i.statement {
+        ui.label(crate::theme::leaded(s, crate::theme::TEXT_SECONDARY, 1.6));
+    } else if let Some(b) = &body_first {
+        ui.label(
+            RichText::new("body (no Statement section)")
+                .small()
+                .color(MUTED),
+        );
+        ui.label(crate::theme::leaded(b, crate::theme::TEXT_SECONDARY, 1.6));
+    }
     let shown: Vec<&(String, String)> = i
         .fields
         .iter()

@@ -49,8 +49,8 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
         return;
     }
     if m.project_scan.entries.is_empty() {
-        // One line; egui shows the whole text on hover when it is cut.
-        ui.add(Label::new(muted("No projects in the list. Ctrl+O adds them.")).truncate());
+        // Wraps, so that the key to press is never cut off.
+        ui.add(Label::new(muted("No projects in the list. Ctrl+O adds them.")).wrap());
     }
     for (i, e) in m.project_scan.entries.iter().enumerate() {
         let here = m.project_is_open.get(i).copied().unwrap_or(false);

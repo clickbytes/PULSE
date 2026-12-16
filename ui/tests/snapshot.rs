@@ -126,3 +126,11 @@ fn snapshot_suggestions() {
     w.key(Key::ArrowDown);
     w.h.snapshot("window_suggest");
 }
+
+#[test]
+fn snapshot_wide_1920() {
+    let mut w = window_stable("snapshot_wide_1920", eframe::egui::vec2(1920.0, 1080.0));
+    w.select("C-0013");
+    w.clear_filter();
+    w.h.snapshot("window_wide");
+}

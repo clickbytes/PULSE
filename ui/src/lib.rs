@@ -994,6 +994,43 @@ fn clamp_sidebar(dock: &mut DockState<Tab>) {
     }
 }
 
+/// Keeps the Inspector/Evidence column between 270 and 380 px wide. Does nothing when the column
+/// is not the right side of a horizontal split (a rearranged layout).
+fn clamp_inspector(dock: &mut DockState<Tab>) {
+    let Some(path) = dock.find_tab(&Tab::Inspector) else {
+        return;
+    };
+    let evidence = dock.find_tab(&Tab::Evidence).map(|p| p.node);
+    let mut node = path.node;
+    let s = dock.main_surface_mut();
+    // Evidence under the Inspector: the column is the pair.
+    if let Some(p) = node.parent() {
+        let other = if p.left() == node {
+            p.right()
+        } else {
+            p.left()
+        };
+        if s[p].is_vertical() && evidence == Some(other) {
+            node = p;
+        }
+    }
+    let Some(parent) = node.parent() else {
+        return;
+    };
+    if parent.right() != node {
+        return;
+    }
+    if let egui_dock::Node::Horizontal(split) = &mut s[parent] {
+        let w = split.rect.width();
+        if w > 0.0 && w.is_finite() {
+            let lo = (270.0 / w).min(0.5);
+            let hi = (380.0 / w).clamp(lo, 0.5);
+            // `fraction` is the left child's share.
+            split.fraction = split.fraction.clamp(1.0 - hi, 1.0 - lo);
+        }
+    }
+}
+
 /// The four regions of docs/SHELL.md S2: Explorer on the left, the Queue in the centre, Inspector
 /// and Evidence on the right, History at the bottom. Every tab can be dragged elsewhere.
 fn default_dock() -> DockState<Tab> {
@@ -1006,7 +1043,7 @@ fn default_dock() -> DockState<Tab> {
     let [rest, _left] = s.split_left(NodeIndex::root(), 0.17, vec![Tab::Explorer]);
     let [centre, right] = s.split_right(rest, 0.6, vec![Tab::Inspector]);
     s.split_below(centre, 0.8, vec![Tab::History]);
-    s.split_below(right, 0.66, vec![Tab::Evidence]);
+    s.split_below(right, 0.70, vec![Tab::Evidence]);
     dock
 }
 
@@ -1390,6 +1427,7 @@ impl PulseApp {
                         &mut self.dock_narrow
                     } else {
                         clamp_sidebar(&mut self.dock);
+                        clamp_inspector(&mut self.dock);
                         &mut self.dock
                     };
                     DockArea::new(dock)
