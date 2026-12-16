@@ -675,7 +675,62 @@ impl Batch {
         }
     }
 
-    /// Bytes of `rev:path`, or `None` when absent.
+    /// Whether the entry `name` of the tree at `rev:dir` (`rev^{tree}` for the top level) is a
+    /// gitlink. The raw tree object is read through this reader and parsed as `<mode> <name>\0`
+    /// followed by a 20-byte id. Any other answer for the tree is "not a gitlink", and a malformed
+    /// tree is an error.
+    fn gitlink_in_parent(&mut self, rev: &str, dir: &str, name: &str) -> Result<bool> {
+        let request = if dir.is_empty() {
+            format!("{rev}^{{tree}}")
+        } else {
+            format!("{rev}:{dir}")
+        };
+        writeln!(self.stdin, "{request}")?;
+        self.stdin.flush()?;
+        let mut head = String::new();
+        self.stdout.read_line(&mut head)?;
+        let Head::Object { kind, size } = parse_head(&head)? else {
+            return Ok(false);
+        };
+        if kind != "tree" {
+            self.skip(size)?;
+            return Ok(false);
+        }
+        // The size limit applies here too; a larger tree is skipped in chunks and reported.
+        let buf = self.take(size, &request)?;
+        let malformed = || Error(format!("{request} is not a tree"));
+        let mut i = 0;
+        while i < buf.len() {
+            let nul = buf[i..]
+                .iter()
+                .position(|b| *b == 0)
+                .ok_or_else(malformed)?;
+            let entry = &buf[i..i + nul];
+            let sp = entry
+                .iter()
+                .position(|b| *b == b' ')
+                .ok_or_else(malformed)?;
+            if &entry[sp + 1..] == name.as_bytes() {
+                return Ok(&entry[..sp] == b"160000");
+            }
+            i += nul + 1 + 20;
+        }
+        Ok(false)
+    }
+
+    /// The answer for a path that git calls missing. Git 2.39 answers "missing" for a gitlink
+    /// whose commit is not in the repository, where later git answers "submodule" (REVIEW-CLOSE3
+    /// CL3-6). So the parent tree is read: a gitlink entry of that name is the submodule error,
+    /// and anything else stays absent. This runs only on a "missing" answer.
+    fn missing(&mut self, rev: &str, path: &str) -> Result<Option<Vec<u8>>> {
+        let (dir, name) = path.rsplit_once('/').unwrap_or(("", path));
+        if self.gitlink_in_parent(rev, dir, name)? {
+            return Err(Error(format!("{rev}:{path} is a submodule, not a file")));
+        }
+        Ok(None)
+    }
+
+    /// Bytes of `rev:path`, or `None` when absent. A gitlink is an error, as on every path.
     pub fn read(&mut self, rev: &str, path: &str) -> Result<Option<Vec<u8>>> {
         Self::check_line(rev, path)?;
         writeln!(self.stdin, "{rev}:{path}")?;
@@ -683,7 +738,7 @@ impl Batch {
         let mut head = String::new();
         self.stdout.read_line(&mut head)?;
         match parse_head(&head)? {
-            Head::Missing => Ok(None),
+            Head::Missing => self.missing(rev, path),
             Head::Ambiguous => Err(Error(format!("{rev} is ambiguous"))),
             Head::Submodule => Err(Error(format!("{rev}:{path} is a submodule, not a file"))),
             Head::Object { kind: "blob", size } => {

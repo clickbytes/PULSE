@@ -1518,6 +1518,40 @@ fn close3_cl3_6_a_gitlink_is_a_submodule_on_every_path() {
     );
 }
 
+/// REVIEW-CLOSE3 CL3-6, the parent-tree lookup: names next to a gitlink, and paths under it, stay
+/// absent on the batch reader and on `Git::read`. Git 2.39 answers "missing" for each of them, so
+/// each read goes through the tree entry lookup; the gitlink itself is covered by the test above.
+#[test]
+fn cl3_6_a_name_next_to_a_gitlink_is_absent_on_every_path() {
+    let w = Scratch::new();
+    w.commit(&[("sub.md", "x"), ("dir/file.md", "y")], "one");
+    let absent = "1234567890abcdef1234567890abcdef12345678";
+    git(
+        w.path(),
+        &[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("160000,{absent},sub"),
+        ],
+    );
+    git(w.path(), &["commit", "--quiet", "-m", "gitlink"]);
+    let g = w.git();
+    let mut batch = g.batch().unwrap();
+    assert_eq!(
+        batch.read("HEAD", "sub.md").unwrap().as_deref(),
+        Some(&b"x"[..])
+    );
+    for path in ["su", "sub2", "dir/sub", "sub/x", "dir/file.md/x"] {
+        assert_eq!(
+            batch.read("HEAD", path).unwrap(),
+            None,
+            "batch reader: {path}"
+        );
+        assert_eq!(g.read("HEAD", path).unwrap(), None, "Git::read: {path}");
+    }
+}
+
 /// REVIEW-CLOSE3 CL3-10: a short id that names two commits is reported as ambiguous, by `Git::commit`
 /// (every `--rev` in the core) and by `retrospect`, not as an unknown revision.
 #[test]
