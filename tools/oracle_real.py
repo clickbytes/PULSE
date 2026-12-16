@@ -34,10 +34,12 @@ HL3_REPO = "clickbytes/half-life-3"
 # Column order of data/inputs.tsv (its header comment line); see RA08 notes in the report.
 INPUT_COLUMNS = ["path", "source", "version_or_access_date", "bytes", "sha256"]
 # RA09: front-matter fields whose identifiers are declared edges, and body links to records.
-ID = r"[A-Z]-\d{4}"
+ID = r"[A-Z]-[0-9]{4}"  # ASCII digits, as the Rust is_id check (src/record.rs)
 DECLARED_FIELDS = ("assumes", "evidence", "sources", "blocks", "blocked_by", "answered_by",
                    "needs", "supersedes", "superseded_by", "question")
-ID_IN_TEXT = re.compile(r"(?<![A-Za-z0-9])" + ID + r"(?![A-Za-z0-9])")
+# D39 (docs/DECISIONS.md): an identifier is not glued to a letter or digit before it, nor to a
+# digit after it (Rust: relations::bounded_ids). C-0012a cites C-0012; C-00123 and xC-0012 do not.
+ID_IN_TEXT = re.compile(r"(?<![A-Za-z0-9])" + ID + r"(?![0-9])")
 LINK = re.compile(r"\[[^\]]*\]\(([^)]*)\)")
 LINK_TARGET_ID = re.compile(r"([A-Z]-\d{4})\.md$")
 # RA11: prose identifiers in a record body, after Markdown link targets are removed.
