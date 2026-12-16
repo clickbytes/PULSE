@@ -16,10 +16,12 @@ Status: written 2026-12-16 from two screenshots the owner sent:
 
 - Polish pass (2026-12-16, the lead): JetBrains Mono, one spacing and type scale, queue cells centred, 28 px rows, record ids bright with the kind colour on the icon, no card inside the Inspector or History panels, kind icons in graph nodes, a filter that no longer covers the header buttons in a narrow window, and a taller Inspector in the default layout (0.66).
 
+**Built after that (2026-12-17, the plan "polish after the prototype", Sonnet workers at low effort, the lead reviewing):** tokens and kind colours (c3bc394), D5 tab icons and a queue count (03d1d97), rail and header (8145a71), Explorer and queue bands (1290bc2), Inspector with side columns at full height and the timeline under the centre (3ec5bd4), graph zoom and Fit (d17c5f2), search suggestions (8ba6485), fixes from a visual review (cda54fa).
+
 **Open:**
-- D5, tab icons and counts: egui_dock titles are text only.
 - The chips keep "(on)" and "(off)" because tests and UI-WALKTHROUGH.md quote them.
-- D9, the full grid pass.
+- The Queue tab's accessible name is now "Queue 11": egui does not reserve room for an empty section.
+- Graph: zooming does not re-centre the scroll position, and edges can pass under node labels (the labels are backed, the column layout is unchanged).
 
 The owner's verdict: "our application lacks depth". This file compares the two by region and names the causes. It ends with an ordering plan. The tokens it cites are in [THEME.md](THEME.md) section 3, and the extract it rests on is the prototype's CSS.
 

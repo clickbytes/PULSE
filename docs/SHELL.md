@@ -127,7 +127,7 @@ flowchart TD
 | S3 | Explorer lists the open project's claims; Ctrl+B and Ctrl+J toggle and restore. **Met**: `Session::outline` (Haiku; 98 records in half-life-3 at HEAD, counted outside the core) is read on the worker only while an Explorer tab is in the dock. Groups of more than 12 records start folded, and a click selects the record (test `the_explorer_lists_...`). The toggles came with S2. |
 | S4 | Two revisions of one claim open side by side (UX.md "Documents"). Partial: the Relations document, which follows the selection, comes first. Tabs per record are still to do: Tab is a Copy enum stored in the layout, so record tabs need a separate list of open ids. |
 | S5 | The header shows the lab, and the dialog groups entries by lab. |
-| S6 | Ctrl+K finds a claim id, a term and a command. |
+| S6 | Ctrl+K finds a claim id, a term and a command. **Partly met** (8ba6485): a list under the search field offers records by id or title and runnable commands (`ui/src/suggest.rs`, `ui/tests/suggest.rs`). Terms inside record bodies are not searched. |
 
 ## 7. Decisions and open questions
 

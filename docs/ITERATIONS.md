@@ -199,3 +199,15 @@ The owner asked first for research on making the layout and theme nicer, then fo
 | Tokens, dock and density (lead) | Seven surfaces, square tabs with the focus in the accent, 13 px body, tinted pills, tracked captions, the violet status bar | 0dcda99 |
 | Rows, chips and canvas | Full-width tree rows (lead); the Relations canvas with grid, glow and halos (Haiku) | b2c0901; 253 workspace tests and 9 snapshots pass |
 
+## Polish session (2026-12-17, lead and Sonnet workers at low effort)
+
+The owner asked for a full plan to polish the window after the prototype (fonts, margins, density, readability), and approved it. Research: two read-only Haiku workers measured the prototype and checked what egui 0.38 and egui_dock 0.23 offer.
+
+| Step | Result | Evidence |
+|---|---|---|
+| E0 to E6 | tokens, tabs, rail and header, Explorer and queue, Inspector and layout, graph zoom, search suggestions | 1409557 to 8ba6485, one commit per step |
+| E7 review | a worker listed 10 visual defects at 1280x800, 800x700 and 1920x1080; all fixed in one round | cda54fa |
+| Tests | 121 UI tests with snapshots, 263 in the workspace; the real window on Windows 16/16 and 20/20 | local, at cda54fa |
+| Not done | the flaky `busy` answer in CI (CI-WIN-BUSY in OPEN-ITEMS.md); per-record tabs, the lab switcher, a light theme (outside the plan) | |
+
+One snapshot test run ended with `STATUS_HEAP_CORRUPTION` (0xc0000374) during the E1 step; it did not recur in the later runs and was not investigated.
