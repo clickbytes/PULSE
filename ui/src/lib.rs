@@ -47,6 +47,17 @@ impl Tab {
             Tab::Relations => "Relations",
         }
     }
+
+    /// The tab's icon (a `widgets::icon_path` name).
+    fn icon(self) -> &'static str {
+        match self {
+            Tab::Explorer => "grid",
+            Tab::Queue | Tab::History => "clock",
+            Tab::Relations => "branch",
+            Tab::Inspector => "panel",
+            Tab::Evidence => "file",
+        }
+    }
 }
 
 type Answer<T> = Result<T, String>;
@@ -993,13 +1004,29 @@ struct Viewer<'a> {
     out: &'a mut Vec<Command>,
     /// A project the Explorer asked to open; opened after the dock is drawn.
     explorer: &'a mut explorer::ExplorerOut,
+    /// The tab buttons drawn this frame, for `widgets::paint_tab` after the dock.
+    tabs: std::cell::RefCell<Vec<(Tab, egui::Response)>>,
+}
+
+impl Viewer<'_> {
+    /// The Queue's badge: the rows of the unfiltered queue, once known.
+    fn badge(&self, tab: Tab) -> Option<usize> {
+        match &self.model.base {
+            Some((_, Ok(q))) if tab == Tab::Queue => Some(q.rows.len()),
+            _ => None,
+        }
+    }
 }
 
 impl TabViewer for Viewer<'_> {
     type Tab = Tab;
 
     fn title(&mut self, tab: &mut Tab) -> egui::WidgetText {
-        tab.title().into()
+        widgets::tab_title(tab.title(), self.badge(*tab))
+    }
+
+    fn on_tab_button(&mut self, tab: &mut Tab, response: &egui::Response) {
+        self.tabs.borrow_mut().push((*tab, response.clone()));
     }
 
     fn id(&mut self, tab: &mut Tab) -> egui::Id {
@@ -1343,6 +1370,7 @@ impl PulseApp {
                 model: &self.model,
                 out: &mut out,
                 explorer: &mut ex,
+                tabs: Default::default(),
             };
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(theme::BG))
@@ -1359,6 +1387,26 @@ impl PulseApp {
                         .show_leaf_close_all_buttons(false)
                         .show_leaf_collapse_buttons(false)
                         .show_inside(ui, &mut viewer);
+                    let focused = dock.focused_leaf();
+                    for (tab, response) in viewer.tabs.take() {
+                        let Some(path) = dock.find_tab(&tab) else {
+                            continue;
+                        };
+                        let active = matches!(&dock[path.surface][path.node],
+                            egui_dock::Node::Leaf(leaf) if leaf.active == path.tab);
+                        widgets::paint_tab(
+                            ui,
+                            &response,
+                            widgets::TabMark {
+                                title: tab.title(),
+                                icon: tab.icon(),
+                                badge: viewer.badge(tab),
+                                closeable: viewer.is_closeable(&tab),
+                                active,
+                                focused: active && focused == Some(path.node_path()),
+                            },
+                        );
+                    }
                 });
         }
         self.sync_focus_from_dock(narrow);
@@ -1439,6 +1487,7 @@ impl PulseApp {
             model: &self.model,
             out: &mut out,
             explorer: &mut ignored,
+            tabs: Default::default(),
         };
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {

@@ -4,8 +4,8 @@
 use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Stroke};
 
 use crate::theme::{
-    size, ACCENT_LINE, BADGE_FILL, BADGE_TEXT, CAPTION, HOVER, MUTED, ROW_SELECTED, TEXT,
-    TEXT_SELECTED,
+    size, ACCENT_LINE, BADGE_FILL, BADGE_TEXT, CAPTION, HOVER, LINE, MUTED, ROW_SELECTED, TEXT,
+    TEXT_SELECTED, TEXT_STRONG,
 };
 
 /// Row height of trees and lists (a little under the prototype's 31 px, for density).
@@ -62,6 +62,114 @@ pub fn paint_icon(ui: &egui::Ui, name: &str, rect: Rect, color: Color32) {
     egui::Image::from_bytes(format!("bytes://pulse-icon-{name}.svg"), svg.into_bytes())
         .tint(color)
         .paint_at(ui, rect);
+}
+
+const TAB_ICON: f32 = 16.0;
+const TAB_ICON_GAP: f32 = 6.0;
+/// egui_dock 0.23's close button width (`Style::TAB_CLOSE_BUTTON_SIZE`, not public).
+const TAB_CLOSE: f32 = 24.0;
+
+/// A dock tab's title: room for the icon in front, and for the Queue the count after the name.
+/// The count is laid out invisibly to reserve its room; `paint_tab` draws it as a badge.
+pub fn tab_title(title: &str, badge: Option<usize>) -> egui::WidgetText {
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        title,
+        TAB_ICON + TAB_ICON_GAP,
+        egui::TextFormat {
+            font_id: crate::fonts::medium(size::BODY),
+            color: Color32::PLACEHOLDER,
+            valign: egui::Align::Center,
+            ..Default::default()
+        },
+    );
+    if let Some(n) = badge {
+        job.append(
+            &format!(" {n}"),
+            8.0,
+            egui::TextFormat {
+                font_id: crate::fonts::semibold(size::BADGE),
+                color: Color32::TRANSPARENT,
+                valign: egui::Align::Center,
+                ..Default::default()
+            },
+        );
+    }
+    job.into()
+}
+
+/// What `paint_tab` adds to one tab button.
+pub struct TabMark<'a> {
+    pub title: &'a str,
+    pub icon: &'a str,
+    pub badge: Option<usize>,
+    pub closeable: bool,
+    pub active: bool,
+    pub focused: bool,
+}
+
+/// Paints over a tab egui_dock has drawn: the icon, the badge, the active tab's top line and the
+/// hairline to its right. It paints in the tab's own layer (so under dialogs and other windows),
+/// clipped to the visible part of the tab.
+pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>) {
+    let rect = response.rect;
+    let clip = response.interact_rect;
+    if !clip.is_positive() || response.dragged() {
+        return;
+    }
+    let mut ui = ui.new_child(
+        egui::UiBuilder::new()
+            .layer_id(response.layer_id)
+            .max_rect(rect),
+    );
+    ui.set_clip_rect(clip);
+    let p = ui.painter().clone();
+    if mark.active {
+        p.rect_filled(
+            Rect::from_min_size(rect.min, egui::vec2(rect.width(), 2.0)),
+            CornerRadius::ZERO,
+            ACCENT_LINE,
+        );
+    }
+    p.vline(rect.right() - 0.5, rect.y_range(), Stroke::new(1.0, LINE));
+
+    // Where egui_dock centred the title: the tab without its close button.
+    let close = if mark.closeable {
+        TAB_CLOSE.min(rect.height())
+    } else {
+        0.0
+    };
+    let galley = tab_title(mark.title, mark.badge).into_galley(
+        &ui,
+        None,
+        f32::INFINITY,
+        egui::TextStyle::Button,
+    );
+    let left = rect.center().x - close / 2.0 - galley.size().x / 2.0;
+    let color = if mark.focused {
+        ACCENT_LINE
+    } else if mark.active {
+        TEXT_STRONG
+    } else {
+        MUTED
+    };
+    let icon = Rect::from_center_size(
+        egui::pos2(left + TAB_ICON / 2.0, rect.center().y),
+        egui::Vec2::splat(TAB_ICON),
+    );
+    paint_icon(&ui, mark.icon, icon, color);
+    if let Some(n) = mark.badge {
+        let g = p.layout_no_wrap(
+            n.to_string(),
+            crate::fonts::semibold(size::BADGE),
+            BADGE_TEXT,
+        );
+        let center = egui::pos2(left + galley.size().x - g.size().x / 2.0, rect.center().y);
+        let w = (g.size().x + 10.0).max(size::BADGE_HEIGHT);
+        let b = Rect::from_center_size(center, egui::vec2(w, size::BADGE_HEIGHT));
+        p.rect_filled(b, CornerRadius::same(size::BADGE_RADIUS), BADGE_FILL);
+        p.galley(center - g.size() / 2.0, g, BADGE_TEXT);
+    }
 }
 
 /// The icon of a record kind (the kind directory, as in `pulse::view`).

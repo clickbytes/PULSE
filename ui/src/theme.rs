@@ -7,7 +7,8 @@ use eframe::egui::{self, Color32, CornerRadius, FontId, TextStyle};
 pub const BG: Color32 = Color32::from_rgb(0x15, 0x17, 0x1d);
 pub const RAIL: Color32 = Color32::from_rgb(0x17, 0x18, 0x1e);
 pub const HEADER: Color32 = Color32::from_rgb(0x1a, 0x1b, 0x22);
-pub const TABSTRIP: Color32 = Color32::from_rgb(0x16, 0x17, 0x1d);
+pub const TABSTRIP: Color32 = Color32::from_rgb(0x19, 0x1a, 0x21);
+pub const TAB_ACTIVE: Color32 = Color32::from_rgb(0x22, 0x24, 0x2d);
 pub const PANEL: Color32 = Color32::from_rgb(0x1b, 0x1d, 0x24);
 pub const TREE: Color32 = Color32::from_rgb(0x1e, 0x20, 0x28);
 pub const CANVAS: Color32 = Color32::from_rgb(0x14, 0x16, 0x1e);
@@ -178,8 +179,8 @@ pub fn paragraph(text: &str, color: Color32) -> egui::WidgetText {
     job.into()
 }
 
-/// The dock's chrome (docs/THEME.md T3): square tabs on a dark strip, the active tab in the
-/// panel's colour so it joins its body, the focused one in the accent, 1 px hairline separators.
+/// The dock's chrome (docs/THEME.md T3): square tabs on a dark strip, the active tab lighter
+/// (its top line and the tab icons are `widgets::paint_tab`), the focused one in the accent, 1 px hairline separators.
 pub fn dock_style(style: &egui::Style) -> egui_dock::Style {
     use egui_dock::TabInteractionStyle;
     let mut d = egui_dock::Style::from_egui(style);
@@ -192,7 +193,7 @@ pub fn dock_style(style: &egui::Style) -> egui_dock::Style {
     d.separator.color_hovered = ACCENT_LINE;
     d.separator.color_dragged = ACCENT_LINE;
     d.tab_bar.bg_fill = TABSTRIP;
-    d.tab_bar.height = 30.0;
+    d.tab_bar.height = 34.0;
     d.tab_bar.hline_color = LINE;
     d.tab_bar.corner_radius = CornerRadius::ZERO;
     d.tab_bar.fill_tab_bar = false;
@@ -207,10 +208,10 @@ pub fn dock_style(style: &egui::Style) -> egui_dock::Style {
     d.tab.inactive = tab(TABSTRIP, MUTED);
     d.tab.inactive_with_kb_focus = tab(TABSTRIP, MUTED);
     d.tab.hovered = tab(HOVER, TEXT);
-    d.tab.active = tab(PANEL, TEXT_STRONG);
-    d.tab.active_with_kb_focus = tab(PANEL, TEXT);
-    d.tab.focused = tab(PANEL, ACCENT_LINE);
-    d.tab.focused_with_kb_focus = tab(PANEL, ACCENT_LINE);
+    d.tab.active = tab(TAB_ACTIVE, TEXT_STRONG);
+    d.tab.active_with_kb_focus = tab(TAB_ACTIVE, TEXT);
+    d.tab.focused = tab(TAB_ACTIVE, ACCENT_LINE);
+    d.tab.focused_with_kb_focus = tab(TAB_ACTIVE, ACCENT_LINE);
     d.tab.hline_below_active_tab_name = false;
     d.tab.tab_body.bg_fill = PANEL;
     d.tab.tab_body.stroke = egui::Stroke::NONE;
