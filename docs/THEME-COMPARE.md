@@ -14,6 +14,8 @@ Status: written 2026-12-16 from two screenshots the owner sent:
 - D7, the timeline card. Sonnet B, in inspector.rs.
 - Shared pieces in `ui/src/widgets.rs`: the 27 prototype icons, `section_band` and `tree_row`.
 
+- Polish pass (2026-12-16, the lead): JetBrains Mono, one spacing and type scale, queue cells centred, 28 px rows, record ids bright with the kind colour on the icon, no card inside the Inspector or History panels, kind icons in graph nodes, a filter that no longer covers the header buttons in a narrow window, and a taller Inspector in the default layout (0.66).
+
 **Open:**
 - D5, tab icons and counts: egui_dock titles are text only.
 - The chips keep "(on)" and "(off)" because tests and UI-WALKTHROUGH.md quote them.

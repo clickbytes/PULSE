@@ -18,8 +18,8 @@ use crate::theme::{AMBER, MINT, MUTED, ROSE, SELECTION, SKY};
 use crate::Model;
 
 const COL: f32 = 185.0;
-const ROW: f32 = 74.0;
-const R: f32 = 17.0;
+const ROW: f32 = 82.0;
+const R: f32 = 20.0;
 
 // The canvas (docs/THEME.md section 3): a dark field, a dot grid, a violet glow behind the centre.
 const CANVAS: Color32 = Color32::from_rgb(0x14, 0x16, 0x1e);
@@ -286,19 +286,14 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                 let halo = if center { 0.14 } else { 0.08 };
                 p.circle_stroke(c, R + 10.0, Stroke::new(3.0, color.gamma_multiply(halo)));
                 p.circle_filled(c, R, NODE_FILL);
+                p.circle_filled(c, R, color.gamma_multiply(0.14));
                 p.circle_stroke(
                     c,
                     R,
                     Stroke::new(if center || r.hovered() { 2.0 } else { 1.3 }, color),
                 );
-                let letter = n.id.chars().next().unwrap_or('?').to_string();
-                p.text(
-                    c,
-                    Align2::CENTER_CENTER,
-                    letter,
-                    FontId::monospace(13.0),
-                    color,
-                );
+                let icon = Rect::from_center_size(c, vec2(18.0, 18.0));
+                crate::widgets::paint_icon(ui, crate::widgets::kind_icon(&n.kind), icon, color);
                 p.text(
                     c + vec2(0.0, R + 9.0),
                     Align2::CENTER_CENTER,

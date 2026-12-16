@@ -67,23 +67,28 @@ pub(crate) fn status_color(status: &str) -> Color32 {
 /// A pill with the status as text (never colour alone). As in the prototype: a dark tint of the
 /// colour with pale text, no outline when filled; an outline only for neutral labels.
 pub(crate) fn pill(ui: &mut egui::Ui, text: &str, color: Color32, filled: bool) {
-    let (fill, stroke) = if filled {
-        (color.gamma_multiply(0.2), Stroke::NONE)
-    } else {
-        (
-            Color32::TRANSPARENT,
-            Stroke::new(1.0, color.gamma_multiply(0.6)),
-        )
-    };
+    // Painted at a fixed 18 px height, so it never stretches with the row it sits in, and
+    // centred on the row's cross axis by the layout.
     let text_color = if filled { lighten(color) } else { color };
-    Frame::new()
-        .fill(fill)
-        .stroke(stroke)
-        .corner_radius(CornerRadius::same(9))
-        .inner_margin(Margin::symmetric(7, 1))
-        .show(ui, |ui| {
-            ui.add(Label::new(RichText::new(text).color(text_color).size(11.0)).selectable(false));
-        });
+    let galley =
+        ui.painter()
+            .layout_no_wrap(text.to_owned(), crate::fonts::medium(11.0), text_color);
+    let size = egui::vec2(galley.size().x + 16.0, 18.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    let p = ui.painter();
+    if filled {
+        p.rect_filled(rect, CornerRadius::same(9), color.gamma_multiply(0.2));
+    } else {
+        p.rect_stroke(
+            rect,
+            CornerRadius::same(9),
+            Stroke::new(1.0, color.gamma_multiply(0.6)),
+            egui::StrokeKind::Inside,
+        );
+    }
+    p.galley(rect.center() - galley.size() / 2.0, galley, text_color);
+    let t = text.to_owned();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, t.clone()));
 }
 
 /// A paler version of a colour, for text on its own tint.
@@ -119,7 +124,7 @@ pub(crate) fn card() -> Frame {
         .fill(CARD)
         .stroke(Stroke::new(1.0, LINE))
         .corner_radius(CornerRadius::same(6))
-        .inner_margin(Margin::same(10))
+        .inner_margin(Margin::same(crate::theme::space::M as i8))
 }
 
 pub(crate) fn empty_state(ui: &mut egui::Ui) {
@@ -271,10 +276,16 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                 .response
                 .rect;
 
-            // The filter: centred in the bar, as wide as the clusters allow.
-            let cx = full.center().x;
-            let room = (cx - left.right()).min(right.left() - cx) * 2.0 - 24.0;
-            let w = room.clamp(120.0, 420.0);
+            // The filter: centred in the bar; in a narrow window it moves into the gap between the
+            // clusters and shrinks, so it never covers a button.
+            let (lo, hi) = (left.right() + 12.0, right.left() - 12.0);
+            let w = (hi - lo).clamp(60.0, 420.0);
+            let cx = full.center().x.min(hi - w / 2.0).max(lo + w / 2.0);
+            let hint = if w < 180.0 {
+                "Ctrl+K"
+            } else {
+                "Filter\u{2026} (Ctrl+K)"
+            };
             let field =
                 egui::Rect::from_center_size(egui::pos2(cx, full.center().y), egui::vec2(w, 28.0));
             ui.painter().rect(
@@ -292,13 +303,6 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                     egui::vec2(14.0, 14.0),
                 ),
                 MUTED,
-            );
-            ui.painter().text(
-                egui::pos2(field.right() - 10.0, field.center().y),
-                egui::Align2::RIGHT_CENTER,
-                "Ctrl K",
-                egui::FontId::proportional(11.0),
-                MUTED.gamma_multiply(0.8),
             );
             let filter = ui
                 .scope_builder(
@@ -322,11 +326,11 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         ui.visuals_mut().selection.stroke = Stroke::NONE;
                         ui.add(
                             TextEdit::singleline(&mut m.filter_text)
-                                .hint_text("Filter\u{2026} (Ctrl+K)")
+                                .hint_text(hint)
                                 .desired_width(w)
                                 .margin(Margin {
                                     left: 30,
-                                    right: 56,
+                                    right: 10,
                                     top: 3,
                                     bottom: 3,
                                 }),
@@ -575,6 +579,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             .sense(Sense::click())
             .resizable(false)
             .auto_shrink([false, false])
+            .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
             .column(Column::exact(92.0))
             .column(Column::exact(84.0))
             .column(Column::remainder().clip(true))
@@ -588,12 +593,10 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             .header(24.0, |mut h| {
                 for (i, t) in ["ID", "STATUS", "TITLE", "NEEDS"].into_iter().enumerate() {
                     h.col(|ui| {
-                        ui.horizontal(|ui| {
-                            if i == 0 {
-                                ui.add_space(crate::widgets::PAD as f32);
-                            }
-                            ui.label(crate::theme::caption(t));
-                        });
+                        if i == 0 {
+                            ui.add_space(crate::widgets::PAD as f32);
+                        }
+                        ui.label(crate::theme::caption(t));
                     });
                 }
             })
@@ -602,7 +605,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     Item::Head(t) => {
                         row.col(|ui| {
                             cell_fill(ui, Some(crate::widgets::BAND_FILL), false);
-                            ui.horizontal(|ui| {
+                            {
                                 ui.add_space(crate::widgets::PAD as f32);
                                 ui.add(
                                     Label::new(
@@ -612,7 +615,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                                     )
                                     .wrap_mode(egui::TextWrapMode::Extend),
                                 );
-                            });
+                            }
                         });
                         for _ in 0..3 {
                             row.col(|ui| cell_fill(ui, Some(crate::widgets::BAND_FILL), false));
@@ -631,7 +634,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                                 );
                                 ui.painter().rect_filled(bar, 0.0, SELECTION);
                             }
-                            ui.horizontal(|ui| {
+                            {
                                 ui.add_space(crate::widgets::PAD as f32);
                                 // The id prefix says the kind; the colour and the tooltip repeat it.
                                 ui.add(
@@ -639,7 +642,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                                         .selectable(false),
                                 )
                                 .on_hover_text(kind_word(&r.kind));
-                            });
+                            }
                         });
                         row.col(|ui| {
                             cell_fill(ui, None, true);

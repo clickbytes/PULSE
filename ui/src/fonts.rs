@@ -1,13 +1,15 @@
 //! Inter (SIL Open Font License 1.1), bundled in `ui/assets/fonts/` with its licence and README.
 //! Inter is the proportional font; egui's own proportional fonts follow it as fallbacks for glyphs
-//! Inter lacks. Monospace keeps egui's Hack. Bundling keeps every platform and the snapshots alike.
+//! Inter lacks. JetBrains Mono (OFL 1.1) is the monospace font, with
+//! egui's Hack behind it. Bundling keeps every platform and the snapshots alike.
 use std::sync::Arc;
 
-use eframe::egui::{self, FontData, FontDefinitions, FontFamily, FontId};
+use eframe::egui::{self, FontData, FontDefinitions, FontFamily, FontId, FontTweak};
 
 const INTER_REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
 const INTER_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Inter-Medium.ttf");
 const INTER_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf");
+const MONO: &[u8] = include_bytes!("../assets/fonts/JetBrainsMonoNL-Regular.ttf");
 
 const MEDIUM: &str = "medium";
 const SEMIBOLD: &str = "semibold";
@@ -15,15 +17,39 @@ const SEMIBOLD: &str = "semibold";
 /// Sets the fonts once per context; `theme::apply` calls it behind its own "applied" flag.
 pub fn install(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
-    for (name, bytes) in [
-        ("Inter", INTER_REGULAR),
-        ("Inter-Medium", INTER_MEDIUM),
-        ("Inter-SemiBold", INTER_SEMIBOLD),
+    // Inter's glyphs sit high in egui's line box: shift them down a little so text centres in rows
+    // and buttons. JetBrains Mono is drawn a touch smaller, to Inter's x-height.
+    let inter = FontTweak {
+        y_offset_factor: 0.06,
+        ..Default::default()
+    };
+    let mono = FontTweak {
+        scale: 0.94,
+        y_offset_factor: 0.04,
+        ..Default::default()
+    };
+    for (name, bytes, tweak) in [
+        ("Inter", INTER_REGULAR, inter.clone()),
+        ("Inter-Medium", INTER_MEDIUM, inter.clone()),
+        ("Inter-SemiBold", INTER_SEMIBOLD, inter.clone()),
+        ("JetBrainsMono", MONO, mono),
     ] {
-        fonts
-            .font_data
-            .insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
+        fonts.font_data.insert(
+            name.to_owned(),
+            Arc::new(FontData::from_static(bytes).tweak(tweak)),
+        );
     }
+    let mono_chain = fonts
+        .families
+        .get(&FontFamily::Monospace)
+        .cloned()
+        .unwrap_or_default();
+    fonts.families.insert(
+        FontFamily::Monospace,
+        std::iter::once("JetBrainsMono".to_owned())
+            .chain(mono_chain)
+            .collect(),
+    );
     // The proportional chain: Inter, then egui's own fonts as fallbacks.
     let defaults = fonts
         .families

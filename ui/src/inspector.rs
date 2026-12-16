@@ -69,7 +69,8 @@ fn relations_button(ui: &mut egui::Ui, m: &Model) {
     .corner_radius(CornerRadius::same(6))
     .min_size(egui::vec2(ui.available_width(), 32.0));
     if ui
-        .add(b)
+        .vertical_centered_justified(|ui| ui.add(b))
+        .inner
         .on_hover_text("Show what this record rests on and what rests on it")
         .clicked()
     {
@@ -207,7 +208,7 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             }
             header(ui, i);
             if let Some(t) = &i.title {
-                ui.add(Label::new(crate::theme::heading(t, 17.0)).wrap());
+                ui.add(Label::new(crate::theme::heading(t, crate::theme::size::TITLE)).wrap());
             }
             // First paragraph of the body, without heading lines.
             let body_first: Option<String> = i.body.as_deref().and_then(|b| {
@@ -222,20 +223,14 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     .map(str::to_string)
             });
             if let Some(s) = &i.statement {
-                card().show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.label(s);
-                });
+                ui.label(crate::theme::paragraph(s, crate::theme::TEXT));
             } else if let Some(b) = &body_first {
-                card().show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.label(
-                        RichText::new("body (no Statement section)")
-                            .small()
-                            .color(MUTED),
-                    );
-                    ui.label(b);
-                });
+                ui.label(
+                    RichText::new("body (no Statement section)")
+                        .small()
+                        .color(MUTED),
+                );
+                ui.label(crate::theme::paragraph(b, crate::theme::TEXT));
             }
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
@@ -434,30 +429,25 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            card()
-                .inner_margin(Margin::symmetric(10, 6))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        ui.label(crate::theme::heading("Timeline", 14.0));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(muted(format!(
-                                "{} change{}",
-                                i.history.len(),
-                                if i.history.len() == 1 { "" } else { "s" }
-                            )));
-                        });
-                    });
-                    for (commit, status) in i.history.iter().rev() {
-                        hairline(ui);
-                        // 31 px rows: the pill keeps its own height, the padding gives the rest.
-                        ui.add_space(5.0);
-                        ui.horizontal(|ui| {
-                            ui.label(mono(commit).color(MUTED));
-                            status_pill(ui, status);
-                        });
-                        ui.add_space(5.0);
-                    }
+            ui.horizontal(|ui| {
+                ui.label(crate::theme::heading(
+                    "Timeline",
+                    crate::theme::size::SECTION,
+                ));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(muted(format!(
+                        "{} change{}",
+                        i.history.len(),
+                        if i.history.len() == 1 { "" } else { "s" }
+                    )));
                 });
+            });
+            for (commit, status) in i.history.iter().rev() {
+                hairline(ui);
+                ui.horizontal(|ui| {
+                    ui.label(mono(commit).color(MUTED));
+                    status_pill(ui, status);
+                });
+            }
         });
 }

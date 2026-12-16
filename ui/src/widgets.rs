@@ -5,8 +5,8 @@ use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Stroke};
 
 use crate::theme::{ACCENT_LINE, CAPTION, HOVER, MUTED, ROW_SELECTED, TEXT, TEXT_STRONG};
 
-/// Row height of trees and lists (the prototype's 31 px).
-pub const ROW: f32 = 31.0;
+/// Row height of trees and lists (a little under the prototype's 31 px, for density).
+pub const ROW: f32 = 28.0;
 /// Height of a section band.
 pub const BAND: f32 = 28.0;
 /// Inner margin of every panel (docs/THEME-COMPARE.md section 3).
@@ -153,7 +153,7 @@ impl<'a> TreeRow<'a> {
     }
 }
 
-/// A 31 px full-width row: hover and selection fill the panel's width, the selection with a 2 px
+/// A full-width row of height `ROW`: hover and selection fill the panel's width, the selection with a 2 px
 /// accent edge. The accessible name is the label. Returns the click response.
 pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
     let width = ui.available_width();

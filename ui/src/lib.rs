@@ -984,7 +984,7 @@ fn default_dock() -> DockState<Tab> {
     // split_left is the new node (checked on the snapshot, whatever the doc comment says).
     let [centre, _left] = s.split_left(top, 0.17, vec![Tab::Explorer]);
     let [_centre, right] = s.split_right(centre, 0.6, vec![Tab::Inspector]);
-    s.split_below(right, 0.55, vec![Tab::Evidence]);
+    s.split_below(right, 0.66, vec![Tab::Evidence]);
     dock
 }
 

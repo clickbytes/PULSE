@@ -132,7 +132,7 @@ fn group(ui: &mut egui::Ui, m: &Model, g: &OutlineGroup, cmds: &mut Vec<Command>
     for it in &g.items {
         let mut row = TreeRow::new(&it.id);
         row.icon = Some((kind_icon(&g.kind), color));
-        row.label_color = Some(color);
+        // The kind colour is on the icon; the id stays bright, as in the prototype.
         row.detail = Some(&it.title);
         row.selected = m.ui.selected.as_deref() == Some(it.id.as_str());
         if tree_row(ui, row).on_hover_text(&it.title).clicked() {

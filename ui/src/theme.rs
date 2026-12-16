@@ -90,20 +90,68 @@ pub fn apply(ctx: &egui::Context) {
     v.widgets.open.corner_radius = r;
     ctx.set_visuals(v);
     ctx.all_styles_mut(|s| {
-        // Compact, as the prototype: 13 px body, tighter rows and buttons.
-        s.spacing.item_spacing = egui::vec2(7.0, 5.0);
-        s.spacing.button_padding = egui::vec2(8.0, 3.0);
-        s.spacing.interact_size.y = 22.0;
-        s.spacing.window_margin = egui::Margin::same(14);
+        // One spacing scale (`space`) and one type scale (`size`) for every panel.
+        s.spacing.item_spacing = egui::vec2(space::S, space::XS + 2.0);
+        s.spacing.button_padding = egui::vec2(space::M - 2.0, space::XS);
+        s.spacing.interact_size.y = 24.0;
+        s.spacing.icon_spacing = space::XS + 2.0;
+        s.spacing.window_margin = egui::Margin::same(space::L as i8);
+        s.spacing.menu_margin = egui::Margin::same(space::S as i8);
         s.text_styles
-            .insert(TextStyle::Body, FontId::proportional(13.0));
+            .insert(TextStyle::Body, FontId::proportional(size::BODY));
         s.text_styles
-            .insert(TextStyle::Monospace, FontId::monospace(12.5));
+            .insert(TextStyle::Monospace, FontId::monospace(size::BODY));
         s.text_styles
-            .insert(TextStyle::Button, crate::fonts::medium(12.5));
+            .insert(TextStyle::Button, crate::fonts::medium(size::BODY));
         s.text_styles
-            .insert(TextStyle::Small, FontId::proportional(11.5));
+            .insert(TextStyle::Small, FontId::proportional(size::SMALL));
+        s.text_styles
+            .insert(TextStyle::Heading, crate::fonts::semibold(size::TITLE));
     });
+}
+
+/// The spacing scale (docs/THEME-COMPARE.md section 3): every margin and gap is one of these.
+pub mod space {
+    pub const XS: f32 = 4.0;
+    pub const S: f32 = 8.0;
+    pub const M: f32 = 12.0;
+    pub const L: f32 = 16.0;
+    pub const XL: f32 = 24.0;
+}
+
+/// The type scale, in points.
+pub mod size {
+    /// Tracked uppercase captions.
+    pub const CAPTION: f32 = 10.5;
+    /// Pills, badges, hints.
+    pub const SMALL: f32 = 11.5;
+    /// Body text, rows, buttons.
+    pub const BODY: f32 = 13.0;
+    /// Section headings inside a panel.
+    pub const SECTION: f32 = 14.0;
+    /// The Inspector's record title.
+    pub const TITLE: f32 = 17.0;
+    /// Dialog titles.
+    pub const DISPLAY: f32 = 20.0;
+    /// Line height of running text, as a factor of the font size.
+    pub const LEADING: f32 = 1.5;
+}
+
+/// Running text (a statement, a body, a description): body size at 1.5 line height, wrapped to
+/// the available width, in `color`. egui's default leading is about 1.2, which reads cramped.
+pub fn paragraph(text: &str, color: Color32) -> egui::WidgetText {
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        text,
+        0.0,
+        egui::TextFormat {
+            font_id: FontId::proportional(size::BODY),
+            color,
+            line_height: Some(size::BODY * size::LEADING),
+            ..Default::default()
+        },
+    );
+    job.into()
 }
 
 /// The dock's chrome (docs/THEME.md T3): square tabs on a dark strip, the active tab in the
@@ -159,9 +207,9 @@ pub fn caption(text: &str) -> egui::WidgetText {
         text,
         0.0,
         egui::TextFormat {
-            font_id: crate::fonts::semibold(10.5),
+            font_id: crate::fonts::semibold(size::CAPTION),
             color: CAPTION,
-            extra_letter_spacing: 1.1,
+            extra_letter_spacing: 0.5,
             ..Default::default()
         },
     );
