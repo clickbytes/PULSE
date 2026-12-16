@@ -21,6 +21,8 @@ use worker::{Done, Job, Kind, Poll, Worker};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tab {
+    /// The left region (docs/SHELL.md S2): the user's projects; later the claims tree (S3).
+    Explorer,
     Queue,
     Inspector,
     Evidence,
@@ -30,6 +32,7 @@ pub enum Tab {
 impl Tab {
     pub fn title(self) -> &'static str {
         match self {
+            Tab::Explorer => "Explorer",
             Tab::Queue => "Queue",
             Tab::Inspector => "Inspector",
             Tab::Evidence => "Evidence",
@@ -99,6 +102,8 @@ pub struct Model {
     /// Whether the path field had focus in the last frame: Enter there opens the typed path (as
     /// the old Open card did); elsewhere Enter opens the selected entry.
     pub path_field_focused: bool,
+    /// Whether the dialog's filter field had focus in the last frame.
+    pub filter_field_focused: bool,
     /// Scroll the selected project row into view once (after an arrow key).
     pub project_scroll: bool,
     pub close_focused: bool,
@@ -163,6 +168,7 @@ impl Model {
             project_note: None,
             path_field_focused: false,
             project_scroll: false,
+            filter_field_focused: false,
             close_focused: false,
             refresh_requested: false,
             focus: Tab::Queue,
@@ -810,19 +816,25 @@ fn narrow_dock() -> DockState<Tab> {
     dock
 }
 
+/// The four regions of docs/SHELL.md S2: Explorer on the left, the Queue in the centre, Inspector
+/// and Evidence on the right, History at the bottom. Every tab can be dragged elsewhere.
 fn default_dock() -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Queue]);
-    let [_, right] =
-        dock.main_surface_mut()
-            .split_right(NodeIndex::root(), 0.5, vec![Tab::Inspector]);
-    dock.main_surface_mut()
-        .split_below(right, 0.6, vec![Tab::Evidence, Tab::History]);
+    let s = dock.main_surface_mut();
+    let [top, _bottom] = s.split_below(NodeIndex::root(), 0.72, vec![Tab::History]);
+    // egui_dock returns [old, new]; `fraction` is the share of the left (or top) child, which for
+    // split_left is the new node (checked on the snapshot, whatever the doc comment says).
+    let [centre, _left] = s.split_left(top, 0.17, vec![Tab::Explorer]);
+    let [_centre, right] = s.split_right(centre, 0.6, vec![Tab::Inspector]);
+    s.split_below(right, 0.55, vec![Tab::Evidence]);
     dock
 }
 
 struct Viewer<'a> {
     model: &'a Model,
     out: &'a mut Vec<Command>,
+    /// A project the Explorer asked to open; opened after the dock is drawn.
+    open: &'a mut Option<PathBuf>,
 }
 
 impl TabViewer for Viewer<'_> {
@@ -852,6 +864,7 @@ impl TabViewer for Viewer<'_> {
             .inner_margin(egui::Margin::same(10))
             .stroke(egui::Stroke::new(1.0, outline));
         frame.show(ui, |ui| match tab {
+            Tab::Explorer => panels::explorer(ui, self.model, self.open),
             Tab::Queue => panels::queue(ui, self.model, self.out),
             Tab::Inspector => panels::inspector(ui, self.model, self.out),
             Tab::Evidence => panels::evidence(ui, self.model, self.out),
@@ -1054,7 +1067,15 @@ impl PulseApp {
             Err(e) => (None, Some(format!("layout not saved: {e}"))),
         };
         ui.layout = layout.map(|mut l| {
-            l["projects"] = serde_json::to_value(&self.model.projects).unwrap_or(Value::Null);
+            // Paths as text, lossily: a path that is not UTF-8 must not wipe the list
+            // (REVIEW-SHELL1 SH1-4).
+            let text = |v: &[PathBuf]| -> Vec<String> {
+                v.iter().map(|p| p.to_string_lossy().into_owned()).collect()
+            };
+            l["projects"] = serde_json::json!({
+                "roots": text(&self.model.projects.roots),
+                "pinned": text(&self.model.projects.pinned),
+            });
             l
         });
         (ui.to_value(), err)
@@ -1124,10 +1145,13 @@ impl PulseApp {
         }
         panels::top_bar(ui, &mut self.model, &mut out);
         panels::status_bar(ui, &self.model);
+        panels::rail(ui, &mut self.model);
+        let mut open_project: Option<PathBuf> = None;
         {
             let mut viewer = Viewer {
                 model: &self.model,
                 out: &mut out,
+                open: &mut open_project,
             };
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(theme::BG))
@@ -1146,6 +1170,11 @@ impl PulseApp {
                 });
         }
         self.sync_focus_from_dock(narrow);
+        if let Some(p) = open_project {
+            let text = p.display().to_string();
+            self.model.open_text = text.clone();
+            self.model.open_repo(&text);
+        }
         panels::revision_picker(&ctx, &mut self.model, &mut out);
         if self.model.open_dialog {
             egui::Window::new("Open")
@@ -1196,9 +1225,11 @@ impl PulseApp {
         self.model.refresh();
         panels::top_bar(ui, &mut self.model, &mut out);
         panels::status_bar(ui, &self.model);
+        let mut ignored_open = None;
         let mut viewer = Viewer {
             model: &self.model,
             out: &mut out,
+            open: &mut ignored_open,
         };
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
@@ -1270,7 +1301,13 @@ impl PulseApp {
     /// Key bindings of `pulse::command::CATALOG` that the window owns.
     fn handle_keys(&mut self, ctx: &egui::Context, out: &mut Vec<Command>) {
         let m = &mut self.model;
+        // While the project dialog is over an open repository, the keys of the panels behind it
+        // are not acted on (REVIEW-SHELL1 SH1-5); F1, Ctrl+O and Esc still work.
+        let over = m.open_dialog && m.session.is_some();
         ctx.input_mut(|i| {
+            if over {
+                return;
+            }
             if i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Num0) {
                 out.push(Command::ResetLayout);
             }
@@ -1287,11 +1324,13 @@ impl PulseApp {
             if i.consume_key(Modifiers::COMMAND, Key::W) {
                 m.close_focused = true;
             }
-            if i.consume_key(Modifiers::NONE, Key::F1) {
-                m.help_open = !m.help_open;
-            }
             if i.consume_key(Modifiers::NONE, Key::F5) {
                 m.refresh_requested = true;
+            }
+        });
+        ctx.input_mut(|i| {
+            if i.consume_key(Modifiers::NONE, Key::F1) {
+                m.help_open = !m.help_open;
             }
             if i.consume_key(Modifiers::COMMAND, Key::O) {
                 m.open_dialog = true;
@@ -1312,13 +1351,36 @@ impl PulseApp {
         // The project dialog (docs/SHELL.md) takes the arrows and Enter, also while its filter
         // field has focus; the panels behind it get no keys.
         if m.session.is_none() || m.open_dialog {
-            let (down, up, enter) = ctx.input_mut(|i| {
+            // Enter belongs to a focused button (REVIEW-SHELL1 SH1-3); the dialog takes it only
+            // from its two text fields or when nothing has focus.
+            let other_focus = ctx.memory(|mem| mem.focused().is_some())
+                && !m.path_field_focused
+                && !m.filter_field_focused;
+            let typing = m.path_field_focused || m.filter_field_focused;
+            let (down, up, enter, delete) = ctx.input_mut(|i| {
                 (
                     i.consume_key(Modifiers::NONE, Key::ArrowDown),
                     i.consume_key(Modifiers::NONE, Key::ArrowUp),
-                    i.consume_key(Modifiers::NONE, Key::Enter),
+                    !other_focus && i.consume_key(Modifiers::NONE, Key::Enter),
+                    !typing && !other_focus && i.consume_key(Modifiers::NONE, Key::Delete),
                 )
             });
+            // Delete removes the selected pinned project from the list (SH1-2).
+            if delete {
+                let pinned = m
+                    .visible_projects()
+                    .get(m.project_sel)
+                    .filter(|e| {
+                        matches!(
+                            e.origin,
+                            pulse::projects::Origin::Pinned | pulse::projects::Origin::Both(_)
+                        )
+                    })
+                    .map(|e| e.path.clone());
+                if let Some(p) = pinned {
+                    m.remove_project(&p);
+                }
+            }
             let n = m.visible_projects().len();
             m.project_scroll |= down || up;
             // An arrow moves from the path field to the list.
@@ -1411,7 +1473,7 @@ impl PulseApp {
                         }
                     }
                 }
-                Tab::Inspector | Tab::History => {}
+                Tab::Explorer | Tab::Inspector | Tab::History => {}
             }
             if i.consume_key(Modifiers::NONE, Key::A) {
                 out.push(Command::ToggleAuthorFilter);

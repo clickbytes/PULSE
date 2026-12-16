@@ -126,3 +126,85 @@ fn removing_a_projects_folder_never_touches_the_disk() {
     assert!(m.visible_projects().is_empty());
     assert!(root.join("alpha").join(".git").is_dir());
 }
+
+fn with_two_pinned() -> (
+    tempfile::TempDir,
+    Harness<'static, PulseApp>,
+    std::path::PathBuf,
+) {
+    let tmp = tempfile::tempdir().unwrap();
+    let (t, hl3) = clone_bundle("half-life-3");
+    std::mem::forget(t);
+    let other = tmp.path().join("other");
+    std::fs::create_dir_all(other.join(".git")).unwrap();
+    let mut h = window(None);
+    let m = &mut h.state_mut().model;
+    for p in [&hl3, &other] {
+        m.open_text = p.display().to_string();
+        m.add_project(false);
+    }
+    m.project_note = None;
+    h.run();
+    (tmp, h, hl3)
+}
+
+/// REVIEW-SHELL1 SH1-1: the Remove button of a row removes it and does not open it.
+#[test]
+fn sh1_1_remove_in_a_row_removes_and_does_not_open() {
+    let (_t, mut h, _) = with_two_pinned();
+    h.query_all_by_label("Remove").next().unwrap().click();
+    h.run();
+    settle(&mut h);
+    assert!(h.state().model.session.is_none(), "the row was not opened");
+    assert_eq!(h.state().model.visible_projects().len(), 1);
+}
+
+/// SH1-2: Delete removes the selected pinned project.
+#[test]
+fn sh1_2_delete_removes_the_selected_pinned_project() {
+    let (_t, mut h, _) = with_two_pinned();
+    h.key_press(Key::ArrowDown);
+    h.key_press(Key::Delete);
+    h.run();
+    let names: Vec<String> = h
+        .state()
+        .model
+        .visible_projects()
+        .iter()
+        .map(|e| e.name.clone())
+        .collect();
+    assert_eq!(names, ["half-life-3"]);
+}
+
+/// SH1-3: Enter on the focused Open button opens the typed path, not the highlighted row.
+#[test]
+fn sh1_3_enter_on_a_focused_button_is_the_buttons() {
+    let (t, mut h, _) = with_two_pinned();
+    // The highlighted row is half-life-3; the typed path is `other` (not a real history, so
+    // opening it fails with git's reason, which shows it was the typed path that was tried).
+    let typed = t.path().join("other").display().to_string();
+    h.state_mut().model.open_text = typed.clone();
+    h.get_by_label("Open").focus();
+    h.run();
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    let m = &h.state().model;
+    assert!(m.session.is_none(), "half-life-3 was not opened");
+    assert!(m.status.contains("other"), "{}", m.status);
+}
+
+/// SH1-5: while the dialog is over an open repository, Ctrl+R does not open the revision picker
+/// behind it.
+#[test]
+fn sh1_5_shell_keys_wait_while_the_dialog_is_open() {
+    let (_t, mut h, _) = with_two_pinned();
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    assert!(h.state().model.session.is_some());
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::O);
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::R);
+    h.run();
+    assert!(!h.state().model.picker_open);
+    assert!(h.state().model.open_dialog);
+}

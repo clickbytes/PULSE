@@ -17,11 +17,11 @@ fn a_moved_tab_is_restored_from_the_state_file() {
         q.node, e.node,
         "default layout: Evidence is not under the Queue"
     );
-    // Move Evidence into the Queue's leaf.
+    // Move Evidence into the Queue's leaf. (Since docs/SHELL.md S2 the first leaf is the
+    // Explorer's, so the Queue's leaf is named.)
     app.dock.remove_tab(e);
-    app.dock
-        .main_surface_mut()
-        .push_to_first_leaf(Tab::Evidence);
+    let q = app.dock.find_tab(&Tab::Queue).unwrap();
+    app.dock.main_surface_mut()[q.node].append_tab(Tab::Evidence);
     app.save_now();
     let app2 = PulseApp::with_state(Some(&repo), Some(state));
     let q2 = app2.dock.find_tab(&Tab::Queue).unwrap();

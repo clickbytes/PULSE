@@ -807,6 +807,7 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                     if f.changed() {
                         m.project_sel = 0;
                     }
+                    m.filter_field_focused = f.has_focus();
                 });
             });
             ui.horizontal(|ui| {
@@ -834,7 +835,11 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                         let selected = i == m.project_sel;
                         let ok = e.health == Health::Repository;
                         let fill = if selected { CARD } else { Color32::TRANSPARENT };
-                        let r = Frame::new()
+                        // The row's click is registered before its contents, so the Remove button
+                        // inside it wins its own clicks (REVIEW-SHELL1 SH1-1).
+                        let r = ui
+                            .scope_builder(egui::UiBuilder::new().sense(Sense::click()), |ui| {
+                        Frame::new()
                             .fill(fill)
                             .inner_margin(Margin::symmetric(8, 4))
                             .stroke(if selected {
@@ -894,9 +899,9 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                                         },
                                     );
                                 });
+                            });
                             })
-                            .response
-                            .interact(Sense::click());
+                            .response;
                         if r.clicked() {
                             m.project_sel = i;
                             open_row = Some(i);
@@ -1011,6 +1016,82 @@ fn folder_name(p: &std::path::Path) -> String {
     p.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| p.display().to_string())
+}
+
+/// The Explorer tab (docs/SHELL.md S2): the user's projects, the open one marked. A click asks
+/// the shell to open a project (`open`); the claims tree of the open project comes with S3.
+pub fn explorer(ui: &mut egui::Ui, m: &Model, open: &mut Option<std::path::PathBuf>) {
+    use pulse::projects::Health;
+    ui.label(muted("PROJECTS"));
+    ui.add_space(4.0);
+    if m.project_scan.entries.is_empty() {
+        ui.label(muted("No projects in the list. Ctrl+O adds them."));
+    }
+    let current = m.repo.as_ref().and_then(|p| std::fs::canonicalize(p).ok());
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            for e in &m.project_scan.entries {
+                let here = current.is_some() && std::fs::canonicalize(&e.path).ok() == current;
+                let ok = e.health == Health::Repository;
+                let text = RichText::new(&e.name).color(if here {
+                    SELECTION
+                } else if ok {
+                    Color32::WHITE
+                } else {
+                    MUTED
+                });
+                let r = ui
+                    .add(Label::new(if here { text.strong() } else { text }).sense(Sense::click()))
+                    .on_hover_text(e.path.display().to_string());
+                if r.clicked() && ok && !here {
+                    *open = Some(e.path.clone());
+                }
+            }
+            ui.add_space(8.0);
+            ui.label(muted("Ctrl+O manages the list."));
+        });
+}
+
+/// The activity rail (UX.md): fixed, never docked, so a route to the queue is never lost.
+pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
+    egui::Panel::left("rail")
+        .exact_size(44.0)
+        .resizable(false)
+        .frame(
+            Frame::new()
+                .fill(crate::theme::PANEL)
+                .inner_margin(Margin::symmetric(4, 8))
+                .stroke(Stroke::new(1.0, LINE)),
+        )
+        .show(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                let item =
+                    |ui: &mut egui::Ui, label: &str, hover: &str, on: bool, enabled: bool| {
+                        let text = RichText::new(label).strong().size(15.0).color(if on {
+                            SELECTION
+                        } else {
+                            MUTED
+                        });
+                        ui.add_enabled(
+                            enabled,
+                            egui::Button::new(text)
+                                .frame(false)
+                                .min_size(egui::vec2(32.0, 32.0)),
+                        )
+                        .on_hover_text(hover)
+                        .on_disabled_hover_text(hover)
+                        .clicked()
+                    };
+                item(ui, "R", "Research (this view)", true, true);
+                if item(ui, "P", "Projects (Ctrl+O)", false, true) {
+                    m.open_dialog = true;
+                    m.focus_open = true;
+                    m.rescan_projects();
+                }
+                item(ui, "L", "LINKZ: arrives with milestone M4", false, false);
+            });
+        });
 }
 
 /// The whole window while no repository is open.

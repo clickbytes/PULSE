@@ -1,6 +1,6 @@
 # The main window: start dialog and docked shell
 
-Status: plan, written 2026-12-16. Slice 1 (the project list and the start dialog) is being built; everything else here is planned. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) and the surface table of [UX.md](UX.md). What the window does today is in [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3).
+Status: written 2026-12-16. Slice 1 (the project list and the start dialog) is built and reviewed (docs/REVIEW-SHELL1.md). S2 is started: the Explorer tab, the activity rail and the four-region default layout. The rest is planned. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) and the surface table of [UX.md](UX.md). What the window does today is in [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3).
 
 ## 1. What the owner asked for
 
@@ -116,8 +116,9 @@ flowchart TD
 
 | Step | Done when |
 |---|---|
-| S1 | Adding a pinned project and a root, restarting, and opening an entry by keys works in a kittest test and through the control channel; `tests/projects.rs` covers the scan rules. |
-| S2 | The default layout has the four regions, an old saved layout still loads, and the walkthrough and attack still pass (16/16, 20/20). |
+| S1 | Adding a pinned project and a root, restarting, and opening an entry by keys works in a kittest test; `tests/projects.rs` covers the scan rules. **Met** (4f60a6e and later), except that the control channel has no project commands yet. |
+| S1b | The scan runs on the worker (R-SH1, SH1-6: 846 ms for 5000 folders in a debug build). |
+| S2 | The default layout has the four regions, an old saved layout still loads, and the walkthrough and attack still pass (16/16, 20/20). **Started**: the four regions, Explorer (projects) and the rail are in; the walkthrough and attack were not rerun against a real window yet. |
 | S3 | Explorer lists the open project's claims; Ctrl+B and Ctrl+J toggle and restore. |
 | S4 | Two revisions of one claim open side by side (UX.md "Documents"). |
 | S5 | The header shows the lab, and the dialog groups entries by lab. |
