@@ -30,5 +30,8 @@ egui_kittest = "0.38.1"
 tempfile = "3"
 
 [features]
+# The wgpu renderer next to glow (default). Run with PULSE_RENDERER=wgpu; on a GPU-less runner also
+# WGPU_BACKEND=dx12 and WGPU_ADAPTER_NAME=Microsoft Basic Render Driver (see tools/windows_window.ps1).
+wgpu = ["eframe/wgpu"]
 # Local PNG snapshots (needs a GPU): cargo test -p pulse-ui --features snapshots
 snapshots = ["egui_kittest/snapshot", "egui_kittest/wgpu"]

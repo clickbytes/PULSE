@@ -82,6 +82,12 @@ jobs:
           key: window-win
       - name: Run the window and drive it
         shell: pwsh
+        env:
+          # The runner has no OpenGL 2 driver and no GPU: the window uses wgpu on DX12 only, and the
+          # software adapter (WARP, "Microsoft Basic Render Driver") is chosen by name.
+          PULSE_UI_FEATURES: wgpu
+          WGPU_BACKEND: dx12
+          WGPU_ADAPTER_NAME: Microsoft Basic Render Driver
         run: |
           $env:OUT = Join-Path $PWD 'window-out'
           ./tools/windows_window.ps1
