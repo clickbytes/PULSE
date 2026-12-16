@@ -11,7 +11,12 @@ use crate::theme::{
 /// Row height of trees and lists (a little under the prototype's 31 px, for density).
 pub const ROW: f32 = 28.0;
 /// Height of a section band.
-pub const BAND: f32 = 28.0;
+pub const BAND: f32 = 31.0;
+/// Space above a section band.
+const BAND_GAP: f32 = 8.0;
+const CHEVRON: f32 = 12.0;
+const ICON: f32 = 15.0;
+const ICON_GAP: f32 = 8.0;
 /// Inner margin of every panel (docs/THEME-COMPARE.md section 3).
 pub const PAD: i8 = 12;
 pub use crate::theme::BAND_FILL;
@@ -186,46 +191,83 @@ pub fn kind_icon(kind: &str) -> &'static str {
     }
 }
 
+/// A count badge whose right edge is at `right`. Returns its width.
+fn badge(p: &egui::Painter, right: f32, center_y: f32, n: &str) -> f32 {
+    let g = p.layout_no_wrap(
+        n.to_string(),
+        crate::fonts::semibold(size::BADGE),
+        BADGE_TEXT,
+    );
+    let w = (g.size().x + 10.0).max(size::BADGE_HEIGHT);
+    let b = Rect::from_center_size(
+        egui::pos2(right - w / 2.0, center_y),
+        egui::vec2(w, size::BADGE_HEIGHT),
+    );
+    p.rect_filled(b, CornerRadius::same(size::BADGE_RADIUS), BADGE_FILL);
+    p.galley(b.center() - g.size() / 2.0, g, BADGE_TEXT);
+    w
+}
+
+/// Splits a caption that ends in a count, "PROJECTS \u{b7} 5" or "Waiting (9)".
+fn split_count(caption: &str) -> (&str, Option<&str>) {
+    let number = |n: &str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit());
+    let split = caption
+        .strip_suffix(')')
+        .and_then(|c| c.rsplit_once(" ("))
+        .or_else(|| caption.rsplit_once(" \u{b7} "));
+    match split {
+        Some((head, n)) if number(n) => (head, Some(n)),
+        _ => (caption, None),
+    }
+}
+
+/// Paints a band's caption from `left`, uppercase, with its count as a badge ending at `right`.
+/// The accessible name is the caller's: it keeps the caption as written.
+pub fn paint_caption(
+    ui: &egui::Ui,
+    p: &egui::Painter,
+    left: f32,
+    right: f32,
+    center_y: f32,
+    caption: &str,
+) {
+    let (head, count) = split_count(caption);
+    let taken = count.map_or(0.0, |n| badge(p, right, center_y, n) + ICON_GAP);
+    let galley = crate::theme::caption(&head.to_uppercase()).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Truncate),
+        (right - left - taken).max(0.0),
+        egui::TextStyle::Small,
+    );
+    p.galley(
+        egui::pos2(left, center_y - galley.size().y / 2.0),
+        galley,
+        CAPTION,
+    );
+}
+
 /// A full-width section band with a fold mark and a tracked caption, as the prototype's
 /// "Projects · 5". Returns whether the section is open (the state persists by `id`).
 pub fn section_band(ui: &mut egui::Ui, id: &str, caption: &str, default_open: bool) -> bool {
     let id = ui.make_persistent_id(id);
     let open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(default_open);
+    ui.add_space((BAND_GAP - ui.spacing().item_spacing.y).max(0.0));
     let width = ui.available_width();
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, BAND), Sense::click());
     let full = Rect::from_x_y_ranges(ui.max_rect().x_range().expand(PAD as f32), rect.y_range());
-    let p = ui.painter();
+    let p = ui.painter().clone();
     p.rect_filled(
         full,
         CornerRadius::ZERO,
         if resp.hovered() { HOVER } else { BAND_FILL },
     );
-    let c = egui::pos2(rect.left() + 6.0, rect.center().y);
-    let tri = if open {
-        vec![
-            c + egui::vec2(-4.0, -2.0),
-            c + egui::vec2(4.0, -2.0),
-            c + egui::vec2(0.0, 3.0),
-        ]
-    } else {
-        vec![
-            c + egui::vec2(-2.0, -4.0),
-            c + egui::vec2(3.0, 0.0),
-            c + egui::vec2(-2.0, 4.0),
-        ]
-    };
-    p.add(egui::Shape::convex_polygon(tri, CAPTION, Stroke::NONE));
-    let galley = crate::theme::caption(caption).into_galley(
-        ui,
-        Some(egui::TextWrapMode::Truncate),
-        width - 20.0,
-        egui::TextStyle::Small,
+    let chevron = Rect::from_center_size(
+        egui::pos2(rect.left() + CHEVRON / 2.0, rect.center().y),
+        egui::Vec2::splat(CHEVRON),
     );
-    ui.painter().galley(
-        egui::pos2(rect.left() + 16.0, rect.center().y - galley.size().y / 2.0),
-        galley,
-        CAPTION,
-    );
+    paint_icon(ui, if open { "down" } else { "chev" }, chevron, CAPTION);
+    let left = rect.left() + CHEVRON + ICON_GAP;
+    paint_caption(ui, &p, left, rect.right(), rect.center().y, caption);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, caption));
     let open = if resp.clicked() { !open } else { open };
     ui.data_mut(|d| d.insert_temp(id, open));
@@ -282,10 +324,12 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
     }
     let mut x = rect.left() + row.indent;
     if let Some((name, color)) = row.icon {
-        let r =
-            Rect::from_center_size(egui::pos2(x + 8.0, rect.center().y), egui::vec2(16.0, 16.0));
+        let r = Rect::from_center_size(
+            egui::pos2(x + ICON / 2.0, rect.center().y),
+            egui::Vec2::splat(ICON),
+        );
         paint_icon(ui, name, r, color);
-        x += 24.0;
+        x += ICON + ICON_GAP;
     }
     let mut right = rect.right();
     if let Some(c) = row.dot {
@@ -293,19 +337,7 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
         right -= 16.0;
     }
     if let Some(n) = row.count {
-        let g = p.layout_no_wrap(
-            n.to_string(),
-            crate::fonts::semibold(size::BADGE),
-            BADGE_TEXT,
-        );
-        let w = (g.size().x + 10.0).max(size::BADGE_HEIGHT);
-        let b = Rect::from_center_size(
-            egui::pos2(right - w / 2.0, rect.center().y),
-            egui::vec2(w, size::BADGE_HEIGHT),
-        );
-        p.rect_filled(b, CornerRadius::same(size::BADGE_RADIUS), BADGE_FILL);
-        p.galley(b.center() - g.size() / 2.0, g, BADGE_TEXT);
-        right -= w + 8.0;
+        right -= badge(&p, right, rect.center().y, &n.to_string()) + 8.0;
     }
     let label_color = row
         .label_color

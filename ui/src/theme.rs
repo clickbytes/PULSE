@@ -51,6 +51,8 @@ pub const KIND_FINDING: Color32 = Color32::from_rgb(0x55, 0xda, 0xbb);
 pub const KIND_CONFLICT: Color32 = Color32::from_rgb(0xff, 0x87, 0x9f);
 pub const KIND_SOURCE: Color32 = Color32::from_rgb(0x7c, 0xbc, 0xff);
 pub const KIND_EXPERIMENT: Color32 = Color32::from_rgb(0xff, 0xbc, 0x70);
+/// Tree icons that do not stand for a record kind.
+pub const TREE_ICON: Color32 = Color32::from_rgb(0xac, 0xaf, 0xc1);
 // Section band and count badge.
 pub const BAND_FILL: Color32 = Color32::from_rgb(0x25, 0x27, 0x30);
 pub const BADGE_FILL: Color32 = Color32::from_rgb(0x34, 0x36, 0x44);

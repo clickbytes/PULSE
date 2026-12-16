@@ -491,6 +491,29 @@ fn cell_fill(ui: &egui::Ui, fill: Option<Color32>, hairline: bool) {
     }
 }
 
+/// The ID and STATUS columns, as wide as their longest content, so TITLE gets the rest.
+fn column_widths(ui: &egui::Ui, rows: &[QueueRow]) -> (f32, f32) {
+    let width = |text: &str, font: egui::FontId| {
+        ui.painter()
+            .layout_no_wrap(text.to_owned(), font, MUTED)
+            .size()
+            .x
+    };
+    let caption = |t: &str| width(t, crate::fonts::semibold(crate::theme::size::CAPTION)) + 4.0;
+    let mono = egui::TextStyle::Monospace.resolve(ui.style());
+    let pad = crate::widgets::PAD as f32;
+    let id = rows
+        .iter()
+        .map(|r| width(&r.id, mono.clone()))
+        .fold(caption("ID"), f32::max);
+    // 16 px is the pill's own padding.
+    let status = rows
+        .iter()
+        .map(|r| width(&r.status, crate::fonts::medium(11.0)) + 16.0)
+        .fold(caption("STATUS"), f32::max);
+    ((pad + id + 8.0).ceil(), (status + 8.0).ceil())
+}
+
 enum Item<'a> {
     Head(String),
     Row(&'a QueueRow),
@@ -549,17 +572,18 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         let head_top = ui.cursor().min.y;
         let band = ui.max_rect().x_range();
         ui.painter().rect_filled(
-            egui::Rect::from_x_y_ranges(band, head_top..=head_top + 24.0),
+            egui::Rect::from_x_y_ranges(band, head_top..=head_top + ROW_H),
             0.0,
-            Color32::from_rgb(0x21, 0x23, 0x2e),
+            crate::widgets::BAND_FILL,
         );
+        let (id_w, status_w) = column_widths(ui, &q.rows);
         let mut table = TableBuilder::new(ui)
             .sense(Sense::click())
             .resizable(false)
             .auto_shrink([false, false])
             .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-            .column(Column::exact(92.0))
-            .column(Column::exact(84.0))
+            .column(Column::exact(id_w))
+            .column(Column::exact(status_w))
             .column(Column::remainder().clip(true))
             .column(Column::exact(64.0));
         if loading.is_none() && m.scroll_to_selected.take() {
@@ -568,7 +592,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             }
         }
         table
-            .header(24.0, |mut h| {
+            .header(ROW_H, |mut h| {
                 for (i, t) in ["ID", "STATUS", "TITLE", "NEEDS"].into_iter().enumerate() {
                     h.col(|ui| {
                         if i == 0 {
@@ -581,23 +605,40 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             .body(|body| {
                 body.rows(ROW_H, items.len(), |mut row| match &items[row.index()] {
                     Item::Head(t) => {
+                        // The caption spans the row, so the last cell paints it, over all fills.
+                        let mut start = None;
                         row.col(|ui| {
                             cell_fill(ui, Some(crate::widgets::BAND_FILL), false);
-                            {
-                                ui.add_space(crate::widgets::PAD as f32);
-                                ui.add(
-                                    Label::new(
-                                        RichText::new(t)
-                                            .font(crate::fonts::semibold(12.0))
-                                            .color(crate::theme::CAPTION),
-                                    )
-                                    .wrap_mode(egui::TextWrapMode::Extend),
+                            start = Some((ui.max_rect().left(), ui.clip_rect()));
+                            let id = ui.make_persistent_id(("queue-group", t));
+                            ui.interact(ui.max_rect(), id, Sense::hover())
+                                .widget_info(|| {
+                                    egui::WidgetInfo::labeled(egui::Role::Label, true, t)
+                                });
+                        });
+                        for _ in 0..2 {
+                            row.col(|ui| cell_fill(ui, Some(crate::widgets::BAND_FILL), false));
+                        }
+                        row.col(|ui| {
+                            cell_fill(ui, Some(crate::widgets::BAND_FILL), false);
+                            if let Some((left, clip)) = start {
+                                let mut p = ui.painter().clone();
+                                let rect = ui.max_rect();
+                                // The first cell's clip ends at its column; widen it to the row.
+                                p.set_clip_rect(egui::Rect::from_x_y_ranges(
+                                    left..=rect.right(),
+                                    clip.y_range(),
+                                ));
+                                crate::widgets::paint_caption(
+                                    ui,
+                                    &p,
+                                    left + crate::widgets::PAD as f32,
+                                    rect.right(),
+                                    rect.center().y,
+                                    t,
                                 );
                             }
                         });
-                        for _ in 0..3 {
-                            row.col(|ui| cell_fill(ui, Some(crate::widgets::BAND_FILL), false));
-                        }
                     }
                     Item::Row(r) => {
                         let sel = selected == Some(r.id.as_str());

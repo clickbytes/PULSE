@@ -3,10 +3,10 @@
 //! knowledge counts. It only draws what `Model` holds. A click on a record becomes a
 //! `Command::Select`; a click on a project or on "Add project" is a request in `ExplorerOut`,
 //! which the shell acts on after the dock is drawn.
-use crate::theme::{AMBER, MINT, MUTED, ROSE, SELECTION, SKY, TEXT};
+use crate::theme::{AMBER, MINT, MUTED, ROSE, SELECTION, SKY, TEXT, TREE_ICON};
 use crate::widgets::{kind_icon, section_band, tree_row, TreeRow};
 use crate::Model;
-use eframe::egui::{self, Color32, Rect, RichText, Role, Sense, WidgetInfo};
+use eframe::egui::{self, Color32, Label, Rect, RichText, Role, Sense, WidgetInfo};
 use pulse::command::Command;
 use pulse::projects::Health;
 use pulse::view::{OutlineGroup, QueueRow};
@@ -31,9 +31,7 @@ pub fn show(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<
         .auto_shrink([false, false])
         .show(ui, |ui| {
             projects(ui, m, out);
-            ui.add_space(8.0);
             records(ui, m, cmds);
-            ui.add_space(8.0);
             knowledge(ui, m);
         });
 }
@@ -51,7 +49,8 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
         return;
     }
     if m.project_scan.entries.is_empty() {
-        ui.label(muted("No projects in the list. Ctrl+O adds them."));
+        // One line; egui shows the whole text on hover when it is cut.
+        ui.add(Label::new(muted("No projects in the list. Ctrl+O adds them.")).truncate());
     }
     for (i, e) in m.project_scan.entries.iter().enumerate() {
         let here = m.project_is_open.get(i).copied().unwrap_or(false);
@@ -64,7 +63,7 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
             ROSE
         };
         let mut row = TreeRow::new(&e.name);
-        row.icon = Some(("cube", if here { SELECTION } else { MUTED }));
+        row.icon = Some(("cube", TREE_ICON));
         row.label_color = Some(if here {
             SELECTION
         } else if ok {
@@ -79,7 +78,7 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
         }
     }
     let mut add = TreeRow::new("Add project");
-    add.icon = Some(("plus", SKY));
+    add.icon = Some(("plus", TREE_ICON));
     add.label_color = Some(SKY);
     if tree_row(ui, add)
         .on_hover_text("pin a folder to the list (Ctrl+O)")
@@ -165,7 +164,7 @@ fn knowledge(ui: &mut egui::Ui, m: &Model) {
 
 fn knowledge_row(ui: &mut egui::Ui, label: &str, count: Option<usize>, color: Color32, icon: &str) {
     let mut row = TreeRow::new(label);
-    row.icon = Some((icon, color));
+    row.icon = Some((icon, TREE_ICON));
     row.label_color = Some(color);
     row.count = count;
     let r = tree_row(ui, row);
