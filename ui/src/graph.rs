@@ -8,16 +8,30 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke};
+use eframe::egui::{
+    self, pos2, vec2, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke,
+};
 use pulse::command::Command;
 use pulse::view::GraphView;
 
-use crate::theme::{AMBER, CARD, LINE, MINT, MUTED, ROSE, SELECTION, SKY};
+use crate::theme::{AMBER, MINT, MUTED, ROSE, SELECTION, SKY};
 use crate::Model;
 
 const COL: f32 = 185.0;
 const ROW: f32 = 74.0;
 const R: f32 = 17.0;
+
+// The canvas (docs/THEME.md section 3): a dark field, a dot grid, a violet glow behind the centre.
+const CANVAS: Color32 = Color32::from_rgb(0x14, 0x16, 0x1e);
+const DOT: Color32 = Color32::from_rgb(0x30, 0x33, 0x41);
+const GRID: f32 = 18.0;
+const GLOW_RADIUS: f32 = 260.0;
+const GLOW_SEGMENTS: u32 = 64;
+// A node's disc, the text of a title, the chip behind an edge's field name.
+const NODE_FILL: Color32 = Color32::from_rgb(0x1c, 0x1f, 0x2c);
+const TITLE: Color32 = Color32::from_rgb(0xd2, 0xd6, 0xe5);
+const CHIP: Color32 = Color32::from_rgb(0x1a, 0x1c, 0x27);
+const CHIP_TEXT: Color32 = Color32::from_rgb(0xa7, 0xaf, 0xc4);
 
 /// The colour of a record kind, shared with the legend.
 pub fn kind_color(kind: &str) -> Color32 {
@@ -178,7 +192,35 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             let origin = rect.center() - vec2((min.x + max.x) / 2.0, (min.y + max.y) / 2.0);
             let p = ui.painter_at(rect);
             let pos = |id: &str| at.get(id).map(|q| origin + q.to_vec2());
-            // Edges first, under the nodes, with the field name at the middle.
+            // The canvas: a flat fill, a dot grid anchored to the canvas (only the visible dots are
+            // drawn), and a violet glow behind the centre as a fan from the centre to a clear rim.
+            p.rect_filled(rect, CornerRadius::ZERO, CANVAS);
+            let vis = rect.intersect(ui.clip_rect());
+            let mut x = rect.left() + ((vis.left() - rect.left()) / GRID).floor().max(0.0) * GRID;
+            while x <= vis.right() {
+                let mut y = rect.top() + ((vis.top() - rect.top()) / GRID).floor().max(0.0) * GRID;
+                while y <= vis.bottom() {
+                    p.circle_filled(pos2(x, y), 0.9, DOT);
+                    y += GRID;
+                }
+                x += GRID;
+            }
+            let glow_at = pos(&g.center).unwrap_or(rect.center());
+            let mut glow = egui::epaint::Mesh::default();
+            glow.colored_vertex(
+                glow_at,
+                Color32::from_rgba_unmultiplied(0x38, 0x30, 0x50, 0x55),
+            );
+            for i in 0..GLOW_SEGMENTS {
+                let t = i as f32 / GLOW_SEGMENTS as f32 * std::f32::consts::TAU;
+                let rim = glow_at + vec2(t.cos(), t.sin()) * GLOW_RADIUS;
+                glow.colored_vertex(rim, Color32::TRANSPARENT);
+            }
+            for i in 0..GLOW_SEGMENTS {
+                glow.add_triangle(0, 1 + i, 1 + (i + 1) % GLOW_SEGMENTS);
+            }
+            p.add(egui::Shape::mesh(glow));
+            // Edges first, under the nodes, with the field name on a chip at the middle.
             for e in &g.edges {
                 let (Some(a), Some(b)) = (pos(&e.from), pos(&e.to)) else {
                     continue;
@@ -189,12 +231,13 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                 }
                 let d = (b - a).normalized();
                 let (a2, b2) = (a + d * R, b - d * (R + 2.0));
-                let color = if e.from == g.center || e.to == g.center {
-                    MUTED
+                let centre_link = e.from == g.center || e.to == g.center;
+                let color = if centre_link {
+                    Color32::from_rgba_unmultiplied(0x83, 0x8c, 0xa9, 179)
                 } else {
-                    LINE
+                    Color32::from_rgb(0x4a, 0x4f, 0x63)
                 };
-                p.line_segment([a2, b2], Stroke::new(1.2, color));
+                p.line_segment([a2, b2], Stroke::new(1.4, color));
                 let n = vec2(-d.y, d.x) * 4.0;
                 p.add(egui::Shape::convex_polygon(
                     vec![b2, b2 - d * 8.0 + n, b2 - d * 8.0 - n],
@@ -203,17 +246,14 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                 ));
                 // Labels only on the centre's links: the outer ones converge on shared targets and
                 // their labels would overlap. Their field is in the node's hover text.
-                if e.from != g.center && e.to != g.center {
+                if !centre_link {
                     continue;
                 }
                 let mid = a2 + (b2 - a2) * 0.5;
-                p.text(
-                    mid - vec2(0.0, 7.0),
-                    Align2::CENTER_CENTER,
-                    &e.field,
-                    FontId::proportional(10.5),
-                    MUTED,
-                );
+                let text = p.layout_no_wrap(e.field.clone(), FontId::proportional(10.5), CHIP_TEXT);
+                let chip = Rect::from_center_size(mid, text.size() + vec2(8.0, 2.0));
+                p.rect_filled(chip, CornerRadius::same(4), CHIP);
+                p.galley(chip.center() - text.size() / 2.0, text, CHIP_TEXT);
             }
             for n in &g.nodes {
                 let Some(c) = pos(&n.id) else { continue };
@@ -242,15 +282,15 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     });
                 r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, n.id.clone()));
                 let center = n.id == g.center;
-                p.circle_filled(c, R, CARD);
+                // The halo: a faint ring in the kind colour around the disc, stronger on the centre.
+                let halo = if center { 0.14 } else { 0.08 };
+                p.circle_stroke(c, R + 10.0, Stroke::new(3.0, color.gamma_multiply(halo)));
+                p.circle_filled(c, R, NODE_FILL);
                 p.circle_stroke(
                     c,
                     R,
-                    Stroke::new(if center || r.hovered() { 2.5 } else { 1.5 }, color),
+                    Stroke::new(if center || r.hovered() { 2.0 } else { 1.3 }, color),
                 );
-                if center {
-                    p.circle_stroke(c, R + 4.0, Stroke::new(1.0, color.gamma_multiply(0.5)));
-                }
                 let letter = n.id.chars().next().unwrap_or('?').to_string();
                 p.text(
                     c,
@@ -263,7 +303,7 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     c + vec2(0.0, R + 9.0),
                     Align2::CENTER_CENTER,
                     &n.id,
-                    FontId::monospace(12.0),
+                    crate::fonts::semibold(12.5),
                     color,
                 );
                 let title = if n.present {
@@ -276,7 +316,7 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     Align2::CENTER_CENTER,
                     title,
                     FontId::proportional(11.0),
-                    MUTED,
+                    TITLE.gamma_multiply(0.8),
                 );
                 if r.clicked() && !center && n.present {
                     out.push(Command::Select(n.id.clone()));

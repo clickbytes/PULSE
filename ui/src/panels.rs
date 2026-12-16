@@ -194,7 +194,8 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                 let filter = ui.add(
                     TextEdit::singleline(&mut m.filter_text)
                         .hint_text("Filter\u{2026} (Ctrl+K)")
-                        .desired_width(200.0),
+                        .desired_width(300.0)
+                        .margin(egui::Margin::symmetric(8, 3)),
                 );
                 if std::mem::take(&mut m.focus_filter) {
                     focus_and_select_all(ui.ctx(), &filter, &m.filter_text);
@@ -265,11 +266,15 @@ fn focus_and_select_all(ctx: &egui::Context, r: &egui::Response, text: &str) {
 
 fn chip(text: String, on: bool, color: Color32) -> egui::Button<'static> {
     let (fg, fill, stroke) = if on {
-        (color, color.gamma_multiply(0.18), color)
+        (
+            lighten(color),
+            color.gamma_multiply(0.2),
+            color.gamma_multiply(0.5),
+        )
     } else {
-        (MUTED, Color32::TRANSPARENT, LINE)
+        (MUTED, Color32::TRANSPARENT, crate::theme::INPUT_LINE)
     };
-    egui::Button::new(RichText::new(text).color(fg))
+    egui::Button::new(RichText::new(text).size(12.0).color(fg))
         .fill(fill)
         .stroke(Stroke::new(1.0, stroke))
         .corner_radius(CornerRadius::same(12))
@@ -873,7 +878,11 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                     for (i, e) in rows.iter().enumerate() {
                         let selected = i == m.project_sel;
                         let ok = e.health == Health::Repository;
-                        let fill = if selected { CARD } else { Color32::TRANSPARENT };
+                        let fill = if selected {
+                            crate::theme::ROW_SELECTED
+                        } else {
+                            Color32::TRANSPARENT
+                        };
                         // The row's click is registered before its contents, so the Remove button
                         // inside it wins its own clicks (REVIEW-SHELL1 SH1-1).
                         let r = ui
@@ -881,11 +890,7 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                         Frame::new()
                             .fill(fill)
                             .inner_margin(Margin::symmetric(8, 4))
-                            .stroke(if selected {
-                                Stroke::new(1.0, SELECTION)
-                            } else {
-                                Stroke::NONE
-                            })
+                            .stroke(Stroke::NONE)
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     let name = RichText::new(&e.name).strong().color(if ok {
@@ -969,7 +974,11 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                 if std::mem::take(&mut m.focus_open) && m.project_scan.entries.is_empty() {
                     edit.request_focus();
                 }
-                if ui.button("Open").on_hover_text("open the typed path (Enter)").clicked() {
+                // The primary action, filled in the accent as the prototype's primary buttons.
+                let open = egui::Button::new(RichText::new("Open").color(Color32::WHITE))
+                    .fill(crate::theme::ACCENT)
+                    .stroke(Stroke::NONE);
+                if ui.add(open).on_hover_text("open the typed path (Enter)").clicked() {
                     let t = m.open_text.clone();
                     m.open_repo(&t);
                 }

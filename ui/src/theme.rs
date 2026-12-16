@@ -72,7 +72,7 @@ pub fn apply(ctx: &egui::Context) {
     v.widgets.active.bg_stroke = egui::Stroke::new(1.0, ACCENT_LINE);
     v.widgets.active.fg_stroke = egui::Stroke::new(1.0, TEXT_STRONG);
     v.widgets.open.weak_bg_fill = ROW_SELECTED;
-    v.selection.bg_fill = Color32::from_rgba_unmultiplied(0xb2, 0xa1, 0xff, 60);
+    v.selection.bg_fill = ROW_SELECTED;
     v.selection.stroke = egui::Stroke::new(1.0, SELECTION);
     v.hyperlink_color = SELECTION;
     v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, LINE);

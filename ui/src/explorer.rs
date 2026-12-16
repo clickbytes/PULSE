@@ -206,15 +206,28 @@ fn item(ui: &mut egui::Ui, m: &Model, it: &OutlineItem, cmds: &mut Vec<Command>)
             cmds.push(Command::Select(it.id.clone()));
         }
     });
-    if selected {
-        ui.painter().set(
-            band,
-            Shape::rect_filled(
-                row.response.rect,
-                CornerRadius::same(3),
-                SELECTION.gamma_multiply(0.18),
-            ),
-        );
+    // A full-width band, as the prototype's tree: hover in the hover fill, the selection in the
+    // selected-row fill with a 2 px accent edge.
+    let mut rect = row.response.rect.expand2(egui::vec2(0.0, 2.0));
+    rect.set_left(ui.max_rect().left() - 4.0);
+    rect.set_right(ui.max_rect().right());
+    let hovered = ui.rect_contains_pointer(rect);
+    if selected || hovered {
+        let fill = if selected {
+            crate::theme::ROW_SELECTED
+        } else {
+            crate::theme::HOVER
+        };
+        let mut shapes = vec![Shape::rect_filled(rect, CornerRadius::ZERO, fill)];
+        if selected {
+            let edge = egui::Rect::from_min_size(rect.left_top(), egui::vec2(2.0, rect.height()));
+            shapes.push(Shape::rect_filled(
+                edge,
+                CornerRadius::ZERO,
+                crate::theme::ACCENT_LINE,
+            ));
+        }
+        ui.painter().set(band, Shape::Vec(shapes));
     }
 }
 
