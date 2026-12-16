@@ -103,9 +103,11 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         );
         return;
     };
+    // Only an answer for this record at this revision: never another revision's links.
+    let here = |k: &(pulse::view::RevSpec, String)| k.1 == id && k.0 == m.ui.revision;
     let g = match m.graph.as_ref() {
-        Some((k, Ok(g))) if k.1 == id => g,
-        Some((k, Err(e))) if k.1 == id => {
+        Some((k, Ok(g))) if here(k) => g,
+        Some((k, Err(e))) if here(k) => {
             ui.label(egui::RichText::new(format!("Error: {e}")).color(ROSE));
             return;
         }
@@ -117,6 +119,14 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         }
     };
     ui.horizontal(|ui| {
+        for h in [1usize, 2] {
+            let on = m.graph_hops.get() == h;
+            let t = if h == 1 { "1 hop" } else { "2 hops" };
+            if ui.selectable_label(on, t).clicked() {
+                m.graph_hops.set(h);
+            }
+        }
+        ui.add_space(8.0);
         ui.label(egui::RichText::new(format!("Relations of {}", g.center)).strong());
         ui.label(
             egui::RichText::new(format!(

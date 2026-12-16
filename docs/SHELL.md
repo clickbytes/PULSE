@@ -1,6 +1,11 @@
 # The main window: start dialog and docked shell
 
-Status: written 2026-12-16. Slice 1 (the project list and the start dialog) is built and reviewed (docs/REVIEW-SHELL1.md). S2 and S3 are built: the activity rail, the four-region default layout, the region toggles, and the Explorer with the projects and the records of the open project. S4 to S6 are planned. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) and the surface table of [UX.md](UX.md). What the window does today is in [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3).
+Status: written 2026-12-16. Slice 1 (the project list and the start dialog) is built and reviewed (docs/REVIEW-SHELL1.md). S2 and S3 are built: the activity rail, the four-region default layout, the region toggles, and the Explorer with the projects and the records of the open project. After the owner's screenshot of the prototype (16a6e98):
+- the rail has drawn icons, and a breadcrumb strip sits over the dock;
+- the Explorer is in sections (Projects, Records, Knowledge);
+- a first document, Relations, draws the declared links around the selected record (`Session::graph`; ui/src/graph.rs), with a 1 or 2 hop switch.
+
+S4 (per-record documents) to S6 are planned. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) and the surface table of [UX.md](UX.md). What the window does today is in [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3).
 
 ## 1. What the owner asked for
 
@@ -120,7 +125,7 @@ flowchart TD
 | S1b | The scan runs off the UI thread (R-SH1, SH1-6: 846 ms for 5000 folders in a debug build). The view worker exists only while a repository is open, and the start dialog runs without one, so this needs its own short-lived thread. Today's API and tests also expect the scan to finish at once (`add_project` then `visible_projects`). Not started. |
 | S2 | The default layout has the four regions, an old saved layout still loads, and the walkthrough and attack still pass (16/16, 20/20). **Met** in 1413684 and the next commit: the four regions, Explorer (projects), the rail, and the Ctrl+B and Ctrl+J toggles (test `ctrl_b_and_ctrl_j_...`). The real window on Windows passed walkthrough 16/16 and attack 20/20 with exit code 0 on the new layout. |
 | S3 | Explorer lists the open project's claims; Ctrl+B and Ctrl+J toggle and restore. **Met**: `Session::outline` (Haiku; 98 records in half-life-3 at HEAD, counted outside the core) is read on the worker only while an Explorer tab is in the dock. Groups of more than 12 records start folded, and a click selects the record (test `the_explorer_lists_...`). The toggles came with S2. |
-| S4 | Two revisions of one claim open side by side (UX.md "Documents"). |
+| S4 | Two revisions of one claim open side by side (UX.md "Documents"). Partial: the Relations document, which follows the selection, comes first. Tabs per record are still to do: Tab is a Copy enum stored in the layout, so record tabs need a separate list of open ids. |
 | S5 | The header shows the lab, and the dialog groups entries by lab. |
 | S6 | Ctrl+K finds a claim id, a term and a command. |
 

@@ -48,6 +48,13 @@ fn the_relations_tab_draws_the_neighbours_and_a_click_selects() {
     ] {
         assert!(h.query_all_by_label(id).next().is_some(), "{id} is drawn");
     }
+    // One hop: the four sources only.
+    h.get_by_label("1 hop").click();
+    settle(&mut h);
+    let g = h.state().model.graph.as_ref().unwrap().1.as_ref().unwrap();
+    assert_eq!((g.hops, g.nodes.len()), (1, 5));
+    h.get_by_label("2 hops").click();
+    settle(&mut h);
     // S-0001 is also a link in the Evidence tab; the graph's node is the last one drawn.
     h.query_all_by_label("S-0001").last().unwrap().click();
     settle(&mut h);

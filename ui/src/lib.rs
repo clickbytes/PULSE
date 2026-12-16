@@ -148,6 +148,8 @@ pub struct Model {
     pub pending_graph: Option<(RevSpec, String)>,
     /// Whether a Relations tab is in the dock (the graph is asked only then).
     pub want_graph: bool,
+    /// How many hops the Relations tab shows (1 or 2); a Cell, since the tab draws from `&Model`.
+    pub graph_hops: std::cell::Cell<usize>,
     pub pending_inspector: Option<(RevSpec, String)>,
     pub pending_retro: Option<(RevSpec, String)>,
     pub pending_revisions: bool,
@@ -212,6 +214,7 @@ impl Model {
             graph: None,
             pending_graph: None,
             want_graph: false,
+            graph_hops: std::cell::Cell::new(2),
             pending_base: None,
             pending_inspector: None,
             pending_retro: None,
@@ -757,12 +760,11 @@ impl Model {
         }
         let present = matches!(&self.inspector, Some((k, Ok(i))) if *k == ik && i.presence == Presence::Present);
         // The graph waits for the Inspector's answer, and is asked only for a record that is there.
-        if self.want_graph
-            && present
-            && self.graph.as_ref().map(|(k, _)| k) != Some(&ik)
-            && self.pending_graph.as_ref() != Some(&ik)
-        {
-            w.submit(Kind::Graph, Job::Graph(rev.clone(), id.clone(), 2));
+        let hops = self.graph_hops.get();
+        let graph_fits = matches!(&self.graph, Some((k, a)) if *k == ik
+            && a.as_ref().map_or(true, |g| g.hops == hops));
+        if self.want_graph && present && !graph_fits && self.pending_graph.as_ref() != Some(&ik) {
+            w.submit(Kind::Graph, Job::Graph(rev.clone(), id.clone(), hops));
             self.pending_graph = Some(ik.clone());
             self.recomputations += 1;
         }
