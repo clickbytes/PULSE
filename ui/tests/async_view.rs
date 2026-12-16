@@ -61,10 +61,14 @@ fn a_revision_change_shows_loading_for_the_queue_and_the_row_keys_wait() {
     w.h.event(eframe::egui::Event::Text("9444f6d^".into()));
     w.h.run();
     w.h.key_press(Key::Enter);
-    w.h.step();
-    w.h.step();
-    w.h.step();
-    assert!(w.has("loading queue at 3c1912f\u{2026}"));
+    // "loading" must be drawn in a frame after Enter. A fixed frame count raced a fast runner,
+    // whose answer could arrive before the third frame (CI-LINUX-FLAKES).
+    let mut seen = false;
+    for _ in 0..3 {
+        w.h.step();
+        seen |= w.has("loading queue at 3c1912f\u{2026}");
+    }
+    assert!(seen, "the queue showed no loading line after the revision change");
     // J while the queue loads is ignored instead of making the UI thread load a commit.
     let before = w.h.state().model.ui.selected.clone();
     w.h.key_press(Key::J);
