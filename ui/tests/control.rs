@@ -953,3 +953,38 @@ fn c83_3_old_crash_leftovers_are_removed_young_ones_stay() {
     assert!(!old.exists(), "the old leftover is removed");
     assert!(young.exists(), "a young temporary file stays");
 }
+
+/// REVIEW-CLOSE3 CL3-1: the cleanup removes only names `write_shot` makes. A user's old file that
+/// shares the prefix, and another target's leftover (`a.png.x.png`), stay.
+#[test]
+fn cl3_1_cleanup_keeps_files_it_did_not_make() {
+    let d = tempfile::tempdir().unwrap();
+    let two_hours_ago = std::time::SystemTime::now() - Duration::from_secs(7200);
+    let names = [
+        ".a.png.notes.tmp",
+        ".a.png.x.png.1-2-3.tmp",
+        ".a.png.1-2.tmp",
+        ".a.png.7-8-9.tmp",
+    ];
+    for n in names {
+        let p = d.path().join(n);
+        std::fs::write(&p, b"x").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&p)
+            .unwrap()
+            .set_modified(two_hours_ago)
+            .unwrap();
+    }
+    pulse_ui::control::write_shot(&d.path().join("a.png"), b"\x89PNG x").unwrap();
+    for n in &names[..3] {
+        assert!(
+            d.path().join(n).exists(),
+            "{n} is not a leftover of a.png and stays"
+        );
+    }
+    assert!(
+        !d.path().join(names[3]).exists(),
+        "the real leftover is removed"
+    );
+}

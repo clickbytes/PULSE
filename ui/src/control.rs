@@ -456,7 +456,18 @@ pub fn write_shot(target: &Path, png: &[u8]) -> Result<(), String> {
                 .ok()
                 .and_then(|t| t.elapsed().ok())
                 .is_some_and(|age| age > Duration::from_secs(3600));
-            if f.starts_with(&prefix) && f.ends_with(".tmp") && old {
+            // Only names this function makes: `.{name}.{pid}-{seq}-{nanos}.tmp` (REVIEW-CLOSE3 CL3-1).
+            let ours = f
+                .strip_prefix(&prefix)
+                .and_then(|r| r.strip_suffix(".tmp"))
+                .is_some_and(|mid| {
+                    let parts: Vec<&str> = mid.split('-').collect();
+                    parts.len() == 3
+                        && parts
+                            .iter()
+                            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+                });
+            if ours && old {
                 let _ = std::fs::remove_file(e.path());
             }
         }
