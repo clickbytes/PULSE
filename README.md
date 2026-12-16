@@ -8,6 +8,23 @@ PULSE is a local workspace for coordinating research across projects and AI agen
 
 This repository contains the product specification, interactive design references, synthetic acceptance data, experiments, and the first implementation: a Rust core with a command line (`pulse`) and a window (`pulse-ui`), both of which read real research repositories without changing them. Run the window with `cargo run -p pulse-ui --release -- <path to a research repository>`. What is built and verified is listed in [Architecture, as built](docs/ARCHITECTURE.md#as-built-iterations-1-to-3). Unpack the whole directory and open START.html in a browser. The prototype alone also works offline. Use the original files locally if a repository viewer displays HTML as text.
 
+## Run it
+
+Requirements: a Rust toolchain, `git` on the `PATH`, and Python 3 for the oracles and the control client. Commands run from this folder.
+
+| What | Command |
+|---|---|
+| The window on a research repository | `cargo run -p pulse-ui --release -- D:\Git\origins\half-life-3` |
+| The window with the wgpu renderer (for machines without OpenGL 2) | `PULSE_RENDERER=wgpu cargo run -p pulse-ui --release --features wgpu -- <repo>`; in PowerShell set `$env:PULSE_RENDERER="wgpu"` first |
+| The command line | `cargo run -p pulse --release -- inbox <repo>`; every command is in [docs/CLI.md](docs/CLI.md) |
+| A keyboard walkthrough of the window | [docs/UI-WALKTHROUGH.md](docs/UI-WALKTHROUGH.md) |
+| All tests | `cargo test --workspace` |
+| The real window, driven through the control channel | `pwsh -File tools/windows_window.ps1` on Windows; `tools/linux_window.sh` in Docker (header of the script); both also run in CI |
+| The Linux test suite in Docker | `tools/linux_test.sh` (header of the script) |
+| The independent oracles | `py -3 -B tools/oracle_real.py`, `py -3 -B tools/oracle_registry.py` |
+
+The window writes only its state file; with `--control` also a token file, `control.port`, `control.log` and screenshots under the write root given ([docs/CONTROL-CHANNEL.md](docs/CONTROL-CHANNEL.md)).
+
 ## A five-minute walkthrough
 
 1. Open SEED and select C-017. Inspect F-042 and F-057. A finding about nine samples and a counterexample to a broader claim can both be valid.
