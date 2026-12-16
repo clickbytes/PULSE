@@ -34,6 +34,10 @@ Goal set by the owner: close what is open, UI or not. Branch `iter/it3-closing` 
 | Stale documents | README said the application was not built; M0-M1 report said WP6 not started; ARCHITECTURE gained "As built"; ACCEPTANCE gained the status of A01-A05 | |
 | What only the owner can close | `docs/OWNER-DECISIONS.md`: nine questions, each with a recommendation | |
 | The Linux real-window run becomes a CI job (Sonnet) | `window-linux` in `ci.yml`; the script fails on any FAIL or a missing screenshot | first run in GitHub Actions at 0d71233: walkthrough 16/16, attack 20/20, "window run: OK" |
+| The real window as a CI job on Windows (Sonnet, then Haiku) | first run failed: the hosted runner has no OpenGL 2 (egui_glow); fixed with an opt-in wgpu renderer on the DX12 software adapter | run 49839270715 at 715beb6: all six jobs green; walkthrough 16/16, attack 20/20, CloseMainWindow exit 0 (K6 evidence) |
+
+**Continuation on 2026-12-16 (16:22 to about 17:05, lead with three Haiku workers at high effort).** H1 wgpu renderer and Windows script fixes; H2 register, D39, oracle rule, Docker validation (found a git-version dependency: Debian's git 2.39 answers "missing" for a gitlink); H3 a third review (`docs/REVIEW-CLOSE3.md`) and fixes for its nits. Closed with a test that fails on the old code: IT3-S9 (F5 and `git replace`), CL3-1 (cleanup removed other files), CL3-2 (size limit skipped on the slow read path), CL3-6, CL3-10, the git 2.39 gitlink case; also CL3-3 to CL3-5, CL3-7 to CL3-9, IT4-N8, IT2-N8 (D39 and the oracle), CI-WIN-GL. Register: 48 of 58 closed, 0 open bugs. Tests: 122 core, 82 window on Windows; 205 in the Linux container.
+
 
 **Register state at 21:15.** 56 rows: 39 closed, 17 open, of which 0 bugs; the open ones are deferred by a recorded decision or wait for the owner (`docs/OPEN-ITEMS.md`). Tests: 197 in the workspace, all passing on Windows; CI green on ubuntu and windows at each pushed commit except 07bb1a5 (the flake above).
 
