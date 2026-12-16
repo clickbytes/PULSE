@@ -498,7 +498,7 @@ fn absent_box(ui: &mut egui::Ui, id: &str, at: &str) {
         });
 }
 
-fn header(ui: &mut egui::Ui, i: &Inspector) {
+fn header(ui: &mut egui::Ui, m: &Model, i: &Inspector) {
     ui.horizontal(|ui| {
         ui.label(mono(&i.id).size(20.0).strong());
         if let Some(k) = &i.kind {
@@ -506,6 +506,18 @@ fn header(ui: &mut egui::Ui, i: &Inspector) {
         }
         if let Some(s) = &i.status {
             status_pill(ui, s);
+        }
+        // As "Open C-017" in prototypes/PULSE_SEED.html: show this record's links as a graph.
+        if i.presence == pulse::view::Presence::Present {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .small_button("Show relations")
+                    .on_hover_text("Show what this record rests on and what rests on it")
+                    .clicked()
+                {
+                    m.focus_request.set(Some(crate::Tab::Relations));
+                }
+            });
         }
     });
     for w in &i.warnings {
@@ -566,7 +578,7 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                         )));
                     });
             }
-            header(ui, i);
+            header(ui, m, i);
             if m.pending_retro.is_some() {
                 ui.label(muted("loading corrections\u{2026}"));
             }

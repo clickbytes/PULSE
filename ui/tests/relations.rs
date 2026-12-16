@@ -63,3 +63,27 @@ fn the_relations_tab_draws_the_neighbours_and_a_click_selects() {
     let g = h.state().model.graph.as_ref().unwrap();
     assert_eq!(g.0 .1, "S-0001");
 }
+
+/// The Inspector's "Show relations" brings the Relations tab forward, and back if it was closed.
+#[test]
+fn show_relations_in_the_inspector_brings_the_tab_back() {
+    let (_t, repo) = clone_bundle("half-life-3");
+    let mut app = PulseApp::new(Some(&repo));
+    let p = app.dock.find_tab(&pulse_ui::Tab::Relations).unwrap();
+    app.dock.remove_tab(p);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+    settle(&mut h);
+    h.state_mut()
+        .model
+        .run(pulse::command::Command::Select("C-0013".into()));
+    settle(&mut h);
+    h.get_by_label("Show relations").click();
+    settle(&mut h);
+    assert!(h.state().dock.find_tab(&pulse_ui::Tab::Relations).is_some());
+    assert_eq!(h.state().model.focus, pulse_ui::Tab::Relations);
+    assert_eq!(h.state().model.graph.as_ref().unwrap().0 .1, "C-0013");
+}
