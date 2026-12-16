@@ -1,6 +1,13 @@
 # THEME: how to make the window's layout and look match the prototype
 
-Status: research, 2026-12-16, on the owner's request ("we want this layout and design theme to be nicer; we need to research how"). No code has changed yet. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) (its dark theme). The window today is [ui/src/theme.rs](../ui/src/theme.rs), [panels.rs](../ui/src/panels.rs), [explorer.rs](../ui/src/explorer.rs) and [graph.rs](../ui/src/graph.rs).
+Status: research, 2026-12-16, on the owner's request ("we want this layout and design theme to be nicer; we need to research how"). The owner then asked for 40 minutes of work on the look ("fresh, compact, orderly"). Built in 0dcda99 and b2c0901:
+- **T1:** role tokens.
+- **T2:** Inter 4.1 in three weights (OFL), with the caption and heading helpers.
+- **T3:** `theme::dock_style`.
+- **T4 and T6, in part:** tinted pills, full-width tree rows, quieter chips, an accent primary button, and the violet status bar.
+- **T8:** the Relations canvas: dot grid, glow, halo nodes and label chips.
+
+Not done: T5 (the prototype's icons; the rail still has drawn shapes), the `widgets.rs` component module, and the gallery snapshot (T7). O12 to O14 were taken at the recommended answers, since the owner asked to proceed. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) (its dark theme). The window today is [ui/src/theme.rs](../ui/src/theme.rs), [panels.rs](../ui/src/panels.rs), [explorer.rs](../ui/src/explorer.rs) and [graph.rs](../ui/src/graph.rs).
 
 ## 1. Method
 

@@ -1315,19 +1315,30 @@ pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
         .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+        .default_width(620.0)
         .show(ctx, |ui| {
-            egui::Grid::new("keys")
-                .num_columns(2)
-                .spacing([16.0, 6.0])
-                .show(ui, |ui| {
-                    for c in pulse::command::CATALOG {
-                        ui.label(mono(c.key).color(SELECTION));
-                        ui.add(Label::new(c.help).wrap());
-                        ui.end_row();
-                    }
-                });
-            ui.add_space(6.0);
+            // Wide enough that most lines fit on one row; scrolls when the window is short.
+            ui.set_width(600.0);
             ui.label(muted("F1 or ? opens this list, Esc closes it."));
+            ui.add_space(4.0);
+            let max_h = (ctx.content_rect().height() - 240.0).max(160.0);
+            egui::ScrollArea::vertical()
+                .max_height(max_h)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    egui::Grid::new("keys")
+                        .num_columns(2)
+                        .spacing([18.0, 7.0])
+                        .striped(true)
+                        .min_col_width(130.0)
+                        .show(ui, |ui| {
+                            for c in pulse::command::CATALOG {
+                                ui.label(mono(c.key).color(SELECTION));
+                                ui.add(Label::new(c.help).wrap());
+                                ui.end_row();
+                            }
+                        });
+                });
         });
     if !open {
         m.help_open = false;

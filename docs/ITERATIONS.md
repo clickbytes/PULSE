@@ -188,3 +188,14 @@ The owner asked for a start window that picks a project from "our projects". Pro
 | Prototype round (from 18:22, after the owner's screenshot of PULSE_SEED.html) | Lead: rail icons drawn with lines, a pulse mark, breadcrumbs with region switches, and the Relations tab (ui/src/graph.rs) with a 1 or 2 hop switch. Haiku: the sectioned Explorer (ui/src/explorer.rs). Haiku: `Session::graph`, with its oracle from git objects | 16a6e98, d8b3814; 251 workspace tests and 9 snapshots pass; the real window passes 16/16 and 20/20 |
 | Not done | S1b (scan off the UI thread), S4 (documents), S5 (labs), S6 (palette); control-channel commands for projects and regions | docs/SHELL.md section 6 |
 
+## Look session (2026-12-16, from 19:50, lead and two Haiku workers)
+
+The owner asked first for research on making the layout and theme nicer, then for 40 minutes to make the window look fresh, compact and orderly. The research is [THEME.md](THEME.md); it drew on the prototype's design tokens, which a worker extracted with line numbers.
+
+| Step | Result | Evidence |
+|---|---|---|
+| Research | THEME.md covers the causes, the prototype tokens, what egui 0.38 offers, Rerun's approach, and plan T1 to T9; O12 to O14 recorded | 9b876d0 |
+| Fonts (Haiku) | Inter 4.1, Regular, Medium and SemiBold, OFL, in ui/assets/fonts with source and licence | 0dcda99 |
+| Tokens, dock and density (lead) | Seven surfaces, square tabs with the focus in the accent, 13 px body, tinted pills, tracked captions, the violet status bar | 0dcda99 |
+| Rows, chips and canvas | Full-width tree rows (lead); the Relations canvas with grid, glow and halos (Haiku) | b2c0901; 253 workspace tests and 9 snapshots pass |
+
