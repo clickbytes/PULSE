@@ -934,7 +934,7 @@ fn put_back(dock: &mut DockState<Tab>, region: Region, tabs: Vec<Tab>) {
     let root = NodeIndex::root();
     match region {
         Region::Bottom => {
-            s.split_below(root, 0.72, tabs);
+            s.split_below(root, 0.8, tabs);
         }
         Region::Left => {
             let target = if s[root].is_vertical() {
@@ -952,7 +952,7 @@ fn put_back(dock: &mut DockState<Tab>, region: Region, tabs: Vec<Tab>) {
 fn default_dock() -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Queue, Tab::Relations]);
     let s = dock.main_surface_mut();
-    let [top, _bottom] = s.split_below(NodeIndex::root(), 0.72, vec![Tab::History]);
+    let [top, _bottom] = s.split_below(NodeIndex::root(), 0.8, vec![Tab::History]);
     // egui_dock returns [old, new]; `fraction` is the share of the left (or top) child, which for
     // split_left is the new node (checked on the snapshot, whatever the doc comment says).
     let [centre, _left] = s.split_left(top, 0.17, vec![Tab::Explorer]);
