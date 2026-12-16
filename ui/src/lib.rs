@@ -2,6 +2,8 @@
 //! its state only through `pulse::command::apply`. The binary (`main.rs`) is thin so tests can
 //! drive the app without a window.
 pub mod control;
+mod explorer;
+mod graph;
 mod panels;
 pub mod theme;
 mod worker;
@@ -27,6 +29,8 @@ pub enum Tab {
     Inspector,
     Evidence,
     History,
+    /// The declared links around the selected record, drawn as a graph (ui/src/graph.rs).
+    Relations,
 }
 
 impl Tab {
@@ -37,6 +41,7 @@ impl Tab {
             Tab::Inspector => "Inspector",
             Tab::Evidence => "Evidence",
             Tab::History => "History",
+            Tab::Relations => "Relations",
         }
     }
 }
@@ -138,6 +143,11 @@ pub struct Model {
     pub pending_outline: Option<RevSpec>,
     /// Set by the shell each frame: whether an Explorer tab is in the dock.
     pub want_outline: bool,
+    /// The Relations tab's graph, keyed by (revision, record).
+    pub graph: Option<((RevSpec, String), Answer<pulse::view::GraphView>)>,
+    pub pending_graph: Option<(RevSpec, String)>,
+    /// Whether a Relations tab is in the dock (the graph is asked only then).
+    pub want_graph: bool,
     pub pending_inspector: Option<(RevSpec, String)>,
     pub pending_retro: Option<(RevSpec, String)>,
     pub pending_revisions: bool,
@@ -199,6 +209,9 @@ impl Model {
             outline: None,
             pending_outline: None,
             want_outline: false,
+            graph: None,
+            pending_graph: None,
+            want_graph: false,
             pending_base: None,
             pending_inspector: None,
             pending_retro: None,
@@ -375,6 +388,8 @@ impl Model {
         self.queue = None;
         self.outline = None;
         self.pending_outline = None;
+        self.graph = None;
+        self.pending_graph = None;
         self.base = None;
         self.inspector = None;
         self.retro = None;
@@ -497,6 +512,8 @@ impl Model {
                 self.queue = None;
                 self.outline = None;
                 self.pending_outline = None;
+                self.graph = None;
+                self.pending_graph = None;
                 self.base = None;
                 self.inspector = None;
                 self.retro = None;
@@ -567,6 +584,7 @@ impl Model {
         self.pending_queue.is_some()
             || self.pending_base.is_some()
             || self.pending_outline.is_some()
+            || self.pending_graph.is_some()
             || self.pending_inspector.is_some()
             || self.pending_retro.is_some()
             || self.pending_revisions
@@ -633,6 +651,7 @@ impl Model {
                     self.pending_queue = None;
                     self.pending_base = None;
                     self.pending_outline = None;
+                    self.pending_graph = None;
                     self.pending_inspector = None;
                     self.pending_retro = None;
                     self.pending_revisions = false;
@@ -660,6 +679,11 @@ impl Model {
                 (Kind::Retro, Done::Retro(a)) => {
                     if let Some(k) = self.pending_retro.take() {
                         self.retro = Some((k, a));
+                    }
+                }
+                (Kind::Graph, Done::Graph(a)) => {
+                    if let Some(k) = self.pending_graph.take() {
+                        self.graph = Some((k, a));
                     }
                 }
                 (Kind::Outline, Done::Outline(a)) => {
@@ -732,6 +756,16 @@ impl Model {
             self.recomputations += 1;
         }
         let present = matches!(&self.inspector, Some((k, Ok(i))) if *k == ik && i.presence == Presence::Present);
+        // The graph waits for the Inspector's answer, and is asked only for a record that is there.
+        if self.want_graph
+            && present
+            && self.graph.as_ref().map(|(k, _)| k) != Some(&ik)
+            && self.pending_graph.as_ref() != Some(&ik)
+        {
+            w.submit(Kind::Graph, Job::Graph(rev.clone(), id.clone(), 2));
+            self.pending_graph = Some(ik.clone());
+            self.recomputations += 1;
+        }
         if rev == RevSpec::Head {
             self.retro = None;
         } else if present
@@ -874,7 +908,7 @@ const HEAD_CHECK: Duration = Duration::from_secs(10);
 pub const NARROW_WIDTH: f32 = 900.0;
 
 fn narrow_dock() -> DockState<Tab> {
-    let mut dock = DockState::new(vec![Tab::Queue]);
+    let mut dock = DockState::new(vec![Tab::Queue, Tab::Relations]);
     dock.main_surface_mut().split_below(
         NodeIndex::root(),
         0.45,
@@ -905,7 +939,7 @@ fn put_back(dock: &mut DockState<Tab>, region: Region, tabs: Vec<Tab>) {
 /// The four regions of docs/SHELL.md S2: Explorer on the left, the Queue in the centre, Inspector
 /// and Evidence on the right, History at the bottom. Every tab can be dragged elsewhere.
 fn default_dock() -> DockState<Tab> {
-    let mut dock = DockState::new(vec![Tab::Queue]);
+    let mut dock = DockState::new(vec![Tab::Queue, Tab::Relations]);
     let s = dock.main_surface_mut();
     let [top, _bottom] = s.split_below(NodeIndex::root(), 0.72, vec![Tab::History]);
     // egui_dock returns [old, new]; `fraction` is the share of the left (or top) child, which for
@@ -920,7 +954,7 @@ struct Viewer<'a> {
     model: &'a Model,
     out: &'a mut Vec<Command>,
     /// A project the Explorer asked to open; opened after the dock is drawn.
-    open: &'a mut Option<PathBuf>,
+    explorer: &'a mut explorer::ExplorerOut,
 }
 
 impl TabViewer for Viewer<'_> {
@@ -950,11 +984,12 @@ impl TabViewer for Viewer<'_> {
             .inner_margin(egui::Margin::same(10))
             .stroke(egui::Stroke::new(1.0, outline));
         frame.show(ui, |ui| match tab {
-            Tab::Explorer => panels::explorer(ui, self.model, self.open, self.out),
+            Tab::Explorer => panels::explorer(ui, self.model, self.explorer, self.out),
             Tab::Queue => panels::queue(ui, self.model, self.out),
             Tab::Inspector => panels::inspector(ui, self.model, self.out),
             Tab::Evidence => panels::evidence(ui, self.model, self.out),
             Tab::History => panels::history(ui, self.model),
+            Tab::Relations => graph::relations(ui, self.model, self.out),
         });
     }
 }
@@ -1236,6 +1271,9 @@ impl PulseApp {
             self.model.refresh_head();
         }
         self.model.want_outline = self.dock.find_tab(&Tab::Explorer).is_some();
+        // Either dock: the narrow one is drawn below NARROW_WIDTH.
+        self.model.want_graph = self.dock.find_tab(&Tab::Relations).is_some()
+            || self.dock_narrow.find_tab(&Tab::Relations).is_some();
         self.model.refresh();
         self.check_head_when_due(&ctx);
         let narrow = ctx.content_rect().width() < NARROW_WIDTH;
@@ -1254,12 +1292,13 @@ impl PulseApp {
         panels::top_bar(ui, &mut self.model, &mut out);
         panels::status_bar(ui, &self.model);
         panels::rail(ui, &mut self.model);
-        let mut open_project: Option<PathBuf> = None;
+        panels::breadcrumbs(ui, &mut self.model);
+        let mut ex = explorer::ExplorerOut::default();
         {
             let mut viewer = Viewer {
                 model: &self.model,
                 out: &mut out,
-                open: &mut open_project,
+                explorer: &mut ex,
             };
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(theme::BG))
@@ -1281,7 +1320,12 @@ impl PulseApp {
         if let Some(r) = self.model.toggle_region.take() {
             self.toggle(r);
         }
-        if let Some(p) = open_project {
+        if ex.add_project {
+            self.model.open_dialog = true;
+            self.model.focus_open = true;
+            self.model.rescan_projects();
+        }
+        if let Some(p) = ex.open {
             let text = p.display().to_string();
             self.model.open_text = text.clone();
             self.model.open_repo(&text);
@@ -1336,11 +1380,11 @@ impl PulseApp {
         self.model.refresh();
         panels::top_bar(ui, &mut self.model, &mut out);
         panels::status_bar(ui, &self.model);
-        let mut ignored_open = None;
+        let mut ignored = explorer::ExplorerOut::default();
         let mut viewer = Viewer {
             model: &self.model,
             out: &mut out,
-            open: &mut ignored_open,
+            explorer: &mut ignored,
         };
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
@@ -1648,7 +1692,7 @@ impl PulseApp {
                         }
                     }
                 }
-                Tab::Explorer | Tab::Inspector | Tab::History => {}
+                Tab::Explorer | Tab::Inspector | Tab::History | Tab::Relations => {}
             }
             if i.consume_key(Modifiers::NONE, Key::A) {
                 out.push(Command::ToggleAuthorFilter);

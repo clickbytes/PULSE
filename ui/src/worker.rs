@@ -3,7 +3,7 @@
 //! cannot show a stale record. The worker also skips requests that are already superseded.
 use eframe::egui;
 use pulse::view::{
-    Inspector, Outline, QueueFilter, QueueView, RetroView, RevSpec, Revision, Session,
+    GraphView, Inspector, Outline, QueueFilter, QueueView, RetroView, RevSpec, Revision, Session,
 };
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -20,9 +20,10 @@ pub enum Kind {
     Revisions,
     Head,
     Outline,
+    Graph,
 }
 
-pub const KINDS: [Kind; 7] = [
+pub const KINDS: [Kind; 8] = [
     Kind::Queue,
     Kind::Base,
     Kind::Inspect,
@@ -30,6 +31,7 @@ pub const KINDS: [Kind; 7] = [
     Kind::Revisions,
     Kind::Head,
     Kind::Outline,
+    Kind::Graph,
 ];
 
 pub enum Job {
@@ -42,6 +44,8 @@ pub enum Job {
     Head,
     /// Every record of a revision, grouped by kind, for the Explorer (docs/SHELL.md S3).
     Outline(RevSpec),
+    /// The declared links around one record, for the Relations tab: revision, id, hops.
+    Graph(RevSpec, String, usize),
     /// Panics inside the worker; lets a test prove a panic becomes an error answer.
     #[doc(hidden)]
     TestPanic,
@@ -55,6 +59,7 @@ pub enum Done {
     Revisions(Answer<Vec<Revision>>),
     Head(Answer<String>),
     Outline(Answer<Outline>),
+    Graph(Answer<GraphView>),
 }
 
 pub struct Resp {
@@ -90,6 +95,7 @@ fn failed(kind: Kind, msg: String) -> Done {
         Kind::Revisions => Done::Revisions(Err(msg)),
         Kind::Head => Done::Head(Err(msg)),
         Kind::Outline => Done::Outline(Err(msg)),
+        Kind::Graph => Done::Graph(Err(msg)),
     }
 }
 
@@ -110,6 +116,7 @@ fn compute(s: &Session, job: Job) -> (Kind, Done) {
         Job::Revisions => (Kind::Revisions, Done::Revisions(s.revisions().map_err(e))),
         Job::Head => (Kind::Head, Done::Head(s.git().commit("HEAD").map_err(e))),
         Job::Outline(r) => (Kind::Outline, Done::Outline(s.outline(&r).map_err(e))),
+        Job::Graph(r, id, hops) => (Kind::Graph, Done::Graph(s.graph(&r, &id, hops).map_err(e))),
         Job::TestPanic => panic!("test panic in a view call"),
     }
 }

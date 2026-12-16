@@ -3,6 +3,7 @@
 #![cfg(feature = "snapshots")]
 mod support;
 use eframe::egui::Key;
+use egui_kittest::kittest::Queryable;
 use support::window_stable;
 
 fn win(name: &str) -> support::Win {
@@ -16,6 +17,18 @@ fn snapshot_c0013_selected() {
     // Clear the filter text the jump left behind, so the whole queue is visible.
     w.clear_filter();
     w.h.snapshot("window_c0013");
+}
+
+#[test]
+fn snapshot_relations_c0013() {
+    let mut w = win("snapshot_relations_c0013");
+    w.select("C-0013");
+    w.clear_filter();
+    w.h.get_by_label("Relations").click();
+    for _ in 0..40 {
+        w.h.run();
+    }
+    w.h.snapshot("window_relations_c0013");
 }
 
 #[test]

@@ -151,6 +151,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
         )
         .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
+                logo(ui);
                 ui.label(RichText::new("PULSE").strong().size(17.0).color(SELECTION));
                 if let Some(name) = m.repo.as_ref().and_then(|p| p.file_name()) {
                     ui.label(muted(name.to_string_lossy()));
@@ -1018,85 +1019,15 @@ fn folder_name(p: &std::path::Path) -> String {
         .unwrap_or_else(|| p.display().to_string())
 }
 
-/// The Explorer tab (docs/SHELL.md S2): the user's projects, the open one marked. A click asks
-/// the shell to open a project (`open`); the claims tree of the open project comes with S3.
+/// The Explorer tab (docs/SHELL.md S2, S3): drawn by `explorer.rs`. Its projects requests come
+/// back in `req`; record clicks are `Command`s in `out`.
 pub fn explorer(
     ui: &mut egui::Ui,
     m: &Model,
-    open: &mut Option<std::path::PathBuf>,
+    req: &mut crate::explorer::ExplorerOut,
     out: &mut Vec<Command>,
 ) {
-    use pulse::projects::Health;
-    ui.label(muted("PROJECTS"));
-    ui.add_space(4.0);
-    if m.project_scan.entries.is_empty() {
-        ui.label(muted("No projects in the list. Ctrl+O adds them."));
-    }
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            for (i, e) in m.project_scan.entries.iter().enumerate() {
-                let here = m.project_is_open.get(i).copied().unwrap_or(false);
-                let ok = e.health == Health::Repository;
-                let text = RichText::new(&e.name).color(if here {
-                    SELECTION
-                } else if ok {
-                    Color32::WHITE
-                } else {
-                    MUTED
-                });
-                let r = ui
-                    .add(Label::new(if here { text.strong() } else { text }).sense(Sense::click()))
-                    .on_hover_text(e.path.display().to_string());
-                if r.clicked() && ok && !here {
-                    *open = Some(e.path.clone());
-                }
-            }
-            ui.add_space(4.0);
-            ui.label(muted("Ctrl+O manages the list."));
-            ui.add_space(10.0);
-            outline_tree(ui, m, out);
-        });
-}
-
-/// The open project's records grouped by kind (docs/SHELL.md S3). A click selects the record, as
-/// the Queue does; the tree is read on the worker.
-fn outline_tree(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
-    let Some((_, answer)) = &m.outline else {
-        if m.pending_outline.is_some() {
-            ui.label(muted("reading records\u{2026}"));
-        }
-        return;
-    };
-    match answer {
-        Err(e) => {
-            ui.label(RichText::new(format!("records: {e}")).color(ROSE));
-        }
-        Ok(o) => {
-            ui.label(muted(format!("RECORDS \u{b7} {}", o.total)));
-            for g in &o.groups {
-                egui::CollapsingHeader::new(format!("{} ({})", g.kind, g.items.len()))
-                    .id_salt(("outline", &g.kind))
-                    .default_open(g.items.len() <= 12)
-                    .show(ui, |ui| {
-                        for it in &g.items {
-                            let selected = m.ui.selected.as_deref() == Some(it.id.as_str());
-                            let text = RichText::new(&it.id).monospace().color(if selected {
-                                SELECTION
-                            } else {
-                                SKY
-                            });
-                            let r = ui
-                                .add(Label::new(text).sense(Sense::click()))
-                                .on_hover_text(&it.title);
-                            if r.clicked() {
-                                out.push(Command::Select(it.id.clone()));
-                            }
-                        }
-                    });
-            }
-        }
-    }
+    crate::explorer::show(ui, m, req, out);
 }
 
 /// The activity rail (UX.md): fixed, never docked, so a route to the queue is never lost.
@@ -1112,30 +1043,208 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
         )
         .show(ui, |ui| {
             ui.vertical_centered(|ui| {
-                let item =
-                    |ui: &mut egui::Ui, label: &str, hover: &str, on: bool, enabled: bool| {
-                        let text = RichText::new(label).strong().size(15.0).color(if on {
-                            SELECTION
-                        } else {
-                            MUTED
-                        });
-                        ui.add_enabled(
-                            enabled,
-                            egui::Button::new(text)
-                                .frame(false)
-                                .min_size(egui::vec2(32.0, 32.0)),
-                        )
-                        .on_hover_text(hover)
-                        .on_disabled_hover_text(hover)
-                        .clicked()
-                    };
-                item(ui, "R", "Research (this view)", true, true);
-                if item(ui, "P", "Projects (Ctrl+O)", false, true) {
+                rail_item(ui, Icon::Flask, "Research (this view)", true, true);
+                if rail_item(ui, Icon::Folder, "Projects (Ctrl+O)", false, true) {
                     m.open_dialog = true;
                     m.focus_open = true;
                     m.rescan_projects();
                 }
-                item(ui, "L", "LINKZ: arrives with milestone M4", false, false);
+                if rail_item(
+                    ui,
+                    Icon::Clock,
+                    "History: hide or show (Ctrl+J)",
+                    false,
+                    true,
+                ) {
+                    m.toggle_region = Some(crate::Region::Bottom);
+                }
+                rail_item(
+                    ui,
+                    Icon::Branch,
+                    "LINKZ: arrives with milestone M4",
+                    false,
+                    false,
+                );
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
+                    if rail_item(ui, Icon::Help, "All keys (F1)", m.help_open, true) {
+                        m.help_open = !m.help_open;
+                    }
+                    if rail_item(
+                        ui,
+                        Icon::Panel,
+                        "Explorer: hide or show (Ctrl+B)",
+                        false,
+                        true,
+                    ) {
+                        m.toggle_region = Some(crate::Region::Left);
+                    }
+                });
+            });
+        });
+}
+
+/// Icons of the rail, drawn with lines: the theme font has no icon glyphs.
+#[derive(Clone, Copy)]
+enum Icon {
+    Flask,
+    Folder,
+    Clock,
+    Branch,
+    Panel,
+    Help,
+}
+
+/// One rail button: a 34 px square with a drawn icon, a hover text that is also its
+/// accessible name, and a mark on the left when it is the active view.
+fn rail_item(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool, enabled: bool) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(34.0, 34.0), egui::Sense::click());
+    let resp = if enabled {
+        resp
+    } else {
+        resp.on_disabled_hover_text(label)
+    };
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
+    let color = if !enabled {
+        LINE
+    } else if on || resp.hovered() {
+        SELECTION
+    } else {
+        MUTED
+    };
+    let p = ui.painter();
+    if on {
+        p.rect_filled(rect.shrink(2.0), 6.0, crate::theme::CARD);
+    }
+    draw_icon(p, rect.center(), icon, Stroke::new(1.5, color));
+    ui.add_space(4.0);
+    let clicked = enabled && resp.clicked();
+    resp.on_hover_text(label);
+    clicked
+}
+
+fn draw_icon(p: &egui::Painter, c: egui::Pos2, icon: Icon, st: Stroke) {
+    use egui::{pos2, vec2, Pos2};
+    let at = |x: f32, y: f32| -> Pos2 { c + vec2(x, y) };
+    let line = |pts: &[Pos2]| p.add(egui::Shape::line(pts.to_vec(), st));
+    match icon {
+        Icon::Flask => {
+            line(&[
+                at(-3.0, -8.0),
+                at(-3.0, -2.0),
+                at(-8.0, 7.0),
+                at(8.0, 7.0),
+                at(3.0, -2.0),
+                at(3.0, -8.0),
+            ]);
+            line(&[at(-5.0, -8.0), at(5.0, -8.0)]);
+            line(&[at(-5.5, 3.0), at(5.5, 3.0)]);
+        }
+        Icon::Folder => {
+            line(&[
+                at(-8.0, 6.0),
+                at(-8.0, -6.0),
+                at(-3.0, -6.0),
+                at(-1.0, -4.0),
+                at(8.0, -4.0),
+                at(8.0, 6.0),
+                at(-8.0, 6.0),
+            ]);
+        }
+        Icon::Clock => {
+            p.circle_stroke(c, 7.5, st);
+            line(&[at(0.0, -4.5), at(0.0, 0.0), at(3.5, 2.0)]);
+        }
+        Icon::Branch => {
+            p.circle_stroke(at(-4.0, -6.0), 2.0, st);
+            p.circle_stroke(at(-4.0, 6.0), 2.0, st);
+            p.circle_stroke(at(5.0, -3.0), 2.0, st);
+            line(&[at(-4.0, -4.0), at(-4.0, 4.0)]);
+            line(&[at(5.0, -1.0), at(5.0, 1.0), at(-2.0, 4.0)]);
+        }
+        Icon::Panel => {
+            let r = egui::Rect::from_center_size(c, vec2(16.0, 14.0));
+            p.rect_stroke(r, 2.0, st, egui::StrokeKind::Inside);
+            line(&[
+                pos2(r.left() + 5.5, r.top()),
+                pos2(r.left() + 5.5, r.bottom()),
+            ]);
+        }
+        Icon::Help => {
+            p.circle_stroke(c, 7.5, st);
+            p.text(
+                c,
+                egui::Align2::CENTER_CENTER,
+                "?",
+                egui::FontId::proportional(11.0),
+                st.color,
+            );
+        }
+    }
+}
+
+/// The pulse mark before the name in the top bar.
+fn logo(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(22.0, 18.0), egui::Sense::hover());
+    let c = rect.center();
+    let pts: Vec<egui::Pos2> = [
+        (-11.0, 0.0),
+        (-5.0, 0.0),
+        (-2.0, -7.0),
+        (2.0, 7.0),
+        (5.0, 0.0),
+        (11.0, 0.0),
+    ]
+    .iter()
+    .map(|&(x, y)| c + egui::vec2(x, y))
+    .collect();
+    ui.painter()
+        .add(egui::Shape::line(pts, Stroke::new(2.0, SELECTION)));
+}
+
+/// The strip over the docked panels: where you are (project / revision / record), and the
+/// region switches on the right, as "Hide inspector" in prototypes/PULSE_SEED.html.
+pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
+    egui::Panel::top("breadcrumbs")
+        .exact_size(30.0)
+        .frame(
+            Frame::new()
+                .fill(crate::theme::BG)
+                .inner_margin(Margin::symmetric(12, 4))
+                .stroke(Stroke::new(1.0, LINE)),
+        )
+        .show(ui, |ui| {
+            ui.horizontal_centered(|ui| {
+                let sep = |ui: &mut egui::Ui| ui.label(RichText::new("/").color(LINE));
+                let name = m.repo.as_ref().map(|p| folder_name(p)).unwrap_or_default();
+                ui.label(muted(name));
+                sep(ui);
+                ui.label(muted(format!(
+                    "{} {}",
+                    m.revision_label(),
+                    m.short_commit()
+                )));
+                sep(ui);
+                match m.ui.selected.as_deref() {
+                    Some(id) => ui.label(mono(id).color(SELECTION)),
+                    None => ui.label(muted("Queue")),
+                };
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let b = |t: &str| egui::Button::new(RichText::new(t).size(12.0)).small();
+                    if ui
+                        .add(b("History (Ctrl+J)"))
+                        .on_hover_text("Hide or show the bottom region")
+                        .clicked()
+                    {
+                        m.toggle_region = Some(crate::Region::Bottom);
+                    }
+                    if ui
+                        .add(b("Explorer (Ctrl+B)"))
+                        .on_hover_text("Hide or show the left region")
+                        .clicked()
+                    {
+                        m.toggle_region = Some(crate::Region::Left);
+                    }
+                });
             });
         });
 }

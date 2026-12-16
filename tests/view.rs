@@ -976,3 +976,290 @@ mod outline {
         );
     }
 }
+
+/// The relation graph of a centre record (`Session::graph`, the "Relation graph" document).
+/// The expected neighbours of C-0013 are written here and were derived outside pulse: a Python
+/// script (`-I`, no pulse code) read the front matter of the six record directories of a clone of
+/// `fixtures/real/half-life-3.bundle` at HEAD, kept the ten declared fields and bounded ids, and
+/// searched breadth first in both directions from C-0013 to two hops.
+mod graph_view {
+    use super::*;
+    use pulse::record;
+    use pulse::relations;
+
+    /// C-0013 names these in its `sources` field, and no record names C-0013 in a declared field.
+    const C0013_ONE_HOP: [&str; 4] = ["S-0001", "S-0003", "S-0006", "S-0007"];
+    /// Reached through those sources: C-0006 names S-0001 and S-0003, C-0014 and C-0016 name S-0001.
+    /// I-0002 names C-0013 in its prose only, so it is no neighbour at any hop.
+    const C0013_TWO_HOPS: [&str; 3] = ["C-0006", "C-0014", "C-0016"];
+
+    fn ids_at(g: &GraphView, depth: usize) -> Vec<String> {
+        let mut v: Vec<String> = g
+            .nodes
+            .iter()
+            .filter(|n| n.depth == depth)
+            .map(|n| n.id.clone())
+            .collect();
+        v.sort();
+        v
+    }
+
+    fn edge_triples(g: &GraphView) -> Vec<(&str, &str, &str)> {
+        g.edges
+            .iter()
+            .map(|e| (e.from.as_str(), e.field.as_str(), e.to.as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn one_hop_of_c_0013_is_the_declared_neighbour_set() {
+        let (_t, s) = hl3();
+        let g = s.graph(&RevSpec::Head, "C-0013", 1).unwrap();
+        assert_eq!(
+            (g.center.as_str(), g.hops, g.truncated),
+            ("C-0013", 1, false)
+        );
+        assert_eq!(g.commit, &s.head()[..7]);
+        assert_eq!(ids_at(&g, 1), C0013_ONE_HOP);
+        assert_eq!(g.nodes.len(), 5);
+        assert_eq!(
+            edge_triples(&g),
+            [
+                ("C-0013", "sources", "S-0001"),
+                ("C-0013", "sources", "S-0003"),
+                ("C-0013", "sources", "S-0006"),
+                ("C-0013", "sources", "S-0007"),
+            ]
+        );
+        // every node says what the Inspector says of the same id
+        for n in &g.nodes {
+            let i = s.inspect(&RevSpec::Head, &n.id).unwrap();
+            assert_eq!(
+                n.present,
+                i.presence == Presence::Present,
+                "{} presence",
+                n.id
+            );
+            if n.present {
+                assert_eq!(Some(&n.kind), i.kind.as_ref(), "{} kind", n.id);
+                assert_eq!(n.status, i.status, "{} status", n.id);
+                assert_eq!(n.title, i.title.unwrap_or_default(), "{} title", n.id);
+            } else {
+                assert_eq!(n.kind, "absent", "{}", n.id);
+            }
+        }
+    }
+
+    #[test]
+    fn two_hops_is_a_superset_of_one_hop_and_adds_the_second_ring() {
+        let (_t, s) = hl3();
+        let one = s.graph(&RevSpec::Head, "C-0013", 1).unwrap();
+        let two = s.graph(&RevSpec::Head, "C-0013", 2).unwrap();
+        assert_eq!(two.hops, 2);
+        assert_eq!(ids_at(&two, 1), C0013_ONE_HOP);
+        assert_eq!(ids_at(&two, 2), C0013_TWO_HOPS);
+        assert_eq!(two.nodes.len(), 8);
+        assert_eq!(two.edges.len(), 8);
+        for n in &one.nodes {
+            assert!(
+                two.nodes.contains(n),
+                "{} is in one hop but not in two",
+                n.id
+            );
+        }
+        for e in &one.edges {
+            assert!(two.edges.contains(e), "{} {} {}", e.from, e.field, e.to);
+        }
+        // the radius is clamped to 1..=3
+        assert_eq!(s.graph(&RevSpec::Head, "C-0013", 0).unwrap().hops, 1);
+        let three = s.graph(&RevSpec::Head, "C-0013", 9).unwrap();
+        assert_eq!(three.hops, 3);
+        for n in &two.nodes {
+            assert!(
+                three.nodes.contains(n),
+                "{} is in two hops but not in three",
+                n.id
+            );
+        }
+    }
+
+    #[test]
+    fn the_centre_is_first_at_depth_zero_and_the_rest_follow_by_depth_then_id() {
+        let (_t, s) = hl3();
+        let g = s.graph(&RevSpec::Head, "C-0013", 2).unwrap();
+        assert_eq!((g.nodes[0].id.as_str(), g.nodes[0].depth), ("C-0013", 0));
+        assert_eq!(g.nodes.iter().filter(|n| n.depth == 0).count(), 1);
+        for w in g.nodes.windows(2) {
+            assert!(
+                (w[0].depth, &w[0].id) <= (w[1].depth, &w[1].id),
+                "{} before {}",
+                w[0].id,
+                w[1].id
+            );
+        }
+    }
+
+    #[test]
+    fn only_declared_edges_are_drawn_and_a_prose_citer_is_no_neighbour() {
+        let (_t, s) = hl3();
+        let snap = record::load(s.git(), s.head()).unwrap();
+        // I-0002 names C-0013 in its prose: a citation, not a declared field
+        let cited = relations::cites(&snap);
+        assert!(cited["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e[0] == "I-0002" && e[2] == "C-0013"));
+        let g = s.graph(&RevSpec::Head, "C-0013", 3).unwrap();
+        assert!(g.nodes.iter().all(|n| n.id != "I-0002"));
+        assert!(g.edges.iter().all(
+            |e| e.field != "mentions" && relations::DECLARED_FIELDS.contains(&e.field.as_str())
+        ));
+    }
+
+    #[test]
+    fn an_unknown_centre_or_a_missing_revision_is_an_error() {
+        let (_t, s) = hl3();
+        let e = s.graph(&RevSpec::Head, "C-9999", 1).unwrap_err();
+        assert!(
+            e.0.contains("C-9999") && e.0.contains(&s.head()[..7]),
+            "{}",
+            e.0
+        );
+        assert!(s
+            .graph(&RevSpec::Commit("no-such-revision".into()), "C-0013", 1)
+            .is_err());
+    }
+
+    #[test]
+    fn a_claim_cited_by_seventy_sources_is_cut_to_the_sixty_nearest() {
+        let r = Scratch::new();
+        let mut files: Vec<(String, String)> = vec![(
+            "claims/C-0001.md".into(),
+            claim("C-0001", "reported", "One claim."),
+        )];
+        for i in 1..=70 {
+            files.push((
+                format!("sources/S-{i:04}.md"),
+                format!("---\nid: S-{i:04}\nstatus: read\nneeds: C-0001\n---\n\n## Statement\n\nA source.\n"),
+            ));
+        }
+        // a question two hops out: its id sorts before the sources, but its depth is 2
+        files.push((
+            "questions/Q-0001.md".into(),
+            "---\nid: Q-0001\nstatus: open\nneeds: S-0070\n---\n\n## Statement\n\nA question.\n"
+                .into(),
+        ));
+        let refs: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(p, c)| (p.as_str(), c.as_str()))
+            .collect();
+        r.commit(&refs, "one claim, seventy sources");
+        let s = Session::open(r.path()).unwrap();
+        let kept: Vec<String> = (1..=59).map(|i| format!("S-{i:04}")).collect();
+        for hops in [1, 2] {
+            let g = s.graph(&RevSpec::Head, "C-0001", hops).unwrap();
+            assert!(g.truncated, "{hops} hops");
+            assert_eq!(g.nodes.len(), 60, "{hops} hops");
+            assert_eq!(g.nodes[0].kind, "claims");
+            assert_eq!((g.nodes[0].id.as_str(), g.nodes[0].depth), ("C-0001", 0));
+            assert_eq!(ids_at(&g, 1), kept, "{hops} hops");
+            assert!(
+                ids_at(&g, 2).is_empty(),
+                "{hops} hops: Q-0001 is farther than the cap"
+            );
+            assert_eq!(g.edges.len(), 59, "{hops} hops");
+            assert!(g
+                .edges
+                .iter()
+                .all(|e| e.field == "needs" && e.to == "C-0001"));
+        }
+    }
+
+    #[test]
+    fn a_dangling_id_is_an_absent_node_and_a_registry_claim_is_titled_as_the_inspector_titles_it() {
+        let r = Scratch::new();
+        r.commit(
+            &[
+                (
+                    "claims/C-0001.md",
+                    "---\nid: C-0001\nstatus: reported\nsources: [S-0001, Z-9999]\n---\n\n## Statement\n\nOne.\n",
+                ),
+                (
+                    "sources/S-0001.md",
+                    "---\nid: S-0001\nstatus: read\nneeds: C-0001\n---\n\n## Statement\n\nA source.\n",
+                ),
+                (
+                    "registry/d1.toml",
+                    "[[claim]]\nid = \"D1-001\"\nstatus = \"Open\"\nkind = \"question\"\nstatement = \"  First line  \\nSecond\"\n",
+                ),
+            ],
+            "a dangling id and a registry claim",
+        );
+        let s = Session::open(r.path()).unwrap();
+        let g = s.graph(&RevSpec::Head, "C-0001", 1).unwrap();
+        let z = g.nodes.iter().find(|n| n.id == "Z-9999").unwrap();
+        assert_eq!(
+            (
+                z.kind.as_str(),
+                z.present,
+                z.depth,
+                z.title.as_str(),
+                z.status.clone()
+            ),
+            ("absent", false, 1, "", None)
+        );
+        assert_eq!(
+            edge_triples(&g),
+            [
+                ("C-0001", "sources", "S-0001"),
+                ("C-0001", "sources", "Z-9999"),
+                ("S-0001", "needs", "C-0001"),
+            ]
+        );
+        // a registry claim as the centre: the first line of its statement, a lower-case status
+        let d = s.graph(&RevSpec::Head, "D1-001", 2).unwrap();
+        assert_eq!(d.nodes.len(), 1);
+        let n = &d.nodes[0];
+        assert_eq!(
+            (n.id.as_str(), n.kind.as_str(), n.present, n.depth),
+            ("D1-001", "registry claim", true, 0)
+        );
+        assert_eq!(
+            (n.title.as_str(), n.status.as_deref()),
+            ("First line", Some("open"))
+        );
+        let i = s.inspect(&RevSpec::Head, "D1-001").unwrap();
+        assert_eq!(Some(n.title.clone()), i.title);
+    }
+
+    #[test]
+    fn a_markdown_link_is_a_mention_and_draws_no_edge() {
+        let r = Scratch::new();
+        r.commit(
+            &[
+                (
+                    "claims/C-0001.md",
+                    claim(
+                        "C-0001",
+                        "reported",
+                        "The claim reads [the source](S-0001.md).",
+                    )
+                    .as_str(),
+                ),
+                (
+                    "sources/S-0001.md",
+                    "---\nid: S-0001\nstatus: read\n---\n\n## Statement\n\nA source.\n",
+                ),
+            ],
+            "a link, no declared field",
+        );
+        let s = Session::open(r.path()).unwrap();
+        // the link is a mention in the relation graph, so the filter is what keeps it out
+        let snap = record::load(s.git(), s.head()).unwrap();
+        assert_eq!(relations::graph(&snap)["mentions_only_count"], 1);
+        let g = s.graph(&RevSpec::Head, "C-0001", 2).unwrap();
+        assert_eq!(g.nodes.len(), 1);
+        assert!(g.edges.is_empty());
+    }
+}

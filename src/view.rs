@@ -9,6 +9,7 @@ use crate::{evidence, inbox, record, registry, relations, retro, timeline};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
+use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -653,6 +654,158 @@ impl Session {
             commit: Git::short(&commit),
             groups,
             total,
+        })
+    }
+}
+
+/// Most nodes a relation graph holds; the nearest are kept (`GraphView::truncated`).
+const GRAPH_MAX_NODES: usize = 60;
+/// Largest radius of a relation graph; a larger request is clamped to it.
+const GRAPH_MAX_HOPS: usize = 3;
+
+/// One record, or one id that a declared edge names, in the relation graph of a centre record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphNode {
+    pub id: String,
+    /// The record's kind directory (`claims`, `sources`, ...), `registry claim`, or `absent` for an
+    /// id that no record has at this revision.
+    pub kind: String,
+    /// The title the Inspector shows (U16 for a registry claim); empty when there is none.
+    pub title: String,
+    /// Lower-case, as the Inspector shows it (U13); `None` when the record has no status field.
+    pub status: Option<String>,
+    /// False for an `absent` node.
+    pub present: bool,
+    /// Distance from the centre along declared edges, in either direction.
+    pub depth: usize,
+}
+
+/// One declared edge (`from` names `to` in the front-matter field `field`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphEdge {
+    pub from: String,
+    pub field: String,
+    pub to: String,
+}
+
+/// The declared neighbourhood of one record at one revision (the "Relation graph" document).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphView {
+    /// Short commit, as `QueueView.commit`.
+    pub commit: String,
+    pub center: String,
+    /// The radius used, after clamping to 1..=3.
+    pub hops: usize,
+    /// The centre first, then by depth, then by id.
+    pub nodes: Vec<GraphNode>,
+    /// Declared edges (never `mentions`) whose both ends are nodes; sorted by (from, field, to).
+    pub edges: Vec<GraphEdge>,
+    /// Nodes within `hops` were left out to keep at most 60.
+    pub truncated: bool,
+}
+
+impl Session {
+    /// The declared neighbourhood of `center`: breadth first in both directions up to `hops`
+    /// (clamped to 1..=3). Prose citations are not relations and are left out. An unknown centre,
+    /// or a revision that does not exist, is an error.
+    pub fn graph(&self, rev: &RevSpec, center: &str, hops: usize) -> Result<GraphView> {
+        let commit = self.resolve(rev)?;
+        let short = Git::short(&commit);
+        let an = self.analysis(&commit)?;
+        let hops = hops.clamp(1, GRAPH_MAX_HOPS);
+        // The first record of a duplicated id, as `inspect` takes it.
+        let mut records: HashMap<&str, &record::Record> = HashMap::new();
+        for r in &an.snap.records {
+            records.entry(r.id.as_str()).or_insert(r);
+        }
+        // Declared edges only: a Markdown link is a mention, not a relation (as `retro::dependants`).
+        let declared: Vec<&Edge> = an.edges.iter().filter(|e| e.1 != "mentions").collect();
+        let mut near: HashMap<&str, Vec<&str>> = HashMap::new();
+        for (from, _, to) in &declared {
+            near.entry(from.as_str()).or_default().push(to.as_str());
+            near.entry(to.as_str()).or_default().push(from.as_str());
+        }
+        let mut depth: HashMap<&str, usize> = HashMap::from([(center, 0)]);
+        let mut queue = VecDeque::from([center]);
+        while let Some(cur) = queue.pop_front() {
+            let d = depth[cur];
+            if d == hops {
+                continue;
+            }
+            for &n in near.get(cur).into_iter().flatten() {
+                if !depth.contains_key(n) {
+                    depth.insert(n, d + 1);
+                    queue.push_back(n);
+                }
+            }
+        }
+        let mut listed: Vec<(&str, usize)> = depth.into_iter().collect();
+        listed.sort_by(|a, b| (a.1, a.0).cmp(&(b.1, b.0)));
+        let truncated = listed.len() > GRAPH_MAX_NODES;
+        listed.truncate(GRAPH_MAX_NODES);
+        // Registry claims are records too (`inspect`), read only when a node is not a record.
+        let mut claims: HashMap<String, registry::Claim> = HashMap::new();
+        if listed.iter().any(|(id, _)| !records.contains_key(id)) {
+            let reg = registry::load(&self.git, &mut self.git.batch()?, &commit)?;
+            for c in reg.claims {
+                claims.entry(c.id.clone()).or_insert(c);
+            }
+        }
+        if !records.contains_key(center) && !claims.contains_key(center) {
+            return Err(Error(format!("{center} is not a record at {short}")));
+        }
+        let nodes: Vec<GraphNode> = listed
+            .iter()
+            .map(|&(id, depth)| match (records.get(id), claims.get(id)) {
+                (Some(r), _) => GraphNode {
+                    id: id.into(),
+                    kind: r.dir.clone(),
+                    title: r
+                        .fields
+                        .get("title")
+                        .map(|t| t.trim().trim_matches('"').to_string())
+                        .unwrap_or_default(),
+                    status: r.status().map(str::to_ascii_lowercase),
+                    present: true,
+                    depth,
+                },
+                (None, Some(c)) => GraphNode {
+                    id: id.into(),
+                    kind: "registry claim".into(),
+                    title: inbox::first_line(&c.statement),
+                    status: Some(c.status.to_ascii_lowercase()),
+                    present: true,
+                    depth,
+                },
+                (None, None) => GraphNode {
+                    id: id.into(),
+                    kind: "absent".into(),
+                    title: String::new(),
+                    status: None,
+                    present: false,
+                    depth,
+                },
+            })
+            .collect();
+        let kept: HashSet<&str> = listed.iter().map(|(id, _)| *id).collect();
+        let mut edges: Vec<GraphEdge> = declared
+            .iter()
+            .filter(|(f, _, t)| kept.contains(f.as_str()) && kept.contains(t.as_str()))
+            .map(|(f, k, t)| GraphEdge {
+                from: f.clone(),
+                field: k.clone(),
+                to: t.clone(),
+            })
+            .collect();
+        edges.sort_by(|a, b| (&a.from, &a.field, &a.to).cmp(&(&b.from, &b.field, &b.to)));
+        edges.dedup();
+        Ok(GraphView {
+            commit: short,
+            center: center.into(),
+            hops,
+            nodes,
+            edges,
+            truncated,
         })
     }
 }

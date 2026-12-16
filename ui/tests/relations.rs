@@ -1,0 +1,58 @@
+//! The Relations tab (ui/src/graph.rs): it draws the links around the selected record and a click
+//! on a node selects that record.
+
+mod support;
+
+use eframe::egui;
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use pulse_ui::PulseApp;
+use support::clone_bundle;
+
+fn settle(h: &mut Harness<'_, PulseApp>) {
+    for _ in 0..200 {
+        h.run();
+        if !h.state().model.is_pending() {
+            h.run();
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("the window kept loading");
+}
+
+#[test]
+fn the_relations_tab_draws_the_neighbours_and_a_click_selects() {
+    let (_t, repo) = clone_bundle("half-life-3");
+    let app = PulseApp::new(Some(&repo));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+    settle(&mut h);
+    h.state_mut()
+        .model
+        .run(pulse::command::Command::Select("C-0013".into()));
+    settle(&mut h);
+    h.get_by_label("Relations").click();
+    settle(&mut h);
+    // Two hops around C-0013 (oracle in tests/view.rs graph_view): its four sources, and the
+    // three claims that share them.
+    let g = &h.state().model.graph.as_ref().unwrap().1;
+    let g = g.as_ref().unwrap();
+    assert_eq!(g.center, "C-0013");
+    assert_eq!(g.nodes.len(), 8);
+    for id in [
+        "S-0001", "S-0003", "S-0006", "S-0007", "C-0006", "C-0014", "C-0016",
+    ] {
+        assert!(h.query_all_by_label(id).next().is_some(), "{id} is drawn");
+    }
+    // S-0001 is also a link in the Evidence tab; the graph's node is the last one drawn.
+    h.query_all_by_label("S-0001").last().unwrap().click();
+    settle(&mut h);
+    assert_eq!(h.state().model.ui.selected.as_deref(), Some("S-0001"));
+    // The graph follows the selection.
+    let g = h.state().model.graph.as_ref().unwrap();
+    assert_eq!(g.0 .1, "S-0001");
+}

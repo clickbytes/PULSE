@@ -1,0 +1,55 @@
+//! The Explorer tab (the prototype's left column): its sections, the add row and the badges.
+mod support;
+use eframe::egui::vec2;
+use egui_kittest::kittest::Queryable;
+use support::window_stable;
+
+#[test]
+fn the_explorer_shows_its_sections() {
+    let w = window_stable("explorer_sections", vec2(1280.0, 800.0));
+    for label in [
+        "RESEARCH EXPLORER",
+        "PROJECTS \u{b7} 0",
+        "HALF-LIFE-3 \u{b7} RECORDS \u{b7} 98",
+        "questions (10)",
+        "KNOWLEDGE",
+        "Needs author",
+        "Ready",
+        "+ Add project",
+    ] {
+        assert!(w.has(label), "no label {label:?}");
+    }
+    assert!(w
+        .h
+        .query_all_by_label_contains("RECORDS \u{b7} 98")
+        .next()
+        .is_some());
+}
+
+#[test]
+fn add_project_asks_for_the_projects_dialog() {
+    let mut w = window_stable("explorer_add_project", vec2(1280.0, 800.0));
+    assert!(!w.h.state().model.open_dialog);
+    w.h.get_by_label("+ Add project").click();
+    w.h.run();
+    assert!(w.h.state().model.open_dialog);
+}
+
+/// The badges show the counts of the unfiltered queue, the numbers the Queue's chips show.
+#[test]
+fn the_knowledge_badges_count_the_unfiltered_queue() {
+    let mut w = window_stable("explorer_badges", vec2(1280.0, 800.0));
+    w.settle();
+    let base = w.h.state().model.base.as_ref().map(|(_, a)| a.clone());
+    let Some(Ok(view)) = base else {
+        panic!("the base queue has not answered");
+    };
+    let author = view
+        .rows
+        .iter()
+        .filter(|r| r.needs.iter().any(|n| n == "author"))
+        .count();
+    let ready = view.rows.iter().filter(|r| r.ready).count();
+    assert!(w.h.query_all_by_label(&author.to_string()).next().is_some());
+    assert!(w.h.query_all_by_label(&ready.to_string()).next().is_some());
+}
