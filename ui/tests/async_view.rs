@@ -68,7 +68,10 @@ fn a_revision_change_shows_loading_for_the_queue_and_the_row_keys_wait() {
         w.h.step();
         seen |= w.has("loading queue at 3c1912f\u{2026}");
     }
-    assert!(seen, "the queue showed no loading line after the revision change");
+    assert!(
+        seen,
+        "the queue showed no loading line after the revision change"
+    );
     // J while the queue loads is ignored instead of making the UI thread load a commit.
     let before = w.h.state().model.ui.selected.clone();
     w.h.key_press(Key::J);
