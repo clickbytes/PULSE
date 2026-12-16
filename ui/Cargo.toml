@@ -20,7 +20,7 @@ eframe = { version = "0.38.1", default-features = false, features = ["glow", "de
 egui_dock = { version = "0.23", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-egui_extras = "0.38"
+egui_extras = { version = "0.38", features = ["svg"] }
 getrandom = "0.4.4"
 png = "0.18.1"
 

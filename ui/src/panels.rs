@@ -1158,15 +1158,43 @@ fn rail_item(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool, enabled: bool
     } else {
         MUTED
     };
-    let p = ui.painter();
     if on {
-        p.rect_filled(rect.shrink(2.0), 6.0, crate::theme::CARD);
+        ui.painter()
+            .rect_filled(rect.shrink(2.0), 6.0, crate::theme::CARD);
     }
-    draw_icon(p, rect.center(), icon, Stroke::new(1.5, color));
+    match icon_path(icon) {
+        Some((name, d)) => {
+            // The prototype's own outline icons (prototypes/PULSE_SEED.html, `paths`), drawn by
+            // egui_extras' SVG loader and tinted per state.
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{d}"/></svg>"#
+            );
+            let at = egui::Rect::from_center_size(rect.center(), egui::vec2(20.0, 20.0));
+            egui::Image::from_bytes(format!("bytes://pulse-icon-{name}.svg"), svg.into_bytes())
+                .tint(color)
+                .paint_at(ui, at);
+        }
+        None => draw_icon(ui.painter(), rect.center(), icon, Stroke::new(1.5, color)),
+    }
     ui.add_space(4.0);
     let clicked = enabled && resp.clicked();
     resp.on_hover_text(label);
     clicked
+}
+
+/// The prototype's SVG path for an icon (24 x 24, stroke 1.75), when it has one.
+fn icon_path(icon: Icon) -> Option<(&'static str, &'static str)> {
+    Some(match icon {
+        Icon::Flask => ("flask", "M9 3h6M10 3v7L4 20q0 1 2 1h12q2 0 2-1l-6-10V3M8 14h8"),
+        Icon::Folder => ("folder", "M3 19V5h7l2 3h9v11Z"),
+        Icon::Clock => ("clock", "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2"),
+        Icon::Branch => (
+            "branch",
+            "M6 2v13m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 9q0 6-9 8",
+        ),
+        Icon::Panel => ("panel", "M3 4h18v16H3ZM15 4v16"),
+        Icon::Help => return None,
+    })
 }
 
 fn draw_icon(p: &egui::Painter, c: egui::Pos2, icon: Icon, st: Stroke) {

@@ -36,6 +36,8 @@ pub fn apply(ctx: &egui::Context) {
         return;
     }
     crate::fonts::install(ctx);
+    // SVG icons (the rail) load through egui_extras.
+    egui_extras::install_image_loaders(ctx);
     ctx.data_mut(|d| d.insert_temp(flag, true));
     // A character no font has draws a box; it never panics (kittest would otherwise panic).
     ctx.set_missing_glyph_policy(egui::epaint::text::MissingGlyphPolicy::Tofu);
