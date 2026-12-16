@@ -168,6 +168,10 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                 let (Some(a), Some(b)) = (pos(&e.from), pos(&e.to)) else {
                     continue;
                 };
+                // A record that names itself has no line to draw.
+                if e.from == e.to {
+                    continue;
+                }
                 let d = (b - a).normalized();
                 let (a2, b2) = (a + d * R, b - d * (R + 2.0));
                 let color = if e.from == g.center || e.to == g.center {
@@ -182,6 +186,11 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     color,
                     Stroke::NONE,
                 ));
+                // Labels only on the centre's links: the outer ones converge on shared targets and
+                // their labels would overlap. Their field is in the node's hover text.
+                if e.from != g.center && e.to != g.center {
+                    continue;
+                }
                 let mid = a2 + (b2 - a2) * 0.5;
                 p.text(
                     mid - vec2(0.0, 7.0),
@@ -197,7 +206,25 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                 let hit = Rect::from_center_size(c + vec2(0.0, 12.0), vec2(COL - 30.0, ROW - 8.0));
                 let r = ui
                     .interact(hit, ui.scope_id().with(("graph", &n.id)), Sense::click())
-                    .on_hover_text(format!("{} \u{b7} {} \u{b7} {}", n.id, n.kind, n.title));
+                    .on_hover_text({
+                        let links: Vec<String> = g
+                            .edges
+                            .iter()
+                            .filter(|e| e.from == n.id)
+                            .map(|e| format!("{} {}", e.field, e.to))
+                            .collect();
+                        format!(
+                            "{} \u{b7} {} \u{b7} {}{}",
+                            n.id,
+                            n.kind,
+                            n.title,
+                            if links.is_empty() {
+                                String::new()
+                            } else {
+                                format!("\nnames: {}", links.join(", "))
+                            }
+                        )
+                    });
                 r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, n.id.clone()));
                 let center = n.id == g.center;
                 p.circle_filled(c, R, CARD);

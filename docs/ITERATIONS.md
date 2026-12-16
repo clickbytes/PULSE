@@ -185,5 +185,6 @@ The owner asked for a start window that picks a project from "our projects". Pro
 | S2 shell frame | rail, four-region default layout, Ctrl+B and Ctrl+J toggles, Ctrl+O in the key list | real window on Windows: walkthrough 16/16, attack 20/20, exit code 0 |
 | S3 Explorer records | `Session::outline` (Haiku; 98 records in half-life-3, counted outside the core), read on the worker; click selects | the real window passes 16/16 and 20/20 again at e7f883a |
 | Review of S2 and S3 (Haiku, `docs/REVIEW-SHELL2.md`) | SH2-1 to SH2-5 fixed, three of them with tests that fail on the old code; SH2-6 to SH2-17 recorded | 239 workspace tests and 8 snapshots pass |
+| Prototype round (from 18:22, after the owner's screenshot of PULSE_SEED.html) | Lead: rail icons drawn with lines, a pulse mark, breadcrumbs with region switches, and the Relations tab (ui/src/graph.rs) with a 1 or 2 hop switch. Haiku: the sectioned Explorer (ui/src/explorer.rs). Haiku: `Session::graph`, with its oracle from git objects | 16a6e98, d8b3814; 251 workspace tests and 9 snapshots pass; the real window passes 16/16 and 20/20 |
 | Not done | S1b (scan off the UI thread), S4 (documents), S5 (labs), S6 (palette); control-channel commands for projects and regions | docs/SHELL.md section 6 |
 
