@@ -7,6 +7,7 @@ mod fonts;
 mod graph;
 mod inspector;
 mod panels;
+mod suggest;
 pub mod theme;
 mod widgets;
 mod worker;
@@ -104,6 +105,8 @@ pub struct Model {
     pub rev_text: String,
     pub picker_open: bool,
     pub focus_filter: bool,
+    /// The dropdown under the filter field (ui/src/suggest.rs).
+    suggest: suggest::Suggest,
     pub focus_rev: bool,
     /// Set when the selection changed; the Queue clears it once its table has scrolled.
     pub scroll_to_selected: std::cell::Cell<bool>,
@@ -201,6 +204,7 @@ impl Model {
             rev_text: String::new(),
             picker_open: false,
             focus_filter: false,
+            suggest: Default::default(),
             focus_rev: false,
             scroll_to_selected: std::cell::Cell::new(false),
             reset_layout: false,
@@ -1655,6 +1659,8 @@ impl PulseApp {
         // While the project dialog is over an open repository, the keys of the panels behind it
         // are not acted on (REVIEW-SHELL1 SH1-5); F1, Ctrl+O and Esc still work.
         let over = m.open_dialog && m.session.is_some();
+        // The open suggestions list takes the arrows and Enter before anything else.
+        suggest::keys(ctx, m);
         ctx.input_mut(|i| {
             if over {
                 return;

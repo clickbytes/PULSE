@@ -116,3 +116,13 @@ fn snapshot_projects_dialog() {
     h.run();
     h.snapshot("window_projects");
 }
+
+#[test]
+fn snapshot_suggestions() {
+    let mut w = win("snapshot_suggestions");
+    w.ctrl(Key::K);
+    w.h.event(eframe::egui::Event::Text("re".to_string()));
+    w.settle();
+    w.key(Key::ArrowDown);
+    w.h.snapshot("window_suggest");
+}

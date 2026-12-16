@@ -1,0 +1,290 @@
+//! The suggestions dropdown under the header's filter field: records of the outline and window
+//! commands. Keys are taken in `handle_keys`; the field and popup are drawn in `panels::top_bar`.
+use crate::theme::{CARD, HOVER, LINE, MUTED, ROW_SELECTED, TEXT, TEXT_SELECTED};
+use crate::widgets::{kind_icon, paint_icon, ROW};
+use crate::{Model, Region};
+use eframe::egui::{
+    self, Color32, CornerRadius, FontId, Key, Modifiers, Pos2, Rect, Sense, Stroke, Vec2,
+};
+use pulse::command::{Command, CATALOG};
+
+const MAX_RECORDS: usize = 8;
+const MAX_COMMANDS: usize = 5;
+/// From this query length a command's help text is searched too; shorter queries match too much.
+const HELP_FROM: usize = 4;
+const MIN_WIDTH: f32 = 320.0;
+/// The catalogue entries the window can run from the list.
+const RUNNABLE: &[&str] = &[
+    "toggle_author_filter",
+    "toggle_ready_filter",
+    "set_revision",
+    "capture",
+    "reset_layout",
+    "open_projects",
+    "toggle_left",
+    "toggle_bottom",
+    "refresh",
+];
+
+#[derive(Clone)]
+pub(crate) enum Item {
+    Record {
+        id: String,
+        title: String,
+        kind: String,
+    },
+    Window {
+        name: &'static str,
+        help: &'static str,
+        key: &'static str,
+    },
+}
+
+#[derive(Default)]
+pub(crate) struct Suggest {
+    /// The popup as drawn last frame; empty when closed.
+    items: Vec<Item>,
+    selected: Option<usize>,
+    /// Set by Enter on a selected item; run when the field is drawn.
+    chosen: Option<usize>,
+    query: String,
+    field: Option<egui::Id>,
+    rect: Option<Rect>,
+}
+
+fn items(m: &Model) -> Vec<Item> {
+    let q = m.filter_text.trim().to_lowercase();
+    if q.is_empty() {
+        return vec![];
+    }
+    let mut out = Vec::new();
+    if let Some((rev, Ok(o))) = &m.outline {
+        if *rev == m.ui.revision {
+            out.extend(
+                o.groups
+                    .iter()
+                    .flat_map(|g| g.items.iter().map(move |i| (g, i)))
+                    .filter(|(_, i)| {
+                        i.id.to_lowercase().contains(&q) || i.title.to_lowercase().contains(&q)
+                    })
+                    .take(MAX_RECORDS)
+                    .map(|(g, i)| Item::Record {
+                        id: i.id.clone(),
+                        title: i.title.clone(),
+                        kind: g.kind.clone(),
+                    }),
+            );
+        }
+    }
+    out.extend(
+        CATALOG
+            .iter()
+            .filter(|c| RUNNABLE.contains(&c.name))
+            .filter(|c| {
+                c.name.replace('_', " ").contains(&q)
+                    || c.name.contains(&q)
+                    || (q.len() >= HELP_FROM && c.help.to_lowercase().contains(&q))
+            })
+            .take(MAX_COMMANDS)
+            .map(|c| Item::Window {
+                name: c.name,
+                help: c.help,
+                key: c.key,
+            }),
+    );
+    out
+}
+
+/// Takes Up, Down and (with an item selected) Enter while the popup is open. Esc is left alone:
+/// it drops the field's focus as before, which closes the popup.
+pub(crate) fn keys(ctx: &egui::Context, m: &mut Model) {
+    let s = &mut m.suggest;
+    let n = s.items.len();
+    let focused = s.field.is_some() && ctx.memory(|mem| mem.focused()) == s.field;
+    if n == 0 || !focused || m.open_dialog || m.picker_open || m.help_open {
+        return;
+    }
+    ctx.input_mut(|i| {
+        if i.consume_key(Modifiers::NONE, Key::ArrowDown) {
+            s.selected = Some(s.selected.map_or(0, |x| (x + 1).min(n - 1)));
+        }
+        if i.consume_key(Modifiers::NONE, Key::ArrowUp) {
+            s.selected = s.selected.and_then(|x| x.checked_sub(1));
+        }
+        if s.selected.is_some() && i.consume_key(Modifiers::NONE, Key::Enter) {
+            s.chosen = s.selected;
+        }
+    });
+}
+
+fn run(m: &mut Model, item: Item, out: &mut Vec<Command>) {
+    match item {
+        Item::Record { id, .. } => {
+            let in_rows = matches!(m.queue_view(),
+                Some(Ok(q)) if q.rows.iter().any(|r| r.id == id));
+            out.push(Command::Select(id));
+            if !in_rows {
+                out.push(Command::SetFilterText(String::new()));
+            }
+        }
+        Item::Window { name, .. } => {
+            // The text was a command search, not a filter for the queue.
+            out.push(Command::SetFilterText(String::new()));
+            match name {
+                "toggle_author_filter" => out.push(Command::ToggleAuthorFilter),
+                "toggle_ready_filter" => out.push(Command::ToggleReadyFilter),
+                "capture" => out.push(Command::Capture),
+                "reset_layout" => out.push(Command::ResetLayout),
+                "set_revision" => {
+                    m.picker_open = true;
+                    m.focus_rev = true;
+                }
+                "open_projects" => {
+                    m.open_dialog = true;
+                    m.focus_open = true;
+                    m.rescan_projects();
+                }
+                "toggle_left" => m.toggle_region = Some(Region::Left),
+                "toggle_bottom" => m.toggle_region = Some(Region::Bottom),
+                "refresh" => m.refresh_requested = true,
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Draws the popup under `field` (the painted box) for the text editor `edit`.
+pub(crate) fn show(
+    ctx: &egui::Context,
+    m: &mut Model,
+    edit: &egui::Response,
+    field: Rect,
+    out: &mut Vec<Command>,
+) {
+    m.suggest.field = Some(edit.id);
+    if m.suggest.query != m.filter_text {
+        m.suggest.query = m.filter_text.clone();
+        m.suggest.selected = None;
+    }
+    if let Some(i) = m.suggest.chosen.take() {
+        if let Some(item) = m.suggest.items.get(i).cloned() {
+            close(m);
+            edit.surrender_focus();
+            run(m, item, out);
+            return;
+        }
+    }
+    // A press on the popup takes the field's focus; the popup stays until the click is read.
+    let on_popup = m.suggest.rect.is_some_and(|r| {
+        ctx.input(|i| {
+            (i.pointer.any_down() || i.pointer.any_released())
+                && i.pointer.interact_pos().is_some_and(|p| r.contains(p))
+        })
+    });
+    let list = if edit.has_focus() || on_popup {
+        items(m)
+    } else {
+        vec![]
+    };
+    if list.is_empty() {
+        close(m);
+        return;
+    }
+    m.suggest.selected = m.suggest.selected.filter(|i| *i < list.len());
+    let screen = ctx.content_rect();
+    let width = field.width().max(MIN_WIDTH).min(screen.width() - 16.0);
+    let x = field
+        .left()
+        .min(screen.right() - width - 8.0)
+        .max(screen.left() + 8.0);
+    let mut clicked = None;
+    let area = egui::Area::new(egui::Id::unique("suggestions"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(Pos2::new(x, field.bottom() + 4.0))
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(CARD)
+                .stroke(Stroke::new(1.0, LINE))
+                .corner_radius(CornerRadius::same(7))
+                .inner_margin(egui::Margin::same(4))
+                .shadow(ui.visuals().popup_shadow)
+                .show(ui, |ui| {
+                    ui.set_width(width - 10.0);
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    for (i, item) in list.iter().enumerate() {
+                        if row(ui, item, m.suggest.selected == Some(i)).clicked() {
+                            clicked = Some(i);
+                        }
+                    }
+                });
+        });
+    m.suggest.rect = Some(area.response.rect);
+    m.suggest.items = list;
+    if let Some(item) = clicked.and_then(|i| m.suggest.items.get(i).cloned()) {
+        close(m);
+        edit.surrender_focus();
+        run(m, item, out);
+        ctx.request_repaint();
+    }
+}
+
+fn close(m: &mut Model) {
+    m.suggest.items.clear();
+    m.suggest.selected = None;
+    m.suggest.rect = None;
+}
+
+/// One line of text cut at `width`; returns the width it took.
+fn text(ui: &egui::Ui, at: Pos2, width: f32, s: &str, font: FontId, color: Color32) -> f32 {
+    let job = egui::text::LayoutJob {
+        wrap: egui::text::TextWrapping::truncate_at_width(width.max(0.0)),
+        ..egui::text::LayoutJob::single_section(
+            s.to_string(),
+            egui::TextFormat::simple(font, color),
+        )
+    };
+    let g = ui.fonts_mut(|f| f.layout_job(job));
+    let size = g.size();
+    ui.painter()
+        .galley(Pos2::new(at.x, at.y - size.y / 2.0), g, color);
+    size.x
+}
+
+fn row(ui: &mut egui::Ui, item: &Item, selected: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW), Sense::click());
+    if selected || resp.hovered() {
+        let fill = if selected { ROW_SELECTED } else { HOVER };
+        ui.painter().rect_filled(rect, CornerRadius::same(4), fill);
+    }
+    let strong = if selected { TEXT_SELECTED } else { TEXT };
+    let y = rect.center().y;
+    let medium = crate::fonts::medium(crate::theme::size::ROW_LABEL);
+    let plain = FontId::proportional(crate::theme::size::ROW_LABEL);
+    let icon = Rect::from_center_size(Pos2::new(rect.left() + 14.0, y), Vec2::splat(15.0));
+    let mut x = rect.left() + 30.0;
+    let mut right = rect.right() - 8.0;
+    let label = match item {
+        Item::Record { id, title, kind } => {
+            paint_icon(ui, kind_icon(kind), icon, crate::graph::kind_color(kind));
+            x += text(ui, Pos2::new(x, y), right - x, id, medium, strong) + 8.0;
+            text(ui, Pos2::new(x, y), right - x, title, plain, MUTED);
+            format!("Suggestion {id}")
+        }
+        Item::Window { name, help, key } => {
+            paint_icon(ui, "panel", icon, MUTED);
+            let g = ui
+                .painter()
+                .layout_no_wrap(key.to_string(), plain.clone(), MUTED);
+            right -= g.size().x;
+            ui.painter()
+                .galley(Pos2::new(right, y - g.size().y / 2.0), g, MUTED);
+            right -= 8.0;
+            let words = name.replace('_', " ");
+            x += text(ui, Pos2::new(x, y), right - x, &words, medium, strong) + 8.0;
+            text(ui, Pos2::new(x, y), right - x, help, plain, MUTED);
+            format!("Command {words}")
+        }
+    };
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
+    resp
+}

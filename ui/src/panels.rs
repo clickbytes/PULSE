@@ -320,6 +320,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                     },
                 )
                 .inner;
+            crate::suggest::show(ui.ctx(), m, &filter, field, out);
             if std::mem::take(&mut m.focus_filter) {
                 focus_and_select_all(ui.ctx(), &filter, &m.filter_text);
             }
