@@ -2,10 +2,27 @@
 //! prototype; `#e0b052` is chosen here for decisions and corrections.
 use eframe::egui::{self, Color32, CornerRadius, FontId, TextStyle};
 
-pub const BG: Color32 = Color32::from_rgb(0x14, 0x15, 0x1a);
+// Surfaces, from the prototype's dark theme (docs/THEME.md section 3): blue-tinted layers
+// separated by 1 px hairlines, darkest at the back.
+pub const BG: Color32 = Color32::from_rgb(0x15, 0x17, 0x1d);
+pub const RAIL: Color32 = Color32::from_rgb(0x17, 0x18, 0x1e);
+pub const HEADER: Color32 = Color32::from_rgb(0x1a, 0x1b, 0x22);
+pub const TABSTRIP: Color32 = Color32::from_rgb(0x16, 0x17, 0x1d);
 pub const PANEL: Color32 = Color32::from_rgb(0x1b, 0x1d, 0x24);
-pub const CARD: Color32 = Color32::from_rgb(0x23, 0x25, 0x2e);
+pub const TREE: Color32 = Color32::from_rgb(0x1e, 0x20, 0x28);
+pub const CARD: Color32 = Color32::from_rgb(0x22, 0x25, 0x30);
+pub const HOVER: Color32 = Color32::from_rgb(0x2a, 0x2c, 0x37);
+pub const ROW_SELECTED: Color32 = Color32::from_rgb(0x34, 0x30, 0x49);
 pub const LINE: Color32 = Color32::from_rgb(0x34, 0x36, 0x40);
+pub const INPUT: Color32 = Color32::from_rgb(0x25, 0x26, 0x30);
+pub const INPUT_LINE: Color32 = Color32::from_rgb(0x41, 0x43, 0x50);
+// Text levels and the accent.
+pub const TEXT: Color32 = Color32::from_rgb(0xdf, 0xe3, 0xef);
+pub const TEXT_STRONG: Color32 = Color32::from_rgb(0xf3, 0xf0, 0xff);
+pub const CAPTION: Color32 = Color32::from_rgb(0x9b, 0xa2, 0xb6);
+pub const ACCENT: Color32 = Color32::from_rgb(0x71, 0x53, 0xd6);
+pub const ACCENT_LINE: Color32 = Color32::from_rgb(0xac, 0x95, 0xff);
+pub const STATUS_BAR: Color32 = Color32::from_rgb(0x37, 0x2d, 0x57);
 pub const SELECTION: Color32 = Color32::from_rgb(0xb2, 0xa1, 0xff);
 pub const MUTED: Color32 = Color32::from_rgb(0xa1, 0xa7, 0xb9);
 pub const MINT: Color32 = Color32::from_rgb(0x57, 0xde, 0xba);
@@ -18,14 +35,43 @@ pub fn apply(ctx: &egui::Context) {
     if ctx.data(|d| d.get_temp::<bool>(flag)).is_some() {
         return;
     }
+    crate::fonts::install(ctx);
     ctx.data_mut(|d| d.insert_temp(flag, true));
     // A character no font has draws a box; it never panics (kittest would otherwise panic).
     ctx.set_missing_glyph_policy(egui::epaint::text::MissingGlyphPolicy::Tofu);
     let mut v = egui::Visuals::dark();
     v.panel_fill = PANEL;
     v.window_fill = PANEL;
-    v.extreme_bg_color = BG;
+    v.window_stroke = egui::Stroke::new(1.0, Color32::from_rgb(0x4a, 0x4b, 0x60));
+    v.window_corner_radius = CornerRadius::same(9);
+    v.window_shadow = egui::Shadow {
+        offset: [0, 16],
+        blur: 48,
+        spread: 0,
+        color: Color32::from_black_alpha(150),
+    };
+    v.popup_shadow = egui::Shadow {
+        offset: [0, 6],
+        blur: 18,
+        spread: 0,
+        color: Color32::from_black_alpha(110),
+    };
+    v.extreme_bg_color = INPUT;
     v.faint_bg_color = Color32::from_rgb(0x20, 0x22, 0x2a);
+    // Widgets: flat fills on the tinted greys, a violet press, pale text.
+    v.widgets.inactive.bg_fill = INPUT;
+    v.widgets.inactive.weak_bg_fill = INPUT;
+    v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, INPUT_LINE);
+    v.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, TEXT);
+    v.widgets.hovered.bg_fill = HOVER;
+    v.widgets.hovered.weak_bg_fill = HOVER;
+    v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, Color32::from_rgb(0x55, 0x57, 0x68));
+    v.widgets.hovered.fg_stroke = egui::Stroke::new(1.0, TEXT_STRONG);
+    v.widgets.active.bg_fill = ROW_SELECTED;
+    v.widgets.active.weak_bg_fill = ROW_SELECTED;
+    v.widgets.active.bg_stroke = egui::Stroke::new(1.0, ACCENT_LINE);
+    v.widgets.active.fg_stroke = egui::Stroke::new(1.0, TEXT_STRONG);
+    v.widgets.open.weak_bg_fill = ROW_SELECTED;
     v.selection.bg_fill = Color32::from_rgba_unmultiplied(0xb2, 0xa1, 0xff, 60);
     v.selection.stroke = egui::Stroke::new(1.0, SELECTION);
     v.hyperlink_color = SELECTION;
@@ -40,14 +86,87 @@ pub fn apply(ctx: &egui::Context) {
     v.widgets.open.corner_radius = r;
     ctx.set_visuals(v);
     ctx.all_styles_mut(|s| {
-        s.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        // Compact, as the prototype: 13 px body, tighter rows and buttons.
+        s.spacing.item_spacing = egui::vec2(7.0, 5.0);
+        s.spacing.button_padding = egui::vec2(8.0, 3.0);
+        s.spacing.interact_size.y = 22.0;
+        s.spacing.window_margin = egui::Margin::same(14);
         s.text_styles
-            .insert(TextStyle::Body, FontId::proportional(14.0));
+            .insert(TextStyle::Body, FontId::proportional(13.0));
         s.text_styles
-            .insert(TextStyle::Monospace, FontId::monospace(13.0));
+            .insert(TextStyle::Monospace, FontId::monospace(12.5));
         s.text_styles
-            .insert(TextStyle::Button, FontId::proportional(14.0));
+            .insert(TextStyle::Button, crate::fonts::medium(12.5));
         s.text_styles
             .insert(TextStyle::Small, FontId::proportional(11.5));
     });
+}
+
+/// The dock's chrome (docs/THEME.md T3): square tabs on a dark strip, the active tab in the
+/// panel's colour so it joins its body, the focused one in the accent, 1 px hairline separators.
+pub fn dock_style(style: &egui::Style) -> egui_dock::Style {
+    use egui_dock::TabInteractionStyle;
+    let mut d = egui_dock::Style::from_egui(style);
+    d.dock_area_padding = None;
+    d.main_surface_border_stroke = egui::Stroke::NONE;
+    d.main_surface_border_rounding = CornerRadius::ZERO;
+    d.separator.width = 1.0;
+    d.separator.extra_interact_width = 4.0;
+    d.separator.color_idle = LINE;
+    d.separator.color_hovered = ACCENT_LINE;
+    d.separator.color_dragged = ACCENT_LINE;
+    d.tab_bar.bg_fill = TABSTRIP;
+    d.tab_bar.height = 30.0;
+    d.tab_bar.hline_color = LINE;
+    d.tab_bar.corner_radius = CornerRadius::ZERO;
+    d.tab_bar.fill_tab_bar = false;
+    d.tab.spacing = 0.0;
+    d.tab.minimum_width = Some(84.0);
+    let tab = |bg: Color32, text: Color32| TabInteractionStyle {
+        outline_color: Color32::TRANSPARENT,
+        corner_radius: CornerRadius::ZERO,
+        bg_fill: bg,
+        text_color: text,
+    };
+    d.tab.inactive = tab(TABSTRIP, MUTED);
+    d.tab.inactive_with_kb_focus = tab(TABSTRIP, MUTED);
+    d.tab.hovered = tab(HOVER, TEXT);
+    d.tab.active = tab(PANEL, TEXT_STRONG);
+    d.tab.active_with_kb_focus = tab(PANEL, TEXT);
+    d.tab.focused = tab(PANEL, ACCENT_LINE);
+    d.tab.focused_with_kb_focus = tab(PANEL, ACCENT_LINE);
+    d.tab.hline_below_active_tab_name = false;
+    d.tab.tab_body.bg_fill = PANEL;
+    d.tab.tab_body.stroke = egui::Stroke::NONE;
+    d.tab.tab_body.corner_radius = CornerRadius::ZERO;
+    d.tab.tab_body.inner_margin = egui::Margin::ZERO;
+    d.buttons.close_tab_color = CAPTION;
+    d.buttons.close_tab_active_color = TEXT_STRONG;
+    d.buttons.close_tab_bg_fill = HOVER;
+    d.overlay.selection_color = ACCENT_LINE.gamma_multiply(0.35);
+    d
+}
+
+/// A section caption as in the prototype ("RESEARCH EXPLORER"): small, semibold, tracked 1.1 px,
+/// in the caption colour. The text is drawn as given, so its accessible name stays the same.
+pub fn caption(text: &str) -> egui::WidgetText {
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        text,
+        0.0,
+        egui::TextFormat {
+            font_id: crate::fonts::semibold(10.5),
+            color: CAPTION,
+            extra_letter_spacing: 1.1,
+            ..Default::default()
+        },
+    );
+    job.into()
+}
+
+/// A heading inside a panel: semibold, in the strong text colour.
+pub fn heading(text: impl Into<String>, size: f32) -> egui::RichText {
+    egui::RichText::new(text)
+        .font(crate::fonts::semibold(size))
+        .color(TEXT_STRONG)
 }

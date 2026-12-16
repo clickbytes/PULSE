@@ -31,12 +31,7 @@ pub struct ExplorerOut {
 
 /// Draws the Explorer tab.
 pub fn show(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<Command>) {
-    ui.label(
-        RichText::new("RESEARCH EXPLORER")
-            .size(11.0)
-            .strong()
-            .color(MUTED),
-    );
+    ui.label(crate::theme::caption("RESEARCH EXPLORER"));
     ui.add_space(4.0);
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -57,7 +52,7 @@ fn section(
     default_open: bool,
     body: impl FnOnce(&mut egui::Ui),
 ) {
-    egui::CollapsingHeader::new(RichText::new(title).size(11.0).strong().color(MUTED))
+    egui::CollapsingHeader::new(crate::theme::caption(title))
         .id_salt(salt)
         .default_open(default_open)
         .icon(fold_icon)

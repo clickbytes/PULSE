@@ -3,13 +3,14 @@
 //! drive the app without a window.
 pub mod control;
 mod explorer;
+mod fonts;
 mod graph;
 mod panels;
 pub mod theme;
 mod worker;
 
 use eframe::egui::{self, Key, Modifiers, RichText};
-use egui_dock::{DockArea, DockState, NodeIndex, Style, TabViewer};
+use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
 use pulse::command::{apply, Command};
 use pulse::state::State;
 use pulse::view::{
@@ -985,15 +986,9 @@ impl TabViewer for Viewer<'_> {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Tab) {
-        // 1 px outline on the panel with keyboard focus (always 1 px, so nothing shifts).
-        let outline = if self.model.focus == *tab {
-            theme::SELECTION
-        } else {
-            egui::Color32::TRANSPARENT
-        };
-        let frame = egui::Frame::new()
-            .inner_margin(egui::Margin::same(10))
-            .stroke(egui::Stroke::new(1.0, outline));
+        // Keyboard focus shows on the tab (the accent title, theme::dock_style), not as an
+        // outline round the panel.
+        let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 8));
         frame.show(ui, |ui| match tab {
             Tab::Explorer => panels::explorer(ui, self.model, self.explorer, self.out),
             Tab::Queue => panels::queue(ui, self.model, self.out),
@@ -1320,7 +1315,7 @@ impl PulseApp {
                         &mut self.dock
                     };
                     DockArea::new(dock)
-                        .style(Style::from_egui(ui.style()))
+                        .style(theme::dock_style(ui.style()))
                         .show_close_buttons(true)
                         .show_leaf_close_all_buttons(false)
                         .show_leaf_collapse_buttons(false)

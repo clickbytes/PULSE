@@ -62,25 +62,36 @@ fn status_color(status: &str) -> Color32 {
     }
 }
 
-/// A pill with the status as text (never colour alone).
+/// A pill with the status as text (never colour alone). As in the prototype: a dark tint of the
+/// colour with pale text, no outline when filled; an outline only for neutral labels.
 fn pill(ui: &mut egui::Ui, text: &str, color: Color32, filled: bool) {
-    let fill = if filled {
-        color.gamma_multiply(0.18)
+    let (fill, stroke) = if filled {
+        (color.gamma_multiply(0.2), Stroke::NONE)
     } else {
-        Color32::TRANSPARENT
+        (
+            Color32::TRANSPARENT,
+            Stroke::new(1.0, color.gamma_multiply(0.6)),
+        )
     };
+    let text_color = if filled { lighten(color) } else { color };
     Frame::new()
         .fill(fill)
-        .stroke(Stroke::new(1.0, color))
+        .stroke(stroke)
         .corner_radius(CornerRadius::same(9))
-        .inner_margin(Margin::symmetric(8, 1))
+        .inner_margin(Margin::symmetric(7, 1))
         .show(ui, |ui| {
-            ui.add(Label::new(RichText::new(text).color(color).size(12.0)).selectable(false));
+            ui.add(Label::new(RichText::new(text).color(text_color).size(11.0)).selectable(false));
         });
 }
 
+/// A paler version of a colour, for text on its own tint.
+fn lighten(c: Color32) -> Color32 {
+    let l = |v: u8| ((v as u16 * 2 + 255) / 3) as u8;
+    Color32::from_rgb(l(c.r()), l(c.g()), l(c.b()))
+}
+
 fn status_pill(ui: &mut egui::Ui, status: &str) {
-    pill(ui, status, status_color(status), status != "proposed");
+    pill(ui, status, status_color(status), true);
 }
 
 fn kind_color(kind: &str) -> Color32 {
@@ -145,14 +156,19 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
         .exact_size(40.0)
         .frame(
             Frame::new()
-                .fill(crate::theme::PANEL)
+                .fill(crate::theme::HEADER)
                 .inner_margin(Margin::symmetric(12, 6))
                 .stroke(Stroke::new(1.0, LINE)),
         )
         .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 logo(ui);
-                ui.label(RichText::new("PULSE").strong().size(17.0).color(SELECTION));
+                ui.label(
+                    RichText::new("PULSE")
+                        .font(crate::fonts::semibold(15.0))
+                        .extra_letter_spacing(2.0)
+                        .color(SELECTION),
+                );
                 if let Some(name) = m.repo.as_ref().and_then(|p| p.file_name()) {
                     ui.label(muted(name.to_string_lossy()));
                 }
@@ -317,21 +333,27 @@ pub fn revision_picker(ctx: &egui::Context, m: &mut Model, out: &mut Vec<Command
 }
 
 pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
+    // The prototype's violet footer: 24 px, pale text at 11.5 px.
+    let pale = Color32::from_rgb(0xe6, 0xe1, 0xf7);
     egui::Panel::bottom("statusbar")
+        .exact_size(24.0)
         .frame(
             Frame::new()
-                .fill(crate::theme::PANEL)
-                .inner_margin(Margin::symmetric(12, 4))
-                .stroke(Stroke::new(1.0, LINE)),
+                .fill(crate::theme::STATUS_BAR)
+                .inner_margin(Margin::symmetric(11, 3)),
         )
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_centered(|ui| {
                 if let Some(p) = &m.repo {
-                    ui.label(muted(p.display().to_string()));
+                    ui.label(
+                        RichText::new(p.display().to_string())
+                            .size(11.5)
+                            .color(pale),
+                    );
                 }
                 let c = m.short_commit();
                 if !c.is_empty() {
-                    ui.label(mono(c).color(MUTED));
+                    ui.label(mono(c).size(11.5).color(pale));
                 }
                 if !m.status.is_empty() {
                     ui.label(status_text(m));
@@ -416,7 +438,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             .header(24.0, |mut h| {
                 for t in ["ID", "STATUS", "TITLE", "NEEDS"] {
                     h.col(|ui| {
-                        ui.label(RichText::new(t).small().color(MUTED));
+                        ui.label(crate::theme::caption(t));
                     });
                 }
             })
@@ -425,8 +447,12 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     Item::Head(t) => {
                         row.col(|ui| {
                             ui.add(
-                                Label::new(RichText::new(t).color(MUTED))
-                                    .wrap_mode(egui::TextWrapMode::Extend),
+                                Label::new(
+                                    RichText::new(t)
+                                        .font(crate::fonts::semibold(12.0))
+                                        .color(crate::theme::CAPTION),
+                                )
+                                .wrap_mode(egui::TextWrapMode::Extend),
                             );
                         });
                         for _ in 0..3 {
@@ -594,7 +620,7 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                 }
             }
             if let Some(t) = &i.title {
-                ui.add(Label::new(RichText::new(t).size(17.0).strong()));
+                ui.add(Label::new(crate::theme::heading(t, 16.0)));
             }
             // First paragraph of the body, without heading lines.
             let body_first: Option<String> = i.body.as_deref().and_then(|b| {
@@ -659,7 +685,7 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
 
 fn section(ui: &mut egui::Ui, title: String) {
     ui.add_space(4.0);
-    ui.label(RichText::new(title).strong().size(15.0));
+    ui.label(crate::theme::heading(title, 14.0));
 }
 
 pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
@@ -810,7 +836,7 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
         .show(ui, |ui| {
             ui.set_width(720.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Projects").size(20.0).strong());
+                ui.label(crate::theme::heading("Projects", 18.0));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let f = ui.add(
                         TextEdit::singleline(&mut m.project_filter)
@@ -1045,11 +1071,11 @@ pub fn explorer(
 /// The activity rail (UX.md): fixed, never docked, so a route to the queue is never lost.
 pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
     egui::Panel::left("rail")
-        .exact_size(44.0)
+        .exact_size(46.0)
         .resizable(false)
         .frame(
             Frame::new()
-                .fill(crate::theme::PANEL)
+                .fill(crate::theme::RAIL)
                 .inner_margin(Margin::symmetric(4, 8))
                 .stroke(Stroke::new(1.0, LINE)),
         )
@@ -1217,7 +1243,7 @@ fn logo(ui: &mut egui::Ui) {
 /// region switches on the right, as "Hide inspector" in prototypes/PULSE_SEED.html.
 pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
     egui::Panel::top("breadcrumbs")
-        .exact_size(30.0)
+        .exact_size(28.0)
         .frame(
             Frame::new()
                 .fill(crate::theme::BG)
