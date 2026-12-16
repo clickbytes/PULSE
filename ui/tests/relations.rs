@@ -156,3 +156,30 @@ fn the_status_changes_link_brings_history_forward() {
     assert!(w.h.state().dock.find_tab(&pulse_ui::Tab::History).is_some());
     assert!(w.h.state().hidden_bottom.is_none());
 }
+
+/// The zoom buttons over the canvas: they set the zoom, "Fit" and another record clear it, and
+/// the nodes of a zoomed graph still take clicks.
+#[test]
+fn zoom_buttons_change_the_zoom_and_fit_clears_it() {
+    let mut w = support::window();
+    w.select("C-0013");
+    w.h.get_by_label("Relations").click();
+    w.settle();
+    let zoom = |w: &support::Win| w.h.state().model.graph_zoom.get();
+    assert_eq!(zoom(&w), None);
+    w.h.get_by_label("Zoom in").click();
+    w.settle();
+    let near = zoom(&w).expect("zoomed in");
+    w.h.get_by_label("Zoom out").click();
+    w.settle();
+    assert!(zoom(&w).unwrap() < near);
+    w.h.get_by_label("Fit").click();
+    w.settle();
+    assert_eq!(zoom(&w), None);
+    w.h.get_by_label("Zoom out").click();
+    w.settle();
+    w.h.query_all_by_label("S-0001").last().unwrap().click();
+    w.settle();
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("S-0001"));
+    assert_eq!(zoom(&w), None);
+}

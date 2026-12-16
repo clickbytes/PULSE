@@ -20,6 +20,17 @@ use crate::Model;
 const COL: f32 = 185.0;
 const ROW: f32 = 82.0;
 const R: f32 = 20.0;
+/// The selected record's disc.
+const R_CENTER: f32 = 26.0;
+// Zoom: what "Fit" may choose, what the buttons may reach, and below which titles are hidden.
+const FIT_MIN: f32 = 0.7;
+const FIT_MAX: f32 = 1.5;
+const ZOOM_MIN: f32 = 0.5;
+const ZOOM_MAX: f32 = 3.0;
+const TITLES_FROM: f32 = 0.8;
+/// The strip under the canvas that holds the legend.
+const LEGEND: f32 = 24.0;
+const HELP: &str = "left: what it names, and onward \u{b7} right: what names it, and onward \u{b7} click a record to select it";
 
 // The canvas (docs/THEME.md section 3): a dark field, a dot grid, a violet glow behind the centre.
 const CANVAS: Color32 = Color32::from_rgb(0x14, 0x16, 0x1e);
@@ -156,7 +167,7 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         for h in [1usize, 2] {
             let on = m.graph_hops.get() == h;
             let t = if h == 1 { "1 hop" } else { "2 hops" };
-            if ui.selectable_label(on, t).clicked() {
+            if crate::widgets::toggle_button(ui, t, on).clicked() {
                 m.graph_hops.set(h);
             }
         }
@@ -177,26 +188,40 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             ))
             .color(MUTED),
         );
+        ui.small_button("?").on_hover_text(HELP);
     });
-    ui.label(
-        egui::RichText::new("left: what it names, and onward \u{b7} right: what names it, and onward \u{b7} click a record to select it")
-            .size(11.0)
-            .color(MUTED),
-    );
+    // Another record starts fitted again.
+    let shown = egui::Id::unique("pulse-graph-shown");
+    let before = ui.data(|d| d.get_temp::<String>(shown));
+    if before.as_ref() != Some(&g.center) {
+        if before.is_some() {
+            m.graph_zoom.set(None);
+        }
+        ui.data_mut(|d| d.insert_temp(shown, g.center.clone()));
+    }
     let at = layout(g);
     let (min, max) = at.values().fold(
         (pos2(f32::MAX, f32::MAX), pos2(f32::MIN, f32::MIN)),
         |(a, b), p| (a.min(*p), b.max(*p)),
     );
     let size = vec2(max.x - min.x + COL, max.y - min.y + ROW + 20.0);
-    egui::ScrollArea::both()
+    // The legend's strip touches the canvas.
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let height = (ui.available_height() - LEGEND).max(0.0);
+    let fit = (ui.available_width() / size.x)
+        .min(height / size.y)
+        .clamp(FIT_MIN, FIT_MAX);
+    let z = m.graph_zoom.get().unwrap_or(fit);
+    let canvas = egui::ScrollArea::both()
         .auto_shrink([false, false])
+        .max_height(height)
         .show(ui, |ui| {
             let avail = ui.available_size();
-            let (rect, _) = ui.allocate_exact_size(size.max(avail), Sense::hover());
-            let origin = rect.center() - vec2((min.x + max.x) / 2.0, (min.y + max.y) / 2.0);
+            let (rect, _) = ui.allocate_exact_size((size * z).max(avail), Sense::hover());
+            let origin = rect.center() - vec2((min.x + max.x) / 2.0, (min.y + max.y) / 2.0) * z;
             let p = ui.painter_at(rect);
-            let pos = |id: &str| at.get(id).map(|q| origin + q.to_vec2());
+            let pos = |id: &str| at.get(id).map(|q| origin + q.to_vec2() * z);
+            let radius = |id: &str| z * if id == g.center { R_CENTER } else { R };
             // The canvas: a flat fill, a dot grid anchored to the canvas (only the visible dots are
             // drawn), and a violet glow behind the centre as a fan from the centre to a clear rim.
             p.rect_filled(rect, CornerRadius::ZERO, CANVAS);
@@ -218,7 +243,7 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             );
             for i in 0..GLOW_SEGMENTS {
                 let t = i as f32 / GLOW_SEGMENTS as f32 * std::f32::consts::TAU;
-                let rim = glow_at + vec2(t.cos(), t.sin()) * GLOW_RADIUS;
+                let rim = glow_at + vec2(t.cos(), t.sin()) * GLOW_RADIUS * z;
                 glow.colored_vertex(rim, Color32::TRANSPARENT);
             }
             for i in 0..GLOW_SEGMENTS {
@@ -235,17 +260,17 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     continue;
                 }
                 let d = (b - a).normalized();
-                let (a2, b2) = (a + d * R, b - d * (R + 2.0));
+                let (a2, b2) = (a + d * radius(&e.from), b - d * (radius(&e.to) + 2.0));
                 let centre_link = e.from == g.center || e.to == g.center;
                 let color = if centre_link {
                     Color32::from_rgba_unmultiplied(0x83, 0x8c, 0xa9, 179)
                 } else {
                     Color32::from_rgb(0x4a, 0x4f, 0x63)
                 };
-                p.line_segment([a2, b2], Stroke::new(1.4, color));
-                let n = vec2(-d.y, d.x) * 4.0;
+                p.line_segment([a2, b2], Stroke::new(1.55, color));
+                let n = vec2(-d.y, d.x) * 4.0 * z;
                 p.add(egui::Shape::convex_polygon(
-                    vec![b2, b2 - d * 8.0 + n, b2 - d * 8.0 - n],
+                    vec![b2, b2 - d * 8.0 * z + n, b2 - d * 8.0 * z - n],
                     color,
                     Stroke::NONE,
                 ));
@@ -255,15 +280,19 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     continue;
                 }
                 let mid = a2 + (b2 - a2) * 0.5;
-                let text = p.layout_no_wrap(e.field.clone(), FontId::proportional(10.5), CHIP_TEXT);
-                let chip = Rect::from_center_size(mid, text.size() + vec2(8.0, 2.0));
+                let text =
+                    p.layout_no_wrap(e.field.clone(), FontId::proportional(10.5 * z), CHIP_TEXT);
+                let chip = Rect::from_center_size(mid, text.size() + vec2(8.0, 2.0) * z);
                 p.rect_filled(chip, CornerRadius::same(4), CHIP);
                 p.galley(chip.center() - text.size() / 2.0, text, CHIP_TEXT);
             }
             for n in &g.nodes {
                 let Some(c) = pos(&n.id) else { continue };
                 let color = kind_color(&n.kind);
-                let hit = Rect::from_center_size(c + vec2(0.0, 12.0), vec2(COL - 30.0, ROW - 8.0));
+                let hit = Rect::from_center_size(
+                    c + vec2(0.0, 12.0) * z,
+                    vec2(COL - 30.0, ROW - 8.0) * z,
+                );
                 let r = ui
                     .interact(hit, ui.scope_id().with(("graph", &n.id)), Sense::click())
                     .on_hover_text({
@@ -287,57 +316,107 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                     });
                 r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, n.id.clone()));
                 let center = n.id == g.center;
-                // The halo: a faint ring in the kind colour around the disc, stronger on the centre.
-                let halo = if center { 0.14 } else { 0.08 };
-                p.circle_stroke(c, R + 10.0, Stroke::new(3.0, color.gamma_multiply(halo)));
-                p.circle_filled(c, R, NODE_FILL);
-                p.circle_filled(c, R, color.gamma_multiply(0.14));
+                let nr = radius(&n.id);
+                // The selected record glows softly; every disc has a faint ring in its kind colour.
+                if center {
+                    for i in 1..=6 {
+                        p.circle_filled(c, nr + i as f32 * 3.5 * z, color.gamma_multiply(0.035));
+                    }
+                }
                 p.circle_stroke(
                     c,
-                    R,
+                    nr + 5.0 * z,
+                    Stroke::new(
+                        3.0 * z,
+                        color.gamma_multiply(if center { 0.18 } else { 0.08 }),
+                    ),
+                );
+                p.circle_filled(c, nr, NODE_FILL);
+                p.circle_filled(c, nr, color.gamma_multiply(0.14));
+                p.circle_stroke(
+                    c,
+                    nr,
                     Stroke::new(if center || r.hovered() { 2.0 } else { 1.3 }, color),
                 );
-                let icon = Rect::from_center_size(c, vec2(18.0, 18.0));
+                let side = if center { 23.0 } else { 18.0 };
+                let icon = Rect::from_center_size(c, vec2(side, side) * z);
                 crate::widgets::paint_icon(ui, crate::widgets::kind_icon(&n.kind), icon, color);
                 p.text(
-                    c + vec2(0.0, R + 9.0),
+                    c + vec2(0.0, nr + 10.0 * z),
                     Align2::CENTER_CENTER,
                     &n.id,
-                    crate::fonts::semibold(12.5),
+                    crate::fonts::semibold(14.0 * z),
                     color,
                 );
-                let title = if n.present {
-                    short(&n.title, 28)
-                } else {
-                    "no record at this revision".into()
-                };
-                p.text(
-                    c + vec2(0.0, R + 24.0),
-                    Align2::CENTER_CENTER,
-                    title,
-                    FontId::proportional(11.0),
-                    TITLE.gamma_multiply(0.8),
-                );
+                if z >= TITLES_FROM {
+                    let title = if n.present {
+                        short(&n.title, 28)
+                    } else {
+                        "no record at this revision".into()
+                    };
+                    p.text(
+                        c + vec2(0.0, nr + 26.0 * z),
+                        Align2::CENTER_CENTER,
+                        title,
+                        FontId::proportional(12.0 * z),
+                        TITLE.gamma_multiply(0.8),
+                    );
+                }
                 if r.clicked() && !center && n.present {
                     out.push(Command::Select(n.id.clone()));
                 }
             }
-            // Legend of the kinds in view.
-            let mut kinds: Vec<&str> = g.nodes.iter().map(|n| n.kind.as_str()).collect();
-            kinds.sort();
-            kinds.dedup();
-            let mut x = rect.left() + 10.0;
-            let y = rect.bottom() - 12.0;
-            for k in kinds {
-                p.circle_filled(pos2(x + 4.0, y), 4.0, kind_color(k));
-                let w = p.text(
-                    pos2(x + 12.0, y),
-                    Align2::LEFT_CENTER,
-                    k,
-                    FontId::proportional(11.0),
-                    MUTED,
-                );
-                x = w.right() + 14.0;
-            }
-        });
+        })
+        .inner_rect;
+    zoom_buttons(ui, m, canvas, z);
+    legend(ui, g);
+}
+
+/// "\u{2212}", "Fit" and "+" over the bottom right of the canvas; they do not scroll with it.
+fn zoom_buttons(ui: &mut egui::Ui, m: &Model, canvas: Rect, z: f32) {
+    let size = vec2(104.0, 24.0);
+    let at = Rect::from_min_size(canvas.max - size - vec2(14.0, 14.0), size);
+    let mut ui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(at)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    ui.spacing_mut().item_spacing.x = 4.0;
+    let button = |ui: &mut egui::Ui, text: &str, name: &str, width: f32| {
+        let r = ui.add_sized(vec2(width, 24.0), egui::Button::new(text));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+        r.clicked()
+    };
+    let zoom = |by: f32| Some((z * by).clamp(ZOOM_MIN, ZOOM_MAX));
+    if button(&mut ui, "\u{2212}", "Zoom out", 28.0) {
+        m.graph_zoom.set(zoom(0.8));
+    }
+    if button(&mut ui, "Fit", "Fit", 40.0) {
+        m.graph_zoom.set(None);
+    }
+    if button(&mut ui, "+", "Zoom in", 28.0) {
+        m.graph_zoom.set(zoom(1.25));
+    }
+}
+
+/// The kinds in view, in a strip under the canvas.
+fn legend(ui: &mut egui::Ui, g: &GraphView) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), LEGEND), Sense::hover());
+    let p = ui.painter_at(rect);
+    let mut kinds: Vec<&str> = g.nodes.iter().map(|n| n.kind.as_str()).collect();
+    kinds.sort();
+    kinds.dedup();
+    let mut x = rect.left() + 10.0;
+    let y = rect.center().y;
+    for k in kinds {
+        p.circle_filled(pos2(x + 4.0, y), 4.0, kind_color(k));
+        let w = p.text(
+            pos2(x + 12.0, y),
+            Align2::LEFT_CENTER,
+            k,
+            FontId::proportional(11.0),
+            MUTED,
+        );
+        x = w.right() + 14.0;
+    }
 }

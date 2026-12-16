@@ -164,6 +164,8 @@ pub struct Model {
     pub want_graph: bool,
     /// How many hops the Relations tab shows (1 or 2); a Cell, since the tab draws from `&Model`.
     pub graph_hops: std::cell::Cell<usize>,
+    /// The Relations tab's zoom; `None` fits the graph to the canvas.
+    pub graph_zoom: std::cell::Cell<Option<f32>>,
     /// A tab a panel asks to bring forward (the Inspector's Relations button); a Cell, since
     /// panels draw from `&Model`. Taken after the dock is drawn.
     pub focus_request: std::cell::Cell<Option<Tab>>,
@@ -232,6 +234,7 @@ impl Model {
             pending_graph: None,
             want_graph: false,
             graph_hops: std::cell::Cell::new(2),
+            graph_zoom: std::cell::Cell::new(None),
             focus_request: std::cell::Cell::new(None),
             pending_base: None,
             pending_inspector: None,

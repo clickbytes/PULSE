@@ -393,3 +393,20 @@ pub fn primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
     })
     .inner
 }
+
+/// One choice of a small switch: soft (filled) when on, outlined when off.
+pub fn toggle_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response {
+    use crate::theme::{INPUT_LINE, SOFT_FILL, SOFT_TEXT};
+    let (fill, line, color) = if on {
+        (SOFT_FILL, SOFT_FILL, SOFT_TEXT)
+    } else {
+        (Color32::TRANSPARENT, INPUT_LINE, MUTED)
+    };
+    let resp = ui.add(
+        egui::Button::new(RichText::new(text).color(color))
+            .fill(fill)
+            .stroke(Stroke::new(1.0, line)),
+    );
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, text));
+    resp
+}
