@@ -18,6 +18,10 @@ pub const HOVER: Color32 = Color32::from_rgb(0x30, 0x33, 0x3f);
 pub const ROW_SELECTED: Color32 = Color32::from_rgb(0x34, 0x30, 0x49);
 pub const LINE: Color32 = Color32::from_rgb(0x34, 0x36, 0x40);
 pub const INPUT: Color32 = Color32::from_rgb(0x25, 0x26, 0x30);
+// The activity rail: idle icon, the active and hovered fill, the active item's left edge.
+pub const RAIL_ICON: Color32 = Color32::from_rgb(0x97, 0x9c, 0xaf);
+pub const RAIL_ACTIVE: Color32 = Color32::from_rgb(0x26, 0x25, 0x31);
+pub const RAIL_EDGE: Color32 = Color32::from_rgb(0xa4, 0x8b, 0xff);
 pub const INPUT_LINE: Color32 = Color32::from_rgb(0x41, 0x43, 0x50);
 // Text levels and the accent.
 pub const TEXT: Color32 = Color32::from_rgb(0xe4, 0xe6, 0xef);

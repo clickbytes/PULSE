@@ -137,6 +137,12 @@ pub(crate) fn looks_like_id(t: &str) -> bool {
 
 /// A ghost button: no frame until hovered, an icon of the prototype's set before the text.
 fn ghost_button(ui: &mut egui::Ui, icon: &str, text: &str) -> egui::Response {
+    let label = RichText::new(text).size(12.5).color(crate::theme::TEXT);
+    icon_button(ui, icon, label)
+}
+
+/// A frameless-until-hovered button with a 14 px icon before `label`.
+fn icon_button(ui: &mut egui::Ui, icon: &str, label: RichText) -> egui::Response {
     let img = match crate::widgets::icon_path(icon) {
         Some(d) => {
             let svg = format!(
@@ -150,7 +156,6 @@ fn ghost_button(ui: &mut egui::Ui, icon: &str, text: &str) -> egui::Response {
         }
         None => None,
     };
-    let label = RichText::new(text).size(12.5).color(crate::theme::TEXT);
     let b = match img {
         Some(i) => egui::Button::image_and_text(i, label),
         None => egui::Button::new(label),
@@ -256,7 +261,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
             // The filter: centred in the bar; in a narrow window it moves into the gap between the
             // clusters and shrinks, so it never covers a button.
             let (lo, hi) = (left.right() + 12.0, right.left() - 12.0);
-            let w = (hi - lo).clamp(60.0, 420.0);
+            let w = (hi - lo).clamp(60.0, 520.0);
             let cx = full.center().x.min(hi - w / 2.0).max(lo + w / 2.0);
             let hint = if w < 180.0 {
                 "Ctrl+K"
@@ -267,7 +272,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                 egui::Rect::from_center_size(egui::pos2(cx, full.center().y), egui::vec2(w, 28.0));
             ui.painter().rect(
                 field,
-                CornerRadius::same(6),
+                CornerRadius::same(4),
                 crate::theme::INPUT,
                 Stroke::new(1.0, crate::theme::INPUT_LINE),
                 egui::StrokeKind::Inside,
@@ -890,12 +895,12 @@ pub fn explorer(
 /// The activity rail (UX.md): fixed, never docked, so a route to the queue is never lost.
 pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
     egui::Panel::left("rail")
-        .exact_size(46.0)
+        .exact_size(48.0)
         .resizable(false)
         .frame(
             Frame::new()
                 .fill(crate::theme::RAIL)
-                .inner_margin(Margin::symmetric(4, 8))
+                .inner_margin(Margin::symmetric(0, 8))
                 .stroke(Stroke::new(1.0, LINE)),
         )
         .show(ui, |ui| {
@@ -951,7 +956,7 @@ pub(crate) enum Icon {
     Help,
 }
 
-/// One rail button: a 34 px square with a drawn icon, a hover text that is also its
+/// One rail button: a 44 px tall strip across the rail with a drawn icon, a hover text that is also its
 /// accessible name, and a mark on the left when it is the active view.
 pub(crate) fn rail_item(
     ui: &mut egui::Ui,
@@ -960,7 +965,8 @@ pub(crate) fn rail_item(
     on: bool,
     enabled: bool,
 ) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(34.0, 34.0), egui::Sense::click());
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 44.0), egui::Sense::click());
     let resp = if enabled {
         resp
     } else {
@@ -972,11 +978,15 @@ pub(crate) fn rail_item(
     } else if on || resp.hovered() {
         SELECTION
     } else {
-        MUTED
+        crate::theme::RAIL_ICON
     };
-    if on {
+    if on || (enabled && resp.hovered()) {
         ui.painter()
-            .rect_filled(rect.shrink(2.0), 6.0, crate::theme::CARD);
+            .rect_filled(rect, 0.0, crate::theme::RAIL_ACTIVE);
+    }
+    if on {
+        let edge = egui::Rect::from_min_size(rect.min, egui::vec2(2.0, rect.height()));
+        ui.painter().rect_filled(edge, 0.0, crate::theme::RAIL_EDGE);
     }
     match icon_path(icon) {
         Some((name, d)) => {
@@ -985,7 +995,7 @@ pub(crate) fn rail_item(
             let svg = format!(
                 r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{d}"/></svg>"#
             );
-            let at = egui::Rect::from_center_size(rect.center(), egui::vec2(20.0, 20.0));
+            let at = egui::Rect::from_center_size(rect.center(), egui::vec2(21.0, 21.0));
             egui::Image::from_bytes(format!("bytes://pulse-icon-{name}.svg"), svg.into_bytes())
                 .tint(color)
                 .paint_at(ui, at);
@@ -1120,19 +1130,16 @@ pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
                     None => ui.label(muted("Queue")),
                 };
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let b = |t: &str| {
-                        egui::Button::new(RichText::new(t).size(12.0).color(MUTED))
-                            .frame_when_inactive(false)
-                    };
-                    if ui
-                        .add(b("History (Ctrl+J)"))
+                    ui.spacing_mut().button_padding = egui::vec2(6.0, 2.0);
+                    ui.spacing_mut().icon_spacing = 4.0;
+                    let b = |t: &str| RichText::new(t).size(12.0).color(MUTED);
+                    if icon_button(ui, "clock", b("History (Ctrl+J)"))
                         .on_hover_text("Hide or show the bottom region")
                         .clicked()
                     {
                         m.toggle_region = Some(crate::Region::Bottom);
                     }
-                    if ui
-                        .add(b("Explorer (Ctrl+B)"))
+                    if icon_button(ui, "panel", b("Explorer (Ctrl+B)"))
                         .on_hover_text("Hide or show the left region")
                         .clicked()
                     {
