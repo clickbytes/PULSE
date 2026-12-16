@@ -70,3 +70,36 @@ fn snapshot_help_overlay() {
     w.key(Key::F1);
     w.h.snapshot("window_help");
 }
+
+/// The start dialog with a projects folder of three repositories, one pinned project and one
+/// pinned folder that is gone (docs/SHELL.md slice 1). The folders live under the target folder,
+/// so their paths, and the image, stay the same between runs on one machine.
+#[test]
+fn snapshot_projects_dialog() {
+    let base = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("shell-snapshot");
+    let _ = std::fs::remove_dir_all(&base);
+    let root = base.join("projects");
+    for name in ["fate-of-carbon", "half-life-3", "time-matters"] {
+        std::fs::create_dir_all(root.join(name).join(".git")).unwrap();
+    }
+    let elsewhere = base.join("elsewhere").join("seed");
+    std::fs::create_dir_all(elsewhere.join(".git")).unwrap();
+    let gone = base.join("old-thing");
+    std::fs::create_dir_all(&gone).unwrap();
+    let mut app = pulse_ui::PulseApp::new(None);
+    for (p, as_root) in [(&root, true), (&elsewhere, false), (&gone, false)] {
+        app.model.open_text = p.display().to_string();
+        app.model.add_project(as_root);
+    }
+    std::fs::remove_dir_all(&gone).unwrap();
+    app.model.rescan_projects();
+    app.model.project_note = None;
+    app.model.project_sel = 2;
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(eframe::egui::vec2(1100.0, 700.0))
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut pulse_ui::PulseApp| app.draw(ui), app);
+    h.run();
+    h.snapshot("window_projects");
+}

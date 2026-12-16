@@ -849,11 +849,21 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                                     } else {
                                         MUTED
                                     });
-                                    ui.add_sized([180.0, 18.0], Label::new(name).truncate());
-                                    ui.add_sized(
-                                        [330.0, 18.0],
-                                        Label::new(mono(e.path.display().to_string()).color(MUTED))
-                                            .truncate(),
+                                    let cell = |ui: &mut egui::Ui, w: f32, l: Label| {
+                                        ui.allocate_ui_with_layout(
+                                            egui::vec2(w, 18.0),
+                                            egui::Layout::left_to_right(egui::Align::Center),
+                                            |ui| {
+                                                ui.set_width(w);
+                                                ui.add(l.truncate())
+                                            },
+                                        );
+                                    };
+                                    cell(ui, 170.0, Label::new(name));
+                                    cell(
+                                        ui,
+                                        340.0,
+                                        Label::new(mono(short_path(&e.path, 36)).color(MUTED)),
                                     );
                                     let origin = match &e.origin {
                                         Origin::Pinned => "pinned".to_string(),
@@ -875,8 +885,8 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                                         |ui| {
                                             if matches!(e.origin, Origin::Pinned | Origin::Both(_))
                                                 && ui
-                                                    .small_button("\u{2715}")
-                                                    .on_hover_text("remove from the list")
+                                                    .small_button("Remove")
+                                                    .on_hover_text("remove from the list (the folder stays on disk)")
                                                     .clicked()
                                             {
                                                 remove = Some(e.path.clone());
@@ -953,8 +963,8 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                             None => ui.label(mono(text).color(MUTED)),
                         };
                         if ui
-                            .small_button("\u{2715}")
-                            .on_hover_text("remove this projects folder from the list")
+                            .small_button("Remove")
+                            .on_hover_text("remove this projects folder from the list (it stays on disk)")
                             .clicked()
                         {
                             m.remove_project(&r);
@@ -977,10 +987,24 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
             }
             ui.add_space(12.0);
             ui.label(muted(
-                "\u{2191}\u{2193} choose, Enter open (in the path field: the typed path), Ctrl+O this dialog. \
+                "Up/Down choose, Enter open (in the path field: the typed path), Ctrl+O this dialog. \
                  In a repository: J/K move in the queue, Ctrl+K filter, Ctrl+R revision, F5 read HEAD, F1 all keys",
             ));
         });
+}
+
+/// A path cut in the middle so that its last folders stay visible: `D:\\Git\\…\\projects\\seed`.
+fn short_path(p: &std::path::Path, max: usize) -> String {
+    let full = p.display().to_string();
+    if full.chars().count() <= max {
+        return full;
+    }
+    let tail: String = {
+        let v: Vec<char> = full.chars().collect();
+        v[v.len() - (max - 4)..].iter().collect()
+    };
+    let head: String = full.chars().take(3).collect();
+    format!("{head}\u{2026}{tail}")
 }
 
 fn folder_name(p: &std::path::Path) -> String {
