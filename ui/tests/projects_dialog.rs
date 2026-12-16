@@ -291,9 +291,11 @@ fn the_open_project_is_marked() {
     assert_eq!(h.state().model.project_is_open, [false, false]);
     h.key_press(Key::Enter);
     settle(&mut h);
+    // Compared by identity: a temporary folder may be an 8.3 short name on CI.
+    let canon = |p: &std::path::Path| std::fs::canonicalize(p).unwrap();
     assert_eq!(
-        h.state().model.repo.as_deref(),
-        Some(hl3.as_path()),
+        canon(h.state().model.repo.as_deref().unwrap()),
+        canon(&hl3),
         "half-life-3 is the first row"
     );
     assert_eq!(h.state().model.project_is_open, [true, false]);

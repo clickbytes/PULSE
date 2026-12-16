@@ -238,7 +238,12 @@ fn both_and_refusal_match_a_different_case_on_windows() {
     }));
     let scan = list.scan();
     assert_eq!(scan.entries.len(), 1);
-    assert_eq!(scan.entries[0].origin, Origin::Both(canon(&root)));
+    // The origin names the root as the list holds it; compare by identity, since a temporary
+    // folder may be a short 8.3 name (RUNNER~1 on CI) that canonicalize spells out.
+    match &scan.entries[0].origin {
+        Origin::Both(r) => assert_eq!(canon(r), canon(&root)),
+        other => panic!("expected Both, got {other:?}"),
+    }
 
     let err = list.add_pinned(&root.join("alpha")).unwrap_err();
     assert!(err.contains("already in the list"), "{err}");

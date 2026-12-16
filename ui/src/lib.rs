@@ -700,7 +700,11 @@ impl Model {
             self.pending_base = Some(rev.clone());
             self.recomputations += 1;
         }
+        // The Explorer's tree waits until the Queue and its base have answered, so it never
+        // delays the window's first answer.
         if self.want_outline
+            && self.pending_queue.is_none()
+            && self.pending_base.is_none()
             && self.outline.as_ref().map(|(k, _)| k) != Some(&rev)
             && self.pending_outline.as_ref() != Some(&rev)
         {
