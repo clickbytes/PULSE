@@ -1,0 +1,81 @@
+# THEME-COMPARE: the prototype against the window, region by region
+
+Status: written 2026-12-16 from two screenshots the owner sent:
+- the prototype, [PULSE_SEED.html](../prototypes/PULSE_SEED.html), at 1915×934;
+- the window at 330fd3f, at 1920×1080 on Windows, with Q-0009 selected.
+
+The owner's verdict: "our application lacks depth". This file compares the two by region and names the causes. It ends with an ordering plan. The tokens it cites are in [THEME.md](THEME.md) section 3, and the extract it rests on is the prototype's CSS.
+
+## 1. The finding in one paragraph
+
+The prototype gets its depth from **layers, bands and hierarchy**, not from shadows. Each region has its own surface tone. Each section opens with a filled header band. Each row has an icon, a medium-weight name and a muted second part. There are four levels of navigation: header, perspectives, breadcrumb and documents. The accent appears only at a few points: the active tab, the primary button and links. The window has the right colours since 0dcda99, but it puts them on **one plane**. Explorer, Queue, Inspector and History share one tone. Sections are lines of text. Rows are an id followed by a long grey sentence. There are two navigation levels, and the lower third of the screen is empty. The window looks flat because its structure is flat, not because a colour is wrong.
+
+## 2. Region by region
+
+| # | Region | Prototype | Window today | Effect on depth |
+|---|---|---|---|---|
+| 1 | Surfaces | Rail `#17181e`, the darkest. Sidebar `#1e2028`, lighter. Content canvas `#14161e` with a dot grid. Inspector `#1f212a` with its own head `#1c1e26`. The tone changes at every region border | Every tab body is `PANEL` `#1b1d24`. The rail and the strip differ only slightly | **High**: no figure and ground |
+| 2 | Section headers | Full-width bands in `#252730` with a chevron, 10 px semibold, for "Projects · 5", "SEED · Research", "Knowledge" and "Workspace". The bands split the sidebar into blocks | Captions are lines of text on the panel ("PROJECTS · 0", "HALF-LIFE-3 · RECORDS · 98") | **High**: the sidebar reads as one list |
+| 3 | Tree rows | 31 px. A 16 px icon in the kind colour or muted. A **short** label in medium weight and bright text ("C-017 · Claim", "Relation graph"). A status dot or count badge on the right. Hover and selection fill the full width | An id in monospace sky, then "· " and the whole title in muted grey, cut at the edge. No icons. Every row is equally loud | **High**: a wall of text |
+| 4 | Sidebar width | `clamp(207px, 16vw, 280px)` | Took a third of the screen (610 px) in the owner's run: the saved layout keeps whatever width the user dragged, and nothing caps it | Medium: the centre is squeezed |
+| 5 | Navigation levels | Four, each with its own look. (a) Header: logo, lab switcher, a centred search with an icon and "Ctrl K", and the DEMO, Voice and ? items on the right. (b) Perspective tabs with icons and counts (Research, Queue 3, LINKZ 2, Dev, SEED); the active one has a 2 px violet top line on `#22242d`. (c) Breadcrumb, with actions on the right ("Synthetic data", "Hide inspector"). (d) Document tabs with icons and ×, plus a segmented sub-switch (Evidence, Projects, Knowledge, Impact) and a "1 hop" control | Two. The header is a left cluster of egui buttons ("Open…", "HEAD · dfb5cec", the filter, "Needs author · 2 (off)", "Ready (off)"). Then the breadcrumb, then dock tabs without icons | **High**: no rhythm from top to bottom |
+| 6 | Header controls | Ghost buttons with icons; the search is the centre of the bar | Boxed buttons with an outline; the "(off)" suffixes read as debug text | Medium |
+| 7 | Tabs | Icons; active means a top accent line, a lighter fill and bright text; each tab has a 1 px right divider | Text only; active is a lighter fill (the focused tab has violet text); no dividers | Medium |
+| 8 | Inspector | A structured card, top to bottom. A row with the id chip (`C-017` on a dark chip) and "Claim" in the accent on the right. A 17 px semibold title, then the statement. A status pill with "8 revisions ↗". A full-width primary **Open C-017** button and a secondary **Queue verification** button. A "DIRECT RELATIONS" caption, then rows with hairline separators: the field on the left ("← supports"), the id on the right in its kind colour | A large id, two pills and a small "Show relations". A 16 px title, a body card, key-value lines ("introduced 0.5.0", "needs [data]"). No actions, separators or relations list | **High**: the Inspector is where the eye lands |
+| 9 | Bottom region | A "Research timeline" card: a title row with "Full history ↗" on the right, rows with mono id chips, the status in bright text, the reason right-aligned in lavender, and hairlines between rows. About 160 px tall | History with two dot-and-pill rows, then about 230 px empty | **High**: the empty lower third reads as unfinished |
+| 10 | Status bar | An icon, then "Physics / Theory of Objectivity · Offline simulation"; actions on the right (Reset, Widgets) | The full path "D:\Git\origins\half-life-3", the commit, and "Layout restored" | Low, but it reads as a log |
+| 11 | Weights | Rows and buttons in 500; tab labels 600; captions 700; node names 720 | Rows in 400; only headings are semibold | Medium: no texture |
+| 12 | Accent use | Rare and deliberate: the active tab line, the primary button, links | Lavender on the selected row text in both the Queue and the Explorer, on the focused tab, on chips | Low |
+| 13 | Spacing | One grid: 12 to 16 px left padding everywhere; rows 31 px; card headers 40 px | Paddings differ by panel (8, 10 and 12 px); the Queue table, the Explorer and the Inspector start at different insets | Medium: "not orderly" |
+| 14 | Window frame | A browser page, with no OS title bar | The Windows title bar "PULSE" above the header | Low; optional |
+
+## 3. What "orderly" means here: one layout grid
+
+| Measure | Value (prototype) | Use |
+|---|---|---|
+| Rail | 48 px | Fixed |
+| Sidebar | 260 px default, 207 to 320 allowed | The first dock split, by fraction of the window width |
+| Inspector | 340 px default, 270 to 380 | The right split |
+| Header | 42 px | Fixed |
+| Tab strip | 36 px | `dock_style` |
+| Breadcrumb | 34 px | Fixed |
+| Row | 31 px | Tree, Queue and relations rows |
+| Card header | 40 px | Inspector head, timeline head |
+| Status bar | 24 px | Fixed |
+| Spacing | 4, 8, 12, 16, 24 | Margins and gaps; 12 inside panels, 16 for card padding |
+| Type | caption 10.5 semibold tracked; small 11.5; body 13; row 13 medium; title 17 semibold; h1 19 | `theme` helpers |
+
+## 4. Plan: depth first, then order
+
+Ordered by depth gained per hour.
+
+```mermaid
+graph LR
+  D1[D1 surfaces per region] --> D3[D3 tree rows]
+  D2[D2 section bands] --> D3
+  D1 --> D6[D6 Inspector card]
+  D3 --> D9[D9 grid pass]
+  D4[D4 header and search] --> D5[D5 tab icons and counts]
+  D6 --> D7[D7 timeline card]
+  D7 --> D9
+  D5 --> D9
+  D8[D8 status bar] --> D9
+```
+
+| Step | Content | Exit |
+|---|---|---|
+| D1 | Each tab body takes its region's surface: Explorer `TREE`, Queue and Relations the canvas `#14161e` (the Relations canvas already has it), Inspector and Evidence `#1f212a`, History the panel tone. Region borders stay as 1 px hairlines | The snapshot shows three distinct planes |
+| D2 | `widgets::section_band`: a full-width `#252730` band, 28 px, with a drawn chevron and a tracked caption. Used by the Explorer sections and the Queue groups ("Needs you", "Waiting") | Snapshot |
+| D3 | `widgets::tree_row`: 31 px; a kind icon (SVG from the prototype: target for claims, alert for conflicts, file for sources, and so on); the id in medium weight and bright text; the title as a muted second part in a shorter cut; a right slot for a dot or a count. The sidebar defaults to 260 px, and the saved width is clamped to at most 320 | Snapshot; the Explorer tests still click by id |
+| D4 | Header: the logo, the project as a lab-style switcher, and the filter centred, wider, with a search icon and a "Ctrl K" hint on the right. "Open…" and the revision become ghost buttons with icons. The chips drop "(off)" and show their state by fill | Snapshot; the labels the tests use are kept or the tests updated |
+| D5 | Tab titles carry an icon and, for the Queue, a count ("Queue 11"); a 1 px divider after each tab | Snapshot |
+| D6 | Inspector as a card. Head row: id chip with the kind on the right. Then the title, the statement, and status with a revisions count from the History. A full-width primary "Show relations" button. "DIRECT RELATIONS" lists the declared links of 1 hop from `Session::graph`, one row each with separators | Snapshot; a test for the relations rows |
+| D7 | History as a "Timeline" card: a head row, rows with id chips and separators, and its height fitted to the content (the bottom split shrinks to it) | Snapshot |
+| D8 | Status bar: a project icon and "project / revision" on the left, the full path on hover, actions on the right | Snapshot |
+| D9 | Grid pass: one inner margin (12 px) and one row height (31 px) everywhere; the real-window run | Walkthrough and attack pass; the owner compares |
+
+## 5. What stays different on purpose
+
+- **No simulated content.** The prototype shows agents, DEMO, Voice and a "Queue verification" action. The window shows only what `pulse::view` holds (D21). Places with no data stay out, or are disabled with the reason.
+- **Graph content.** The prototype's graph mixes experiments, runs and datasets. The window's Relations graph shows the record kinds the repository has.
+- **OS title bar.** It stays until the owner asks for a frameless window. A frameless window needs its own drag and resize handling.
