@@ -87,3 +87,25 @@ fn show_relations_in_the_inspector_brings_the_tab_back() {
     assert_eq!(h.state().model.focus, pulse_ui::Tab::Relations);
     assert_eq!(h.state().model.graph.as_ref().unwrap().0 .1, "C-0013");
 }
+
+/// REVIEW-SHELL3 SH3-2: an absent selection says so instead of "loading" for ever.
+#[test]
+fn sh3_2_an_absent_record_says_there_is_nothing_to_draw() {
+    let (_t, repo) = clone_bundle("half-life-3");
+    let app = PulseApp::new(Some(&repo));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+    settle(&mut h);
+    h.get_by_label("Relations").click();
+    h.state_mut()
+        .model
+        .run(pulse::command::Command::Select("C-9999".into()));
+    settle(&mut h);
+    assert!(h
+        .query_by_label_contains("C-9999 is not a record at")
+        .is_some());
+    assert!(h.query_by_label_contains("loading relations").is_none());
+}

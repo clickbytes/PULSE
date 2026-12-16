@@ -33,7 +33,8 @@ pub fn kind_color(kind: &str) -> Color32 {
 }
 
 /// The column of each node: 0 for the centre, negative for what the centre rests on, positive
-/// for what rests on it. A node keeps the side it was first reached from.
+/// for what rests on it. A node keeps the side it was first reached from, so from the second hop
+/// on a column means "reached through that side", not "rests on the centre" (REVIEW-SHELL3 SH3-3).
 pub fn columns(g: &GraphView) -> BTreeMap<String, i32> {
     let mut col = BTreeMap::new();
     col.insert(g.center.clone(), 0i32);
@@ -112,9 +113,23 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             return;
         }
         _ => {
-            ui.label(
-                egui::RichText::new(format!("loading relations of {id}\u{2026}")).color(MUTED),
-            );
+            // The graph is asked only once the Inspector found the record (REVIEW-SHELL3 SH3-2):
+            // say why there is nothing, rather than "loading" for ever.
+            let at = (m.ui.revision.clone(), id.clone());
+            let why = match m.inspector.as_ref() {
+                _ if !m.worker_running() => {
+                    "the view worker stopped; restart the window".to_string()
+                }
+                Some((k, Ok(i))) if *k == at && i.presence != pulse::view::Presence::Present => {
+                    format!(
+                        "{id} is not a record at {}: nothing to draw",
+                        m.revision_label()
+                    )
+                }
+                Some((k, Err(e))) if *k == at => format!("Error: {e}"),
+                _ => format!("loading relations of {id}\u{2026}"),
+            };
+            ui.label(egui::RichText::new(why).color(MUTED));
             return;
         }
     };
@@ -145,7 +160,7 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         );
     });
     ui.label(
-        egui::RichText::new("left: what it rests on \u{b7} right: what rests on it \u{b7} click a record to select it")
+        egui::RichText::new("left: what it names, and onward \u{b7} right: what names it, and onward \u{b7} click a record to select it")
             .size(11.0)
             .color(MUTED),
     );

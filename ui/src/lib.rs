@@ -266,6 +266,11 @@ impl Model {
         self.project_sel = self.project_sel.min(n.saturating_sub(1));
     }
 
+    /// Whether the view worker is running (the Relations tab says so when it is not).
+    pub fn worker_running(&self) -> bool {
+        self.worker.is_some()
+    }
+
     /// Works out which entry is the open repository (one canonicalize per entry, per change).
     pub fn mark_open_project(&mut self) {
         let open = self
