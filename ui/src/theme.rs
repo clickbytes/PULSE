@@ -13,13 +13,16 @@ pub const TREE: Color32 = Color32::from_rgb(0x1e, 0x20, 0x28);
 pub const CANVAS: Color32 = Color32::from_rgb(0x14, 0x16, 0x1e);
 pub const INSPECTOR: Color32 = Color32::from_rgb(0x1f, 0x21, 0x2a);
 pub const CARD: Color32 = Color32::from_rgb(0x22, 0x25, 0x30);
-pub const HOVER: Color32 = Color32::from_rgb(0x2a, 0x2c, 0x37);
+pub const HOVER: Color32 = Color32::from_rgb(0x30, 0x33, 0x3f);
 pub const ROW_SELECTED: Color32 = Color32::from_rgb(0x34, 0x30, 0x49);
 pub const LINE: Color32 = Color32::from_rgb(0x34, 0x36, 0x40);
 pub const INPUT: Color32 = Color32::from_rgb(0x25, 0x26, 0x30);
 pub const INPUT_LINE: Color32 = Color32::from_rgb(0x41, 0x43, 0x50);
 // Text levels and the accent.
-pub const TEXT: Color32 = Color32::from_rgb(0xdf, 0xe3, 0xef);
+pub const TEXT: Color32 = Color32::from_rgb(0xe4, 0xe6, 0xef);
+pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(0xc1, 0xc6, 0xd6);
+/// Text on a selected row.
+pub const TEXT_SELECTED: Color32 = Color32::from_rgb(0xde, 0xd6, 0xff);
 pub const TEXT_STRONG: Color32 = Color32::from_rgb(0xf3, 0xf0, 0xff);
 pub const CAPTION: Color32 = Color32::from_rgb(0x9b, 0xa2, 0xb6);
 pub const ACCENT: Color32 = Color32::from_rgb(0x71, 0x53, 0xd6);
@@ -31,6 +34,22 @@ pub const MINT: Color32 = Color32::from_rgb(0x57, 0xde, 0xba);
 pub const ROSE: Color32 = Color32::from_rgb(0xff, 0x88, 0x9f);
 pub const SKY: Color32 = Color32::from_rgb(0x79, 0xba, 0xff);
 pub const AMBER: Color32 = Color32::from_rgb(0xe0, 0xb0, 0x52);
+// Primary button (rest fill is `ACCENT`), soft button, link.
+pub const ACCENT_HOVER: Color32 = Color32::from_rgb(0x83, 0x65, 0xee);
+pub const SOFT_FILL: Color32 = Color32::from_rgb(0x38, 0x31, 0x51);
+pub const SOFT_TEXT: Color32 = Color32::from_rgb(0xd5, 0xc8, 0xff);
+pub const LINK: Color32 = Color32::from_rgb(0xc3, 0xb4, 0xff);
+// Record kinds; `graph::kind_color` is the one mapping.
+pub const KIND_CLAIM: Color32 = Color32::from_rgb(0xb6, 0x9a, 0xfa);
+pub const KIND_HYPOTHESIS: Color32 = Color32::from_rgb(0xc7, 0x98, 0xff);
+pub const KIND_FINDING: Color32 = Color32::from_rgb(0x55, 0xda, 0xbb);
+pub const KIND_CONFLICT: Color32 = Color32::from_rgb(0xff, 0x87, 0x9f);
+pub const KIND_SOURCE: Color32 = Color32::from_rgb(0x7c, 0xbc, 0xff);
+pub const KIND_EXPERIMENT: Color32 = Color32::from_rgb(0xff, 0xbc, 0x70);
+// Section band and count badge.
+pub const BAND_FILL: Color32 = Color32::from_rgb(0x25, 0x27, 0x30);
+pub const BADGE_FILL: Color32 = Color32::from_rgb(0x34, 0x36, 0x44);
+pub const BADGE_TEXT: Color32 = Color32::from_rgb(0xcd, 0xd0, 0xdf);
 
 pub fn apply(ctx: &egui::Context) {
     let flag = egui::Id::unique("pulse-themed");
@@ -77,11 +96,10 @@ pub fn apply(ctx: &egui::Context) {
     v.widgets.active.fg_stroke = egui::Stroke::new(1.0, TEXT_STRONG);
     v.widgets.open.weak_bg_fill = ROW_SELECTED;
     v.selection.bg_fill = ROW_SELECTED;
-    v.selection.stroke = egui::Stroke::new(1.0, SELECTION);
-    v.hyperlink_color = SELECTION;
+    v.selection.stroke = egui::Stroke::new(1.0, TEXT_SELECTED);
+    v.hyperlink_color = LINK;
     v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, LINE);
-    v.widgets.noninteractive.fg_stroke =
-        egui::Stroke::new(1.0, Color32::from_rgb(0xdd, 0xe0, 0xea));
+    v.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, TEXT);
     let r = CornerRadius::same(4);
     v.widgets.noninteractive.corner_radius = r;
     v.widgets.inactive.corner_radius = r;
@@ -122,7 +140,7 @@ pub mod space {
 /// The type scale, in points.
 pub mod size {
     /// Tracked uppercase captions.
-    pub const CAPTION: f32 = 10.5;
+    pub const CAPTION: f32 = 10.0;
     /// Pills, badges, hints.
     pub const SMALL: f32 = 11.5;
     /// Body text, rows, buttons.
@@ -130,7 +148,13 @@ pub mod size {
     /// Section headings inside a panel.
     pub const SECTION: f32 = 14.0;
     /// The Inspector's record title.
-    pub const TITLE: f32 = 17.0;
+    pub const TITLE: f32 = 18.0;
+    /// Tree and list row labels (medium weight).
+    pub const ROW_LABEL: f32 = 12.5;
+    /// Count badges (semibold), their box height and corner radius.
+    pub const BADGE: f32 = 11.0;
+    pub const BADGE_HEIGHT: f32 = 18.0;
+    pub const BADGE_RADIUS: u8 = 6;
     /// Dialog titles.
     pub const DISPLAY: f32 = 20.0;
     /// Line height of running text, as a factor of the font size.

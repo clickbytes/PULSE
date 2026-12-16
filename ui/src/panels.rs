@@ -16,23 +16,6 @@ pub(crate) fn is_author(r: &QueueRow) -> bool {
     r.needs.iter().any(|n| n == "author")
 }
 
-pub(crate) fn kind_letter(kind: &str) -> String {
-    match kind {
-        "questions" => "Q".into(),
-        "tasks" => "T".into(),
-        "decisions" => "D".into(),
-        "claims" => "C".into(),
-        "registry claim" => "R".into(),
-        "sources" => "S".into(),
-        "iterations" => "I".into(),
-        other => other
-            .chars()
-            .next()
-            .map(|c| c.to_uppercase().to_string())
-            .unwrap_or_default(),
-    }
-}
-
 pub(crate) fn problems_text(n: usize) -> String {
     if n == 1 {
         "1 file could not be read".to_string()
@@ -102,13 +85,7 @@ pub(crate) fn status_pill(ui: &mut egui::Ui, status: &str) {
 }
 
 pub(crate) fn kind_color(kind: &str) -> Color32 {
-    match kind_letter(kind).as_str() {
-        "Q" => SKY,
-        "T" => MINT,
-        "D" => AMBER,
-        "C" => SELECTION,
-        _ => MUTED,
-    }
+    crate::graph::kind_color(kind)
 }
 
 pub(crate) fn mono(text: impl Into<String>) -> RichText {
@@ -505,11 +482,7 @@ fn cell_fill(ui: &egui::Ui, fill: Option<Color32>, hairline: bool) {
         p.rect_filled(rect, 0.0, f);
     }
     if hairline {
-        p.hline(
-            rect.x_range(),
-            rect.bottom() - 0.5,
-            Stroke::new(1.0, Color32::from_rgb(0x33, 0x36, 0x41)),
-        );
+        p.hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, LINE));
     }
 }
 

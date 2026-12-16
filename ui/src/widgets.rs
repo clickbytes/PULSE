@@ -3,7 +3,10 @@
 //! changes every panel.
 use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Stroke};
 
-use crate::theme::{ACCENT_LINE, CAPTION, HOVER, MUTED, ROW_SELECTED, TEXT, TEXT_STRONG};
+use crate::theme::{
+    size, ACCENT_LINE, BADGE_FILL, BADGE_TEXT, CAPTION, HOVER, MUTED, ROW_SELECTED, TEXT,
+    TEXT_SELECTED,
+};
 
 /// Row height of trees and lists (a little under the prototype's 31 px, for density).
 pub const ROW: f32 = 28.0;
@@ -11,8 +14,7 @@ pub const ROW: f32 = 28.0;
 pub const BAND: f32 = 28.0;
 /// Inner margin of every panel (docs/THEME-COMPARE.md section 3).
 pub const PAD: i8 = 12;
-/// Band fill (`#252730`).
-pub const BAND_FILL: Color32 = Color32::from_rgb(0x25, 0x27, 0x30);
+pub use crate::theme::BAND_FILL;
 
 /// The prototype's outline icons (prototypes/PULSE_SEED.html, `paths`): one SVG path each on a
 /// 24 x 24 grid. Unknown names have none.
@@ -185,26 +187,22 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
     if let Some(n) = row.count {
         let g = p.layout_no_wrap(
             n.to_string(),
-            egui::FontId::proportional(11.0),
-            Color32::from_rgb(0xcd, 0xd0, 0xdf),
+            crate::fonts::semibold(size::BADGE),
+            BADGE_TEXT,
         );
-        let w = (g.size().x + 10.0).max(18.0);
+        let w = (g.size().x + 10.0).max(size::BADGE_HEIGHT);
         let b = Rect::from_center_size(
             egui::pos2(right - w / 2.0, rect.center().y),
-            egui::vec2(w, 18.0),
+            egui::vec2(w, size::BADGE_HEIGHT),
         );
-        p.rect_filled(
-            b,
-            CornerRadius::same(6),
-            Color32::from_rgb(0x34, 0x36, 0x44),
-        );
-        p.galley(b.center() - g.size() / 2.0, g, Color32::WHITE);
+        p.rect_filled(b, CornerRadius::same(size::BADGE_RADIUS), BADGE_FILL);
+        p.galley(b.center() - g.size() / 2.0, g, BADGE_TEXT);
         right -= w + 8.0;
     }
     let label_color = row
         .label_color
-        .unwrap_or(if row.selected { TEXT_STRONG } else { TEXT });
-    let font = crate::fonts::medium(13.0);
+        .unwrap_or(if row.selected { TEXT_SELECTED } else { TEXT });
+    let font = crate::fonts::medium(size::ROW_LABEL);
     let lg = p.layout_no_wrap(row.label.to_string(), font, label_color);
     let lw = lg.size().x;
     p.galley(

@@ -14,7 +14,7 @@ use eframe::egui::{
 use pulse::command::Command;
 use pulse::view::GraphView;
 
-use crate::theme::{AMBER, MINT, MUTED, ROSE, SELECTION, SKY};
+use crate::theme::{MUTED, ROSE};
 use crate::Model;
 
 const COL: f32 = 185.0;
@@ -35,12 +35,17 @@ const CHIP_TEXT: Color32 = Color32::from_rgb(0xa7, 0xaf, 0xc4);
 
 /// The colour of a record kind, shared with the legend.
 pub fn kind_color(kind: &str) -> Color32 {
+    use crate::theme::*;
     match kind {
         "questions" => SKY,
         "tasks" => MINT,
         "decisions" => AMBER,
-        "claims" | "registry claim" => SELECTION,
-        "sources" => Color32::from_rgb(0x8f, 0xd3, 0xe8),
+        "claims" | "claim" | "registry claim" => KIND_CLAIM,
+        "hypotheses" | "hypothesis" => KIND_HYPOTHESIS,
+        "findings" | "finding" => KIND_FINDING,
+        "conflicts" | "conflict" => KIND_CONFLICT,
+        "datasets" | "dataset" | "sources" | "source" => KIND_SOURCE,
+        "experiments" | "experiment" => KIND_EXPERIMENT,
         "absent" => ROSE,
         _ => MUTED,
     }
