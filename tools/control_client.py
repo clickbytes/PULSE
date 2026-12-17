@@ -585,7 +585,7 @@ def t22(link):
     if link.dry:
         call(link, envelope(link, "state"), "test 22 before")
     else:
-        before = need(state_of(call(link, envelope(link, "state"), "test 22 before")), "ui")
+        before = need(state_of(call_state(link, "test 22 before")), "ui")
     body = line_bytes(envelope(link, "command", command=cmd("toggle_author_filter")))[:-1]
     raw = (b"POST / HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nOrigin: http://attacker.example\r\n"
            b"Content-Type: text/plain\r\nContent-Length: %d\r\n\r\n") % (link.port, len(body)) + body
@@ -594,7 +594,7 @@ def t22(link):
         call(link, envelope(link, "state"), "test 22 after")
         verdict(link, "22", "bad_request; ui unchanged", "", None)
         return
-    after = need(state_of(call(link, envelope(link, "state"), "test 22 after")), "ui")
+    after = need(state_of(call_state(link, "test 22 after")), "ui")
     k = kind_of(resp)
     ok = k == "bad_request" and before == after
     verdict(link, "22", "bad_request; ui unchanged", f"{k}, ui unchanged={before == after}", ok)
