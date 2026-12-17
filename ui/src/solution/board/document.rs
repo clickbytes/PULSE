@@ -3,7 +3,7 @@ use super::*;
 impl Board<'_> {
     pub(super) fn document(&mut self, ui: &mut Ui, d: &Document) {
         let l = self.l;
-        ui.heading(d.fields.get("title").unwrap_or(&d.id));
+        crate::widgets::record_title(ui, d.fields.get("title").unwrap_or(&d.id));
         ui.weak(format!("{} / {}", d.repo, d.path));
         if let Some(key) = &d.measurement {
             card(ui, key, |ui| {
@@ -54,7 +54,7 @@ impl Board<'_> {
             .unwrap_or(&d.raw);
         for line in body.lines() {
             if let Some(h) = line.strip_prefix("## ") {
-                ui.heading(h);
+                crate::widgets::section_caption(ui, h);
             } else if !line.is_empty() {
                 ui.label(line);
             }

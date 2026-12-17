@@ -77,9 +77,7 @@ pub(super) fn identifier(ui: &mut Ui, label: &str, value: &str) {
     ui.horizontal_wrapped(|ui| {
         ui.weak(label);
         let short: String = value.chars().take(18).collect();
-        if ui.link(short).on_hover_text(value).clicked() {
-            ui.ctx().copy_text(value.to_owned())
-        }
+        crate::widgets::copy_identifier(ui, short, value);
     });
 }
 pub(super) fn action(

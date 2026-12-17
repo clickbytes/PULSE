@@ -493,6 +493,25 @@ pub fn id_font() -> egui::FontId {
     crate::fonts::id()
 }
 
+/// Title of an opened record in the research workspace.
+pub(crate) fn record_title(ui: &mut egui::Ui, title: &str) -> egui::Response {
+    ui.heading(crate::theme::heading(title, crate::theme::size::TITLE()))
+}
+
+/// A focusable link that displays an identifier and copies its exact value.
+/// The caller controls the visible label so a long value can be abbreviated.
+pub(crate) fn copy_identifier(
+    ui: &mut egui::Ui,
+    label: impl Into<egui::WidgetText>,
+    value: &str,
+) -> egui::Response {
+    let response = ui.link(label).on_hover_text(value);
+    if response.clicked() {
+        ui.ctx().copy_text(value.to_owned());
+    }
+    response
+}
+
 /// A kind's icon in the kind's colour, `size` px square, as an inline widget.
 pub fn kind_mark(ui: &mut egui::Ui, kind: &str, size: f32) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::Vec2::splat(size), Sense::hover());
@@ -756,6 +775,37 @@ pub fn gallery(ui: &mut egui::Ui) {
 mod tests {
     use super::*;
     use crate::icons::Icon;
+
+    #[test]
+    fn copy_identifier_copies_the_full_value_when_activated_by_keyboard() {
+        let ctx = egui::Context::default();
+        let short = "snapshot-123";
+        let value = "snapshot-123-456-789";
+        let mut idle = ctx.run_ui(Default::default(), |ui| {
+            copy_identifier(ui, short, value).request_focus();
+        });
+        idle.textures_delta.clear();
+        assert!(idle.platform_output.commands.is_empty());
+
+        let input = egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::Enter,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let mut activated = ctx.run_ui(input, |ui| {
+            copy_identifier(ui, short, value);
+        });
+        activated.textures_delta.clear();
+        assert_eq!(
+            activated.platform_output.commands,
+            vec![egui::OutputCommand::CopyText(value.to_owned())]
+        );
+    }
 
     #[test]
     fn the_kind_lookup_gives_the_icon_of_the_kind() {

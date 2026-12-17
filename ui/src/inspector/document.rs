@@ -51,7 +51,7 @@ pub(super) fn show(
                 .inner_margin(Margin::symmetric(12, 10))
                 .show(ui, |ui| {
                     if let Some(title) = &record.title {
-                        ui.label(crate::theme::heading(title, crate::theme::size::TITLE()));
+                        crate::widgets::record_title(ui, title);
                     }
                     ui.horizontal_wrapped(|ui| {
                         ui.label(
@@ -65,7 +65,7 @@ pub(super) fn show(
                         if let Some(status) = &record.status {
                             status_pill(ui, status);
                         }
-                        ui.label(muted(&record.commit));
+                        crate::widgets::copy_identifier(ui, muted(&record.commit), &record.commit);
                         if crate::widgets::compact_primary_button(ui, "Select record")
                             .on_hover_text("Select this record in the current research context")
                             .clicked()
