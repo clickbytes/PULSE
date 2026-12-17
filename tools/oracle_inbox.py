@@ -21,7 +21,7 @@ for kind in ("claims", "questions", "decisions", "tasks", "iterations"):
             counts[key] = counts.get(key, 0) + 1
             ids.append(re.search(r"^id:\s*(\S+)", head, re.M).group(1))
             nd = re.search(r"^needs:\s*\[(.*?)\]", head, re.M)
-            if nd and "author" in [x.strip() for x in nd.group(1).split(",")]:
+            if nd and "author" in [x.strip().casefold() for x in nd.group(1).split(",")]:
                 needs_author += 1
 out = {"RA13": {"count": len(ids), "counts": dict(sorted(counts.items())), "needs_author": needs_author, "ids": sorted(ids)}}
 with open(root / "fixtures/real/expected_inbox.json", "w", encoding="utf8", newline="\n") as f:

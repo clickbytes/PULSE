@@ -29,6 +29,12 @@ pub(crate) fn first_line(text: &str) -> String {
         .collect()
 }
 
+/// A `needs` entry that names the author: `author` in any letter case. The one rule of this count,
+/// of the queue order and filter (`view::QueueRow::needs_author`) and of the window (SH3-10).
+pub fn names_author(need: &str) -> bool {
+    need.eq_ignore_ascii_case("author")
+}
+
 pub fn inbox(git: &Git, rev: &str) -> Result<Value> {
     inbox_in(git, &record::load(git, rev)?)
 }
@@ -142,7 +148,7 @@ pub(crate) fn inbox_in(git: &Git, snap: &record::Snapshot) -> Result<Value> {
         // Registry files that did not parse hide their claims from this list; say so.
         "unreadable_registry_files": reg.unparsable,
         "malformed_registry_claims": reg.malformed.len(),
-        "needs_author": items.iter().filter(|i| i["needs"].as_array().is_some_and(|n| n.iter().any(|x| x == "author"))).count(),
+        "needs_author": items.iter().filter(|i| i["needs"].as_array().is_some_and(|n| n.iter().any(|x| x.as_str().is_some_and(names_author)))).count(),
         "counts": counts,
         "items": items,
     }))

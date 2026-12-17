@@ -11,10 +11,6 @@ use pulse::view::{QueueRow, RevKind, RevSpec};
 
 pub(crate) use crate::inspector::{evidence, history, inspector, record_inspector};
 
-pub(crate) fn is_author(r: &QueueRow) -> bool {
-    r.needs.iter().any(|n| n == "author")
-}
-
 pub(crate) fn problems_text(n: usize) -> String {
     if n == 1 {
         "1 file could not be read".to_string()
@@ -195,7 +191,11 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         // A failed count is shown as an error, never as 0.
                         let (base, count_error) = match m.base.as_ref().map(|(_, v)| v) {
                             Some(Ok(b)) => (
-                                b.rows.iter().filter(|r| is_author(r)).count().to_string(),
+                                b.rows
+                                    .iter()
+                                    .filter(|r| r.needs_author())
+                                    .count()
+                                    .to_string(),
                                 None,
                             ),
                             Some(Err(e)) => ("?".to_string(), Some(e.clone())),
@@ -671,7 +671,7 @@ pub fn queue(
             .on_hover_text(list.join("\n"));
     }
     let (needs, waiting): (Vec<&QueueRow>, Vec<&QueueRow>) =
-        q.rows.iter().partition(|r| is_author(r));
+        q.rows.iter().partition(|r| r.needs_author());
     let mut items: Vec<Item> = vec![];
     if !needs.is_empty() {
         items.push(Item::Head(format!("Needs you ({})", needs.len())));

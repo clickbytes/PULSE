@@ -154,7 +154,7 @@ impl QueueRow {
     /// The row waits for the author: `needs` names `author`, in any letter case. The one rule the
     /// queue order, the queue filter and the window share.
     pub fn needs_author(&self) -> bool {
-        self.needs.iter().any(|n| n.eq_ignore_ascii_case("author"))
+        self.needs.iter().any(|n| inbox::names_author(n))
     }
 }
 

@@ -203,7 +203,7 @@ fn relation_run(
 /// them. Without a known kind it is the plain `id_label`.
 fn linked_id(ui: &mut egui::Ui, id: &str, kind: &str) -> bool {
     if kind.is_empty() {
-        return id_label(ui, id, kind).clicked();
+        return id_label(ui, id).clicked();
     }
     let icon = 16.0;
     let gap = 4.0;
@@ -522,7 +522,7 @@ fn inspector_body(
                         ui.set_min_width(LABEL_COLUMN);
                         ui.label(muted(k));
                     });
-                    field_value(ui, m, v, out);
+                    field_value(ui, v, out);
                     ui.end_row();
                 }
             });
@@ -530,11 +530,10 @@ fn inspector_body(
 }
 
 /// A field value: a list as chips (record ids as links), a record id as a link, else text.
-fn field_value(ui: &mut egui::Ui, m: &Model, v: &str, out: &mut Vec<Command>) {
+fn field_value(ui: &mut egui::Ui, v: &str, out: &mut Vec<Command>) {
     let one = |ui: &mut egui::Ui, x: &str, out: &mut Vec<Command>| {
         if looks_like_id(x) {
-            let kind = outline_item(m, x).map_or("", |(k, _)| k);
-            if id_label(ui, x, kind).clicked() {
+            if id_label(ui, x).clicked() {
                 out.push(Command::Select(x.to_string()));
             }
         } else {

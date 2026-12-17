@@ -25,9 +25,9 @@ impl Tab {
         }
     }
 
-    /// The tab's icon (a concept word of `icons::Icon`).
-    pub(crate) fn icon(self) -> &'static str {
-        crate::icons::for_tab(self.title()).name()
+    /// The tab's icon.
+    pub(crate) fn icon(self) -> crate::icons::Icon {
+        crate::icons::for_tab(self.title())
     }
 }
 
@@ -395,12 +395,12 @@ impl Viewer<'_> {
     }
 
     /// The tab's icon: the panel's, or the kind icon of the record once its kind is known.
-    pub(crate) fn icon(&self, tab: &TabId) -> &'static str {
+    pub(crate) fn icon(&self, tab: &TabId) -> crate::icons::Icon {
         match &tab.record {
             Some(id) => self
                 .model
                 .record_kind(id)
-                .map_or("inspector", |k| widgets::kind_icon(&k)),
+                .map_or(crate::icons::Icon::Inspector, |k| widgets::kind_icon(&k)),
             None => tab.kind.icon(),
         }
     }

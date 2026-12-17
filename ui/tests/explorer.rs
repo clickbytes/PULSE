@@ -56,11 +56,7 @@ fn the_knowledge_badges_count_the_unfiltered_queue() {
     let Some(Ok(view)) = base else {
         panic!("the base queue has not answered");
     };
-    let author = view
-        .rows
-        .iter()
-        .filter(|r| r.needs.iter().any(|n| n == "author"))
-        .count();
+    let author = view.rows.iter().filter(|r| r.needs_author()).count();
     let ready = view.rows.iter().filter(|r| r.ready).count();
     assert!(w.h.query_all_by_label(&author.to_string()).next().is_some());
     assert!(w.h.query_all_by_label(&ready.to_string()).next().is_some());
@@ -142,4 +138,44 @@ fn folding_a_kind_in_one_project_leaves_it_open_in_another() {
     assert_eq!(rows(&w), open - 1, "the first project kept its fold");
     drop(w);
     drop(other_tmp);
+}
+
+/// SH3-10: the Explorer badge, the Queue chip and the core filter share one predicate, so a row
+/// that needs `Author` (any letter case) is counted by all three.
+#[test]
+fn the_author_count_of_the_explorer_the_chip_and_the_filter_agree() {
+    let q = |id: &str, needs: &str| {
+        format!("---\nid: {id}\nstatus: open\nneeds: {needs}\n---\n\n## Statement\n\nA question.\n")
+    };
+    let (tmp, repo) = support::scratch_repo(&[
+        ("questions/Q-0001.md", &q("Q-0001", "author")),
+        ("questions/Q-0002.md", &q("Q-0002", "Author")),
+        ("questions/Q-0003.md", &q("Q-0003", "agent")),
+    ]);
+    let state = tmp.path().join("state.json");
+    let mut w = support::window_at(tmp, repo.clone(), state, vec2(1280.0, 800.0));
+    w.settle();
+    let view = w.h.state().model.base.as_ref().unwrap().1.clone().unwrap();
+    let rows = view.rows.iter().filter(|r| r.needs_author()).count();
+    let filtered = pulse::view::Session::open(&repo)
+        .unwrap()
+        .queue(
+            &pulse::view::RevSpec::Head,
+            &pulse::view::QueueFilter {
+                only_author: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .rows
+        .len();
+    assert_eq!(rows, filtered);
+    assert!(
+        w.has(&format!("Needs author \u{b7} {rows} (off)")),
+        "the chip"
+    );
+    assert!(
+        w.h.query_all_by_label(&rows.to_string()).next().is_some(),
+        "the Explorer badge"
+    );
 }

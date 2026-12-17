@@ -48,6 +48,8 @@ pub enum Icon {
 }
 
 struct Def {
+    /// The icon this row describes; read by the table-order test only.
+    #[cfg_attr(not(test), allow(dead_code))]
     icon: Icon,
     /// The concept word code and tests use.
     name: &'static str,
@@ -353,11 +355,6 @@ pub fn paint(ui: &egui::Ui, icon: Icon, rect: Rect, color: Color32) {
     image_sized(icon, color, rect.height()).paint_at(ui, rect);
 }
 
-/// The icon for a concept word (`Icon::name`).
-pub fn from_name(name: &str) -> Option<Icon> {
-    DEFS.iter().find(|d| d.name == name).map(|d| d.icon)
-}
-
 /// The icon of a record kind: the kind directory or its singular, "registry claim" and "absent".
 pub fn for_kind(kind: &str) -> Icon {
     match kind {
@@ -426,7 +423,6 @@ mod tests {
             let svg = rendered(i, 16.0).1;
             assert!(svg.contains("</svg>") && svg.contains(i.def().inner));
             assert!(rendered(i, 20.0).1.contains("stroke-width=\"1.75\""));
-            assert_eq!(from_name(i.name()), Some(i));
         }
     }
 

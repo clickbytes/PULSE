@@ -3,13 +3,14 @@
 //! knowledge counts. It only draws what `Model` holds. A click on a record becomes a
 //! `Command::Select`; a click on a project or on "Add project" is a request in `ExplorerOut`,
 //! which the shell acts on after the dock is drawn.
+use crate::icons::Icon;
 use crate::theme::{ACCENT_TEXT, AMBER, GREEN, ROSE, TEXT, TEXT_2, TEXT_3};
 use crate::widgets::{record_row, section_band, sub_band, tree_row, TreeRow};
 use crate::{Model, PanelAction};
 use eframe::egui::{self, Color32, Label, Rect, RichText, Role, Sense, WidgetInfo};
 use pulse::command::Command;
 use pulse::projects::Health;
-use pulse::view::{OutlineGroup, QueueRow};
+use pulse::view::OutlineGroup;
 use std::path::{Path, PathBuf};
 
 /// A kind with more records than this starts folded.
@@ -82,7 +83,7 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
         let ok = e.health == Health::Repository;
         let dot = if ok { TEXT_3() } else { ROSE() };
         let mut row = TreeRow::new(&e.name);
-        row.icon = Some(("projects", TEXT_3()));
+        row.icon = Some((Icon::Projects, TEXT_3()));
         row.label_color = Some(if ok { TEXT_2() } else { TEXT_3() });
         row.dot = Some(dot);
         let r = tree_row(ui, row).on_hover_text(e.path.display().to_string());
@@ -91,7 +92,7 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
         }
     }
     let mut add = TreeRow::new("Add project");
-    add.icon = Some(("plus", TEXT_3()));
+    add.icon = Some((Icon::Plus, TEXT_3()));
     add.label_color = Some(ACCENT_TEXT());
     if tree_row(ui, add)
         .on_hover_text("pin a folder to the list (Ctrl+O)")
@@ -105,7 +106,7 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
 /// already open, so a click does nothing.
 fn open_row(ui: &mut egui::Ui, name: &str, path: &Path) {
     let mut row = TreeRow::new(name);
-    row.icon = Some(("projects", TEXT_3()));
+    row.icon = Some((Icon::Projects, TEXT_3()));
     row.label_color = Some(TEXT());
     row.dot = Some(GREEN());
     tree_row(ui, row).on_hover_text(path.display().to_string());
@@ -195,20 +196,20 @@ fn knowledge(ui: &mut egui::Ui, m: &Model) {
     let base = m.base.as_ref().map(|(_, a)| a);
     let (author, ready) = match base {
         Some(Ok(v)) => (
-            Some(v.rows.iter().filter(|r| needs_author(r)).count()),
+            Some(v.rows.iter().filter(|r| r.needs_author()).count()),
             Some(v.rows.iter().filter(|r| r.ready).count()),
         ),
         _ => (None, None),
     };
-    knowledge_row(ui, "Needs author", author, AMBER(), "target");
-    knowledge_row(ui, "Ready", ready, GREEN(), "check");
+    knowledge_row(ui, "Needs author", author, AMBER(), Icon::Target);
+    knowledge_row(ui, "Ready", ready, GREEN(), Icon::Check);
     if let Some(Err(e)) = base {
         ui.label(RichText::new("count unavailable").color(ROSE()))
             .on_hover_text(e);
     }
 }
 
-fn knowledge_row(ui: &mut egui::Ui, label: &str, count: Option<usize>, color: Color32, icon: &str) {
+fn knowledge_row(ui: &mut egui::Ui, label: &str, count: Option<usize>, color: Color32, icon: Icon) {
     let mut row = TreeRow::new(label);
     row.icon = Some((icon, TEXT_3()));
     row.label_color = Some(color);
@@ -223,10 +224,6 @@ fn knowledge_row(ui: &mut egui::Ui, label: &str, count: Option<usize>, color: Co
     let id = ui.make_persistent_id(("explorer-count", label));
     ui.interact(badge, id, Sense::hover())
         .widget_info(move || WidgetInfo::labeled(Role::Label, true, text.clone()));
-}
-
-fn needs_author(r: &QueueRow) -> bool {
-    r.needs.iter().any(|n| n == "author")
 }
 
 fn folder_name(p: &Path) -> String {

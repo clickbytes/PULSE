@@ -1312,6 +1312,32 @@ mod graph_cache {
         assert!(!row(&["agent", "authors"]).needs_author());
     }
 
+    /// SH3-10, the third copy: the inbox's `needs_author` count (the CLI's `pulse inbox` and
+    /// `pulse workspace --inbox`) follows the same rule as the queue, so `Author` counts too.
+    #[test]
+    fn the_inbox_author_count_ignores_letter_case_like_the_queue() {
+        let q = |id: &str, needs: &str| {
+            format!("---\nid: {id}\nstatus: open\nneeds: [{needs}]\n---\n\n## Statement\n\nA question.\n")
+        };
+        let r = Scratch::new();
+        r.commit(
+            &[
+                ("questions/Q-0001.md", &q("Q-0001", "author")),
+                ("questions/Q-0002.md", &q("Q-0002", "Author")),
+                ("questions/Q-0003.md", &q("Q-0003", "agent")),
+            ],
+            "three needs",
+        );
+        let got = pulse::inbox::inbox(&pulse::git::Git::open(r.path()).unwrap(), "HEAD").unwrap();
+        assert_eq!(got["needs_author"], 2);
+        let s = Session::open(r.path()).unwrap();
+        let f = QueueFilter {
+            only_author: true,
+            ..QueueFilter::default()
+        };
+        assert_eq!(s.queue(&RevSpec::Head, &f).unwrap().rows.len(), 2);
+    }
+
     #[test]
     fn the_queue_filter_and_order_use_the_same_predicate() {
         let (_t, s) = hl3();
@@ -1407,6 +1433,76 @@ mod graph_cache {
             .unwrap();
         assert_eq!(old.status.as_deref(), Some("assumed"));
         assert_eq!(s.cached_commits(), ANALYSIS_CACHE_MAX);
+    }
+
+    /// REVIEW-DEBT1 finding 1: the order of eviction is pinned. A commit asked again moves to the
+    /// back, so the next commit pushes out the least recently used one, not the oldest; a FIFO
+    /// cache reads c0's registry again and fails here.
+    #[test]
+    fn eviction_takes_the_least_recently_used_commit_not_the_oldest() {
+        let r = Scratch::new();
+        let mut c = vec![];
+        for i in 0..=ANALYSIS_CACHE_MAX {
+            c.push(r.commit(
+                &[
+                    (
+                        "claims/C-0001.md",
+                        &format!("---\nid: C-0001\nstatus: reported\nsources: [Z-9999]\n---\n\n## Statement\n\nVersion {i}.\n"),
+                    ),
+                    ("registry/d1.toml", REG),
+                ],
+                &format!("c{i}"),
+            ));
+        }
+        let s = Session::open(r.path()).unwrap();
+        // The graph of C-0001 names an absent id, so each new commit reads its registry once.
+        let graph = |i: usize| {
+            s.graph(&RevSpec::Commit(c[i].clone()), "C-0001", 1)
+                .unwrap()
+        };
+        for i in 0..ANALYSIS_CACHE_MAX {
+            graph(i);
+        }
+        assert_eq!(s.registry_reads(), ANALYSIS_CACHE_MAX);
+        graph(0); // c0 is used again: a hit, and now the most recently used
+        assert_eq!(s.registry_reads(), ANALYSIS_CACHE_MAX);
+        graph(ANALYSIS_CACHE_MAX); // one commit too many: c1 leaves, not c0
+        assert_eq!(s.registry_reads(), ANALYSIS_CACHE_MAX + 1);
+        graph(0);
+        assert_eq!(s.registry_reads(), ANALYSIS_CACHE_MAX + 1, "c0 stayed");
+        graph(1);
+        assert_eq!(s.registry_reads(), ANALYSIS_CACHE_MAX + 2, "c1 had left");
+        assert_eq!(s.cached_commits(), ANALYSIS_CACHE_MAX);
+    }
+
+    /// REVIEW-DEBT1 finding 3: a registry that lists one id twice. The Inspector and the graph
+    /// take the first claim, as `inspect` did with `find` before the cache, cold and warm.
+    #[test]
+    fn a_duplicated_registry_id_shows_its_first_claim_cold_and_warm() {
+        let r = Scratch::new();
+        let reg = "[[claim]]\nid = \"R-0001\"\nstatus = \"Open\"\nkind = \"question\"\nstatement = \"First\"\n\n[[claim]]\nid = \"R-0001\"\nstatus = \"Closed\"\nkind = \"question\"\nstatement = \"Second\"\n";
+        r.commit(
+            &[
+                (
+                    "claims/C-0001.md",
+                    "---\nid: C-0001\nstatus: reported\nsources: [R-0001]\n---\n\n## Statement\n\nOne.\n",
+                ),
+                ("registry/d1.toml", reg),
+            ],
+            "one registry id twice",
+        );
+        for warm in [false, true] {
+            let s = Session::open(r.path()).unwrap();
+            if warm {
+                s.outline(&RevSpec::Head).unwrap();
+            }
+            let i = s.inspect(&RevSpec::Head, "R-0001").unwrap();
+            assert_eq!(i.statement.as_deref(), Some("First"), "warm: {warm}");
+            let g = s.graph(&RevSpec::Head, "C-0001", 1).unwrap();
+            let n = g.nodes.iter().find(|n| n.id == "R-0001").unwrap();
+            assert!(n.present, "warm: {warm}");
+            assert_eq!(n.status.as_deref(), Some("open"), "warm: {warm}");
+        }
     }
 
     #[test]
