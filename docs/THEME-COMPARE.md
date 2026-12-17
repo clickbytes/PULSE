@@ -128,3 +128,21 @@ State after waves 1 and 2 (a7c218d). "Partial" says what is left.
 
 New after wave 2, fixed in wave 4 (e9f5ad6): the rose "absent" box filled Inspector, Evidence and History at once (now only the Inspector; a muted line elsewhere); the projects and start cards were centred (now left-aligned); the RECORDS band caption was cut at 1280 px; the help rows had ragged stripes; every command suggestion carried the same glyph.
 
+
+## 7. Look round 3: font, icons and colours (2026-12-17)
+
+The owner judged the font, the icons and the colours still far from good after round 2. The findings and the resulting token system are in docs/THEME.md section 10; the independent review and its outcome are in docs/REVIEW-LOOK3.md.
+
+| Area | Before (screenshot of round 2) | After (f1c307a) |
+|---|---|---|
+| Sharpness | soft text suspected | not the cause: both fonts carry TrueType hints and egui runs them; no ClearType in egui; hinting variants pixel-identical, default kept |
+| Type sizes | 9 sizes plus 17 literal ones; captions 10 px; mono shrunk to 0.94 | 4 sizes (11/12/13/16), no literal size outside `theme.rs`, captions 11 px, mono unscaled and only for hashes and paths |
+| Ids | 5 styles (mono green, mono violet, chip, regular, semibold) | one: Inter SemiBold 13 in `TEXT`, kind colour only on the icon in front |
+| Icons | hand-drawn paths in two tables, 1.17 px stroke, clock/branch/file with several meanings | Lucide, one table, about 1.5 px at every size, one icon per concept (test) |
+| Surfaces | 12 near-equal backgrounds | 4 layers plus hover and selected; every docked panel matches its active tab |
+| Text greys | 9 | 3 plus disabled, contrast tested |
+| Violet | 11 places, a violet status bar, a solid Show relations | interaction only: selection, focus, links (one colour), the dialog's primary action; Show relations soft; status bar neutral |
+| Status and kind colours | mint, sky and violet each meant a kind, a status and more | statuses green/amber/rose only; kinds six hues at one lightness, on icons only |
+| Side defects | "PROJECTS 0" over a listed project; an orphan "Two choices, both the author's:" line | count includes the open project; the paragraph keeps its list, as plain text capped at 4 lines |
+
+Real window on Windows at f1c307a: walkthrough 16/16, attack 20/20, exit code 0.

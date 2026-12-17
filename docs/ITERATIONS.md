@@ -224,3 +224,15 @@ The owner sent a screenshot of the real window at 1920x1080 and asked for the mo
 | Wave 3 | `lib.rs` split into `model.rs`, `shell.rs`, `keys.rs`; `TabId` with record tabs (S4); panels return `PanelAction`s instead of five `Cell` fields; the sh1_2 CI race after S1b fixed | 04c1456; 130 UI and 271 workspace tests; real window 16/16 and 20/20 |
 | Reviews | an independent code review (Sonnet) found that opening another repository kept record-tab state, which could leave the control channel answering `busy` for ever; a visual review (Haiku) found the absent box in three panels, a centred card, a cut band caption and loose relations | docs/REVIEW-PANELS.md; d7f07e4 |
 | Wave 4 | all review findings fixed except F7 (kept, reason recorded) and F9 (open); CI-WIN-BUSY closed after three green `window-windows` runs | e9f5ad6; 135 UI and 276 workspace tests; real window 16/16 and 20/20 |
+
+## Look round 3 (2026-12-17, lead and three Sonnet workers at medium effort)
+
+The owner sent a new screenshot and judged the font, icons and colours still far from good. The lead researched the cause (font hinting in egui 0.38, the bundled fonts' hint tables, the theme's colours and contrast, the prototype's fonts) and found the lack of one system rather than a rendering defect; the owner chose to keep Inter and to make ids neutral with the kind colour on the icon. Three workers (tokens, icons, panels) worked in one checkout on separate files with the test lock.
+
+| Step | Result | Evidence |
+|---|---|---|
+| Wave 1 | token set with aliases, contrast test, palette snapshot; Lucide icons in `icons.rs` with a uniqueness test; one id style; the Explorer projects count and the Inspector's orphan line fixed; hinting variants tried (pixel-identical, default kept) | 1823e69; 298 workspace tests; CI green |
+| Wave 2 | the whole window on the tokens; status bar neutral; Show relations soft; panels on `PANEL`; per-size icon stroke; aliases deleted by the lead | 09e22a5; CI green on a010261 |
+| Lead fix | one local real-window run stalled with `busy` at attack test 22; the next runs passed; test 22 now repeats its `state` reads (LOOK3-BUSY, open) | a010261 |
+| Review | an independent Sonnet review against the spec: 14 findings, 1 defect (the statement pushed the relations out of view) | docs/REVIEW-LOOK3.md |
+| Wave 4 | 11 findings fixed, 3 kept with reasons, 1 partly (icons by name, LOOK3-ICON-NAMES) | f1c307a; 300 workspace tests; real window 16/16 and 20/20 |
