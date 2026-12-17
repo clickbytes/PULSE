@@ -236,3 +236,19 @@ The owner sent a new screenshot and judged the font, icons and colours still far
 | Lead fix | one local real-window run stalled with `busy` at attack test 22; the next runs passed; test 22 now repeats its `state` reads (LOOK3-BUSY, open) | a010261 |
 | Review | an independent Sonnet review against the spec: 14 findings, 1 defect (the statement pushed the relations out of view) | docs/REVIEW-LOOK3.md |
 | Wave 4 | 11 findings fixed, 3 kept with reasons, 1 partly (icons by name, LOOK3-ICON-NAMES) | f1c307a; 300 workspace tests; real window 16/16 and 20/20 |
+
+## Debt batch (2026-12-17, lead and two Sonnet workers at medium effort)
+
+The owner asked for a batch for two Sonnet workers and chose to close review debt before the merge of the chain (O1) and M3. It started after a disk clean-up that found 5,799 `.tmp*` folders (7 GB) left in %TEMP% by window tests; the lead traced them to the detached view worker. Both workers shared one checkout and the `target` folder on D:, owned separate files in each wave, and took the ui-test lock folder in turn; they did not commit.
+
+| Step | Result | Evidence |
+|---|---|---|
+| Wave 1, worker A | F9 (one route for panel actions, `Model::request` by phase), SH3-4 (the top bar, not the breadcrumbs), SH3-6, SH3-8, SH3-9, SH3-11 (fold state per project), the worker joined on close (TEST-TMP-LEAK) | d49519a; `ui/tests/debt.rs` |
+| Wave 1, worker B | SH3-5 (registry claims and graph index cached per commit, LRU of 8; 28.6 ms to 0.01 ms on a registry-heavy graph), SH3-7 (`GraphView.limit`, `records`), `QueueRow::needs_author`, typed icon API beside the string one | d49519a; core 153 to 164 tests |
+| Lead, wave 1 | review of A's part (docs/REVIEW-DEBT1.md, lead's section): Ctrl+W on the start screen queued closes, fixed with a test; two test files that forgot their temp folders fixed | d49519a; workspace 340 passed, 0 `.tmp` folders left (about 33 before) |
+| Wave 2, worker B | LOOK3-ICON-NAMES (every call site on `icons::Icon`, the string API deleted), SH3-10 in the window; snapshots equal before and after | cd40fcd |
+| Wave 2, worker A | independent review of B's wave 1: 9 findings, no defect in the cache code, three test gaps (LRU order, duplicated ids, a header test that passes on old code) | docs/REVIEW-DEBT1.md |
+| Lead, wave 3 | tests for the LRU order (a FIFO mutation fails it) and duplicated registry ids; a third copy of the author rule in the CLI's inbox count, moved to `inbox::names_author` with the oracle | cd40fcd |
+| Checks | `cargo test --workspace` 344 passed, 0 failed, 1 ignored; clippy and fmt clean; oracles and fixtures unchanged; real window on Windows 16/16 and 20/20, exit code 0 | local, at cd40fcd |
+
+Found on the way: on exFAT (drive D: here) rustc cannot hard-link its incremental cache and prints one warning per crate (harmless; clippy still exits 0); test temp folders must stay on NTFS (junction and hard-link tests), so only build output moved to D:. Open: SNAP-SUGGEST-FLAKE (one failed `snapshot_suggestions` run, not reproduced).
