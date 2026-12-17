@@ -46,24 +46,30 @@ pub fn show(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<
 /// not-a-repository folders in rose. A click on a repository asks to open it.
 fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
     let n = m.project_scan.entries.len();
+    let open_index = (0..n).find(|&i| m.project_is_open.get(i).copied().unwrap_or(false));
+    // The open project is shown first even when it is not in the saved list; it counts as a row.
+    let extra_open = open_index.is_none() && m.repo.is_some();
+    let shown = n + usize::from(extra_open);
     if !section_band(
         ui,
         "explorer-projects",
-        &format!("PROJECTS \u{b7} {n}"),
+        &format!("PROJECTS \u{b7} {shown}"),
         true,
     ) {
         return;
     }
-    let open_index = (0..n).find(|&i| m.project_is_open.get(i).copied().unwrap_or(false));
     if let Some(i) = open_index {
         let e = &m.project_scan.entries[i];
         open_row(ui, &e.name, &e.path);
     } else if let Some(repo) = m.repo.as_deref() {
         open_row(ui, &folder_name(repo), repo);
     }
-    if m.project_scan.entries.is_empty() {
+    if shown == 0 {
         // Wraps, so that the key to press is never cut off.
         ui.add(Label::new(muted("No projects in the list. Ctrl+O adds them.")).wrap());
+    } else if n == 0 {
+        // Only the open project is shown: the saved list is empty.
+        ui.add(Label::new(muted("Ctrl+O adds more projects.")).wrap());
     }
     for (i, e) in m.project_scan.entries.iter().enumerate() {
         if open_index == Some(i) {

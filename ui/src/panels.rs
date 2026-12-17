@@ -1,4 +1,5 @@
 //! The panels: pure drawing of `pulse::view` answers. Clicks and keys become `Command`s in `out`.
+use crate::icons::Icon;
 use crate::theme::{AMBER, CARD, LINE, MINT, MUTED, ROSE, SELECTION};
 use crate::Model;
 use eframe::egui::{
@@ -117,31 +118,16 @@ pub(crate) fn looks_like_id(t: &str) -> bool {
         && b.chars().all(|c| c.is_ascii_digit())
 }
 
-/// A ghost button: no frame until hovered, an icon of the prototype's set before the text.
-fn ghost_button(ui: &mut egui::Ui, icon: &str, text: &str) -> egui::Response {
+/// A ghost button: no frame until hovered, an icon before the text.
+fn ghost_button(ui: &mut egui::Ui, icon: Icon, text: &str) -> egui::Response {
     let label = RichText::new(text).size(12.5).color(crate::theme::TEXT);
     icon_button(ui, icon, label)
 }
 
 /// A frameless-until-hovered button with a 14 px icon before `label`.
-fn icon_button(ui: &mut egui::Ui, icon: &str, label: RichText) -> egui::Response {
-    let img = match crate::widgets::icon_path(icon) {
-        Some(d) => {
-            let svg = format!(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{d}"/></svg>"#
-            );
-            Some(
-                egui::Image::from_bytes(format!("bytes://pulse-icon-{icon}.svg"), svg.into_bytes())
-                    .tint(MUTED)
-                    .fit_to_exact_size(egui::vec2(14.0, 14.0)),
-            )
-        }
-        None => None,
-    };
-    let b = match img {
-        Some(i) => egui::Button::image_and_text(i, label),
-        None => egui::Button::new(label),
-    };
+fn icon_button(ui: &mut egui::Ui, icon: Icon, label: RichText) -> egui::Response {
+    let img = crate::icons::image(icon, MUTED).fit_to_exact_size(egui::vec2(14.0, 14.0));
+    let b = egui::Button::image_and_text(img, label);
     ui.add(b.frame_when_inactive(false))
 }
 
@@ -186,14 +172,14 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         } else {
                             "no repository".to_string()
                         };
-                        if ghost_button(ui, "folder", "Open\u{2026}").clicked() {
+                        if ghost_button(ui, Icon::Open, "Open\u{2026}").clicked() {
                             m.open_dialog = !m.open_dialog;
                             m.focus_open = m.open_dialog;
                             if m.open_dialog {
                                 m.rescan_projects();
                             }
                         }
-                        if ghost_button(ui, "branch", &rev_text).clicked() {
+                        if ghost_button(ui, Icon::Head, &rev_text).clicked() {
                             m.picker_open = !m.picker_open;
                             m.focus_rev = m.picker_open;
                         }
@@ -262,9 +248,9 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                 Stroke::new(1.0, crate::theme::INPUT_LINE),
                 egui::StrokeKind::Inside,
             );
-            crate::widgets::paint_icon(
+            crate::icons::paint(
                 ui,
-                "search",
+                Icon::Search,
                 egui::Rect::from_center_size(
                     egui::pos2(field.left() + 16.0, field.center().y),
                     egui::vec2(14.0, 14.0),
@@ -449,7 +435,7 @@ pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
             ui.horizontal_centered(|ui| {
                 if let Some(p) = &m.repo {
                     let (rect, _) = ui.allocate_exact_size(egui::vec2(13.0, 13.0), Sense::hover());
-                    crate::widgets::paint_icon(ui, "folder", rect, pale);
+                    crate::icons::paint(ui, Icon::Head, rect, pale);
                     let c = m.short_commit();
                     let rev = if c.is_empty() {
                         m.revision_label()
@@ -503,6 +489,10 @@ fn cell_fill(ui: &egui::Ui, fill: Option<Color32>, hairline: bool) {
 }
 
 /// The ID and STATUS columns, as wide as their longest content, so TITLE gets the rest.
+/// The kind icon before a queue id and the gap after it.
+const QUEUE_ICON: f32 = 16.0;
+const QUEUE_ICON_SPAN: f32 = QUEUE_ICON + 6.0;
+
 fn column_widths(ui: &egui::Ui, rows: &[QueueRow]) -> (f32, f32) {
     let width = |text: &str, font: egui::FontId| {
         ui.painter()
@@ -511,12 +501,11 @@ fn column_widths(ui: &egui::Ui, rows: &[QueueRow]) -> (f32, f32) {
             .x
     };
     let caption = |t: &str| width(t, crate::fonts::semibold(crate::theme::size::CAPTION)) + 4.0;
-    let mono = egui::TextStyle::Monospace.resolve(ui.style());
     let pad = crate::widgets::PAD as f32;
     let id = rows
         .iter()
-        .map(|r| width(&r.id, mono.clone()))
-        .fold(caption("ID"), f32::max);
+        .map(|r| width(&r.id, crate::widgets::ID_FONT()))
+        .fold(caption("ID") + QUEUE_ICON_SPAN, f32::max);
     // 16 px is the pill's own padding; each value chip adds its text, 14 px of padding and a gap.
     let gap = ui.spacing().item_spacing.x;
     let status = rows
@@ -529,7 +518,10 @@ fn column_widths(ui: &egui::Ui, rows: &[QueueRow]) -> (f32, f32) {
                     .sum::<f32>()
         })
         .fold(caption("STATUS"), f32::max);
-    ((pad + id + 8.0).ceil(), (status + 8.0).ceil())
+    (
+        (pad + QUEUE_ICON_SPAN + id + 8.0).ceil(),
+        (status + 8.0).ceil(),
+    )
 }
 
 /// What a record needs besides the author: shown as value chips after the status pill. The author
@@ -623,7 +615,7 @@ pub fn queue(
                     h.col(|ui| {
                         cell_fill(ui, None, true);
                         if i == 0 {
-                            ui.add_space(crate::widgets::PAD as f32);
+                            ui.add_space(crate::widgets::PAD as f32 + QUEUE_ICON_SPAN);
                         }
                         ui.label(crate::theme::caption(t));
                         if i == 2 {
@@ -689,12 +681,16 @@ pub fn queue(
                             }
                             {
                                 ui.add_space(crate::widgets::PAD as f32);
-                                // The id prefix says the kind; the colour and the tooltip repeat it.
+                                // The kind's colour is on the icon only; the id is neutral.
+                                ui.spacing_mut().item_spacing.x = 0.0;
+                                crate::widgets::kind_mark(ui, &r.kind, QUEUE_ICON)
+                                    .on_hover_text(kind_word(&r.kind));
+                                ui.add_space(QUEUE_ICON_SPAN - QUEUE_ICON);
                                 ui.add(
                                     Label::new(
                                         RichText::new(&r.id)
-                                            .font(egui::FontId::monospace(crate::theme::size::ID))
-                                            .color(kind_color(&r.kind)),
+                                            .font(crate::widgets::ID_FONT())
+                                            .color(crate::theme::TEXT_STRONG),
                                     )
                                     .selectable(false),
                                 )
@@ -992,7 +988,7 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
             ui.vertical_centered(|ui| {
                 rail_item(
                     ui,
-                    Icon::Flask,
+                    Icon::Labs,
                     "Research (this view)",
                     "Research (this view)",
                     true,
@@ -1000,7 +996,7 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
                 );
                 if rail_item(
                     ui,
-                    Icon::Folder,
+                    Icon::Projects,
                     "Projects (Ctrl+O)",
                     "Projects (Ctrl+O)",
                     false,
@@ -1012,7 +1008,7 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
                 }
                 rail_item(
                     ui,
-                    Icon::Branch,
+                    Icon::Link,
                     "LINKZ",
                     "LINKZ arrives with milestone M4",
                     false,
@@ -1032,7 +1028,7 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
                     }
                     if rail_item(
                         ui,
-                        Icon::Panel,
+                        Icon::Explorer,
                         "Explorer (Ctrl+B)",
                         "Explorer: hide or show (Ctrl+B)",
                         false,
@@ -1042,7 +1038,7 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
                     }
                     if rail_item(
                         ui,
-                        Icon::Clock,
+                        Icon::History,
                         "History (Ctrl+J)",
                         "History: hide or show (Ctrl+J)",
                         false,
@@ -1053,17 +1049,6 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
                 });
             });
         });
-}
-
-/// Icons of the rail, drawn with lines: the theme font has no icon glyphs.
-#[derive(Clone, Copy)]
-pub(crate) enum Icon {
-    Flask,
-    Folder,
-    Clock,
-    Branch,
-    Panel,
-    Help,
 }
 
 /// One rail button: a 44 px tall strip across the rail with a drawn icon, a mark on the left when it
@@ -1096,99 +1081,12 @@ pub(crate) fn rail_item(
         let edge = egui::Rect::from_min_size(rect.min, egui::vec2(2.0, rect.height()));
         ui.painter().rect_filled(edge, 0.0, crate::theme::RAIL_EDGE);
     }
-    match icon_path(icon) {
-        Some((name, d)) => {
-            // The prototype's own outline icons (prototypes/PULSE_SEED.html, `paths`), drawn by
-            // egui_extras' SVG loader and tinted per state.
-            let svg = format!(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{d}"/></svg>"#
-            );
-            let at = egui::Rect::from_center_size(rect.center(), egui::vec2(21.0, 21.0));
-            egui::Image::from_bytes(format!("bytes://pulse-icon-{name}.svg"), svg.into_bytes())
-                .tint(color)
-                .paint_at(ui, at);
-        }
-        None => draw_icon(ui.painter(), rect.center(), icon, Stroke::new(1.5, color)),
-    }
+    let at = egui::Rect::from_center_size(rect.center(), egui::vec2(21.0, 21.0));
+    crate::icons::paint(ui, icon, at, color);
     ui.add_space(4.0);
     let clicked = enabled && resp.clicked();
     resp.on_hover_text(tip);
     clicked
-}
-
-/// The prototype's SVG path for an icon (24 x 24, stroke 1.75), when it has one.
-pub(crate) fn icon_path(icon: Icon) -> Option<(&'static str, &'static str)> {
-    Some(match icon {
-        Icon::Flask => ("flask", "M9 3h6M10 3v7L4 20q0 1 2 1h12q2 0 2-1l-6-10V3M8 14h8"),
-        Icon::Folder => ("folder", "M3 19V5h7l2 3h9v11Z"),
-        Icon::Clock => ("clock", "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2"),
-        Icon::Branch => (
-            "branch",
-            "M6 2v13m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 9q0 6-9 8",
-        ),
-        Icon::Panel => ("panel", "M3 4h18v16H3ZM15 4v16"),
-        Icon::Help => return None,
-    })
-}
-
-pub(crate) fn draw_icon(p: &egui::Painter, c: egui::Pos2, icon: Icon, st: Stroke) {
-    use egui::{pos2, vec2, Pos2};
-    let at = |x: f32, y: f32| -> Pos2 { c + vec2(x, y) };
-    let line = |pts: &[Pos2]| p.add(egui::Shape::line(pts.to_vec(), st));
-    match icon {
-        Icon::Flask => {
-            line(&[
-                at(-3.0, -8.0),
-                at(-3.0, -2.0),
-                at(-8.0, 7.0),
-                at(8.0, 7.0),
-                at(3.0, -2.0),
-                at(3.0, -8.0),
-            ]);
-            line(&[at(-5.0, -8.0), at(5.0, -8.0)]);
-            line(&[at(-5.5, 3.0), at(5.5, 3.0)]);
-        }
-        Icon::Folder => {
-            line(&[
-                at(-8.0, 6.0),
-                at(-8.0, -6.0),
-                at(-3.0, -6.0),
-                at(-1.0, -4.0),
-                at(8.0, -4.0),
-                at(8.0, 6.0),
-                at(-8.0, 6.0),
-            ]);
-        }
-        Icon::Clock => {
-            p.circle_stroke(c, 7.5, st);
-            line(&[at(0.0, -4.5), at(0.0, 0.0), at(3.5, 2.0)]);
-        }
-        Icon::Branch => {
-            p.circle_stroke(at(-4.0, -6.0), 2.0, st);
-            p.circle_stroke(at(-4.0, 6.0), 2.0, st);
-            p.circle_stroke(at(5.0, -3.0), 2.0, st);
-            line(&[at(-4.0, -4.0), at(-4.0, 4.0)]);
-            line(&[at(5.0, -1.0), at(5.0, 1.0), at(-2.0, 4.0)]);
-        }
-        Icon::Panel => {
-            let r = egui::Rect::from_center_size(c, vec2(16.0, 14.0));
-            p.rect_stroke(r, 2.0, st, egui::StrokeKind::Inside);
-            line(&[
-                pos2(r.left() + 5.5, r.top()),
-                pos2(r.left() + 5.5, r.bottom()),
-            ]);
-        }
-        Icon::Help => {
-            p.circle_stroke(c, 7.5, st);
-            p.text(
-                c,
-                egui::Align2::CENTER_CENTER,
-                "?",
-                egui::FontId::proportional(11.0),
-                st.color,
-            );
-        }
-    }
 }
 
 /// The pulse mark before the name in the top bar.
@@ -1244,7 +1142,11 @@ pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
                             ui.label(muted(kind));
                             ui.label(RichText::new("\u{203a}").color(MUTED));
                         }
-                        ui.label(mono(id).color(SELECTION));
+                        ui.label(
+                            RichText::new(id)
+                                .font(crate::widgets::ID_FONT())
+                                .color(crate::theme::TEXT_STRONG),
+                        );
                     }
                     None => {
                         ui.label(muted("Queue"));

@@ -12,7 +12,7 @@ use eframe::egui::{self, pos2, vec2, Color32, CornerRadius, FontId, Pos2, Rect, 
 use pulse::command::Command;
 use pulse::view::GraphView;
 
-use crate::theme::{MUTED, ROSE};
+use crate::theme::{self, MUTED, ROSE};
 use crate::Model;
 
 const COL: f32 = 185.0;
@@ -31,33 +31,20 @@ const LEGEND: f32 = 24.0;
 const HELP: &str = "left: what it names, and onward \u{b7} right: what names it, and onward \u{b7} click a record to select it";
 
 // The canvas (docs/THEME.md section 3): a dark field, a dot grid, a violet glow behind the centre.
-const CANVAS: Color32 = Color32::from_rgb(0x14, 0x16, 0x1e);
-const DOT: Color32 = Color32::from_rgb(0x30, 0x33, 0x41);
+const CANVAS: Color32 = theme::CHROME;
+const DOT: Color32 = theme::LINE;
 const GRID: f32 = 18.0;
 const GLOW_RADIUS: f32 = 260.0;
 const GLOW_SEGMENTS: u32 = 64;
 // A node's disc, the text of a title, the chip behind an edge's field name.
-const NODE_FILL: Color32 = Color32::from_rgb(0x1c, 0x1f, 0x2c);
-const TITLE: Color32 = Color32::from_rgb(0xd2, 0xd6, 0xe5);
-const CHIP: Color32 = Color32::from_rgb(0x1a, 0x1c, 0x27);
-const CHIP_TEXT: Color32 = Color32::from_rgb(0xa7, 0xaf, 0xc4);
+const NODE_FILL: Color32 = theme::RAISED;
+const TITLE: Color32 = theme::TEXT;
+const CHIP: Color32 = theme::PANEL;
+const CHIP_TEXT: Color32 = theme::TEXT_2;
 
-/// The colour of a record kind, shared with the legend.
+/// The colour of a record kind, shared with the legend; `theme::kind_color` is the mapping.
 pub fn kind_color(kind: &str) -> Color32 {
-    use crate::theme::*;
-    match kind {
-        "questions" => SKY,
-        "tasks" => MINT,
-        "decisions" => AMBER,
-        "claims" | "claim" | "registry claim" => KIND_CLAIM,
-        "hypotheses" | "hypothesis" => KIND_HYPOTHESIS,
-        "findings" | "finding" => KIND_FINDING,
-        "conflicts" | "conflict" => KIND_CONFLICT,
-        "datasets" | "dataset" | "sources" | "source" => KIND_SOURCE,
-        "experiments" | "experiment" => KIND_EXPERIMENT,
-        "absent" => ROSE,
-        _ => MUTED,
-    }
+    crate::theme::kind_color(kind)
 }
 
 /// The column of each node: 0 for the centre, negative for what the centre rests on, positive
@@ -242,10 +229,7 @@ pub fn relations(
             }
             let glow_at = pos(&g.center).unwrap_or(rect.center());
             let mut glow = egui::epaint::Mesh::default();
-            glow.colored_vertex(
-                glow_at,
-                Color32::from_rgba_unmultiplied(0x38, 0x30, 0x50, 0x55),
-            );
+            glow.colored_vertex(glow_at, theme::ACCENT_SOFT.gamma_multiply(0.33));
             for i in 0..GLOW_SEGMENTS {
                 let t = i as f32 / GLOW_SEGMENTS as f32 * std::f32::consts::TAU;
                 let rim = glow_at + vec2(t.cos(), t.sin()) * GLOW_RADIUS * z;
@@ -268,9 +252,9 @@ pub fn relations(
                 let (a2, b2) = (a + d * radius(&e.from), b - d * (radius(&e.to) + 2.0));
                 let centre_link = e.from == g.center || e.to == g.center;
                 let color = if centre_link {
-                    Color32::from_rgba_unmultiplied(0x83, 0x8c, 0xa9, 179)
+                    theme::TEXT_3.gamma_multiply(0.7)
                 } else {
-                    Color32::from_rgb(0x4a, 0x4f, 0x63)
+                    theme::LINE_STRONG
                 };
                 p.line_segment([a2, b2], Stroke::new(1.55, color));
                 let n = vec2(-d.y, d.x) * 4.0 * z;
@@ -285,8 +269,11 @@ pub fn relations(
                     continue;
                 }
                 let mid = a2 + (b2 - a2) * 0.5;
-                let text =
-                    p.layout_no_wrap(e.field.clone(), FontId::proportional(10.5 * z), CHIP_TEXT);
+                let text = p.layout_no_wrap(
+                    e.field.clone(),
+                    FontId::proportional(crate::theme::size::SMALL * z),
+                    CHIP_TEXT,
+                );
                 let chip = Rect::from_center_size(mid, text.size() + vec2(8.0, 2.0) * z);
                 p.rect_filled(chip, CornerRadius::same(4), CHIP);
                 p.galley(chip.center() - text.size() / 2.0, text, CHIP_TEXT);
@@ -351,7 +338,7 @@ pub fn relations(
                     &p,
                     c + vec2(0.0, nr + 10.0 * z),
                     n.id.clone(),
-                    FontId::monospace(crate::theme::size::ID * z),
+                    FontId::monospace(crate::theme::size::BODY * z),
                     color,
                 );
                 if z >= TITLES_FROM {
@@ -364,8 +351,8 @@ pub fn relations(
                         &p,
                         c + vec2(0.0, nr + 26.0 * z),
                         title,
-                        FontId::proportional(12.0 * z),
-                        TITLE.gamma_multiply(0.8),
+                        FontId::proportional(crate::theme::size::SMALL * z),
+                        TITLE,
                     );
                 }
                 if r.clicked() && !center && n.present {

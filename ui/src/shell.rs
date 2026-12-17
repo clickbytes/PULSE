@@ -25,15 +25,9 @@ impl Tab {
         }
     }
 
-    /// The tab's icon (a `widgets::icon_path` name).
+    /// The tab's icon (a concept word of `icons::Icon`).
     pub(crate) fn icon(self) -> &'static str {
-        match self {
-            Tab::Explorer => "grid",
-            Tab::Queue | Tab::History => "clock",
-            Tab::Relations => "branch",
-            Tab::Inspector => "panel",
-            Tab::Evidence => "file",
-        }
+        crate::icons::for_tab(self.title()).name()
     }
 }
 
@@ -371,7 +365,7 @@ impl Viewer<'_> {
             Some(id) => self
                 .model
                 .record_kind(id)
-                .map_or("panel", |k| widgets::kind_icon(&k)),
+                .map_or("inspector", |k| widgets::kind_icon(&k)),
             None => tab.kind.icon(),
         }
     }

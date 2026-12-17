@@ -69,3 +69,24 @@ fn f5_retries_a_failed_open() {
     assert!(m.open_error.is_none());
     assert!(matches!(m.queue_view(), Some(Ok(_))), "the queue appears");
 }
+
+/// A paragraph that ends in a colon is shown with the list it introduces, under the title (T-0001
+/// of the half-life-3 bundle), not alone.
+#[test]
+fn the_inspector_keeps_a_paragraph_with_its_list() {
+    let mut w = window();
+    w.select("T-0001");
+    w.settle();
+    let text = "Two choices, both the author's:";
+    use egui_kittest::kittest::Queryable;
+    assert!(
+        w.h.query_all_by_label_contains(text).next().is_some(),
+        "the paragraph is shown"
+    );
+    assert!(
+        w.h.query_all_by_label_contains("1. The first formulation")
+            .next()
+            .is_some(),
+        "the list is shown with it"
+    );
+}

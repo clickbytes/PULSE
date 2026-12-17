@@ -66,19 +66,18 @@ fn absent_box(ui: &mut egui::Ui, id: &str, at: &str) {
 }
 
 fn header(ui: &mut egui::Ui, i: &Inspector) {
-    let color = i.kind.as_deref().map_or(MUTED, kind_color);
     ui.horizontal(|ui| {
-        Frame::new()
-            .fill(color.gamma_multiply(0.14))
-            .corner_radius(CornerRadius::same(4))
-            .inner_margin(Margin::symmetric(6, 2))
-            .show(ui, |ui| {
-                ui.label(mono(&i.id).size(11.0).color(color));
-            });
+        // The kind's colour is on the icon only; the id is neutral, the kind word muted.
         if let Some(k) = &i.kind {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new(kind_word(k)).size(12.0).color(color));
-            });
+            crate::widgets::kind_mark(ui, k, 16.0);
+        }
+        ui.label(
+            RichText::new(&i.id)
+                .font(crate::widgets::ID_FONT())
+                .color(crate::theme::TEXT_STRONG),
+        );
+        if let Some(k) = &i.kind {
+            ui.label(muted(kind_word(k)).size(crate::theme::size::SMALL));
         }
     });
     for w in &i.warnings {
@@ -305,6 +304,22 @@ fn inspector_panel(
         });
 }
 
+/// The first paragraph of a body, without heading lines. A paragraph that ends in a colon
+/// introduces what follows (a list), so the next paragraph is kept with it.
+fn first_paragraph(body: &str) -> Option<String> {
+    let text = body
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut paras = text.split("\n\n").map(str::trim).filter(|p| !p.is_empty());
+    let first = paras.next()?;
+    match paras.next() {
+        Some(next) if first.ends_with(':') => Some(format!("{first}\n{next}")),
+        _ => Some(first.to_string()),
+    }
+}
+
 fn inspector_body(
     ui: &mut egui::Ui,
     m: &Model,
@@ -371,6 +386,14 @@ fn inspector_body(
     if let Some((_, Err(e))) = m.retro.as_ref().filter(|_| own) {
         ui.label(RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE));
     }
+    // The statement, or the body's first paragraph with the list it introduces, under the title.
+    if let Some(st) = &i.statement {
+        ui.label(crate::theme::leaded(st, crate::theme::TEXT_SECONDARY, 1.6));
+        ui.add_space(6.0);
+    } else if let Some(b) = i.body.as_deref().and_then(first_paragraph) {
+        ui.label(crate::theme::leaded(&b, crate::theme::TEXT_SECONDARY, 1.6));
+        ui.add_space(6.0);
+    }
     ui.add_space(4.0);
     if i.presence == Presence::Present {
         if own {
@@ -383,23 +406,6 @@ fn inspector_body(
     // The declared links are listed only for the record the Relations answer is about.
     if own || direct_relations(m, i).is_some() {
         relations_list(ui, m, i, out);
-    }
-    // First paragraph of the body, without heading lines.
-    let body_first: Option<String> = i.body.as_deref().and_then(|b| {
-        let text = b
-            .lines()
-            .filter(|l| !l.trim_start().starts_with('#'))
-            .collect::<Vec<_>>()
-            .join("\n");
-        text.split("\n\n")
-            .map(str::trim)
-            .find(|p| !p.is_empty())
-            .map(str::to_string)
-    });
-    if let Some(s) = &i.statement {
-        ui.label(crate::theme::leaded(s, crate::theme::TEXT_SECONDARY, 1.6));
-    } else if let Some(b) = &body_first {
-        ui.label(crate::theme::leaded(b, crate::theme::TEXT_SECONDARY, 1.6));
     }
     // Fields already listed as declared links are not repeated.
     let declared: Vec<String> = direct_relations(m, i)
@@ -656,4 +662,24 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
                 });
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::first_paragraph;
+
+    #[test]
+    fn a_paragraph_ending_in_a_colon_keeps_its_list() {
+        let body = "## The item\n\nTwo choices, both the author's:\n\n1. One.\n2. Two.\n\n## Next\n\nLater.";
+        assert_eq!(
+            first_paragraph(body).unwrap(),
+            "Two choices, both the author's:\n1. One.\n2. Two."
+        );
+    }
+
+    #[test]
+    fn a_plain_first_paragraph_stands_alone() {
+        assert_eq!(first_paragraph("# T\n\nOne.\n\nTwo.").unwrap(), "One.");
+        assert_eq!(first_paragraph("# T\n"), None);
+    }
 }

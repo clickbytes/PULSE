@@ -1,0 +1,554 @@
+//! The window's icons: Lucide (ISC licence, `ui/assets/icons/`), one icon per concept. The SVG
+//! elements are copied from the `lucide-static` package, the stroke is `ICON_STROKE` on the
+//! 24 x 24 grid. Callers name a concept (`Icon`) or, for older code, a concept word (`from_name`).
+use std::sync::OnceLock;
+
+use eframe::egui::{self, Color32, Rect};
+
+/// Stroke width on the 24 grid: 2.25 is 1.5 px at 16 px, as strong as the 13 px text next to it.
+pub const ICON_STROKE: f32 = 2.25;
+
+/// One variant per concept. The order is the order of `DEFS`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Icon {
+    Queue,
+    History,
+    Relations,
+    Inspector,
+    Evidence,
+    Explorer,
+    Labs,
+    Projects,
+    Head,
+    Open,
+    Help,
+    Questions,
+    Tasks,
+    Decisions,
+    Claims,
+    Iterations,
+    Sources,
+    Conflicts,
+    Hypotheses,
+    Findings,
+    Datasets,
+    Experiments,
+    Search,
+    Close,
+    ChevronRight,
+    ChevronDown,
+    Plus,
+    ArrowUpRight,
+    Alert,
+    Target,
+    Check,
+    Play,
+    Pause,
+    Terminal,
+    Enter,
+    Expand,
+    Link,
+    Cube,
+    Gear,
+    Voice,
+    Code,
+    Grid,
+    File,
+    Arrow,
+    Clock,
+    Branch,
+}
+
+struct Def {
+    icon: Icon,
+    /// The concept word code and tests use.
+    name: &'static str,
+    /// The Lucide icon name.
+    lucide: &'static str,
+    /// The SVG elements inside the `<svg>`, geometry only.
+    inner: &'static str,
+}
+
+const fn def(icon: Icon, name: &'static str, lucide: &'static str, inner: &'static str) -> Def {
+    Def {
+        icon,
+        name,
+        lucide,
+        inner,
+    }
+}
+
+const DEFS: &[Def] = &[
+    def(
+        Icon::Queue,
+        "queue",
+        "inbox",
+        r#"<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"/>"#,
+    ),
+    def(
+        Icon::History,
+        "history",
+        "history",
+        r#"<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>"#,
+    ),
+    def(
+        Icon::Relations,
+        "relations",
+        "share-2",
+        r#"<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>"#,
+    ),
+    def(
+        Icon::Inspector,
+        "inspector",
+        "panel-right",
+        r#"<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>"#,
+    ),
+    def(
+        Icon::Evidence,
+        "evidence",
+        "file-search",
+        r#"<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><circle cx="11.5" cy="14.5" r="2.5"/><path d="M13.3 16.3 15 18"/>"#,
+    ),
+    def(
+        Icon::Explorer,
+        "explorer",
+        "folder-tree",
+        r#"<path d="M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M3 5a2 2 0 0 0 2 2h3"/><path d="M3 3v13a2 2 0 0 0 2 2h3"/>"#,
+    ),
+    def(
+        Icon::Labs,
+        "labs",
+        "flask-conical",
+        r#"<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/>"#,
+    ),
+    def(
+        Icon::Projects,
+        "projects",
+        "folder",
+        r#"<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>"#,
+    ),
+    def(
+        Icon::Head,
+        "head",
+        "git-commit-horizontal",
+        r#"<circle cx="12" cy="12" r="3"/><line x1="3" x2="9" y1="12" y2="12"/><line x1="15" x2="21" y1="12" y2="12"/>"#,
+    ),
+    def(
+        Icon::Open,
+        "open",
+        "folder-open",
+        r#"<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>"#,
+    ),
+    def(
+        Icon::Help,
+        "help",
+        "keyboard",
+        r#"<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>"#,
+    ),
+    def(
+        Icon::Questions,
+        "questions",
+        "circle-help",
+        r#"<circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>"#,
+    ),
+    def(
+        Icon::Tasks,
+        "tasks",
+        "circle-dot",
+        r#"<circle cx="12" cy="12" r="1"/><circle cx="12" cy="12" r="10"/>"#,
+    ),
+    def(
+        Icon::Decisions,
+        "decisions",
+        "scale",
+        r#"<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>"#,
+    ),
+    def(
+        Icon::Claims,
+        "claims",
+        "quote",
+        r#"<path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/>"#,
+    ),
+    def(
+        Icon::Iterations,
+        "iterations",
+        "repeat-2",
+        r#"<path d="m2 9 3-3 3 3"/><path d="M13 18H7a2 2 0 0 1-2-2V6"/><path d="m22 15-3 3-3-3"/><path d="M11 6h6a2 2 0 0 1 2 2v10"/>"#,
+    ),
+    def(
+        Icon::Sources,
+        "sources",
+        "book-open",
+        r#"<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>"#,
+    ),
+    def(
+        Icon::Conflicts,
+        "conflicts",
+        "triangle-alert",
+        r#"<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>"#,
+    ),
+    def(
+        Icon::Hypotheses,
+        "hypotheses",
+        "lightbulb",
+        r#"<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>"#,
+    ),
+    def(
+        Icon::Findings,
+        "findings",
+        "microscope",
+        r#"<path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/>"#,
+    ),
+    def(
+        Icon::Datasets,
+        "datasets",
+        "database",
+        r#"<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>"#,
+    ),
+    def(
+        Icon::Experiments,
+        "experiments",
+        "beaker",
+        r#"<path d="M4.5 3h15"/><path d="M6 3v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V3"/><path d="M6 14h12"/>"#,
+    ),
+    def(
+        Icon::Search,
+        "search",
+        "search",
+        r#"<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>"#,
+    ),
+    def(
+        Icon::Close,
+        "x",
+        "x",
+        r#"<path d="M18 6 6 18"/><path d="m6 6 12 12"/>"#,
+    ),
+    def(
+        Icon::ChevronRight,
+        "chev",
+        "chevron-right",
+        r#"<path d="m9 18 6-6-6-6"/>"#,
+    ),
+    def(
+        Icon::ChevronDown,
+        "down",
+        "chevron-down",
+        r#"<path d="m6 9 6 6 6-6"/>"#,
+    ),
+    def(
+        Icon::Plus,
+        "plus",
+        "plus",
+        r#"<path d="M5 12h14"/><path d="M12 5v14"/>"#,
+    ),
+    def(
+        Icon::ArrowUpRight,
+        "out",
+        "arrow-up-right",
+        r#"<path d="M7 7h10v10"/><path d="M7 17 17 7"/>"#,
+    ),
+    def(
+        Icon::Alert,
+        "alert",
+        "circle-alert",
+        r#"<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>"#,
+    ),
+    def(
+        Icon::Target,
+        "target",
+        "target",
+        r#"<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>"#,
+    ),
+    def(
+        Icon::Check,
+        "check",
+        "check",
+        r#"<path d="M20 6 9 17l-5-5"/>"#,
+    ),
+    def(
+        Icon::Play,
+        "play",
+        "play",
+        r#"<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>"#,
+    ),
+    def(
+        Icon::Pause,
+        "pause",
+        "pause",
+        r#"<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/>"#,
+    ),
+    def(
+        Icon::Terminal,
+        "term",
+        "square-terminal",
+        r#"<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>"#,
+    ),
+    def(
+        Icon::Enter,
+        "enter",
+        "corner-down-left",
+        r#"<path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/>"#,
+    ),
+    def(
+        Icon::Expand,
+        "expand",
+        "maximize-2",
+        r#"<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>"#,
+    ),
+    def(
+        Icon::Link,
+        "link",
+        "link",
+        r#"<path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"/><path d="m9 15 6-6"/>"#,
+    ),
+    def(
+        Icon::Cube,
+        "cube",
+        "box",
+        r#"<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>"#,
+    ),
+    def(
+        Icon::Gear,
+        "gear",
+        "settings",
+        r#"<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>"#,
+    ),
+    def(
+        Icon::Voice,
+        "voice",
+        "audio-lines",
+        r#"<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>"#,
+    ),
+    def(
+        Icon::Code,
+        "code",
+        "code",
+        r#"<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>"#,
+    ),
+    def(
+        Icon::Grid,
+        "grid",
+        "layout-grid",
+        r#"<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>"#,
+    ),
+    def(
+        Icon::File,
+        "file",
+        "file-text",
+        r#"<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>"#,
+    ),
+    def(
+        Icon::Arrow,
+        "arrow",
+        "arrow-right",
+        r#"<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>"#,
+    ),
+    def(
+        Icon::Clock,
+        "clock",
+        "clock",
+        r#"<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>"#,
+    ),
+    def(
+        Icon::Branch,
+        "branch",
+        "git-branch",
+        r#"<path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>"#,
+    ),
+];
+
+impl Icon {
+    /// Every icon, in `DEFS` order.
+    pub const ALL: &'static [Icon] = &[
+        Icon::Queue,
+        Icon::History,
+        Icon::Relations,
+        Icon::Inspector,
+        Icon::Evidence,
+        Icon::Explorer,
+        Icon::Labs,
+        Icon::Projects,
+        Icon::Head,
+        Icon::Open,
+        Icon::Help,
+        Icon::Questions,
+        Icon::Tasks,
+        Icon::Decisions,
+        Icon::Claims,
+        Icon::Iterations,
+        Icon::Sources,
+        Icon::Conflicts,
+        Icon::Hypotheses,
+        Icon::Findings,
+        Icon::Datasets,
+        Icon::Experiments,
+        Icon::Search,
+        Icon::Close,
+        Icon::ChevronRight,
+        Icon::ChevronDown,
+        Icon::Plus,
+        Icon::ArrowUpRight,
+        Icon::Alert,
+        Icon::Target,
+        Icon::Check,
+        Icon::Play,
+        Icon::Pause,
+        Icon::Terminal,
+        Icon::Enter,
+        Icon::Expand,
+        Icon::Link,
+        Icon::Cube,
+        Icon::Gear,
+        Icon::Voice,
+        Icon::Code,
+        Icon::Grid,
+        Icon::File,
+        Icon::Arrow,
+        Icon::Clock,
+        Icon::Branch,
+    ];
+
+    fn def(self) -> &'static Def {
+        &DEFS[self as usize]
+    }
+
+    /// The concept word, for example "queue".
+    pub fn name(self) -> &'static str {
+        self.def().name
+    }
+}
+
+/// (uri, svg) of every icon, built once: egui keys its image cache on the uri.
+fn rendered() -> &'static [(&'static str, &'static str)] {
+    static CACHE: OnceLock<Vec<(&'static str, &'static str)>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        DEFS.iter()
+            .map(|d| {
+                let svg = format!(
+                    r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="{ICON_STROKE}" stroke-linecap="round" stroke-linejoin="round">{}</svg>"#,
+                    d.inner
+                );
+                let uri = format!("bytes://pulse-lucide-{}-{ICON_STROKE}.svg", d.lucide);
+                (
+                    &*Box::leak(uri.into_boxed_str()),
+                    &*Box::leak(svg.into_boxed_str()),
+                )
+            })
+            .collect()
+    })
+}
+
+/// The icon as an image tinted `color`, for buttons that lay out an image.
+pub fn image(icon: Icon, color: Color32) -> egui::Image<'static> {
+    let (uri, svg) = rendered()[icon as usize];
+    egui::Image::from_bytes(uri, svg.as_bytes()).tint(color)
+}
+
+/// Paints `icon` in `rect`, tinted `color`.
+pub fn paint(ui: &egui::Ui, icon: Icon, rect: Rect, color: Color32) {
+    image(icon, color).paint_at(ui, rect);
+}
+
+/// The icon for a concept word: `Icon::name` of any icon, and the older names code still passes
+/// ("panel", "folder", "question", "task").
+pub fn from_name(name: &str) -> Option<Icon> {
+    let name = match name {
+        "panel" => "inspector",
+        "folder" => "projects",
+        "question" => "questions",
+        "task" => "tasks",
+        other => other,
+    };
+    DEFS.iter().find(|d| d.name == name).map(|d| d.icon)
+}
+
+/// The icon of a record kind: the kind directory or its singular, "registry claim" and "absent".
+pub fn for_kind(kind: &str) -> Icon {
+    match kind {
+        "claims" | "claim" | "registry claim" => Icon::Claims,
+        "questions" | "question" => Icon::Questions,
+        "tasks" | "task" => Icon::Tasks,
+        "decisions" | "decision" => Icon::Decisions,
+        "sources" | "source" => Icon::Sources,
+        "iterations" | "iteration" => Icon::Iterations,
+        "conflicts" | "conflict" => Icon::Conflicts,
+        "hypotheses" | "hypothesis" => Icon::Hypotheses,
+        "findings" | "finding" => Icon::Findings,
+        "datasets" | "dataset" => Icon::Datasets,
+        "experiments" | "experiment" => Icon::Experiments,
+        "absent" => Icon::Alert,
+        _ => Icon::Grid,
+    }
+}
+
+/// The icon of a dock tab, by its title.
+pub fn for_tab(title: &str) -> Icon {
+    match title {
+        "Explorer" => Icon::Explorer,
+        "Queue" => Icon::Queue,
+        "Relations" => Icon::Relations,
+        "Evidence" => Icon::Evidence,
+        "History" => Icon::History,
+        _ => Icon::Inspector,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn table_order_matches_the_enum() {
+        assert_eq!(DEFS.len(), Icon::ALL.len());
+        for (i, d) in DEFS.iter().enumerate() {
+            assert_eq!(d.icon as usize, i, "{} is out of order", d.name);
+            assert_eq!(Icon::ALL[i], d.icon);
+        }
+    }
+
+    #[test]
+    fn every_concept_has_its_own_icon() {
+        let mut lucide = HashSet::new();
+        let mut names = HashSet::new();
+        for d in DEFS {
+            assert!(lucide.insert(d.lucide), "{} is used twice", d.lucide);
+            assert!(names.insert(d.name), "concept {} is listed twice", d.name);
+        }
+    }
+
+    #[test]
+    fn every_icon_renders() {
+        for &i in Icon::ALL {
+            assert!(
+                i.def().inner.starts_with('<'),
+                "{} has no elements",
+                i.name()
+            );
+            let svg = rendered()[i as usize].1;
+            assert!(svg.contains("</svg>") && svg.contains(i.def().inner));
+            assert_eq!(from_name(i.name()), Some(i));
+        }
+    }
+
+    #[test]
+    fn kinds_and_tabs_map_to_distinct_icons() {
+        let kinds = [
+            "claims",
+            "questions",
+            "tasks",
+            "decisions",
+            "sources",
+            "iterations",
+            "conflicts",
+            "hypotheses",
+            "findings",
+            "datasets",
+            "experiments",
+        ];
+        let set: HashSet<_> = kinds.iter().map(|k| for_kind(k)).collect();
+        assert_eq!(set.len(), kinds.len());
+        assert_eq!(for_kind("question"), for_kind("questions"));
+        assert_ne!(for_kind("whatever"), for_kind("claims"));
+    }
+}

@@ -18,13 +18,13 @@ const SEMIBOLD: &str = "semibold";
 pub fn install(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
     // Inter's glyphs sit high in egui's line box: shift them down a little so text centres in rows
-    // and buttons. JetBrains Mono is drawn a touch smaller, to Inter's x-height.
+    // and buttons. Hinting stays egui's default: both fonts carry their own TrueType hints, and the
+    // `SmoothHinting` variants (horizontal snapping, light mode) rendered pixel-identical here.
     let inter = FontTweak {
         y_offset_factor: 0.06,
         ..Default::default()
     };
     let mono = FontTweak {
-        scale: 0.94,
         y_offset_factor: 0.04,
         ..Default::default()
     };

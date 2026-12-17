@@ -5,6 +5,7 @@ pub mod control;
 mod explorer;
 mod fonts;
 mod graph;
+mod icons;
 mod inspector;
 mod keys;
 mod model;

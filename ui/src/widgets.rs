@@ -21,54 +21,12 @@ const ICON_GAP: f32 = 8.0;
 pub const PAD: i8 = 12;
 pub use crate::theme::BAND_FILL;
 
-/// The prototype's outline icons (prototypes/PULSE_SEED.html, `paths`): one SVG path each on a
-/// 24 x 24 grid. Unknown names have none.
-pub fn icon_path(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "folder" => "M3 19V5h7l2 3h9v11Z",
-        "code" => "M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18",
-        "chev" => "M9 5l7 7-7 7",
-        "down" => "M5 9l7 7 7-7",
-        "plus" => "M5 12h14M12 5v14",
-        "check" => "M4 13l5 5L20 6",
-        "play" => "M6 4l13 8-13 8Z",
-        "search" => "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6",
-        "panel" => "M3 4h18v16H3ZM15 4v16",
-        "x" => "M5 5l14 14M19 5L5 19",
-        "file" => "M5 2h9l5 5v15H5ZM14 2v6h5M8 12h8M8 16h6",
-        "term" => "M3 4h18v16H3ZM6 9l4 3-4 3M12 16h5",
-        "enter" => "M20 5v10H4m6-6-6 6 6 6",
-        "expand" => "M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6",
-        "voice" => "M3 10v4M7 6v12M11 2v20M15 8v8M19 5v14M23 10v4",
-        "link" => "M12 8a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM5 22a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM19 22a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM12 8v4M5 16v-4h14v4",
-        "flask" => "M9 3h6M10 3v7L4 20q0 1 2 1h12q2 0 2-1l-6-10V3M8 14h8",
-        "cube" => "M12 2l9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10",
-        "alert" => "M12 3l10 18H2ZM12 9v5M12 17v1",
-        "arrow" => "M3 12h17M14 6l6 6-6 6",
-        "inbox" => "M2 14l4-10h12l4 10v6H2ZM2 14h6l2 3h4l2-3h6",
-        "gear" => "M12 8a4 4 0 1 0 .1 0ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2M20 12a8 8 0 1 0-16 0 8 8 0 1 0 16 0",
-        "branch" => "M6 2v13m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 9q0 6-9 8",
-        "grid" => "M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7",
-        "clock" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2",
-        "target" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 1v5M12 18v5M1 12h5M18 12h5",
-        "task" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M13.5 12a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0",
-        "question" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5",
-        "pause" => "M8 5v14M16 5v14",
-        _ => return None,
-    })
-}
-
-/// Paints icon `name` in `rect`, tinted `color`, with the prototype's 1.75 stroke.
+/// Paints the icon called `name` (a concept word of `icons::Icon`) in `rect`, tinted `color`.
+/// Unknown names paint nothing.
 pub fn paint_icon(ui: &egui::Ui, name: &str, rect: Rect, color: Color32) {
-    let Some(d) = icon_path(name) else {
-        return;
-    };
-    let svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{d}"/></svg>"#
-    );
-    egui::Image::from_bytes(format!("bytes://pulse-icon-{name}.svg"), svg.into_bytes())
-        .tint(color)
-        .paint_at(ui, rect);
+    if let Some(icon) = crate::icons::from_name(name) {
+        crate::icons::paint(ui, icon, rect, color);
+    }
 }
 
 const TAB_ICON: f32 = 16.0;
@@ -181,18 +139,9 @@ pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>
     }
 }
 
-/// The icon of a record kind (the kind directory, as in `pulse::view`).
+/// The icon name of a record kind (the kind directory, as in `pulse::view`).
 pub fn kind_icon(kind: &str) -> &'static str {
-    match kind {
-        "claims" | "registry claim" => "target",
-        "questions" => "question",
-        "tasks" => "task",
-        "decisions" => "branch",
-        "sources" => "file",
-        "iterations" => "clock",
-        "absent" => "alert",
-        _ => "grid",
-    }
+    crate::icons::for_kind(kind).name()
 }
 
 /// A count badge whose right edge is at `right`. Returns its width.
@@ -284,9 +233,9 @@ pub struct TreeRow<'a> {
     /// The short, bright part (an id or a name), in the medium weight.
     pub label: &'a str,
     pub label_color: Option<Color32>,
-    /// Set for a record id: the label is then monospace at `size::ID` in this colour (the kind's),
-    /// as `id_label` draws it, and `label_color` is not used.
-    pub id_color: Option<Color32>,
+    /// Set for a record id: the label is then drawn in the one id style of `id_label`
+    /// (semibold, strong text), and `label_color` is not used.
+    pub is_id: bool,
     /// The muted second part, cut at the edge.
     pub detail: Option<&'a str>,
     /// A right-hand count badge.
@@ -305,7 +254,7 @@ impl<'a> TreeRow<'a> {
             icon: None,
             label,
             label_color: None,
-            id_color: None,
+            is_id: false,
             detail: None,
             count: None,
             dot: None,
@@ -362,13 +311,14 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
     if let Some(n) = row.count {
         right -= badge(&p, right, rect.center().y, &n.to_string()) + 8.0;
     }
-    let (font, label_color) = match row.id_color {
-        Some(c) => (egui::FontId::monospace(size::ID), c),
-        None => (
+    let (font, label_color) = if row.is_id {
+        (ID_FONT(), crate::theme::TEXT_STRONG)
+    } else {
+        (
             crate::fonts::medium(size::ROW_LABEL),
             row.label_color
                 .unwrap_or(if row.selected { TEXT_SELECTED } else { TEXT }),
-        ),
+        )
     };
     let lg = p.layout_no_wrap(row.label.to_string(), font, label_color);
     let lw = lg.size().x;
@@ -438,12 +388,26 @@ pub fn toggle_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response 
     resp
 }
 
-/// A record id as a link: monospace 12 in the kind's colour, pointing-hand cursor, the id as its
-/// accessible name. The caller reacts to `clicked()`.
-pub fn id_label(ui: &mut egui::Ui, id: &str, kind: &str) -> egui::Response {
+/// The one font of a record id everywhere: Inter semibold at the body size.
+#[allow(non_snake_case)]
+pub fn ID_FONT() -> egui::FontId {
+    crate::fonts::semibold(size::BODY)
+}
+
+/// A kind's icon in the kind's colour, `size` px square, as an inline widget.
+pub fn kind_mark(ui: &mut egui::Ui, kind: &str, size: f32) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(egui::Vec2::splat(size), Sense::hover());
+    paint_icon(ui, kind_icon(kind), rect, crate::panels::kind_color(kind));
+    resp
+}
+
+/// A record id as a link in the one id style (semibold, strong text; the kind's colour is only
+/// on the icon before it), pointing-hand cursor, the id as its accessible name. The caller reacts
+/// to `clicked()`. `kind` is not used for the colour.
+pub fn id_label(ui: &mut egui::Ui, id: &str, _kind: &str) -> egui::Response {
     let text = RichText::new(id)
-        .font(egui::FontId::monospace(crate::theme::size::ID))
-        .color(crate::graph::kind_color(kind));
+        .font(ID_FONT())
+        .color(crate::theme::TEXT_STRONG);
     let resp = ui
         .add(egui::Label::new(text).sense(Sense::click()))
         .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -475,7 +439,7 @@ pub fn record_row(
 ) -> egui::Response {
     let mut row = TreeRow::new(id);
     row.icon = Some((kind_icon(kind), crate::graph::kind_color(kind)));
-    row.id_color = Some(crate::graph::kind_color(kind));
+    row.is_id = true;
     row.detail = Some(title);
     row.selected = selected;
     tree_row(ui, row)
@@ -493,7 +457,7 @@ pub fn record_row_status(
 ) -> egui::Response {
     let mut row = TreeRow::new(id);
     row.icon = Some((kind_icon(kind), crate::graph::kind_color(kind)));
-    row.id_color = Some(crate::graph::kind_color(kind));
+    row.is_id = true;
     row.detail = Some(title);
     row.selected = selected;
     row.pill = status.map(|st| {
@@ -661,12 +625,22 @@ pub fn gallery(ui: &mut egui::Ui) {
                 badge(&p, rect.left() + 60.0, rect.center().y, "128");
             });
             note(ui, "icons");
-            ui.horizontal(|ui| {
-                for name in [
-                    "task", "question", "target", "branch", "file", "clock", "alert",
-                ] {
-                    let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(18.0), Sense::hover());
-                    paint_icon(ui, name, rect, TEXT);
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(6.0, 8.0);
+                for row in crate::icons::Icon::ALL.chunks(6) {
+                    ui.horizontal(|ui| {
+                        for &icon in row {
+                            ui.vertical(|ui| {
+                                ui.set_width(76.0);
+                                let (rect, _) =
+                                    ui.allocate_exact_size(egui::Vec2::splat(16.0), Sense::hover());
+                                crate::icons::paint(ui, icon, rect, TEXT);
+                                ui.label(
+                                    RichText::new(icon.name()).size(size::CAPTION).color(MUTED),
+                                );
+                            });
+                        }
+                    });
                 }
             });
         });
