@@ -594,10 +594,13 @@ pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>, acts: &mut
         .auto_shrink([false, false])
         .show(ui, |ui| {
             if ui.available_width() > EVIDENCE_COLUMNS_FROM {
+                // `columns` lays each column out justified, which would stretch the word gaps of
+                // wrapped text; each column gets a plain top-down layout instead.
+                let plain = egui::Layout::top_down(egui::Align::Min);
                 ui.columns(3, |cols| {
-                    rests_on(&mut cols[0], m, i, out, acts);
-                    rests_on_it(&mut cols[1], m, i, out);
-                    cited_in_prose(&mut cols[2], m, i, out);
+                    cols[0].with_layout(plain, |ui| rests_on(ui, m, i, out, acts));
+                    cols[1].with_layout(plain, |ui| rests_on_it(ui, m, i, out));
+                    cols[2].with_layout(plain, |ui| cited_in_prose(ui, m, i, out));
                 });
             } else {
                 rests_on(ui, m, i, out, acts);

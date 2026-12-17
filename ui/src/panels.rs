@@ -1279,8 +1279,11 @@ pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
                                         .y;
                                     ui.allocate_ui_with_layout(
                                         egui::vec2(430.0, h),
-                                        egui::Layout::top_down_justified(egui::Align::Min),
+                                        egui::Layout::top_down(egui::Align::Min),
                                         |ui| {
+                                            // Full column width keeps the stripes even; a plain
+                                            // (not justified) layout keeps word gaps natural.
+                                            ui.set_min_width(430.0);
                                             ui.add(Label::new(c.help).wrap());
                                         },
                                     );

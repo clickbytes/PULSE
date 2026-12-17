@@ -1,12 +1,11 @@
 //! Inter (SIL Open Font License 1.1), bundled in `ui/assets/fonts/` with its licence and README.
-//! Inter is the proportional font; egui's own proportional fonts follow it as fallbacks for glyphs
+//! Inter Medium is the proportional font; egui's own proportional fonts follow it as fallbacks for glyphs
 //! Inter lacks. JetBrains Mono (OFL 1.1) is the monospace font, with
 //! egui's Hack behind it. Bundling keeps every platform and the snapshots alike.
 use std::sync::Arc;
 
 use eframe::egui::{self, FontData, FontDefinitions, FontFamily, FontId, FontTweak};
 
-const INTER_REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
 const INTER_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Inter-Medium.ttf");
 const INTER_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf");
 const MONO: &[u8] = include_bytes!("../assets/fonts/JetBrainsMonoNL-Regular.ttf");
@@ -29,7 +28,6 @@ pub fn install(ctx: &egui::Context) {
         ..Default::default()
     };
     for (name, bytes, tweak) in [
-        ("Inter", INTER_REGULAR, inter.clone()),
         ("Inter-Medium", INTER_MEDIUM, inter.clone()),
         ("Inter-SemiBold", INTER_SEMIBOLD, inter.clone()),
         ("JetBrainsMono", MONO, mono),
@@ -50,7 +48,9 @@ pub fn install(ctx: &egui::Context) {
             .chain(mono_chain)
             .collect(),
     );
-    // The proportional chain: Inter, then egui's own fonts as fallbacks.
+    // The proportional chain: Inter Medium, then egui's own fonts as fallbacks. Body text is Medium,
+    // not Regular: egui draws text in greyscale without ClearType, and Regular's stems at 13 px read
+    // thin and pale on the dark panels (Rerun, also on egui, makes the same choice).
     let defaults = fonts
         .families
         .get(&FontFamily::Proportional)
@@ -63,7 +63,7 @@ pub fn install(ctx: &egui::Context) {
     };
     fonts
         .families
-        .insert(FontFamily::Proportional, chain("Inter"));
+        .insert(FontFamily::Proportional, chain("Inter-Medium"));
     // Named weights: their Inter file first, then the proportional chain.
     fonts
         .families
