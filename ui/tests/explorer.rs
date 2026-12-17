@@ -65,3 +65,14 @@ fn the_knowledge_badges_count_the_unfiltered_queue() {
     assert!(w.h.query_all_by_label(&author.to_string()).next().is_some());
     assert!(w.h.query_all_by_label(&ready.to_string()).next().is_some());
 }
+
+/// With no repository open and no saved project, no row is shown, so the list says so.
+#[test]
+fn an_empty_list_with_no_open_project_says_so() {
+    let mut w = window();
+    w.h.state_mut().model.repo = None;
+    w.h.run();
+    assert!(w.h.state().model.project_scan.entries.is_empty());
+    assert!(w.has("PROJECTS \u{b7} 0"));
+    assert!(w.has("No projects in the list. Ctrl+O adds them."));
+}

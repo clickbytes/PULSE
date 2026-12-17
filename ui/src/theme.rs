@@ -281,7 +281,7 @@ pub fn apply(ctx: &egui::Context) {
     v.widgets.active.weak_bg_fill = SELECTED;
     v.widgets.active.bg_stroke = egui::Stroke::new(1.0, ACCENT_TEXT);
     v.widgets.active.fg_stroke = egui::Stroke::new(1.0, TEXT);
-    v.widgets.open.weak_bg_fill = SELECTED;
+    v.widgets.open.weak_bg_fill = RAISED;
     v.selection.bg_fill = SELECTED;
     v.selection.stroke = egui::Stroke::new(1.0, TEXT);
     v.hyperlink_color = ACCENT_TEXT;

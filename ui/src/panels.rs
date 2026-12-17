@@ -1,6 +1,6 @@
 //! The panels: pure drawing of `pulse::view` answers. Clicks and keys become `Command`s in `out`.
 use crate::icons::Icon;
-use crate::theme::{ACCENT_TEXT, AMBER, GREEN, LINE, RAISED, ROSE, TEXT_3};
+use crate::theme::{ACCENT_TEXT, AMBER, GREEN, LINE, RAISED, ROSE, TEXT_2, TEXT_3};
 use crate::Model;
 use eframe::egui::{
     self, Color32, CornerRadius, Frame, Label, Margin, RichText, Sense, Stroke, TextEdit,
@@ -518,7 +518,7 @@ fn column_widths(ui: &egui::Ui, rows: &[QueueRow]) -> (f32, f32) {
     let pad = crate::widgets::PAD as f32;
     let id = rows
         .iter()
-        .map(|r| width(&r.id, crate::widgets::ID_FONT()))
+        .map(|r| width(&r.id, crate::widgets::id_font()))
         .fold(caption("ID") + QUEUE_ICON_SPAN, f32::max);
     // 16 px is the pill's own padding; each value chip adds its text, 14 px of padding and a gap.
     let gap = ui.spacing().item_spacing.x;
@@ -703,7 +703,7 @@ pub fn queue(
                                 ui.add(
                                     Label::new(
                                         RichText::new(&r.id)
-                                            .font(crate::widgets::ID_FONT())
+                                            .font(crate::widgets::id_font())
                                             .color(crate::theme::TEXT),
                                     )
                                     .selectable(false),
@@ -801,7 +801,7 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     let name = RichText::new(&e.name).strong().color(if ok {
-                                        Color32::WHITE
+                                        crate::theme::TEXT
                                     } else {
                                         TEXT_3
                                     });
@@ -882,7 +882,7 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
             edit.request_focus();
         }
         // The primary action, filled in the accent as the prototype's primary buttons.
-        let open = egui::Button::new(RichText::new("Open").color(Color32::WHITE))
+        let open = egui::Button::new(RichText::new("Open").color(crate::theme::TEXT))
             .fill(crate::theme::ACCENT)
             .stroke(Stroke::NONE);
         if ui
@@ -1159,7 +1159,7 @@ pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
                         }
                         ui.label(
                             RichText::new(id)
-                                .font(crate::widgets::ID_FONT())
+                                .font(crate::widgets::id_font())
                                 .color(crate::theme::TEXT),
                         );
                     }
@@ -1264,7 +1264,7 @@ pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
                             .min_col_width(130.0)
                             .show(ui, |ui| {
                                 for c in cmds {
-                                    ui.label(mono(c.key).color(ACCENT_TEXT));
+                                    ui.label(mono(c.key).color(TEXT_2));
                                     // A fixed help column: 430 px wide and as tall as the wrapped text, so
                                     // every striped row spans the same width and no line is clipped.
                                     let h = ui

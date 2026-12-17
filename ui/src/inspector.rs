@@ -48,14 +48,8 @@ fn absent_box(ui: &mut egui::Ui, id: &str, at: &str) {
         .inner_margin(Margin::same(12))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                // The default fonts have no "absent" glyph, so the icon is painted.
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), Sense::hover());
-                let c = rect.center();
-                ui.painter().circle_stroke(c, 7.0, Stroke::new(1.8, ROSE));
-                ui.painter().line_segment(
-                    [c + egui::vec2(-5.0, 5.0), c + egui::vec2(5.0, -5.0)],
-                    Stroke::new(1.8, ROSE),
-                );
+                crate::icons::paint(ui, crate::icons::Icon::Alert, rect, ROSE);
                 ui.label(
                     RichText::new(format!("{id} is absent at {at}"))
                         .color(ROSE)
@@ -73,7 +67,7 @@ fn header(ui: &mut egui::Ui, i: &Inspector) {
         }
         ui.label(
             RichText::new(&i.id)
-                .font(crate::widgets::ID_FONT())
+                .font(crate::widgets::id_font())
                 .color(TEXT),
         );
         if let Some(k) = &i.kind {
@@ -195,13 +189,46 @@ fn relation_run(
                         egui::WidgetInfo::labeled(egui::Role::Label, true, name.clone())
                     });
                 }
-                if id_label(ui, id, kind).clicked() {
+                let clicked = linked_id(ui, id, kind);
+                if clicked {
                     out.push(Command::Select(id.clone()));
                 }
             }
         });
     });
     ui.add_space(crate::theme::space::XS);
+}
+
+/// A record id with its kind icon in front as one clickable unit, so a wrapping run never splits
+/// them. Without a known kind it is the plain `id_label`.
+fn linked_id(ui: &mut egui::Ui, id: &str, kind: &str) -> bool {
+    if kind.is_empty() {
+        return id_label(ui, id, kind).clicked();
+    }
+    let icon = 16.0;
+    let gap = 4.0;
+    let galley = ui
+        .painter()
+        .layout_no_wrap(id.to_string(), crate::widgets::id_font(), TEXT);
+    let size = egui::vec2(icon + gap + galley.size().x, galley.size().y.max(icon));
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let mid = rect.center().y;
+    let icon_rect = egui::Rect::from_center_size(
+        egui::pos2(rect.left() + icon / 2.0, mid),
+        egui::Vec2::splat(icon),
+    );
+    crate::widgets::paint_icon(
+        ui,
+        crate::widgets::kind_icon(kind),
+        icon_rect,
+        crate::theme::kind_color(kind),
+    );
+    let at = egui::pos2(rect.left() + icon + gap, mid - galley.size().y / 2.0);
+    ui.painter().galley(at, galley, TEXT);
+    let name = id.to_string();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
 }
 
 /// A full-width row of a fixed height, its content centred vertically.
@@ -223,10 +250,22 @@ fn history_link(ui: &mut egui::Ui, i: &Inspector, acts: &mut Vec<PanelAction>) {
         return;
     }
     let s = if n == 1 { "" } else { "s" };
-    let text = RichText::new(format!("{n} status change{s} \u{2197}"))
-        .size(crate::theme::size::SMALL)
-        .color(crate::theme::ACCENT_TEXT);
-    let r = ui.add(Label::new(text).sense(Sense::click()).selectable(false));
+    let name = format!("{n} status change{s} \u{2197}");
+    let size = crate::theme::size::SMALL;
+    let color = crate::theme::ACCENT_TEXT;
+    let r = ui
+        .horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            let text = RichText::new(format!("{n} status change{s}"))
+                .size(size)
+                .color(color);
+            let l = ui.add(Label::new(text).sense(Sense::click()).selectable(false));
+            let (rect, arrow) = ui.allocate_exact_size(egui::Vec2::splat(size), Sense::click());
+            crate::icons::paint(ui, crate::icons::Icon::ArrowUpRight, rect, color);
+            l.union(arrow)
+        })
+        .inner;
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
     if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
         acts.push(PanelAction::FocusTab(Tab::History));
     }
@@ -302,6 +341,41 @@ fn inspector_panel(
                 .inner_margin(Margin::symmetric(6, 8))
                 .show(ui, |ui| inspector_body(ui, m, i, own, out, acts));
         });
+}
+
+/// Markdown as plain text for the Inspector's lead: `[text](target)` becomes `text`, inline
+/// backticks and emphasis markers (`**`, `__`, a `*` hugging a word) are dropped.
+fn plain_text(md: &str) -> String {
+    let chars: Vec<char> = md.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '[' {
+            // A link: the text up to "](" and the target up to ")".
+            if let Some(close) = chars[i..].iter().position(|&x| x == ']').map(|p| i + p) {
+                if chars.get(close + 1) == Some(&'(') {
+                    if let Some(end) = chars[close..].iter().position(|&x| x == ')') {
+                        out.extend(&chars[i + 1..close]);
+                        i = close + end + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        let next = chars.get(i + 1).copied();
+        let drop = match c {
+            '`' => true,
+            '*' => next != Some(' ') || chars.get(i.wrapping_sub(1)) == Some(&'*'),
+            '_' => next == Some('_') || (i > 0 && chars[i - 1] == '_'),
+            _ => false,
+        };
+        if !drop {
+            out.push(c);
+        }
+        i += 1;
+    }
+    out
 }
 
 /// The first paragraph of a body, without heading lines. A paragraph that ends in a colon
@@ -387,11 +461,26 @@ fn inspector_body(
         ui.label(RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE));
     }
     // The statement, or the body's first paragraph with the list it introduces, under the title.
-    if let Some(st) = &i.statement {
-        ui.label(crate::theme::leaded(st, crate::theme::TEXT_2, 1.6));
-        ui.add_space(6.0);
-    } else if let Some(b) = i.body.as_deref().and_then(first_paragraph) {
-        ui.label(crate::theme::leaded(&b, crate::theme::TEXT_2, 1.6));
+    let lead = i
+        .statement
+        .clone()
+        .or_else(|| i.body.as_deref().and_then(first_paragraph));
+    if let Some(t) = lead {
+        let t = plain_text(&t);
+        // At most four lines, as plain text; the whole text is in the tooltip.
+        let mut job = egui::text::LayoutJob::default();
+        job.append(
+            &t,
+            0.0,
+            egui::TextFormat {
+                font_id: egui::FontId::proportional(crate::theme::size::BODY),
+                color: crate::theme::TEXT_2,
+                line_height: Some(crate::theme::size::BODY * 1.6),
+                ..Default::default()
+            },
+        );
+        job.wrap.max_rows = 4;
+        ui.add(Label::new(job).wrap()).on_hover_text(&t);
         ui.add_space(6.0);
     }
     ui.add_space(4.0);
@@ -664,7 +753,24 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
 
 #[cfg(test)]
 mod tests {
-    use super::first_paragraph;
+    use super::{first_paragraph, plain_text};
+
+    #[test]
+    fn markdown_becomes_plain_text() {
+        assert_eq!(
+            plain_text("1. See [HYPOTHESIS.md](../HYPOTHESIS.md): the **statement**."),
+            "1. See HYPOTHESIS.md: the statement."
+        );
+        assert_eq!(
+            plain_text("Run `research.py new` now, *really*."),
+            "Run research.py new now, really."
+        );
+        assert_eq!(
+            plain_text("* a bullet and snake_case"),
+            "* a bullet and snake_case"
+        );
+        assert_eq!(plain_text("[broken(link"), "[broken(link");
+    }
 
     #[test]
     fn a_paragraph_ending_in_a_colon_keeps_its_list() {

@@ -117,3 +117,37 @@ graph LR
 - **R-TH1.** Font files add about 300 KB per weight to the binary. This is acceptable; take only the weights we use.
 - **R-TH2.** The snapshots change at every step. Each change is checked by eye, never accepted blindly; the baseline rule in AGENTS.md is about fixtures, but the same care applies here.
 - **R-TH3.** Changing the tab chrome must not change the tab titles or the accessible labels the kittest and control tests click on.
+
+## 10. Look round 3: one token system (2026-12-17)
+
+The owner judged the font, the icons and the colours after look round 2 as still far from good. The analysis of their 1920x1080 screenshot found no sharpness problem: Inter 4.1 and JetBrains Mono carry TrueType hints and egui 0.38 runs them (skrifa, `TextOptions::font_hinting` on by default); egui has no ClearType, so text stays softer than in native Windows apps. Three `SmoothHinting` variants (default, horizontal snapping, light) rendered pixel-identical, so the default stays. The problem was the lack of one system: 12 backgrounds within 0.8 to 2.1 % luminance, 9 text greys, 9 type sizes plus 17 literal sizes, ids in 5 styles, four hues carrying about 15 meanings, violet in 11 places, two hand-drawn icon tables with a 1.17 px stroke and one glyph for several meanings.
+
+Owner decisions: Inter stays (O13 confirmed); record ids are neutral text and the kind colour sits only on the icon in front of them; real Lucide icons replace the prototype's hand-drawn paths (O12 revised).
+
+**Surfaces** (OKLCH hue 280, chroma 0.012). Every docked panel is `PANEL`, the colour of its active tab, so tab and panel read as one piece.
+
+| Token | Hex | Role |
+|---|---|---|
+| `CHROME` | #111218 | rail, header, tab strip, status bar, graph canvas |
+| `PANEL` | #18191f | docked panels, the active tab |
+| `RAISED` | #212229 | section bands, fields, cards, badges |
+| `OVERLAY` | #2a2b31 | dialogs, suggestions, tooltips |
+| `HOVER` | #2c2d34 | hover |
+| `SELECTED` | #2b2740 | selection, with a 2 px `ACCENT_TEXT` bar |
+| `LINE` / `LINE_STRONG` | #313239 / #414249 | hairlines / field borders |
+
+**Text.** `TEXT` #e6e7f0 (titles, ids, values), `TEXT_2` #bcbdc6 (row titles, labels, running text), `TEXT_3` #93959d (captions, counts, "none", hints, idle icons), `TEXT_DISABLED` #62636a. A unit test (`theme::tests`) checks WCAG contrast of at least 4.5:1 for every text token on every surface, and for status and kind colours on `PANEL`.
+
+**Violet is for interaction only.** `ACCENT` #6b50c2 fills the one primary action of a dialog; `ACCENT_TEXT` #bcb3fa is every link, the focus line, the selection bar and the active rail icon; `ACCENT_SOFT` #332c54 is the soft fill of secondary actions such as Show relations. The logo keeps its violet. The status bar, the project name and tab titles are neutral.
+
+**Statuses** are always a pill with the word: open `TEXT_3`; proposed `AMBER` #e6ac3d ("needs attention", also the corrections banner); reported, accepted, done, closed `GREEN` #63d18f; withdrawn, rejected, retracted, contested `ROSE` #ff909a (also errors and "absent"). These three colours mean nothing else.
+
+**Kinds** colour only their icon (`theme::kind_color`), at one lightness and chroma (OKLCH L 0.80, C 0.085): claims #d3aee4, questions #99c1f4, tasks #77cfcf, sources #a6ca93, decisions #deb67f, conflicts #efa8ac; iterations `TEXT_3`. Graph-only kinds take their family's colour (hypotheses as claims, findings and datasets as sources, experiments as decisions).
+
+**Type scale** (`theme::size`): `CAPTION` 11 SemiBold tracked capitals; `SMALL` 12 Medium for pills, badges, chips, hints; `BODY` 13 Regular for text and rows, Medium for buttons, SemiBold for ids; `TITLE` 16 SemiBold for the Inspector title and dialog titles. The graph scales these by its zoom. Monospace (JetBrains Mono, no longer scaled down) is for hashes, paths and code only.
+
+**Ids** (`widgets::id_label`): Inter SemiBold 13 in `TEXT` everywhere (Explorer, queue, Inspector, Evidence, suggestions, breadcrumbs, record tab titles, graph nodes), with the kind icon in the kind colour in front.
+
+**Icons** (`ui/src/icons.rs`): Lucide (ISC, `ui/assets/icons/LICENSE`), one icon per concept, enforced by a test. The SVG stroke follows the drawn size so the line is about 1.5 px at 16 px (tabs, rows) and at 20 px (rail). Main mapping: Queue `inbox`, History `history`, Relations `share-2`, Inspector `panel-right`, Evidence `file-search`, Explorer `folder-tree`, HEAD `git-commit-horizontal`, Open `folder-open`, help `keyboard`; questions `circle-help`, tasks `circle-dot`, decisions `scale`, claims `quote`, iterations `repeat-2`, sources `book-open`, conflicts `triangle-alert`. The full table is in `ui/assets/icons/README.md` and in the `gallery` snapshot.
+
+**Where to look.** `ui/tests/snapshots/palette.png` shows every token; `gallery.png` every component and icon. No `Color32` literal remains outside `theme.rs` (`panels::lighten` computes one).

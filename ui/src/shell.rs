@@ -375,7 +375,7 @@ impl TabViewer for Viewer<'_> {
     type Tab = TabId;
 
     fn title(&mut self, tab: &mut TabId) -> egui::WidgetText {
-        widgets::tab_title(tab.title(), self.badge(tab))
+        widgets::tab_title(tab.title(), tab.record.is_some(), self.badge(tab))
     }
 
     fn on_tab_button(&mut self, tab: &mut TabId, response: &egui::Response) {

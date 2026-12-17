@@ -36,7 +36,6 @@ pub enum Icon {
     Datasets,
     Experiments,
     Search,
-    Close,
     ChevronRight,
     ChevronDown,
     Plus,
@@ -44,21 +43,8 @@ pub enum Icon {
     Alert,
     Target,
     Check,
-    Play,
-    Pause,
-    Terminal,
-    Enter,
-    Expand,
     Link,
-    Cube,
-    Gear,
-    Voice,
-    Code,
     Grid,
-    File,
-    Arrow,
-    Clock,
-    Branch,
 }
 
 struct Def {
@@ -220,12 +206,6 @@ const DEFS: &[Def] = &[
         r#"<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>"#,
     ),
     def(
-        Icon::Close,
-        "x",
-        "x",
-        r#"<path d="M18 6 6 18"/><path d="m6 6 12 12"/>"#,
-    ),
-    def(
         Icon::ChevronRight,
         "chev",
         "chevron-right",
@@ -252,8 +232,8 @@ const DEFS: &[Def] = &[
     def(
         Icon::Alert,
         "alert",
-        "circle-alert",
-        r#"<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>"#,
+        "circle-slash",
+        r#"<circle cx="12" cy="12" r="10"/><line x1="9" x2="15" y1="15" y2="9"/>"#,
     ),
     def(
         Icon::Target,
@@ -268,94 +248,16 @@ const DEFS: &[Def] = &[
         r#"<path d="M20 6 9 17l-5-5"/>"#,
     ),
     def(
-        Icon::Play,
-        "play",
-        "play",
-        r#"<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>"#,
-    ),
-    def(
-        Icon::Pause,
-        "pause",
-        "pause",
-        r#"<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/>"#,
-    ),
-    def(
-        Icon::Terminal,
-        "term",
-        "square-terminal",
-        r#"<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>"#,
-    ),
-    def(
-        Icon::Enter,
-        "enter",
-        "corner-down-left",
-        r#"<path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/>"#,
-    ),
-    def(
-        Icon::Expand,
-        "expand",
-        "maximize-2",
-        r#"<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>"#,
-    ),
-    def(
         Icon::Link,
         "link",
         "link",
         r#"<path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"/><path d="m9 15 6-6"/>"#,
     ),
     def(
-        Icon::Cube,
-        "cube",
-        "box",
-        r#"<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>"#,
-    ),
-    def(
-        Icon::Gear,
-        "gear",
-        "settings",
-        r#"<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>"#,
-    ),
-    def(
-        Icon::Voice,
-        "voice",
-        "audio-lines",
-        r#"<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>"#,
-    ),
-    def(
-        Icon::Code,
-        "code",
-        "code",
-        r#"<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>"#,
-    ),
-    def(
         Icon::Grid,
         "grid",
         "layout-grid",
         r#"<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>"#,
-    ),
-    def(
-        Icon::File,
-        "file",
-        "file-text",
-        r#"<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>"#,
-    ),
-    def(
-        Icon::Arrow,
-        "arrow",
-        "arrow-right",
-        r#"<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>"#,
-    ),
-    def(
-        Icon::Clock,
-        "clock",
-        "clock",
-        r#"<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>"#,
-    ),
-    def(
-        Icon::Branch,
-        "branch",
-        "git-branch",
-        r#"<path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>"#,
     ),
 ];
 
@@ -385,7 +287,6 @@ impl Icon {
         Icon::Datasets,
         Icon::Experiments,
         Icon::Search,
-        Icon::Close,
         Icon::ChevronRight,
         Icon::ChevronDown,
         Icon::Plus,
@@ -393,21 +294,8 @@ impl Icon {
         Icon::Alert,
         Icon::Target,
         Icon::Check,
-        Icon::Play,
-        Icon::Pause,
-        Icon::Terminal,
-        Icon::Enter,
-        Icon::Expand,
         Icon::Link,
-        Icon::Cube,
-        Icon::Gear,
-        Icon::Voice,
-        Icon::Code,
         Icon::Grid,
-        Icon::File,
-        Icon::Arrow,
-        Icon::Clock,
-        Icon::Branch,
     ];
 
     fn def(self) -> &'static Def {
@@ -465,16 +353,8 @@ pub fn paint(ui: &egui::Ui, icon: Icon, rect: Rect, color: Color32) {
     image_sized(icon, color, rect.height()).paint_at(ui, rect);
 }
 
-/// The icon for a concept word: `Icon::name` of any icon, and the older names code still passes
-/// ("panel", "folder", "question", "task").
+/// The icon for a concept word (`Icon::name`).
 pub fn from_name(name: &str) -> Option<Icon> {
-    let name = match name {
-        "panel" => "inspector",
-        "folder" => "projects",
-        "question" => "questions",
-        "task" => "tasks",
-        other => other,
-    };
     DEFS.iter().find(|d| d.name == name).map(|d| d.icon)
 }
 
@@ -527,7 +407,9 @@ mod tests {
     fn every_concept_has_its_own_icon() {
         let mut lucide = HashSet::new();
         let mut names = HashSet::new();
+        let mut icons = HashSet::new();
         for d in DEFS {
+            assert!(icons.insert(d.icon), "{:?} is listed twice", d.icon);
             assert!(lucide.insert(d.lucide), "{} is used twice", d.lucide);
             assert!(names.insert(d.name), "concept {} is listed twice", d.name);
         }
@@ -549,7 +431,8 @@ mod tests {
     }
 
     #[test]
-    fn kinds_and_tabs_map_to_distinct_icons() {
+    fn concepts_map_to_distinct_icons() {
+        // The concept table: kinds, tabs and the rail/header places, no two share an Icon.
         let kinds = [
             "claims",
             "questions",
@@ -562,9 +445,38 @@ mod tests {
             "findings",
             "datasets",
             "experiments",
+            "absent",
         ];
-        let set: HashSet<_> = kinds.iter().map(|k| for_kind(k)).collect();
-        assert_eq!(set.len(), kinds.len());
+        let tabs = [
+            "Explorer",
+            "Queue",
+            "Relations",
+            "Evidence",
+            "History",
+            "Inspector",
+        ];
+        let mut table: Vec<(String, Icon)> = kinds
+            .iter()
+            .map(|k| (format!("kind {k}"), for_kind(k)))
+            .collect();
+        table.extend(tabs.iter().map(|t| (format!("tab {t}"), for_tab(t))));
+        table.extend(
+            [
+                ("rail labs", Icon::Labs),
+                ("rail projects", Icon::Projects),
+                ("rail link", Icon::Link),
+                ("head", Icon::Head),
+                ("open", Icon::Open),
+                ("help", Icon::Help),
+                ("search", Icon::Search),
+            ]
+            .map(|(n, i)| (n.to_string(), i)),
+        );
+        for (i, (a, ia)) in table.iter().enumerate() {
+            for (b, ib) in &table[i + 1..] {
+                assert_ne!(ia, ib, "{a} and {b} share an icon");
+            }
+        }
         assert_eq!(for_kind("question"), for_kind("questions"));
         assert_ne!(for_kind("whatever"), for_kind("claims"));
     }

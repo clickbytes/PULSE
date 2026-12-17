@@ -78,7 +78,7 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
         let ok = e.health == Health::Repository;
         let dot = if ok { TEXT_3 } else { ROSE };
         let mut row = TreeRow::new(&e.name);
-        row.icon = Some(("cube", TEXT_3));
+        row.icon = Some(("projects", TEXT_3));
         row.label_color = Some(if ok { TEXT_2 } else { TEXT_3 });
         row.dot = Some(dot);
         let r = tree_row(ui, row).on_hover_text(e.path.display().to_string());
@@ -101,7 +101,7 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
 /// already open, so a click does nothing.
 fn open_row(ui: &mut egui::Ui, name: &str, path: &Path) {
     let mut row = TreeRow::new(name);
-    row.icon = Some(("cube", TEXT_3));
+    row.icon = Some(("projects", TEXT_3));
     row.label_color = Some(TEXT);
     row.dot = Some(GREEN);
     tree_row(ui, row).on_hover_text(path.display().to_string());

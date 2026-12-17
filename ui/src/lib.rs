@@ -424,6 +424,7 @@ impl PulseApp {
                             widgets::TabMark {
                                 title: tab.title(),
                                 icon: viewer.icon(&tab),
+                                record: tab.record.is_some(),
                                 badge: viewer.badge(&tab),
                                 closeable: viewer.is_closeable(&tab),
                                 active,

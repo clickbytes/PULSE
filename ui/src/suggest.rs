@@ -281,7 +281,7 @@ fn row(ui: &mut egui::Ui, item: &Item, selected: bool) -> egui::Response {
             // id neutral, the title muted.
             let color = crate::panels::kind_color(kind);
             paint_icon(ui, kind_icon(kind), icon, color);
-            let font = crate::widgets::ID_FONT();
+            let font = crate::widgets::id_font();
             x += text(ui, Pos2::new(x, y), right - x, id, font, TEXT) + 8.0;
             text(ui, Pos2::new(x, y), right - x, title, plain, TEXT_3);
             format!("Suggestion {id}")

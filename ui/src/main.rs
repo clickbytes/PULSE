@@ -70,7 +70,7 @@ fn main() -> eframe::Result {
     eframe::run_native("PULSE", options, Box::new(move |_cc| Ok(Box::new(app))))
 }
 
-/// The window icon: the pulse mark of `panels::logo` (violet #ad96ff) on a dark rounded square,
+/// The window icon: the pulse mark of `panels::logo` (`theme::ACCENT_TEXT`) on a dark rounded square,
 /// drawn into 64x64 RGBA with a distance-to-segment coverage and 4x4 supersampling.
 fn window_icon() -> eframe::egui::IconData {
     const N: usize = 64;
@@ -107,7 +107,10 @@ fn window_icon() -> eframe::egui::IconData {
         let cy = (py - 32.0).abs() - (32.0 - r);
         cx.max(0.0).hypot(cy.max(0.0)) <= r
     };
-    let (bg, fg) = ([0x10_u8, 0x10, 0x16], [0xad_u8, 0x96, 0xff]);
+    let (bg, fg) = ([0x10_u8, 0x10, 0x16], {
+        let c = pulse_ui::theme::ACCENT_TEXT;
+        [c.r(), c.g(), c.b()]
+    });
     let mut rgba = vec![0u8; N * N * 4];
     for y in 0..N {
         for x in 0..N {

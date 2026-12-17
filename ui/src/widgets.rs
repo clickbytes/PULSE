@@ -38,8 +38,7 @@ const TAB_CLOSE: f32 = 24.0;
 ///
 /// A record tab (its title is a record id) is set in the id style, semibold. Its text is drawn by
 /// `paint_tab` (which knows if the tab is active), so here it is transparent.
-pub fn tab_title(title: &str, badge: Option<usize>) -> egui::WidgetText {
-    let record = crate::panels::looks_like_id(title);
+pub fn tab_title(title: &str, record: bool, badge: Option<usize>) -> egui::WidgetText {
     let mut job = egui::text::LayoutJob::default();
     job.append(
         title,
@@ -78,6 +77,8 @@ pub fn tab_title(title: &str, badge: Option<usize>) -> egui::WidgetText {
 pub struct TabMark<'a> {
     pub title: &'a str,
     pub icon: &'a str,
+    /// A record tab: its title is a record id, set in the id style.
+    pub record: bool,
     pub badge: Option<usize>,
     pub closeable: bool,
     pub active: bool,
@@ -117,7 +118,7 @@ pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>
     } else {
         0.0
     };
-    let galley = tab_title(mark.title, mark.badge).into_galley(
+    let galley = tab_title(mark.title, mark.record, mark.badge).into_galley(
         &ui,
         None,
         f32::INFINITY,
@@ -134,7 +135,7 @@ pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>
         egui::Vec2::splat(TAB_ICON),
     );
     paint_icon(&ui, mark.icon, icon, color);
-    if crate::panels::looks_like_id(mark.title) {
+    if mark.record {
         let text_color = if mark.focused || mark.active {
             TEXT
         } else {
@@ -337,7 +338,7 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
         right -= badge(&p, right, rect.center().y, &n.to_string()) + 8.0;
     }
     let (font, label_color) = if row.is_id {
-        (ID_FONT(), TEXT)
+        (id_font(), TEXT)
     } else {
         (
             crate::fonts::medium(size::BODY),
@@ -418,8 +419,7 @@ pub fn toggle_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response 
 }
 
 /// The one font of a record id everywhere: Inter semibold at the body size.
-#[allow(non_snake_case)]
-pub fn ID_FONT() -> egui::FontId {
+pub fn id_font() -> egui::FontId {
     crate::fonts::semibold(size::BODY)
 }
 
@@ -434,7 +434,7 @@ pub fn kind_mark(ui: &mut egui::Ui, kind: &str, size: f32) -> egui::Response {
 /// on the icon before it), pointing-hand cursor, the id as its accessible name. The caller reacts
 /// to `clicked()`. `kind` is not used for the colour.
 pub fn id_label(ui: &mut egui::Ui, id: &str, _kind: &str) -> egui::Response {
-    let text = RichText::new(id).font(ID_FONT()).color(TEXT);
+    let text = RichText::new(id).font(id_font()).color(TEXT);
     let resp = ui
         .add(egui::Label::new(text).sense(Sense::click()))
         .on_hover_cursor(egui::CursorIcon::PointingHand);
