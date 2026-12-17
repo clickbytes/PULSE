@@ -67,7 +67,7 @@ The per-size icon stroke cache (`icons.rs:432`) is fine: the key is (icon, strok
 
 ### 9. `first_paragraph` (nit)
 
-`inspector.rs:307`: a paragraph ending in a colon pulls in the next paragraph. It fixes T-0001 (the full list shows) but is a heuristic: a body whose first paragraph ends in ":" followed by a long section pulls it all in, and the unit test covers only two cases. The result is also shown as raw text: `window_queue_selected.png` prints `[HYPOTHESIS.md](../HYPOTHESIS.md)` and a backtick command verbatim. The statement path (`i.statement` present) ignores it. Fix: cap the joined text (about 8 lines) and strip Markdown link and code markers, in `inspector.rs`; add a test for a trailing colon at the end of the body.
+`inspector.rs:307`: a paragraph ending in a colon pulls in the next paragraph. It fixes T-0001 (the full list shows) but is a heuristic: a body whose first paragraph ends in ":" followed by a long section pulls it all in, and the unit test covers only two cases. The result is also shown as raw text: `window_queue_selected.png` prints a Markdown link to HYPOTHESIS.md (brackets and target) and a backtick command verbatim. The statement path (`i.statement` present) ignores it. Fix: cap the joined text (about 8 lines) and strip Markdown link and code markers, in `inspector.rs`; add a test for a trailing colon at the end of the body.
 
 ### 10. `TEXT_3` value (nit)
 
