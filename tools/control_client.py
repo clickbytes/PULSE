@@ -25,6 +25,7 @@ import json
 import os
 import socket
 import sys
+import time
 
 HOST = "127.0.0.1"
 MAX_LINE = 64 * 1024  # section 8: 64 KiB including the terminator
@@ -164,6 +165,23 @@ def call(link, obj, label):
         return parse(conn.recv_line())
     finally:
         conn.close()
+
+
+# A `state` waits for the views to settle, so after a command that reloads them (a revision
+# change on a slow runner) it can answer `busy` after the window's 5 s. `state` only reads, so
+# repeating it is safe (docs/CONTROL-CHANNEL.md, "busy"). Bounded; commands are never repeated.
+STATE_RETRY_SECONDS = 60.0
+STATE_RETRY_PAUSE = 0.5
+
+
+def call_state(link, label):
+    """A `state` request that is repeated while it answers `busy`, for at most STATE_RETRY_SECONDS."""
+    deadline = time.monotonic() + STATE_RETRY_SECONDS
+    resp = call(link, envelope(link, "state"), label)
+    while not link.dry and kind_of(resp) == "busy" and time.monotonic() < deadline:
+        time.sleep(STATE_RETRY_PAUSE)
+        resp = call(link, envelope(link, "state"), label + " (retry after busy)")
+    return resp
 
 
 def exchange(link, raw, label, wait_close=True):
@@ -424,7 +442,7 @@ def run_walkthrough(link, write_root):
         print("precondition (not sent in dry-run): " + PRE_STATE)
     else:
         try:
-            s = state_of(call(link, envelope(link, "state"), "precondition"))
+            s = state_of(call_state(link, "precondition"))
             if need(s, "ui", "selected") is not None:
                 print("precondition FAIL: " + PRE_STATE + f" (selected is {s['ui']['selected']})")
                 return 1
@@ -451,7 +469,7 @@ def run_walkthrough(link, write_root):
                 break
         if failed is None:
             try:
-                ok, detail = check(state_of(call(link, envelope(link, "state"), f"step {step} state")))
+                ok, detail = check(state_of(call_state(link, f"step {step} state")))
                 verdict = "PASS" if ok else "FAIL"
                 message = detail
             except SpecGap as gap:

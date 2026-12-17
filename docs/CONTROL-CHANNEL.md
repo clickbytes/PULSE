@@ -101,6 +101,7 @@ Other rules, both platforms:
 - Connections: at most 8 at once (the 9th gets `busy` and is closed); at most 200 requests per connection (the 201st gets `refused` and the connection is closed); a whole request line must arrive within 30 s of the previous answer (one deadline per line, not per read); write timeout 5 s.
 - A request waits for the window at most 5 s; after that it gets `busy`.
 - `busy` after a wait does not mean "not applied" (REVIEW-UI3 K3): the request stays queued and the window may still apply it on its next frame. A client that wants to retry a `command` after `busy` reads `state` first and retries only if the command's effect is not there. A `busy` for a ninth connection is different: that request was never read and is not applied.
+- `state` is answered only once the views match the state (after a command that reloads them, such as a revision change, the worker must finish first). On a slow machine that can take longer than the 5 s, so a `state` after such a command can answer `busy` although nothing is wrong. `state` only reads, so a client repeats it while it answers `busy`, with a short pause, for a bounded time (`tools/control_client.py` repeats for at most 60 s). A `command` is never repeated blindly (see above).
 - HTTP-looking input: a first line that is not a JSON object is `bad_request`, and the connection is closed. Test 21 and test 22.
 - Failed authentication: `unauthorized` after a 1 s delay; the connection is closed after the third failure on it.
 

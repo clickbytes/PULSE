@@ -60,6 +60,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("PULSE")
+            .with_icon(window_icon())
             .with_inner_size(size),
         renderer,
         #[cfg(feature = "wgpu")]
@@ -67,6 +68,82 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native("PULSE", options, Box::new(move |_cc| Ok(Box::new(app))))
+}
+
+/// The window icon: the pulse mark of `panels::logo` (violet #ad96ff) on a dark rounded square,
+/// drawn into 64x64 RGBA with a distance-to-segment coverage and 4x4 supersampling.
+fn window_icon() -> eframe::egui::IconData {
+    const N: usize = 64;
+    const SS: usize = 4;
+    // The logo's points (22x18 box centred on 0,0), scaled to 64 px.
+    let k = 2.6_f32;
+    let pts: Vec<(f32, f32)> = [
+        (-11.0, 0.0),
+        (-5.0, 0.0),
+        (-2.0, -7.0),
+        (2.0, 7.0),
+        (5.0, 0.0),
+        (11.0, 0.0),
+    ]
+    .iter()
+    .map(|&(x, y)| (32.0 + x * k, 32.0 + y * k))
+    .collect();
+    let half = 2.4_f32;
+    let dist = |px: f32, py: f32| -> f32 {
+        let mut best = f32::MAX;
+        for w in pts.windows(2) {
+            let (ax, ay) = w[0];
+            let (bx, by) = w[1];
+            let (dx, dy) = (bx - ax, by - ay);
+            let t = (((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+            best = best.min((px - ax - t * dx).hypot(py - ay - t * dy));
+        }
+        best
+    };
+    // Rounded square: inside when the corner distance is within the radius.
+    let inside = |px: f32, py: f32| -> bool {
+        let r = 12.0_f32;
+        let cx = (px - 32.0).abs() - (32.0 - r);
+        let cy = (py - 32.0).abs() - (32.0 - r);
+        cx.max(0.0).hypot(cy.max(0.0)) <= r
+    };
+    let (bg, fg) = ([0x10_u8, 0x10, 0x16], [0xad_u8, 0x96, 0xff]);
+    let mut rgba = vec![0u8; N * N * 4];
+    for y in 0..N {
+        for x in 0..N {
+            let (mut shape, mut line) = (0u32, 0u32);
+            for sy in 0..SS {
+                for sx in 0..SS {
+                    let px = x as f32 + (sx as f32 + 0.5) / SS as f32;
+                    let py = y as f32 + (sy as f32 + 0.5) / SS as f32;
+                    if inside(px, py) {
+                        shape += 1;
+                        if dist(px, py) <= half {
+                            line += 1;
+                        }
+                    }
+                }
+            }
+            let total = (SS * SS) as f32;
+            let alpha = shape as f32 / total;
+            // Line coverage within the shape decides the mix between background and violet.
+            let mix = if shape == 0 {
+                0.0
+            } else {
+                line as f32 / shape as f32
+            };
+            let i = (y * N + x) * 4;
+            for c in 0..3 {
+                rgba[i + c] = (bg[c] as f32 * (1.0 - mix) + fg[c] as f32 * mix).round() as u8;
+            }
+            rgba[i + 3] = (alpha * 255.0).round() as u8;
+        }
+    }
+    eframe::egui::IconData {
+        rgba,
+        width: N as u32,
+        height: N as u32,
+    }
 }
 
 /// The renderer: glow unless `PULSE_RENDERER` says `wgpu` or `glow`. Asking for wgpu in a build
