@@ -74,3 +74,17 @@ A double click is two clicks, and the first `Select` is sent, so the selection m
 3. The narrow window (width < 900): open, close and widen (finding 4).
 4. A layout with a bad record tab (finding 3).
 5. A record tab for an id that does not exist (absent answer, no loop).
+
+## Outcome (lead, 2026-12-17, e9f5ad6)
+
+| # | Outcome |
+|---|---|
+| 1 | Fixed: `Model::reset_view_state` is the one reset for `install` and `refresh_head`; test `opening_another_repository_drops_the_record_answers` |
+| 2 | Fixed: a record tab shows "Viewing <rev>" alone |
+| 3 | Fixed: a record only with kind Inspector and a non-empty id; a layout with a bad record tab is refused whole and the default layout loads (the same as any other bad layout); duplicates are dropped; egui ids from kind and record |
+| 4, 5 | Fixed: a record tab closes in both docks; focus returns to the Queue when the focused tab is gone. The X path has no test of its own; it shares the helper with Ctrl+W |
+| 6 | Fixed: answers of another revision are dropped, so the tab shows the empty state until the new answer arrives (a "loading" line is not drawn yet) |
+| 7 | Kept: the first click of a double click must select, because egui cannot tell it from a single click without delaying every selection. Shift+Enter keeps the selection |
+| 8 | Fixed: `want_records` is computed at the end of the frame |
+| 9 | Open: two routes for "open record" and the one-shot flags in `Model` |
+| 10 | Tests added for opening another repository, a revision change and F5, the narrow dock, a bad layout and an unknown id (`ui/tests/record_tab.rs`, `persist.rs`) |

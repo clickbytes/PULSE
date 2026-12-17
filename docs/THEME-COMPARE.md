@@ -111,12 +111,12 @@ State after waves 1 and 2 (a7c218d). "Partial" says what is left.
 | 5 | Inspector titles of 6 lines | Done: at most 3 lines, the full title on hover |
 | 6, 7 | `[data]` as raw TOML; "body (no Statement section)" | Done: list values as chips, ids as id labels; the label is gone |
 | 8 | Bare ids and a bright "none" in Evidence | Done: rows with icon, id, title and status pill; "none" muted |
-| 9 | Four id styles | Done in queue, Inspector, Evidence, graph and suggestions (mono, `theme::size::ID`, kind colour). Partial: Explorer rows keep a bright id with the kind on the icon |
+| 9 | Four id styles | Done: one style everywhere (mono, `theme::size::ID`, kind colour), Explorer and Evidence rows included (e9f5ad6) |
 | 10 | Three caption styles | Done: `section_caption` everywhere |
 | 11 | Flat Explorer hierarchy | Done: kind groups as `sub_band` under RECORDS |
 | 12 | A focus line on every active tab | Done: only on the focused tab |
 | 13, 20 | Heavy queue header; a separate "11 shown of 11" row | Done: bare header with a hairline, the count at its right end |
-| 14 | Relations twice, in Inspector and Evidence | Partial: the rule is written (Inspector: what the record declares; Evidence: reliance, with titles), fields that are links are not repeated; Evidence still lists sources that Direct relations also lists |
+| 14 | Relations twice, in Inspector and Evidence | Decided: both stay, so each panel reads on its own (Inspector: what the record declares; Evidence: reliance, with titles). Direct relations take one row of id labels in the fields' value column, so the repeat costs one line |
 | 15, 25 | Project and revision three times; low-contrast status bar | Done: breadcrumbs show kind and id only; "viewing" dropped at HEAD; pale status text |
 | 16, 27 | Region toggles in the breadcrumb; a dim disabled rail icon | Done: toggles at the bottom of the rail; disabled items brighter, with the reason on hover |
 | 17, 18 | "RESEARCH EXPLORER" caption; the open project missing from Projects | Done |
@@ -126,5 +126,5 @@ State after waves 1 and 2 (a7c218d). "Partial" says what is left.
 | 23 | Empty header space; labs | Out of scope (S5) |
 | 26 | Default window icon | Done: the pulse logo drawn in code |
 
-New from the real-window shot after wave 2: at a revision where the selected record is absent, the same rose "absent" box fills Inspector, Evidence and History at once; the projects dialog's "PROJECTS FOLDERS" caption is centred while the others are left-aligned.
+New after wave 2, fixed in wave 4 (e9f5ad6): the rose "absent" box filled Inspector, Evidence and History at once (now only the Inspector; a muted line elsewhere); the projects and start cards were centred (now left-aligned); the RECORDS band caption was cut at 1280 px; the help rows had ragged stripes; every command suggestion carried the same glyph.
 
