@@ -14,6 +14,8 @@ Review numbers refer to past experiments or pending investigations. Milestones b
 
 ## Research solution preview
 
+Follow the [acceptance matrix and evidence](docs/TRACEABILITY.md) and [iteration log](docs/RESEARCH-ITERATION.md) for the current work. The dated status below describes the earlier handoff.
+
 The [implementation guide and demo](docs/RESEARCH-SOLUTION-PL.md) cover the portable manifest, source snapshots and widget workspace in the [research-boilerplate plan](docs/PLAN-RESEARCH-SOLUTION-PL.md). The original dock retains a single active Git repository. The opt-in solution view aggregates read-only inputs. Next gate is a human walkthrough with two local mappings and independent replay.
 
 ## Status on 2026-12-15 (after iteration 3)
