@@ -122,6 +122,42 @@ pub(crate) fn looks_like_id(t: &str) -> bool {
         && b.chars().all(|c| c.is_ascii_digit())
 }
 
+/// The width a ghost button with `text` takes: icon, spacing, padding and the text.
+fn button_width(ui: &egui::Ui, text: &str) -> f32 {
+    let font = egui::FontId::proportional(crate::theme::size::BODY());
+    let w = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), font, TEXT_3())
+        .size()
+        .x;
+    w + 14.0 + ui.spacing().icon_spacing + 2.0 * ui.spacing().button_padding.x
+}
+
+/// `text` cut to at most `max_w` points wide, with an ellipsis at the end when it was cut.
+fn fit_text(ui: &egui::Ui, text: &str, font: &egui::FontId, max_w: f32) -> String {
+    let width = |s: &str| {
+        ui.painter()
+            .layout_no_wrap(s.to_string(), font.clone(), TEXT_3())
+            .size()
+            .x
+    };
+    if width(text) <= max_w {
+        return text.to_string();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let (mut lo, mut hi) = (0, chars.len());
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        let cut: String = chars[..mid].iter().collect::<String>() + "\u{2026}";
+        if width(&cut) <= max_w {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    chars[..lo].iter().collect::<String>() + "\u{2026}"
+}
+
 /// A ghost button: no frame until hovered, an icon before the text.
 fn ghost_button(ui: &mut egui::Ui, icon: Icon, text: &str) -> egui::Response {
     let label = RichText::new(text)
@@ -149,53 +185,6 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
         .show(ui, |ui| {
             let full = ui.max_rect();
             let centered = egui::Layout::left_to_right(egui::Align::Center);
-            // Left cluster.
-            let left = ui
-                .scope_builder(
-                    egui::UiBuilder::new().max_rect(full).layout(centered),
-                    |ui| {
-                        logo(ui);
-                        ui.label(
-                            RichText::new("PULSE")
-                                .font(crate::fonts::font(crate::fonts::Role::Logo))
-                                .extra_letter_spacing(crate::theme::with(|t| {
-                                    t.fonts.logo.letter_spacing
-                                }))
-                                .color(ACCENT_TEXT()),
-                        );
-                        ui.add_space(4.0);
-                        let (dr, _) = ui.allocate_exact_size(egui::vec2(1.0, 20.0), Sense::hover());
-                        ui.painter().rect_filled(dr, 0.0, LINE());
-                        ui.add_space(4.0);
-                        if let Some(name) = m.repo.as_ref().and_then(|p| p.file_name()) {
-                            ui.label(
-                                RichText::new(name.to_string_lossy())
-                                    .font(crate::fonts::font(crate::fonts::Role::Body))
-                                    .color(crate::theme::TEXT()),
-                            );
-                        }
-                        ui.add_space(8.0);
-                        let rev_text = if m.session.is_some() {
-                            format!("{} \u{b7} {}", m.revision_label(), m.short_commit())
-                        } else {
-                            "no repository".to_string()
-                        };
-                        if ghost_button(ui, Icon::Open, "Open\u{2026}").clicked() {
-                            m.open_dialog = !m.open_dialog;
-                            m.focus_open = m.open_dialog;
-                            if m.open_dialog {
-                                m.rescan_projects();
-                            }
-                        }
-                        if ghost_button(ui, Icon::Head, &rev_text).clicked() {
-                            m.picker_open = !m.picker_open;
-                            m.focus_rev = m.picker_open;
-                        }
-                    },
-                )
-                .response
-                .rect;
-
             // Right cluster: the chips, from the right edge.
             let right = ui
                 .scope_builder(
@@ -231,6 +220,81 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         if let Some(e) = count_error {
                             ui.label(RichText::new("Error: count unavailable").color(ROSE()))
                                 .on_hover_text(e);
+                        }
+                    },
+                )
+                .response
+                .rect;
+
+            // Left cluster: what room the chips leave.
+            let left_room = egui::Rect::from_min_max(
+                full.min,
+                egui::pos2((right.left() - 12.0).max(full.left() + 120.0), full.max.y),
+            );
+            // Left cluster.
+            let left = ui
+                .scope_builder(
+                    egui::UiBuilder::new().max_rect(left_room).layout(centered),
+                    |ui| {
+                        logo(ui);
+                        ui.label(
+                            RichText::new("PULSE")
+                                .font(crate::fonts::font(crate::fonts::Role::Logo))
+                                .extra_letter_spacing(crate::theme::with(|t| {
+                                    t.fonts.logo.letter_spacing
+                                }))
+                                .color(ACCENT_TEXT()),
+                        );
+                        ui.add_space(4.0);
+                        let (dr, _) = ui.allocate_exact_size(egui::vec2(1.0, 20.0), Sense::hover());
+                        ui.painter().rect_filled(dr, 0.0, LINE());
+                        ui.add_space(4.0);
+                        let rev_text = if m.session.is_some() {
+                            format!("{} \u{b7} {}", m.revision_label(), m.short_commit())
+                        } else {
+                            "no repository".to_string()
+                        };
+                        // The long labels give way first (REVIEW-SHELL3 SH3-4): the folder name is
+                        // cut to what is left after the two buttons, the revision to what is left
+                        // after the name, so the buttons and the chips on the right stay in view.
+                        let body = crate::fonts::font(crate::fonts::Role::Body);
+                        let avail = ui.available_width();
+                        let open_w = button_width(ui, "Open\u{2026}");
+                        let rev_w = button_width(ui, &rev_text).min((avail - open_w) * 0.5);
+                        let gaps = ui.spacing().item_spacing.x * 3.0 + 8.0;
+                        if let Some(name) = m.repo.as_ref().and_then(|p| p.file_name()) {
+                            let name = name.to_string_lossy();
+                            let room = (avail - open_w - rev_w - gaps).max(24.0);
+                            let shown = fit_text(ui, &name, &body, room);
+                            let l = ui.label(
+                                RichText::new(&shown)
+                                    .font(body.clone())
+                                    .color(crate::theme::TEXT()),
+                            );
+                            if shown != *name {
+                                l.on_hover_text(name.as_ref());
+                            }
+                        }
+                        ui.add_space(8.0);
+                        if ghost_button(ui, Icon::Open, "Open\u{2026}").clicked() {
+                            m.open_dialog = !m.open_dialog;
+                            m.focus_open = m.open_dialog;
+                            if m.open_dialog {
+                                m.rescan_projects();
+                            }
+                        }
+                        let rev_room =
+                            (ui.available_width() - button_width(ui, "") - 4.0).max(24.0);
+                        let shown = fit_text(ui, &rev_text, &body, rev_room);
+                        let rev_button = ghost_button(ui, Icon::Head, &shown);
+                        let rev_button = if shown != rev_text {
+                            rev_button.on_hover_text(&rev_text)
+                        } else {
+                            rev_button
+                        };
+                        if rev_button.clicked() {
+                            m.picker_open = !m.picker_open;
+                            m.focus_rev = m.picker_open;
                         }
                     },
                 )
@@ -1008,8 +1072,9 @@ pub fn explorer(
     m: &Model,
     req: &mut crate::explorer::ExplorerOut,
     out: &mut Vec<Command>,
+    acts: &mut Vec<crate::PanelAction>,
 ) {
-    crate::explorer::show(ui, m, req, out);
+    crate::explorer::show(ui, m, req, out, acts);
 }
 
 /// The activity rail (UX.md): fixed, never docked, so a route to the queue is never lost.
@@ -1025,14 +1090,8 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
         )
         .show(ui, |ui| {
             ui.vertical_centered(|ui| {
-                rail_item(
-                    ui,
-                    Icon::Labs,
-                    "Research (this view)",
-                    "Research (this view)",
-                    true,
-                    true,
-                );
+                // The view this window is: selected, not a button (a click does nothing).
+                rail_current(ui, Icon::Labs, "Research (this view)");
                 if rail_item(
                     ui,
                     Icon::Projects,
@@ -1073,7 +1132,7 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
                         false,
                         true,
                     ) {
-                        m.toggle_region = Some(crate::Region::Left);
+                        m.request(crate::PanelAction::ToggleRegion(crate::Region::Left));
                     }
                     if rail_item(
                         ui,
@@ -1083,11 +1142,27 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
                         false,
                         true,
                     ) {
-                        m.toggle_region = Some(crate::Region::Bottom);
+                        m.request(crate::PanelAction::ToggleRegion(crate::Region::Bottom));
                     }
                 });
             });
         });
+}
+
+/// The rail's item for the view the window is: drawn as the selected one (the raised strip, the
+/// mark on the left, the accent icon), but a label, not a button. It senses nothing, so a click
+/// does nothing and shows nothing changing, and its accessible name stays.
+pub(crate) fn rail_current(ui: &mut egui::Ui, icon: Icon, label: &str) {
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 44.0), egui::Sense::hover());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
+    ui.painter().rect_filled(rect, 0.0, crate::theme::RAISED());
+    let edge = egui::Rect::from_min_size(rect.min, egui::vec2(2.0, rect.height()));
+    ui.painter().rect_filled(edge, 0.0, ACCENT_TEXT());
+    let at = egui::Rect::from_center_size(rect.center(), egui::vec2(20.0, 20.0));
+    crate::icons::paint(ui, icon, at, ACCENT_TEXT());
+    ui.add_space(4.0);
+    resp.on_hover_text(label);
 }
 
 /// One rail button: a 44 px tall strip across the rail with a drawn icon, a mark on the left when it
@@ -1182,10 +1257,14 @@ pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
                             ui.label(RichText::new("\u{203a}").color(crate::theme::TEXT_3()));
                             crate::widgets::kind_mark(ui, &kind, 16.0);
                         }
-                        ui.label(
-                            RichText::new(id)
-                                .font(crate::widgets::id_font())
-                                .color(crate::theme::TEXT()),
+                        // Cut at the strip's edge, never wrapped or pushed past it.
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(id)
+                                    .font(crate::widgets::id_font())
+                                    .color(crate::theme::TEXT()),
+                            )
+                            .truncate(),
                         );
                     }
                     None => {

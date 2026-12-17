@@ -8,13 +8,19 @@ use std::process::Command;
 use tempfile::TempDir;
 
 pub fn clone_bundle(name: &str) -> (TempDir, PathBuf) {
+    clone_bundle_as(name, name)
+}
+
+/// The bundle `name` cloned into a folder called `folder` (a long name, say).
+pub fn clone_bundle_as(name: &str, folder: &str) -> (TempDir, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
-    let dest = tmp.path().join(name);
+    let dest = tmp.path().join(folder);
     clone_into(name, &dest);
     (tmp, dest)
 }
 
-fn clone_into(name: &str, dest: &Path) {
+/// Clones the bundle `name` into `dest`, inside a folder the caller already holds.
+pub fn clone_into(name: &str, dest: &Path) {
     let src = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../fixtures/real")
         .join(format!("{name}.bundle"));

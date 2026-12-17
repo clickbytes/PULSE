@@ -4,6 +4,7 @@ use crate::git::{Batch, Error, Git, Result};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+#[derive(Debug)]
 pub struct Claim {
     pub id: String,
     pub file: String,

@@ -185,3 +185,102 @@ fn zoom_buttons_change_the_zoom_and_fit_clears_it() {
     assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("S-0001"));
     assert_eq!(zoom(&w), None);
 }
+
+/// A repository made here (the shared support module holds bundles only): `files` committed on
+/// the default branch with a fixed identity.
+fn scratch_repo(files: &[(String, String)]) -> (tempfile::TempDir, std::path::PathBuf) {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("repo");
+    std::fs::create_dir_all(&dir).unwrap();
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .current_dir(&dir)
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}");
+    };
+    git(&["init", "--quiet"]);
+    for (p, c) in files {
+        let full = dir.join(p);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(full, c).unwrap();
+    }
+    git(&["add", "-A"]);
+    git(&["commit", "--quiet", "-m", "x"]);
+    (tmp, dir)
+}
+
+fn open_relations_of(repo: &std::path::Path, id: &str) -> Harness<'static, PulseApp> {
+    let app = PulseApp::new(Some(repo));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+    settle(&mut h);
+    h.state_mut()
+        .model
+        .run(pulse::command::Command::Select(id.into()));
+    settle(&mut h);
+    h.get_by_label("Relations").click();
+    settle(&mut h);
+    h
+}
+
+/// SH3-7: the header counts present records, not nodes: an id that no record has is drawn as a
+/// node but is not a record.
+#[test]
+fn the_relations_header_counts_records_and_not_absent_ids() {
+    let (_t, repo) = scratch_repo(&[
+        (
+            "claims/C-0001.md".into(),
+            "---\nid: C-0001\nstatus: reported\nsources: [S-0001, Z-9999]\n---\n\n## Statement\n\nOne.\n".into(),
+        ),
+        (
+            "sources/S-0001.md".into(),
+            "---\nid: S-0001\nstatus: read\nneeds: C-0001\n---\n\n## Statement\n\nA source.\n".into(),
+        ),
+    ]);
+    let h = open_relations_of(&repo, "C-0001");
+    let g = h.state().model.graph.as_ref().unwrap().1.as_ref().unwrap();
+    assert_eq!((g.nodes.len(), g.records), (3, 2));
+    assert!(h
+        .query_by_label_contains("\u{b7} 2 records, 3 links, 2 hops")
+        .is_some());
+    assert!(h.query_by_label_contains("3 records").is_none());
+}
+
+/// SH3-7: a truncated graph names the limit the view used.
+#[test]
+fn a_truncated_relations_header_names_the_limit_of_the_view() {
+    let mut files = vec![(
+        "claims/C-0001.md".to_string(),
+        "---\nid: C-0001\nstatus: reported\n---\n\n## Statement\n\nOne.\n".to_string(),
+    )];
+    for i in 1..=70 {
+        files.push((
+            format!("sources/S-{i:04}.md"),
+            format!("---\nid: S-{i:04}\nstatus: read\nneeds: C-0001\n---\n\n## Statement\n\nA source.\n"),
+        ));
+    }
+    let (_t, repo) = scratch_repo(&files);
+    let h = open_relations_of(&repo, "C-0001");
+    let g = h.state().model.graph.as_ref().unwrap().1.as_ref().unwrap();
+    assert!(g.truncated);
+    let expect = format!(
+        "\u{b7} {} records, {} links, 2 hops, the nearest {} shown",
+        g.records,
+        g.edges.len(),
+        g.limit
+    );
+    assert!(h.query_by_label_contains(&expect).is_some(), "{expect}");
+}

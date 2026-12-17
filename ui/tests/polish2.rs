@@ -65,16 +65,33 @@ fn the_start_screen_opens_a_path_and_keeps_the_last_five() {
     // Reopened with no path given: the saved repository opens, and the list comes back.
     let mut app = PulseApp::with_state(None, Some(state.clone()));
     assert_eq!(app.model.recent, vec![repo.clone()]);
-    // Six repositories keep five.
+    // Six repositories keep five. Their folders are kept until both windows are gone: a folder a
+    // window still reads cannot be removed on Windows, and `TempDir` would leave it behind.
+    let mut scratch = Vec::new();
     for i in 0..6 {
         let (t, r) = scratch_repo(&[("a.txt", &i.to_string())]);
         app.model.open_repo(&r.display().to_string());
-        std::mem::forget(t);
+        scratch.push(t);
     }
     assert_eq!(app.model.recent.len(), 5);
     // One repository per window: the last one replaced the earlier ones.
     assert_eq!(app.model.repo, Some(app.model.recent[0].clone()));
     assert!(app.model.ui.selected.is_none());
+    drop(app);
+    drop(h);
+}
+
+/// Ctrl+W on the start screen has no tab to close; a held request would close tabs after the next
+/// open, one per press, since requests are a queue (the same rule as Ctrl+B and Ctrl+J, SH2-3).
+#[test]
+fn ctrl_w_on_the_start_screen_queues_nothing() {
+    let mut h = empty_window(None);
+    assert!(h.state().model.session.is_none());
+    for _ in 0..3 {
+        h.key_press_modifiers(egui::Modifiers::COMMAND, Key::W);
+        h.run();
+    }
+    assert_eq!(h.state().model.queued_requests(), 0);
 }
 
 #[test]

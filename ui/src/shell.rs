@@ -163,6 +163,41 @@ pub(crate) enum PanelAction {
     SelectionScrolled,
     /// The Evidence panel scrolled its highlighted card into view.
     EvidenceScrolled,
+    /// Give record `id` a tab of its own, or focus the one it has. The one route to a record tab:
+    /// a double click in the Explorer and Shift+Enter in the Ctrl+K list both come here.
+    OpenRecord(String),
+    /// Hide or show a region (Ctrl+B, Ctrl+J, the rail).
+    ToggleRegion(Region),
+    /// Close the focused tab (Ctrl+W).
+    CloseFocused,
+    /// F5: read HEAD again and drop the cached answers.
+    Refresh,
+    /// Back to the default layout.
+    ResetLayout,
+}
+
+/// The point of the frame at which a queued request is applied (`PulseApp::apply_requests`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Phase {
+    /// Before the views are refreshed, so the new HEAD is asked for in the same frame.
+    FrameStart,
+    /// After the dock is drawn and the panels' own actions are applied.
+    AfterDock,
+    /// After the dialogs, once the keyboard focus has been synced from the dock.
+    FrameEnd,
+    /// After the frame's commands have run.
+    Finish,
+}
+
+impl PanelAction {
+    fn phase(&self) -> Phase {
+        match self {
+            PanelAction::Refresh => Phase::FrameStart,
+            PanelAction::CloseFocused => Phase::FrameEnd,
+            PanelAction::ResetLayout => Phase::Finish,
+            _ => Phase::AfterDock,
+        }
+    }
 }
 
 /// The two regions that hide and come back (docs/SHELL.md S2).
@@ -414,7 +449,9 @@ impl TabViewer for Viewer<'_> {
             (Tab::Inspector, Some(id)) => {
                 panels::record_inspector(ui, self.model, id, self.out, self.acts)
             }
-            (Tab::Explorer, _) => panels::explorer(ui, self.model, self.explorer, self.out),
+            (Tab::Explorer, _) => {
+                panels::explorer(ui, self.model, self.explorer, self.out, self.acts)
+            }
             (Tab::Queue, _) => panels::queue(ui, self.model, self.out, self.acts),
             (Tab::Inspector, _) => panels::inspector(ui, self.model, self.out, self.acts),
             (Tab::Evidence, _) => panels::evidence(ui, self.model, self.out, self.acts),
@@ -485,15 +522,44 @@ impl PulseApp {
     /// Applies what the panels asked for in this frame.
     pub(crate) fn apply_actions(&mut self, acts: Vec<PanelAction>, narrow: bool) {
         for a in acts {
-            match a {
-                PanelAction::FocusTab(t) => {
-                    self.reveal_tab(t, narrow);
-                    self.focus_tab(t);
-                }
-                PanelAction::SetHops(h) => self.model.graph_hops = h,
-                PanelAction::SetZoom(z) => self.model.graph_zoom = z,
-                PanelAction::SelectionScrolled => self.model.scroll_to_selected = false,
-                PanelAction::EvidenceScrolled => self.model.ev_scroll = false,
+            self.apply_action(a, narrow);
+        }
+    }
+
+    /// Applies the requests queued in the model (`Model::request`) that belong to `phase`, in the
+    /// order they were made; the others stay queued for their own point of the frame. Says whether
+    /// any was applied.
+    pub(crate) fn apply_requests(&mut self, phase: Phase, narrow: bool) -> bool {
+        let (now, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.model.requests)
+            .into_iter()
+            .partition(|a| a.phase() == phase);
+        self.model.requests = later;
+        let any = !now.is_empty();
+        for a in now {
+            self.apply_action(a, narrow);
+        }
+        any
+    }
+
+    /// The one place an action takes effect, whether a panel returned it or code holding
+    /// `&mut Model` queued it.
+    fn apply_action(&mut self, a: PanelAction, narrow: bool) {
+        match a {
+            PanelAction::FocusTab(t) => {
+                self.reveal_tab(t, narrow);
+                self.focus_tab(t);
+            }
+            PanelAction::SetHops(h) => self.model.graph_hops = h,
+            PanelAction::SetZoom(z) => self.model.graph_zoom = z,
+            PanelAction::SelectionScrolled => self.model.scroll_to_selected = false,
+            PanelAction::EvidenceScrolled => self.model.ev_scroll = false,
+            PanelAction::OpenRecord(id) => self.open_record_tab(&id),
+            PanelAction::ToggleRegion(r) => self.toggle(r),
+            PanelAction::CloseFocused => self.close_focused_tab(narrow),
+            PanelAction::Refresh => self.model.refresh_head(),
+            PanelAction::ResetLayout => {
+                self.dock = default_dock();
+                self.dock_narrow = narrow_dock();
             }
         }
     }
@@ -614,10 +680,7 @@ impl PulseApp {
         self.focus_id(&tab);
     }
 
-    pub(crate) fn close_focused_tab(&mut self, narrow: bool) {
-        if !std::mem::take(&mut self.model.close_focused) {
-            return;
-        }
+    fn close_focused_tab(&mut self, narrow: bool) {
         // A focused record tab is closed, not the Inspector panel of the same kind.
         let tab = if self.last_dock_focus.kind == self.model.focus {
             self.last_dock_focus.clone()

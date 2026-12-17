@@ -27,19 +27,20 @@ impl PulseApp {
             if i.consume_key(Modifiers::COMMAND, Key::S) {
                 out.push(Command::Capture);
             }
-            if i.consume_key(Modifiers::COMMAND, Key::W) {
-                m.close_focused = true;
+            // Only over the docked panels: on the start card there is nothing to close or toggle,
+            // and a held request would fire after the next open (REVIEW-SHELL2 SH2-3). Requests
+            // are a queue now, so each held Ctrl+W would close one more tab.
+            if m.session.is_some() && i.consume_key(Modifiers::COMMAND, Key::W) {
+                m.request(PanelAction::CloseFocused);
             }
-            // Only over the docked panels: on the start card there is nothing to toggle, and a
-            // held request would fire after the next open (REVIEW-SHELL2 SH2-3).
             if m.session.is_some() && i.consume_key(Modifiers::COMMAND, Key::B) {
-                m.toggle_region = Some(Region::Left);
+                m.request(PanelAction::ToggleRegion(Region::Left));
             }
             if m.session.is_some() && i.consume_key(Modifiers::COMMAND, Key::J) {
-                m.toggle_region = Some(Region::Bottom);
+                m.request(PanelAction::ToggleRegion(Region::Bottom));
             }
             if i.consume_key(Modifiers::NONE, Key::F5) {
-                m.refresh_requested = true;
+                m.request(PanelAction::Refresh);
             }
         });
         ctx.input_mut(|i| {

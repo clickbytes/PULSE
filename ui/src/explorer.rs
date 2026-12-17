@@ -5,7 +5,7 @@
 //! which the shell acts on after the dock is drawn.
 use crate::theme::{ACCENT_TEXT, AMBER, GREEN, ROSE, TEXT, TEXT_2, TEXT_3};
 use crate::widgets::{record_row, section_band, sub_band, tree_row, TreeRow};
-use crate::Model;
+use crate::{Model, PanelAction};
 use eframe::egui::{self, Color32, Label, Rect, RichText, Role, Sense, WidgetInfo};
 use pulse::command::Command;
 use pulse::projects::Health;
@@ -21,13 +21,17 @@ const FOLD_OVER: usize = 12;
 pub struct ExplorerOut {
     pub open: Option<PathBuf>,
     pub add_project: bool,
-    /// A record whose own tab was asked for (double click on its row).
-    pub open_record: Option<String>,
 }
 
 /// Draws the Explorer tab. The scroll bar is always drawn, and thin; the style is set inside this
 /// area only.
-pub fn show(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<Command>) {
+pub(crate) fn show(
+    ui: &mut egui::Ui,
+    m: &Model,
+    out: &mut ExplorerOut,
+    cmds: &mut Vec<Command>,
+    acts: &mut Vec<PanelAction>,
+) {
     ui.scope(|ui| {
         ui.style_mut().spacing.scroll = egui::style::ScrollStyle::thin();
         egui::ScrollArea::vertical()
@@ -35,7 +39,7 @@ pub fn show(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
             .show(ui, |ui| {
                 projects(ui, m, out);
-                records(ui, m, out, cmds);
+                records(ui, m, cmds, acts);
                 knowledge(ui, m);
             });
     });
@@ -109,7 +113,7 @@ fn open_row(ui: &mut egui::Ui, name: &str, path: &Path) {
 
 /// The open project's records by kind (docs/SHELL.md S3). The band carries the project's name
 /// and the record total; the tree is read on the worker, so it may still be on its way.
-fn records(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<Command>) {
+fn records(ui: &mut egui::Ui, m: &Model, cmds: &mut Vec<Command>, acts: &mut Vec<PanelAction>) {
     let Some(repo) = m.repo.as_deref() else {
         return;
     };
@@ -136,17 +140,17 @@ fn records(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<C
         return;
     }
     match &m.outline {
+        // Shown from the first frame until the tree arrives: it is asked for only after the
+        // Queue and its base have answered, so it is not yet "pending" for a while.
         None => {
-            if m.pending_outline.is_some() {
-                ui.label(muted("reading records\u{2026}"));
-            }
+            ui.label(muted("reading records\u{2026}"));
         }
         Some((_, Err(e))) => {
             ui.label(RichText::new(format!("records: {e}")).color(ROSE()));
         }
         Some((_, Ok(o))) => {
             for g in &o.groups {
-                group(ui, m, g, out, cmds);
+                group(ui, m, g, cmds, acts);
             }
         }
     }
@@ -158,12 +162,15 @@ fn group(
     ui: &mut egui::Ui,
     m: &Model,
     g: &OutlineGroup,
-    out: &mut ExplorerOut,
     cmds: &mut Vec<Command>,
+    acts: &mut Vec<PanelAction>,
 ) {
     let n = g.items.len();
     let caption = format!("{} ({})", g.kind, n);
-    let id = format!("explorer-group-{}", g.kind);
+    // Folded per project: the fold state is kept under an id that names the project, so folding
+    // `claims` in one repository leaves it as it was in another (REVIEW-SHELL3 SH3-11).
+    let project = m.repo.as_deref().map(|p| p.display().to_string());
+    let id = format!("explorer-group-{}-{}", project.unwrap_or_default(), g.kind);
     if !sub_band(ui, &id, &caption, n <= FOLD_OVER) {
         return;
     }
@@ -174,7 +181,7 @@ fn group(
             cmds.push(Command::Select(it.id.clone()));
         }
         if r.double_clicked() {
-            out.open_record = Some(it.id.clone());
+            acts.push(PanelAction::OpenRecord(it.id.clone()));
         }
     }
 }

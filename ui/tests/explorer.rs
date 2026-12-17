@@ -2,7 +2,7 @@
 mod support;
 use eframe::egui::vec2;
 use egui_kittest::kittest::Queryable;
-use support::{window, window_stable};
+use support::{clone_bundle_as, window, window_stable, Win};
 
 #[test]
 fn the_explorer_shows_its_sections() {
@@ -75,4 +75,71 @@ fn an_empty_list_with_no_open_project_says_so() {
     assert!(w.h.state().model.project_scan.entries.is_empty());
     assert!(w.has("PROJECTS \u{b7} 0"));
     assert!(w.has("No projects in the list. Ctrl+O adds them."));
+}
+
+/// REVIEW-SHELL3 SH3-9: until the tree arrives (it is asked for after the Queue and its base have
+/// answered) the RECORDS section says so, instead of showing an empty body.
+#[test]
+fn the_records_section_says_it_is_reading_until_the_tree_arrives() {
+    let (tmp, repo) = support::clone_bundle("half-life-3");
+    let state = tmp.path().join("state.json");
+    let app = pulse_ui::PulseApp::with_state(Some(&repo), Some(state));
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(vec2(1280.0, 800.0))
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut pulse_ui::PulseApp| app.draw(ui), app);
+    h.step();
+    let m = &h.state().model;
+    assert!(m.outline.is_none() && m.pending_outline.is_none());
+    assert!(m.pending_queue.is_some(), "the Queue is still loading");
+    assert!(
+        h.query_all_by_label("reading records\u{2026}")
+            .next()
+            .is_some(),
+        "no \"reading records\" line while the tree is not asked for yet"
+    );
+    // Once it has arrived the line is gone.
+    for _ in 0..200 {
+        h.run();
+        if h.state().model.outline.is_some() && !h.state().model.is_pending() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    h.run();
+    assert!(h.state().model.outline.is_some());
+    assert!(h
+        .query_all_by_label("reading records\u{2026}")
+        .next()
+        .is_none());
+    drop(h);
+    drop(tmp);
+}
+
+/// REVIEW-SHELL3 SH3-11: the fold state of a kind is kept per project.
+#[test]
+fn folding_a_kind_in_one_project_leaves_it_open_in_another() {
+    let mut w = window();
+    let (other_tmp, other) = clone_bundle_as("half-life-3", "second-project");
+    // The Explorer's row carries the id; folding the group removes it.
+    let rows = |w: &Win| w.h.query_all_by_label("Q-0003").count();
+    let open = rows(&w);
+    assert!(open >= 1, "the Explorer shows Q-0003");
+    w.h.get_by_label("questions (10)").click();
+    w.h.run();
+    assert_eq!(rows(&w), open - 1, "folded in the first project");
+    w.h.state_mut()
+        .model
+        .open_repo(&other.display().to_string());
+    w.settle();
+    w.h.run();
+    assert_eq!(rows(&w), open, "the second project's group is open");
+    w.h.state_mut()
+        .model
+        .open_repo(&w.repo.display().to_string());
+    w.settle();
+    w.h.run();
+    assert_eq!(rows(&w), open - 1, "the first project kept its fold");
+    drop(w);
+    drop(other_tmp);
 }

@@ -18,8 +18,14 @@ const ICON_GAP: f32 = 8.0;
 /// Unknown names paint nothing.
 pub fn paint_icon(ui: &egui::Ui, name: &str, rect: Rect, color: Color32) {
     if let Some(icon) = crate::icons::from_name(name) {
-        crate::icons::paint(ui, icon, rect, color);
+        paint_icon_typed(ui, icon, rect, color);
     }
+}
+
+/// Paints `icon` in `rect`, tinted `color`: `paint_icon` without the name lookup, so a misspelt
+/// icon is a compile error. Callers move to it from the string form.
+pub fn paint_icon_typed(ui: &egui::Ui, icon: crate::icons::Icon, rect: Rect, color: Color32) {
+    crate::icons::paint(ui, icon, rect, color);
 }
 
 const TAB_ICON: f32 = 16.0;
@@ -158,7 +164,21 @@ pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>
 
 /// The icon name of a record kind (the kind directory, as in `pulse::view`).
 pub fn kind_icon(kind: &str) -> &'static str {
-    crate::icons::for_kind(kind).name()
+    kind_icon_typed(kind).name()
+}
+
+/// The icon of a record kind, typed (`kind_icon` is its name).
+pub fn kind_icon_typed(kind: &str) -> crate::icons::Icon {
+    crate::icons::for_kind(kind)
+}
+
+/// The disclosure chevron of a tree row or section band: down when `open`, else right.
+pub fn chevron_icon(open: bool) -> crate::icons::Icon {
+    if open {
+        crate::icons::Icon::ChevronDown
+    } else {
+        crate::icons::Icon::ChevronRight
+    }
 }
 
 /// A count badge whose right edge is at `right`. Returns its width.
@@ -235,7 +255,7 @@ pub fn section_band(ui: &mut egui::Ui, id: &str, caption: &str, default_open: bo
         egui::pos2(rect.left() + CHEVRON / 2.0, rect.center().y),
         egui::Vec2::splat(CHEVRON),
     );
-    paint_icon(ui, if open { "down" } else { "chev" }, chevron, TEXT_3());
+    paint_icon_typed(ui, chevron_icon(open), chevron, TEXT_3());
     let left = rect.left() + CHEVRON + ICON_GAP;
     paint_caption(ui, &p, left, rect.right(), rect.center().y, caption);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, caption));
@@ -545,7 +565,7 @@ pub fn sub_band(ui: &mut egui::Ui, id: &str, caption: &str, default_open: bool) 
         egui::pos2(rect.left() + SUB_INDENT + CHEVRON / 2.0, rect.center().y),
         egui::Vec2::splat(CHEVRON),
     );
-    paint_icon(ui, if open { "down" } else { "chev" }, chevron, TEXT_3());
+    paint_icon_typed(ui, chevron_icon(open), chevron, TEXT_3());
     let left = rect.left() + SUB_INDENT + CHEVRON + ICON_GAP;
     paint_caption(ui, &p, left, rect.right(), rect.center().y, caption);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, caption));
@@ -682,4 +702,67 @@ pub fn gallery(ui: &mut egui::Ui) {
                 }
             });
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::icons::Icon;
+
+    #[test]
+    fn the_typed_kind_lookup_agrees_with_the_named_one() {
+        for kind in [
+            "claims",
+            "claim",
+            "registry claim",
+            "questions",
+            "tasks",
+            "decisions",
+            "sources",
+            "iterations",
+            "absent",
+            "something else",
+        ] {
+            assert_eq!(kind_icon_typed(kind).name(), kind_icon(kind), "{kind}");
+            assert_eq!(
+                crate::icons::from_name(kind_icon(kind)),
+                Some(kind_icon_typed(kind))
+            );
+        }
+        assert_eq!(kind_icon_typed("something else"), Icon::Grid);
+    }
+
+    #[test]
+    fn the_chevron_is_the_one_the_string_form_names() {
+        assert_eq!(chevron_icon(true).name(), "down");
+        assert_eq!(chevron_icon(false).name(), "chev");
+        assert_eq!(crate::icons::from_name("down"), Some(chevron_icon(true)));
+        assert_eq!(crate::icons::from_name("chev"), Some(chevron_icon(false)));
+    }
+
+    /// `paint_icon` and `paint_icon_typed` draw the same shapes; an unknown name draws nothing.
+    #[test]
+    fn the_named_and_the_typed_paint_draw_the_same_thing() {
+        let ctx = egui::Context::default();
+        let shapes = |f: &dyn Fn(&egui::Ui, Rect)| {
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                let rect = Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(16.0, 16.0));
+                f(ui, rect);
+            });
+            out.textures_delta.clear();
+            format!(
+                "{:?}",
+                out.shapes.iter().map(|s| &s.shape).collect::<Vec<_>>()
+            )
+        };
+        let blank = shapes(&|_, _| {});
+        let named = shapes(&|ui, r| paint_icon(ui, "target", r, TEXT()));
+        let typed = shapes(&|ui, r| paint_icon_typed(ui, Icon::Target, r, TEXT()));
+        assert_ne!(blank, named, "the icon draws something");
+        assert_eq!(named, typed);
+        assert_eq!(
+            blank,
+            shapes(&|ui, r| paint_icon(ui, "no-such-icon", r, TEXT()))
+        );
+    }
 }

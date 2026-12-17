@@ -357,9 +357,8 @@ impl PulseApp {
         theme::apply(&ctx);
         let mut out: Vec<Command> = Vec::new();
         self.handle_keys(&ctx, &mut out);
-        if std::mem::take(&mut self.model.refresh_requested) {
-            self.model.refresh_head();
-        }
+        let narrow_now = ctx.content_rect().width() < NARROW_WIDTH;
+        self.apply_requests(Phase::FrameStart, narrow_now);
         self.model.want_outline = self.dock.find_kind(Tab::Explorer).is_some();
         // Either dock: the narrow one is drawn below NARROW_WIDTH.
         self.model.want_graph = self.dock.find_kind(Tab::Relations).is_some()
@@ -446,20 +445,15 @@ impl PulseApp {
             self.apply_actions(std::mem::take(&mut acts), narrow);
             ctx.request_repaint();
         }
-        if let Some(r) = self.model.toggle_region.take() {
-            self.toggle(r);
-        }
         if ex.add_project {
             self.model.open_dialog = true;
             self.model.focus_open = true;
             self.model.rescan_projects();
         }
-        if let Some(id) = ex
-            .open_record
-            .take()
-            .or_else(|| self.model.open_record.take())
-        {
-            self.open_record_tab(&id);
+        // Requests made with `&mut Model` (keys, Ctrl+K, the rail): the region toggles and the
+        // records to open, in the order they were made.
+        if self.apply_requests(Phase::AfterDock, narrow) {
+            ctx.request_repaint();
         }
         if let Some(p) = ex.open {
             let text = p.display().to_string();
@@ -477,7 +471,7 @@ impl PulseApp {
         }
         panels::help_overlay(&ctx, &mut self.model);
         devtool::show(&ctx, &mut self.model.devtool);
-        self.close_focused_tab(narrow);
+        self.apply_requests(Phase::FrameEnd, narrow);
         // Last, so that a tab opened or closed in this frame counts when a waiting `state` request
         // is answered.
         self.model.want_records = self.record_tabs(narrow);
@@ -489,11 +483,8 @@ impl PulseApp {
         for cmd in out {
             self.model.run(cmd);
         }
-        if self.model.reset_layout {
-            self.model.reset_layout = false;
-            self.dock = default_dock();
-            self.dock_narrow = narrow_dock();
-        }
+        let narrow = self.narrow_last;
+        self.apply_requests(Phase::Finish, narrow);
         if self.autosave && self.last_check.elapsed() >= Duration::from_secs(1) {
             self.last_check = Instant::now();
             self.save_now();

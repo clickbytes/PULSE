@@ -2,7 +2,7 @@
 //! commands. Keys are taken in `handle_keys`; the field and popup are drawn in `panels::top_bar`.
 use crate::theme::{HOVER, LINE, OVERLAY, SELECTED, TEXT, TEXT_3};
 use crate::widgets::{kind_icon, paint_icon};
-use crate::{Model, Region};
+use crate::{Model, PanelAction, Region};
 use eframe::egui::{
     self, Color32, CornerRadius, FontId, Key, Modifiers, Pos2, Rect, Sense, Stroke, Vec2,
 };
@@ -143,7 +143,7 @@ fn run(m: &mut Model, item: Item, in_tab: bool, out: &mut Vec<Command>) {
         Item::Record { id, .. } if in_tab => {
             // Shift+Enter: the record gets a tab; the selection stays and the typed text goes.
             out.push(Command::SetFilterText(String::new()));
-            m.open_record = Some(id);
+            m.request(PanelAction::OpenRecord(id));
         }
         Item::Record { id, .. } => {
             let in_rows = matches!(m.queue_view(),
@@ -170,9 +170,9 @@ fn run(m: &mut Model, item: Item, in_tab: bool, out: &mut Vec<Command>) {
                     m.focus_open = true;
                     m.rescan_projects();
                 }
-                "toggle_left" => m.toggle_region = Some(Region::Left),
-                "toggle_bottom" => m.toggle_region = Some(Region::Bottom),
-                "refresh" => m.refresh_requested = true,
+                "toggle_left" => m.request(PanelAction::ToggleRegion(Region::Left)),
+                "toggle_bottom" => m.request(PanelAction::ToggleRegion(Region::Bottom)),
+                "refresh" => m.request(PanelAction::Refresh),
                 _ => {}
             }
         }

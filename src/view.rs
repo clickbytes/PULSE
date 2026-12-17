@@ -8,9 +8,9 @@ use crate::retro::{edges_of, Edge};
 use crate::{evidence, inbox, record, registry, relations, retro, timeline};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashMap;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// One opened repository. The head is resolved once, when the session opens, so every answer in a
@@ -22,7 +22,75 @@ pub struct Session {
     head: String,
     /// Per commit: the loaded records, their declared edges and prose citations. A commit never
     /// changes, so an entry never goes stale; the window asks about many records of one commit.
-    analyses: Arc<Mutex<HashMap<String, Arc<Analysis>>>>,
+    /// At most `ANALYSIS_CACHE_MAX` commits are kept, the least recently used leaving first.
+    analyses: Arc<Mutex<AnalysisCache>>,
+    /// How many times the registry was read from git (a diagnostic; see `registry_reads`).
+    registry_reads: Arc<AtomicUsize>,
+}
+
+/// How many commits `Session` keeps analysed at once.
+pub const ANALYSIS_CACHE_MAX: usize = 8;
+
+/// The analyses of the last commits asked about, least recently used first in `recent`.
+#[derive(Debug, Default)]
+struct AnalysisCache {
+    map: HashMap<String, Arc<Analysis>>,
+    recent: VecDeque<String>,
+}
+
+impl AnalysisCache {
+    fn get(&mut self, commit: &str) -> Option<Arc<Analysis>> {
+        let a = self.map.get(commit)?.clone();
+        self.touch(commit);
+        Some(a)
+    }
+
+    fn touch(&mut self, commit: &str) {
+        if let Some(i) = self.recent.iter().position(|c| c == commit) {
+            if let Some(c) = self.recent.remove(i) {
+                self.recent.push_back(c);
+            }
+        }
+    }
+
+    fn insert(&mut self, commit: &str, a: Arc<Analysis>) -> Arc<Analysis> {
+        // Another thread may have stored this commit meanwhile; keep the first, so every holder
+        // shares the same lazily filled parts.
+        if let Some(have) = self.get(commit) {
+            return have;
+        }
+        self.map.insert(commit.to_string(), a.clone());
+        self.recent.push_back(commit.to_string());
+        while self.recent.len() > ANALYSIS_CACHE_MAX {
+            if let Some(old) = self.recent.pop_front() {
+                self.map.remove(&old);
+            }
+        }
+        a
+    }
+}
+
+/// The registry claims of one commit, with the first claim of each id (as `inspect` takes it).
+#[derive(Debug)]
+struct RegistryClaims {
+    claims: Vec<registry::Claim>,
+    first: HashMap<String, usize>,
+}
+
+impl RegistryClaims {
+    fn get(&self, id: &str) -> Option<&registry::Claim> {
+        self.first.get(id).map(|&i| &self.claims[i])
+    }
+}
+
+/// What `Session::graph` needs of a commit, built once: the first record of each id (an index into
+/// `Analysis::snap.records`) and the declared neighbours of each id, in either direction.
+#[derive(Debug)]
+struct GraphIndex {
+    records: HashMap<String, usize>,
+    near: HashMap<String, Vec<String>>,
+    /// Declared edges only: a Markdown link is a mention, not a relation (as `retro::dependants`).
+    declared: Vec<usize>,
 }
 
 #[derive(Debug)]
@@ -32,6 +100,9 @@ struct Analysis {
     cites: Value,
     /// The inbox answer of this commit, computed on first use (it also reads the TOML registry).
     inbox: std::sync::OnceLock<std::result::Result<Value, String>>,
+    /// Every registry claim of this commit, read on first use (an error is not kept).
+    claims: Mutex<Option<Arc<RegistryClaims>>>,
+    graph: std::sync::OnceLock<GraphIndex>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +148,14 @@ pub struct QueueRow {
     pub ready: bool,
     /// `records` (ResearchGraph files) or `registry` (TOML claims).
     pub source: String,
+}
+
+impl QueueRow {
+    /// The row waits for the author: `needs` names `author`, in any letter case. The one rule the
+    /// queue order, the queue filter and the window share.
+    pub fn needs_author(&self) -> bool {
+        self.needs.iter().any(|n| n.eq_ignore_ascii_case("author"))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -241,7 +320,7 @@ fn kind_rank(kind: &str) -> usize {
 pub fn queue_order(a: &QueueRow, b: &QueueRow) -> std::cmp::Ordering {
     let key = |r: &QueueRow| {
         (
-            !r.needs.iter().any(|n| n.eq_ignore_ascii_case("author")),
+            !r.needs_author(),
             kind_rank(&r.kind),
             r.status != "open",
             r.id.clone(),
@@ -270,6 +349,7 @@ impl Session {
             path: path.to_path_buf(),
             head,
             analyses: Arc::default(),
+            registry_reads: Arc::default(),
         })
     }
 
@@ -296,22 +376,56 @@ impl Session {
         &self.git
     }
 
+    /// How many commits are analysed and kept (never more than `ANALYSIS_CACHE_MAX`).
+    pub fn cached_commits(&self) -> usize {
+        self.analyses.lock().expect("analysis cache").map.len()
+    }
+
+    /// How many times this session (and its clones) read the registry from git. A repeated request
+    /// at one commit does not raise it; a diagnostic for tests and the timing example.
+    pub fn registry_reads(&self) -> usize {
+        self.registry_reads.load(Ordering::Relaxed)
+    }
+
     fn analysis(&self, commit: &str) -> Result<Arc<Analysis>> {
+        // The lock is held for the lookup only, never while git is read.
         if let Some(a) = self.analyses.lock().expect("analysis cache").get(commit) {
-            return Ok(a.clone());
+            return Ok(a);
         }
         let snap = record::load(&self.git, commit)?;
         let a = Arc::new(Analysis {
             edges: edges_of(&snap),
             cites: relations::cites(&snap),
             inbox: std::sync::OnceLock::new(),
+            claims: Mutex::new(None),
+            graph: std::sync::OnceLock::new(),
             snap,
         });
-        self.analyses
+        Ok(self
+            .analyses
             .lock()
             .expect("analysis cache")
-            .insert(commit.to_string(), a.clone());
-        Ok(a)
+            .insert(commit, a))
+    }
+
+    /// Every registry claim of `commit`, read once per cached analysis.
+    fn registry_claims(&self, an: &Analysis, commit: &str) -> Result<Arc<RegistryClaims>> {
+        if let Some(c) = an.claims.lock().expect("claims cache").clone() {
+            return Ok(c);
+        }
+        let reg = registry::load(&self.git, &mut self.git.batch()?, commit)?;
+        self.registry_reads.fetch_add(1, Ordering::Relaxed);
+        let mut first = HashMap::new();
+        for (i, c) in reg.claims.iter().enumerate() {
+            first.entry(c.id.clone()).or_insert(i);
+        }
+        let c = Arc::new(RegistryClaims {
+            claims: reg.claims,
+            first,
+        });
+        // Two threads may both have read it; they hold equal values, the later store wins.
+        *an.claims.lock().expect("claims cache") = Some(c.clone());
+        Ok(c)
     }
 
     /// The commit a revision names. A commit that does not exist is an error, never HEAD.
@@ -372,7 +486,7 @@ impl Session {
         let text = f.text.trim().to_lowercase();
         let kinds: Vec<String> = f.kinds.iter().map(|k| k.trim().to_lowercase()).collect();
         rows.retain(|r| {
-            (!f.only_author || r.needs.iter().any(|n| n.eq_ignore_ascii_case("author")))
+            (!f.only_author || r.needs_author())
                 && (!f.only_ready || r.ready)
                 && (kinds.is_empty() || kinds.contains(&r.kind.to_lowercase()))
                 && (text.is_empty()
@@ -401,8 +515,8 @@ impl Session {
         let snap = &an.snap;
         let Some(rec) = snap.records.iter().find(|r| r.id == id) else {
             // A claim of a TOML registry is a record too, without declared edges.
-            let reg = registry::load(&self.git, &mut self.git.batch()?, &commit)?;
-            if let Some(c) = reg.claims.iter().find(|c| c.id == id) {
+            let reg = self.registry_claims(&an, &commit)?;
+            if let Some(c) = reg.get(id) {
                 return Ok(Inspector {
                     id: id.into(),
                     commit: short,
@@ -625,7 +739,7 @@ impl Session {
             .collect();
         // The cached analysis holds only the registry claims the inbox lists (`open`), so every claim
         // is read here as `inspect` reads one.
-        let reg = registry::load(&self.git, &mut self.git.batch()?, &commit)?;
+        let reg = self.registry_claims(&an, &commit)?;
         rows.extend(reg.claims.iter().map(|c| {
             (
                 "registry claim".to_string(),
@@ -700,8 +814,15 @@ pub struct GraphView {
     pub nodes: Vec<GraphNode>,
     /// Declared edges (never `mentions`) whose both ends are nodes; sorted by (from, field, to).
     pub edges: Vec<GraphEdge>,
-    /// Nodes within `hops` were left out to keep at most 60.
+    /// Nodes within `hops` were left out to keep at most `limit`.
     pub truncated: bool,
+    /// The most nodes a graph holds (what `truncated` is measured against).
+    #[serde(default)]
+    pub limit: usize,
+    /// How many of `nodes` are records at this revision (registry claims included); an `absent`
+    /// id is a node but not a record.
+    #[serde(default)]
+    pub records: usize,
 }
 
 impl Session {
@@ -713,18 +834,28 @@ impl Session {
         let short = Git::short(&commit);
         let an = self.analysis(&commit)?;
         let hops = hops.clamp(1, GRAPH_MAX_HOPS);
-        // The first record of a duplicated id, as `inspect` takes it.
-        let mut records: HashMap<&str, &record::Record> = HashMap::new();
-        for r in &an.snap.records {
-            records.entry(r.id.as_str()).or_insert(r);
-        }
-        // Declared edges only: a Markdown link is a mention, not a relation (as `retro::dependants`).
-        let declared: Vec<&Edge> = an.edges.iter().filter(|e| e.1 != "mentions").collect();
-        let mut near: HashMap<&str, Vec<&str>> = HashMap::new();
-        for (from, _, to) in &declared {
-            near.entry(from.as_str()).or_default().push(to.as_str());
-            near.entry(to.as_str()).or_default().push(from.as_str());
-        }
+        let ix = an.graph.get_or_init(|| {
+            let mut records: HashMap<String, usize> = HashMap::new();
+            // The first record of a duplicated id, as `inspect` takes it.
+            for (i, r) in an.snap.records.iter().enumerate() {
+                records.entry(r.id.clone()).or_insert(i);
+            }
+            let declared: Vec<usize> = (0..an.edges.len())
+                .filter(|&i| an.edges[i].1 != "mentions")
+                .collect();
+            let mut near: HashMap<String, Vec<String>> = HashMap::new();
+            for &i in &declared {
+                let (from, _, to) = &an.edges[i];
+                near.entry(from.clone()).or_default().push(to.clone());
+                near.entry(to.clone()).or_default().push(from.clone());
+            }
+            GraphIndex {
+                records,
+                near,
+                declared,
+            }
+        });
+        let record_of = |id: &str| ix.records.get(id).map(|&i| &an.snap.records[i]);
         let mut depth: HashMap<&str, usize> = HashMap::from([(center, 0)]);
         let mut queue = VecDeque::from([center]);
         while let Some(cur) = queue.pop_front() {
@@ -732,7 +863,7 @@ impl Session {
             if d == hops {
                 continue;
             }
-            for &n in near.get(cur).into_iter().flatten() {
+            for n in ix.near.get(cur).into_iter().flatten().map(String::as_str) {
                 if !depth.contains_key(n) {
                     depth.insert(n, d + 1);
                     queue.push_back(n);
@@ -744,19 +875,18 @@ impl Session {
         let truncated = listed.len() > GRAPH_MAX_NODES;
         listed.truncate(GRAPH_MAX_NODES);
         // Registry claims are records too (`inspect`), read only when a node is not a record.
-        let mut claims: HashMap<String, registry::Claim> = HashMap::new();
-        if listed.iter().any(|(id, _)| !records.contains_key(id)) {
-            let reg = registry::load(&self.git, &mut self.git.batch()?, &commit)?;
-            for c in reg.claims {
-                claims.entry(c.id.clone()).or_insert(c);
-            }
-        }
-        if !records.contains_key(center) && !claims.contains_key(center) {
+        let claims = if listed.iter().any(|(id, _)| !ix.records.contains_key(*id)) {
+            Some(self.registry_claims(&an, &commit)?)
+        } else {
+            None
+        };
+        let claim_of = |id: &str| claims.as_ref().and_then(|c| c.get(id));
+        if record_of(center).is_none() && claim_of(center).is_none() {
             return Err(Error(format!("{center} is not a record at {short}")));
         }
         let nodes: Vec<GraphNode> = listed
             .iter()
-            .map(|&(id, depth)| match (records.get(id), claims.get(id)) {
+            .map(|&(id, depth)| match (record_of(id), claim_of(id)) {
                 (Some(r), _) => GraphNode {
                     id: id.into(),
                     kind: r.dir.clone(),
@@ -788,8 +918,10 @@ impl Session {
             })
             .collect();
         let kept: HashSet<&str> = listed.iter().map(|(id, _)| *id).collect();
-        let mut edges: Vec<GraphEdge> = declared
+        let mut edges: Vec<GraphEdge> = ix
+            .declared
             .iter()
+            .map(|&i| &an.edges[i])
             .filter(|(f, _, t)| kept.contains(f.as_str()) && kept.contains(t.as_str()))
             .map(|(f, k, t)| GraphEdge {
                 from: f.clone(),
@@ -799,6 +931,7 @@ impl Session {
             .collect();
         edges.sort_by(|a, b| (&a.from, &a.field, &a.to).cmp(&(&b.from, &b.field, &b.to)));
         edges.dedup();
+        let records = nodes.iter().filter(|n| n.present).count();
         Ok(GraphView {
             commit: short,
             center: center.into(),
@@ -806,6 +939,8 @@ impl Session {
             nodes,
             edges,
             truncated,
+            limit: GRAPH_MAX_NODES,
+            records,
         })
     }
 }

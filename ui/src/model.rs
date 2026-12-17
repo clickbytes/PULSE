@@ -43,7 +43,6 @@ pub struct Model {
     pub focus_rev: bool,
     /// Set when the selection changed; the Queue clears it once its table has scrolled.
     pub scroll_to_selected: bool,
-    pub reset_layout: bool,
     /// The start card: its path field and whether it is shown over an open repository.
     pub open_text: String,
     pub open_dialog: bool,
@@ -72,14 +71,16 @@ pub struct Model {
     /// Whether the path field had focus in the last frame: Enter there opens the typed path (as
     /// the old Open card did); elsewhere Enter opens the selected entry.
     pub path_field_focused: bool,
-    /// A region toggle asked for this frame (Ctrl+B, Ctrl+J); the shell applies it.
-    pub toggle_region: Option<Region>,
+    /// What code that holds `&mut Model` asks of the shell (a region toggle, F5, closing the
+    /// focused tab, opening a record in a tab, a layout reset); see `Model::request`. The shell
+    /// applies each at its point of the frame (`PulseApp::apply_requests`).
+    pub(crate) requests: Vec<PanelAction>,
+    /// Workers of repositories this window has left, being shut down on their own threads.
+    pub(crate) retiring: Vec<std::thread::JoinHandle<()>>,
     /// Whether the dialog's filter field had focus in the last frame.
     pub filter_field_focused: bool,
     /// Scroll the selected project row into view once (after an arrow key).
     pub project_scroll: bool,
-    pub close_focused: bool,
-    pub refresh_requested: bool,
     /// The panel that has keyboard focus (Tab / Shift+Tab); J/K/Home/End/Enter act on it.
     pub focus: Tab,
     /// Highlighted support card in the Evidence panel (moved with J/K, opened with Enter).
@@ -113,8 +114,6 @@ pub struct Model {
     pub pending_record: Option<(RevSpec, String)>,
     /// Set by the shell each frame: the records that have a tab in either dock.
     pub want_records: Vec<String>,
-    /// A record a panel asks to open in its own tab; the shell opens it after the dock is drawn.
-    pub open_record: Option<String>,
     pub pending_inspector: Option<(RevSpec, String)>,
     pub pending_retro: Option<(RevSpec, String)>,
     pub pending_revisions: bool,
@@ -126,6 +125,23 @@ pub struct Model {
     pub store: Option<State>,
     /// The selection the last `Capture` froze.
     pub last_captured: Option<Value>,
+}
+
+/// How long closing the window, or leaving a repository, waits for a worker thread that is still
+/// in a view call.
+pub(crate) const SHUTDOWN_WAIT: Duration = Duration::from_secs(5);
+
+impl Drop for Model {
+    /// Closing the window waits (at most `SHUTDOWN_WAIT` per worker) until the worker threads have
+    /// let go of their repositories, so the folders can be removed afterwards.
+    fn drop(&mut self) {
+        if let Some(w) = self.worker.take() {
+            w.shutdown(SHUTDOWN_WAIT);
+        }
+        for h in self.retiring.drain(..) {
+            let _ = h.join();
+        }
+    }
 }
 
 impl Model {
@@ -151,7 +167,6 @@ impl Model {
             devtool: Default::default(),
             focus_rev: false,
             scroll_to_selected: false,
-            reset_layout: false,
             open_text: String::new(),
             open_dialog: false,
             focus_open: false,
@@ -168,9 +183,8 @@ impl Model {
             path_field_focused: false,
             project_scroll: false,
             filter_field_focused: false,
-            toggle_region: None,
-            close_focused: false,
-            refresh_requested: false,
+            requests: vec![],
+            retiring: vec![],
             focus: Tab::Queue,
             ev_cursor: None,
             ev_scroll: false,
@@ -189,7 +203,6 @@ impl Model {
             records: Default::default(),
             pending_record: None,
             want_records: vec![],
-            open_record: None,
             pending_inspector: None,
             pending_retro: None,
             pending_revisions: false,
@@ -399,7 +412,11 @@ impl Model {
         };
         self.open_error = None;
         if let Some(w) = self.worker.take() {
-            w.quit();
+            // The old worker may be in the middle of a view call: end it on its own thread, so the
+            // window does not wait for git (the folder is released once that thread has joined).
+            self.retiring.retain(|h| !h.is_finished());
+            self.retiring
+                .push(std::thread::spawn(move || w.shutdown(SHUTDOWN_WAIT)));
         }
         let layout = self.ui.layout.take();
         self.ui = UiState {
@@ -484,7 +501,7 @@ impl Model {
                 self.status = effect.message.unwrap_or_default();
                 self.status_is_error = false;
                 if is_reset {
-                    self.reset_layout = true;
+                    self.request(PanelAction::ResetLayout);
                 }
                 Ok(())
             }
@@ -566,12 +583,31 @@ impl Model {
         }
     }
 
+    /// Keeps the worker busy for `ms` milliseconds, as a view call that is slow to finish would.
+    #[doc(hidden)]
+    pub fn inject_worker_sleep(&mut self, ms: u64) {
+        if let Some(w) = &self.worker {
+            w.submit(Kind::Head, Job::TestSleep(ms));
+        }
+    }
+
     /// Stops the worker thread for good (a test of the disconnect path).
     #[doc(hidden)]
     pub fn kill_worker(&mut self) {
         if let Some(w) = &self.worker {
             w.quit();
         }
+    }
+
+    /// Queues something for the shell to do (code that has `&mut Model` has no dock to act on).
+    pub(crate) fn request(&mut self, a: PanelAction) {
+        self.requests.push(a);
+    }
+
+    /// How many requests wait for the shell (tests check that none is left over).
+    #[doc(hidden)]
+    pub fn queued_requests(&self) -> usize {
+        self.requests.len()
     }
 
     /// True when every cached answer belongs to the current state and none is on its way.
@@ -598,7 +634,15 @@ impl Model {
         let present = matches!(&self.inspector, Some((k, Ok(i))) if *k == key && i.presence == Presence::Present);
         let retro_ok =
             *rev == RevSpec::Head || !present || self.retro.as_ref().map(|(k, _)| k) == Some(&key);
-        queue_ok && base_ok && insp_ok && retro_ok
+        // The Relations tab (in either dock) asks for the graph of a record that is present; the
+        // window is not settled while that answer is missing or belongs to another revision,
+        // record or hop count (REVIEW-SHELL3 SH3-6).
+        let hops = self.graph_hops;
+        let graph_ok = !self.want_graph
+            || !present
+            || matches!(&self.graph, Some((k, a)) if *k == key
+                && a.as_ref().map_or(true, |g| g.hops == hops));
+        queue_ok && base_ok && insp_ok && retro_ok && graph_ok
     }
 
     /// True while the worker still owes an answer.

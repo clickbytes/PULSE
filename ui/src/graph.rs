@@ -61,6 +61,23 @@ pub fn kind_color(kind: &str) -> Color32 {
     crate::theme::kind_color(kind)
 }
 
+/// The count line after "Relations of ..": present records (not absent ids), links, hops, and the
+/// limit the view used when it left nodes out.
+pub fn header_counts(g: &GraphView) -> String {
+    format!(
+        "\u{b7} {} records, {} links, {} hop{}{}",
+        g.records,
+        g.edges.len(),
+        g.hops,
+        if g.hops == 1 { "" } else { "s" },
+        if g.truncated {
+            format!(", the nearest {} shown", g.limit)
+        } else {
+            String::new()
+        }
+    )
+}
+
 /// The column of each node: 0 for the centre, negative for what the centre rests on, positive
 /// for what rests on it. A node keeps the side it was first reached from, so from the second hop
 /// on a column means "reached through that side", not "rests on the centre" (REVIEW-SHELL3 SH3-3).
@@ -177,21 +194,7 @@ pub fn relations(
         }
         ui.add_space(8.0);
         ui.label(egui::RichText::new(format!("Relations of {}", g.center)).strong());
-        ui.label(
-            egui::RichText::new(format!(
-                "\u{b7} {} records, {} links, {} hop{}{}",
-                g.nodes.len(),
-                g.edges.len(),
-                g.hops,
-                if g.hops == 1 { "" } else { "s" },
-                if g.truncated {
-                    ", the nearest 60 shown"
-                } else {
-                    ""
-                }
-            ))
-            .color(TEXT_3()),
-        );
+        ui.label(egui::RichText::new(header_counts(g)).color(TEXT_3()));
         ui.small_button("?").on_hover_text(HELP);
     });
     // Another record starts fitted again.
@@ -448,5 +451,42 @@ fn legend(ui: &mut egui::Ui, g: &GraphView) {
         let right = at.x + size.x;
         p.galley(at, galley, crate::theme::TEXT_3());
         x = right + 14.0;
+    }
+}
+
+#[cfg(test)]
+mod header_tests {
+    use super::*;
+    use pulse::view::{GraphEdge, GraphView};
+
+    fn view(records: usize, links: usize, hops: usize, truncated: bool, limit: usize) -> GraphView {
+        GraphView {
+            commit: "abc1234".into(),
+            center: "C-0001".into(),
+            hops,
+            nodes: vec![],
+            edges: (0..links)
+                .map(|i| GraphEdge {
+                    from: format!("A-{i}"),
+                    field: "needs".into(),
+                    to: "C-0001".into(),
+                })
+                .collect(),
+            truncated,
+            limit,
+            records,
+        }
+    }
+
+    #[test]
+    fn the_header_takes_the_record_count_and_the_limit_from_the_view() {
+        assert_eq!(
+            header_counts(&view(7, 5, 2, false, 60)),
+            "\u{b7} 7 records, 5 links, 2 hops"
+        );
+        assert_eq!(
+            header_counts(&view(25, 24, 1, true, 25)),
+            "\u{b7} 25 records, 24 links, 1 hop, the nearest 25 shown"
+        );
     }
 }

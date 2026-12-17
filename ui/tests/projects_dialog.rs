@@ -6,7 +6,7 @@ use egui_kittest::Harness;
 #[allow(unused_imports)]
 use pulse_ui::DockExt;
 use pulse_ui::PulseApp;
-use support::clone_bundle;
+use support::{clone_bundle, clone_into};
 
 fn window(state: Option<std::path::PathBuf>) -> Harness<'static, PulseApp> {
     let app = PulseApp::with_state(None, state);
@@ -165,8 +165,9 @@ fn with_two_pinned() -> (
     std::path::PathBuf,
 ) {
     let tmp = tempfile::tempdir().unwrap();
-    let (t, hl3) = clone_bundle("half-life-3");
-    std::mem::forget(t);
+    // The clone lives in the folder the caller holds, so it goes with it (it was leaked before).
+    let hl3 = tmp.path().join("half-life-3");
+    clone_into("half-life-3", &hl3);
     let other = tmp.path().join("other");
     std::fs::create_dir_all(other.join(".git")).unwrap();
     let mut h = window(None);

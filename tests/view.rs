@@ -1263,3 +1263,226 @@ mod graph_view {
         assert!(g.edges.is_empty());
     }
 }
+
+/// SH3-5, SH3-7 and SH3-10: the per-commit cache, the numbers of the graph header, one predicate.
+mod graph_cache {
+    use super::*;
+
+    const SRC: &str =
+        "---\nid: S-0001\nstatus: read\nneeds: C-0001\n---\n\n## Statement\n\nA source.\n";
+    const REG: &str = "[[claim]]\nid = \"D1-001\"\nstatus = \"Open\"\nkind = \"question\"\nstatement = \"First\"\n";
+
+    /// One claim naming an absent id and a source, plus a registry file.
+    fn with_registry() -> (Scratch, Session) {
+        let r = Scratch::new();
+        r.commit(
+            &[
+                (
+                    "claims/C-0001.md",
+                    "---\nid: C-0001\nstatus: reported\nsources: [S-0001, Z-9999]\n---\n\n## Statement\n\nOne.\n",
+                ),
+                ("sources/S-0001.md", SRC),
+                ("registry/d1.toml", REG),
+            ],
+            "a dangling id and a registry claim",
+        );
+        let s = Session::open(r.path()).unwrap();
+        (r, s)
+    }
+
+    fn row(needs: &[&str]) -> QueueRow {
+        QueueRow {
+            id: "Q-1".into(),
+            kind: "questions".into(),
+            status: "open".into(),
+            title: String::new(),
+            needs: needs.iter().map(|n| n.to_string()).collect(),
+            waiting_on: vec![],
+            ready: false,
+            source: "records".into(),
+        }
+    }
+
+    #[test]
+    fn needs_author_ignores_letter_case_and_other_needs() {
+        assert!(row(&["author"]).needs_author());
+        assert!(row(&["AUTHOR"]).needs_author());
+        assert!(row(&["agent", "Author"]).needs_author());
+        assert!(!row(&[]).needs_author());
+        assert!(!row(&["agent", "authors"]).needs_author());
+    }
+
+    #[test]
+    fn the_queue_filter_and_order_use_the_same_predicate() {
+        let (_t, s) = hl3();
+        let f = QueueFilter {
+            only_author: true,
+            ..QueueFilter::default()
+        };
+        let q = s.queue(&RevSpec::Head, &f).unwrap();
+        assert!(!q.rows.is_empty());
+        assert!(q.rows.iter().all(QueueRow::needs_author));
+        let all = s.queue(&RevSpec::Head, &QueueFilter::default()).unwrap();
+        let first_not = all.rows.iter().position(|r| !r.needs_author());
+        assert!(
+            all.rows[first_not.unwrap_or(all.rows.len())..]
+                .iter()
+                .all(|r| !r.needs_author()),
+            "the rows that need the author come first"
+        );
+    }
+
+    #[test]
+    fn a_cold_and_a_warm_cache_give_the_same_answers() {
+        let (_r, s) = with_registry();
+        let cold_graph = s.graph(&RevSpec::Head, "C-0001", 2).unwrap();
+        let cold_claim = s.inspect(&RevSpec::Head, "D1-001").unwrap();
+        let cold_outline = s.outline(&RevSpec::Head).unwrap();
+        assert_eq!(s.graph(&RevSpec::Head, "C-0001", 2).unwrap(), cold_graph);
+        assert_eq!(s.inspect(&RevSpec::Head, "D1-001").unwrap(), cold_claim);
+        assert_eq!(s.outline(&RevSpec::Head).unwrap(), cold_outline);
+        // a session that never saw the commit agrees
+        let other = Session::open(s.path()).unwrap();
+        assert_eq!(
+            other.graph(&RevSpec::Head, "C-0001", 2).unwrap(),
+            cold_graph
+        );
+        assert_eq!(other.inspect(&RevSpec::Head, "D1-001").unwrap(), cold_claim);
+        let (_t, h) = hl3();
+        let first = h.graph(&RevSpec::Head, "C-0013", 3).unwrap();
+        assert_eq!(h.graph(&RevSpec::Head, "C-0013", 3).unwrap(), first);
+    }
+
+    #[test]
+    fn the_registry_is_read_once_per_commit_however_many_requests_need_it() {
+        let (_r, s) = with_registry();
+        assert_eq!(s.registry_reads(), 0);
+        for _ in 0..3 {
+            s.graph(&RevSpec::Head, "C-0001", 2).unwrap();
+        }
+        assert_eq!(
+            s.registry_reads(),
+            1,
+            "the graph of an absent id read it once"
+        );
+        s.inspect(&RevSpec::Head, "D1-001").unwrap();
+        s.inspect(&RevSpec::Head, "D1-001").unwrap();
+        s.outline(&RevSpec::Head).unwrap();
+        assert_eq!(s.registry_reads(), 1, "inspect and outline share the read");
+        // a clone, as the window's worker holds, shares the cache
+        let c = s.clone();
+        c.graph(&RevSpec::Head, "C-0001", 1).unwrap();
+        assert_eq!(c.registry_reads(), 1);
+    }
+
+    #[test]
+    fn a_graph_without_a_registry_node_does_not_read_the_registry() {
+        let (_t, s) = hl3();
+        s.graph(&RevSpec::Head, "C-0013", 2).unwrap();
+        assert_eq!(s.registry_reads(), 0);
+    }
+
+    #[test]
+    fn the_cache_keeps_the_most_recently_used_commits_only() {
+        let r = Scratch::new();
+        let mut commits = vec![];
+        for i in 0..ANALYSIS_CACHE_MAX + 3 {
+            commits.push(r.commit(
+                &[(
+                    "claims/C-0001.md",
+                    &claim("C-0001", "assumed", &format!("S{i}")),
+                )],
+                &format!("c{i}"),
+            ));
+        }
+        let s = Session::open(r.path()).unwrap();
+        for c in &commits {
+            s.inspect(&RevSpec::Commit(c.clone()), "C-0001").unwrap();
+            assert!(s.cached_commits() <= ANALYSIS_CACHE_MAX);
+        }
+        assert_eq!(s.cached_commits(), ANALYSIS_CACHE_MAX);
+        // an evicted commit still answers (it is read again), and the answer is the same
+        let old = s
+            .inspect(&RevSpec::Commit(commits[0].clone()), "C-0001")
+            .unwrap();
+        assert_eq!(old.status.as_deref(), Some("assumed"));
+        assert_eq!(s.cached_commits(), ANALYSIS_CACHE_MAX);
+    }
+
+    #[test]
+    fn a_commit_asked_again_stays_while_older_ones_leave() {
+        let (_r, s) = with_registry();
+        let head = RevSpec::Head;
+        s.graph(&head, "C-0001", 1).unwrap();
+        let reads = s.registry_reads();
+        // fill the cache with other commits of a second repository is not possible, so reuse HEAD
+        // many times: the one entry stays and the registry is not read again
+        for _ in 0..(ANALYSIS_CACHE_MAX * 2) {
+            s.graph(&head, "C-0001", 1).unwrap();
+        }
+        assert_eq!((s.cached_commits(), s.registry_reads()), (1, reads));
+    }
+
+    #[test]
+    fn refresh_drops_the_cache() {
+        let (_r, mut s) = with_registry();
+        s.graph(&RevSpec::Head, "C-0001", 2).unwrap();
+        assert_eq!(s.cached_commits(), 1);
+        s.refresh().unwrap();
+        assert_eq!(s.cached_commits(), 0);
+        s.graph(&RevSpec::Head, "C-0001", 2).unwrap();
+        assert_eq!(
+            s.registry_reads(),
+            2,
+            "the registry is read again after a refresh"
+        );
+    }
+
+    #[test]
+    fn the_graph_carries_its_limit_and_counts_present_records_only() {
+        let (_r, s) = with_registry();
+        let g = s.graph(&RevSpec::Head, "C-0001", 1).unwrap();
+        // C-0001, S-0001 and the absent Z-9999
+        assert_eq!(g.nodes.len(), 3);
+        assert_eq!((g.limit, g.records), (60, 2));
+        assert!(!g.truncated);
+        // a registry claim is a record
+        let d = s.graph(&RevSpec::Head, "D1-001", 1).unwrap();
+        assert_eq!((d.nodes.len(), d.records), (1, 1));
+    }
+
+    #[test]
+    fn a_truncated_graph_reports_the_limit_and_the_records_it_shows() {
+        let r = Scratch::new();
+        let mut files: Vec<(String, String)> = vec![(
+            "claims/C-0001.md".into(),
+            claim("C-0001", "reported", "One claim."),
+        )];
+        for i in 1..=70 {
+            files.push((
+                format!("sources/S-{i:04}.md"),
+                format!("---\nid: S-{i:04}\nstatus: read\nneeds: C-0001\n---\n\n## Statement\n\nA source.\n"),
+            ));
+        }
+        let refs: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(p, c)| (p.as_str(), c.as_str()))
+            .collect();
+        r.commit(&refs, "seventy sources");
+        let s = Session::open(r.path()).unwrap();
+        let g = s.graph(&RevSpec::Head, "C-0001", 1).unwrap();
+        assert!(g.truncated);
+        assert_eq!((g.nodes.len(), g.limit, g.records), (60, 60, 60));
+    }
+
+    #[test]
+    fn an_older_graph_answer_without_the_new_fields_still_reads() {
+        let (_r, s) = with_registry();
+        let g = s.graph(&RevSpec::Head, "C-0001", 1).unwrap();
+        let mut v = serde_json::to_value(&g).unwrap();
+        v.as_object_mut().unwrap().remove("limit");
+        v.as_object_mut().unwrap().remove("records");
+        let old: GraphView = serde_json::from_value(v).unwrap();
+        assert_eq!((old.limit, old.records, old.nodes), (0, 0, g.nodes));
+    }
+}

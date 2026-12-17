@@ -143,10 +143,61 @@ fn shift_enter_on_a_suggestion_opens_a_record_tab() {
     assert!(w.has(C13_TITLE));
 }
 
+/// Both ways to open a record in a tab (a double click on its Explorer row, Shift+Enter in the
+/// Ctrl+K list) are one `PanelAction::OpenRecord`: one tab however it was asked for, focused.
+#[test]
+fn the_explorer_and_ctrl_k_open_the_same_record_by_one_route() {
+    let mut w = window();
+    w.ctrl(Key::K);
+    w.h.event(egui::Event::Text("Q-0003".to_string()));
+    w.settle();
+    w.key(Key::ArrowDown);
+    w.h.key_press_modifiers(egui::Modifiers::SHIFT, Key::Enter);
+    w.settle();
+    w.h.run();
+    assert_eq!(tabs_of(&w, "Q-0003"), 1, "Ctrl+K opens the tab");
+    assert_eq!(w.h.state().model.focus, Tab::Inspector);
+    // Leave the tab, then ask for the same record from the Explorer.
+    w.h.state_mut().focus_tab(Tab::Queue);
+    w.h.run();
+    assert_eq!(w.h.state().model.focus, Tab::Queue);
+    let pos =
+        w.h.query_all_by_label("Q-0003")
+            .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+            .unwrap()
+            .rect()
+            .center();
+    w.h.event(egui::Event::PointerMoved(pos));
+    w.h.run();
+    w.h.ctx
+        .options_mut(|o| o.input_options.max_double_click_delay = 1.0);
+    for _ in 0..2 {
+        for pressed in [true, false] {
+            w.h.event(egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            });
+        }
+        w.h.step();
+    }
+    w.settle();
+    w.h.run();
+    assert_eq!(tabs_of(&w, "Q-0003"), 1, "still one tab");
+    assert_eq!(
+        w.h.state().model.focus,
+        Tab::Inspector,
+        "the Explorer's request focuses the tab Ctrl+K opened"
+    );
+}
+
 /// Another repository: the record tab stays in the layout but the old answer and request go, and
 /// the window settles (it used to wait for ever on a request of the old worker).
 #[test]
 fn opening_another_repository_drops_the_record_answers() {
+    // Declared before the window, so that it is dropped after it (the window's worker reads it).
+    let (_tmp2, repo2) = clone_bundle("half-life-3");
     let mut w = window();
     w.h.state_mut().open_record_tab("C-0013");
     w.settle();
@@ -154,7 +205,6 @@ fn opening_another_repository_drops_the_record_answers() {
         w.h.state().model.records.get("C-0013"),
         Some((_, Ok(_)))
     ));
-    let (_tmp2, repo2) = clone_bundle("half-life-3");
     w.h.state_mut()
         .model
         .open_repo(&repo2.display().to_string());

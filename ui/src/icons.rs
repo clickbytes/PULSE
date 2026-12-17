@@ -431,6 +431,23 @@ mod tests {
     }
 
     #[test]
+    fn a_kind_directory_and_its_singular_share_an_icon_and_unknown_kinds_get_the_grid() {
+        for (plural, singular) in [
+            ("claims", "claim"),
+            ("questions", "question"),
+            ("tasks", "task"),
+            ("decisions", "decision"),
+            ("sources", "source"),
+            ("iterations", "iteration"),
+        ] {
+            assert_eq!(for_kind(plural), for_kind(singular), "{plural}");
+            assert_ne!(for_kind(plural), Icon::Grid, "{plural}");
+        }
+        assert_eq!(for_kind("registry claim"), for_kind("claims"));
+        assert_eq!(for_kind("no such kind"), Icon::Grid);
+    }
+
+    #[test]
     fn concepts_map_to_distinct_icons() {
         // The concept table: kinds, tabs and the rail/header places, no two share an Icon.
         let kinds = [
