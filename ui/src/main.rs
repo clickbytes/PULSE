@@ -50,6 +50,13 @@ fn main() -> eframe::Result {
     let renderer = renderer_from_env().unwrap_or_else(|e| refuse_start(&e));
     let state = state.or_else(default_state_path);
     let mut app = PulseApp::with_state(repo.as_deref(), state);
+    // Debug builds use ui/theme.json when it exists; a broken file keeps the built-in theme and
+    // opens the DevTool with the reason.
+    if let Err(e) = pulse_ui::devtool::load_at_start() {
+        eprintln!("pulse-ui: {e}");
+        app.model.devtool.message = Some((e, true));
+        app.model.devtool.open = true;
+    }
     if let Some(mut cfg) = control {
         cfg.token_file = token_file;
         cfg.write_root = write_root;
@@ -108,7 +115,7 @@ fn window_icon() -> eframe::egui::IconData {
         cx.max(0.0).hypot(cy.max(0.0)) <= r
     };
     let (bg, fg) = ([0x10_u8, 0x10, 0x16], {
-        let c = pulse_ui::theme::ACCENT_TEXT;
+        let c = pulse_ui::theme::ACCENT_TEXT();
         [c.r(), c.g(), c.b()]
     });
     let mut rgba = vec![0u8; N * N * 4];

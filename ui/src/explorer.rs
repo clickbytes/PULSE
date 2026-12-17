@@ -76,10 +76,10 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
             continue;
         }
         let ok = e.health == Health::Repository;
-        let dot = if ok { TEXT_3 } else { ROSE };
+        let dot = if ok { TEXT_3() } else { ROSE() };
         let mut row = TreeRow::new(&e.name);
-        row.icon = Some(("projects", TEXT_3));
-        row.label_color = Some(if ok { TEXT_2 } else { TEXT_3 });
+        row.icon = Some(("projects", TEXT_3()));
+        row.label_color = Some(if ok { TEXT_2() } else { TEXT_3() });
         row.dot = Some(dot);
         let r = tree_row(ui, row).on_hover_text(e.path.display().to_string());
         if r.clicked() && ok {
@@ -87,8 +87,8 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
         }
     }
     let mut add = TreeRow::new("Add project");
-    add.icon = Some(("plus", TEXT_3));
-    add.label_color = Some(ACCENT_TEXT);
+    add.icon = Some(("plus", TEXT_3()));
+    add.label_color = Some(ACCENT_TEXT());
     if tree_row(ui, add)
         .on_hover_text("pin a folder to the list (Ctrl+O)")
         .clicked()
@@ -101,9 +101,9 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
 /// already open, so a click does nothing.
 fn open_row(ui: &mut egui::Ui, name: &str, path: &Path) {
     let mut row = TreeRow::new(name);
-    row.icon = Some(("projects", TEXT_3));
-    row.label_color = Some(TEXT);
-    row.dot = Some(GREEN);
+    row.icon = Some(("projects", TEXT_3()));
+    row.label_color = Some(TEXT());
+    row.dot = Some(GREEN());
     tree_row(ui, row).on_hover_text(path.display().to_string());
 }
 
@@ -142,7 +142,7 @@ fn records(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<C
             }
         }
         Some((_, Err(e))) => {
-            ui.label(RichText::new(format!("records: {e}")).color(ROSE));
+            ui.label(RichText::new(format!("records: {e}")).color(ROSE()));
         }
         Some((_, Ok(o))) => {
             for g in &o.groups {
@@ -193,17 +193,17 @@ fn knowledge(ui: &mut egui::Ui, m: &Model) {
         ),
         _ => (None, None),
     };
-    knowledge_row(ui, "Needs author", author, AMBER, "target");
-    knowledge_row(ui, "Ready", ready, GREEN, "check");
+    knowledge_row(ui, "Needs author", author, AMBER(), "target");
+    knowledge_row(ui, "Ready", ready, GREEN(), "check");
     if let Some(Err(e)) = base {
-        ui.label(RichText::new("count unavailable").color(ROSE))
+        ui.label(RichText::new("count unavailable").color(ROSE()))
             .on_hover_text(e);
     }
 }
 
 fn knowledge_row(ui: &mut egui::Ui, label: &str, count: Option<usize>, color: Color32, icon: &str) {
     let mut row = TreeRow::new(label);
-    row.icon = Some((icon, TEXT_3));
+    row.icon = Some((icon, TEXT_3()));
     row.label_color = Some(color);
     row.count = count;
     let r = tree_row(ui, row);
@@ -229,5 +229,5 @@ fn folder_name(p: &Path) -> String {
 }
 
 fn muted(text: impl Into<String>) -> RichText {
-    RichText::new(text.into()).color(TEXT_3)
+    RichText::new(text.into()).color(TEXT_3())
 }

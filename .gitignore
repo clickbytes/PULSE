@@ -10,3 +10,5 @@ __pycache__/
 ui/tests/snapshots/*.diff.png
 ui/tests/snapshots/*.old.png
 ui/tests/snapshots/*.new.png
+# The DevTool's working theme (debug builds); shared looks go in ui/themes/
+ui/theme.json

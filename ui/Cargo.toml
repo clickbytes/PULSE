@@ -23,6 +23,9 @@ serde_json = "1"
 egui_extras = { version = "0.38", features = ["svg"] }
 getrandom = "0.4.4"
 png = "0.18.1"
+# Reads a font file's family name and weight (the DevTool's family list). Already in the tree through
+# egui's text stack (same version); no default features, so egui's text rendering is unchanged.
+skrifa = { version = "0.49", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 # No wgpu/snapshot here: CI has no GPU. See the `snapshots` feature.

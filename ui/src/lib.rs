@@ -2,6 +2,7 @@
 //! its state only through `pulse::command::apply`. The binary (`main.rs`) is thin so tests can
 //! drive the app without a window.
 pub mod control;
+pub mod devtool;
 mod explorer;
 mod fonts;
 mod graph;
@@ -373,9 +374,10 @@ impl PulseApp {
             // No repository: the start card is the whole window.
             panels::status_bar(ui, &self.model);
             egui::CentralPanel::default()
-                .frame(egui::Frame::new().fill(theme::CHROME))
+                .frame(egui::Frame::new().fill(theme::CHROME()))
                 .show(ui, |ui| panels::start_screen(ui, &mut self.model));
             panels::help_overlay(&ctx, &mut self.model);
+            devtool::show(&ctx, &mut self.model.devtool);
             self.finish_frame(&ctx, t0, Vec::new());
             return;
         }
@@ -397,7 +399,7 @@ impl PulseApp {
                 tabs: Default::default(),
             };
             egui::CentralPanel::default()
-                .frame(egui::Frame::new().fill(theme::CHROME))
+                .frame(egui::Frame::new().fill(theme::CHROME()))
                 .show(ui, |ui| {
                     let dock = if narrow {
                         &mut self.dock_narrow
@@ -474,6 +476,7 @@ impl PulseApp {
                 .show(&ctx, |ui| panels::open_card(ui, &mut self.model));
         }
         panels::help_overlay(&ctx, &mut self.model);
+        devtool::show(&ctx, &mut self.model.devtool);
         self.close_focused_tab(narrow);
         // Last, so that a tab opened or closed in this frame counts when a waiting `state` request
         // is answered.
@@ -564,13 +567,13 @@ impl eframe::App for PulseApp {
 pub fn status_text(m: &Model) -> RichText {
     if m.status_is_error {
         // The word, not only the colour, says it is an error.
-        RichText::new(format!("Error: {}", m.status)).color(ROSE)
+        RichText::new(format!("Error: {}", m.status)).color(ROSE())
     } else {
-        RichText::new(&m.status).color(TEXT_3)
+        RichText::new(&m.status).color(TEXT_3())
     }
 }
 
 /// Amber, for corrections after the viewed revision.
 pub fn amber(text: impl Into<String>) -> RichText {
-    RichText::new(text.into()).color(AMBER)
+    RichText::new(text.into()).color(AMBER())
 }

@@ -3,22 +3,16 @@
 //! changes every panel.
 use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Stroke};
 
+use crate::fonts::Role;
+
 use crate::theme::{
     size, ACCENT_SOFT, ACCENT_TEXT, HOVER, LINE, LINE_STRONG, RAISED, SELECTED, TEXT, TEXT_2,
     TEXT_3,
 };
 
-/// Row height of trees and lists (a little under the prototype's 31 px, for density).
-pub const ROW: f32 = 28.0;
-/// Height of a section band.
-pub const BAND: f32 = 31.0;
-/// Space above a section band.
-const BAND_GAP: f32 = 8.0;
 const CHEVRON: f32 = 12.0;
 const ICON: f32 = 16.0;
 const ICON_GAP: f32 = 8.0;
-/// Inner margin of every panel (docs/THEME-COMPARE.md section 3).
-pub const PAD: i8 = 12;
 
 /// Paints the icon called `name` (a concept word of `icons::Icon`) in `rect`, tinted `color`.
 /// Unknown names paint nothing.
@@ -36,7 +30,7 @@ const TAB_CLOSE: f32 = 24.0;
 /// A dock tab's title: room for the icon in front, and for the Queue the count after the name.
 /// The count is laid out invisibly to reserve its room; `paint_tab` draws it as a badge.
 ///
-/// A record tab (its title is a record id) is set in the id style, semibold. Its text is drawn by
+/// A record tab (its title is a record id) is set in the id style, medium. Its text is drawn by
 /// `paint_tab` (which knows if the tab is active), so here it is transparent.
 pub fn tab_title(title: &str, record: bool, badge: Option<usize>) -> egui::WidgetText {
     let mut job = egui::text::LayoutJob::default();
@@ -45,9 +39,9 @@ pub fn tab_title(title: &str, record: bool, badge: Option<usize>) -> egui::Widge
         TAB_ICON + TAB_ICON_GAP,
         egui::TextFormat {
             font_id: if record {
-                crate::fonts::semibold(size::BODY)
+                crate::fonts::id()
             } else {
-                crate::fonts::medium(size::BODY)
+                crate::fonts::font(Role::Button)
             },
             color: if record {
                 Color32::TRANSPARENT
@@ -63,7 +57,7 @@ pub fn tab_title(title: &str, record: bool, badge: Option<usize>) -> egui::Widge
             &format!(" {n}"),
             8.0,
             egui::TextFormat {
-                font_id: crate::fonts::semibold(size::SMALL),
+                font_id: crate::fonts::font(Role::Pill),
                 color: Color32::TRANSPARENT,
                 valign: egui::Align::Center,
                 ..Default::default()
@@ -107,10 +101,10 @@ pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>
         p.rect_filled(
             Rect::from_min_size(rect.min, egui::vec2(rect.width(), 2.0)),
             CornerRadius::ZERO,
-            ACCENT_TEXT,
+            ACCENT_TEXT(),
         );
     }
-    p.vline(rect.right() - 0.5, rect.y_range(), Stroke::new(1.0, LINE));
+    p.vline(rect.right() - 0.5, rect.y_range(), Stroke::new(1.0, LINE()));
 
     // Where egui_dock centred the title: the tab without its close button.
     let close = if mark.closeable {
@@ -126,9 +120,9 @@ pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>
     );
     let left = rect.center().x - close / 2.0 - galley.size().x / 2.0;
     let color = if mark.focused || mark.active {
-        TEXT
+        TEXT()
     } else {
-        TEXT_3
+        TEXT_3()
     };
     let icon = Rect::from_center_size(
         egui::pos2(left + TAB_ICON / 2.0, rect.center().y),
@@ -137,15 +131,11 @@ pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>
     paint_icon(&ui, mark.icon, icon, color);
     if mark.record {
         let text_color = if mark.focused || mark.active {
-            TEXT
+            TEXT()
         } else {
-            TEXT_2
+            TEXT_2()
         };
-        let g = p.layout_no_wrap(
-            mark.title.to_string(),
-            crate::fonts::semibold(size::BODY),
-            text_color,
-        );
+        let g = p.layout_no_wrap(mark.title.to_string(), crate::fonts::id(), text_color);
         let at = egui::pos2(
             left + TAB_ICON + TAB_ICON_GAP,
             rect.center().y - g.size().y / 2.0,
@@ -153,12 +143,16 @@ pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>
         p.galley(at, g, text_color);
     }
     if let Some(n) = mark.badge {
-        let g = p.layout_no_wrap(n.to_string(), crate::fonts::semibold(size::SMALL), TEXT_3);
+        let g = p.layout_no_wrap(n.to_string(), crate::fonts::font(Role::Pill), TEXT_3());
         let center = egui::pos2(left + galley.size().x - g.size().x / 2.0, rect.center().y);
-        let w = (g.size().x + 10.0).max(size::BADGE_HEIGHT);
-        let b = Rect::from_center_size(center, egui::vec2(w, size::BADGE_HEIGHT));
-        p.rect_filled(b, CornerRadius::same(size::BADGE_RADIUS), RAISED);
-        p.galley(center - g.size() / 2.0, g, TEXT_3);
+        let w = (g.size().x + 10.0).max(size::BADGE_HEIGHT());
+        let b = Rect::from_center_size(center, egui::vec2(w, size::BADGE_HEIGHT()));
+        p.rect_filled(
+            b,
+            CornerRadius::same(crate::theme::radius::BADGE()),
+            RAISED(),
+        );
+        p.galley(center - g.size() / 2.0, g, TEXT_3());
     }
 }
 
@@ -169,14 +163,18 @@ pub fn kind_icon(kind: &str) -> &'static str {
 
 /// A count badge whose right edge is at `right`. Returns its width.
 fn badge(p: &egui::Painter, right: f32, center_y: f32, n: &str) -> f32 {
-    let g = p.layout_no_wrap(n.to_string(), crate::fonts::semibold(size::SMALL), TEXT_3);
-    let w = (g.size().x + 10.0).max(size::BADGE_HEIGHT);
+    let g = p.layout_no_wrap(n.to_string(), crate::fonts::font(Role::Pill), TEXT_3());
+    let w = (g.size().x + 10.0).max(size::BADGE_HEIGHT());
     let b = Rect::from_center_size(
         egui::pos2(right - w / 2.0, center_y),
-        egui::vec2(w, size::BADGE_HEIGHT),
+        egui::vec2(w, size::BADGE_HEIGHT()),
     );
-    p.rect_filled(b, CornerRadius::same(size::BADGE_RADIUS), RAISED);
-    p.galley(b.center() - g.size() / 2.0, g, TEXT_3);
+    p.rect_filled(
+        b,
+        CornerRadius::same(crate::theme::radius::BADGE()),
+        RAISED(),
+    );
+    p.galley(b.center() - g.size() / 2.0, g, TEXT_3());
     w
 }
 
@@ -214,7 +212,7 @@ pub fn paint_caption(
     p.galley(
         egui::pos2(left, center_y - galley.size().y / 2.0),
         galley,
-        TEXT_3,
+        TEXT_3(),
     );
 }
 
@@ -223,21 +221,21 @@ pub fn paint_caption(
 pub fn section_band(ui: &mut egui::Ui, id: &str, caption: &str, default_open: bool) -> bool {
     let id = ui.make_persistent_id(id);
     let open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(default_open);
-    ui.add_space((BAND_GAP - ui.spacing().item_spacing.y).max(0.0));
+    ui.add_space((size::BAND_GAP() - ui.spacing().item_spacing.y).max(0.0));
     let width = ui.available_width();
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, BAND), Sense::click());
-    let full = Rect::from_x_y_ranges(ui.max_rect().x_range().expand(PAD as f32), rect.y_range());
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, size::BAND()), Sense::click());
+    let full = Rect::from_x_y_ranges(ui.max_rect().x_range().expand(size::PAD()), rect.y_range());
     let p = ui.painter().clone();
     p.rect_filled(
         full,
         CornerRadius::ZERO,
-        if resp.hovered() { HOVER } else { RAISED },
+        if resp.hovered() { HOVER() } else { RAISED() },
     );
     let chevron = Rect::from_center_size(
         egui::pos2(rect.left() + CHEVRON / 2.0, rect.center().y),
         egui::Vec2::splat(CHEVRON),
     );
-    paint_icon(ui, if open { "down" } else { "chev" }, chevron, TEXT_3);
+    paint_icon(ui, if open { "down" } else { "chev" }, chevron, TEXT_3());
     let left = rect.left() + CHEVRON + ICON_GAP;
     paint_caption(ui, &p, left, rect.right(), rect.center().y, caption);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, caption));
@@ -253,7 +251,7 @@ pub struct TreeRow<'a> {
     pub label: &'a str,
     pub label_color: Option<Color32>,
     /// Set for a record id: the label is then drawn in the one id style of `id_label`
-    /// (semibold, strong text), and `label_color` is not used.
+    /// (medium, strong text), and `label_color` is not used.
     pub is_id: bool,
     /// The muted second part, cut at the edge.
     pub detail: Option<&'a str>,
@@ -291,18 +289,18 @@ impl<'a> TreeRow<'a> {
 /// accent edge. The accessible name is the label. Returns the click response.
 pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
     let width = ui.available_width();
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, ROW), Sense::click());
-    let full = Rect::from_x_y_ranges(ui.max_rect().x_range().expand(PAD as f32), rect.y_range());
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, size::ROW()), Sense::click());
+    let full = Rect::from_x_y_ranges(ui.max_rect().x_range().expand(size::PAD()), rect.y_range());
     let p = ui.painter().clone();
     if row.selected {
-        p.rect_filled(full, CornerRadius::ZERO, SELECTED);
+        p.rect_filled(full, CornerRadius::ZERO, SELECTED());
         p.rect_filled(
             Rect::from_min_size(full.left_top(), egui::vec2(2.0, full.height())),
             CornerRadius::ZERO,
-            ACCENT_TEXT,
+            ACCENT_TEXT(),
         );
     } else if resp.hovered() {
-        p.rect_filled(full, CornerRadius::ZERO, HOVER);
+        p.rect_filled(full, CornerRadius::ZERO, HOVER());
     }
     let mut x = rect.left() + row.indent;
     if let Some((name, color)) = row.icon {
@@ -318,15 +316,19 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
         let text_color = crate::panels::lighten(color);
         let g = p.layout_no_wrap(
             text.to_string(),
-            crate::fonts::medium(size::CAPTION),
+            crate::fonts::sized(Role::Pill, size::CAPTION()),
             text_color,
         );
         let w = g.size().x + 16.0;
         let r = Rect::from_center_size(
             egui::pos2(right - w / 2.0, rect.center().y),
-            egui::vec2(w, 18.0),
+            egui::vec2(w, size::PILL_HEIGHT()),
         );
-        p.rect_filled(r, CornerRadius::same(9), color.gamma_multiply(0.2));
+        p.rect_filled(
+            r,
+            CornerRadius::same(crate::theme::radius::PILL()),
+            color.gamma_multiply(0.2),
+        );
         p.galley(r.center() - g.size() / 2.0, g, text_color);
         right -= w + 8.0;
     }
@@ -338,11 +340,11 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
         right -= badge(&p, right, rect.center().y, &n.to_string()) + 8.0;
     }
     let (font, label_color) = if row.is_id {
-        (id_font(), TEXT)
+        (id_font(), TEXT())
     } else {
         (
-            crate::fonts::medium(size::BODY),
-            row.label_color.unwrap_or(TEXT),
+            crate::fonts::font(Role::Body),
+            row.label_color.unwrap_or(TEXT()),
         )
     };
     let lg = p.layout_no_wrap(row.label.to_string(), font, label_color);
@@ -360,8 +362,8 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
             ..egui::text::LayoutJob::single_section(
                 d.to_string(),
                 egui::TextFormat::simple(
-                    egui::FontId::proportional(size::SMALL),
-                    row.detail_color.unwrap_or(TEXT_3),
+                    crate::fonts::font(Role::Small),
+                    row.detail_color.unwrap_or(TEXT_3()),
                 ),
             )
         };
@@ -369,7 +371,7 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
         p.galley(
             egui::pos2(x, rect.center().y - dg.size().y / 2.0),
             dg,
-            TEXT_3,
+            TEXT_3(),
         );
     }
     let label = row.label.to_string();
@@ -381,22 +383,22 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
 /// The primary button: full width, 35 px, soft accent fill with accent text that lightens on hover.
 pub fn primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
     ui.scope(|ui| {
-        let hover = ACCENT_SOFT.lerp_to_gamma(crate::theme::ACCENT, 0.3);
+        let hover = ACCENT_SOFT().lerp_to_gamma(crate::theme::ACCENT(), 0.3);
         let v = &mut ui.visuals_mut().widgets;
         for (w, fill) in [
-            (&mut v.inactive, ACCENT_SOFT),
+            (&mut v.inactive, ACCENT_SOFT()),
             (&mut v.hovered, hover),
             (&mut v.active, hover),
         ] {
             w.weak_bg_fill = fill;
             w.bg_stroke = egui::Stroke::NONE;
-            w.corner_radius = egui::CornerRadius::same(4);
+            w.corner_radius = egui::CornerRadius::same(crate::theme::radius::WIDGET());
             w.expansion = 0.0;
         }
         let label = egui::RichText::new(text)
-            .font(crate::fonts::semibold(size::BODY))
-            .color(ACCENT_TEXT);
-        let size = egui::vec2(ui.available_width(), 35.0);
+            .font(crate::fonts::font(Role::Strong))
+            .color(ACCENT_TEXT());
+        let size = egui::vec2(ui.available_width(), size::BUTTON_HEIGHT());
         ui.add_sized(size, egui::Button::new(label))
     })
     .inner
@@ -405,9 +407,9 @@ pub fn primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
 /// One choice of a small switch: soft (filled) when on, outlined when off.
 pub fn toggle_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response {
     let (fill, line, color) = if on {
-        (ACCENT_SOFT, ACCENT_SOFT, ACCENT_TEXT)
+        (ACCENT_SOFT(), ACCENT_SOFT(), ACCENT_TEXT())
     } else {
-        (Color32::TRANSPARENT, LINE_STRONG, TEXT_3)
+        (Color32::TRANSPARENT, LINE_STRONG(), TEXT_3())
     };
     let resp = ui.add(
         egui::Button::new(RichText::new(text).color(color))
@@ -418,9 +420,9 @@ pub fn toggle_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response 
     resp
 }
 
-/// The one font of a record id everywhere: Inter semibold at the body size.
+/// The one font of a record id everywhere (the theme's id role).
 pub fn id_font() -> egui::FontId {
-    crate::fonts::semibold(size::BODY)
+    crate::fonts::id()
 }
 
 /// A kind's icon in the kind's colour, `size` px square, as an inline widget.
@@ -430,11 +432,11 @@ pub fn kind_mark(ui: &mut egui::Ui, kind: &str, size: f32) -> egui::Response {
     resp
 }
 
-/// A record id as a link in the one id style (semibold, strong text; the kind's colour is only
+/// A record id as a link in the one id style (medium, strong text; the kind's colour is only
 /// on the icon before it), pointing-hand cursor, the id as its accessible name. The caller reacts
 /// to `clicked()`. `kind` is not used for the colour.
 pub fn id_label(ui: &mut egui::Ui, id: &str, _kind: &str) -> egui::Response {
-    let text = RichText::new(id).font(id_font()).color(TEXT);
+    let text = RichText::new(id).font(id_font()).color(TEXT());
     let resp = ui
         .add(egui::Label::new(text).sense(Sense::click()))
         .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -447,13 +449,13 @@ pub fn id_label(ui: &mut egui::Ui, id: &str, _kind: &str) -> egui::Response {
 /// The accessible name is the text as given.
 pub fn section_caption(ui: &mut egui::Ui, text: &str) {
     use crate::theme::space;
-    ui.add_space(space::S);
+    ui.add_space(space::S());
     let resp = ui.add(egui::Label::new(crate::theme::caption(
         &text.to_uppercase(),
     )));
     let name = text.to_string();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, name.clone()));
-    ui.add_space(space::XS);
+    ui.add_space(space::XS());
 }
 
 /// A record in a list: the kind's icon, the id and the muted title. The accessible name is the id.
@@ -466,7 +468,7 @@ pub fn record_row(
 ) -> egui::Response {
     let mut row = TreeRow::new(id);
     row.icon = Some((kind_icon(kind), crate::theme::kind_color(kind)));
-    row.detail_color = Some(crate::theme::TEXT_2);
+    row.detail_color = Some(crate::theme::TEXT_2());
     row.is_id = true;
     row.detail = Some(title);
     row.selected = selected;
@@ -485,13 +487,13 @@ pub fn record_row_status(
 ) -> egui::Response {
     let mut row = TreeRow::new(id);
     row.icon = Some((kind_icon(kind), crate::theme::kind_color(kind)));
-    row.detail_color = Some(crate::theme::TEXT_2);
+    row.detail_color = Some(crate::theme::TEXT_2());
     row.is_id = true;
     row.detail = Some(title);
     row.selected = selected;
     row.pill = status.map(|st| {
         let c = if st == "missing" {
-            crate::theme::ROSE
+            crate::theme::ROSE()
         } else {
             crate::theme::status_color(st)
         };
@@ -504,18 +506,24 @@ pub fn record_row_status(
 pub fn value_chip(ui: &mut egui::Ui, text: &str) -> egui::Response {
     let galley =
         ui.painter()
-            .layout_no_wrap(text.to_string(), crate::fonts::medium(size::SMALL), TEXT_3);
-    let (rect, resp) =
-        ui.allocate_exact_size(egui::vec2(galley.size().x + 14.0, 18.0), Sense::hover());
+            .layout_no_wrap(text.to_string(), crate::fonts::font(Role::Pill), TEXT_3());
+    let (rect, resp) = ui.allocate_exact_size(
+        egui::vec2(galley.size().x + 14.0, size::PILL_HEIGHT()),
+        Sense::hover(),
+    );
     let p = ui.painter();
-    p.rect_filled(rect, CornerRadius::same(5), RAISED);
+    p.rect_filled(
+        rect,
+        CornerRadius::same(crate::theme::radius::CHIP()),
+        RAISED(),
+    );
     p.rect_stroke(
         rect,
-        CornerRadius::same(5),
-        Stroke::new(1.0, LINE_STRONG),
+        CornerRadius::same(crate::theme::radius::CHIP()),
+        Stroke::new(1.0, LINE_STRONG()),
         egui::StrokeKind::Inside,
     );
-    p.galley(rect.center() - galley.size() / 2.0, galley, TEXT_3);
+    p.galley(rect.center() - galley.size() / 2.0, galley, TEXT_3());
     let name = text.to_string();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, name.clone()));
     resp
@@ -531,13 +539,13 @@ pub fn sub_band(ui: &mut egui::Ui, id: &str, caption: &str, default_open: bool) 
     let id = ui.make_persistent_id(id);
     let open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(default_open);
     let width = ui.available_width();
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, ROW), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, size::ROW()), Sense::click());
     let p = ui.painter().clone();
     let chevron = Rect::from_center_size(
         egui::pos2(rect.left() + SUB_INDENT + CHEVRON / 2.0, rect.center().y),
         egui::Vec2::splat(CHEVRON),
     );
-    paint_icon(ui, if open { "down" } else { "chev" }, chevron, TEXT_3);
+    paint_icon(ui, if open { "down" } else { "chev" }, chevron, TEXT_3());
     let left = rect.left() + SUB_INDENT + CHEVRON + ICON_GAP;
     paint_caption(ui, &p, left, rect.right(), rect.center().y, caption);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, caption));
@@ -550,11 +558,11 @@ pub fn sub_band(ui: &mut egui::Ui, id: &str, caption: &str, default_open: bool) 
 /// `theme::gallery` for the `gallery` snapshot.
 pub fn gallery(ui: &mut egui::Ui) {
     let note = |ui: &mut egui::Ui, t: &str| {
-        ui.label(RichText::new(t).size(size::SMALL).color(TEXT_3));
+        ui.label(RichText::new(t).size(size::SMALL()).color(TEXT_3()));
     };
     egui::Frame::new()
-        .fill(crate::theme::PANEL)
-        .inner_margin(egui::Margin::same(PAD))
+        .fill(crate::theme::PANEL())
+        .inner_margin(egui::Margin::same(size::PAD() as i8))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             note(ui, "section_caption");
@@ -567,15 +575,15 @@ pub fn gallery(ui: &mut egui::Ui) {
             sub_band(ui, "g-sub-closed", "tasks (3)", false);
             note(ui, "tree_row normal / selected");
             let mut r = TreeRow::new("C-0012");
-            r.icon = Some(("target", TEXT_3));
+            r.icon = Some(("target", TEXT_3()));
             r.detail = Some("A claim title that is long enough to be cut at the edge of the panel");
             r.count = Some(4);
             tree_row(ui, r);
             let mut r = TreeRow::new("C-0013");
-            r.icon = Some(("target", TEXT_3));
+            r.icon = Some(("target", TEXT_3()));
             r.detail = Some("Selected row");
             r.selected = true;
-            r.dot = Some(crate::theme::GREEN);
+            r.dot = Some(crate::theme::GREEN());
             tree_row(ui, r);
             note(ui, "record_row per kind, id_label per kind");
             for (kind, id) in [
@@ -662,9 +670,11 @@ pub fn gallery(ui: &mut egui::Ui) {
                                 ui.set_width(76.0);
                                 let (rect, _) =
                                     ui.allocate_exact_size(egui::Vec2::splat(16.0), Sense::hover());
-                                crate::icons::paint(ui, icon, rect, TEXT);
+                                crate::icons::paint(ui, icon, rect, TEXT());
                                 ui.label(
-                                    RichText::new(icon.name()).size(size::CAPTION).color(TEXT_3),
+                                    RichText::new(icon.name())
+                                        .size(size::CAPTION())
+                                        .color(TEXT_3()),
                                 );
                             });
                         }

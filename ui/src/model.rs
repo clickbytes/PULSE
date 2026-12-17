@@ -38,6 +38,8 @@ pub struct Model {
     pub focus_filter: bool,
     /// The dropdown under the filter field (ui/src/suggest.rs).
     pub(crate) suggest: suggest::Suggest,
+    /// The DevTool theme editor (debug builds).
+    pub devtool: crate::devtool::DevTool,
     pub focus_rev: bool,
     /// Set when the selection changed; the Queue clears it once its table has scrolled.
     pub scroll_to_selected: bool,
@@ -146,6 +148,7 @@ impl Model {
             picker_open: false,
             focus_filter: false,
             suggest: Default::default(),
+            devtool: Default::default(),
             focus_rev: false,
             scroll_to_selected: false,
             reset_layout: false,

@@ -6,6 +6,8 @@
 //! what rests on it (they name it) to the right, one column per hop. Within a column, nodes are
 //! sorted by id. No physics: the same answer always draws the same picture.
 
+// The canvas colours read theme tokens, so they are functions under their constant names.
+#![allow(non_snake_case)]
 use std::collections::{BTreeMap, VecDeque};
 
 use eframe::egui::{self, pos2, vec2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke};
@@ -31,16 +33,28 @@ const LEGEND: f32 = 24.0;
 const HELP: &str = "left: what it names, and onward \u{b7} right: what names it, and onward \u{b7} click a record to select it";
 
 // The canvas (docs/THEME.md section 3): a dark field, a dot grid, a violet glow behind the centre.
-const CANVAS: Color32 = theme::CHROME;
-const DOT: Color32 = theme::LINE;
+fn CANVAS() -> Color32 {
+    theme::CHROME()
+}
+fn DOT() -> Color32 {
+    theme::LINE()
+}
 const GRID: f32 = 18.0;
 const GLOW_RADIUS: f32 = 260.0;
 const GLOW_SEGMENTS: u32 = 64;
 // A node's disc, the text of a title, the chip behind an edge's field name.
-const NODE_FILL: Color32 = theme::RAISED;
-const TITLE: Color32 = theme::TEXT;
-const CHIP: Color32 = theme::PANEL;
-const CHIP_TEXT: Color32 = theme::TEXT_2;
+fn NODE_FILL() -> Color32 {
+    theme::RAISED()
+}
+fn TITLE() -> Color32 {
+    theme::TEXT()
+}
+fn CHIP() -> Color32 {
+    theme::PANEL()
+}
+fn CHIP_TEXT() -> Color32 {
+    theme::TEXT_2()
+}
 
 /// The colour of a record kind, shared with the legend; `theme::kind_color` is the mapping.
 pub fn kind_color(kind: &str) -> Color32 {
@@ -120,7 +134,7 @@ pub fn relations(
     let Some(id) = m.ui.selected.clone() else {
         ui.label(
             egui::RichText::new("Select a record to see what it rests on and what rests on it.")
-                .color(TEXT_3),
+                .color(TEXT_3()),
         );
         return;
     };
@@ -129,7 +143,7 @@ pub fn relations(
     let g = match m.graph.as_ref() {
         Some((k, Ok(g))) if here(k) => g,
         Some((k, Err(e))) if here(k) => {
-            ui.label(egui::RichText::new(format!("Error: {e}")).color(ROSE));
+            ui.label(egui::RichText::new(format!("Error: {e}")).color(ROSE()));
             return;
         }
         _ => {
@@ -149,7 +163,7 @@ pub fn relations(
                 Some((k, Err(e))) if *k == at => format!("Error: {e}"),
                 _ => format!("loading relations of {id}\u{2026}"),
             };
-            ui.label(egui::RichText::new(why).color(TEXT_3));
+            ui.label(egui::RichText::new(why).color(TEXT_3()));
             return;
         }
     };
@@ -176,7 +190,7 @@ pub fn relations(
                     ""
                 }
             ))
-            .color(TEXT_3),
+            .color(TEXT_3()),
         );
         ui.small_button("?").on_hover_text(HELP);
     });
@@ -216,20 +230,20 @@ pub fn relations(
             let radius = |id: &str| z * if id == g.center { R_CENTER } else { R };
             // The canvas: a flat fill, a dot grid anchored to the canvas (only the visible dots are
             // drawn), and a violet glow behind the centre as a fan from the centre to a clear rim.
-            p.rect_filled(rect, CornerRadius::ZERO, CANVAS);
+            p.rect_filled(rect, CornerRadius::ZERO, CANVAS());
             let vis = rect.intersect(ui.clip_rect());
             let mut x = rect.left() + ((vis.left() - rect.left()) / GRID).floor().max(0.0) * GRID;
             while x <= vis.right() {
                 let mut y = rect.top() + ((vis.top() - rect.top()) / GRID).floor().max(0.0) * GRID;
                 while y <= vis.bottom() {
-                    p.circle_filled(pos2(x, y), 0.9, DOT);
+                    p.circle_filled(pos2(x, y), 0.9, DOT());
                     y += GRID;
                 }
                 x += GRID;
             }
             let glow_at = pos(&g.center).unwrap_or(rect.center());
             let mut glow = egui::epaint::Mesh::default();
-            glow.colored_vertex(glow_at, theme::ACCENT_SOFT.gamma_multiply(0.33));
+            glow.colored_vertex(glow_at, theme::ACCENT_SOFT().gamma_multiply(0.33));
             for i in 0..GLOW_SEGMENTS {
                 let t = i as f32 / GLOW_SEGMENTS as f32 * std::f32::consts::TAU;
                 let rim = glow_at + vec2(t.cos(), t.sin()) * GLOW_RADIUS * z;
@@ -252,9 +266,9 @@ pub fn relations(
                 let (a2, b2) = (a + d * radius(&e.from), b - d * (radius(&e.to) + 2.0));
                 let centre_link = e.from == g.center || e.to == g.center;
                 let color = if centre_link {
-                    theme::TEXT_3.gamma_multiply(0.7)
+                    theme::TEXT_3().gamma_multiply(0.7)
                 } else {
-                    theme::LINE_STRONG
+                    theme::LINE_STRONG()
                 };
                 p.line_segment([a2, b2], Stroke::new(1.55, color));
                 let n = vec2(-d.y, d.x) * 4.0 * z;
@@ -271,12 +285,16 @@ pub fn relations(
                 let mid = a2 + (b2 - a2) * 0.5;
                 let text = p.layout_no_wrap(
                     e.field.clone(),
-                    FontId::proportional(crate::theme::size::SMALL * z),
-                    CHIP_TEXT,
+                    crate::fonts::sized(crate::fonts::Role::Small, crate::theme::size::SMALL() * z),
+                    CHIP_TEXT(),
                 );
                 let chip = Rect::from_center_size(mid, text.size() + vec2(8.0, 2.0) * z);
-                p.rect_filled(chip, CornerRadius::same(4), CHIP);
-                p.galley(chip.center() - text.size() / 2.0, text, CHIP_TEXT);
+                p.rect_filled(
+                    chip,
+                    CornerRadius::same(crate::theme::radius::WIDGET()),
+                    CHIP(),
+                );
+                p.galley(chip.center() - text.size() / 2.0, text, CHIP_TEXT());
             }
             for n in &g.nodes {
                 let Some(c) = pos(&n.id) else { continue };
@@ -323,7 +341,7 @@ pub fn relations(
                         color.gamma_multiply(if center { 0.18 } else { 0.08 }),
                     ),
                 );
-                p.circle_filled(c, nr, NODE_FILL);
+                p.circle_filled(c, nr, NODE_FILL());
                 p.circle_filled(c, nr, color.gamma_multiply(0.14));
                 p.circle_stroke(
                     c,
@@ -333,13 +351,13 @@ pub fn relations(
                 let side = if center { 23.0 } else { 18.0 };
                 let icon = Rect::from_center_size(c, vec2(side, side) * z);
                 crate::widgets::paint_icon(ui, crate::widgets::kind_icon(&n.kind), icon, color);
-                // The id in the one id style (`widgets::id_label`): semibold, TEXT; the kind colour is on the icon.
+                // The id in the one id style (`widgets::id_label`): medium, TEXT; the kind colour is on the icon.
                 backed_text(
                     &p,
                     c + vec2(0.0, nr + 10.0 * z),
                     n.id.clone(),
-                    crate::fonts::semibold(crate::theme::size::BODY * z),
-                    crate::theme::TEXT,
+                    crate::fonts::sized(crate::fonts::Role::Id, crate::theme::size::BODY() * z),
+                    crate::theme::TEXT(),
                 );
                 if z >= TITLES_FROM {
                     let title = if n.present {
@@ -351,8 +369,11 @@ pub fn relations(
                         &p,
                         c + vec2(0.0, nr + 26.0 * z),
                         title,
-                        FontId::proportional(crate::theme::size::SMALL * z),
-                        TITLE,
+                        crate::fonts::sized(
+                            crate::fonts::Role::Small,
+                            crate::theme::size::SMALL() * z,
+                        ),
+                        TITLE(),
                     );
                 }
                 if r.clicked() && !center && n.present {
@@ -369,7 +390,11 @@ pub fn relations(
 fn backed_text(p: &egui::Painter, at: Pos2, text: String, font: FontId, color: Color32) {
     let galley = p.layout_no_wrap(text, font, color);
     let rect = Rect::from_center_size(at, galley.size());
-    p.rect_filled(rect.expand2(vec2(3.0, 0.0)), CornerRadius::same(4), CANVAS);
+    p.rect_filled(
+        rect.expand2(vec2(3.0, 0.0)),
+        CornerRadius::same(crate::theme::radius::WIDGET()),
+        CANVAS(),
+    );
     p.galley(rect.min, galley, color);
 }
 
@@ -421,7 +446,7 @@ fn legend(ui: &mut egui::Ui, g: &GraphView) {
         let size = galley.size();
         let at = pos2(x + 12.0, y - size.y / 2.0);
         let right = at.x + size.x;
-        p.galley(at, galley, crate::theme::TEXT_3);
+        p.galley(at, galley, crate::theme::TEXT_3());
         x = right + 14.0;
     }
 }

@@ -11,8 +11,6 @@ use pulse::view::{QueueRow, RevKind, RevSpec};
 
 pub(crate) use crate::inspector::{evidence, history, inspector, record_inspector};
 
-pub(crate) const ROW_H: f32 = 31.0;
-
 pub(crate) fn is_author(r: &QueueRow) -> bool {
     r.needs.iter().any(|n| n == "author")
 }
@@ -50,18 +48,22 @@ pub(crate) fn pill(ui: &mut egui::Ui, text: &str, color: Color32, filled: bool) 
     let text_color = if filled { lighten(color) } else { color };
     let galley = ui.painter().layout_no_wrap(
         text.to_owned(),
-        crate::fonts::medium(crate::theme::size::SMALL),
+        crate::fonts::font(crate::fonts::Role::Pill),
         text_color,
     );
     let size = egui::vec2(galley.size().x + 16.0, 18.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
     let p = ui.painter();
     if filled {
-        p.rect_filled(rect, CornerRadius::same(9), color.gamma_multiply(0.2));
+        p.rect_filled(
+            rect,
+            CornerRadius::same(crate::theme::radius::PILL()),
+            color.gamma_multiply(0.2),
+        );
     } else {
         p.rect_stroke(
             rect,
-            CornerRadius::same(9),
+            CornerRadius::same(crate::theme::radius::PILL()),
             Stroke::new(1.0, color.gamma_multiply(0.6)),
             egui::StrokeKind::Inside,
         );
@@ -90,15 +92,15 @@ pub(crate) fn mono(text: impl Into<String>) -> RichText {
 }
 
 pub(crate) fn muted(text: impl Into<String>) -> RichText {
-    RichText::new(text.into()).color(TEXT_3)
+    RichText::new(text.into()).color(TEXT_3())
 }
 
 pub(crate) fn card() -> Frame {
     Frame::new()
-        .fill(RAISED)
-        .stroke(Stroke::new(1.0, LINE))
-        .corner_radius(CornerRadius::same(6))
-        .inner_margin(Margin::same(crate::theme::space::M as i8))
+        .fill(RAISED())
+        .stroke(Stroke::new(1.0, LINE()))
+        .corner_radius(CornerRadius::same(crate::theme::radius::CARD()))
+        .inner_margin(Margin::same(crate::theme::space::M() as i8))
 }
 
 pub(crate) fn empty_state(ui: &mut egui::Ui) {
@@ -123,14 +125,14 @@ pub(crate) fn looks_like_id(t: &str) -> bool {
 /// A ghost button: no frame until hovered, an icon before the text.
 fn ghost_button(ui: &mut egui::Ui, icon: Icon, text: &str) -> egui::Response {
     let label = RichText::new(text)
-        .size(crate::theme::size::BODY)
-        .color(crate::theme::TEXT);
+        .size(crate::theme::size::BODY())
+        .color(crate::theme::TEXT());
     icon_button(ui, icon, label)
 }
 
 /// A frameless-until-hovered button with a 14 px icon before `label`.
 fn icon_button(ui: &mut egui::Ui, icon: Icon, label: RichText) -> egui::Response {
-    let img = crate::icons::image(icon, TEXT_3).fit_to_exact_size(egui::vec2(14.0, 14.0));
+    let img = crate::icons::image(icon, TEXT_3()).fit_to_exact_size(egui::vec2(14.0, 14.0));
     let b = egui::Button::image_and_text(img, label);
     ui.add(b.frame_when_inactive(false))
 }
@@ -140,9 +142,9 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
         .exact_size(42.0)
         .frame(
             Frame::new()
-                .fill(crate::theme::CHROME)
-                .inner_margin(Margin::symmetric(crate::widgets::PAD, 6))
-                .stroke(Stroke::new(1.0, LINE)),
+                .fill(crate::theme::CHROME())
+                .inner_margin(Margin::symmetric(crate::theme::size::PAD() as i8, 6))
+                .stroke(Stroke::new(1.0, LINE())),
         )
         .show(ui, |ui| {
             let full = ui.max_rect();
@@ -155,19 +157,21 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         logo(ui);
                         ui.label(
                             RichText::new("PULSE")
-                                .font(crate::fonts::semibold(crate::theme::size::TITLE))
-                                .extra_letter_spacing(2.0)
-                                .color(ACCENT_TEXT),
+                                .font(crate::fonts::font(crate::fonts::Role::Logo))
+                                .extra_letter_spacing(crate::theme::with(|t| {
+                                    t.fonts.logo.letter_spacing
+                                }))
+                                .color(ACCENT_TEXT()),
                         );
                         ui.add_space(4.0);
                         let (dr, _) = ui.allocate_exact_size(egui::vec2(1.0, 20.0), Sense::hover());
-                        ui.painter().rect_filled(dr, 0.0, LINE);
+                        ui.painter().rect_filled(dr, 0.0, LINE());
                         ui.add_space(4.0);
                         if let Some(name) = m.repo.as_ref().and_then(|p| p.file_name()) {
                             ui.label(
                                 RichText::new(name.to_string_lossy())
-                                    .font(crate::fonts::medium(crate::theme::size::BODY))
-                                    .color(crate::theme::TEXT),
+                                    .font(crate::fonts::font(crate::fonts::Role::Body))
+                                    .color(crate::theme::TEXT()),
                             );
                         }
                         ui.add_space(8.0);
@@ -212,7 +216,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         // in the fill; the accessible name keeps the "(on)" / "(off)" words.
                         let r = m.ui.filter.only_ready;
                         let state = if r { "on" } else { "off" };
-                        if filter_chip(ui, "Ready".into(), format!("Ready ({state})"), r, GREEN)
+                        if filter_chip(ui, "Ready".into(), format!("Ready ({state})"), r, GREEN())
                             .clicked()
                         {
                             out.push(Command::ToggleReadyFilter);
@@ -221,11 +225,11 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         let state = if a { "on" } else { "off" };
                         let author = format!("Needs author \u{b7} {base}");
                         let name = format!("{author} ({state})");
-                        if filter_chip(ui, author, name, a, AMBER).clicked() {
+                        if filter_chip(ui, author, name, a, AMBER()).clicked() {
                             out.push(Command::ToggleAuthorFilter);
                         }
                         if let Some(e) = count_error {
-                            ui.label(RichText::new("Error: count unavailable").color(ROSE))
+                            ui.label(RichText::new("Error: count unavailable").color(ROSE()))
                                 .on_hover_text(e);
                         }
                     },
@@ -243,13 +247,15 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
             } else {
                 "Search records or run a command (Ctrl+K)"
             };
-            let field =
-                egui::Rect::from_center_size(egui::pos2(cx, full.center().y), egui::vec2(w, 28.0));
+            let field = egui::Rect::from_center_size(
+                egui::pos2(cx, full.center().y),
+                egui::vec2(w, crate::theme::size::FIELD_HEIGHT()),
+            );
             ui.painter().rect(
                 field,
-                CornerRadius::same(4),
-                crate::theme::RAISED,
-                Stroke::new(1.0, crate::theme::LINE_STRONG),
+                CornerRadius::same(crate::theme::radius::WIDGET()),
+                crate::theme::RAISED(),
+                Stroke::new(1.0, crate::theme::LINE_STRONG()),
                 egui::StrokeKind::Inside,
             );
             crate::icons::paint(
@@ -259,7 +265,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                     egui::pos2(field.left() + 16.0, field.center().y),
                     egui::vec2(14.0, 14.0),
                 ),
-                TEXT_3,
+                TEXT_3(),
             );
             let filter = ui
                 .scope_builder(
@@ -360,16 +366,20 @@ pub(crate) fn chip(text: String, on: bool, color: Color32) -> egui::Button<'stat
         )
     } else {
         // Outline only: no fill, a stroke a shade brighter than the field's own.
-        (TEXT_3, Color32::TRANSPARENT, TEXT_3.gamma_multiply(0.55))
+        (
+            TEXT_3(),
+            Color32::TRANSPARENT,
+            TEXT_3().gamma_multiply(0.55),
+        )
     };
     egui::Button::new(
         RichText::new(text)
-            .size(crate::theme::size::SMALL)
+            .size(crate::theme::size::SMALL())
             .color(fg),
     )
     .fill(fill)
     .stroke(Stroke::new(1.0, stroke))
-    .corner_radius(CornerRadius::same(12))
+    .corner_radius(CornerRadius::same(crate::theme::radius::PILL()))
 }
 
 /// Revision picker: HEAD, the tags, and a field for any typed revision. Enter applies it.
@@ -386,7 +396,7 @@ pub fn revision_picker(ctx: &egui::Context, m: &mut Model, out: &mut Vec<Command
                 ui.label(muted("Revision"));
                 if let Some(e) = &m.revisions_error {
                     ui.label(
-                        RichText::new(format!("Error: cannot list revisions: {e}")).color(ROSE),
+                        RichText::new(format!("Error: cannot list revisions: {e}")).color(ROSE()),
                     );
                 }
                 let revs = m.revisions.clone();
@@ -431,12 +441,12 @@ pub fn revision_picker(ctx: &egui::Context, m: &mut Model, out: &mut Vec<Command
 
 pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
     // A 24 px footer on the chrome colour with a hairline on top; text in TEXT_2.
-    let pale = crate::theme::TEXT_2;
+    let pale = crate::theme::TEXT_2();
     egui::Panel::bottom("statusbar")
         .exact_size(24.0)
         .frame(
             Frame::new()
-                .fill(crate::theme::CHROME)
+                .fill(crate::theme::CHROME())
                 .inner_margin(Margin::symmetric(11, 3)),
         )
         .show(ui, |ui| {
@@ -444,7 +454,7 @@ pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
             ui.painter().hline(
                 bar.x_range(),
                 bar.top(),
-                Stroke::new(1.0, crate::theme::LINE),
+                Stroke::new(1.0, crate::theme::LINE()),
             );
             ui.horizontal_centered(|ui| {
                 if let Some(p) = &m.repo {
@@ -459,7 +469,7 @@ pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
                     ui.add(
                         Label::new(
                             RichText::new(format!("{} / {rev}", folder_name(p)))
-                                .size(crate::theme::size::SMALL)
+                                .size(crate::theme::size::SMALL())
                                 .color(pale),
                         )
                         .selectable(false),
@@ -473,14 +483,18 @@ pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
                 let quiet = at_head && !m.status_is_error && said.starts_with("viewing ");
                 if !said.is_empty() && !quiet {
                     let text = if m.status_is_error {
-                        RichText::new(format!("Error: {said}")).color(crate::theme::ROSE)
+                        RichText::new(format!("Error: {said}")).color(crate::theme::ROSE())
                     } else {
                         RichText::new(said).color(pale)
                     };
-                    ui.label(text.size(crate::theme::size::SMALL));
+                    ui.label(text.size(crate::theme::size::SMALL()));
                 }
                 if let Some(n) = m.head_note() {
-                    ui.label(RichText::new(n).size(crate::theme::size::SMALL).color(pale));
+                    ui.label(
+                        RichText::new(n)
+                            .size(crate::theme::size::SMALL())
+                            .color(pale),
+                    );
                 }
             });
         });
@@ -498,7 +512,11 @@ fn cell_fill(ui: &egui::Ui, fill: Option<Color32>, hairline: bool) {
         p.rect_filled(rect, 0.0, f);
     }
     if hairline {
-        p.hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, LINE));
+        p.hline(
+            rect.x_range(),
+            rect.bottom() - 0.5,
+            Stroke::new(1.0, LINE()),
+        );
     }
 }
 
@@ -510,12 +528,12 @@ const QUEUE_ICON_SPAN: f32 = QUEUE_ICON + 6.0;
 fn column_widths(ui: &egui::Ui, rows: &[QueueRow]) -> (f32, f32) {
     let width = |text: &str, font: egui::FontId| {
         ui.painter()
-            .layout_no_wrap(text.to_owned(), font, TEXT_3)
+            .layout_no_wrap(text.to_owned(), font, TEXT_3())
             .size()
             .x
     };
-    let caption = |t: &str| width(t, crate::fonts::semibold(crate::theme::size::CAPTION)) + 4.0;
-    let pad = crate::widgets::PAD as f32;
+    let caption = |t: &str| width(t, crate::fonts::font(crate::fonts::Role::Caption)) + 4.0;
+    let pad = crate::theme::size::PAD();
     let id = rows
         .iter()
         .map(|r| width(&r.id, crate::widgets::id_font()))
@@ -525,10 +543,10 @@ fn column_widths(ui: &egui::Ui, rows: &[QueueRow]) -> (f32, f32) {
     let status = rows
         .iter()
         .map(|r| {
-            width(&r.status, crate::fonts::medium(crate::theme::size::SMALL))
+            width(&r.status, crate::fonts::font(crate::fonts::Role::Pill))
                 + 16.0
                 + other_needs(r)
-                    .map(|n| width(n, crate::fonts::medium(crate::theme::size::SMALL)) + 14.0 + gap)
+                    .map(|n| width(n, crate::fonts::font(crate::fonts::Role::Pill)) + 14.0 + gap)
                     .sum::<f32>()
         })
         .fold(caption("STATUS"), f32::max);
@@ -570,7 +588,7 @@ pub fn queue(
             return;
         }
         Some(Err(e)) => {
-            ui.label(RichText::new(format!("Error: cannot read repository: {e}")).color(ROSE));
+            ui.label(RichText::new(format!("Error: cannot read repository: {e}")).color(ROSE()));
             return;
         }
         Some(Ok(q)) => q,
@@ -585,7 +603,7 @@ pub fn queue(
             .iter()
             .map(|(p, r)| format!("{p}: {r}"))
             .collect();
-        ui.label(RichText::new(problems_text(q.problems.len())).color(ROSE))
+        ui.label(RichText::new(problems_text(q.problems.len())).color(ROSE()))
             .on_hover_text(list.join("\n"));
     }
     let (needs, waiting): (Vec<&QueueRow>, Vec<&QueueRow>) =
@@ -623,20 +641,20 @@ pub fn queue(
             }
         }
         table
-            .header(ROW_H, |mut h| {
+            .header(crate::theme::size::TABLE_ROW(), |mut h| {
                 // No fill: a hairline under the captions only. The count sits at the right end.
                 for (i, t) in ["ID", "STATUS", "TITLE"].into_iter().enumerate() {
                     h.col(|ui| {
                         cell_fill(ui, None, true);
                         if i == 0 {
-                            ui.add_space(crate::widgets::PAD as f32 + QUEUE_ICON_SPAN);
+                            ui.add_space(crate::theme::size::PAD() + QUEUE_ICON_SPAN);
                         }
                         ui.label(crate::theme::caption(t));
                         if i == 2 {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    ui.add_space(crate::widgets::PAD as f32);
+                                    ui.add_space(crate::theme::size::PAD());
                                     ui.label(muted(&shown));
                                 },
                             );
@@ -645,89 +663,93 @@ pub fn queue(
                 }
             })
             .body(|body| {
-                body.rows(ROW_H, items.len(), |mut row| match &items[row.index()] {
-                    Item::Head(t) => {
-                        // The caption spans the row, so the last cell paints it, over all fills.
-                        let mut start = None;
-                        row.col(|ui| {
-                            cell_fill(ui, Some(crate::theme::RAISED), false);
-                            start = Some((ui.max_rect().left(), ui.clip_rect()));
-                            let id = ui.make_persistent_id(("queue-group", t));
-                            ui.interact(ui.max_rect(), id, Sense::hover())
-                                .widget_info(|| {
-                                    egui::WidgetInfo::labeled(egui::Role::Label, true, t)
-                                });
-                        });
-                        row.col(|ui| cell_fill(ui, Some(crate::theme::RAISED), false));
-                        row.col(|ui| {
-                            cell_fill(ui, Some(crate::theme::RAISED), false);
-                            if let Some((left, clip)) = start {
-                                let mut p = ui.painter().clone();
-                                let rect = ui.max_rect();
-                                // The first cell's clip ends at its column; widen it to the row.
-                                p.set_clip_rect(egui::Rect::from_x_y_ranges(
-                                    left..=rect.right(),
-                                    clip.y_range(),
-                                ));
-                                crate::widgets::paint_caption(
-                                    ui,
-                                    &p,
-                                    left + crate::widgets::PAD as f32,
-                                    rect.right(),
-                                    rect.center().y,
-                                    t,
-                                );
-                            }
-                        });
-                    }
-                    Item::Row(r) => {
-                        let sel = selected == Some(r.id.as_str());
-                        row.set_selected(sel);
-                        row.col(|ui| {
-                            cell_fill(ui, None, true);
-                            if sel {
-                                let rect = ui.max_rect();
-                                let bar = egui::Rect::from_min_size(
-                                    rect.left_top(),
-                                    egui::vec2(3.0, rect.height()),
-                                );
-                                ui.painter().rect_filled(bar, 0.0, ACCENT_TEXT);
-                            }
-                            {
-                                ui.add_space(crate::widgets::PAD as f32);
-                                // The kind's colour is on the icon only; the id is neutral.
-                                ui.spacing_mut().item_spacing.x = 0.0;
-                                crate::widgets::kind_mark(ui, &r.kind, QUEUE_ICON)
-                                    .on_hover_text(kind_word(&r.kind));
-                                ui.add_space(QUEUE_ICON_SPAN - QUEUE_ICON);
-                                ui.add(
-                                    Label::new(
-                                        RichText::new(&r.id)
-                                            .font(crate::widgets::id_font())
-                                            .color(crate::theme::TEXT),
-                                    )
-                                    .selectable(false),
-                                )
-                                .on_hover_text(kind_word(&r.kind));
-                            }
-                        });
-                        row.col(|ui| {
-                            cell_fill(ui, None, true);
-                            status_pill(ui, &r.status);
-                            for n in other_needs(r) {
-                                crate::widgets::value_chip(ui, n);
-                            }
-                        });
-                        row.col(|ui| {
-                            cell_fill(ui, None, true);
-                            ui.add(Label::new(&r.title).truncate())
-                                .on_hover_text(&r.title);
-                        });
-                        if row.response().clicked() {
-                            out.push(Command::Select(r.id.clone()));
+                body.rows(
+                    crate::theme::size::TABLE_ROW(),
+                    items.len(),
+                    |mut row| match &items[row.index()] {
+                        Item::Head(t) => {
+                            // The caption spans the row, so the last cell paints it, over all fills.
+                            let mut start = None;
+                            row.col(|ui| {
+                                cell_fill(ui, Some(crate::theme::RAISED()), false);
+                                start = Some((ui.max_rect().left(), ui.clip_rect()));
+                                let id = ui.make_persistent_id(("queue-group", t));
+                                ui.interact(ui.max_rect(), id, Sense::hover())
+                                    .widget_info(|| {
+                                        egui::WidgetInfo::labeled(egui::Role::Label, true, t)
+                                    });
+                            });
+                            row.col(|ui| cell_fill(ui, Some(crate::theme::RAISED()), false));
+                            row.col(|ui| {
+                                cell_fill(ui, Some(crate::theme::RAISED()), false);
+                                if let Some((left, clip)) = start {
+                                    let mut p = ui.painter().clone();
+                                    let rect = ui.max_rect();
+                                    // The first cell's clip ends at its column; widen it to the row.
+                                    p.set_clip_rect(egui::Rect::from_x_y_ranges(
+                                        left..=rect.right(),
+                                        clip.y_range(),
+                                    ));
+                                    crate::widgets::paint_caption(
+                                        ui,
+                                        &p,
+                                        left + crate::theme::size::PAD(),
+                                        rect.right(),
+                                        rect.center().y,
+                                        t,
+                                    );
+                                }
+                            });
                         }
-                    }
-                });
+                        Item::Row(r) => {
+                            let sel = selected == Some(r.id.as_str());
+                            row.set_selected(sel);
+                            row.col(|ui| {
+                                cell_fill(ui, None, true);
+                                if sel {
+                                    let rect = ui.max_rect();
+                                    let bar = egui::Rect::from_min_size(
+                                        rect.left_top(),
+                                        egui::vec2(3.0, rect.height()),
+                                    );
+                                    ui.painter().rect_filled(bar, 0.0, ACCENT_TEXT());
+                                }
+                                {
+                                    ui.add_space(crate::theme::size::PAD());
+                                    // The kind's colour is on the icon only; the id is neutral.
+                                    ui.spacing_mut().item_spacing.x = 0.0;
+                                    crate::widgets::kind_mark(ui, &r.kind, QUEUE_ICON)
+                                        .on_hover_text(kind_word(&r.kind));
+                                    ui.add_space(QUEUE_ICON_SPAN - QUEUE_ICON);
+                                    ui.add(
+                                        Label::new(
+                                            RichText::new(&r.id)
+                                                .font(crate::widgets::id_font())
+                                                .color(crate::theme::TEXT()),
+                                        )
+                                        .selectable(false),
+                                    )
+                                    .on_hover_text(kind_word(&r.kind));
+                                }
+                            });
+                            row.col(|ui| {
+                                cell_fill(ui, None, true);
+                                status_pill(ui, &r.status);
+                                for n in other_needs(r) {
+                                    crate::widgets::value_chip(ui, n);
+                                }
+                            });
+                            row.col(|ui| {
+                                cell_fill(ui, None, true);
+                                ui.add(Label::new(&r.title).truncate())
+                                    .on_hover_text(&r.title);
+                            });
+                            if row.response().clicked() {
+                                out.push(Command::Select(r.id.clone()));
+                            }
+                        }
+                    },
+                );
             });
     });
 }
@@ -749,7 +771,10 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
 fn card_body(ui: &mut egui::Ui, m: &mut Model) {
     use pulse::projects::{Health, Origin};
     ui.horizontal(|ui| {
-        ui.label(crate::theme::heading("Projects", crate::theme::size::TITLE));
+        ui.label(crate::theme::heading(
+            "Projects",
+            crate::theme::size::TITLE(),
+        ));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let f = ui.add(
                 TextEdit::singleline(&mut m.project_filter)
@@ -786,7 +811,7 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
                         let selected = i == m.project_sel;
                         let ok = e.health == Health::Repository;
                         let fill = if selected {
-                            crate::theme::SELECTED
+                            crate::theme::SELECTED()
                         } else {
                             Color32::TRANSPARENT
                         };
@@ -801,9 +826,9 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     let name = RichText::new(&e.name).strong().color(if ok {
-                                        crate::theme::TEXT
+                                        crate::theme::TEXT()
                                     } else {
-                                        TEXT_3
+                                        TEXT_3()
                                     });
                                     let cell = |ui: &mut egui::Ui, w: f32, l: Label| {
                                         ui.allocate_ui_with_layout(
@@ -819,7 +844,7 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
                                     cell(
                                         ui,
                                         340.0,
-                                        Label::new(mono(short_path(&e.path, 36)).color(TEXT_3)),
+                                        Label::new(mono(short_path(&e.path, 36)).color(TEXT_3())),
                                     );
                                     let origin = match &e.origin {
                                         Origin::Pinned => "pinned".to_string(),
@@ -830,10 +855,10 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
                                     match e.health {
                                         Health::Repository => {}
                                         Health::Missing => {
-                                            ui.label(RichText::new("missing").color(ROSE));
+                                            ui.label(RichText::new("missing").color(ROSE()));
                                         }
                                         Health::NotARepository => {
-                                            ui.label(RichText::new("not a repository").color(AMBER));
+                                            ui.label(RichText::new("not a repository").color(AMBER()));
                                         }
                                     }
                                     ui.with_layout(
@@ -882,8 +907,8 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
             edit.request_focus();
         }
         // The primary action, filled in the accent as the prototype's primary buttons.
-        let open = egui::Button::new(RichText::new("Open").color(crate::theme::TEXT))
-            .fill(crate::theme::ACCENT)
+        let open = egui::Button::new(RichText::new("Open").color(crate::theme::TEXT()))
+            .fill(crate::theme::ACCENT())
             .stroke(Stroke::NONE);
         if ui
             .add(open)
@@ -909,11 +934,11 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
         }
     });
     if let Some((text, err)) = &m.project_note {
-        ui.label(RichText::new(text).color(if *err { ROSE } else { GREEN }));
+        ui.label(RichText::new(text).color(if *err { ROSE() } else { GREEN() }));
     }
     if m.status_is_error && !m.status.is_empty() {
         ui.add_space(4.0);
-        ui.label(RichText::new(format!("Error: {}", m.status)).color(ROSE));
+        ui.label(RichText::new(format!("Error: {}", m.status)).color(ROSE()));
     }
     let roots = m.projects.roots.clone();
     let problems = m.project_scan.problems.clone();
@@ -924,8 +949,8 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
                 let problem = problems.iter().find(|p| p.root == r);
                 let text = r.display().to_string();
                 match problem {
-                    Some(p) => ui.label(mono(format!("{text} ({})", p.message)).color(ROSE)),
-                    None => ui.label(mono(text).color(TEXT_3)),
+                    Some(p) => ui.label(mono(format!("{text} ({})", p.message)).color(ROSE())),
+                    None => ui.label(mono(text).color(TEXT_3())),
                 };
                 if ui
                     .button("Remove")
@@ -942,7 +967,7 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
         let recent = m.recent.clone();
         for p in recent {
             let text = p.display().to_string();
-            let r = ui.add(Label::new(mono(&text).color(ACCENT_TEXT)).sense(Sense::click()));
+            let r = ui.add(Label::new(mono(&text).color(ACCENT_TEXT())).sense(Sense::click()));
             if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 m.open_text = text.clone();
                 m.open_repo(&text);
@@ -994,9 +1019,9 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
         .resizable(false)
         .frame(
             Frame::new()
-                .fill(crate::theme::CHROME)
+                .fill(crate::theme::CHROME())
                 .inner_margin(Margin::symmetric(0, 8))
-                .stroke(Stroke::new(1.0, LINE)),
+                .stroke(Stroke::new(1.0, LINE())),
         )
         .show(ui, |ui| {
             ui.vertical_centered(|ui| {
@@ -1081,19 +1106,19 @@ pub(crate) fn rail_item(
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     let color = if !enabled {
         // Dimmed, but still readable: the reason in the tooltip is the point of the item.
-        crate::theme::TEXT_3.gamma_multiply(0.7)
+        crate::theme::TEXT_3().gamma_multiply(0.7)
     } else if on || resp.hovered() {
-        ACCENT_TEXT
+        ACCENT_TEXT()
     } else {
-        crate::theme::TEXT_3
+        crate::theme::TEXT_3()
     };
     if on || (enabled && resp.hovered()) {
-        ui.painter().rect_filled(rect, 0.0, crate::theme::RAISED);
+        ui.painter().rect_filled(rect, 0.0, crate::theme::RAISED());
     }
     if on {
         let edge = egui::Rect::from_min_size(rect.min, egui::vec2(2.0, rect.height()));
         ui.painter()
-            .rect_filled(edge, 0.0, crate::theme::ACCENT_TEXT);
+            .rect_filled(edge, 0.0, crate::theme::ACCENT_TEXT());
     }
     let at = egui::Rect::from_center_size(rect.center(), egui::vec2(20.0, 20.0));
     crate::icons::paint(ui, icon, at, color);
@@ -1119,7 +1144,7 @@ pub(crate) fn logo(ui: &mut egui::Ui) {
     .map(|&(x, y)| c + egui::vec2(x, y))
     .collect();
     ui.painter()
-        .add(egui::Shape::line(pts, Stroke::new(2.0, ACCENT_TEXT)));
+        .add(egui::Shape::line(pts, Stroke::new(2.0, ACCENT_TEXT())));
 }
 
 /// The kind word of the selected record ("question"), from the queue row or else the inspector's
@@ -1143,9 +1168,9 @@ pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
         .exact_size(34.0)
         .frame(
             Frame::new()
-                .fill(crate::theme::CHROME)
-                .inner_margin(Margin::symmetric(crate::widgets::PAD, 4))
-                .stroke(Stroke::new(1.0, LINE)),
+                .fill(crate::theme::CHROME())
+                .inner_margin(Margin::symmetric(crate::theme::size::PAD() as i8, 4))
+                .stroke(Stroke::new(1.0, LINE())),
         )
         .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
@@ -1154,13 +1179,13 @@ pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
                     Some(id) => {
                         if let Some(kind) = selected_kind(m, id) {
                             ui.label(muted(kind_word(&kind)));
-                            ui.label(RichText::new("\u{203a}").color(crate::theme::TEXT_3));
+                            ui.label(RichText::new("\u{203a}").color(crate::theme::TEXT_3()));
                             crate::widgets::kind_mark(ui, &kind, 16.0);
                         }
                         ui.label(
                             RichText::new(id)
                                 .font(crate::widgets::id_font())
-                                .color(crate::theme::TEXT),
+                                .color(crate::theme::TEXT()),
                         );
                     }
                     None => {
@@ -1264,15 +1289,15 @@ pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
                             .min_col_width(130.0)
                             .show(ui, |ui| {
                                 for c in cmds {
-                                    ui.label(mono(c.key).color(TEXT_2));
+                                    ui.label(mono(c.key).color(TEXT_2()));
                                     // A fixed help column: 430 px wide and as tall as the wrapped text, so
                                     // every striped row spans the same width and no line is clipped.
                                     let h = ui
                                         .painter()
                                         .layout(
                                             c.help.to_string(),
-                                            egui::FontId::proportional(crate::theme::size::BODY),
-                                            crate::theme::TEXT,
+                                            egui::FontId::proportional(crate::theme::size::BODY()),
+                                            crate::theme::TEXT(),
                                             430.0,
                                         )
                                         .size()

@@ -2,7 +2,7 @@
 
 Inter, static TTF files used as the window's proportional font (`ui/src/fonts.rs`).
 
-- Files: `Inter-Medium.ttf` (body text), `Inter-SemiBold.ttf` (ids, titles, captions). Regular is not bundled: at 13 px in egui's greyscale rendering it read too thin on the dark panels.
+- Files: `Inter-Regular.ttf` (body text, rows, tabs, buttons, pills), `Inter-Medium.ttf` (ids, captions, titles). SemiBold was dropped on 2026-12-17: the owner found the UI too heavy. `Inter-Regular.ttf` is byte-for-byte from the same zip as `Inter-Medium.ttf` (the bundled Medium matched the zip's SHA-256).
 - Source: https://github.com/rsms/inter/releases/tag/v4.1 (`Inter-4.1.zip`, folder `extras/ttf/`)
 - Version: Inter 4.1 (released 2024-11-16)
 - Licence: SIL Open Font License 1.1, text in `OFL.txt` (copied from the release's `LICENSE.txt`)

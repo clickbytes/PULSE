@@ -38,22 +38,22 @@ const COLUMN_GAP: f32 = 10.0;
 
 /// The absent state of Evidence and History: one muted line. The rose box is the Inspector's.
 fn absent_line(ui: &mut egui::Ui, id: &str, at: &str) {
-    ui.label(muted(format!("{id} is absent at {at}")).size(crate::theme::size::SMALL));
+    ui.label(muted(format!("{id} is absent at {at}")).size(crate::theme::size::SMALL()));
 }
 
 fn absent_box(ui: &mut egui::Ui, id: &str, at: &str) {
     Frame::new()
-        .stroke(Stroke::new(1.5, ROSE))
-        .corner_radius(CornerRadius::same(6))
+        .stroke(Stroke::new(1.5, ROSE()))
+        .corner_radius(CornerRadius::same(crate::theme::radius::CARD()))
         .inner_margin(Margin::same(12))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), Sense::hover());
-                crate::icons::paint(ui, crate::icons::Icon::Alert, rect, ROSE);
+                crate::icons::paint(ui, crate::icons::Icon::Alert, rect, ROSE());
                 ui.label(
                     RichText::new(format!("{id} is absent at {at}"))
-                        .color(ROSE)
-                        .size(crate::theme::size::TITLE),
+                        .color(ROSE())
+                        .size(crate::theme::size::TITLE()),
                 );
             });
         });
@@ -68,10 +68,10 @@ fn header(ui: &mut egui::Ui, i: &Inspector) {
         ui.label(
             RichText::new(&i.id)
                 .font(crate::widgets::id_font())
-                .color(TEXT),
+                .color(TEXT()),
         );
         if let Some(k) = &i.kind {
-            ui.label(muted(kind_word(k)).size(crate::theme::size::SMALL));
+            ui.label(muted(kind_word(k)).size(crate::theme::size::SMALL()));
         }
     });
     for w in &i.warnings {
@@ -122,7 +122,7 @@ fn direct_relations(m: &Model, i: &Inspector) -> Option<Vec<(String, String, Str
 
 fn hairline(ui: &mut egui::Ui) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter().rect_filled(r, 0.0, LINE);
+    ui.painter().rect_filled(r, 0.0, LINE());
 }
 
 fn relations_list(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>) {
@@ -168,7 +168,7 @@ fn relation_run(
     out: &mut Vec<Command>,
 ) {
     let field = &run[0].0;
-    ui.add_space(crate::theme::space::XS);
+    ui.add_space(crate::theme::space::XS());
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = COLUMN_GAP;
         ui.allocate_ui(egui::vec2(LABEL_COLUMN, 16.0), |ui| {
@@ -177,7 +177,7 @@ fn relation_run(
         });
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing =
-                egui::vec2(crate::theme::space::S, crate::theme::space::XS);
+                egui::vec2(crate::theme::space::S(), crate::theme::space::XS());
             for (n, (_, id, kind)) in run.iter().enumerate() {
                 if n > 0 {
                     // The label above names the first id only; the others get the same name
@@ -196,7 +196,7 @@ fn relation_run(
             }
         });
     });
-    ui.add_space(crate::theme::space::XS);
+    ui.add_space(crate::theme::space::XS());
 }
 
 /// A record id with its kind icon in front as one clickable unit, so a wrapping run never splits
@@ -209,7 +209,7 @@ fn linked_id(ui: &mut egui::Ui, id: &str, kind: &str) -> bool {
     let gap = 4.0;
     let galley = ui
         .painter()
-        .layout_no_wrap(id.to_string(), crate::widgets::id_font(), TEXT);
+        .layout_no_wrap(id.to_string(), crate::widgets::id_font(), TEXT());
     let size = egui::vec2(icon + gap + galley.size().x, galley.size().y.max(icon));
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let mid = rect.center().y;
@@ -224,7 +224,7 @@ fn linked_id(ui: &mut egui::Ui, id: &str, kind: &str) -> bool {
         crate::theme::kind_color(kind),
     );
     let at = egui::pos2(rect.left() + icon + gap, mid - galley.size().y / 2.0);
-    ui.painter().galley(at, galley, TEXT);
+    ui.painter().galley(at, galley, TEXT());
     let name = id.to_string();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -251,8 +251,8 @@ fn history_link(ui: &mut egui::Ui, i: &Inspector, acts: &mut Vec<PanelAction>) {
     }
     let s = if n == 1 { "" } else { "s" };
     let name = format!("{n} status change{s} \u{2197}");
-    let size = crate::theme::size::SMALL;
-    let color = crate::theme::ACCENT_TEXT;
+    let size = crate::theme::size::SMALL();
+    let color = crate::theme::ACCENT_TEXT();
     let r = ui
         .horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
@@ -325,7 +325,7 @@ fn inspector_panel(
     let i = match ans {
         Ok(i) => i,
         Err(e) => {
-            ui.label(RichText::new(format!("Error: {e}")).color(ROSE));
+            ui.label(RichText::new(format!("Error: {e}")).color(ROSE()));
             return;
         }
     };
@@ -413,12 +413,12 @@ fn inspector_body(
             format!("Viewing {}", m.revision_label())
         };
         Frame::new()
-            .stroke(Stroke::new(1.0, AMBER))
-            .fill(AMBER.gamma_multiply(0.12))
-            .corner_radius(CornerRadius::same(4))
+            .stroke(Stroke::new(1.0, AMBER()))
+            .fill(AMBER().gamma_multiply(0.12))
+            .corner_radius(CornerRadius::same(crate::theme::radius::WIDGET()))
             .inner_margin(Margin::symmetric(10, 4))
             .show(ui, |ui| {
-                ui.add(Label::new(amber(text).size(crate::theme::size::SMALL)).truncate());
+                ui.add(Label::new(amber(text).size(crate::theme::size::SMALL())).truncate());
             });
         ui.add_space(8.0);
     }
@@ -431,8 +431,8 @@ fn inspector_body(
             t,
             0.0,
             egui::TextFormat {
-                font_id: crate::fonts::semibold(crate::theme::size::TITLE),
-                color: TEXT,
+                font_id: crate::fonts::font(crate::fonts::Role::Title),
+                color: TEXT(),
                 ..Default::default()
             },
         );
@@ -458,7 +458,7 @@ fn inspector_body(
         }
     });
     if let Some((_, Err(e))) = m.retro.as_ref().filter(|_| own) {
-        ui.label(RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE));
+        ui.label(RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE()));
     }
     // The statement, or the body's first paragraph with the list it introduces, under the title.
     let lead = i
@@ -473,9 +473,9 @@ fn inspector_body(
             &t,
             0.0,
             egui::TextFormat {
-                font_id: egui::FontId::proportional(crate::theme::size::BODY),
-                color: crate::theme::TEXT_2,
-                line_height: Some(crate::theme::size::BODY * 1.6),
+                font_id: egui::FontId::proportional(crate::theme::size::BODY()),
+                color: crate::theme::TEXT_2(),
+                line_height: Some(crate::theme::size::BODY() * 1.6),
                 ..Default::default()
             },
         );
@@ -557,7 +557,7 @@ fn field_value(ui: &mut egui::Ui, m: &Model, v: &str, out: &mut Vec<Command>) {
     if looks_like_id(x) {
         one(ui, x, out);
     } else {
-        ui.add(Label::new(RichText::new(x).color(TEXT)).wrap());
+        ui.add(Label::new(RichText::new(x).color(TEXT())).wrap());
     }
 }
 
@@ -582,7 +582,7 @@ pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>, acts: &mut
     let i = match ans {
         Ok(i) => i,
         Err(e) => {
-            ui.label(RichText::new(format!("Error: {e}")).color(ROSE));
+            ui.label(RichText::new(format!("Error: {e}")).color(ROSE()));
             return;
         }
     };
@@ -654,10 +654,10 @@ fn rests_on(
         if !s.also_supports.is_empty() {
             // Indented to the id of the row above, so it reads as part of that row.
             ui.horizontal(|ui| {
-                ui.add_space(crate::theme::space::L + crate::theme::space::S);
+                ui.add_space(crate::theme::space::L() + crate::theme::space::S());
                 ui.label(
                     muted(format!("also supports: {}", s.also_supports.join(", ")))
-                        .size(crate::theme::size::SMALL),
+                        .size(crate::theme::size::SMALL()),
                 );
             });
         }
@@ -689,14 +689,19 @@ fn list_or_none(ui: &mut egui::Ui, m: &Model, ids: &[String], out: &mut Vec<Comm
 
 /// A commit hash in a small mono chip, painted so it does not stretch with its row.
 fn commit_chip(ui: &mut egui::Ui, commit: &str) {
-    let font = egui::FontId::monospace(crate::theme::size::SMALL);
-    let galley = ui.painter().layout_no_wrap(commit.to_owned(), font, TEXT_3);
+    let font = crate::fonts::sized(crate::fonts::Role::Mono, crate::theme::size::SMALL());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(commit.to_owned(), font, TEXT_3());
     let size = galley.size() + egui::vec2(12.0, 6.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter().rect_filled(
+        rect,
+        CornerRadius::same(crate::theme::radius::WIDGET()),
+        RAISED(),
+    );
     ui.painter()
-        .rect_filled(rect, CornerRadius::same(4), RAISED);
-    ui.painter()
-        .galley(rect.center() - galley.size() / 2.0, galley, TEXT_3);
+        .galley(rect.center() - galley.size() / 2.0, galley, TEXT_3());
     let t = commit.to_owned();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, t.clone()));
 }
@@ -719,7 +724,7 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
     let i = match ans {
         Ok(i) => i,
         Err(e) => {
-            ui.label(RichText::new(format!("Error: {e}")).color(ROSE));
+            ui.label(RichText::new(format!("Error: {e}")).color(ROSE()));
             return;
         }
     };
@@ -735,7 +740,10 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(crate::theme::heading("Timeline", crate::theme::size::BODY));
+                ui.label(crate::theme::heading(
+                    "Timeline",
+                    crate::theme::size::BODY(),
+                ));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(muted(format!(
                         "{} change{}",

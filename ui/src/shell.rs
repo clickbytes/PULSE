@@ -404,7 +404,7 @@ impl TabViewer for Viewer<'_> {
         // Every docked panel on PANEL, the colour of its active tab, so a tab and its panel read as
         // one piece; the chrome round them is CHROME (docs/THEME.md, look round 3). The graph
         // paints its own CHROME canvas inside the Relations panel.
-        let fill = theme::PANEL;
+        let fill = theme::PANEL();
         ui.painter()
             .rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, fill);
         let frame = egui::Frame::new()

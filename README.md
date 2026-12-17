@@ -15,6 +15,7 @@ Requirements: a Rust toolchain, `git` on the `PATH`, and Python 3 for the oracle
 | What | Command |
 |---|---|
 | The window on a research repository | `cargo run -p pulse-ui --release -- D:\Git\origins\half-life-3` |
+| The window with the DevTool theme editor (debug build only; Ctrl+K, type `devtool`) | `cargo run -p pulse-ui -- D:\Git\origins\half-life-3` |
 | The window with the wgpu renderer (for machines without OpenGL 2) | `PULSE_RENDERER=wgpu cargo run -p pulse-ui --release --features wgpu -- <repo>`; in PowerShell set `$env:PULSE_RENDERER="wgpu"` first |
 | The command line | `cargo run -p pulse --release -- inbox <repo>`; every command is in [docs/CLI.md](docs/CLI.md) |
 | A keyboard walkthrough of the window | [docs/UI-WALKTHROUGH.md](docs/UI-WALKTHROUGH.md) |

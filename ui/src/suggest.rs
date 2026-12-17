@@ -1,7 +1,7 @@
 //! The suggestions dropdown under the header's filter field: records of the outline and window
 //! commands. Keys are taken in `handle_keys`; the field and popup are drawn in `panels::top_bar`.
 use crate::theme::{HOVER, LINE, OVERLAY, SELECTED, TEXT, TEXT_3};
-use crate::widgets::{kind_icon, paint_icon, ROW};
+use crate::widgets::{kind_icon, paint_icon};
 use crate::{Model, Region};
 use eframe::egui::{
     self, Color32, CornerRadius, FontId, Key, Modifiers, Pos2, Rect, Sense, Stroke, Vec2,
@@ -37,6 +37,11 @@ pub(crate) enum Item {
         name: &'static str,
         help: &'static str,
         key: &'static str,
+    },
+    /// A DevTool command (debug builds only, `devtool::COMMANDS`).
+    Dev {
+        name: &'static str,
+        help: &'static str,
     },
 }
 
@@ -94,6 +99,16 @@ fn items(m: &Model) -> Vec<Item> {
                 key: c.key,
             }),
     );
+    if crate::devtool::enabled() {
+        out.extend(
+            crate::devtool::COMMANDS
+                .iter()
+                .filter(|(name, help)| {
+                    name.contains(&q) || (q.len() >= HELP_FROM && help.to_lowercase().contains(&q))
+                })
+                .map(|&(name, help)| Item::Dev { name, help }),
+        );
+    }
     out
 }
 
@@ -161,6 +176,10 @@ fn run(m: &mut Model, item: Item, in_tab: bool, out: &mut Vec<Command>) {
                 _ => {}
             }
         }
+        Item::Dev { name, .. } => {
+            out.push(Command::SetFilterText(String::new()));
+            m.devtool.pending = Some(name);
+        }
     }
 }
 
@@ -215,9 +234,9 @@ pub(crate) fn show(
         .fixed_pos(Pos2::new(x, field.bottom() + 4.0))
         .show(ctx, |ui| {
             egui::Frame::new()
-                .fill(OVERLAY)
-                .stroke(Stroke::new(1.0, LINE))
-                .corner_radius(CornerRadius::same(7))
+                .fill(OVERLAY())
+                .stroke(Stroke::new(1.0, LINE()))
+                .corner_radius(CornerRadius::same(crate::theme::radius::POPUP()))
                 .inner_margin(egui::Margin::same(4))
                 .shadow(ui.visuals().popup_shadow)
                 .show(ui, |ui| {
@@ -263,15 +282,22 @@ fn text(ui: &egui::Ui, at: Pos2, width: f32, s: &str, font: FontId, color: Color
 }
 
 fn row(ui: &mut egui::Ui, item: &Item, selected: bool) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), crate::theme::size::ROW()),
+        Sense::click(),
+    );
     if selected || resp.hovered() {
-        let fill = if selected { SELECTED } else { HOVER };
-        ui.painter().rect_filled(rect, CornerRadius::same(4), fill);
+        let fill = if selected { SELECTED() } else { HOVER() };
+        ui.painter().rect_filled(
+            rect,
+            CornerRadius::same(crate::theme::radius::WIDGET()),
+            fill,
+        );
     }
-    let strong = TEXT;
+    let strong = TEXT();
     let y = rect.center().y;
-    let medium = crate::fonts::medium(crate::theme::size::BODY);
-    let plain = FontId::proportional(crate::theme::size::BODY);
+    let medium = crate::fonts::font(crate::fonts::Role::Body);
+    let plain = FontId::proportional(crate::theme::size::BODY());
     let icon = Rect::from_center_size(Pos2::new(rect.left() + 14.0, y), Vec2::splat(15.0));
     let mut x = rect.left() + 30.0;
     let mut right = rect.right() - 8.0;
@@ -281,24 +307,29 @@ fn row(ui: &mut egui::Ui, item: &Item, selected: bool) -> egui::Response {
             // id neutral, the title muted.
             let color = crate::panels::kind_color(kind);
             paint_icon(ui, kind_icon(kind), icon, color);
-            let font = crate::widgets::id_font();
-            x += text(ui, Pos2::new(x, y), right - x, id, font, TEXT) + 8.0;
-            text(ui, Pos2::new(x, y), right - x, title, plain, TEXT_3);
+            let font = crate::fonts::id();
+            x += text(ui, Pos2::new(x, y), right - x, id, font, TEXT()) + 8.0;
+            text(ui, Pos2::new(x, y), right - x, title, plain, TEXT_3());
             format!("Suggestion {id}")
         }
         Item::Window { name, help, key } => {
             // No glyph for a command: its name starts in the column the record ids start in.
             let g = ui
                 .painter()
-                .layout_no_wrap(key.to_string(), plain.clone(), TEXT_3);
+                .layout_no_wrap(key.to_string(), plain.clone(), TEXT_3());
             right -= g.size().x;
             ui.painter()
-                .galley(Pos2::new(right, y - g.size().y / 2.0), g, TEXT_3);
+                .galley(Pos2::new(right, y - g.size().y / 2.0), g, TEXT_3());
             right -= 8.0;
             let words = name.replace('_', " ");
             x += text(ui, Pos2::new(x, y), right - x, &words, medium, strong) + 8.0;
-            text(ui, Pos2::new(x, y), right - x, help, plain, TEXT_3);
+            text(ui, Pos2::new(x, y), right - x, help, plain, TEXT_3());
             format!("Command {words}")
+        }
+        Item::Dev { name, help } => {
+            x += text(ui, Pos2::new(x, y), right - x, name, medium, strong) + 8.0;
+            text(ui, Pos2::new(x, y), right - x, help, plain, TEXT_3());
+            format!("Command {name}")
         }
     };
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
