@@ -1,0 +1,19 @@
+{
+  "fonts": {
+    "body": { "size": 12.0 },
+    "small": { "size": 11.0 },
+    "pill": { "size": 11.0 },
+    "button": { "size": 12.0 },
+    "strong": { "size": 12.0 },
+    "id": { "size": 12.0 },
+    "caption": { "size": 10.0 },
+    "title": { "size": 15.0 },
+    "logo": { "size": 15.0 },
+    "mono": { "size": 12.0 }
+  },
+  "sizes": {
+    "row": 25.0,
+    "table_row": 27.0,
+    "band": 27.0
+  }
+}

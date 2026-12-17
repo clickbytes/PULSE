@@ -12,6 +12,7 @@ use std::sync::{LazyLock, RwLock};
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, TextStyle};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::fonts::Role;
 
@@ -425,12 +426,55 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// A theme from JSON. Any key the text leaves out keeps the built-in value, at every depth (a
+    /// partial font role keeps its own size, not the size a bare `FontSpec` would have).
     pub fn from_json(text: &str) -> Result<Theme, String> {
-        serde_json::from_str(text).map_err(|e| format!("theme JSON: {e}"))
+        let given: Value = serde_json::from_str(text).map_err(|e| format!("theme JSON: {e}"))?;
+        let mut merged = serde_json::to_value(Theme::default()).unwrap_or(Value::Null);
+        overlay(&mut merged, given);
+        serde_json::from_value(merged).map_err(|e| format!("theme JSON: {e}"))
     }
 
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_default()
+    }
+
+    /// The JSON of the tokens that differ from `base`: an object keeps only its differing children,
+    /// and nothing differing gives `{}`. A profile file is this, taken against the built-in theme.
+    pub fn diff_json(&self, base: &Theme) -> String {
+        let value = serde_json::to_value(self).unwrap_or(Value::Null);
+        let base = serde_json::to_value(base).unwrap_or(Value::Null);
+        let diff = json_diff(&value, &base).unwrap_or_else(|| Value::Object(Default::default()));
+        serde_json::to_string_pretty(&diff).unwrap_or_default()
+    }
+}
+
+/// Writes `over` onto `base`: objects merge key by key, anything else replaces.
+fn overlay(base: &mut Value, over: Value) {
+    match (base, over) {
+        (Value::Object(b), Value::Object(o)) => {
+            for (k, v) in o {
+                overlay(b.entry(k).or_insert(Value::Null), v);
+            }
+        }
+        (base, over) => *base = over,
+    }
+}
+
+/// The part of `v` that differs from `base`, or `None` when nothing does.
+fn json_diff(v: &Value, base: &Value) -> Option<Value> {
+    match (v, base) {
+        (Value::Object(a), Value::Object(b)) => {
+            let map: serde_json::Map<String, Value> = a
+                .iter()
+                .filter_map(|(k, x)| match b.get(k) {
+                    Some(y) => json_diff(x, y).map(|d| (k.clone(), d)),
+                    None => Some((k.clone(), x.clone())),
+                })
+                .collect();
+            (!map.is_empty()).then_some(Value::Object(map))
+        }
+        _ => (v != base).then(|| v.clone()),
     }
 }
 
@@ -963,26 +1007,36 @@ pub fn heading(text: impl Into<String>, size: f32) -> egui::RichText {
         .color(TEXT())
 }
 
+fn lum(c: Color32) -> f64 {
+    let f = |v: u8| {
+        let v = v as f64 / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * f(c.r()) + 0.7152 * f(c.g()) + 0.0722 * f(c.b())
+}
+
+/// The WCAG contrast ratio of two colours, from 1 (none) to 21 (black on white).
+pub fn contrast(a: Color32, b: Color32) -> f64 {
+    let (x, y) = (lum(a), lum(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+/// The lowest contrast of `c` on the six surfaces of `theme` (chrome to selected).
+pub fn min_contrast_on_surfaces(theme: &Theme, c: Color32) -> f64 {
+    let s = &theme.colors;
+    [s.chrome, s.panel, s.raised, s.overlay, s.hover, s.selected]
+        .iter()
+        .map(|surface| contrast(c, surface.0))
+        .fold(f64::INFINITY, f64::min)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn lum(c: Color32) -> f64 {
-        let f = |v: u8| {
-            let v = v as f64 / 255.0;
-            if v <= 0.04045 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * f(c.r()) + 0.7152 * f(c.g()) + 0.0722 * f(c.b())
-    }
-
-    fn contrast(a: Color32, b: Color32) -> f64 {
-        let (x, y) = (lum(a), lum(b));
-        (x.max(y) + 0.05) / (x.min(y) + 0.05)
-    }
 
     #[test]
     fn text_is_readable_on_every_surface() {
@@ -1046,5 +1100,55 @@ mod tests {
         assert!(e.contains("#rrggbb"), "{e}");
         let e = Theme::from_json(r#"{"radius": {"pil": 9}}"#).unwrap_err();
         assert!(e.contains("pil"), "{e}");
+    }
+
+    #[test]
+    fn a_default_theme_diff_is_empty() {
+        assert_eq!(Theme::default().diff_json(&Theme::default()), "{}");
+    }
+
+    #[test]
+    fn the_diff_keeps_only_what_differs() {
+        let mut t = Theme::default();
+        t.radius.pill = 9;
+        let text = t.diff_json(&Theme::default());
+        assert_eq!(text, "{\n  \"radius\": {\n    \"pill\": 9\n  }\n}");
+        assert_eq!(Theme::from_json(&text).unwrap(), t);
+    }
+
+    #[test]
+    fn a_partial_font_role_keeps_its_own_size() {
+        // A bare FontSpec would default to 13 points; the caption keeps its 11.
+        let t = Theme::from_json(r#"{"fonts": {"caption": {"weight": 600}}}"#).unwrap();
+        assert_eq!(t.fonts.caption.weight, 600);
+        assert_eq!(t.fonts.caption.size, 11.0);
+        assert_eq!(t.fonts.caption.letter_spacing, 0.5);
+    }
+
+    #[test]
+    fn every_profile_is_a_partial_theme_that_differs_from_the_default() {
+        let dir = crate::devtool::profiles_dir();
+        let mut seen = 0;
+        for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let t = Theme::from_json(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            assert_ne!(t, Theme::default(), "{}", path.display());
+            let back = Theme::from_json(&t.diff_json(&Theme::default())).unwrap();
+            assert_eq!(back, t, "{}", path.display());
+            seen += 1;
+        }
+        assert!(seen >= 6, "only {seen} profiles in {}", dir.display());
+    }
+
+    #[test]
+    fn high_contrast_text_3_reaches_7_to_1_on_every_surface() {
+        let path = crate::devtool::profiles_dir().join("high-contrast.json");
+        let t = Theme::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let r = min_contrast_on_surfaces(&t, t.colors.text_3.0);
+        assert!(r >= 7.0, "TEXT_3 at {r:.2}:1");
     }
 }

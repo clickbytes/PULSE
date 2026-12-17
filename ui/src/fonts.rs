@@ -94,6 +94,14 @@ pub fn sized(role: Role, size: f32) -> FontId {
     FontId::new(size, family(role))
 }
 
+/// The DevTool's own text: a fixed family (bundled Inter Regular) that no theme can change, so the
+/// editor reads the same whatever it edits.
+pub fn devtool_font(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name(DEVTOOL_FAMILY.into()))
+}
+
+const DEVTOOL_FAMILY: &str = "devtool";
+
 /// The id face at the id size: one look for every record id.
 pub fn id() -> FontId {
     font(Role::Id)
@@ -390,6 +398,21 @@ fn definitions(fonts: &theme::Fonts) -> (FontDefinitions, Installed) {
         let chain = std::iter::once(key).chain(rest.iter().cloned()).collect();
         defs.families.insert(family(role), chain);
     }
+    // The DevTool's family: Inter Regular with the built-in nudge, whatever the theme says.
+    let devtool_key = "devtool-Inter-Regular".to_owned();
+    let tweak = FontTweak {
+        y_offset_factor: theme::Fonts::default().y_offset,
+        ..Default::default()
+    };
+    defs.font_data.insert(
+        devtool_key.clone(),
+        Arc::new(FontData::from_static(INTER_REGULAR).tweak(tweak)),
+    );
+    let chain = std::iter::once(devtool_key)
+        .chain(proportional_fallbacks)
+        .collect();
+    defs.families
+        .insert(FontFamily::Name(DEVTOOL_FAMILY.into()), chain);
     (defs, info)
 }
 
@@ -527,6 +550,25 @@ mod tests {
         assert!(info.errors.is_empty(), "{:?}", info.errors);
         assert_eq!(first(&defs, Role::Title), f.title.face);
         assert_eq!(first(&defs, Role::Body), "Inter-Regular");
+    }
+
+    #[test]
+    fn the_devtool_family_is_the_same_whatever_the_theme() {
+        let devtool = FontFamily::Name("devtool".into());
+        let fixed = "devtool-Inter-Regular";
+        let (plain, _) = definitions(&theme::Fonts::default());
+        let (other, _) = definitions(&theme::Fonts {
+            family: "No Such Family 123".into(),
+            y_offset: 0.5,
+            ..Default::default()
+        });
+        assert_eq!(plain.families[&devtool][0], fixed);
+        assert_eq!(other.families[&devtool][0], fixed);
+        assert_eq!(
+            plain.font_data[fixed].tweak.y_offset_factor,
+            other.font_data[fixed].tweak.y_offset_factor
+        );
+        assert!(plain.families[&devtool].len() > 1);
     }
 
     #[test]

@@ -1,0 +1,8 @@
+{
+  "fonts": {
+    "family": "IBM Plex Sans",
+    "mono_family": "IBM Plex Mono",
+    "y_offset": 0.04,
+    "mono_y_offset": 0.0
+  }
+}

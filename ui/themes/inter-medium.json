@@ -1,0 +1,12 @@
+{
+  "fonts": {
+    "body": { "weight": 500 },
+    "small": { "weight": 500 },
+    "pill": { "weight": 500 },
+    "button": { "weight": 500 },
+    "id": { "weight": 600 },
+    "strong": { "weight": 600 },
+    "caption": { "weight": 600 },
+    "title": { "weight": 600 }
+  }
+}

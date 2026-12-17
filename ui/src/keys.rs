@@ -52,6 +52,21 @@ impl PulseApp {
                 m.rescan_projects();
             }
         });
+        // The DevTool (debug builds only): F12 opens or closes its window, F11 swaps A and B.
+        if crate::devtool::enabled() {
+            let (window, swap) = ctx.input_mut(|i| {
+                (
+                    i.consume_key(Modifiers::NONE, Key::F12),
+                    i.consume_key(Modifiers::NONE, Key::F11),
+                )
+            });
+            if window {
+                m.devtool.open = !m.devtool.open;
+            }
+            if swap {
+                m.devtool.swap_ab();
+            }
+        }
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             m.picker_open = false;
             m.help_open = false;
