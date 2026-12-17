@@ -76,7 +76,7 @@ flowchart LR
 - A missing or non-repository entry is shown with its health and cannot be opened; it can be removed.
 - When the list is empty, the dialog says how to add the first project and still offers the recent repositories.
 - A typed path that is opened, not added, still works as today (the old Open card), so nothing is lost.
-- The scan runs when the dialog opens and after each change. It reads at most one directory per root, on the UI thread. A root on a slow network drive is a risk, recorded as R-SH1; the scan moves to the worker if it is ever measured above one frame.
+- The scan runs when the dialog opens and after each change. It reads at most one directory per root, on a short-lived thread of its own (S1b); the dialog shows the last list until the answer arrives, and a newer scan supersedes an older one.
 - There is no native file picker, because that needs a new dependency (O10 below).
 
 ## 5. The docked shell (planned)
@@ -122,7 +122,7 @@ flowchart TD
 | Step | Done when |
 |---|---|
 | S1 | Adding a pinned project and a root, restarting, and opening an entry by keys works in a kittest test; `tests/projects.rs` covers the scan rules. **Met** (4f60a6e and later), except that the control channel has no project commands yet. |
-| S1b | The scan runs off the UI thread (R-SH1, SH1-6: 846 ms for 5000 folders in a debug build). The view worker exists only while a repository is open, and the start dialog runs without one, so this needs its own short-lived thread. Today's API and tests also expect the scan to finish at once (`add_project` then `visible_projects`). Not started. |
+| S1b | The scan runs off the UI thread (R-SH1, SH1-6: 846 ms for 5000 folders in a debug build). The view worker exists only while a repository is open, and the start dialog runs without one, so this needs its own short-lived thread. Done (2026-12-17, a7c218d): `Model::rescan_projects` starts the thread, `poll_scan` takes the newest answer each frame, and `is_pending` counts the scan so tests settle on it. Adding and removing still change the saved list at once. |
 | S2 | The default layout has the four regions, an old saved layout still loads, and the walkthrough and attack still pass (16/16, 20/20). **Met** in 1413684 and the next commit: the four regions, Explorer (projects), the rail, and the Ctrl+B and Ctrl+J toggles (test `ctrl_b_and_ctrl_j_...`). The real window on Windows passed walkthrough 16/16 and attack 20/20 with exit code 0 on the new layout. |
 | S3 | Explorer lists the open project's claims; Ctrl+B and Ctrl+J toggle and restore. **Met**: `Session::outline` (Haiku; 98 records in half-life-3 at HEAD, counted outside the core) is read on the worker only while an Explorer tab is in the dock. Groups of more than 12 records start folded, and a click selects the record (test `the_explorer_lists_...`). The toggles came with S2. |
 | S4 | Two revisions of one claim open side by side (UX.md "Documents"). Partial: the Relations document, which follows the selection, comes first. Tabs per record are still to do: Tab is a Copy enum stored in the layout, so record tabs need a separate list of open ids. |
@@ -134,4 +134,4 @@ flowchart TD
 - **D40 (proposed with S1):** the project list is shell state, stored in the state file under `layout.projects`. Discovery is filesystem-only, at depth 1, and never runs git or writes. It belongs to `pulse::projects` so that it is tested without a window.
 - **O10 (owner):** should the window use a native folder picker (the `rfd` crate, a new dependency)? Until then a typed path is used.
 - **O11 (owner):** should a root list nested repositories (depth 2), such as `D:\Git\physics\*`, which sits one level under `D:\Git`? Today the answer is to add `D:\Git\physics` as its own root.
-- **R-SH1 (risk):** a root on a slow drive makes the dialog's scan slow on the UI thread. Measure, and move the scan to the worker if needed.
+- **R-SH1 (closed by S1b):** a root on a slow drive made the dialog's scan slow on the UI thread; the scan now runs on its own thread.

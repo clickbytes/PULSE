@@ -211,3 +211,14 @@ The owner asked for a full plan to polish the window after the prototype (fonts,
 | Not done | the flaky `busy` answer in CI (CI-WIN-BUSY in OPEN-ITEMS.md); per-record tabs, the lab switcher, a light theme (outside the plan) | |
 
 One snapshot test run ended with `STATUS_HEAP_CORRUPTION` (0xc0000374) during the E1 step; it did not recur in the later runs and was not investigated.
+
+## Look round 2 (2026-12-17, lead, two Sonnet workers at medium effort, two Haiku workers at high effort)
+
+The owner sent a screenshot of the real window at 1920x1080 and asked for the most careful analysis of what is still wrong; the lead listed 27 points. The owner approved a plan for four workers in three waves. All four worked in one checkout on one `target` folder, because the disk had no room for four worktree builds (about 5.5 GB per UI test build); each owned separate files, and test runs were serialised with a lock folder after concurrent runs clashed in the shared snapshot repository.
+
+| Step | Result | Evidence |
+|---|---|---|
+| Wave 1 | CI-WIN-BUSY cause (a 9 s view reload on the WARP runner after `set_revision`, longer than the 5 s request wait) and a client fix; the window icon; task and question icons; a status palette apart from kind colours; components `id_label`, `section_caption`, `record_row`, `value_chip`, `sub_band` with a gallery snapshot; breadcrumbs kind and id; region toggles on the rail; chips by fill; the open project heads the Explorer | e093d86, f9bb562; 123 UI tests; CI green on f9bb562 |
+| Wave 2 | Inspector title at most 3 lines, fields as chips, Evidence rows with titles and status pills; queue without the NEEDS column; Explorer kind groups as sub-bands; focus line on the focused tab only; graph and dialogs in the shared styles; the project scan on its own thread (S1b) | a7c218d; 124 UI and 265 workspace tests; real window on Windows 16/16 and 20/20 |
+| Lead fixes | the support status pill restored in Evidence after a worker dropped it; one mono id size `theme::size::ID`; the projects snapshot waits for the scan; "also supports" indented under its row | a7c218d |
+

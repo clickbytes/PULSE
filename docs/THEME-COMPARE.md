@@ -98,3 +98,33 @@ graph LR
 - **No simulated content.** The prototype shows agents, DEMO, Voice and a "Queue verification" action. The window shows only what `pulse::view` holds (D21). Places with no data stay out, or are disabled with the reason.
 - **Graph content.** The prototype's graph mixes experiments, runs and datasets. The window's Relations graph shows the record kinds the repository has.
 - **OS title bar.** It stays until the owner asks for a frameless window. A frameless window needs its own drag and resize handling.
+
+## 6. Look round 2: the 27 points from the 1920x1080 screenshot (2026-12-17)
+
+State after waves 1 and 2 (a7c218d). "Partial" says what is left.
+
+| # | Point | State |
+|---|---|---|
+| 1, 2 | Open tasks drew a check mark; questions a magnifier like the search field | Done: task is a circle with a dot, question a "?" in a circle |
+| 3 | Kind "question" and status "open" in the same blue | Done: `theme::status_color` is apart from the kind colours (open is a neutral grey-blue) |
+| 4 | "author" pill and NEEDS column said the same as the NEEDS YOU group | Done: no NEEDS column; other needs as a chip after the status |
+| 5 | Inspector titles of 6 lines | Done: at most 3 lines, the full title on hover |
+| 6, 7 | `[data]` as raw TOML; "body (no Statement section)" | Done: list values as chips, ids as id labels; the label is gone |
+| 8 | Bare ids and a bright "none" in Evidence | Done: rows with icon, id, title and status pill; "none" muted |
+| 9 | Four id styles | Done in queue, Inspector, Evidence, graph and suggestions (mono, `theme::size::ID`, kind colour). Partial: Explorer rows keep a bright id with the kind on the icon |
+| 10 | Three caption styles | Done: `section_caption` everywhere |
+| 11 | Flat Explorer hierarchy | Done: kind groups as `sub_band` under RECORDS |
+| 12 | A focus line on every active tab | Done: only on the focused tab |
+| 13, 20 | Heavy queue header; a separate "11 shown of 11" row | Done: bare header with a hairline, the count at its right end |
+| 14 | Relations twice, in Inspector and Evidence | Partial: the rule is written (Inspector: what the record declares; Evidence: reliance, with titles), fields that are links are not repeated; Evidence still lists sources that Direct relations also lists |
+| 15, 25 | Project and revision three times; low-contrast status bar | Done: breadcrumbs show kind and id only; "viewing" dropped at HEAD; pale status text |
+| 16, 27 | Region toggles in the breadcrumb; a dim disabled rail icon | Done: toggles at the bottom of the rail; disabled items brighter, with the reason on hover |
+| 17, 18 | "RESEARCH EXPLORER" caption; the open project missing from Projects | Done |
+| 19 | Wasted width in Evidence | Done above 700 px (three columns); no snapshot is that wide yet |
+| 21 | No visible scrollbar | Done (always shown, thin); not checked by eye |
+| 22, 24 | The filter hint; "(off)" on chips | Done |
+| 23 | Empty header space; labs | Out of scope (S5) |
+| 26 | Default window icon | Done: the pulse logo drawn in code |
+
+New from the real-window shot after wave 2: at a revision where the selected record is absent, the same rose "absent" box fills Inspector, Evidence and History at once; the projects dialog's "PROJECTS FOLDERS" caption is centred while the others are left-aligned.
+
