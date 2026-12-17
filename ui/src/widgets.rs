@@ -5,7 +5,7 @@ use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Stroke};
 
 use crate::theme::{
     size, ACCENT_LINE, BADGE_FILL, BADGE_TEXT, CAPTION, HOVER, LINE, MUTED, ROW_SELECTED, TEXT,
-    TEXT_SELECTED, TEXT_STRONG,
+    TEXT_SELECTED, TEXT_STRONG, TREE_ICON,
 };
 
 /// Row height of trees and lists (a little under the prototype's 31 px, for density).
@@ -51,6 +51,8 @@ pub fn icon_path(name: &str) -> Option<&'static str> {
         "grid" => "M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7",
         "clock" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2",
         "target" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 1v5M12 18v5M1 12h5M18 12h5",
+        "task" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M13.5 12a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0",
+        "question" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5",
         "pause" => "M8 5v14M16 5v14",
         _ => return None,
     })
@@ -181,8 +183,8 @@ pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>
 pub fn kind_icon(kind: &str) -> &'static str {
     match kind {
         "claims" | "registry claim" => "target",
-        "questions" => "search",
-        "tasks" => "check",
+        "questions" => "question",
+        "tasks" => "task",
         "decisions" => "branch",
         "sources" => "file",
         "iterations" => "clock",
@@ -409,4 +411,201 @@ pub fn toggle_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response 
     );
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, text));
     resp
+}
+
+/// A record id as a link: monospace 12 in the kind's colour, pointing-hand cursor, the id as its
+/// accessible name. The caller reacts to `clicked()`.
+pub fn id_label(ui: &mut egui::Ui, id: &str, kind: &str) -> egui::Response {
+    let text = RichText::new(id)
+        .font(egui::FontId::monospace(12.0))
+        .color(crate::graph::kind_color(kind));
+    let resp = ui
+        .add(egui::Label::new(text).sense(Sense::click()))
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let name = id.to_string();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
+    resp
+}
+
+/// The one section caption of a panel: tracked uppercase, with the same space above and below.
+/// The accessible name is the text as given.
+pub fn section_caption(ui: &mut egui::Ui, text: &str) {
+    use crate::theme::space;
+    ui.add_space(space::S);
+    let resp = ui.add(egui::Label::new(crate::theme::caption(
+        &text.to_uppercase(),
+    )));
+    let name = text.to_string();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, name.clone()));
+    ui.add_space(space::XS);
+}
+
+/// A record in a list: the kind's icon, the id and the muted title. The accessible name is the id.
+pub fn record_row(
+    ui: &mut egui::Ui,
+    kind: &str,
+    id: &str,
+    title: &str,
+    selected: bool,
+) -> egui::Response {
+    let mut row = TreeRow::new(id);
+    row.icon = Some((kind_icon(kind), crate::graph::kind_color(kind)));
+    row.detail = Some(title);
+    row.selected = selected;
+    tree_row(ui, row)
+}
+
+/// A small neutral chip for a list value (a kind of data, a tag).
+pub fn value_chip(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    use crate::theme::{INPUT, INPUT_LINE};
+    let galley =
+        ui.painter()
+            .layout_no_wrap(text.to_string(), crate::fonts::medium(size::SMALL), MUTED);
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(galley.size().x + 14.0, 18.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, CornerRadius::same(5), INPUT);
+    p.rect_stroke(
+        rect,
+        CornerRadius::same(5),
+        Stroke::new(1.0, INPUT_LINE),
+        egui::StrokeKind::Inside,
+    );
+    p.galley(rect.center() - galley.size() / 2.0, galley, MUTED);
+    let name = text.to_string();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, name.clone()));
+    resp
+}
+
+/// Indent of a sub-section header.
+const SUB_INDENT: f32 = 12.0;
+
+/// A sub-section header inside a section: no fill, indented, a chevron, the caption in capitals
+/// and its count (a trailing "(10)" or "\u{b7} 10") as a badge on the right. The accessible name
+/// is `caption` as given. Returns whether it is open (persisted by `id`).
+pub fn sub_band(ui: &mut egui::Ui, id: &str, caption: &str, default_open: bool) -> bool {
+    let id = ui.make_persistent_id(id);
+    let open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(default_open);
+    let width = ui.available_width();
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, ROW), Sense::click());
+    let p = ui.painter().clone();
+    let chevron = Rect::from_center_size(
+        egui::pos2(rect.left() + SUB_INDENT + CHEVRON / 2.0, rect.center().y),
+        egui::Vec2::splat(CHEVRON),
+    );
+    paint_icon(ui, if open { "down" } else { "chev" }, chevron, CAPTION);
+    let left = rect.left() + SUB_INDENT + CHEVRON + ICON_GAP;
+    paint_caption(ui, &p, left, rect.right(), rect.center().y, caption);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, caption));
+    let open = if resp.clicked() { !open } else { open };
+    ui.data_mut(|d| d.insert_temp(id, open));
+    open
+}
+
+/// Every component in every state, on the panel background (docs/THEME.md T7). Drawn by
+/// `theme::gallery` for the `gallery` snapshot.
+pub fn gallery(ui: &mut egui::Ui) {
+    let note = |ui: &mut egui::Ui, t: &str| {
+        ui.label(RichText::new(t).size(size::SMALL).color(MUTED));
+    };
+    egui::Frame::new()
+        .fill(crate::theme::PANEL)
+        .inner_margin(egui::Margin::same(PAD))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            note(ui, "section_caption");
+            section_caption(ui, "Research explorer");
+            note(ui, "section_band open / closed");
+            section_band(ui, "g-band-open", "PROJECTS \u{b7} 5", true);
+            section_band(ui, "g-band-closed", "Waiting (9)", false);
+            note(ui, "sub_band open / closed");
+            sub_band(ui, "g-sub-open", "questions (10)", true);
+            sub_band(ui, "g-sub-closed", "tasks (3)", false);
+            note(ui, "tree_row normal / selected");
+            let mut r = TreeRow::new("C-0012");
+            r.icon = Some(("target", TREE_ICON));
+            r.detail = Some("A claim title that is long enough to be cut at the edge of the panel");
+            r.count = Some(4);
+            tree_row(ui, r);
+            let mut r = TreeRow::new("C-0013");
+            r.icon = Some(("target", TREE_ICON));
+            r.detail = Some("Selected row");
+            r.selected = true;
+            r.dot = Some(crate::theme::MINT);
+            tree_row(ui, r);
+            note(ui, "record_row per kind, id_label per kind");
+            for (kind, id) in [
+                ("claims", "C-0012"),
+                ("questions", "Q-0003"),
+                ("tasks", "T-0007"),
+                ("decisions", "D-0001"),
+                ("sources", "S-0002"),
+                ("hypotheses", "H-0004"),
+                ("findings", "F-0005"),
+                ("conflicts", "X-0006"),
+                ("experiments", "E-0008"),
+            ] {
+                record_row(ui, kind, id, "A record title", kind == "tasks");
+            }
+            ui.horizontal(|ui| {
+                for (kind, id) in [
+                    ("claims", "C-0012"),
+                    ("questions", "Q-0003"),
+                    ("tasks", "T-0007"),
+                    ("decisions", "D-0001"),
+                    ("sources", "S-0002"),
+                    ("hypotheses", "H-0004"),
+                    ("findings", "F-0005"),
+                    ("conflicts", "X-0006"),
+                    ("experiments", "E-0008"),
+                ] {
+                    id_label(ui, id, kind);
+                }
+            });
+            note(ui, "value_chip");
+            ui.horizontal(|ui| {
+                for t in ["data", "model", "literature"] {
+                    value_chip(ui, t);
+                }
+            });
+            note(ui, "pills per status");
+            ui.horizontal_wrapped(|ui| {
+                for s in [
+                    "open",
+                    "proposed",
+                    "reported",
+                    "accepted",
+                    "done",
+                    "closed",
+                    "withdrawn",
+                    "rejected",
+                    "contested",
+                    "other",
+                ] {
+                    crate::panels::status_pill(ui, s);
+                }
+            });
+            note(ui, "buttons");
+            primary_button(ui, "Primary action");
+            ui.horizontal(|ui| {
+                toggle_button(ui, "On", true);
+                toggle_button(ui, "Off", false);
+            });
+            note(ui, "badge");
+            ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(60.0, 20.0), Sense::hover());
+                let p = ui.painter().clone();
+                badge(&p, rect.left() + 24.0, rect.center().y, "7");
+                badge(&p, rect.left() + 60.0, rect.center().y, "128");
+            });
+            note(ui, "icons");
+            ui.horizontal(|ui| {
+                for name in [
+                    "task", "question", "target", "branch", "file", "clock", "alert",
+                ] {
+                    let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(18.0), Sense::hover());
+                    paint_icon(ui, name, rect, TEXT);
+                }
+            });
+        });
 }

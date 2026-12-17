@@ -51,12 +51,35 @@ pub const KIND_FINDING: Color32 = Color32::from_rgb(0x55, 0xda, 0xbb);
 pub const KIND_CONFLICT: Color32 = Color32::from_rgb(0xff, 0x87, 0x9f);
 pub const KIND_SOURCE: Color32 = Color32::from_rgb(0x7c, 0xbc, 0xff);
 pub const KIND_EXPERIMENT: Color32 = Color32::from_rgb(0xff, 0xbc, 0x70);
+// Statuses (never the kind colours): open is a neutral grey-blue, the rest follow the meaning.
+pub const STATUS_OPEN: Color32 = Color32::from_rgb(0x8f, 0xa3, 0xc4);
+pub const STATUS_PROPOSED: Color32 = Color32::from_rgb(0xb0, 0x8c, 0xff);
+pub const STATUS_CONTESTED: Color32 = Color32::from_rgb(0xf0, 0x8f, 0xc8);
 /// Tree icons that do not stand for a record kind.
 pub const TREE_ICON: Color32 = Color32::from_rgb(0xac, 0xaf, 0xc1);
 // Section band and count badge.
 pub const BAND_FILL: Color32 = Color32::from_rgb(0x25, 0x27, 0x30);
 pub const BADGE_FILL: Color32 = Color32::from_rgb(0x34, 0x36, 0x44);
 pub const BADGE_TEXT: Color32 = Color32::from_rgb(0xcd, 0xd0, 0xdf);
+
+/// The colour of a status pill (its fill is a dark tint of it, its text a paler one).
+pub fn status_color(status: &str) -> Color32 {
+    match status {
+        "open" => STATUS_OPEN,
+        "proposed" => STATUS_PROPOSED,
+        "reported" | "accepted" | "done" | "closed" => MINT,
+        "withdrawn" | "rejected" => ROSE,
+        "contested" => STATUS_CONTESTED,
+        _ => MUTED,
+    }
+}
+
+/// Draws the component gallery (docs/THEME.md T7), for the `gallery` snapshot test.
+#[doc(hidden)]
+pub fn gallery(ui: &mut egui::Ui) {
+    apply(ui.ctx());
+    crate::widgets::gallery(ui);
+}
 
 pub fn apply(ctx: &egui::Context) {
     let flag = egui::Id::unique("pulse-themed");

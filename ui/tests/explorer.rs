@@ -2,13 +2,12 @@
 mod support;
 use eframe::egui::vec2;
 use egui_kittest::kittest::Queryable;
-use support::window_stable;
+use support::{window, window_stable};
 
 #[test]
 fn the_explorer_shows_its_sections() {
     let w = window_stable("explorer_sections", vec2(1280.0, 800.0));
     for label in [
-        "RESEARCH EXPLORER",
         "PROJECTS \u{b7} 0",
         "HALF-LIFE-3 \u{b7} RECORDS \u{b7} 98",
         "questions (10)",
@@ -24,6 +23,16 @@ fn the_explorer_shows_its_sections() {
         .query_all_by_label_contains("RECORDS \u{b7} 98")
         .next()
         .is_some());
+}
+
+/// The window's repository is not in the project list, yet the Projects section shows it first,
+/// under its folder name, and the list's empty hint is still there.
+#[test]
+fn the_open_project_heads_the_projects_when_not_listed() {
+    let w = window();
+    assert!(w.h.state().model.project_scan.entries.is_empty());
+    assert!(w.has("half-life-3"));
+    assert!(w.has("No projects in the list. Ctrl+O adds them."));
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! The panels: pure drawing of `pulse::view` answers. Clicks and keys become `Command`s in `out`.
-use crate::theme::{AMBER, CARD, LINE, MINT, MUTED, ROSE, SELECTION, SKY};
-use crate::{status_text, Model};
+use crate::theme::{AMBER, CARD, LINE, MINT, MUTED, ROSE, SELECTION};
+use crate::Model;
 use eframe::egui::{
     self, Color32, CornerRadius, Frame, Label, Margin, RichText, Sense, Stroke, TextEdit,
 };
@@ -38,13 +38,7 @@ pub(crate) fn kind_word(kind: &str) -> String {
 }
 
 pub(crate) fn status_color(status: &str) -> Color32 {
-    match status {
-        "open" => SKY,
-        "proposed" => SELECTION,
-        "reported" | "accepted" | "done" | "closed" => MINT,
-        "withdrawn" | "rejected" => ROSE,
-        _ => MUTED,
-    }
+    crate::theme::status_color(status)
 }
 
 /// A pill with the status as text (never colour alone). As in the prototype: a dark tint of the
@@ -236,17 +230,20 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                             Some(Err(e)) => ("?".to_string(), Some(e.clone())),
                             None => ("?".to_string(), None),
                         };
-                        // Laid out right to left: Ready first, then Needs author.
+                        // Laid out right to left: Ready first, then Needs author. The state is
+                        // in the fill; the accessible name keeps the "(on)" / "(off)" words.
                         let r = m.ui.filter.only_ready;
                         let state = if r { "on" } else { "off" };
-                        if ui.add(chip(format!("Ready ({state})"), r, MINT)).clicked() {
+                        if filter_chip(ui, "Ready".into(), format!("Ready ({state})"), r, MINT)
+                            .clicked()
+                        {
                             out.push(Command::ToggleReadyFilter);
                         }
                         let a = m.ui.filter.only_author;
                         let state = if a { "on" } else { "off" };
-                        let author_chip =
-                            chip(format!("Needs author \u{b7} {base} ({state})"), a, AMBER);
-                        if ui.add(author_chip).clicked() {
+                        let author = format!("Needs author \u{b7} {base}");
+                        let name = format!("{author} ({state})");
+                        if filter_chip(ui, author, name, a, AMBER).clicked() {
                             out.push(Command::ToggleAuthorFilter);
                         }
                         if let Some(e) = count_error {
@@ -263,10 +260,10 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
             let (lo, hi) = (left.right() + 12.0, right.left() - 12.0);
             let w = (hi - lo).clamp(60.0, 520.0);
             let cx = full.center().x.min(hi - w / 2.0).max(lo + w / 2.0);
-            let hint = if w < 180.0 {
+            let hint = if w < 320.0 {
                 "Ctrl+K"
             } else {
-                "Filter\u{2026} (Ctrl+K)"
+                "Search records or run a command (Ctrl+K)"
             };
             let field =
                 egui::Rect::from_center_size(egui::pos2(cx, full.center().y), egui::vec2(w, 28.0));
@@ -362,15 +359,30 @@ pub(crate) fn focus_and_select_all(ctx: &egui::Context, r: &egui::Response, text
     }
 }
 
+/// A filter chip: on is a tinted fill in its colour, off is an outline only. `text` is what is
+/// shown; `name` is the accessible name (it carries the state in words).
+fn filter_chip(
+    ui: &mut egui::Ui,
+    text: String,
+    name: String,
+    on: bool,
+    color: Color32,
+) -> egui::Response {
+    let resp = ui.add(chip(text, on, color));
+    resp.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
+    resp
+}
+
 pub(crate) fn chip(text: String, on: bool, color: Color32) -> egui::Button<'static> {
     let (fg, fill, stroke) = if on {
         (
             lighten(color),
-            color.gamma_multiply(0.2),
-            color.gamma_multiply(0.5),
+            color.gamma_multiply(0.28),
+            color.gamma_multiply(0.6),
         )
     } else {
-        (MUTED, Color32::TRANSPARENT, crate::theme::INPUT_LINE)
+        // Outline only: no fill, a stroke a shade brighter than the field's own.
+        (MUTED, Color32::TRANSPARENT, MUTED.gamma_multiply(0.55))
     };
     egui::Button::new(RichText::new(text).size(12.0).color(fg))
         .fill(fill)
@@ -466,11 +478,21 @@ pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
                     )
                     .on_hover_text(p.display().to_string());
                 }
-                if !m.status.is_empty() {
-                    ui.label(status_text(m));
+                // "viewing <commit>" after a switch to HEAD says nothing the bar does not show,
+                // so it is left out; errors keep their rose colour and their "Error:" word.
+                let at_head = m.ui.revision == RevSpec::Head;
+                let said = m.status.as_str();
+                let quiet = at_head && !m.status_is_error && said.starts_with("viewing ");
+                if !said.is_empty() && !quiet {
+                    let text = if m.status_is_error {
+                        RichText::new(format!("Error: {said}")).color(crate::theme::ROSE)
+                    } else {
+                        RichText::new(said).color(pale)
+                    };
+                    ui.label(text.size(crate::theme::size::SMALL));
                 }
                 if let Some(n) = m.head_note() {
-                    ui.label(muted(n));
+                    ui.label(RichText::new(n).size(crate::theme::size::SMALL).color(pale));
                 }
             });
         });
@@ -947,40 +969,65 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
         )
         .show(ui, |ui| {
             ui.vertical_centered(|ui| {
-                rail_item(ui, Icon::Flask, "Research (this view)", true, true);
-                if rail_item(ui, Icon::Folder, "Projects (Ctrl+O)", false, true) {
+                rail_item(
+                    ui,
+                    Icon::Flask,
+                    "Research (this view)",
+                    "Research (this view)",
+                    true,
+                    true,
+                );
+                if rail_item(
+                    ui,
+                    Icon::Folder,
+                    "Projects (Ctrl+O)",
+                    "Projects (Ctrl+O)",
+                    false,
+                    true,
+                ) {
                     m.open_dialog = true;
                     m.focus_open = true;
                     m.rescan_projects();
                 }
-                if rail_item(
-                    ui,
-                    Icon::Clock,
-                    "History: hide or show (Ctrl+J)",
-                    false,
-                    true,
-                ) {
-                    m.toggle_region = Some(crate::Region::Bottom);
-                }
                 rail_item(
                     ui,
                     Icon::Branch,
-                    "LINKZ: arrives with milestone M4",
+                    "LINKZ",
+                    "LINKZ arrives with milestone M4",
                     false,
                     false,
                 );
+                // Bottom up: the help icon at the very bottom, then Explorer, then History.
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
-                    if rail_item(ui, Icon::Help, "All keys (F1)", m.help_open, true) {
+                    if rail_item(
+                        ui,
+                        Icon::Help,
+                        "All keys (F1)",
+                        "All keys (F1)",
+                        m.help_open,
+                        true,
+                    ) {
                         m.help_open = !m.help_open;
                     }
                     if rail_item(
                         ui,
                         Icon::Panel,
+                        "Explorer (Ctrl+B)",
                         "Explorer: hide or show (Ctrl+B)",
                         false,
                         true,
                     ) {
                         m.toggle_region = Some(crate::Region::Left);
+                    }
+                    if rail_item(
+                        ui,
+                        Icon::Clock,
+                        "History (Ctrl+J)",
+                        "History: hide or show (Ctrl+J)",
+                        false,
+                        true,
+                    ) {
+                        m.toggle_region = Some(crate::Region::Bottom);
                     }
                 });
             });
@@ -998,25 +1045,23 @@ pub(crate) enum Icon {
     Help,
 }
 
-/// One rail button: a 44 px tall strip across the rail with a drawn icon, a hover text that is also its
-/// accessible name, and a mark on the left when it is the active view.
+/// One rail button: a 44 px tall strip across the rail with a drawn icon, a mark on the left when it
+/// is the active view. `label` is its accessible name; `tip` is the hover text, and for a disabled
+/// item it is the reason it cannot be used.
 pub(crate) fn rail_item(
     ui: &mut egui::Ui,
     icon: Icon,
     label: &str,
+    tip: &str,
     on: bool,
     enabled: bool,
 ) -> bool {
     let (rect, resp) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), 44.0), egui::Sense::click());
-    let resp = if enabled {
-        resp
-    } else {
-        resp.on_disabled_hover_text(label)
-    };
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     let color = if !enabled {
-        crate::theme::RAIL_ICON.gamma_multiply(0.5)
+        // Dimmed, but still readable: the reason in the tooltip is the point of the item.
+        crate::theme::RAIL_ICON.gamma_multiply(0.7)
     } else if on || resp.hovered() {
         SELECTION
     } else {
@@ -1046,7 +1091,7 @@ pub(crate) fn rail_item(
     }
     ui.add_space(4.0);
     let clicked = enabled && resp.clicked();
-    resp.on_hover_text(label);
+    resp.on_hover_text(tip);
     clicked
 }
 
@@ -1144,8 +1189,22 @@ pub(crate) fn logo(ui: &mut egui::Ui) {
         .add(egui::Shape::line(pts, Stroke::new(2.0, SELECTION)));
 }
 
-/// The strip over the docked panels: where you are (project / revision / record), and the
-/// region switches on the right, as "Hide inspector" in prototypes/PULSE_SEED.html.
+/// The kind word of the selected record ("question"), from the queue row or else the inspector's
+/// answer for it; `None` when neither has it yet.
+fn selected_kind(m: &Model, id: &str) -> Option<String> {
+    if let Some(Ok(q)) = m.queue_view() {
+        if let Some(r) = q.rows.iter().find(|r| r.id == id) {
+            return Some(kind_word(&r.kind));
+        }
+    }
+    match &m.inspector {
+        Some((_, Ok(i))) if i.id == id => i.kind.as_deref().map(kind_word),
+        _ => None,
+    }
+}
+
+/// The strip over the docked panels: the path to the selected record ("question › Q-0009"), or
+/// "Queue" when nothing is selected.
 pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
     egui::Panel::top("breadcrumbs")
         .exact_size(34.0)
@@ -1157,37 +1216,19 @@ pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
         )
         .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
-                let sep = |ui: &mut egui::Ui| ui.label(RichText::new("/").color(LINE));
-                let name = m.repo.as_ref().map(|p| folder_name(p)).unwrap_or_default();
-                ui.label(muted(name));
-                sep(ui);
-                ui.label(muted(format!(
-                    "{} {}",
-                    m.revision_label(),
-                    m.short_commit()
-                )));
-                sep(ui);
+                // Only the path to the selection: the project and the revision are in the header.
                 match m.ui.selected.as_deref() {
-                    Some(id) => ui.label(mono(id).color(SELECTION)),
-                    None => ui.label(muted("Queue")),
-                };
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.spacing_mut().button_padding = egui::vec2(6.0, 2.0);
-                    ui.spacing_mut().icon_spacing = 4.0;
-                    let b = |t: &str| RichText::new(t).size(12.0).color(MUTED);
-                    if icon_button(ui, "clock", b("History (Ctrl+J)"))
-                        .on_hover_text("Hide or show the bottom region")
-                        .clicked()
-                    {
-                        m.toggle_region = Some(crate::Region::Bottom);
+                    Some(id) => {
+                        if let Some(kind) = selected_kind(m, id) {
+                            ui.label(muted(kind));
+                            ui.label(RichText::new("\u{203a}").color(MUTED));
+                        }
+                        ui.label(mono(id).color(SELECTION));
                     }
-                    if icon_button(ui, "panel", b("Explorer (Ctrl+B)"))
-                        .on_hover_text("Hide or show the left region")
-                        .clicked()
-                    {
-                        m.toggle_region = Some(crate::Region::Left);
+                    None => {
+                        ui.label(muted("Queue"));
                     }
-                });
+                }
             });
         });
 }

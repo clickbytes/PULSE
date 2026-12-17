@@ -1,4 +1,4 @@
-//! The Explorer tab: the left column of the prototype's "RESEARCH EXPLORER" (docs/SHELL.md S2, S3).
+//! The Explorer tab: the left column of the prototype (docs/SHELL.md S2, S3).
 //! Three folding sections: the user's projects, the open project's records by kind, and the
 //! knowledge counts. It only draws what `Model` holds. A click on a record becomes a
 //! `Command::Select`; a click on a project or on "Add project" is a request in `ExplorerOut`,
@@ -23,20 +23,24 @@ pub struct ExplorerOut {
     pub add_project: bool,
 }
 
-/// Draws the Explorer tab.
+/// Draws the Explorer tab. The scroll bar is always drawn, and thin; the style is set inside this
+/// area only.
 pub fn show(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<Command>) {
-    ui.label(crate::theme::caption("RESEARCH EXPLORER"));
-    ui.add_space(6.0);
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            projects(ui, m, out);
-            records(ui, m, cmds);
-            knowledge(ui, m);
-        });
+    ui.scope(|ui| {
+        ui.style_mut().spacing.scroll = egui::style::ScrollStyle::thin();
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
+            .show(ui, |ui| {
+                projects(ui, m, out);
+                records(ui, m, cmds);
+                knowledge(ui, m);
+            });
+    });
 }
 
-/// The user's projects: the open one in mint, other repositories in muted, missing or
+/// The user's projects. The open project comes first, in mint, even when it is not in the saved
+/// list (it is then not saved either). The other repositories are muted, missing or
 /// not-a-repository folders in rose. A click on a repository asks to open it.
 fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
     let n = m.project_scan.entries.len();
@@ -48,32 +52,29 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
     ) {
         return;
     }
+    let open_index = (0..n).find(|&i| m.project_is_open.get(i).copied().unwrap_or(false));
+    if let Some(i) = open_index {
+        let e = &m.project_scan.entries[i];
+        open_row(ui, &e.name, &e.path);
+    } else if let Some(repo) = m.repo.as_deref() {
+        open_row(ui, &folder_name(repo), repo);
+    }
     if m.project_scan.entries.is_empty() {
         // Wraps, so that the key to press is never cut off.
         ui.add(Label::new(muted("No projects in the list. Ctrl+O adds them.")).wrap());
     }
     for (i, e) in m.project_scan.entries.iter().enumerate() {
-        let here = m.project_is_open.get(i).copied().unwrap_or(false);
+        if open_index == Some(i) {
+            continue;
+        }
         let ok = e.health == Health::Repository;
-        let dot = if here {
-            MINT
-        } else if ok {
-            MUTED
-        } else {
-            ROSE
-        };
+        let dot = if ok { MUTED } else { ROSE };
         let mut row = TreeRow::new(&e.name);
         row.icon = Some(("cube", TREE_ICON));
-        row.label_color = Some(if here {
-            SELECTION
-        } else if ok {
-            TEXT
-        } else {
-            MUTED
-        });
+        row.label_color = Some(if ok { TEXT } else { MUTED });
         row.dot = Some(dot);
         let r = tree_row(ui, row).on_hover_text(e.path.display().to_string());
-        if r.clicked() && ok && !here {
+        if r.clicked() && ok {
             out.open = Some(e.path.clone());
         }
     }
@@ -86,6 +87,16 @@ fn projects(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut) {
     {
         out.add_project = true;
     }
+}
+
+/// The open project's row: mint dot, selection-coloured label, the full path on hover. It is
+/// already open, so a click does nothing.
+fn open_row(ui: &mut egui::Ui, name: &str, path: &Path) {
+    let mut row = TreeRow::new(name);
+    row.icon = Some(("cube", TREE_ICON));
+    row.label_color = Some(SELECTION);
+    row.dot = Some(MINT);
+    tree_row(ui, row).on_hover_text(path.display().to_string());
 }
 
 /// The open project's records by kind (docs/SHELL.md S3). The band carries the project's name
