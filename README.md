@@ -35,3 +35,7 @@ This repository seed contains the product specification, interactive design refe
 From this directory run `python3 -B tools/verify.py` or `py -3 -B tools/verify.py` with Python 3.10+. Only the standard library is needed. This verifies the handoff files and synthetic examples. Historical experiments have separate instructions. Python and Node are tools for reproducing prior work, with no proposed runtime dependency for PULSE.
 
 The archive is historical evidence. Current product documents take priority over old reviews and interactive shortcuts. Technical recommendations are revisable. No external accounts, sibling repositories, credentials or submodules are required to explore the package. There is no license grant or release declaration in this handoff.
+
+## Cross-programme research checkpoint
+
+[Material Time — current research handoff](docs/material-time.md): scoped findings, limitations, local next steps and upstream revision.
