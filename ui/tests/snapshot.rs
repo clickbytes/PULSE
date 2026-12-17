@@ -114,6 +114,12 @@ fn snapshot_projects_dialog() {
         .with_accessibility_check(false)
         .build_ui_state(|ui, app: &mut pulse_ui::PulseApp| app.draw(ui), app);
     h.run();
+    // The scan runs on its own thread (S1b): draw until its answer is in.
+    let t = std::time::Instant::now();
+    while h.state().model.is_pending() && t.elapsed() < std::time::Duration::from_secs(10) {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        h.run();
+    }
     h.snapshot("window_projects");
 }
 

@@ -4,7 +4,7 @@
 //! `Command::Select`; a click on a project or on "Add project" is a request in `ExplorerOut`,
 //! which the shell acts on after the dock is drawn.
 use crate::theme::{AMBER, MINT, MUTED, ROSE, SELECTION, SKY, TEXT, TREE_ICON};
-use crate::widgets::{kind_icon, section_band, tree_row, TreeRow};
+use crate::widgets::{record_row, section_band, sub_band, tree_row, TreeRow};
 use crate::Model;
 use eframe::egui::{self, Color32, Label, Rect, RichText, Role, Sense, WidgetInfo};
 use pulse::command::Command;
@@ -130,22 +130,21 @@ fn records(ui: &mut egui::Ui, m: &Model, cmds: &mut Vec<Command>) {
     }
 }
 
-/// One kind, a band that folds; a record row is its id (the bright label) and its title.
+/// One kind, a sub-band under the RECORDS band that folds; a record row is its kind icon, its id
+/// and its title.
 fn group(ui: &mut egui::Ui, m: &Model, g: &OutlineGroup, cmds: &mut Vec<Command>) {
     let n = g.items.len();
     let caption = format!("{} ({})", g.kind, n);
     let id = format!("explorer-group-{}", g.kind);
-    if !section_band(ui, &id, &caption, n <= FOLD_OVER) {
+    if !sub_band(ui, &id, &caption, n <= FOLD_OVER) {
         return;
     }
-    let color = crate::graph::kind_color(&g.kind);
     for it in &g.items {
-        let mut row = TreeRow::new(&it.id);
-        row.icon = Some((kind_icon(&g.kind), color));
-        // The kind colour is on the icon; the id stays bright, as in the prototype.
-        row.detail = Some(&it.title);
-        row.selected = m.ui.selected.as_deref() == Some(it.id.as_str());
-        if tree_row(ui, row).on_hover_text(&it.title).clicked() {
+        let selected = m.ui.selected.as_deref() == Some(it.id.as_str());
+        if record_row(ui, &g.kind, &it.id, &it.title, selected)
+            .on_hover_text(&it.title)
+            .clicked()
+        {
             cmds.push(Command::Select(it.id.clone()));
         }
     }

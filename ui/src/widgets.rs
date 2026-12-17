@@ -115,7 +115,7 @@ pub struct TabMark<'a> {
     pub focused: bool,
 }
 
-/// Paints over a tab egui_dock has drawn: the icon, the badge, the active tab's top line and the
+/// Paints over a tab egui_dock has drawn: the icon, the badge, the focused tab's top line and the
 /// hairline to its right. It paints in the tab's own layer (so under dialogs and other windows),
 /// clipped to the visible part of the tab.
 pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>) {
@@ -131,7 +131,9 @@ pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>
     );
     ui.set_clip_rect(clip);
     let p = ui.painter().clone();
-    if mark.active {
+    // The violet top line marks the tab with keyboard focus only; other active tabs keep their
+    // lighter fill and bright text.
+    if mark.focused {
         p.rect_filled(
             Rect::from_min_size(rect.min, egui::vec2(rect.width(), 2.0)),
             CornerRadius::ZERO,
@@ -288,6 +290,8 @@ pub struct TreeRow<'a> {
     pub count: Option<usize>,
     /// A right-hand status dot.
     pub dot: Option<Color32>,
+    /// A right-hand status pill (text, colour), as `panels::pill` filled.
+    pub pill: Option<(&'a str, Color32)>,
     pub selected: bool,
     pub indent: f32,
 }
@@ -301,6 +305,7 @@ impl<'a> TreeRow<'a> {
             detail: None,
             count: None,
             dot: None,
+            pill: None,
             selected: false,
             indent: 0.0,
         }
@@ -334,6 +339,18 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
         x += ICON + ICON_GAP;
     }
     let mut right = rect.right();
+    if let Some((text, color)) = row.pill {
+        let text_color = crate::panels::lighten(color);
+        let g = p.layout_no_wrap(text.to_string(), crate::fonts::medium(11.0), text_color);
+        let w = g.size().x + 16.0;
+        let r = Rect::from_center_size(
+            egui::pos2(right - w / 2.0, rect.center().y),
+            egui::vec2(w, 18.0),
+        );
+        p.rect_filled(r, CornerRadius::same(9), color.gamma_multiply(0.2));
+        p.galley(r.center() - g.size() / 2.0, g, text_color);
+        right -= w + 8.0;
+    }
     if let Some(c) = row.dot {
         p.circle_filled(egui::pos2(right - 6.0, rect.center().y), 3.0, c);
         right -= 16.0;
@@ -417,7 +434,7 @@ pub fn toggle_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response 
 /// accessible name. The caller reacts to `clicked()`.
 pub fn id_label(ui: &mut egui::Ui, id: &str, kind: &str) -> egui::Response {
     let text = RichText::new(id)
-        .font(egui::FontId::monospace(12.0))
+        .font(egui::FontId::monospace(crate::theme::size::ID))
         .color(crate::graph::kind_color(kind));
     let resp = ui
         .add(egui::Label::new(text).sense(Sense::click()))
@@ -452,6 +469,31 @@ pub fn record_row(
     row.icon = Some((kind_icon(kind), crate::graph::kind_color(kind)));
     row.detail = Some(title);
     row.selected = selected;
+    tree_row(ui, row)
+}
+
+/// `record_row` with a right-aligned status pill: the status in its colour (`theme::status_color`),
+/// or "missing" in rose when `status` is `Some("missing")`.
+pub fn record_row_status(
+    ui: &mut egui::Ui,
+    kind: &str,
+    id: &str,
+    title: &str,
+    selected: bool,
+    status: Option<&str>,
+) -> egui::Response {
+    let mut row = TreeRow::new(id);
+    row.icon = Some((kind_icon(kind), crate::graph::kind_color(kind)));
+    row.detail = Some(title);
+    row.selected = selected;
+    row.pill = status.map(|st| {
+        let c = if st == "missing" {
+            crate::theme::ROSE
+        } else {
+            crate::theme::status_color(st)
+        };
+        (st, c)
+    });
     tree_row(ui, row)
 }
 
@@ -547,6 +589,16 @@ pub fn gallery(ui: &mut egui::Ui) {
             ] {
                 record_row(ui, kind, id, "A record title", kind == "tasks");
             }
+            note(ui, "record_row_status: withdrawn, missing");
+            record_row_status(
+                ui,
+                "sources",
+                "S-0009",
+                "A withdrawn source",
+                false,
+                Some("withdrawn"),
+            );
+            record_row_status(ui, "sources", "S-0010", "", false, Some("missing"));
             ui.horizontal(|ui| {
                 for (kind, id) in [
                     ("claims", "C-0012"),

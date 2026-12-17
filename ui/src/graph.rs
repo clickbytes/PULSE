@@ -8,9 +8,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use eframe::egui::{
-    self, pos2, vec2, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke,
-};
+use eframe::egui::{self, pos2, vec2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke};
 use pulse::command::Command;
 use pulse::view::GraphView;
 
@@ -341,11 +339,12 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                 let side = if center { 23.0 } else { 18.0 };
                 let icon = Rect::from_center_size(c, vec2(side, side) * z);
                 crate::widgets::paint_icon(ui, crate::widgets::kind_icon(&n.kind), icon, color);
+                // The id in the mono look of `widgets::id_label`, in the kind's colour.
                 backed_text(
                     &p,
                     c + vec2(0.0, nr + 10.0 * z),
                     n.id.clone(),
-                    crate::fonts::semibold(14.0 * z),
+                    FontId::monospace(crate::theme::size::ID * z),
                     color,
                 );
                 if z >= TITLES_FROM {
@@ -418,13 +417,17 @@ fn legend(ui: &mut egui::Ui, g: &GraphView) {
     let y = rect.center().y;
     for k in kinds {
         p.circle_filled(pos2(x + 4.0, y), 4.0, kind_color(k));
-        let w = p.text(
-            pos2(x + 12.0, y),
-            Align2::LEFT_CENTER,
-            k,
-            FontId::proportional(11.0),
-            MUTED,
+        // The caption style of the panels: tracked capitals in the caption colour.
+        let galley = crate::theme::caption(&k.to_uppercase()).into_galley(
+            ui,
+            Some(egui::TextWrapMode::Extend),
+            f32::INFINITY,
+            egui::TextStyle::Small,
         );
-        x = w.right() + 14.0;
+        let size = galley.size();
+        let at = pos2(x + 12.0, y - size.y / 2.0);
+        let right = at.x + size.x;
+        p.galley(at, galley, crate::theme::CAPTION);
+        x = right + 14.0;
     }
 }

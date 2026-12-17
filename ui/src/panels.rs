@@ -107,18 +107,6 @@ pub(crate) fn empty_state(ui: &mut egui::Ui) {
     });
 }
 
-/// An identifier that selects its record when clicked.
-pub(crate) fn id_link(ui: &mut egui::Ui, id: &str, out: &mut Vec<Command>) {
-    let r = ui.add(
-        Label::new(mono(id).color(SELECTION))
-            .sense(Sense::click())
-            .selectable(false),
-    );
-    if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-        out.push(Command::Select(id.to_string()));
-    }
-}
-
 pub(crate) fn looks_like_id(t: &str) -> bool {
     let Some((a, b)) = t.split_once('-') else {
         return false;
@@ -529,12 +517,28 @@ fn column_widths(ui: &egui::Ui, rows: &[QueueRow]) -> (f32, f32) {
         .iter()
         .map(|r| width(&r.id, mono.clone()))
         .fold(caption("ID"), f32::max);
-    // 16 px is the pill's own padding.
+    // 16 px is the pill's own padding; each value chip adds its text, 14 px of padding and a gap.
+    let gap = ui.spacing().item_spacing.x;
     let status = rows
         .iter()
-        .map(|r| width(&r.status, crate::fonts::medium(11.0)) + 16.0)
+        .map(|r| {
+            width(&r.status, crate::fonts::medium(11.0))
+                + 16.0
+                + other_needs(r)
+                    .map(|n| width(n, crate::fonts::medium(crate::theme::size::SMALL)) + 14.0 + gap)
+                    .sum::<f32>()
+        })
         .fold(caption("STATUS"), f32::max);
     ((pad + id + 8.0).ceil(), (status + 8.0).ceil())
+}
+
+/// What a record needs besides the author: shown as value chips after the status pill. The author
+/// rows are already grouped under NEEDS YOU.
+fn other_needs(r: &QueueRow) -> impl Iterator<Item = &str> {
+    r.needs
+        .iter()
+        .map(String::as_str)
+        .filter(|n| !n.eq_ignore_ascii_case("author"))
 }
 
 enum Item<'a> {
@@ -563,7 +567,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
     if loading.is_some() {
         ui.disable();
     }
-    ui.label(muted(format!("{} shown of {}", q.rows.len(), q.total)));
+    let shown = format!("{} shown of {}", q.rows.len(), q.total);
     if !q.problems.is_empty() {
         let list: Vec<String> = q
             .problems
@@ -592,13 +596,6 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
     });
     ui.scope(|ui| {
         ui.style_mut().interaction.selectable_labels = false;
-        let head_top = ui.cursor().min.y;
-        let band = ui.max_rect().x_range();
-        ui.painter().rect_filled(
-            egui::Rect::from_x_y_ranges(band, head_top..=head_top + ROW_H),
-            0.0,
-            crate::widgets::BAND_FILL,
-        );
         let (id_w, status_w) = column_widths(ui, &q.rows);
         let mut table = TableBuilder::new(ui)
             .sense(Sense::click())
@@ -607,8 +604,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
             .column(Column::exact(id_w))
             .column(Column::exact(status_w))
-            .column(Column::remainder().clip(true))
-            .column(Column::exact(64.0));
+            .column(Column::remainder().clip(true));
         if loading.is_none() && m.scroll_to_selected.take() {
             if let Some(i) = scroll_idx {
                 table = table.scroll_to_row(i + 1, None);
@@ -616,12 +612,23 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         }
         table
             .header(ROW_H, |mut h| {
-                for (i, t) in ["ID", "STATUS", "TITLE", "NEEDS"].into_iter().enumerate() {
+                // No fill: a hairline under the captions only. The count sits at the right end.
+                for (i, t) in ["ID", "STATUS", "TITLE"].into_iter().enumerate() {
                     h.col(|ui| {
+                        cell_fill(ui, None, true);
                         if i == 0 {
                             ui.add_space(crate::widgets::PAD as f32);
                         }
                         ui.label(crate::theme::caption(t));
+                        if i == 2 {
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.add_space(crate::widgets::PAD as f32);
+                                    ui.label(muted(&shown));
+                                },
+                            );
+                        }
                     });
                 }
             })
@@ -639,9 +646,7 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                                     egui::WidgetInfo::labeled(egui::Role::Label, true, t)
                                 });
                         });
-                        for _ in 0..2 {
-                            row.col(|ui| cell_fill(ui, Some(crate::widgets::BAND_FILL), false));
-                        }
+                        row.col(|ui| cell_fill(ui, Some(crate::widgets::BAND_FILL), false));
                         row.col(|ui| {
                             cell_fill(ui, Some(crate::widgets::BAND_FILL), false);
                             if let Some((left, clip)) = start {
@@ -680,26 +685,27 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
                                 ui.add_space(crate::widgets::PAD as f32);
                                 // The id prefix says the kind; the colour and the tooltip repeat it.
                                 ui.add(
-                                    Label::new(mono(&r.id).color(kind_color(&r.kind)))
-                                        .selectable(false),
+                                    Label::new(
+                                        RichText::new(&r.id)
+                                            .font(egui::FontId::monospace(crate::theme::size::ID))
+                                            .color(kind_color(&r.kind)),
+                                    )
+                                    .selectable(false),
                                 )
                                 .on_hover_text(kind_word(&r.kind));
                             }
                         });
                         row.col(|ui| {
                             cell_fill(ui, None, true);
-                            status_pill(ui, &r.status)
+                            status_pill(ui, &r.status);
+                            for n in other_needs(r) {
+                                crate::widgets::value_chip(ui, n);
+                            }
                         });
                         row.col(|ui| {
                             cell_fill(ui, None, true);
                             ui.add(Label::new(&r.title).truncate())
                                 .on_hover_text(&r.title);
-                        });
-                        row.col(|ui| {
-                            cell_fill(ui, None, true);
-                            if is_author(r) {
-                                pill(ui, "author", AMBER, true);
-                            }
                         });
                         if row.response().clicked() {
                             out.push(Command::Select(r.id.clone()));
@@ -882,9 +888,8 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
             let roots = m.projects.roots.clone();
             let problems = m.project_scan.problems.clone();
             if !roots.is_empty() {
-                ui.add_space(6.0);
+                crate::widgets::section_caption(ui, "Projects folders");
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(muted("Projects folders:"));
                     for r in roots {
                         let problem = problems.iter().find(|p| p.root == r);
                         let text = r.display().to_string();
@@ -905,8 +910,7 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                 });
             }
             if !m.recent.is_empty() {
-                ui.add_space(8.0);
-                ui.label(muted("Recent"));
+                crate::widgets::section_caption(ui, "Recent");
                 let recent = m.recent.clone();
                 for p in recent {
                     let text = p.display().to_string();
@@ -1268,18 +1272,70 @@ pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
                 .auto_shrink([false, true])
                 .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
                 .show(ui, |ui| {
-                    egui::Grid::new("keys")
-                        .num_columns(2)
-                        .spacing([18.0, 7.0])
-                        .striped(true)
-                        .min_col_width(130.0)
-                        .show(ui, |ui| {
-                            for c in pulse::command::CATALOG {
-                                ui.label(mono(c.key).color(SELECTION));
-                                ui.add(Label::new(c.help).wrap());
-                                ui.end_row();
-                            }
-                        });
+                    // The catalogue's commands, under a caption per group; a command in no group
+                    // is listed last under "Other", so no key is lost.
+                    const GROUPS: [(&str, &[&str]); 3] = [
+                        (
+                            "Queue",
+                            &[
+                                "select_next",
+                                "select_prev",
+                                "toggle_author_filter",
+                                "toggle_ready_filter",
+                            ],
+                        ),
+                        (
+                            "Find and revision",
+                            &["set_filter_text", "set_revision", "capture", "refresh"],
+                        ),
+                        (
+                            "Panels and windows",
+                            &[
+                                "reset_layout",
+                                "open_projects",
+                                "toggle_left",
+                                "toggle_bottom",
+                                "focus_next_panel",
+                                "close_tab",
+                                "close_picker",
+                            ],
+                        ),
+                    ];
+                    let mut sections: Vec<(&str, Vec<&pulse::command::CommandInfo>)> = GROUPS
+                        .iter()
+                        .map(|(title, names)| {
+                            let cmds = pulse::command::CATALOG
+                                .iter()
+                                .filter(|c| names.contains(&c.name))
+                                .collect();
+                            (*title, cmds)
+                        })
+                        .collect();
+                    let rest: Vec<_> = pulse::command::CATALOG
+                        .iter()
+                        .filter(|c| !GROUPS.iter().any(|(_, ns)| ns.contains(&c.name)))
+                        .collect();
+                    if !rest.is_empty() {
+                        sections.push(("Other", rest));
+                    }
+                    for (title, cmds) in sections {
+                        if cmds.is_empty() {
+                            continue;
+                        }
+                        crate::widgets::section_caption(ui, title);
+                        egui::Grid::new(("keys", title))
+                            .num_columns(2)
+                            .spacing([18.0, 7.0])
+                            .striped(true)
+                            .min_col_width(130.0)
+                            .show(ui, |ui| {
+                                for c in cmds {
+                                    ui.label(mono(c.key).color(SELECTION));
+                                    ui.add(Label::new(c.help).wrap());
+                                    ui.end_row();
+                                }
+                            });
+                    }
                 });
         });
     if !open {

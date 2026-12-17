@@ -187,6 +187,8 @@ pub mod size {
     pub const BADGE_RADIUS: u8 = 6;
     /// Dialog titles.
     pub const DISPLAY: f32 = 20.0;
+    /// A record id in monospace (`widgets::id_label`, queue, suggestions, graph at zoom 1).
+    pub const ID: f32 = 12.0;
     /// Line height of running text, as a factor of the font size.
     pub const LEADING: f32 = 1.5;
 }

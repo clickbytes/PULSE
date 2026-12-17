@@ -13,6 +13,8 @@ const MAX_COMMANDS: usize = 5;
 /// From this query length a command's help text is searched too; shorter queries match too much.
 const HELP_FROM: usize = 4;
 const MIN_WIDTH: f32 = 320.0;
+/// The size of a record id, as `widgets::id_label` draws it.
+const ID_SIZE: f32 = crate::theme::size::ID;
 /// The catalogue entries the window can run from the list.
 const RUNNABLE: &[&str] = &[
     "toggle_author_filter",
@@ -265,8 +267,12 @@ fn row(ui: &mut egui::Ui, item: &Item, selected: bool) -> egui::Response {
     let mut right = rect.right() - 8.0;
     let label = match item {
         Item::Record { id, title, kind } => {
-            paint_icon(ui, kind_icon(kind), icon, crate::graph::kind_color(kind));
-            x += text(ui, Pos2::new(x, y), right - x, id, medium, strong) + 8.0;
+            // The look of `widgets::id_label` and `record_row`: the id in the kind's colour, the
+            // title muted.
+            let color = crate::graph::kind_color(kind);
+            paint_icon(ui, kind_icon(kind), icon, color);
+            let mono = FontId::monospace(ID_SIZE);
+            x += text(ui, Pos2::new(x, y), right - x, id, mono, color) + 8.0;
             text(ui, Pos2::new(x, y), right - x, title, plain, MUTED);
             format!("Suggestion {id}")
         }

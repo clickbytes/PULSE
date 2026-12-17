@@ -13,7 +13,7 @@ fn window(state: Option<std::path::PathBuf>) -> Harness<'static, PulseApp> {
         .with_max_steps(20)
         .with_accessibility_check(false)
         .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
-    h.run();
+    settle(&mut h);
     h
 }
 
@@ -121,10 +121,40 @@ fn removing_a_projects_folder_never_touches_the_disk() {
     let m = &mut h.state_mut().model;
     m.open_text = root.display().to_string();
     m.add_project(true);
-    assert_eq!(m.visible_projects().len(), 1);
-    m.remove_project(&root);
-    assert!(m.visible_projects().is_empty());
+    settle(&mut h);
+    assert_eq!(h.state().model.visible_projects().len(), 1);
+    h.state_mut().model.remove_project(&root);
+    settle(&mut h);
+    assert!(h.state().model.visible_projects().is_empty());
     assert!(root.join("alpha").join(".git").is_dir());
+}
+
+/// The scan runs on its own thread: until its answer is taken the dialog keeps the last list, and
+/// once it has landed a folder added as a projects folder lists both of its repositories.
+#[test]
+fn a_rescan_result_arrives_and_lists_both_repositories() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("projects");
+    for name in ["alpha", "beta"] {
+        std::fs::create_dir_all(root.join(name).join(".git")).unwrap();
+    }
+    let mut h = window(None);
+    assert!(has(&h, "No projects yet"));
+    let m = &mut h.state_mut().model;
+    m.open_text = root.display().to_string();
+    m.add_project(true);
+    assert!(m.is_pending(), "the scan is on its way until it is taken");
+    settle(&mut h);
+    assert!(!h.state().model.is_pending());
+    let names: Vec<String> = h
+        .state()
+        .model
+        .visible_projects()
+        .iter()
+        .map(|e| e.name.clone())
+        .collect();
+    assert_eq!(names, ["alpha", "beta"]);
+    assert!(has(&h, "alpha") && has(&h, "beta"));
 }
 
 fn with_two_pinned() -> (
@@ -144,7 +174,7 @@ fn with_two_pinned() -> (
         m.add_project(false);
     }
     m.project_note = None;
-    h.run();
+    settle(&mut h);
     (tmp, h, hl3)
 }
 

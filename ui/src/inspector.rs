@@ -3,12 +3,33 @@
 #![allow(unused_imports)]
 use crate::panels::*;
 use crate::theme::{AMBER, CARD, LINE, MINT, MUTED, ROSE, SELECTION, SKY};
+use crate::widgets::{id_label, record_row, record_row_status, section_caption, value_chip};
 use crate::{amber, status_text, Model, Tab};
 use eframe::egui::{
     self, Color32, CornerRadius, Frame, Label, Margin, RichText, Sense, Stroke, TextEdit,
 };
 use pulse::command::Command;
 use pulse::view::{Inspector, Presence, QueueRow, RevKind, RevSpec};
+
+// What the panels split between them (decided once, here). The Inspector shows what the record
+// itself declares: its fields, and under DIRECT RELATIONS its declared links in both directions.
+// A field that is already one of those links is not repeated under FIELDS. Evidence shows the
+// reliance view: what the record rests on, what rests on it, and who only cites it in prose,
+// with titles. It is a different question from the declared links (support is derived and
+// transitive), so its rows are not hidden when the same id also appears under DIRECT RELATIONS.
+
+/// Kind directory and title of a record from the Explorer outline, when it is loaded.
+fn outline_item<'a>(m: &'a Model, id: &str) -> Option<(&'a str, &'a str)> {
+    let (_, Ok(o)) = m.outline.as_ref()? else {
+        return None;
+    };
+    o.groups.iter().find_map(|g| {
+        g.items
+            .iter()
+            .find(|it| it.id == id)
+            .map(|it| (g.kind.as_str(), it.title.as_str()))
+    })
+}
 
 fn absent_box(ui: &mut egui::Ui, id: &str, at: &str) {
     Frame::new()
@@ -103,8 +124,8 @@ fn hairline(ui: &mut egui::Ui) {
 
 fn relations_list(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>) {
     let gap = ui.spacing().item_spacing.y;
-    ui.add_space(10.0);
-    ui.label(crate::theme::caption("DIRECT RELATIONS"));
+    ui.add_space(6.0);
+    section_caption(ui, "DIRECT RELATIONS");
     match direct_relations(m, i) {
         None => {
             ui.label(muted("Open Relations to list the links"));
@@ -130,17 +151,7 @@ fn relations_list(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
                         name.color(Color32::TRANSPARENT)
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let color = if kind.is_empty() {
-                            MUTED
-                        } else {
-                            kind_color(kind)
-                        };
-                        let r = ui.add(
-                            Label::new(mono(id).color(color))
-                                .sense(Sense::click())
-                                .selectable(false),
-                        );
-                        if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        if id_label(ui, id, kind).clicked() {
                             out.push(Command::Select(id.clone()));
                         }
                     });
@@ -162,17 +173,6 @@ fn row(ui: &mut egui::Ui, height: f32, add: impl FnOnce(&mut egui::Ui)) {
             add(ui);
         },
     );
-}
-
-/// `[S-0001, S-0003]` as its items when every item looks like an identifier.
-fn id_list(v: &str) -> Option<Vec<String>> {
-    let inner = v.trim().strip_prefix('[')?.strip_suffix(']')?;
-    let items: Vec<String> = inner
-        .split(',')
-        .map(|x| x.trim().trim_matches('"').to_string())
-        .filter(|x| !x.is_empty())
-        .collect();
-    (!items.is_empty() && items.iter().all(|x| looks_like_id(x))).then_some(items)
 }
 
 /// "N status changes" after the pill; a click brings the History tab forward.
@@ -245,7 +245,19 @@ fn inspector_body(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
     header(ui, i);
     if let Some(t) = &i.title {
         ui.add_space(8.0);
-        ui.add(Label::new(crate::theme::heading(t, crate::theme::size::TITLE)).wrap());
+        // At most three lines; the rest is cut and the full title is in the tooltip.
+        let mut job = egui::text::LayoutJob::default();
+        job.append(
+            t,
+            0.0,
+            egui::TextFormat {
+                font_id: crate::fonts::semibold(crate::theme::size::TITLE),
+                color: crate::theme::TEXT_STRONG,
+                ..Default::default()
+            },
+        );
+        job.wrap.max_rows = 3;
+        ui.add(Label::new(job).wrap()).on_hover_text(t);
     }
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
@@ -287,23 +299,25 @@ fn inspector_body(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
     if let Some(s) = &i.statement {
         ui.label(crate::theme::leaded(s, crate::theme::TEXT_SECONDARY, 1.6));
     } else if let Some(b) = &body_first {
-        ui.label(
-            RichText::new("body (no Statement section)")
-                .small()
-                .color(MUTED),
-        );
         ui.label(crate::theme::leaded(b, crate::theme::TEXT_SECONDARY, 1.6));
     }
+    // Fields already listed as declared links are not repeated.
+    let declared: Vec<String> = direct_relations(m, i)
+        .map(|rows| rows.into_iter().map(|(f, _, _)| f).collect())
+        .unwrap_or_default();
     let shown: Vec<&(String, String)> = i
         .fields
         .iter()
         .filter(|(k, v)| {
             let v = v.trim().trim_matches('"');
-            !["id", "kind", "title", "status"].contains(&k.as_str()) && !v.is_empty() && v != "[]"
+            !["id", "kind", "title", "status"].contains(&k.as_str())
+                && !declared.contains(k)
+                && !v.is_empty()
+                && v != "[]"
         })
         .collect();
     if !shown.is_empty() {
-        ui.add_space(6.0);
+        section_caption(ui, "FIELDS");
         egui::Grid::new("fields")
             .num_columns(2)
             .spacing([10.0, 6.0])
@@ -313,29 +327,47 @@ fn inspector_body(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
                         ui.set_min_width(90.0);
                         ui.label(muted(k));
                     });
-                    match id_list(v) {
-                        Some(ids) => {
-                            ui.horizontal_wrapped(|ui| {
-                                for id in &ids {
-                                    id_link(ui, id, out);
-                                }
-                            });
-                        }
-                        None => {
-                            ui.add(Label::new(v.trim().trim_matches('"')).wrap());
-                        }
-                    }
+                    field_value(ui, m, v, out);
                     ui.end_row();
                 }
             });
     }
 }
 
-fn section(ui: &mut egui::Ui, title: String) {
-    ui.add_space(6.0);
-    ui.label(crate::theme::caption(&title));
-    ui.add_space(2.0);
+/// A field value: a list as chips (record ids as links), a record id as a link, else text.
+fn field_value(ui: &mut egui::Ui, m: &Model, v: &str, out: &mut Vec<Command>) {
+    let one = |ui: &mut egui::Ui, x: &str, out: &mut Vec<Command>| {
+        if looks_like_id(x) {
+            let kind = outline_item(m, x).map_or("", |(k, _)| k);
+            if id_label(ui, x, kind).clicked() {
+                out.push(Command::Select(x.to_string()));
+            }
+        } else {
+            value_chip(ui, x);
+        }
+    };
+    let t = v.trim();
+    if let Some(inner) = t.strip_prefix('[').and_then(|x| x.strip_suffix(']')) {
+        ui.horizontal_wrapped(|ui| {
+            for x in inner.split(',') {
+                let x = x.trim().trim_matches('"').trim_matches('\'');
+                if !x.is_empty() {
+                    one(ui, x, out);
+                }
+            }
+        });
+        return;
+    }
+    let x = t.trim_matches('"');
+    if looks_like_id(x) {
+        one(ui, x, out);
+    } else {
+        ui.add(Label::new(x).wrap());
+    }
 }
+
+/// Wider than this, Evidence puts its three sections side by side.
+const EVIDENCE_COLUMNS_FROM: f32 = 700.0;
 
 pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
     let loading = m.loading_inspector();
@@ -366,68 +398,87 @@ pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            section(ui, format!("Rests on ({})", i.support.len()));
-            if i.support.is_empty() {
-                ui.label(muted("none"));
-            }
-            for (idx, s) in i.support.iter().enumerate() {
-                let here = m.focus == Tab::Evidence && m.ev_cursor == Some(idx);
-                let frame = if here {
-                    card().stroke(Stroke::new(1.5, SELECTION))
-                } else {
-                    card()
-                }
-                .corner_radius(CornerRadius::same(4));
-                let shown = frame.show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        id_link(ui, &s.id, out);
-                        match (&s.status, &s.kind) {
-                            (Some(st), _) => status_pill(ui, st),
-                            (None, Some(k)) => pill(ui, &kind_word(k), MUTED, false),
-                            _ => {}
-                        }
-                        if s.missing {
-                            pill(ui, "missing", ROSE, true);
-                        }
-                    });
-                    if let Some(t) = &s.title {
-                        // At most two lines: cut by length, the full title is in the tooltip.
-                        let max = ((ui.available_width() / 7.0) * 2.0) as usize;
-                        let shown = if t.chars().count() > max {
-                            format!(
-                                "{}\u{2026}",
-                                t.chars().take(max.saturating_sub(1)).collect::<String>()
-                            )
-                        } else {
-                            t.clone()
-                        };
-                        ui.add(Label::new(shown).wrap()).on_hover_text(t);
-                    }
-                    if !s.also_supports.is_empty() {
-                        ui.label(muted(format!(
-                            "also supports: {}",
-                            s.also_supports.join(", ")
-                        )));
-                    }
+            if ui.available_width() > EVIDENCE_COLUMNS_FROM {
+                ui.columns(3, |cols| {
+                    rests_on(&mut cols[0], m, i, out);
+                    rests_on_it(&mut cols[1], m, i, out);
+                    cited_in_prose(&mut cols[2], m, i, out);
                 });
-                if here && m.ev_scroll.take() {
-                    shown.response.scroll_to_me(None);
-                }
+            } else {
+                rests_on(ui, m, i, out);
+                rests_on_it(ui, m, i, out);
+                cited_in_prose(ui, m, i, out);
             }
-            section(ui, format!("Rests on it ({})", i.rests_on_it.len()));
-            list_or_none(ui, &i.rests_on_it, out);
-            section(ui, "Cited in prose (not reliance)".to_string());
-            list_or_none(ui, &i.cited_in_prose_by, out);
         });
 }
 
-fn list_or_none(ui: &mut egui::Ui, ids: &[String], out: &mut Vec<Command>) {
+fn rests_on(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>) {
+    section_caption(ui, &format!("Rests on ({})", i.support.len()));
+    if i.support.is_empty() {
+        ui.label(muted("none"));
+    }
+    ui.spacing_mut().item_spacing.y = 0.0;
+    for (idx, s) in i.support.iter().enumerate() {
+        let here = m.focus == Tab::Evidence && m.ev_cursor == Some(idx);
+        let from_outline = outline_item(m, &s.id);
+        let kind = s
+            .kind
+            .as_deref()
+            .or(from_outline.map(|(k, _)| k))
+            .unwrap_or("");
+        let title = if s.missing {
+            Some("missing at this revision")
+        } else {
+            s.title.as_deref().or(from_outline.map(|(_, t)| t))
+        };
+        let status = if s.missing {
+            Some("missing")
+        } else {
+            s.status.as_deref()
+        };
+        let r = record_row_status(ui, kind, &s.id, title.unwrap_or(""), here, status);
+        if let Some(t) = title {
+            r.clone().on_hover_text(t);
+        }
+        if r.clicked() {
+            out.push(Command::Select(s.id.clone()));
+        }
+        if here && m.ev_scroll.take() {
+            r.scroll_to_me(None);
+        }
+        if !s.also_supports.is_empty() {
+            // Indented to the id of the row above, so it reads as part of that row.
+            ui.horizontal(|ui| {
+                ui.add_space(crate::theme::space::L + crate::theme::space::S);
+                ui.label(
+                    muted(format!("also supports: {}", s.also_supports.join(", ")))
+                        .size(crate::theme::size::SMALL),
+                );
+            });
+        }
+    }
+}
+
+fn rests_on_it(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>) {
+    section_caption(ui, &format!("Rests on it ({})", i.rests_on_it.len()));
+    list_or_none(ui, m, &i.rests_on_it, out);
+}
+
+fn cited_in_prose(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>) {
+    section_caption(ui, "Cited in prose (not reliance)");
+    list_or_none(ui, m, &i.cited_in_prose_by, out);
+}
+
+fn list_or_none(ui: &mut egui::Ui, m: &Model, ids: &[String], out: &mut Vec<Command>) {
     if ids.is_empty() {
         ui.label(muted("none"));
     }
+    ui.spacing_mut().item_spacing.y = 0.0;
     for id in ids {
-        id_link(ui, id, out);
+        let (kind, title) = outline_item(m, id).unwrap_or(("", ""));
+        if record_row(ui, kind, id, title, false).clicked() {
+            out.push(Command::Select(id.clone()));
+        }
     }
 }
 

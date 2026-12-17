@@ -121,8 +121,13 @@ pub struct Model {
     /// The user's projects: pinned folders and projects folders (docs/SHELL.md), kept in the
     /// state file under `layout.projects`.
     pub projects: pulse::projects::ProjectList,
-    /// The last scan of `projects`; redone when the dialog opens and after each change.
+    /// The last scan of `projects`; redone when the dialog opens and after each change. The scan
+    /// runs on its own thread (`pending_scan`); the dialog shows this list until the next lands.
     pub project_scan: pulse::projects::Scan,
+    /// The scan on its way, if any: its answer carries the number of the scan it answers.
+    pending_scan: Option<std::sync::mpsc::Receiver<(u64, pulse::projects::Scan)>>,
+    /// Numbers the scans; an answer for an older number is dropped.
+    scan_gen: u64,
     /// For each entry of `project_scan`, whether it is the open repository; worked out when the
     /// scan or the repository changes, never per frame (the Explorer marks it).
     pub project_is_open: Vec<bool>,
@@ -215,6 +220,8 @@ impl Model {
             recent: vec![],
             projects: Default::default(),
             project_scan: Default::default(),
+            pending_scan: None,
+            scan_gen: 0,
             project_is_open: vec![],
             project_sel: 0,
             project_filter: String::new(),
@@ -279,9 +286,41 @@ impl Model {
         }
     }
 
-    /// Scans the project list again (filesystem only, no git) and keeps the selection in range.
+    /// Starts a scan of the project list on a short-lived thread (filesystem only, no git). The
+    /// answer is taken by `poll_scan`; a newer scan supersedes an older one.
     pub fn rescan_projects(&mut self) {
-        self.project_scan = self.projects.scan();
+        self.scan_gen += 1;
+        let gen = self.scan_gen;
+        let list = self.projects.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            // A newer scan has dropped the receiver: the send fails and nothing is owed.
+            let _ = tx.send((gen, list.scan()));
+        });
+        self.pending_scan = Some(rx);
+    }
+
+    /// Takes the scan that arrived, if it is the newest one asked for, and keeps the open mark and
+    /// the selection in range. Never waits.
+    fn poll_scan(&mut self) {
+        let Some(rx) = &self.pending_scan else {
+            return;
+        };
+        let answer = match rx.try_recv() {
+            Ok(answer) => answer,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            // The scan thread ended without an answer: the last list stays.
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.pending_scan = None;
+                return;
+            }
+        };
+        self.pending_scan = None;
+        let (gen, scan) = answer;
+        if gen != self.scan_gen {
+            return;
+        }
+        self.project_scan = scan;
         self.mark_open_project();
         let n = self.visible_projects().len();
         self.project_sel = self.project_sel.min(n.saturating_sub(1));
@@ -622,6 +661,7 @@ impl Model {
             || self.pending_retro.is_some()
             || self.pending_revisions
             || self.pending_head
+            || self.pending_scan.is_some()
     }
 
     /// Asks the worker to resolve HEAD; the answer says whether it moved (never calls git here).
@@ -674,6 +714,7 @@ impl Model {
     /// Takes the answers that arrived, then asks the worker for what the state now needs. Never
     /// waits: the old answers stay until a newer one replaces them.
     fn refresh(&mut self) {
+        self.poll_scan();
         while let Some(polled) = self.worker.as_ref().map(Worker::poll) {
             let r = match polled {
                 Poll::Answer(r) => r,
@@ -1436,7 +1477,6 @@ impl PulseApp {
                         .show_leaf_close_all_buttons(false)
                         .show_leaf_collapse_buttons(false)
                         .show_inside(ui, &mut viewer);
-                    let focused = dock.focused_leaf();
                     for (tab, response) in viewer.tabs.take() {
                         let Some(path) = dock.find_tab(&tab) else {
                             continue;
@@ -1452,7 +1492,8 @@ impl PulseApp {
                                 badge: viewer.badge(tab),
                                 closeable: viewer.is_closeable(&tab),
                                 active,
-                                focused: active && focused == Some(path.node_path()),
+                                // The keyboard focus (Model::focus), not the active tab of a region.
+                                focused: viewer.model.focus == tab,
                             },
                         );
                     }
