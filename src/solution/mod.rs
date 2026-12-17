@@ -1,4 +1,5 @@
 //! Portable solution contract. Local paths belong exclusively to the user's mapping.
+mod archive;
 mod manifest;
 mod projection;
 mod snapshot;

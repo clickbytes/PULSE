@@ -1,7 +1,7 @@
 use super::*;
 use crate::git::Git;
 use sha2::{Digest, Sha256};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::PathBuf;
 
 pub type Mapping = BTreeMap<String, Local>;
@@ -122,23 +122,35 @@ fn git(m: &Manifest, id: &str, local: &Local, pin: Option<&Version>) -> Result<(
     ))
 }
 
-fn checked_file(path: &Path, copy: Option<&Path>, read_text: bool) -> Result<(Stamp, Vec<u8>)> {
+fn checked_file(
+    path: &Path,
+    read_text: bool,
+    copy: Option<(&mut fs::File, u64)>,
+) -> Result<(Stamp, Vec<u8>)> {
     let meta = path.symlink_metadata()?;
     if !meta.is_file() || meta.is_symlink() {
         return Err(Error(format!("not a regular file {}", path.display())));
     }
-    let mut file = fs::File::open(path)?;
+    let file = fs::File::open(path)?;
+    let mut input = (&file).take(meta.len().saturating_add(1));
+    let mut copy = copy;
     let mut hasher = Sha256::new();
     let mut text = Vec::new();
     let mut buf = [0; 32768];
     let mut bytes = 0;
     loop {
-        let count = file.read(&mut buf)?;
+        let count = input.read(&mut buf)?;
         if count == 0 {
             break;
         }
         hasher.update(&buf[..count]);
         bytes += count as u64;
+        if let Some((dest, limit)) = copy.as_mut() {
+            if bytes > *limit {
+                return Err(Error("file exceeds captured size".into()));
+            }
+            dest.write_all(&buf[..count])?;
+        }
         if read_text && bytes <= LIMIT {
             text.extend_from_slice(&buf[..count]);
         }
@@ -146,30 +158,19 @@ fn checked_file(path: &Path, copy: Option<&Path>, read_text: bool) -> Result<(St
     if bytes != meta.len() || meta.modified()? != file.metadata()?.modified()? {
         return Err(Error("file changed while reading".into()));
     }
-    let hash = digest_hex(hasher);
-    if let Some(dir) = copy {
-        let dest = dir.join(&hash);
-        if !dest.exists() {
-            let mut f = fs::File::create_new(&dest)?;
-            std::io::copy(&mut fs::File::open(path)?, &mut f)?;
-        }
-        if checked_file(&dest, None, false)?.0.hash != hash {
-            return Err(Error("copy digest mismatch".into()));
-        }
-    }
-    Ok((Stamp { hash, bytes }, text))
+    Ok((
+        Stamp {
+            hash: digest_hex(hasher),
+            bytes,
+        },
+        text,
+    ))
 }
 fn digest_hex(h: Sha256) -> String {
     format!("{:x}", h.finalize())
 }
 
-fn scan(
-    m: &Manifest,
-    id: &str,
-    base: &Path,
-    copy: Option<&Path>,
-    preview_text: bool,
-) -> Result<Readout> {
+fn scan(m: &Manifest, id: &str, base: &Path, preview_text: bool) -> Result<Readout> {
     let base = base.canonicalize()?;
     let mut out = Readout::default();
     let mut dirs = vec![base.clone()];
@@ -205,7 +206,7 @@ fn scan(
             if !include {
                 continue;
             }
-            let (stamp, data) = checked_file(&p, copy, preview_text && preview(&name))?;
+            let (stamp, data) = checked_file(&p, preview_text && preview(&name), None)?;
             if preview_text {
                 out.preview(&name, stamp.bytes, || Ok(data))?
             }
@@ -220,7 +221,6 @@ pub fn read(
     id: &str,
     local: &Local,
     pin: Option<&Version>,
-    copy: Option<&Path>,
 ) -> Result<(Version, Readout)> {
     if pin.is_some_and(|v| v.provider != local.provider) {
         return Err(Error("provider mismatch".into()));
@@ -228,8 +228,8 @@ pub fn read(
     if local.provider == Provider::Git {
         return git(m, id, local, pin);
     }
-    let out = scan(m, id, &local.path, copy, true)?;
-    if scan(m, id, &local.path, None, false)?.files != out.files {
+    let out = scan(m, id, &local.path, true)?;
+    if scan(m, id, &local.path, false)?.files != out.files {
         return Err(Error("folder changed while reading".into()));
     }
     let revision = format!("sha256:{}", digest(&serde_json::to_vec(&out.files)?));
@@ -243,16 +243,49 @@ pub fn read(
     ))
 }
 
+pub(super) fn stage_folder(local: &Local, version: &Version, dir: &Path) -> Result<()> {
+    if local.provider != Provider::Folder {
+        return Err(Error("provider mismatch".into()));
+    }
+    let base = local.path.canonicalize()?;
+    for (path, stamp) in &version.files {
+        validate_reference(path, stamp)?;
+        let input = base.join(path.replace('/', std::path::MAIN_SEPARATOR_STR));
+        if input.canonicalize()? != input {
+            return Err(Error(format!("unsafe path or link: {path}")));
+        }
+        let destination = dir.join(&stamp.hash);
+        if destination.try_exists()? {
+            if checked_file(&input, false, None)?.0 != *stamp {
+                return Err(Error(format!("digest mismatch for {path}")));
+            }
+        } else {
+            let mut file = fs::File::create_new(&destination)?;
+            if checked_file(&input, false, Some((&mut file, stamp.bytes)))?.0 != *stamp {
+                return Err(Error(format!("digest mismatch for {path}")));
+            }
+            file.sync_all()?;
+        }
+    }
+    Ok(())
+}
+
+fn validate_reference(path: &str, stamp: &Stamp) -> Result<()> {
+    if !safe(path) || stamp.hash.len() != 64 || !stamp.hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(Error("invalid archive reference".into()));
+    }
+    Ok(())
+}
+
 pub fn archived(dir: &Path, v: &Version) -> Result<Readout> {
+    let meta = dir.symlink_metadata()?;
+    if !meta.is_dir() || meta.is_symlink() {
+        return Err(Error("invalid archive directory".into()));
+    }
     let mut out = Readout::default();
     for (path, stamp) in &v.files {
-        if !safe(path)
-            || stamp.hash.len() != 64
-            || !stamp.hash.bytes().all(|b| b.is_ascii_hexdigit())
-        {
-            return Err(Error("invalid archive reference".into()));
-        }
-        let (actual, data) = checked_file(&dir.join(&stamp.hash), None, preview(path))?;
+        validate_reference(path, stamp)?;
+        let (actual, data) = checked_file(&dir.join(&stamp.hash), preview(path), None)?;
         if actual != *stamp {
             return Err(Error(format!("digest mismatch for {path}")));
         }

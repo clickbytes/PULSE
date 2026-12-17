@@ -19,7 +19,7 @@ pub struct Receipt {
     pub selected: Option<String>,
     pub retained: bool,
 }
-fn archive(path: &Path) -> PathBuf {
+pub(super) fn archive(path: &Path) -> PathBuf {
     let mut p = path.as_os_str().to_owned();
     p.push(".files");
     p.into()
@@ -138,7 +138,7 @@ impl Workspace {
                 .get(id)
                 .filter(|l| !l.path.as_os_str().is_empty())
                 .ok_or_else(|| Error("unmapped".into()))
-                .and_then(|l| source::read(&m, id, l, pin, None))
+                .and_then(|l| source::read(&m, id, l, pin))
                 .and_then(|(v, out)| {
                     if pin.is_some_and(|p| p != &v) {
                         Err(Error("version mismatch".into()))
@@ -190,86 +190,6 @@ impl Workspace {
         }
         self.receipt.selected = key;
         Ok(())
-    }
-    pub fn save(&self, path: &Path, keep: bool) -> Result<()> {
-        self.save_selection(
-            path,
-            keep,
-            self.receipt.selected.clone(),
-            self.receipt.sample.clone(),
-        )
-    }
-    pub fn save_selection(
-        &self,
-        path: &Path,
-        keep: bool,
-        key: Option<String>,
-        sample: Option<String>,
-    ) -> Result<()> {
-        let mut r = self.receipt.clone();
-        if let Some(k) = &key {
-            let doc = self
-                .view
-                .documents
-                .get(k)
-                .ok_or_else(|| Error("document unavailable".into()))?;
-            if let Some(id) = &sample {
-                if !doc
-                    .measurement
-                    .as_ref()
-                    .and_then(|m| self.view.series.get(m))
-                    .is_some_and(|s| s.samples.contains_key(id))
-                {
-                    return Err(Error("sample unavailable".into()));
-                }
-            }
-        } else if sample.is_some() {
-            return Err(Error("sample requires document".into()));
-        }
-        r.selected = key;
-        r.sample = sample;
-        r.retained = keep;
-        if path.try_exists()? {
-            return Err(Error("choose a new snapshot file".into()));
-        }
-        let parent = std::path::absolute(path)?
-            .parent()
-            .ok_or_else(|| Error("snapshot needs a file name".into()))?
-            .canonicalize()?;
-        for (id, local) in &self.mapping {
-            if r.versions.contains_key(id)
-                && local
-                    .path
-                    .canonicalize()
-                    .is_ok_and(|base| parent.starts_with(base))
-            {
-                return Err(Error("save outside source folders".into()));
-            }
-        }
-        if keep {
-            let dir = archive(path);
-            for (id, v) in &r.versions {
-                if v.provider == Provider::Folder {
-                    let local = self
-                        .mapping
-                        .get(id)
-                        .ok_or_else(|| Error(format!("map {id} before copying")))?;
-                    if source::read(&self.manifest, id, local, Some(v), None)?.0 != *v {
-                        return Err(Error(format!("{id} changed before copy")));
-                    }
-                }
-            }
-            fs::create_dir(&dir)?;
-            for (id, v) in &r.versions {
-                if v.provider == Provider::Folder
-                    && source::read(&self.manifest, id, &self.mapping[id], Some(v), Some(&dir))?.0
-                        != *v
-                {
-                    return Err(Error(format!("{id} changed before copy")));
-                }
-            }
-        }
-        create(path, &serde_json::to_vec_pretty(&r)?)
     }
     pub fn changes(&self, old: &Receipt) -> Result<Changes> {
         let prior = Manifest::parse(&old.manifest)?;
