@@ -58,10 +58,35 @@ pub struct Workspace {
 }
 #[derive(Debug, Serialize)]
 pub struct Changes {
+    pub reasons: BTreeMap<String, Vec<Impact>>,
     pub repositories: Vec<String>,
     pub files: BTreeMap<String, Vec<String>>,
     pub affected: Vec<String>,
     pub manifest_changed: bool,
+}
+/// Reasons to inspect a study, never an automatic reassessment of its claims.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Impact {
+    BindingsChanged,
+    Availability { repo: String, available: bool },
+    Input { repo: String, path: String },
+}
+
+fn bindings(m: &Manifest) -> BTreeMap<&str, BTreeSet<(&str, Role, &str)>> {
+    m.nodes
+        .iter()
+        .filter(|n| !n.bindings.is_empty())
+        .map(|n| {
+            (
+                n.id.as_str(),
+                n.bindings
+                    .iter()
+                    .map(|b| (b.repo.as_str(), b.role, b.root.as_str()))
+                    .collect(),
+            )
+        })
+        .collect()
 }
 impl Workspace {
     pub fn load(raw: String, map: &Mapping) -> Result<Self> {
@@ -264,7 +289,7 @@ impl Workspace {
                     || old.missing.get(id) != self.receipt.missing.get(id)
             })
             .collect();
-        let mut files = BTreeMap::new();
+        let mut files: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for id in &repositories {
             let before = old.versions.get(id);
             let after = self.receipt.versions.get(id);
@@ -282,16 +307,44 @@ impl Workspace {
                 .collect();
             files.insert(id.clone(), changed);
         }
-        let affected = prior
-            .nodes
-            .iter()
-            .chain(&m.nodes)
-            .filter(|n| n.bindings.iter().any(|b| repositories.contains(&b.repo)))
-            .map(|n| n.id.clone())
-            .collect::<BTreeSet<_>>()
+        let before = bindings(&prior);
+        let after = bindings(m);
+        let mut evidence: BTreeMap<String, BTreeSet<Impact>> = BTreeMap::new();
+        for node in prior.nodes.iter().chain(&m.nodes) {
+            let id = node.id.as_str();
+            let reasons = evidence.entry(node.id.clone()).or_default();
+            if before.get(id) != after.get(id) {
+                reasons.insert(Impact::BindingsChanged);
+            }
+            for binding in &node.bindings {
+                let repo = &binding.repo;
+                let Some(paths) = files.get(repo) else {
+                    continue;
+                };
+                let available = self.receipt.versions.contains_key(repo);
+                if old.versions.contains_key(repo) != available {
+                    reasons.insert(Impact::Availability {
+                        repo: repo.clone(),
+                        available,
+                    });
+                    continue;
+                }
+                for path in paths.iter().filter(|p| binding.relative(p).is_some()) {
+                    reasons.insert(Impact::Input {
+                        repo: repo.clone(),
+                        path: path.clone(),
+                    });
+                }
+            }
+        }
+        let reasons: BTreeMap<_, _> = evidence
             .into_iter()
+            .filter(|(_, r)| !r.is_empty())
+            .map(|(id, r)| (id, r.into_iter().collect()))
             .collect();
+        let affected = reasons.keys().cloned().collect();
         Ok(Changes {
+            reasons,
             files,
             repositories,
             affected,
