@@ -21,6 +21,8 @@ const FOLD_OVER: usize = 12;
 pub struct ExplorerOut {
     pub open: Option<PathBuf>,
     pub add_project: bool,
+    /// A record whose own tab was asked for (double click on its row).
+    pub open_record: Option<String>,
 }
 
 /// Draws the Explorer tab. The scroll bar is always drawn, and thin; the style is set inside this
@@ -33,7 +35,7 @@ pub fn show(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
             .show(ui, |ui| {
                 projects(ui, m, out);
-                records(ui, m, cmds);
+                records(ui, m, out, cmds);
                 knowledge(ui, m);
             });
     });
@@ -101,7 +103,7 @@ fn open_row(ui: &mut egui::Ui, name: &str, path: &Path) {
 
 /// The open project's records by kind (docs/SHELL.md S3). The band carries the project's name
 /// and the record total; the tree is read on the worker, so it may still be on its way.
-fn records(ui: &mut egui::Ui, m: &Model, cmds: &mut Vec<Command>) {
+fn records(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<Command>) {
     let Some(repo) = m.repo.as_deref() else {
         return;
     };
@@ -124,7 +126,7 @@ fn records(ui: &mut egui::Ui, m: &Model, cmds: &mut Vec<Command>) {
         }
         Some((_, Ok(o))) => {
             for g in &o.groups {
-                group(ui, m, g, cmds);
+                group(ui, m, g, out, cmds);
             }
         }
     }
@@ -132,7 +134,13 @@ fn records(ui: &mut egui::Ui, m: &Model, cmds: &mut Vec<Command>) {
 
 /// One kind, a sub-band under the RECORDS band that folds; a record row is its kind icon, its id
 /// and its title.
-fn group(ui: &mut egui::Ui, m: &Model, g: &OutlineGroup, cmds: &mut Vec<Command>) {
+fn group(
+    ui: &mut egui::Ui,
+    m: &Model,
+    g: &OutlineGroup,
+    out: &mut ExplorerOut,
+    cmds: &mut Vec<Command>,
+) {
     let n = g.items.len();
     let caption = format!("{} ({})", g.kind, n);
     let id = format!("explorer-group-{}", g.kind);
@@ -141,11 +149,12 @@ fn group(ui: &mut egui::Ui, m: &Model, g: &OutlineGroup, cmds: &mut Vec<Command>
     }
     for it in &g.items {
         let selected = m.ui.selected.as_deref() == Some(it.id.as_str());
-        if record_row(ui, &g.kind, &it.id, &it.title, selected)
-            .on_hover_text(&it.title)
-            .clicked()
-        {
+        let r = record_row(ui, &g.kind, &it.id, &it.title, selected).on_hover_text(&it.title);
+        if r.clicked() {
             cmds.push(Command::Select(it.id.clone()));
+        }
+        if r.double_clicked() {
+            out.open_record = Some(it.id.clone());
         }
     }
 }

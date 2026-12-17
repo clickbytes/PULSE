@@ -2,6 +2,8 @@
 //! on a node selects that record.
 
 mod support;
+#[allow(unused_imports)]
+use pulse_ui::DockExt;
 
 use eframe::egui;
 use egui_kittest::kittest::Queryable;
@@ -69,7 +71,7 @@ fn the_relations_tab_draws_the_neighbours_and_a_click_selects() {
 fn show_relations_in_the_inspector_brings_the_tab_back() {
     let (_t, repo) = clone_bundle("half-life-3");
     let mut app = PulseApp::new(Some(&repo));
-    let p = app.dock.find_tab(&pulse_ui::Tab::Relations).unwrap();
+    let p = app.dock.find_kind(pulse_ui::Tab::Relations).unwrap();
     app.dock.remove_tab(p);
     let mut h = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
@@ -83,7 +85,7 @@ fn show_relations_in_the_inspector_brings_the_tab_back() {
     settle(&mut h);
     h.get_by_label("Show relations").click();
     settle(&mut h);
-    assert!(h.state().dock.find_tab(&pulse_ui::Tab::Relations).is_some());
+    assert!(h.state().dock.find_kind(pulse_ui::Tab::Relations).is_some());
     assert_eq!(h.state().model.focus, pulse_ui::Tab::Relations);
     assert_eq!(h.state().model.graph.as_ref().unwrap().0 .1, "C-0013");
 }
@@ -149,11 +151,11 @@ fn the_status_changes_link_brings_history_forward() {
     w.select("C-0012");
     w.h.state_mut().toggle(pulse_ui::Region::Bottom);
     w.settle();
-    assert!(w.h.state().dock.find_tab(&pulse_ui::Tab::History).is_none());
+    assert!(w.h.state().dock.find_kind(pulse_ui::Tab::History).is_none());
     w.h.get_by_label_contains("status change").click();
     w.settle();
     assert_eq!(w.h.state().model.focus, pulse_ui::Tab::History);
-    assert!(w.h.state().dock.find_tab(&pulse_ui::Tab::History).is_some());
+    assert!(w.h.state().dock.find_kind(pulse_ui::Tab::History).is_some());
     assert!(w.h.state().hidden_bottom.is_none());
 }
 
@@ -165,7 +167,7 @@ fn zoom_buttons_change_the_zoom_and_fit_clears_it() {
     w.select("C-0013");
     w.h.get_by_label("Relations").click();
     w.settle();
-    let zoom = |w: &support::Win| w.h.state().model.graph_zoom.get();
+    let zoom = |w: &support::Win| w.h.state().model.graph_zoom;
     assert_eq!(zoom(&w), None);
     w.h.get_by_label("Zoom in").click();
     w.settle();

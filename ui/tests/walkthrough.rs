@@ -17,6 +17,8 @@ mod support;
 use eframe::egui::{self, Key};
 use egui_kittest::kittest::Queryable;
 use pulse::view::{Inspector, Presence, RevSpec};
+#[allow(unused_imports)]
+use pulse_ui::DockExt;
 use pulse_ui::Tab;
 use support::{window, Win};
 
@@ -350,12 +352,12 @@ fn step_19_the_queue_cannot_be_closed() {
     w.key(Key::Tab);
     w.key(Key::Tab);
     w.ctrl(Key::W);
-    assert!(w.h.state().dock.find_tab(&Tab::Evidence).is_none());
+    assert!(w.h.state().dock.find_kind(Tab::Evidence).is_none());
     assert_eq!(w.h.state().model.focus, Tab::Queue);
     // Reset layout brings it back.
     w.h.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, Key::Num0);
     w.h.run();
-    assert!(w.h.state().dock.find_tab(&Tab::Evidence).is_some());
+    assert!(w.h.state().dock.find_kind(Tab::Evidence).is_some());
 }
 
 #[test]

@@ -3,6 +3,8 @@ mod support;
 use eframe::egui::{self, Key};
 use pulse::git::Git;
 use pulse::state::State;
+#[allow(unused_imports)]
+use pulse_ui::DockExt;
 use pulse_ui::{PulseApp, Tab};
 use support::{clone_bundle, window, window_sized};
 
@@ -11,8 +13,8 @@ fn a_moved_tab_is_restored_from_the_state_file() {
     let (tmp, repo) = clone_bundle("half-life-3");
     let state = tmp.path().join("state.json");
     let mut app = PulseApp::with_state(Some(&repo), Some(state.clone()));
-    let q = app.dock.find_tab(&Tab::Queue).unwrap();
-    let e = app.dock.find_tab(&Tab::Evidence).unwrap();
+    let q = app.dock.find_kind(Tab::Queue).unwrap();
+    let e = app.dock.find_kind(Tab::Evidence).unwrap();
     assert_ne!(
         q.node, e.node,
         "default layout: Evidence is not under the Queue"
@@ -20,12 +22,12 @@ fn a_moved_tab_is_restored_from_the_state_file() {
     // Move Evidence into the Queue's leaf. (Since docs/SHELL.md S2 the first leaf is the
     // Explorer's, so the Queue's leaf is named.)
     app.dock.remove_tab(e);
-    let q = app.dock.find_tab(&Tab::Queue).unwrap();
-    app.dock.main_surface_mut()[q.node].append_tab(Tab::Evidence);
+    let q = app.dock.find_kind(Tab::Queue).unwrap();
+    app.dock.main_surface_mut()[q.node].append_tab(Tab::Evidence.into());
     app.save_now();
     let app2 = PulseApp::with_state(Some(&repo), Some(state));
-    let q2 = app2.dock.find_tab(&Tab::Queue).unwrap();
-    let e2 = app2.dock.find_tab(&Tab::Evidence).unwrap();
+    let q2 = app2.dock.find_kind(Tab::Queue).unwrap();
+    let e2 = app2.dock.find_kind(Tab::Evidence).unwrap();
     assert_eq!(q2.node, e2.node, "Evidence is where it was moved");
     assert_eq!(app2.model.status, "Layout restored");
 }
@@ -61,8 +63,8 @@ fn a_corrupt_layout_gives_a_message_and_the_default() {
         app.model.status
     );
     assert!(app.model.status_is_error);
-    let q = app.dock.find_tab(&Tab::Queue).unwrap();
-    let i = app.dock.find_tab(&Tab::Inspector).unwrap();
+    let q = app.dock.find_kind(Tab::Queue).unwrap();
+    let i = app.dock.find_kind(Tab::Inspector).unwrap();
     assert_ne!(q.node, i.node, "default layout");
     // A newer version is refused the same way.
     std::fs::write(
@@ -109,4 +111,43 @@ fn f5_says_where_head_is() {
     let mut w = window();
     w.key(Key::F5);
     assert!(w.h.state().model.status.starts_with("HEAD is now "));
+}
+
+/// A layout saved before record tabs holds the plain tab names; it still loads, and a plain
+/// tab is saved as its plain name (docs/SHELL.md S4).
+#[test]
+fn a_layout_with_the_old_plain_tab_names_still_loads() {
+    let (tmp, repo) = clone_bundle("half-life-3");
+    let state = tmp.path().join("state.json");
+    // What the window wrote before TabId: a dock of the plain enum.
+    let mut old = egui_dock::DockState::new(vec![Tab::Queue, Tab::Relations]);
+    old.main_surface_mut()
+        .split_right(egui_dock::NodeIndex::root(), 0.6, vec![Tab::Inspector]);
+    let old = pulse_ui::encode_layout(&old, &[]).unwrap();
+    assert!(old.to_string().contains("\"Queue\""), "{old}");
+    std::fs::write(
+        &state,
+        serde_json::json!({"version":1,"cursors":{},"snapshots":{},
+            "ui":{"version":1,"layout":old}})
+        .to_string(),
+    )
+    .unwrap();
+    let mut app = PulseApp::with_state(Some(&repo), Some(state.clone()));
+    assert_eq!(app.model.status, "Layout restored");
+    assert!(app.dock.find_kind(Tab::Queue).is_some());
+    assert!(app.dock.find_kind(Tab::Inspector).is_some());
+    assert!(
+        app.dock.find_kind(Tab::Explorer).is_none(),
+        "the saved layout, not the default"
+    );
+    // Written back, a plain tab is still its plain name.
+    app.model.focus = Tab::Inspector;
+    app.save_now();
+    let written = std::fs::read_to_string(&state).unwrap();
+    assert!(written.contains("\"Queue\""), "{written}");
+    let plain: pulse_ui::TabId = serde_json::from_str("\"Evidence\"").unwrap();
+    assert_eq!(plain, Tab::Evidence.into());
+    let rec: pulse_ui::TabId =
+        serde_json::from_str(r#"{"kind":"Inspector","record":"C-0013"}"#).unwrap();
+    assert_eq!(rec, pulse_ui::TabId::record("C-0013"));
 }

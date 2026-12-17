@@ -25,12 +25,12 @@ fn the_scroll_flag_clears_after_the_frame_that_scrolled() {
     let mut w = window();
     w.key(Key::J);
     w.h.run();
-    assert!(!w.h.state().model.scroll_to_selected.get());
+    assert!(!w.h.state().model.scroll_to_selected);
     // Stays clear on later frames, so the list does not snap back.
     for _ in 0..5 {
         w.h.step();
     }
-    assert!(!w.h.state().model.scroll_to_selected.get());
+    assert!(!w.h.state().model.scroll_to_selected);
 }
 
 #[test]

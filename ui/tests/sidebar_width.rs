@@ -2,6 +2,8 @@
 //! layout or a drag left; the Inspector column is kept between 270 and 380 px.
 
 mod support;
+#[allow(unused_imports)]
+use pulse_ui::DockExt;
 
 use eframe::egui;
 use egui_kittest::Harness;
@@ -13,7 +15,7 @@ fn a_wide_saved_sidebar_is_brought_back_to_320_px() {
     let (_t, repo) = clone_bundle("half-life-3");
     let mut app = PulseApp::new(Some(&repo));
     // As in the owner's run: the Explorer's split at half the window.
-    let node = app.dock.find_tab(&Tab::Explorer).unwrap().node;
+    let node = app.dock.find_kind(Tab::Explorer).unwrap().node;
     let parent = node.parent().unwrap();
     if let egui_dock::Node::Horizontal(s) = &mut app.dock.main_surface_mut()[parent] {
         s.fraction = 0.5;
@@ -28,7 +30,7 @@ fn a_wide_saved_sidebar_is_brought_back_to_320_px() {
     for _ in 0..6 {
         h.run();
     }
-    let path = h.state().dock.find_tab(&Tab::Explorer).unwrap();
+    let path = h.state().dock.find_kind(Tab::Explorer).unwrap();
     let rect = h.state().dock.main_surface()[path.node].rect().unwrap();
     assert!(
         rect.width() <= 322.0 && rect.width() >= 198.0,
@@ -50,7 +52,7 @@ fn a_wide_window_keeps_the_inspector_column_within_380_px() {
         h.run();
     }
     for tab in [Tab::Inspector, Tab::Evidence] {
-        let path = h.state().dock.find_tab(&tab).unwrap();
+        let path = h.state().dock.find_kind(tab).unwrap();
         let rect = h.state().dock.main_surface()[path.node].rect().unwrap();
         assert!(
             rect.width() <= 382.0 && rect.width() >= 268.0,

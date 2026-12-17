@@ -8,7 +8,7 @@ use egui_extras::{Column, TableBuilder};
 use pulse::command::Command;
 use pulse::view::{QueueRow, RevKind, RevSpec};
 
-pub(crate) use crate::inspector::{evidence, history, inspector};
+pub(crate) use crate::inspector::{evidence, history, inspector, record_inspector};
 
 pub(crate) const ROW_H: f32 = 31.0;
 
@@ -546,7 +546,12 @@ enum Item<'a> {
     Row(&'a QueueRow),
 }
 
-pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
+pub fn queue(
+    ui: &mut egui::Ui,
+    m: &Model,
+    out: &mut Vec<Command>,
+    acts: &mut Vec<crate::PanelAction>,
+) {
     let loading = m.loading_queue();
     if let Some(t) = &loading {
         ui.label(muted(t));
@@ -605,7 +610,8 @@ pub fn queue(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             .column(Column::exact(id_w))
             .column(Column::exact(status_w))
             .column(Column::remainder().clip(true));
-        if loading.is_none() && m.scroll_to_selected.take() {
+        if loading.is_none() && m.scroll_to_selected {
+            acts.push(crate::PanelAction::SelectionScrolled);
             if let Some(i) = scroll_idx {
                 table = table.scroll_to_row(i + 1, None);
             }

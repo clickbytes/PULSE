@@ -21,9 +21,11 @@ pub enum Kind {
     Head,
     Outline,
     Graph,
+    /// The Inspector answer of a record tab (one at a time; the tabs are loaded in turn).
+    Record,
 }
 
-pub const KINDS: [Kind; 8] = [
+pub const KINDS: [Kind; 9] = [
     Kind::Queue,
     Kind::Base,
     Kind::Inspect,
@@ -32,6 +34,7 @@ pub const KINDS: [Kind; 8] = [
     Kind::Head,
     Kind::Outline,
     Kind::Graph,
+    Kind::Record,
 ];
 
 pub enum Job {
@@ -46,6 +49,8 @@ pub enum Job {
     Outline(RevSpec),
     /// The declared links around one record, for the Relations tab: revision, id, hops.
     Graph(RevSpec, String, usize),
+    /// The Inspector of a record tab: revision, id.
+    InspectTab(RevSpec, String),
     /// Panics inside the worker; lets a test prove a panic becomes an error answer.
     #[doc(hidden)]
     TestPanic,
@@ -90,7 +95,7 @@ pub struct Worker {
 fn failed(kind: Kind, msg: String) -> Done {
     match kind {
         Kind::Queue | Kind::Base => Done::Queue(Err(msg)),
-        Kind::Inspect => Done::Inspect(Err(msg)),
+        Kind::Inspect | Kind::Record => Done::Inspect(Err(msg)),
         Kind::Retro => Done::Retro(Err(msg)),
         Kind::Revisions => Done::Revisions(Err(msg)),
         Kind::Head => Done::Head(Err(msg)),
@@ -117,6 +122,7 @@ fn compute(s: &Session, job: Job) -> (Kind, Done) {
         Job::Head => (Kind::Head, Done::Head(s.git().commit("HEAD").map_err(e))),
         Job::Outline(r) => (Kind::Outline, Done::Outline(s.outline(&r).map_err(e))),
         Job::Graph(r, id, hops) => (Kind::Graph, Done::Graph(s.graph(&r, &id, hops).map_err(e))),
+        Job::InspectTab(r, id) => (Kind::Record, Done::Inspect(s.inspect(&r, &id).map_err(e))),
         Job::TestPanic => panic!("test panic in a view call"),
     }
 }

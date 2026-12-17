@@ -4,7 +4,7 @@
 use crate::panels::*;
 use crate::theme::{AMBER, CARD, LINE, MINT, MUTED, ROSE, SELECTION, SKY};
 use crate::widgets::{id_label, record_row, record_row_status, section_caption, value_chip};
-use crate::{amber, status_text, Model, Tab};
+use crate::{amber, status_text, Model, PanelAction, Tab};
 use eframe::egui::{
     self, Color32, CornerRadius, Frame, Label, Margin, RichText, Sense, Stroke, TextEdit,
 };
@@ -77,12 +77,12 @@ fn header(ui: &mut egui::Ui, i: &Inspector) {
 }
 
 /// The full-width primary button of the prototype; as "Open C-017" it shows the record's links.
-fn relations_button(ui: &mut egui::Ui, m: &Model) {
+fn relations_button(ui: &mut egui::Ui, acts: &mut Vec<PanelAction>) {
     if crate::widgets::primary_button(ui, "Show relations")
         .on_hover_text("Show what this record rests on and what rests on it")
         .clicked()
     {
-        m.focus_request.set(Some(crate::Tab::Relations));
+        acts.push(PanelAction::FocusTab(Tab::Relations));
     }
 }
 
@@ -176,7 +176,7 @@ fn row(ui: &mut egui::Ui, height: f32, add: impl FnOnce(&mut egui::Ui)) {
 }
 
 /// "N status changes" after the pill; a click brings the History tab forward.
-fn history_link(ui: &mut egui::Ui, m: &Model, i: &Inspector) {
+fn history_link(ui: &mut egui::Ui, i: &Inspector, acts: &mut Vec<PanelAction>) {
     let n = i.history.len();
     if n == 0 {
         return;
@@ -187,16 +187,52 @@ fn history_link(ui: &mut egui::Ui, m: &Model, i: &Inspector) {
         .color(crate::theme::LINK);
     let r = ui.add(Label::new(text).sense(Sense::click()).selectable(false));
     if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-        m.focus_request.set(Some(Tab::History));
+        acts.push(PanelAction::FocusTab(Tab::History));
     }
 }
 
-pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
-    let loading = m.loading_inspector();
+pub fn inspector(
+    ui: &mut egui::Ui,
+    m: &Model,
+    out: &mut Vec<Command>,
+    acts: &mut Vec<PanelAction>,
+) {
+    let answer = m.inspector.as_ref().map(|(_, a)| a);
+    inspector_panel(ui, m, answer, m.loading_inspector(), true, out, acts);
+}
+
+/// The Inspector of a record tab (docs/SHELL.md S4): the record's own answer, whatever the
+/// selection is. It has no later-corrections banner and no History link, which belong to the
+/// selection; its button selects the record.
+pub fn record_inspector(
+    ui: &mut egui::Ui,
+    m: &Model,
+    id: &str,
+    out: &mut Vec<Command>,
+    acts: &mut Vec<PanelAction>,
+) {
+    let answer = m.records.get(id).map(|(_, a)| a);
+    let loading = m
+        .pending_record
+        .as_ref()
+        .filter(|(_, r)| r == id)
+        .map(|(rev, _)| format!("loading {id} at {}\u{2026}", m.rev_short(rev)));
+    inspector_panel(ui, m, answer, loading, false, out, acts);
+}
+
+fn inspector_panel(
+    ui: &mut egui::Ui,
+    m: &Model,
+    answer: Option<&Result<Inspector, String>>,
+    loading: Option<String>,
+    own: bool,
+    out: &mut Vec<Command>,
+    acts: &mut Vec<PanelAction>,
+) {
     if let Some(t) = &loading {
         ui.label(muted(t));
     }
-    let Some((_, ans)) = &m.inspector else {
+    let Some(ans) = answer else {
         if loading.is_none() {
             empty_state(ui);
         }
@@ -223,11 +259,18 @@ pub fn inspector(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             // The panel's own margin is 12 by 10; this brings the body to 18.
             Frame::new()
                 .inner_margin(Margin::symmetric(6, 8))
-                .show(ui, |ui| inspector_body(ui, m, i, out));
+                .show(ui, |ui| inspector_body(ui, m, i, own, out, acts));
         });
 }
 
-fn inspector_body(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>) {
+fn inspector_body(
+    ui: &mut egui::Ui,
+    m: &Model,
+    i: &Inspector,
+    own: bool,
+    out: &mut Vec<Command>,
+    acts: &mut Vec<PanelAction>,
+) {
     if m.ui.revision != RevSpec::Head {
         Frame::new()
             .stroke(Stroke::new(1.0, AMBER))
@@ -264,26 +307,35 @@ fn inspector_body(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
         if let Some(st) = &i.status {
             status_pill(ui, st);
         }
-        history_link(ui, m, i);
-        if m.pending_retro.is_some() {
+        if own {
+            history_link(ui, i, acts);
+        }
+        if own && m.pending_retro.is_some() {
             ui.label(muted("loading corrections\u{2026}"));
         }
-        if let Some((_, Ok(r))) = &m.retro {
+        if let Some((_, Ok(r))) = m.retro.as_ref().filter(|_| own) {
             if r.status_changed {
                 let now = r.now.status.as_deref().unwrap_or("absent");
                 ui.label(amber(format!("later correction: {now}")));
             }
         }
     });
-    if let Some((_, Err(e))) = &m.retro {
+    if let Some((_, Err(e))) = m.retro.as_ref().filter(|_| own) {
         ui.label(RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE));
     }
     ui.add_space(4.0);
     if i.presence == Presence::Present {
-        relations_button(ui, m);
+        if own {
+            relations_button(ui, acts);
+        } else if crate::widgets::primary_button(ui, "Select record").clicked() {
+            out.push(Command::Select(i.id.clone()));
+        }
     }
     ui.add_space(6.0);
-    relations_list(ui, m, i, out);
+    // The declared links are listed only for the record the Relations answer is about.
+    if own || direct_relations(m, i).is_some() {
+        relations_list(ui, m, i, out);
+    }
     // First paragraph of the body, without heading lines.
     let body_first: Option<String> = i.body.as_deref().and_then(|b| {
         let text = b
@@ -369,7 +421,7 @@ fn field_value(ui: &mut egui::Ui, m: &Model, v: &str, out: &mut Vec<Command>) {
 /// Wider than this, Evidence puts its three sections side by side.
 const EVIDENCE_COLUMNS_FROM: f32 = 700.0;
 
-pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
+pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>, acts: &mut Vec<PanelAction>) {
     let loading = m.loading_inspector();
     if let Some(t) = &loading {
         ui.label(muted(t));
@@ -400,19 +452,25 @@ pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         .show(ui, |ui| {
             if ui.available_width() > EVIDENCE_COLUMNS_FROM {
                 ui.columns(3, |cols| {
-                    rests_on(&mut cols[0], m, i, out);
+                    rests_on(&mut cols[0], m, i, out, acts);
                     rests_on_it(&mut cols[1], m, i, out);
                     cited_in_prose(&mut cols[2], m, i, out);
                 });
             } else {
-                rests_on(ui, m, i, out);
+                rests_on(ui, m, i, out, acts);
                 rests_on_it(ui, m, i, out);
                 cited_in_prose(ui, m, i, out);
             }
         });
 }
 
-fn rests_on(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>) {
+fn rests_on(
+    ui: &mut egui::Ui,
+    m: &Model,
+    i: &Inspector,
+    out: &mut Vec<Command>,
+    acts: &mut Vec<PanelAction>,
+) {
     section_caption(ui, &format!("Rests on ({})", i.support.len()));
     if i.support.is_empty() {
         ui.label(muted("none"));
@@ -443,7 +501,8 @@ fn rests_on(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Command>)
         if r.clicked() {
             out.push(Command::Select(s.id.clone()));
         }
-        if here && m.ev_scroll.take() {
+        if here && m.ev_scroll {
+            acts.push(PanelAction::EvidenceScrolled);
             r.scroll_to_me(None);
         }
         if !s.also_supports.is_empty() {

@@ -49,6 +49,8 @@ pub(crate) struct Suggest {
     selected: Option<usize>,
     /// Set by Enter on a selected item; run when the field is drawn.
     chosen: Option<usize>,
+    /// The choice was made with Shift+Enter: open the record in its own tab.
+    chosen_tab: bool,
     query: String,
     field: Option<egui::Id>,
     rect: Option<Rect>,
@@ -113,14 +115,23 @@ pub(crate) fn keys(ctx: &egui::Context, m: &mut Model) {
         if i.consume_key(Modifiers::NONE, Key::ArrowUp) {
             s.selected = s.selected.and_then(|x| x.checked_sub(1));
         }
+        if s.selected.is_some() && i.consume_key(Modifiers::SHIFT, Key::Enter) {
+            s.chosen = s.selected;
+            s.chosen_tab = true;
+        }
         if s.selected.is_some() && i.consume_key(Modifiers::NONE, Key::Enter) {
             s.chosen = s.selected;
         }
     });
 }
 
-fn run(m: &mut Model, item: Item, out: &mut Vec<Command>) {
+fn run(m: &mut Model, item: Item, in_tab: bool, out: &mut Vec<Command>) {
     match item {
+        Item::Record { id, .. } if in_tab => {
+            // Shift+Enter: the record gets a tab; the selection stays and the typed text goes.
+            out.push(Command::SetFilterText(String::new()));
+            m.open_record = Some(id);
+        }
         Item::Record { id, .. } => {
             let in_rows = matches!(m.queue_view(),
                 Some(Ok(q)) if q.rows.iter().any(|r| r.id == id));
@@ -170,9 +181,10 @@ pub(crate) fn show(
     }
     if let Some(i) = m.suggest.chosen.take() {
         if let Some(item) = m.suggest.items.get(i).cloned() {
+            let in_tab = std::mem::take(&mut m.suggest.chosen_tab);
             close(m);
             edit.surrender_focus();
-            run(m, item, out);
+            run(m, item, in_tab, out);
             return;
         }
     }
@@ -225,7 +237,7 @@ pub(crate) fn show(
     if let Some(item) = clicked.and_then(|i| m.suggest.items.get(i).cloned()) {
         close(m);
         edit.surrender_focus();
-        run(m, item, out);
+        run(m, item, false, out);
         ctx.request_repaint();
     }
 }

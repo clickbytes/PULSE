@@ -3,6 +3,8 @@ mod support;
 use eframe::egui::{self, Key};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+#[allow(unused_imports)]
+use pulse_ui::DockExt;
 use pulse_ui::PulseApp;
 use support::clone_bundle;
 
@@ -196,6 +198,7 @@ fn sh1_2_delete_removes_the_selected_pinned_project() {
     h.key_press(Key::ArrowDown);
     h.key_press(Key::Delete);
     h.run();
+    settle(&mut h);
     let names: Vec<String> = h
         .state()
         .model
@@ -250,11 +253,11 @@ fn ctrl_b_and_ctrl_j_hide_and_restore_the_side_regions() {
     let before = serde_json::to_value(&h.state().dock).unwrap();
     h.key_press_modifiers(egui::Modifiers::COMMAND, Key::B);
     h.run();
-    assert!(h.state().dock.find_tab(&pulse_ui::Tab::Explorer).is_none());
+    assert!(h.state().dock.find_kind(pulse_ui::Tab::Explorer).is_none());
     h.key_press_modifiers(egui::Modifiers::COMMAND, Key::J);
     h.run();
-    assert!(h.state().dock.find_tab(&pulse_ui::Tab::History).is_none());
-    assert!(h.state().dock.find_tab(&pulse_ui::Tab::Queue).is_some());
+    assert!(h.state().dock.find_kind(pulse_ui::Tab::History).is_none());
+    assert!(h.state().dock.find_kind(pulse_ui::Tab::Queue).is_some());
     h.key_press_modifiers(egui::Modifiers::COMMAND, Key::J);
     h.run();
     h.key_press_modifiers(egui::Modifiers::COMMAND, Key::B);
@@ -338,10 +341,10 @@ fn sh2_1_a_hidden_region_survives_a_restart() {
     let state = tmp.path().join("state.json");
     let mut app = PulseApp::with_state(Some(&repo), Some(state.clone()));
     app.toggle(pulse_ui::Region::Left);
-    assert!(app.dock.find_tab(&pulse_ui::Tab::Explorer).is_none());
+    assert!(app.dock.find_kind(pulse_ui::Tab::Explorer).is_none());
     app.save_now();
     let app2 = PulseApp::with_state(Some(&repo), Some(state));
-    assert!(app2.dock.find_tab(&pulse_ui::Tab::Explorer).is_some());
+    assert!(app2.dock.find_kind(pulse_ui::Tab::Explorer).is_some());
 }
 
 /// SH2-2: a closed Explorer (or a layout from before S2) comes back with Ctrl+B.
@@ -349,10 +352,10 @@ fn sh2_1_a_hidden_region_survives_a_restart() {
 fn sh2_2_ctrl_b_brings_back_a_closed_explorer() {
     let (_t, repo) = clone_bundle("half-life-3");
     let mut app = PulseApp::new(Some(&repo));
-    let p = app.dock.find_tab(&pulse_ui::Tab::Explorer).unwrap();
+    let p = app.dock.find_kind(pulse_ui::Tab::Explorer).unwrap();
     app.dock.remove_tab(p);
     app.toggle(pulse_ui::Region::Left);
-    assert!(app.dock.find_tab(&pulse_ui::Tab::Explorer).is_some());
+    assert!(app.dock.find_kind(pulse_ui::Tab::Explorer).is_some());
 }
 
 /// SH2-3: Ctrl+B on the start card does nothing, also after a project opens.
@@ -364,5 +367,5 @@ fn sh2_3_ctrl_b_on_the_start_card_is_not_held() {
     h.key_press(Key::Enter);
     settle(&mut h);
     assert!(h.state().model.session.is_some());
-    assert!(h.state().dock.find_tab(&pulse_ui::Tab::Explorer).is_some());
+    assert!(h.state().dock.find_kind(pulse_ui::Tab::Explorer).is_some());
 }

@@ -124,7 +124,12 @@ fn short(t: &str, n: usize) -> String {
 }
 
 /// The Relations tab.
-pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
+pub fn relations(
+    ui: &mut egui::Ui,
+    m: &Model,
+    out: &mut Vec<Command>,
+    acts: &mut Vec<crate::PanelAction>,
+) {
     let Some(id) = m.ui.selected.clone() else {
         ui.label(
             egui::RichText::new("Select a record to see what it rests on and what rests on it.")
@@ -163,10 +168,10 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
     };
     ui.horizontal(|ui| {
         for h in [1usize, 2] {
-            let on = m.graph_hops.get() == h;
+            let on = m.graph_hops == h;
             let t = if h == 1 { "1 hop" } else { "2 hops" };
             if crate::widgets::toggle_button(ui, t, on).clicked() {
-                m.graph_hops.set(h);
+                acts.push(crate::PanelAction::SetHops(h));
             }
         }
         ui.add_space(8.0);
@@ -189,11 +194,13 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
         ui.small_button("?").on_hover_text(HELP);
     });
     // Another record starts fitted again.
+    let mut zoom = m.graph_zoom;
     let shown = egui::Id::unique("pulse-graph-shown");
     let before = ui.data(|d| d.get_temp::<String>(shown));
     if before.as_ref() != Some(&g.center) {
         if before.is_some() {
-            m.graph_zoom.set(None);
+            zoom = None;
+            acts.push(crate::PanelAction::SetZoom(None));
         }
         ui.data_mut(|d| d.insert_temp(shown, g.center.clone()));
     }
@@ -209,7 +216,7 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
     let fit = (ui.available_width() / size.x)
         .min(height / size.y)
         .clamp(FIT_MIN, FIT_MAX);
-    let z = m.graph_zoom.get().unwrap_or(fit);
+    let z = zoom.unwrap_or(fit);
     let canvas = egui::ScrollArea::both()
         .auto_shrink([false, false])
         .max_height(height)
@@ -367,7 +374,7 @@ pub fn relations(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>) {
             }
         })
         .inner_rect;
-    zoom_buttons(ui, m, canvas, z);
+    zoom_buttons(ui, acts, canvas, z);
     legend(ui, g);
 }
 
@@ -380,7 +387,7 @@ fn backed_text(p: &egui::Painter, at: Pos2, text: String, font: FontId, color: C
 }
 
 /// "\u{2212}", "Fit" and "+" over the bottom right of the canvas; they do not scroll with it.
-fn zoom_buttons(ui: &mut egui::Ui, m: &Model, canvas: Rect, z: f32) {
+fn zoom_buttons(ui: &mut egui::Ui, acts: &mut Vec<crate::PanelAction>, canvas: Rect, z: f32) {
     let size = vec2(104.0, 24.0);
     let at = Rect::from_min_size(canvas.max - size - vec2(14.0, 14.0), size);
     let mut ui = ui.new_child(
@@ -396,13 +403,13 @@ fn zoom_buttons(ui: &mut egui::Ui, m: &Model, canvas: Rect, z: f32) {
     };
     let zoom = |by: f32| Some((z * by).clamp(ZOOM_MIN, ZOOM_MAX));
     if button(&mut ui, "\u{2212}", "Zoom out", 28.0) {
-        m.graph_zoom.set(zoom(0.8));
+        acts.push(crate::PanelAction::SetZoom(zoom(0.8)));
     }
     if button(&mut ui, "Fit", "Fit", 40.0) {
-        m.graph_zoom.set(None);
+        acts.push(crate::PanelAction::SetZoom(None));
     }
     if button(&mut ui, "+", "Zoom in", 28.0) {
-        m.graph_zoom.set(zoom(1.25));
+        acts.push(crate::PanelAction::SetZoom(zoom(1.25)));
     }
 }
 
