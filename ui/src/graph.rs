@@ -12,7 +12,7 @@ use eframe::egui::{self, pos2, vec2, Color32, CornerRadius, FontId, Pos2, Rect, 
 use pulse::command::Command;
 use pulse::view::GraphView;
 
-use crate::theme::{self, MUTED, ROSE};
+use crate::theme::{self, ROSE, TEXT_3};
 use crate::Model;
 
 const COL: f32 = 185.0;
@@ -120,7 +120,7 @@ pub fn relations(
     let Some(id) = m.ui.selected.clone() else {
         ui.label(
             egui::RichText::new("Select a record to see what it rests on and what rests on it.")
-                .color(MUTED),
+                .color(TEXT_3),
         );
         return;
     };
@@ -149,7 +149,7 @@ pub fn relations(
                 Some((k, Err(e))) if *k == at => format!("Error: {e}"),
                 _ => format!("loading relations of {id}\u{2026}"),
             };
-            ui.label(egui::RichText::new(why).color(MUTED));
+            ui.label(egui::RichText::new(why).color(TEXT_3));
             return;
         }
     };
@@ -176,7 +176,7 @@ pub fn relations(
                     ""
                 }
             ))
-            .color(MUTED),
+            .color(TEXT_3),
         );
         ui.small_button("?").on_hover_text(HELP);
     });
@@ -333,13 +333,13 @@ pub fn relations(
                 let side = if center { 23.0 } else { 18.0 };
                 let icon = Rect::from_center_size(c, vec2(side, side) * z);
                 crate::widgets::paint_icon(ui, crate::widgets::kind_icon(&n.kind), icon, color);
-                // The id in the mono look of `widgets::id_label`, in the kind's colour.
+                // The id in the one id style (`widgets::id_label`): semibold, TEXT; the kind colour is on the icon.
                 backed_text(
                     &p,
                     c + vec2(0.0, nr + 10.0 * z),
                     n.id.clone(),
-                    FontId::monospace(crate::theme::size::BODY * z),
-                    color,
+                    crate::fonts::semibold(crate::theme::size::BODY * z),
+                    crate::theme::TEXT,
                 );
                 if z >= TITLES_FROM {
                     let title = if n.present {
@@ -421,7 +421,7 @@ fn legend(ui: &mut egui::Ui, g: &GraphView) {
         let size = galley.size();
         let at = pos2(x + 12.0, y - size.y / 2.0);
         let right = at.x + size.x;
-        p.galley(at, galley, crate::theme::CAPTION);
+        p.galley(at, galley, crate::theme::TEXT_3);
         x = right + 14.0;
     }
 }

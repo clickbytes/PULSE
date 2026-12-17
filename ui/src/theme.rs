@@ -31,50 +31,6 @@ pub const KIND_SOURCES: Color32 = Color32::from_rgb(0xa6, 0xca, 0x93);
 pub const KIND_DECISIONS: Color32 = Color32::from_rgb(0xde, 0xb6, 0x7f);
 pub const KIND_CONFLICTS: Color32 = Color32::from_rgb(0xef, 0xa8, 0xac);
 
-// Aliases for the old names, removed in wave 2.
-pub const BG: Color32 = CHROME;
-pub const RAIL: Color32 = CHROME;
-pub const HEADER: Color32 = CHROME;
-pub const TABSTRIP: Color32 = CHROME;
-pub const CANVAS: Color32 = CHROME;
-pub const STATUS_BAR: Color32 = CHROME;
-pub const TAB_ACTIVE: Color32 = PANEL;
-pub const TREE: Color32 = PANEL;
-pub const INSPECTOR: Color32 = PANEL;
-pub const CARD: Color32 = RAISED;
-pub const INPUT: Color32 = RAISED;
-pub const BAND_FILL: Color32 = RAISED;
-pub const BADGE_FILL: Color32 = RAISED;
-pub const RAIL_ACTIVE: Color32 = RAISED;
-pub const ROW_SELECTED: Color32 = SELECTED;
-pub const INPUT_LINE: Color32 = LINE_STRONG;
-pub const TEXT_STRONG: Color32 = TEXT;
-pub const TEXT_SELECTED: Color32 = TEXT;
-pub const TEXT_SECONDARY: Color32 = TEXT_2;
-pub const BADGE_TEXT: Color32 = TEXT_2;
-pub const CAPTION: Color32 = TEXT_3;
-pub const MUTED: Color32 = TEXT_3;
-pub const RAIL_ICON: Color32 = TEXT_3;
-pub const TREE_ICON: Color32 = TEXT_3;
-pub const ACCENT_LINE: Color32 = ACCENT_TEXT;
-pub const SELECTION: Color32 = ACCENT_TEXT;
-pub const LINK: Color32 = ACCENT_TEXT;
-pub const SOFT_TEXT: Color32 = ACCENT_TEXT;
-pub const RAIL_EDGE: Color32 = ACCENT_TEXT;
-pub const SOFT_FILL: Color32 = ACCENT_SOFT;
-pub const ACCENT_HOVER: Color32 = Color32::from_rgb(0x7b, 0x61, 0xd4);
-pub const MINT: Color32 = GREEN;
-pub const SKY: Color32 = KIND_QUESTIONS;
-pub const KIND_CLAIM: Color32 = KIND_CLAIMS;
-pub const KIND_HYPOTHESIS: Color32 = KIND_CLAIMS;
-pub const KIND_FINDING: Color32 = KIND_SOURCES;
-pub const KIND_CONFLICT: Color32 = KIND_CONFLICTS;
-pub const KIND_SOURCE: Color32 = KIND_SOURCES;
-pub const KIND_EXPERIMENT: Color32 = KIND_DECISIONS;
-pub const STATUS_OPEN: Color32 = TEXT_3;
-pub const STATUS_PROPOSED: Color32 = AMBER;
-pub const STATUS_CONTESTED: Color32 = ROSE;
-
 /// The colour of a status pill (its fill is a dark tint of it, its text a paler one).
 pub fn status_color(status: &str) -> Color32 {
     match status {
@@ -378,12 +334,6 @@ pub mod size {
     pub const BODY: f32 = 13.0;
     /// The Inspector's record title, dialog titles (semibold).
     pub const TITLE: f32 = 16.0;
-    // Aliases for the old names, removed in wave 2.
-    pub const ROW_LABEL: f32 = BODY;
-    pub const SECTION: f32 = BODY;
-    pub const BADGE: f32 = SMALL;
-    pub const DISPLAY: f32 = TITLE;
-    pub const ID: f32 = BODY;
     /// Count badges: their box height and corner radius.
     pub const BADGE_HEIGHT: f32 = 18.0;
     pub const BADGE_RADIUS: u8 = 6;
@@ -444,8 +394,8 @@ pub fn dock_style(style: &egui::Style) -> egui_dock::Style {
     d.tab.hovered = tab(HOVER, TEXT);
     d.tab.active = tab(PANEL, TEXT);
     d.tab.active_with_kb_focus = tab(PANEL, TEXT);
-    d.tab.focused = tab(PANEL, ACCENT_TEXT);
-    d.tab.focused_with_kb_focus = tab(PANEL, ACCENT_TEXT);
+    d.tab.focused = tab(PANEL, TEXT);
+    d.tab.focused_with_kb_focus = tab(PANEL, TEXT);
     d.tab.hline_below_active_tab_name = false;
     d.tab.tab_body.bg_fill = PANEL;
     d.tab.tab_body.stroke = egui::Stroke::NONE;

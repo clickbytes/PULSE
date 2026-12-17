@@ -1,6 +1,6 @@
 //! The panels: pure drawing of `pulse::view` answers. Clicks and keys become `Command`s in `out`.
 use crate::icons::Icon;
-use crate::theme::{AMBER, CARD, LINE, MINT, MUTED, ROSE, SELECTION};
+use crate::theme::{ACCENT_TEXT, AMBER, GREEN, LINE, RAISED, ROSE, TEXT_3};
 use crate::Model;
 use eframe::egui::{
     self, Color32, CornerRadius, Frame, Label, Margin, RichText, Sense, Stroke, TextEdit,
@@ -48,9 +48,11 @@ pub(crate) fn pill(ui: &mut egui::Ui, text: &str, color: Color32, filled: bool) 
     // Painted at a fixed 18 px height, so it never stretches with the row it sits in, and
     // centred on the row's cross axis by the layout.
     let text_color = if filled { lighten(color) } else { color };
-    let galley =
-        ui.painter()
-            .layout_no_wrap(text.to_owned(), crate::fonts::medium(11.0), text_color);
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        crate::fonts::medium(crate::theme::size::SMALL),
+        text_color,
+    );
     let size = egui::vec2(galley.size().x + 16.0, 18.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
     let p = ui.painter();
@@ -88,12 +90,12 @@ pub(crate) fn mono(text: impl Into<String>) -> RichText {
 }
 
 pub(crate) fn muted(text: impl Into<String>) -> RichText {
-    RichText::new(text.into()).color(MUTED)
+    RichText::new(text.into()).color(TEXT_3)
 }
 
 pub(crate) fn card() -> Frame {
     Frame::new()
-        .fill(CARD)
+        .fill(RAISED)
         .stroke(Stroke::new(1.0, LINE))
         .corner_radius(CornerRadius::same(6))
         .inner_margin(Margin::same(crate::theme::space::M as i8))
@@ -120,13 +122,15 @@ pub(crate) fn looks_like_id(t: &str) -> bool {
 
 /// A ghost button: no frame until hovered, an icon before the text.
 fn ghost_button(ui: &mut egui::Ui, icon: Icon, text: &str) -> egui::Response {
-    let label = RichText::new(text).size(12.5).color(crate::theme::TEXT);
+    let label = RichText::new(text)
+        .size(crate::theme::size::BODY)
+        .color(crate::theme::TEXT);
     icon_button(ui, icon, label)
 }
 
 /// A frameless-until-hovered button with a 14 px icon before `label`.
 fn icon_button(ui: &mut egui::Ui, icon: Icon, label: RichText) -> egui::Response {
-    let img = crate::icons::image(icon, MUTED).fit_to_exact_size(egui::vec2(14.0, 14.0));
+    let img = crate::icons::image(icon, TEXT_3).fit_to_exact_size(egui::vec2(14.0, 14.0));
     let b = egui::Button::image_and_text(img, label);
     ui.add(b.frame_when_inactive(false))
 }
@@ -136,7 +140,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
         .exact_size(42.0)
         .frame(
             Frame::new()
-                .fill(crate::theme::HEADER)
+                .fill(crate::theme::CHROME)
                 .inner_margin(Margin::symmetric(crate::widgets::PAD, 6))
                 .stroke(Stroke::new(1.0, LINE)),
         )
@@ -151,9 +155,9 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         logo(ui);
                         ui.label(
                             RichText::new("PULSE")
-                                .font(crate::fonts::semibold(15.0))
+                                .font(crate::fonts::semibold(crate::theme::size::TITLE))
                                 .extra_letter_spacing(2.0)
-                                .color(SELECTION),
+                                .color(ACCENT_TEXT),
                         );
                         ui.add_space(4.0);
                         let (dr, _) = ui.allocate_exact_size(egui::vec2(1.0, 20.0), Sense::hover());
@@ -162,7 +166,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         if let Some(name) = m.repo.as_ref().and_then(|p| p.file_name()) {
                             ui.label(
                                 RichText::new(name.to_string_lossy())
-                                    .font(crate::fonts::medium(13.0))
+                                    .font(crate::fonts::medium(crate::theme::size::BODY))
                                     .color(crate::theme::TEXT),
                             );
                         }
@@ -208,7 +212,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         // in the fill; the accessible name keeps the "(on)" / "(off)" words.
                         let r = m.ui.filter.only_ready;
                         let state = if r { "on" } else { "off" };
-                        if filter_chip(ui, "Ready".into(), format!("Ready ({state})"), r, MINT)
+                        if filter_chip(ui, "Ready".into(), format!("Ready ({state})"), r, GREEN)
                             .clicked()
                         {
                             out.push(Command::ToggleReadyFilter);
@@ -244,8 +248,8 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
             ui.painter().rect(
                 field,
                 CornerRadius::same(4),
-                crate::theme::INPUT,
-                Stroke::new(1.0, crate::theme::INPUT_LINE),
+                crate::theme::RAISED,
+                Stroke::new(1.0, crate::theme::LINE_STRONG),
                 egui::StrokeKind::Inside,
             );
             crate::icons::paint(
@@ -255,7 +259,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                     egui::pos2(field.left() + 16.0, field.center().y),
                     egui::vec2(14.0, 14.0),
                 ),
-                MUTED,
+                TEXT_3,
             );
             let filter = ui
                 .scope_builder(
@@ -356,12 +360,16 @@ pub(crate) fn chip(text: String, on: bool, color: Color32) -> egui::Button<'stat
         )
     } else {
         // Outline only: no fill, a stroke a shade brighter than the field's own.
-        (MUTED, Color32::TRANSPARENT, MUTED.gamma_multiply(0.55))
+        (TEXT_3, Color32::TRANSPARENT, TEXT_3.gamma_multiply(0.55))
     };
-    egui::Button::new(RichText::new(text).size(12.0).color(fg))
-        .fill(fill)
-        .stroke(Stroke::new(1.0, stroke))
-        .corner_radius(CornerRadius::same(12))
+    egui::Button::new(
+        RichText::new(text)
+            .size(crate::theme::size::SMALL)
+            .color(fg),
+    )
+    .fill(fill)
+    .stroke(Stroke::new(1.0, stroke))
+    .corner_radius(CornerRadius::same(12))
 }
 
 /// Revision picker: HEAD, the tags, and a field for any typed revision. Enter applies it.
@@ -422,16 +430,22 @@ pub fn revision_picker(ctx: &egui::Context, m: &mut Model, out: &mut Vec<Command
 }
 
 pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
-    // The prototype's violet footer: 24 px, pale text at 11.5 px.
-    let pale = Color32::from_rgb(0xe6, 0xe1, 0xf7);
+    // A 24 px footer on the chrome colour with a hairline on top; text in TEXT_2.
+    let pale = crate::theme::TEXT_2;
     egui::Panel::bottom("statusbar")
         .exact_size(24.0)
         .frame(
             Frame::new()
-                .fill(crate::theme::STATUS_BAR)
+                .fill(crate::theme::CHROME)
                 .inner_margin(Margin::symmetric(11, 3)),
         )
         .show(ui, |ui| {
+            let bar = ui.max_rect().expand2(egui::vec2(11.0, 3.0));
+            ui.painter().hline(
+                bar.x_range(),
+                bar.top(),
+                Stroke::new(1.0, crate::theme::LINE),
+            );
             ui.horizontal_centered(|ui| {
                 if let Some(p) = &m.repo {
                     let (rect, _) = ui.allocate_exact_size(egui::vec2(13.0, 13.0), Sense::hover());
@@ -445,7 +459,7 @@ pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
                     ui.add(
                         Label::new(
                             RichText::new(format!("{} / {rev}", folder_name(p)))
-                                .size(11.5)
+                                .size(crate::theme::size::SMALL)
                                 .color(pale),
                         )
                         .selectable(false),
@@ -496,7 +510,7 @@ const QUEUE_ICON_SPAN: f32 = QUEUE_ICON + 6.0;
 fn column_widths(ui: &egui::Ui, rows: &[QueueRow]) -> (f32, f32) {
     let width = |text: &str, font: egui::FontId| {
         ui.painter()
-            .layout_no_wrap(text.to_owned(), font, MUTED)
+            .layout_no_wrap(text.to_owned(), font, TEXT_3)
             .size()
             .x
     };
@@ -511,7 +525,7 @@ fn column_widths(ui: &egui::Ui, rows: &[QueueRow]) -> (f32, f32) {
     let status = rows
         .iter()
         .map(|r| {
-            width(&r.status, crate::fonts::medium(11.0))
+            width(&r.status, crate::fonts::medium(crate::theme::size::SMALL))
                 + 16.0
                 + other_needs(r)
                     .map(|n| width(n, crate::fonts::medium(crate::theme::size::SMALL)) + 14.0 + gap)
@@ -636,7 +650,7 @@ pub fn queue(
                         // The caption spans the row, so the last cell paints it, over all fills.
                         let mut start = None;
                         row.col(|ui| {
-                            cell_fill(ui, Some(crate::widgets::BAND_FILL), false);
+                            cell_fill(ui, Some(crate::theme::RAISED), false);
                             start = Some((ui.max_rect().left(), ui.clip_rect()));
                             let id = ui.make_persistent_id(("queue-group", t));
                             ui.interact(ui.max_rect(), id, Sense::hover())
@@ -644,9 +658,9 @@ pub fn queue(
                                     egui::WidgetInfo::labeled(egui::Role::Label, true, t)
                                 });
                         });
-                        row.col(|ui| cell_fill(ui, Some(crate::widgets::BAND_FILL), false));
+                        row.col(|ui| cell_fill(ui, Some(crate::theme::RAISED), false));
                         row.col(|ui| {
-                            cell_fill(ui, Some(crate::widgets::BAND_FILL), false);
+                            cell_fill(ui, Some(crate::theme::RAISED), false);
                             if let Some((left, clip)) = start {
                                 let mut p = ui.painter().clone();
                                 let rect = ui.max_rect();
@@ -677,7 +691,7 @@ pub fn queue(
                                     rect.left_top(),
                                     egui::vec2(3.0, rect.height()),
                                 );
-                                ui.painter().rect_filled(bar, 0.0, SELECTION);
+                                ui.painter().rect_filled(bar, 0.0, ACCENT_TEXT);
                             }
                             {
                                 ui.add_space(crate::widgets::PAD as f32);
@@ -690,7 +704,7 @@ pub fn queue(
                                     Label::new(
                                         RichText::new(&r.id)
                                             .font(crate::widgets::ID_FONT())
-                                            .color(crate::theme::TEXT_STRONG),
+                                            .color(crate::theme::TEXT),
                                     )
                                     .selectable(false),
                                 )
@@ -735,7 +749,7 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
 fn card_body(ui: &mut egui::Ui, m: &mut Model) {
     use pulse::projects::{Health, Origin};
     ui.horizontal(|ui| {
-        ui.label(crate::theme::heading("Projects", 18.0));
+        ui.label(crate::theme::heading("Projects", crate::theme::size::TITLE));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let f = ui.add(
                 TextEdit::singleline(&mut m.project_filter)
@@ -772,7 +786,7 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
                         let selected = i == m.project_sel;
                         let ok = e.health == Health::Repository;
                         let fill = if selected {
-                            crate::theme::ROW_SELECTED
+                            crate::theme::SELECTED
                         } else {
                             Color32::TRANSPARENT
                         };
@@ -789,7 +803,7 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
                                     let name = RichText::new(&e.name).strong().color(if ok {
                                         Color32::WHITE
                                     } else {
-                                        MUTED
+                                        TEXT_3
                                     });
                                     let cell = |ui: &mut egui::Ui, w: f32, l: Label| {
                                         ui.allocate_ui_with_layout(
@@ -805,7 +819,7 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
                                     cell(
                                         ui,
                                         340.0,
-                                        Label::new(mono(short_path(&e.path, 36)).color(MUTED)),
+                                        Label::new(mono(short_path(&e.path, 36)).color(TEXT_3)),
                                     );
                                     let origin = match &e.origin {
                                         Origin::Pinned => "pinned".to_string(),
@@ -895,7 +909,7 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
         }
     });
     if let Some((text, err)) = &m.project_note {
-        ui.label(RichText::new(text).color(if *err { ROSE } else { MINT }));
+        ui.label(RichText::new(text).color(if *err { ROSE } else { GREEN }));
     }
     if m.status_is_error && !m.status.is_empty() {
         ui.add_space(4.0);
@@ -911,7 +925,7 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
                 let text = r.display().to_string();
                 match problem {
                     Some(p) => ui.label(mono(format!("{text} ({})", p.message)).color(ROSE)),
-                    None => ui.label(mono(text).color(MUTED)),
+                    None => ui.label(mono(text).color(TEXT_3)),
                 };
                 if ui
                     .button("Remove")
@@ -928,7 +942,7 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
         let recent = m.recent.clone();
         for p in recent {
             let text = p.display().to_string();
-            let r = ui.add(Label::new(mono(&text).color(SELECTION)).sense(Sense::click()));
+            let r = ui.add(Label::new(mono(&text).color(ACCENT_TEXT)).sense(Sense::click()));
             if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 m.open_text = text.clone();
                 m.open_repo(&text);
@@ -980,7 +994,7 @@ pub fn rail(ui: &mut egui::Ui, m: &mut Model) {
         .resizable(false)
         .frame(
             Frame::new()
-                .fill(crate::theme::RAIL)
+                .fill(crate::theme::CHROME)
                 .inner_margin(Margin::symmetric(0, 8))
                 .stroke(Stroke::new(1.0, LINE)),
         )
@@ -1067,21 +1081,21 @@ pub(crate) fn rail_item(
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     let color = if !enabled {
         // Dimmed, but still readable: the reason in the tooltip is the point of the item.
-        crate::theme::RAIL_ICON.gamma_multiply(0.7)
+        crate::theme::TEXT_3.gamma_multiply(0.7)
     } else if on || resp.hovered() {
-        SELECTION
+        ACCENT_TEXT
     } else {
-        crate::theme::RAIL_ICON
+        crate::theme::TEXT_3
     };
     if on || (enabled && resp.hovered()) {
-        ui.painter()
-            .rect_filled(rect, 0.0, crate::theme::RAIL_ACTIVE);
+        ui.painter().rect_filled(rect, 0.0, crate::theme::RAISED);
     }
     if on {
         let edge = egui::Rect::from_min_size(rect.min, egui::vec2(2.0, rect.height()));
-        ui.painter().rect_filled(edge, 0.0, crate::theme::RAIL_EDGE);
+        ui.painter()
+            .rect_filled(edge, 0.0, crate::theme::ACCENT_TEXT);
     }
-    let at = egui::Rect::from_center_size(rect.center(), egui::vec2(21.0, 21.0));
+    let at = egui::Rect::from_center_size(rect.center(), egui::vec2(20.0, 20.0));
     crate::icons::paint(ui, icon, at, color);
     ui.add_space(4.0);
     let clicked = enabled && resp.clicked();
@@ -1105,7 +1119,7 @@ pub(crate) fn logo(ui: &mut egui::Ui) {
     .map(|&(x, y)| c + egui::vec2(x, y))
     .collect();
     ui.painter()
-        .add(egui::Shape::line(pts, Stroke::new(2.0, SELECTION)));
+        .add(egui::Shape::line(pts, Stroke::new(2.0, ACCENT_TEXT)));
 }
 
 /// The kind word of the selected record ("question"), from the queue row or else the inspector's
@@ -1113,11 +1127,11 @@ pub(crate) fn logo(ui: &mut egui::Ui) {
 fn selected_kind(m: &Model, id: &str) -> Option<String> {
     if let Some(Ok(q)) = m.queue_view() {
         if let Some(r) = q.rows.iter().find(|r| r.id == id) {
-            return Some(kind_word(&r.kind));
+            return Some(r.kind.clone());
         }
     }
     match &m.inspector {
-        Some((_, Ok(i))) if i.id == id => i.kind.as_deref().map(kind_word),
+        Some((_, Ok(i))) if i.id == id => i.kind.clone(),
         _ => None,
     }
 }
@@ -1129,7 +1143,7 @@ pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
         .exact_size(34.0)
         .frame(
             Frame::new()
-                .fill(crate::theme::BG)
+                .fill(crate::theme::CHROME)
                 .inner_margin(Margin::symmetric(crate::widgets::PAD, 4))
                 .stroke(Stroke::new(1.0, LINE)),
         )
@@ -1139,13 +1153,14 @@ pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
                 match m.ui.selected.as_deref() {
                     Some(id) => {
                         if let Some(kind) = selected_kind(m, id) {
-                            ui.label(muted(kind));
-                            ui.label(RichText::new("\u{203a}").color(MUTED));
+                            ui.label(muted(kind_word(&kind)));
+                            ui.label(RichText::new("\u{203a}").color(crate::theme::TEXT_3));
+                            crate::widgets::kind_mark(ui, &kind, 16.0);
                         }
                         ui.label(
                             RichText::new(id)
                                 .font(crate::widgets::ID_FONT())
-                                .color(crate::theme::TEXT_STRONG),
+                                .color(crate::theme::TEXT),
                         );
                     }
                     None => {
@@ -1249,7 +1264,7 @@ pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
                             .min_col_width(130.0)
                             .show(ui, |ui| {
                                 for c in cmds {
-                                    ui.label(mono(c.key).color(SELECTION));
+                                    ui.label(mono(c.key).color(ACCENT_TEXT));
                                     // A fixed help column: 430 px wide and as tall as the wrapped text, so
                                     // every striped row spans the same width and no line is clipped.
                                     let h = ui

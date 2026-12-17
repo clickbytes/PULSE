@@ -1,6 +1,6 @@
 //! The suggestions dropdown under the header's filter field: records of the outline and window
 //! commands. Keys are taken in `handle_keys`; the field and popup are drawn in `panels::top_bar`.
-use crate::theme::{CARD, HOVER, LINE, MUTED, ROW_SELECTED, TEXT, TEXT_SELECTED};
+use crate::theme::{HOVER, LINE, OVERLAY, SELECTED, TEXT, TEXT_3};
 use crate::widgets::{kind_icon, paint_icon, ROW};
 use crate::{Model, Region};
 use eframe::egui::{
@@ -215,7 +215,7 @@ pub(crate) fn show(
         .fixed_pos(Pos2::new(x, field.bottom() + 4.0))
         .show(ctx, |ui| {
             egui::Frame::new()
-                .fill(CARD)
+                .fill(OVERLAY)
                 .stroke(Stroke::new(1.0, LINE))
                 .corner_radius(CornerRadius::same(7))
                 .inner_margin(egui::Margin::same(4))
@@ -265,13 +265,13 @@ fn text(ui: &egui::Ui, at: Pos2, width: f32, s: &str, font: FontId, color: Color
 fn row(ui: &mut egui::Ui, item: &Item, selected: bool) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW), Sense::click());
     if selected || resp.hovered() {
-        let fill = if selected { ROW_SELECTED } else { HOVER };
+        let fill = if selected { SELECTED } else { HOVER };
         ui.painter().rect_filled(rect, CornerRadius::same(4), fill);
     }
-    let strong = if selected { TEXT_SELECTED } else { TEXT };
+    let strong = TEXT;
     let y = rect.center().y;
-    let medium = crate::fonts::medium(crate::theme::size::ROW_LABEL);
-    let plain = FontId::proportional(crate::theme::size::ROW_LABEL);
+    let medium = crate::fonts::medium(crate::theme::size::BODY);
+    let plain = FontId::proportional(crate::theme::size::BODY);
     let icon = Rect::from_center_size(Pos2::new(rect.left() + 14.0, y), Vec2::splat(15.0));
     let mut x = rect.left() + 30.0;
     let mut right = rect.right() - 8.0;
@@ -282,29 +282,22 @@ fn row(ui: &mut egui::Ui, item: &Item, selected: bool) -> egui::Response {
             let color = crate::panels::kind_color(kind);
             paint_icon(ui, kind_icon(kind), icon, color);
             let font = crate::widgets::ID_FONT();
-            x += text(
-                ui,
-                Pos2::new(x, y),
-                right - x,
-                id,
-                font,
-                crate::theme::TEXT_STRONG,
-            ) + 8.0;
-            text(ui, Pos2::new(x, y), right - x, title, plain, MUTED);
+            x += text(ui, Pos2::new(x, y), right - x, id, font, TEXT) + 8.0;
+            text(ui, Pos2::new(x, y), right - x, title, plain, TEXT_3);
             format!("Suggestion {id}")
         }
         Item::Window { name, help, key } => {
             // No glyph for a command: its name starts in the column the record ids start in.
             let g = ui
                 .painter()
-                .layout_no_wrap(key.to_string(), plain.clone(), MUTED);
+                .layout_no_wrap(key.to_string(), plain.clone(), TEXT_3);
             right -= g.size().x;
             ui.painter()
-                .galley(Pos2::new(right, y - g.size().y / 2.0), g, MUTED);
+                .galley(Pos2::new(right, y - g.size().y / 2.0), g, TEXT_3);
             right -= 8.0;
             let words = name.replace('_', " ");
             x += text(ui, Pos2::new(x, y), right - x, &words, medium, strong) + 8.0;
-            text(ui, Pos2::new(x, y), right - x, help, plain, MUTED);
+            text(ui, Pos2::new(x, y), right - x, help, plain, TEXT_3);
             format!("Command {words}")
         }
     };

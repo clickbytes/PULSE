@@ -401,14 +401,10 @@ impl TabViewer for Viewer<'_> {
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut TabId) {
         // Keyboard focus shows on the tab (the accent title, theme::dock_style), not as an
         // outline round the panel.
-        // Each region on its own surface (docs/THEME-COMPARE.md D1): the side tree lighter, the
-        // documents on the dark canvas, the Inspector column on its own tone.
-        let fill = match tab.kind {
-            Tab::Explorer => theme::TREE,
-            Tab::Queue | Tab::Relations => theme::CANVAS,
-            Tab::Inspector | Tab::Evidence => theme::INSPECTOR,
-            Tab::History => theme::PANEL,
-        };
+        // Every docked panel on PANEL, the colour of its active tab, so a tab and its panel read as
+        // one piece; the chrome round them is CHROME (docs/THEME.md, look round 3). The graph
+        // paints its own CHROME canvas inside the Relations panel.
+        let fill = theme::PANEL;
         ui.painter()
             .rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, fill);
         let frame = egui::Frame::new()

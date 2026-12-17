@@ -28,7 +28,7 @@ use serde_json::Value;
 pub use shell::*;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use theme::{AMBER, MUTED, ROSE};
+use theme::{AMBER, ROSE, TEXT_3};
 use worker::{Done, Job, Kind, Poll, Worker};
 
 /// The window: dock layout plus the model.
@@ -373,7 +373,7 @@ impl PulseApp {
             // No repository: the start card is the whole window.
             panels::status_bar(ui, &self.model);
             egui::CentralPanel::default()
-                .frame(egui::Frame::new().fill(theme::BG))
+                .frame(egui::Frame::new().fill(theme::CHROME))
                 .show(ui, |ui| panels::start_screen(ui, &mut self.model));
             panels::help_overlay(&ctx, &mut self.model);
             self.finish_frame(&ctx, t0, Vec::new());
@@ -397,7 +397,7 @@ impl PulseApp {
                 tabs: Default::default(),
             };
             egui::CentralPanel::default()
-                .frame(egui::Frame::new().fill(theme::BG))
+                .frame(egui::Frame::new().fill(theme::CHROME))
                 .show(ui, |ui| {
                     let dock = if narrow {
                         &mut self.dock_narrow
@@ -565,7 +565,7 @@ pub fn status_text(m: &Model) -> RichText {
         // The word, not only the colour, says it is an error.
         RichText::new(format!("Error: {}", m.status)).color(ROSE)
     } else {
-        RichText::new(&m.status).color(MUTED)
+        RichText::new(&m.status).color(TEXT_3)
     }
 }
 

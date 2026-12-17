@@ -1,11 +1,13 @@
 //! The window's icons: Lucide (ISC licence, `ui/assets/icons/`), one icon per concept. The SVG
 //! elements are copied from the `lucide-static` package, the stroke is `ICON_STROKE` on the
 //! 24 x 24 grid. Callers name a concept (`Icon`) or, for older code, a concept word (`from_name`).
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 
 use eframe::egui::{self, Color32, Rect};
 
-/// Stroke width on the 24 grid: 2.25 is 1.5 px at 16 px, as strong as the 13 px text next to it.
+/// Stroke width on the 24 grid at 16 px: 2.25 is 1.5 px, as strong as the 13 px text next to it.
+/// Other sizes scale it to keep 1.5 px (`stroke_for`).
 pub const ICON_STROKE: f32 = 2.25;
 
 /// One variant per concept. The order is the order of `DEFS`.
@@ -418,35 +420,49 @@ impl Icon {
     }
 }
 
-/// (uri, svg) of every icon, built once: egui keys its image cache on the uri.
-fn rendered() -> &'static [(&'static str, &'static str)] {
-    static CACHE: OnceLock<Vec<(&'static str, &'static str)>> = OnceLock::new();
-    CACHE.get_or_init(|| {
-        DEFS.iter()
-            .map(|d| {
-                let svg = format!(
-                    r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="{ICON_STROKE}" stroke-linecap="round" stroke-linejoin="round">{}</svg>"#,
-                    d.inner
-                );
-                let uri = format!("bytes://pulse-lucide-{}-{ICON_STROKE}.svg", d.lucide);
-                (
-                    &*Box::leak(uri.into_boxed_str()),
-                    &*Box::leak(svg.into_boxed_str()),
-                )
-            })
-            .collect()
+/// The stroke on the 24 grid that draws `ICON_STROKE * 16 / 24` = 1.5 px lines at `px` size, in
+/// steps of 0.25 so the image cache stays small. At 16 px it is `ICON_STROKE`.
+fn stroke_for(px: f32) -> f32 {
+    let w = ICON_STROKE * 16.0 / px.clamp(10.0, 32.0);
+    (w * 4.0).round() / 4.0
+}
+
+/// (uri, svg) of an icon drawn at `px` size, built once per icon and stroke: egui keys its image
+/// cache on the uri.
+fn rendered(icon: Icon, px: f32) -> (&'static str, &'static str) {
+    type Cache = Mutex<HashMap<(usize, u32), (&'static str, &'static str)>>;
+    static CACHE: OnceLock<Cache> = OnceLock::new();
+    let stroke = stroke_for(px);
+    let key = (icon as usize, (stroke * 100.0) as u32);
+    let mut cache = CACHE.get_or_init(Default::default).lock().unwrap();
+    *cache.entry(key).or_insert_with(|| {
+        let d = icon.def();
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round">{}</svg>"#,
+            d.inner
+        );
+        let uri = format!("bytes://pulse-lucide-{}-{stroke}.svg", d.lucide);
+        (
+            &*Box::leak(uri.into_boxed_str()),
+            &*Box::leak(svg.into_boxed_str()),
+        )
     })
 }
 
-/// The icon as an image tinted `color`, for buttons that lay out an image.
+/// The icon as a 16 px image tinted `color`, for buttons that lay out an image.
 pub fn image(icon: Icon, color: Color32) -> egui::Image<'static> {
-    let (uri, svg) = rendered()[icon as usize];
+    image_sized(icon, color, 16.0)
+}
+
+/// The icon as an image tinted `color`, drawn for a square of `px`.
+pub fn image_sized(icon: Icon, color: Color32, px: f32) -> egui::Image<'static> {
+    let (uri, svg) = rendered(icon, px);
     egui::Image::from_bytes(uri, svg.as_bytes()).tint(color)
 }
 
-/// Paints `icon` in `rect`, tinted `color`.
+/// Paints `icon` in `rect`, tinted `color`; the stroke is 1.5 px whatever the size.
 pub fn paint(ui: &egui::Ui, icon: Icon, rect: Rect, color: Color32) {
-    image(icon, color).paint_at(ui, rect);
+    image_sized(icon, color, rect.height()).paint_at(ui, rect);
 }
 
 /// The icon for a concept word: `Icon::name` of any icon, and the older names code still passes
@@ -525,8 +541,9 @@ mod tests {
                 "{} has no elements",
                 i.name()
             );
-            let svg = rendered()[i as usize].1;
+            let svg = rendered(i, 16.0).1;
             assert!(svg.contains("</svg>") && svg.contains(i.def().inner));
+            assert!(rendered(i, 20.0).1.contains("stroke-width=\"1.75\""));
             assert_eq!(from_name(i.name()), Some(i));
         }
     }

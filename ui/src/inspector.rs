@@ -2,7 +2,7 @@
 //! Pure drawing of `pulse::view` answers; clicks become `Command`s in `out`.
 #![allow(unused_imports)]
 use crate::panels::*;
-use crate::theme::{AMBER, CARD, LINE, MINT, MUTED, ROSE, SELECTION, SKY};
+use crate::theme::{AMBER, LINE, RAISED, ROSE, TEXT, TEXT_3};
 use crate::widgets::{id_label, record_row, record_row_status, section_caption, value_chip};
 use crate::{amber, status_text, Model, PanelAction, Tab};
 use eframe::egui::{
@@ -59,7 +59,7 @@ fn absent_box(ui: &mut egui::Ui, id: &str, at: &str) {
                 ui.label(
                     RichText::new(format!("{id} is absent at {at}"))
                         .color(ROSE)
-                        .size(15.0),
+                        .size(crate::theme::size::TITLE),
                 );
             });
         });
@@ -74,7 +74,7 @@ fn header(ui: &mut egui::Ui, i: &Inspector) {
         ui.label(
             RichText::new(&i.id)
                 .font(crate::widgets::ID_FONT())
-                .color(crate::theme::TEXT_STRONG),
+                .color(TEXT),
         );
         if let Some(k) = &i.kind {
             ui.label(muted(kind_word(k)).size(crate::theme::size::SMALL));
@@ -224,8 +224,8 @@ fn history_link(ui: &mut egui::Ui, i: &Inspector, acts: &mut Vec<PanelAction>) {
     }
     let s = if n == 1 { "" } else { "s" };
     let text = RichText::new(format!("{n} status change{s} \u{2197}"))
-        .size(12.0)
-        .color(crate::theme::LINK);
+        .size(crate::theme::size::SMALL)
+        .color(crate::theme::ACCENT_TEXT);
     let r = ui.add(Label::new(text).sense(Sense::click()).selectable(false));
     if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
         acts.push(PanelAction::FocusTab(Tab::History));
@@ -358,7 +358,7 @@ fn inspector_body(
             0.0,
             egui::TextFormat {
                 font_id: crate::fonts::semibold(crate::theme::size::TITLE),
-                color: crate::theme::TEXT_STRONG,
+                color: TEXT,
                 ..Default::default()
             },
         );
@@ -388,10 +388,10 @@ fn inspector_body(
     }
     // The statement, or the body's first paragraph with the list it introduces, under the title.
     if let Some(st) = &i.statement {
-        ui.label(crate::theme::leaded(st, crate::theme::TEXT_SECONDARY, 1.6));
+        ui.label(crate::theme::leaded(st, crate::theme::TEXT_2, 1.6));
         ui.add_space(6.0);
     } else if let Some(b) = i.body.as_deref().and_then(first_paragraph) {
-        ui.label(crate::theme::leaded(&b, crate::theme::TEXT_SECONDARY, 1.6));
+        ui.label(crate::theme::leaded(&b, crate::theme::TEXT_2, 1.6));
         ui.add_space(6.0);
     }
     ui.add_space(4.0);
@@ -468,7 +468,7 @@ fn field_value(ui: &mut egui::Ui, m: &Model, v: &str, out: &mut Vec<Command>) {
     if looks_like_id(x) {
         one(ui, x, out);
     } else {
-        ui.add(Label::new(x).wrap());
+        ui.add(Label::new(RichText::new(x).color(TEXT)).wrap());
     }
 }
 
@@ -597,13 +597,14 @@ fn list_or_none(ui: &mut egui::Ui, m: &Model, ids: &[String], out: &mut Vec<Comm
 
 /// A commit hash in a small mono chip, painted so it does not stretch with its row.
 fn commit_chip(ui: &mut egui::Ui, commit: &str) {
-    let font = egui::FontId::monospace(11.0);
-    let galley = ui.painter().layout_no_wrap(commit.to_owned(), font, MUTED);
+    let font = egui::FontId::monospace(crate::theme::size::SMALL);
+    let galley = ui.painter().layout_no_wrap(commit.to_owned(), font, TEXT_3);
     let size = galley.size() + egui::vec2(12.0, 6.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
-    ui.painter().rect_filled(rect, CornerRadius::same(4), CARD);
     ui.painter()
-        .galley(rect.center() - galley.size() / 2.0, galley, MUTED);
+        .rect_filled(rect, CornerRadius::same(4), RAISED);
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, TEXT_3);
     let t = commit.to_owned();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, t.clone()));
 }
@@ -642,10 +643,7 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(crate::theme::heading(
-                    "Timeline",
-                    crate::theme::size::SECTION,
-                ));
+                ui.label(crate::theme::heading("Timeline", crate::theme::size::BODY));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(muted(format!(
                         "{} change{}",
