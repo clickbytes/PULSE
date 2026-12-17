@@ -142,3 +142,103 @@ fn shift_enter_on_a_suggestion_opens_a_record_tab() {
     );
     assert!(w.has(C13_TITLE));
 }
+
+/// Another repository: the record tab stays in the layout but the old answer and request go, and
+/// the window settles (it used to wait for ever on a request of the old worker).
+#[test]
+fn opening_another_repository_drops_the_record_answers() {
+    let mut w = window();
+    w.h.state_mut().open_record_tab("C-0013");
+    w.settle();
+    assert!(matches!(
+        w.h.state().model.records.get("C-0013"),
+        Some((_, Ok(_)))
+    ));
+    let (_tmp2, repo2) = clone_bundle("half-life-3");
+    w.h.state_mut()
+        .model
+        .open_repo(&repo2.display().to_string());
+    {
+        let m = &w.h.state().model;
+        assert!(m.records.is_empty());
+        assert!(m.pending_record.is_none());
+    }
+    w.settle();
+    let m = &w.h.state().model;
+    assert!(m.is_settled());
+    assert!(
+        w.h.state().dock.find_record("C-0013").is_some(),
+        "the tab stays"
+    );
+    assert!(
+        matches!(m.records.get("C-0013"), Some((_, Ok(_)))),
+        "loaded again"
+    );
+}
+
+/// A revision change and F5 leave no answer of the previous revision in a record tab.
+#[test]
+fn a_record_tab_follows_the_revision_and_f5() {
+    let mut w = window();
+    w.h.state_mut().open_record_tab("C-0012");
+    w.settle();
+    w.ctrl(Key::R);
+    w.type_enter("9444f6d^");
+    w.settle();
+    w.h.run();
+    {
+        let m = &w.h.state().model;
+        let (rev, ans) = m.records.get("C-0012").expect("answer");
+        assert_eq!(*rev, m.ui.revision, "the answer is for the revision shown");
+        assert!(ans.is_ok());
+        assert!(m.pending_record.is_none());
+    }
+    w.key(Key::F5);
+    w.settle();
+    let m = &w.h.state().model;
+    assert!(m.is_settled());
+    assert_eq!(
+        m.records.get("C-0012").map(|(r, _)| r),
+        Some(&m.ui.revision)
+    );
+}
+
+/// The narrow dock: a tab opened there is loaded, closing it closes it in the wide dock too, and
+/// widening the window does not bring it back.
+#[test]
+fn a_record_tab_in_the_narrow_dock_opens_and_closes_in_both() {
+    let mut w = support::window_sized(egui::vec2(800.0, 700.0));
+    w.h.state_mut().open_record_tab("C-0013");
+    w.settle();
+    assert!(w.h.state().dock_narrow.find_record("C-0013").is_some());
+    assert!(matches!(
+        w.h.state().model.records.get("C-0013"),
+        Some((_, Ok(_)))
+    ));
+    w.ctrl(Key::W);
+    w.h.run();
+    assert!(w.h.state().dock_narrow.find_record("C-0013").is_none());
+    assert!(w.h.state().dock.find_record("C-0013").is_none());
+    w.h.set_size(egui::vec2(1280.0, 800.0));
+    w.settle();
+    w.h.run();
+    assert_eq!(tabs_of(&w, "C-0013"), 0, "not back after widening");
+    assert!(w.h.state().model.records.is_empty());
+}
+
+/// An id that is no record: the tab says so, and nothing loops.
+#[test]
+fn a_record_tab_for_an_unknown_id_says_it_is_absent() {
+    let mut w = window();
+    w.h.state_mut().open_record_tab("Z-9999");
+    w.settle();
+    w.h.run();
+    let m = &w.h.state().model;
+    assert!(m.is_settled());
+    assert!(matches!(m.records.get("Z-9999"), Some((_, Ok(_)))));
+    assert!(w
+        .h
+        .query_all_by_label_contains("Z-9999 is absent")
+        .next()
+        .is_some());
+}

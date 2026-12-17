@@ -289,7 +289,7 @@ fn row(ui: &mut egui::Ui, item: &Item, selected: bool) -> egui::Response {
             format!("Suggestion {id}")
         }
         Item::Window { name, help, key } => {
-            paint_icon(ui, "panel", icon, MUTED);
+            // No glyph for a command: its name starts in the column the record ids start in.
             let g = ui
                 .painter()
                 .layout_no_wrap(key.to_string(), plain.clone(), MUTED);

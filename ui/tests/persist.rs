@@ -151,3 +151,52 @@ fn a_layout_with_the_old_plain_tab_names_still_loads() {
         serde_json::from_str(r#"{"kind":"Inspector","record":"C-0013"}"#).unwrap();
     assert_eq!(rec, pulse_ui::TabId::record("C-0013"));
 }
+
+/// A layout with a record tab that is not an Inspector, or has no id, is refused whole; the same
+/// record twice is loaded once.
+#[test]
+fn a_layout_with_bad_record_tabs_is_refused_or_cleaned() {
+    let (tmp, repo) = clone_bundle("half-life-3");
+    let state = tmp.path().join("state.json");
+    let write = |tabs: Vec<pulse_ui::TabId>| {
+        let dock = egui_dock::DockState::new(tabs);
+        let layout = pulse_ui::encode_layout(&dock, &[]).unwrap();
+        std::fs::write(
+            &state,
+            serde_json::json!({"version":1,"cursors":{},"snapshots":{},
+                "ui":{"version":1,"layout":layout}})
+            .to_string(),
+        )
+        .unwrap();
+    };
+    let tab = |kind, record: Option<&str>| pulse_ui::TabId {
+        kind,
+        record: record.map(str::to_string),
+    };
+    for bad in [
+        tab(Tab::Queue, Some("C-0013")),
+        tab(Tab::Inspector, Some("")),
+    ] {
+        write(vec![Tab::Queue.into(), bad]);
+        let app = PulseApp::with_state(Some(&repo), Some(state.clone()));
+        assert!(
+            app.model.status.starts_with("saved window state not used"),
+            "{}",
+            app.model.status
+        );
+        assert!(app.dock.find_kind(Tab::Explorer).is_some(), "the default");
+    }
+    write(vec![
+        Tab::Queue.into(),
+        pulse_ui::TabId::record("C-0013"),
+        pulse_ui::TabId::record("C-0013"),
+    ]);
+    let app = PulseApp::with_state(Some(&repo), Some(state));
+    assert_eq!(app.model.status, "Layout restored");
+    let n = app
+        .dock
+        .iter_all_tabs()
+        .filter(|(_, t)| t.record.as_deref() == Some("C-0013"))
+        .count();
+    assert_eq!(n, 1);
+}

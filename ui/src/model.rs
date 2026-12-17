@@ -404,23 +404,10 @@ impl Model {
             layout,
             ..UiState::default()
         };
-        self.queue = None;
-        self.outline = None;
-        self.pending_outline = None;
-        self.graph = None;
-        self.pending_graph = None;
-        self.base = None;
-        self.inspector = None;
-        self.retro = None;
+        self.reset_view_state();
         self.revisions = vec![];
         self.revisions_error = None;
-        self.head_moved = None;
-        self.pending_head = false;
         self.last_head_check = None;
-        self.pending_queue = None;
-        self.pending_base = None;
-        self.pending_inspector = None;
-        self.pending_retro = None;
         self.filter_text.clear();
         self.ev_cursor = None;
         self.last_captured = None;
@@ -435,6 +422,28 @@ impl Model {
         self.recent.insert(0, path);
         self.recent.truncate(5);
         Ok(())
+    }
+
+    /// Forgets every cached view answer and every request on its way (all per-repository view
+    /// state). `install` (another repository) and `refresh_head` (F5) both call it, so a cache
+    /// added to the model has one place to be listed.
+    fn reset_view_state(&mut self) {
+        self.queue = None;
+        self.base = None;
+        self.inspector = None;
+        self.retro = None;
+        self.outline = None;
+        self.graph = None;
+        self.records.clear();
+        self.pending_queue = None;
+        self.pending_base = None;
+        self.pending_inspector = None;
+        self.pending_retro = None;
+        self.pending_outline = None;
+        self.pending_graph = None;
+        self.pending_record = None;
+        self.head_moved = None;
+        self.pending_head = false;
     }
 
     pub fn set_error(&mut self, msg: String) {
@@ -528,22 +537,7 @@ impl Model {
                 // `pulse::git::Git::short` and `pulse::state` (it owns the state file).
                 let short = pulse::git::Git::short(s.head());
                 let s = s.clone();
-                self.queue = None;
-                self.outline = None;
-                self.pending_outline = None;
-                self.graph = None;
-                self.pending_graph = None;
-                self.base = None;
-                self.inspector = None;
-                self.retro = None;
-                self.pending_queue = None;
-                self.pending_base = None;
-                self.pending_inspector = None;
-                self.pending_retro = None;
-                self.records.clear();
-                self.pending_record = None;
-                self.head_moved = None;
-                self.pending_head = false;
+                self.reset_view_state();
                 if let Some(w) = &self.worker {
                     for k in worker::KINDS {
                         w.cancel(k);
@@ -772,7 +766,9 @@ impl Model {
         }
         // Record tabs: forget the answers of closed tabs, then load the next one that is missing
         // or belongs to another revision (the worker keeps one request per kind, so one at a time).
-        self.records.retain(|k, _| self.want_records.contains(k));
+        // An answer of another revision is dropped: the tab says "loading", never the old data.
+        self.records
+            .retain(|k, (r, _)| self.want_records.contains(k) && *r == rev);
         if self.pending_record.is_none() {
             let next = self
                 .want_records

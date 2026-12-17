@@ -128,7 +128,8 @@ impl PulseApp {
                     app.model.projects = pulse::projects::ProjectList::from_value(p);
                 }
                 match serde_json::from_value::<DockState<TabId>>(dock_value) {
-                    Ok(d) if d.find_kind(Tab::Queue).is_some() => {
+                    Ok(mut d) if d.find_kind(Tab::Queue).is_some() => {
+                        drop_duplicate_records(&mut d);
                         app.dock = d;
                         note = Some(("Layout restored".into(), false));
                     }
@@ -383,12 +384,14 @@ impl PulseApp {
         panels::breadcrumbs(ui, &mut self.model);
         let mut ex = explorer::ExplorerOut::default();
         let mut acts: Vec<PanelAction> = Vec::new();
+        let mut closed: Vec<TabId> = Vec::new();
         let last_focus = self.last_dock_focus.clone();
         {
             let mut viewer = Viewer {
                 model: &self.model,
                 out: &mut out,
                 acts: &mut acts,
+                closed: &mut closed,
                 explorer: &mut ex,
                 tabs: Default::default(),
             };
@@ -431,6 +434,9 @@ impl PulseApp {
                     }
                 });
         }
+        for tab in closed {
+            self.close_record_tab(&tab);
+        }
         self.sync_focus_from_dock(narrow);
         if !acts.is_empty() {
             self.apply_actions(std::mem::take(&mut acts), narrow);
@@ -467,6 +473,9 @@ impl PulseApp {
         }
         panels::help_overlay(&ctx, &mut self.model);
         self.close_focused_tab(narrow);
+        // Last, so that a tab opened or closed in this frame counts when a waiting `state` request
+        // is answered.
+        self.model.want_records = self.record_tabs(narrow);
         self.finish_frame(&ctx, t0, out);
     }
 
@@ -508,10 +517,12 @@ impl PulseApp {
         panels::status_bar(ui, &self.model);
         let mut ignored = explorer::ExplorerOut::default();
         let mut acts: Vec<PanelAction> = Vec::new();
+        let mut closed: Vec<TabId> = Vec::new();
         let mut viewer = Viewer {
             model: &self.model,
             out: &mut out,
             acts: &mut acts,
+            closed: &mut closed,
             explorer: &mut ignored,
             tabs: Default::default(),
         };

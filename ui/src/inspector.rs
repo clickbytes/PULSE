@@ -31,6 +31,16 @@ fn outline_item<'a>(m: &'a Model, id: &str) -> Option<(&'a str, &'a str)> {
     })
 }
 
+/// The label column of the FIELDS grid and of DIRECT RELATIONS, and the gap after it: the values
+/// of both start at the same x.
+const LABEL_COLUMN: f32 = 116.0;
+const COLUMN_GAP: f32 = 10.0;
+
+/// The absent state of Evidence and History: one muted line. The rose box is the Inspector's.
+fn absent_line(ui: &mut egui::Ui, id: &str, at: &str) {
+    ui.label(muted(format!("{id} is absent at {at}")).size(crate::theme::size::SMALL));
+}
+
 fn absent_box(ui: &mut egui::Ui, id: &str, at: &str) {
     Frame::new()
         .stroke(Stroke::new(1.5, ROSE))
@@ -134,33 +144,65 @@ fn relations_list(ui: &mut egui::Ui, m: &Model, i: &Inspector, out: &mut Vec<Com
             ui.label(muted("none"));
         }
         Some(rows) => {
-            // Rows touch; a hairline only separates one field's run from the next.
+            // Runs touch; a hairline only separates one field's run from the next.
             ui.spacing_mut().item_spacing.y = 0.0;
-            for (n, (field, id, kind)) in rows.iter().enumerate() {
-                if n > 0 && rows[n - 1].0 != *field {
+            let mut start = 0;
+            while start < rows.len() {
+                let field = &rows[start].0;
+                let end = rows[start..]
+                    .iter()
+                    .position(|r| r.0 != *field)
+                    .map_or(rows.len(), |p| start + p);
+                if start > 0 {
                     hairline(ui);
                 }
-                // The field is shown once for a run of rows that share it; the later rows keep
-                // it, unpainted, as their accessible text.
-                let first = n == 0 || rows[n - 1].0 != *field;
-                row(ui, 28.0, |ui| {
-                    let name = muted(field);
-                    ui.label(if first {
-                        name
-                    } else {
-                        name.color(Color32::TRANSPARENT)
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if id_label(ui, id, kind).clicked() {
-                            out.push(Command::Select(id.clone()));
-                        }
-                    });
-                });
+                relation_run(ui, start, &rows[start..end], out);
+                start = end;
             }
         }
     }
     ui.spacing_mut().item_spacing.y = gap;
     ui.add_space(8.0);
+}
+
+/// One field's links: the field in the label column, its ids left-aligned in the value column
+/// (where the FIELDS values start too), wrapping. Each id keeps the field as its accessible label,
+/// as a row of its own did; `start` is the run's first index in the list.
+fn relation_run(
+    ui: &mut egui::Ui,
+    start: usize,
+    run: &[(String, String, String)],
+    out: &mut Vec<Command>,
+) {
+    let field = &run[0].0;
+    ui.add_space(crate::theme::space::XS);
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = COLUMN_GAP;
+        ui.allocate_ui(egui::vec2(LABEL_COLUMN, 16.0), |ui| {
+            ui.set_min_width(LABEL_COLUMN);
+            ui.label(muted(field));
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing =
+                egui::vec2(crate::theme::space::S, crate::theme::space::XS);
+            for (n, (_, id, kind)) in run.iter().enumerate() {
+                if n > 0 {
+                    // The label above names the first id only; the others get the same name
+                    // without a second painted copy.
+                    let rect = egui::Rect::from_min_size(ui.cursor().min, egui::Vec2::ZERO);
+                    let key = ui.make_persistent_id(("relation-field", start + n));
+                    let name = field.clone();
+                    ui.interact(rect, key, Sense::hover()).widget_info(move || {
+                        egui::WidgetInfo::labeled(egui::Role::Label, true, name.clone())
+                    });
+                }
+                if id_label(ui, id, kind).clicked() {
+                    out.push(Command::Select(id.clone()));
+                }
+            }
+        });
+    });
+    ui.add_space(crate::theme::space::XS);
 }
 
 /// A full-width row of a fixed height, its content centred vertically.
@@ -272,16 +314,22 @@ fn inspector_body(
     acts: &mut Vec<PanelAction>,
 ) {
     if m.ui.revision != RevSpec::Head {
+        // A record tab shows no corrections, so its banner only says which revision it shows.
+        let text = if own {
+            format!(
+                "Viewing {}; later corrections shown in amber",
+                m.revision_label()
+            )
+        } else {
+            format!("Viewing {}", m.revision_label())
+        };
         Frame::new()
             .stroke(Stroke::new(1.0, AMBER))
             .fill(AMBER.gamma_multiply(0.12))
             .corner_radius(CornerRadius::same(4))
             .inner_margin(Margin::symmetric(10, 4))
             .show(ui, |ui| {
-                ui.label(amber(format!(
-                    "Viewing {}; later corrections shown in amber",
-                    m.revision_label()
-                )));
+                ui.add(Label::new(amber(text).size(crate::theme::size::SMALL)).truncate());
             });
         ui.add_space(8.0);
     }
@@ -372,11 +420,11 @@ fn inspector_body(
         section_caption(ui, "FIELDS");
         egui::Grid::new("fields")
             .num_columns(2)
-            .spacing([10.0, 6.0])
+            .spacing([COLUMN_GAP, 6.0])
             .show(ui, |ui| {
                 for (k, v) in shown {
-                    ui.allocate_ui(egui::vec2(90.0, 16.0), |ui| {
-                        ui.set_min_width(90.0);
+                    ui.allocate_ui(egui::vec2(LABEL_COLUMN, 16.0), |ui| {
+                        ui.set_min_width(LABEL_COLUMN);
                         ui.label(muted(k));
                     });
                     field_value(ui, m, v, out);
@@ -444,7 +492,7 @@ pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>, acts: &mut
         }
     };
     if let Presence::Absent { at } = &i.presence {
-        absent_box(ui, &i.id, at);
+        absent_line(ui, &i.id, at);
         return;
     }
     egui::ScrollArea::vertical()
@@ -577,7 +625,7 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
         }
     };
     if let Presence::Absent { at } = &i.presence {
-        absent_box(ui, &i.id, at);
+        absent_line(ui, &i.id, at);
         return;
     }
     if i.history.is_empty() {

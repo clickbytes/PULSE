@@ -726,43 +726,49 @@ pub fn queue(
 /// opens or adds, and the recent repositories. Used as the whole window when no repository is open,
 /// and as a dialog (Ctrl+O, the "Open..." button) when one is.
 pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
+    card().inner_margin(Margin::same(20)).show(ui, |ui| {
+        ui.set_width(720.0);
+        // The card is centred by its parent; its contents are left-aligned in it, as the
+        // heading is, so the captions and the wrapped text line up with it.
+        ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+            card_body(ui, m);
+        });
+    });
+}
+
+fn card_body(ui: &mut egui::Ui, m: &mut Model) {
     use pulse::projects::{Health, Origin};
-    card()
-        .inner_margin(Margin::same(20))
-        .show(ui, |ui| {
-            ui.set_width(720.0);
-            ui.horizontal(|ui| {
-                ui.label(crate::theme::heading("Projects", 18.0));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let f = ui.add(
-                        TextEdit::singleline(&mut m.project_filter)
-                            .hint_text("filter")
-                            .desired_width(200.0),
-                    );
-                    if f.changed() {
-                        m.project_sel = 0;
-                    }
-                    m.filter_field_focused = f.has_focus();
-                });
-            });
-            ui.horizontal(|ui| {
-                ui.label(muted("Open a research repository"));
-                ui.label(muted("\u{b7} choose one of your projects, or type a path"));
-            });
-            ui.add_space(8.0);
-            let rows: Vec<pulse::projects::Entry> =
-                m.visible_projects().into_iter().cloned().collect();
-            if m.project_scan.entries.is_empty() {
-                ui.label(muted(
-                    "No projects yet. Type a folder below and add it as a project, or add a \
-                     projects folder: its git repositories are listed on their own.",
-                ));
-            } else if rows.is_empty() {
-                ui.label(muted("No project matches the filter."));
+    ui.horizontal(|ui| {
+        ui.label(crate::theme::heading("Projects", 18.0));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let f = ui.add(
+                TextEdit::singleline(&mut m.project_filter)
+                    .hint_text("filter")
+                    .desired_width(200.0),
+            );
+            if f.changed() {
+                m.project_sel = 0;
             }
-            let mut open_row = None;
-            let mut remove = None;
-            egui::ScrollArea::vertical()
+            m.filter_field_focused = f.has_focus();
+        });
+    });
+    ui.horizontal(|ui| {
+        ui.label(muted("Open a research repository"));
+        ui.label(muted("\u{b7} choose one of your projects, or type a path"));
+    });
+    ui.add_space(8.0);
+    let rows: Vec<pulse::projects::Entry> = m.visible_projects().into_iter().cloned().collect();
+    if m.project_scan.entries.is_empty() {
+        ui.label(muted(
+            "No projects yet. Type a folder below and add it as a project, or add a \
+                     projects folder: its git repositories are listed on their own.",
+        ));
+    } else if rows.is_empty() {
+        ui.label(muted("No project matches the filter."));
+    }
+    let mut open_row = None;
+    let mut remove = None;
+    egui::ScrollArea::vertical()
                 .max_height(320.0)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
@@ -846,93 +852,98 @@ pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
                         }
                     }
                 });
-            if let Some(p) = remove {
-                m.remove_project(&p);
-            } else if let Some(i) = open_row {
-                m.project_sel = i;
-                m.open_selected_project();
-            }
-            ui.add_space(10.0);
-            ui.separator();
-            ui.horizontal(|ui| {
-                let edit = ui.add(
-                    TextEdit::singleline(&mut m.open_text)
-                        .hint_text("Path to a folder")
-                        .desired_width(400.0),
-                );
-                m.path_field_focused = edit.has_focus();
-                // The path field starts with the keys only when there is no project to choose.
-                if std::mem::take(&mut m.focus_open) && m.project_scan.entries.is_empty() {
-                    edit.request_focus();
-                }
-                // The primary action, filled in the accent as the prototype's primary buttons.
-                let open = egui::Button::new(RichText::new("Open").color(Color32::WHITE))
-                    .fill(crate::theme::ACCENT)
-                    .stroke(Stroke::NONE);
-                if ui.add(open).on_hover_text("open the typed path (Enter)").clicked() {
-                    let t = m.open_text.clone();
-                    m.open_repo(&t);
-                }
-                if ui.button("Add project").on_hover_text("pin this folder to the list").clicked() {
-                    m.add_project(false);
-                }
+    if let Some(p) = remove {
+        m.remove_project(&p);
+    } else if let Some(i) = open_row {
+        m.project_sel = i;
+        m.open_selected_project();
+    }
+    ui.add_space(10.0);
+    ui.separator();
+    ui.horizontal(|ui| {
+        let edit = ui.add(
+            TextEdit::singleline(&mut m.open_text)
+                .hint_text("Path to a folder")
+                .desired_width(400.0),
+        );
+        m.path_field_focused = edit.has_focus();
+        // The path field starts with the keys only when there is no project to choose.
+        if std::mem::take(&mut m.focus_open) && m.project_scan.entries.is_empty() {
+            edit.request_focus();
+        }
+        // The primary action, filled in the accent as the prototype's primary buttons.
+        let open = egui::Button::new(RichText::new("Open").color(Color32::WHITE))
+            .fill(crate::theme::ACCENT)
+            .stroke(Stroke::NONE);
+        if ui
+            .add(open)
+            .on_hover_text("open the typed path (Enter)")
+            .clicked()
+        {
+            let t = m.open_text.clone();
+            m.open_repo(&t);
+        }
+        if ui
+            .button("Add project")
+            .on_hover_text("pin this folder to the list")
+            .clicked()
+        {
+            m.add_project(false);
+        }
+        if ui
+            .button("Add folder")
+            .on_hover_text("list the git repositories directly inside this folder")
+            .clicked()
+        {
+            m.add_project(true);
+        }
+    });
+    if let Some((text, err)) = &m.project_note {
+        ui.label(RichText::new(text).color(if *err { ROSE } else { MINT }));
+    }
+    if m.status_is_error && !m.status.is_empty() {
+        ui.add_space(4.0);
+        ui.label(RichText::new(format!("Error: {}", m.status)).color(ROSE));
+    }
+    let roots = m.projects.roots.clone();
+    let problems = m.project_scan.problems.clone();
+    if !roots.is_empty() {
+        crate::widgets::section_caption(ui, "Projects folders");
+        ui.horizontal_wrapped(|ui| {
+            for r in roots {
+                let problem = problems.iter().find(|p| p.root == r);
+                let text = r.display().to_string();
+                match problem {
+                    Some(p) => ui.label(mono(format!("{text} ({})", p.message)).color(ROSE)),
+                    None => ui.label(mono(text).color(MUTED)),
+                };
                 if ui
-                    .button("Add folder")
-                    .on_hover_text("list the git repositories directly inside this folder")
+                    .button("Remove")
+                    .on_hover_text("remove this projects folder from the list (it stays on disk)")
                     .clicked()
                 {
-                    m.add_project(true);
-                }
-            });
-            if let Some((text, err)) = &m.project_note {
-                ui.label(RichText::new(text).color(if *err { ROSE } else { MINT }));
-            }
-            if m.status_is_error && !m.status.is_empty() {
-                ui.add_space(4.0);
-                ui.label(RichText::new(format!("Error: {}", m.status)).color(ROSE));
-            }
-            let roots = m.projects.roots.clone();
-            let problems = m.project_scan.problems.clone();
-            if !roots.is_empty() {
-                crate::widgets::section_caption(ui, "Projects folders");
-                ui.horizontal_wrapped(|ui| {
-                    for r in roots {
-                        let problem = problems.iter().find(|p| p.root == r);
-                        let text = r.display().to_string();
-                        match problem {
-                            Some(p) => ui.label(
-                                mono(format!("{text} ({})", p.message)).color(ROSE),
-                            ),
-                            None => ui.label(mono(text).color(MUTED)),
-                        };
-                        if ui
-                            .button("Remove")
-                            .on_hover_text("remove this projects folder from the list (it stays on disk)")
-                            .clicked()
-                        {
-                            m.remove_project(&r);
-                        }
-                    }
-                });
-            }
-            if !m.recent.is_empty() {
-                crate::widgets::section_caption(ui, "Recent");
-                let recent = m.recent.clone();
-                for p in recent {
-                    let text = p.display().to_string();
-                    let r = ui.add(Label::new(mono(&text).color(SELECTION)).sense(Sense::click()));
-                    if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                        m.open_text = text.clone();
-                        m.open_repo(&text);
-                    }
+                    m.remove_project(&r);
                 }
             }
-            ui.add_space(12.0);
-            ui.label(muted(
+        });
+    }
+    if !m.recent.is_empty() {
+        crate::widgets::section_caption(ui, "Recent");
+        let recent = m.recent.clone();
+        for p in recent {
+            let text = p.display().to_string();
+            let r = ui.add(Label::new(mono(&text).color(SELECTION)).sense(Sense::click()));
+            if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                m.open_text = text.clone();
+                m.open_repo(&text);
+            }
+        }
+    }
+    ui.add_space(12.0);
+    ui.label(muted(
                 "Up/Down choose, Enter open (in the path field: the typed path), Ctrl+O this dialog.\n\
                  In a repository: J/K move in the queue, Ctrl+K filter, Ctrl+R revision, F5 read HEAD, F1 all keys",
             ));
-        });
 }
 
 /// A path cut in the middle so that its last folders stay visible: `D:\\Git\\…\\projects\\seed`.
@@ -1337,7 +1348,25 @@ pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
                             .show(ui, |ui| {
                                 for c in cmds {
                                     ui.label(mono(c.key).color(SELECTION));
-                                    ui.add(Label::new(c.help).wrap());
+                                    // A fixed help column: 430 px wide and as tall as the wrapped text, so
+                                    // every striped row spans the same width and no line is clipped.
+                                    let h = ui
+                                        .painter()
+                                        .layout(
+                                            c.help.to_string(),
+                                            egui::FontId::proportional(crate::theme::size::BODY),
+                                            crate::theme::TEXT,
+                                            430.0,
+                                        )
+                                        .size()
+                                        .y;
+                                    ui.allocate_ui_with_layout(
+                                        egui::vec2(430.0, h),
+                                        egui::Layout::top_down_justified(egui::Align::Min),
+                                        |ui| {
+                                            ui.add(Label::new(c.help).wrap());
+                                        },
+                                    );
                                     ui.end_row();
                                 }
                             });

@@ -284,6 +284,9 @@ pub struct TreeRow<'a> {
     /// The short, bright part (an id or a name), in the medium weight.
     pub label: &'a str,
     pub label_color: Option<Color32>,
+    /// Set for a record id: the label is then monospace at `size::ID` in this colour (the kind's),
+    /// as `id_label` draws it, and `label_color` is not used.
+    pub id_color: Option<Color32>,
     /// The muted second part, cut at the edge.
     pub detail: Option<&'a str>,
     /// A right-hand count badge.
@@ -302,6 +305,7 @@ impl<'a> TreeRow<'a> {
             icon: None,
             label,
             label_color: None,
+            id_color: None,
             detail: None,
             count: None,
             dot: None,
@@ -358,10 +362,14 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
     if let Some(n) = row.count {
         right -= badge(&p, right, rect.center().y, &n.to_string()) + 8.0;
     }
-    let label_color = row
-        .label_color
-        .unwrap_or(if row.selected { TEXT_SELECTED } else { TEXT });
-    let font = crate::fonts::medium(size::ROW_LABEL);
+    let (font, label_color) = match row.id_color {
+        Some(c) => (egui::FontId::monospace(size::ID), c),
+        None => (
+            crate::fonts::medium(size::ROW_LABEL),
+            row.label_color
+                .unwrap_or(if row.selected { TEXT_SELECTED } else { TEXT }),
+        ),
+    };
     let lg = p.layout_no_wrap(row.label.to_string(), font, label_color);
     let lw = lg.size().x;
     p.galley(
@@ -467,6 +475,7 @@ pub fn record_row(
 ) -> egui::Response {
     let mut row = TreeRow::new(id);
     row.icon = Some((kind_icon(kind), crate::graph::kind_color(kind)));
+    row.id_color = Some(crate::graph::kind_color(kind));
     row.detail = Some(title);
     row.selected = selected;
     tree_row(ui, row)
@@ -484,6 +493,7 @@ pub fn record_row_status(
 ) -> egui::Response {
     let mut row = TreeRow::new(id);
     row.icon = Some((kind_icon(kind), crate::graph::kind_color(kind)));
+    row.id_color = Some(crate::graph::kind_color(kind));
     row.detail = Some(title);
     row.selected = selected;
     row.pill = status.map(|st| {

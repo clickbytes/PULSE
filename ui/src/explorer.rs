@@ -107,12 +107,26 @@ fn records(ui: &mut egui::Ui, m: &Model, out: &mut ExplorerOut, cmds: &mut Vec<C
     let Some(repo) = m.repo.as_deref() else {
         return;
     };
+    // The band shows "RECORDS . 98" (the project's name is in the list above and would be cut
+    // at the column's width); the accessible name keeps the project, as a hidden node.
     let name = folder_name(repo).to_uppercase();
-    let title = match &m.outline {
-        Some((_, Ok(o))) => format!("{name} \u{b7} RECORDS \u{b7} {}", o.total),
-        _ => format!("{name} \u{b7} RECORDS"),
+    let (visible, full) = match &m.outline {
+        Some((_, Ok(o))) => (
+            format!("RECORDS \u{b7} {}", o.total),
+            format!("{name} \u{b7} RECORDS \u{b7} {}", o.total),
+        ),
+        _ => ("RECORDS".to_string(), format!("{name} \u{b7} RECORDS")),
     };
-    if !section_band(ui, "explorer-records", &title, true) {
+    let top = ui.cursor().min;
+    let open = section_band(ui, "explorer-records", &visible, true);
+    let tag = egui::Rect::from_min_size(top, egui::vec2(1.0, 1.0));
+    ui.interact(
+        tag,
+        ui.make_persistent_id("explorer-records-name"),
+        Sense::hover(),
+    )
+    .widget_info(move || WidgetInfo::labeled(Role::Label, true, full.clone()));
+    if !open {
         return;
     }
     match &m.outline {

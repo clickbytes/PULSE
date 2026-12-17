@@ -42,7 +42,7 @@ impl Tab {
 /// name ("Queue") for a panel, as `{"kind": .., "record": ..}` for a record tab, and a layout
 /// that holds only the plain names still loads.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-#[serde(from = "TabRepr", into = "TabRepr")]
+#[serde(try_from = "TabRepr", into = "TabRepr")]
 pub struct TabId {
     pub kind: Tab,
     pub record: Option<String>,
@@ -55,14 +55,26 @@ enum TabRepr {
     Record { kind: Tab, record: String },
 }
 
-impl From<TabRepr> for TabId {
-    fn from(r: TabRepr) -> Self {
+impl TryFrom<TabRepr> for TabId {
+    type Error = String;
+
+    /// A record tab is an Inspector with an id; any other layout is refused (the window then
+    /// starts with the default one and says so).
+    fn try_from(r: TabRepr) -> Result<Self, String> {
         match r {
-            TabRepr::Plain(kind) => TabId { kind, record: None },
-            TabRepr::Record { kind, record } => TabId {
-                kind,
-                record: Some(record),
-            },
+            TabRepr::Plain(kind) => Ok(TabId { kind, record: None }),
+            TabRepr::Record { kind, record } => {
+                if kind != Tab::Inspector {
+                    return Err(format!("a record tab must be an Inspector, not {kind:?}"));
+                }
+                if record.trim().is_empty() {
+                    return Err("a record tab needs a record id".to_string());
+                }
+                Ok(TabId {
+                    kind,
+                    record: Some(record),
+                })
+            }
         }
     }
 }
@@ -97,6 +109,32 @@ impl TabId {
     /// The tab's title: the panel's name, or the record's id.
     pub fn title(&self) -> &str {
         self.record.as_deref().unwrap_or_else(|| self.kind.title())
+    }
+}
+
+/// Keeps the first tab of each record: a saved layout may name one record twice.
+pub(crate) fn drop_duplicate_records(dock: &mut DockState<TabId>) {
+    let mut seen: Vec<String> = Vec::new();
+    let mut dup: Vec<TabId> = Vec::new();
+    for (_, t) in dock.iter_all_tabs() {
+        if let Some(r) = &t.record {
+            if seen.contains(r) {
+                dup.push(t.clone());
+            } else {
+                seen.push(r.clone());
+            }
+        }
+    }
+    // `dup` holds one entry per extra copy; each removal takes the last copy found.
+    for t in dup {
+        let last = dock
+            .iter_all_tabs()
+            .filter(|(_, x)| **x == t)
+            .map(|(p, _)| p)
+            .last();
+        if let Some(p) = last {
+            dock.remove_tab(p);
+        }
     }
 }
 
@@ -310,6 +348,8 @@ pub(crate) struct Viewer<'a> {
     pub(crate) out: &'a mut Vec<Command>,
     /// What the panels ask of the shell; applied by `PulseApp::apply_actions`.
     pub(crate) acts: &'a mut Vec<PanelAction>,
+    /// Record tabs closed with their own button this frame; the other dock drops them too.
+    pub(crate) closed: &'a mut Vec<TabId>,
     /// A project the Explorer asked to open; opened after the dock is drawn.
     pub(crate) explorer: &'a mut explorer::ExplorerOut,
     /// The tab buttons drawn this frame, for `widgets::paint_tab` after the dock.
@@ -349,7 +389,14 @@ impl TabViewer for Viewer<'_> {
     }
 
     fn id(&mut self, tab: &mut TabId) -> egui::Id {
-        egui::Id::unique(("pulse-tab", tab.title()))
+        egui::Id::unique(("pulse-tab", tab.kind.title(), tab.record.clone()))
+    }
+
+    fn on_close(&mut self, tab: &mut TabId) -> egui_dock::tab_viewer::OnCloseResponse {
+        if tab.record.is_some() {
+            self.closed.push(tab.clone());
+        }
+        egui_dock::tab_viewer::OnCloseResponse::Close
     }
 
     /// The Queue is the only route to pending questions; it has no close button at all (X7).
@@ -469,8 +516,31 @@ impl PulseApp {
         }
     }
 
+    /// Removes a record tab from both docks (a tab closed in one must not come back when the
+    /// window is resized) and forgets it as the focused tab.
+    pub(crate) fn close_record_tab(&mut self, tab: &TabId) {
+        for dock in [&mut self.dock, &mut self.dock_narrow] {
+            while let Some(path) = dock.find_tab(tab) {
+                dock.remove_tab(path);
+            }
+        }
+        if self.last_dock_focus == *tab {
+            self.last_dock_focus = Tab::Queue.into();
+            self.model.focus = Tab::Queue;
+        }
+    }
+
     /// A click on a tab or inside a leaf makes that panel the keyboard focus.
     pub(crate) fn sync_focus_from_dock(&mut self, narrow: bool) {
+        // A focused record tab that is gone (closed with its own button): the Queue has the focus.
+        let gone = {
+            let tab = self.last_dock_focus.clone();
+            tab.record.is_some() && self.dock_mut(narrow).find_tab(&tab).is_none()
+        };
+        if gone {
+            self.last_dock_focus = Tab::Queue.into();
+            self.model.focus = Tab::Queue;
+        }
         let found = self
             .dock_mut(narrow)
             .find_active_focused()
@@ -566,6 +636,13 @@ impl PulseApp {
         };
         if tab.kind == Tab::Queue {
             self.model.set_error("The Queue cannot be closed".into());
+            return;
+        }
+        if tab.record.is_some() && self.dock_mut(narrow).find_tab(&tab).is_some() {
+            self.close_record_tab(&tab);
+            self.model.status = format!("closed {}", tab.title());
+            self.model.status_is_error = false;
+            self.focus_tab(Tab::Queue);
             return;
         }
         let dock = self.dock_mut(narrow);
