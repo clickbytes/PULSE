@@ -1,0 +1,5 @@
+{
+  "papers": {"provider":"folder","path":"docs/examples/solution/papers"},
+  "model": {"provider":"folder","path":"docs/examples/solution/model"},
+  "measurements": {"provider":"folder","path":"docs/examples/solution/measurements"}
+}

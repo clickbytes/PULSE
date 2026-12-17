@@ -1,0 +1,63 @@
+# Rozwiązania badawcze w PULSE
+
+## Uruchomienie przykładu
+
+Zrzuty z okna Windows pokazują [układ szeroki](examples/solution/wide.png) i [układ wąski](examples/solution/narrow.png).
+
+Z katalogu PULSE uruchom poniższe polecenie. [Manifest](examples/solution/research.solution.json) i [lokalne przypisania](examples/solution/local.json) wskazują wyłącznie przykładowe dane w tym projekcie. Przykład działa bez Git.
+
+```powershell
+cargo run -p pulse-ui -- docs/examples/solution/research.solution.json --map docs/examples/solution/local.json
+```
+
+1. Wybierz **PL / EN**. W grupie „Czas odpowiedzi” są „Opóźnienia” i „Replikacja”. Zaznacz „Całe rozwiązanie”, żeby wyszukiwanie nie zawężało się po wejściu w dokument.
+2. Otwórz Q-0001, przejdź przez wzmiankę do C-0013. Rozwiń próbki. Wybierz A-02, sprawdź medianę 18,4 ms i pokrycie 3/4. Brak A-03 pozostaje widoczny.
+3. Link pod pomiarem prowadzi do drugiego C-0013. Obie karty korzystają z jednej serii. Nazwa „Replikacja” nie potwierdza niezależności próby. „Wstecz” przywraca poprzedni wybór.
+4. W „Konfiguracji” podaj nową ścieżkę zapisu poza źródłami. Opcjonalnie zachowaj kopie plików. Otwórz zapis i sprawdź oznaczenie historyczne. F5 dla zapisu sprawdza jego wersje. Aby zobaczyć bieżące materiały, ponownie otwórz manifest.
+5. Przy małej szerokości otwórz listę przez „Przeglądaj”. Pochodzenie jest pod dokumentem. W szerokim układzie skróty wersji w prawym panelu można kliknąć, żeby skopiować pełną wartość.
+
+## Własne badanie
+
+Użyj **Ctrl+Shift+O** lub **Research solution…** w oknie projektów. Możesz też przekazać ścieżkę JSON do programu. W „Konfiguracji” wybierz folder bez zapisu albo utwórz szablon badania lub grupy. Edytuj JSON, obejrzyj podgląd i podaj nową ścieżkę docelową. Kreator nie nadpisuje istniejącego pliku. Zachowuj nadane ID przy zmianach nazw i lokalizacji.
+
+Dla [jednego źródła](examples/solution/single.solution.json) przypisz „notebook” do katalogu albo katalogu głównego repozytorium Git. Dla każdej pozycji wybierz metodę odczytu i wpisz ścieżkę. Po zastosowaniu powiązań ustawienia są lokalne w stanie okna. Zmiana treści opisu wymaga ponownego potwierdzenia źródeł. W pliku mapowania ścieżki względne liczą się od katalogu roboczego procesu. Przy przenoszeniu między komputerami warto używać lokalnych ścieżek bezwzględnych.
+
+- Każde badanie zawiera jedno powiązanie `main`. Dodatkowe role to `records`, `code`, `data` i `reference`. Grupa ma dzieci, nie przechowuje własnych rekordów. Badanie z własnymi wnioskami również może mieć dzieci.
+- `root` wskazuje zakres względem repozytorium. Używaj separatora `/`. Ścieżki absolutne i wyjścia poza katalog są odrzucane. Nie ma automatycznego pobierania ani inicjalizacji submodułów.
+- `main` i `records` udostępniają Markdown. PULSE używa dotychczasowego parsera metadanych research-boilerplate dla plików takich jak `claims/C-0013.md`. Pozostałe dokumenty można czytać w oryginale. Wzmianki są lokalne dla badania. Przy wielu trafieniach wybiera je użytkownik.
+- Git udostępnia zatwierdzone obiekty. Dla rekordu z głównego katalogu repo przycisk „Otwórz rekord Git” przenosi do klasycznego inspektora na tej samej rewizji. Ctrl+Shift+O wraca do rozwiązania. Katalog obejmuje również niezacommitowane i ignorowane pliki poza katalogami `.git`. Wskaż tylko potrzebne zakresy, szczególnie przed zachowaniem kopii.
+- [Przykładowa teza](examples/solution/papers/claims/C-0013.md) ma pole `measurement` wskazujące `repo/ścieżka.samples.json`. [Seria](examples/solution/measurements/series/a/latency.samples.json) zawiera jednostkę, próg i próbki. `null` oznacza brak. Mediana uwzględnia dostępne liczby. Słupki pokazują wartości bezwzględne, etykiety zachowują znak. Widżet nie zatwierdza hipotezy.
+
+## Konfiguracja widżetów
+
+Opcjonalne pola na poziomie manifestu pozwalają ułożyć przegląd. Poniższy fragment przedstawia wszystkie typy. Pusta lista oznacza układ domyślny. `groupBy` przyjmuje `kind`, `status`, `author` lub `repository`. Lokalnie można ukryć poszczególne widżety. Nawigacja i tekst źródłowy pozostają dostępne.
+
+```json
+{
+  "widgets": ["overview", "measurements", "dependencies", "timeline", "queue", "changes"],
+  "groupBy": "status"
+}
+```
+
+Widżety korzystają ze wspólnej projekcji. W `ui/src/solution/widgets.rs` są mniejsze elementy, m.in. karta, akcja, metryka, identyfikator, stronicowanie i próbki. `board.rs` składa układ, a `board/` zawiera dokument, przegląd i pochodzenie. `controls.rs` odpowiada za formularze. Odczyty wykonuje wątek roboczy. Nowe żądanie odłącza poprzedni kanał odpowiedzi. Stan nawigacji z kluczami dokumentów zmienia `Navigation::apply` w `src/command.rs`.
+
+## CLI i odtwarzanie
+
+```powershell
+$solution = 'docs/examples/solution/research.solution.json'
+$map = 'docs/examples/solution/local.json'
+$save = Join-Path $env:TEMP ("pulse-" + [guid]::NewGuid() + ".json")
+cargo run -p pulse -- solution check $solution
+cargo run -p pulse -- solution inspect $solution --map $map
+cargo run -p pulse -- solution capture $solution --map $map --state $save --keep --select lab-01/latency/papers/claims/C-0013.md --sample A-02
+cargo run -p pulse -- solution reopen $save
+cargo run -p pulse -- solution compare $solution --map $map --state $save
+```
+
+Zapis przechowuje manifest, skróty, wersję importera, identyfikator sesji, wybór i braki. Opcja `--keep` zapisuje obok pliku katalog `.files` z kopiami z dostawcy `folder`. Przenoś oba razem. Dla Git potrzebny jest lokalny klon zawierający odpowiedni commit i `--map`. Wartość `view.unavailable` wskazuje źródła, których nie udało się potwierdzić. Samo poprawne otwarcie rozwiązania nie gwarantuje kompletności danych.
+
+## Zakres i dalszy odbiór
+
+Format v1 jest implementacją w PULSE. Nie był uzgadniany z zewnętrznym wydaniem research-boilerplate. Wykorzystuje istniejące serde, serde_json i sha2 oraz generator ID używany przez UI. Nie wymaga usług ani wtyczek. Obowiązuje limit 4 MiB na podgląd pojedynczego dokumentu lub serii. Większe pliki pozostają w spisie. Duże katalogi wymagają pełnego odczytu i weryfikacji, więc warto zawężać `root`.
+
+PL/EN dotyczy widoku rozwiązań. Teksty badań, surowe pola, część diagnostyki i klasyczne okno zachowują język źródłowy. Kolejność iteracji i decyzji wynika z tekstowego pola `date`, najlepiej w ISO 8601. Dowody i korekty historyczne w klasycznym inspektorze zachowują dotychczasową semantykę. W widoku rozwiązania kanał sterowania pozwala wykonać zrzut ekranu. Polecenia sterujące pojedynczym repozytorium pozostają nieaktywne do powrotu do klasycznego okna. Ręczny odbiór obejmuje drugie stanowisko, zmianę mapowania, duże DPI i przejście myszą oraz klawiaturą według [planu](PLAN-RESEARCH-SOLUTION-PL.md).

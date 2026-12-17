@@ -5,6 +5,7 @@
 //! Absent things are explicit (`Presence::Absent`), never filled from another revision.
 use crate::git::{Error, Git, Result};
 use crate::retro::{edges_of, Edge};
+pub use crate::solution::Workspace as SolutionView;
 use crate::{evidence, inbox, record, registry, relations, retro, timeline};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

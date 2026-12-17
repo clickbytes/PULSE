@@ -90,6 +90,15 @@ impl Git {
         Ok(git)
     }
 
+    pub(crate) fn recursive_inventory(&self, commit: &str) -> Result<String> {
+        check_rev(commit)?;
+        let out = self.raw(&["ls-tree", "-r", "-l", "-z", commit])?;
+        if !out.status.success() {
+            return Err(Error("git ls-tree failed".into()));
+        }
+        Ok(String::from_utf8(out.stdout)?)
+    }
+
     fn raw(&self, args: &[&str]) -> Result<Output> {
         self.raw_with(args, &[])
     }
@@ -107,6 +116,7 @@ impl Git {
                 "-C",
             ])
             .arg(&self.dir)
+            .env("GIT_NO_LAZY_FETCH", "1")
             .args(args)
             .envs(env.iter().copied())
             .output()?)
@@ -496,6 +506,7 @@ impl Git {
             .args(["-c", "safe.directory=*", "-c", "core.autocrlf=false", "-C"])
             .arg(&self.dir)
             .args(["cat-file", "--batch"])
+            .env("GIT_NO_LAZY_FETCH", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

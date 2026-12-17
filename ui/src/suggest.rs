@@ -26,7 +26,7 @@ const RUNNABLE: &[&str] = &[
     "refresh",
 ];
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) enum Item {
     Record {
         id: String,
@@ -55,6 +55,7 @@ pub(crate) struct Suggest {
     /// The choice was made with Shift+Enter: open the record in its own tab.
     chosen_tab: bool,
     query: String,
+    context: Option<(pulse::view::RevSpec, Option<std::path::PathBuf>)>,
     field: Option<egui::Id>,
     rect: Option<Rect>,
 }
@@ -118,7 +119,14 @@ pub(crate) fn keys(ctx: &egui::Context, m: &mut Model) {
     let s = &mut m.suggest;
     let n = s.items.len();
     let focused = s.field.is_some() && ctx.memory(|mem| mem.focused()) == s.field;
-    if n == 0 || !focused || m.open_dialog || m.picker_open || m.help_open {
+    if !focused || m.open_dialog || m.picker_open || m.help_open {
+        return;
+    }
+    if n == 0 {
+        // With no highlighted suggestion, Enter is the ordinary filter/select action in panels.
+        if ctx.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift) {
+            m.suggest_filter_before = None;
+        }
         return;
     }
     ctx.input_mut(|i| {
@@ -136,26 +144,50 @@ pub(crate) fn keys(ctx: &egui::Context, m: &mut Model) {
             s.chosen = s.selected;
         }
     });
+    if s.selected.is_none() && ctx.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift) {
+        // Commit the typed value using the existing filter Enter handling in panels.rs.
+        m.suggest_filter_before = None;
+    }
+}
+
+/// Restores the Queue filter saved when Ctrl+K opened suggestion search.
+pub(crate) fn restore_filter(m: &mut Model, out: &mut Vec<Command>) {
+    if let Some(filter) = m.suggest_filter_before.take() {
+        m.filter_text = filter.clone();
+        out.push(Command::SetFilterText(filter));
+    }
 }
 
 fn run(m: &mut Model, item: Item, in_tab: bool, out: &mut Vec<Command>) {
     match item {
         Item::Record { id, .. } if in_tab => {
             // Shift+Enter: the record gets a tab; the selection stays and the typed text goes.
-            out.push(Command::SetFilterText(String::new()));
+            if m.suggest_filter_before.is_some() {
+                restore_filter(m, out);
+            } else {
+                out.push(Command::SetFilterText(String::new()));
+            }
             m.request(PanelAction::OpenRecord(id));
         }
         Item::Record { id, .. } => {
+            // Ordinary Enter/click keeps the established select-and-clear rules.
+            m.suggest_filter_before = None;
             let in_rows = matches!(m.queue_view(),
                 Some(Ok(q)) if q.rows.iter().any(|r| r.id == id));
             out.push(Command::Select(id));
             if !in_rows {
                 out.push(Command::SetFilterText(String::new()));
+            } else {
+                out.push(Command::SetFilterText(m.filter_text.clone()));
             }
         }
         Item::Window { name, .. } => {
             // The text was a command search, not a filter for the queue.
-            out.push(Command::SetFilterText(String::new()));
+            if m.suggest_filter_before.is_some() {
+                restore_filter(m, out);
+            } else {
+                out.push(Command::SetFilterText(String::new()));
+            }
             match name {
                 "toggle_author_filter" => out.push(Command::ToggleAuthorFilter),
                 "toggle_ready_filter" => out.push(Command::ToggleReadyFilter),
@@ -177,7 +209,11 @@ fn run(m: &mut Model, item: Item, in_tab: bool, out: &mut Vec<Command>) {
             }
         }
         Item::Dev { name, .. } => {
-            out.push(Command::SetFilterText(String::new()));
+            if m.suggest_filter_before.is_some() {
+                restore_filter(m, out);
+            } else {
+                out.push(Command::SetFilterText(String::new()));
+            }
             m.devtool.pending = Some(name);
         }
     }
@@ -192,10 +228,33 @@ pub(crate) fn show(
     out: &mut Vec<Command>,
 ) {
     m.suggest.field = Some(edit.id);
-    if m.suggest.query != m.filter_text {
+    // A press on the popup takes the field's focus; the popup stays until the click is read.
+    let on_popup = m.suggest.rect.is_some_and(|r| {
+        ctx.input(|i| {
+            (i.pointer.any_down() || i.pointer.any_released())
+                && i.pointer.interact_pos().is_some_and(|p| r.contains(p))
+        })
+    });
+    // Ctrl+K requests field focus before the TextEdit receives it later in this same panel draw.
+    // Keep the search snapshot through that one-frame handoff.
+    let active = edit.has_focus() || on_popup || m.suggest.chosen.is_some() || m.focus_filter;
+    let context = (m.ui.revision.clone(), m.repo.clone());
+    let current_items = if active { items(m) } else { Vec::new() };
+    let context_changed = m.suggest.context.as_ref() != Some(&context);
+    let items_changed = m.suggest.items != current_items;
+    let query_changed = m.suggest.query != m.filter_text;
+    if query_changed || context_changed || items_changed {
         m.suggest.query = m.filter_text.clone();
         m.suggest.selected = None;
+        // A selected index cannot safely refer into a changed query or result list.
+        m.suggest.chosen = None;
+        m.suggest.chosen_tab = false;
     }
+    if context_changed && m.suggest.context.is_some() {
+        // A prior filter belongs to the old project/revision; do not restore it into this context.
+        m.suggest_filter_before = None;
+    }
+    m.suggest.context = Some(context);
     if let Some(i) = m.suggest.chosen.take() {
         if let Some(item) = m.suggest.items.get(i).cloned() {
             let in_tab = std::mem::take(&mut m.suggest.chosen_tab);
@@ -205,20 +264,13 @@ pub(crate) fn show(
             return;
         }
     }
-    // A press on the popup takes the field's focus; the popup stays until the click is read.
-    let on_popup = m.suggest.rect.is_some_and(|r| {
-        ctx.input(|i| {
-            (i.pointer.any_down() || i.pointer.any_released())
-                && i.pointer.interact_pos().is_some_and(|p| r.contains(p))
-        })
-    });
-    let list = if edit.has_focus() || on_popup {
-        items(m)
-    } else {
-        vec![]
-    };
+    let list = current_items;
     if list.is_empty() {
         close(m);
+        if !active {
+            // A plain blur keeps the live filter the user has typed; only Escape cancels it.
+            m.suggest_filter_before = None;
+        }
         return;
     }
     m.suggest.selected = m.suggest.selected.filter(|i| *i < list.len());

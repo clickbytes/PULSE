@@ -4,6 +4,7 @@ use super::*;
 impl PulseApp {
     /// Key bindings of `pulse::command::CATALOG` that the window owns.
     pub(crate) fn handle_keys(&mut self, ctx: &egui::Context, out: &mut Vec<Command>) {
+        let record_focus = self.last_dock_focus.record.clone();
         let m = &mut self.model;
         // While the project dialog is over an open repository, the keys of the panels behind it
         // are not acted on (REVIEW-SHELL1 SH1-5); F1, Ctrl+O and Esc still work.
@@ -18,6 +19,8 @@ impl PulseApp {
                 out.push(Command::ResetLayout);
             }
             if i.consume_key(Modifiers::COMMAND, Key::K) {
+                m.suggest_filter_before
+                    .get_or_insert_with(|| m.ui.filter.text.clone());
                 m.focus_filter = true;
             }
             if i.consume_key(Modifiers::COMMAND, Key::R) {
@@ -68,10 +71,18 @@ impl PulseApp {
                 m.devtool.swap_ab();
             }
         }
+        let overlay_was_open = m.open_dialog || m.picker_open || m.help_open;
+        let text_field_has_focus = ctx.text_edit_focused();
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             m.picker_open = false;
             m.help_open = false;
             m.open_dialog = false;
+            if !overlay_was_open && !text_field_has_focus && m.focus == Tab::Relations {
+                if let Some(id) = m.graph_return.clone() {
+                    m.request(PanelAction::FocusRecord(id));
+                }
+            }
+            crate::suggest::restore_filter(m, out);
             ctx.memory_mut(|mem| {
                 if let Some(id) = mem.focused() {
                     mem.surrender_focus(id);
@@ -141,6 +152,18 @@ impl PulseApp {
         if ctx.text_edit_focused() {
             return;
         }
+        let shift_enter = ctx.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::Enter));
+        if shift_enter
+            && !m.open_dialog
+            && !m.picker_open
+            && !m.help_open
+            && matches!(m.focus, Tab::Queue | Tab::Inspector)
+            && record_focus.is_none()
+        {
+            if let Some(id) = m.ui.selected.clone() {
+                m.request(PanelAction::OpenRecord(id));
+            }
+        }
         ctx.memory_mut(|mem| {
             if let Some(id) = mem.focused() {
                 mem.surrender_focus(id);
@@ -150,6 +173,7 @@ impl PulseApp {
             m.help_open = !m.help_open;
         }
         let focus = m.focus;
+        let panel_overlay_open = m.open_dialog || m.picker_open || m.help_open;
         let mut cycle: i32 = 0;
         ctx.input_mut(|i| {
             if i.consume_key(Modifiers::SHIFT, Key::Tab) {
@@ -196,14 +220,26 @@ impl PulseApp {
                     if end {
                         m.move_ev_cursor(EvStep::End);
                     }
-                    if enter {
+                    if enter && !panel_overlay_open {
                         let ids = m.support_ids();
                         if let Some(id) = m.ev_cursor.and_then(|c| ids.get(c)) {
                             out.push(Command::Select(id.clone()));
                         }
                     }
                 }
-                Tab::Explorer | Tab::Inspector | Tab::History | Tab::Relations => {}
+                Tab::Inspector => {
+                    // Enter on a loaded record document opens its exact Relations target. This is
+                    // intentionally unavailable from the selection preview, which has buttons.
+                    if enter && !panel_overlay_open {
+                        if let Some(id) = record_focus.as_deref() {
+                            let present = matches!(m.records.get(id), Some((r, Ok(i))) if r == &m.ui.revision && i.id == id && i.presence == pulse::view::Presence::Present);
+                            if present {
+                                m.request(PanelAction::ShowRelations(id.to_owned()));
+                            }
+                        }
+                    }
+                }
+                Tab::Explorer | Tab::History | Tab::Relations => {}
             }
             if i.consume_key(Modifiers::NONE, Key::A) {
                 out.push(Command::ToggleAuthorFilter);

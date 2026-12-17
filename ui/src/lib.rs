@@ -12,6 +12,7 @@ mod keys;
 mod model;
 mod panels;
 mod shell;
+mod solution;
 mod suggest;
 pub mod theme;
 mod widgets;
@@ -66,14 +67,23 @@ const HEAD_CHECK: Duration = Duration::from_secs(10);
 pub const NARROW_WIDTH: f32 = 900.0;
 
 impl PulseApp {
+    pub fn open_solution(&mut self, manifest: &Path, map: &Path) {
+        self.model.solution.open_mapped(manifest, map);
+    }
+
     pub fn new(repo: Option<&Path>) -> PulseApp {
+        let file = repo.filter(|p| solution::is_manifest(p));
+        let mut model = Model::new(repo.filter(|_| file.is_none()));
+        if let Some(path) = file {
+            model.solution.open(path);
+        }
         PulseApp {
             dock: default_dock(),
             dock_narrow: narrow_dock(),
             hidden_left: None,
             hidden_bottom: None,
             narrow_last: false,
-            model: Model::new(repo),
+            model,
             last_saved: None,
             last_check: Instant::now(),
             autosave: false,
@@ -111,10 +121,21 @@ impl PulseApp {
         }
         let same_repo = repo.is_none() || saved.repo.as_deref() == repo;
         let repo_path = repo.map(Path::to_path_buf).or_else(|| saved.repo.clone());
-        let mut app = PulseApp::new(repo_path.as_deref());
+        let solution = repo_path.as_deref().filter(|p| solution::is_manifest(p));
+        let mut app = PulseApp::new(if solution.is_some() {
+            saved.repo.as_deref()
+        } else {
+            repo_path.as_deref()
+        });
+        if let Some(prefs) = saved.layout.as_ref().and_then(|v| v.get("solutions")) {
+            app.model.solution.restore(prefs);
+        }
         app.autosave = state_path.is_some();
         app.model.store = store;
-        if had_saved && same_repo {
+        if let Some(path) = solution {
+            app.model.solution.open(path);
+        }
+        if had_saved && (same_repo || solution.is_some()) {
             app.model.ui = UiState {
                 repo: app.model.ui.repo.clone(),
                 ..saved.clone()
@@ -146,6 +167,13 @@ impl PulseApp {
                     }
                 }
             }
+        }
+        // The narrow dock is not serialized; seed its record tabs from the restored wide layout,
+        // then carry the saved active tab into both layouts.
+        app.sync_narrow_record_tabs();
+        if let Some((_, active)) = app.dock.find_active_focused() {
+            let active = active.clone();
+            app.focus_id(&active);
         }
         app.model.rescan_projects();
         if let Some((msg, err)) = note {
@@ -231,6 +259,13 @@ impl PulseApp {
         let mut any = false;
         while let Some(req) = self.control.as_ref().and_then(|c| c.try_next()) {
             any = true;
+            if self.model.solution.active && !matches!(&req.op, UiOp::Screenshot) {
+                let _ = req.reply.send(Reply::Done(Err((
+                    control::Kind::NotAvailable,
+                    "repository controls are inactive in solution view".into(),
+                ))));
+                continue;
+            }
             match req.op {
                 // Answered once the views match the state, so a `state` after a `command` shows
                 // what that command caused (see `flush_deferred`).
@@ -289,6 +324,7 @@ impl PulseApp {
                 "roots": text(&self.model.projects.roots),
                 "pinned": text(&self.model.projects.pinned),
             });
+            l["solutions"] = serde_json::json!(self.model.solution.prefs);
             l
         });
         (ui.to_value(), err)
@@ -355,11 +391,38 @@ impl PulseApp {
         self.model.bind_ctx(&ctx);
         self.service_control(&ctx);
         theme::apply(&ctx);
+        if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL | Modifiers::SHIFT, Key::O)) {
+            self.model.solution.active = true;
+        }
+        if self.model.solution.active {
+            self.model.solution.draw(ui);
+            if let Some((path, sha, id)) = self.model.solution.inspect.take() {
+                let result = self
+                    .model
+                    .install(&path)
+                    .and_then(|_| {
+                        self.model
+                            .try_run(Command::SetRevision(RevSpec::Commit(sha)))
+                    })
+                    .and_then(|_| self.model.try_run(Command::Select(id.clone())));
+                match result {
+                    Ok(()) => {
+                        self.model.open_dialog = false;
+                        self.model.solution.active = false;
+                        self.open_record_tab(&id);
+                    }
+                    Err(e) => self.model.solution.error(e),
+                }
+            }
+            self.finish_frame(&ctx, t0, Vec::new());
+            return;
+        }
         let mut out: Vec<Command> = Vec::new();
         self.handle_keys(&ctx, &mut out);
         let narrow_now = ctx.content_rect().width() < NARROW_WIDTH;
         self.apply_requests(Phase::FrameStart, narrow_now);
-        self.model.want_outline = self.dock.find_kind(Tab::Explorer).is_some();
+        self.model.want_outline = self.dock.find_kind(Tab::Explorer).is_some()
+            || self.dock_narrow.find_kind(Tab::Explorer).is_some();
         // Either dock: the narrow one is drawn below NARROW_WIDTH.
         self.model.want_graph = self.dock.find_kind(Tab::Relations).is_some()
             || self.dock_narrow.find_kind(Tab::Relations).is_some();
@@ -367,11 +430,19 @@ impl PulseApp {
         self.model.refresh();
         self.check_head_when_due(&ctx);
         let narrow = ctx.content_rect().width() < NARROW_WIDTH;
+        if narrow != self.narrow_last {
+            let focused = self.last_dock_focus.clone();
+            if self.dock_mut(narrow).find_tab(&focused).is_some() {
+                self.focus_id(&focused);
+            } else {
+                self.focus_tab(Tab::Queue);
+            }
+        }
         self.narrow_last = narrow;
 
         if self.model.session.is_none() {
             // No repository: the start card is the whole window.
-            panels::status_bar(ui, &self.model);
+            panels::status_bar(ui, &self.model, &self.last_dock_focus);
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(theme::CHROME()))
                 .show(ui, |ui| panels::start_screen(ui, &mut self.model));
@@ -381,9 +452,9 @@ impl PulseApp {
             return;
         }
         panels::top_bar(ui, &mut self.model, &mut out);
-        panels::status_bar(ui, &self.model);
+        panels::status_bar(ui, &self.model, &self.last_dock_focus);
         panels::rail(ui, &mut self.model);
-        panels::breadcrumbs(ui, &mut self.model);
+        panels::breadcrumbs(ui, &mut self.model, &self.last_dock_focus);
         let mut ex = explorer::ExplorerOut::default();
         let mut acts: Vec<PanelAction> = Vec::new();
         let mut closed: Vec<TabId> = Vec::new();
@@ -430,8 +501,7 @@ impl PulseApp {
                                 closeable: viewer.is_closeable(&tab),
                                 active,
                                 // The keyboard focus (Model::focus), not the active tab of a region.
-                                focused: viewer.model.focus == tab.kind
-                                    && (tab.record.is_none() || last_focus == tab),
+                                focused: last_focus == tab,
                             },
                         );
                     }
@@ -510,7 +580,7 @@ impl PulseApp {
         self.handle_keys(&ctx, &mut out);
         self.model.refresh();
         panels::top_bar(ui, &mut self.model, &mut out);
-        panels::status_bar(ui, &self.model);
+        panels::status_bar(ui, &self.model, &self.last_dock_focus);
         let mut ignored = explorer::ExplorerOut::default();
         let mut acts: Vec<PanelAction> = Vec::new();
         let mut closed: Vec<TabId> = Vec::new();

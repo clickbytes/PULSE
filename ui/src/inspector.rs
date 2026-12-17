@@ -11,6 +11,8 @@ use eframe::egui::{
 use pulse::command::Command;
 use pulse::view::{Inspector, Presence, QueueRow, RevKind, RevSpec};
 
+mod document;
+
 // What the panels split between them (decided once, here). The Inspector shows what the record
 // itself declares: its fields, and under DIRECT RELATIONS its declared links in both directions.
 // A field that is already one of those links is not repeated under FIELDS. Evidence shows the
@@ -35,6 +37,28 @@ fn outline_item<'a>(m: &'a Model, id: &str) -> Option<(&'a str, &'a str)> {
 /// of both start at the same x.
 const LABEL_COLUMN: f32 = 116.0;
 const COLUMN_GAP: f32 = 10.0;
+
+fn empty_panel_context(ui: &mut egui::Ui, m: &Model, panel: &str, guidance: &str) {
+    let context = m.ui.selected.as_deref().map_or_else(
+        || "No record selected".to_owned(),
+        |id| format!("Selection: {id}"),
+    );
+    ui.vertical_centered(|ui| {
+        ui.add_space((ui.available_height() * 0.25).max(8.0));
+        ui.label(crate::theme::heading(panel, crate::theme::size::BODY()));
+        ui.label(muted(context));
+        ui.label(muted(guidance));
+    });
+}
+
+fn record_context(ui: &mut egui::Ui, record: &Inspector) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(muted(format!("{} · {}", record.id, record.commit)));
+        if let Some(kind) = &record.kind {
+            ui.label(muted(kind_word(kind)));
+        }
+    });
+}
 
 /// The absent state of Evidence and History: one muted line. The rose box is the Inspector's.
 fn absent_line(ui: &mut egui::Ui, id: &str, at: &str) {
@@ -76,16 +100,6 @@ fn header(ui: &mut egui::Ui, i: &Inspector) {
     });
     for w in &i.warnings {
         ui.label(amber(w));
-    }
-}
-
-/// The full-width primary button of the prototype; as "Open C-017" it shows the record's links.
-fn relations_button(ui: &mut egui::Ui, acts: &mut Vec<PanelAction>) {
-    if crate::widgets::primary_button(ui, "Show relations")
-        .on_hover_text("Show what this record rests on and what rests on it")
-        .clicked()
-    {
-        acts.push(PanelAction::FocusTab(Tab::Relations));
     }
 }
 
@@ -277,8 +291,14 @@ pub fn inspector(
     out: &mut Vec<Command>,
     acts: &mut Vec<PanelAction>,
 ) {
-    let answer = m.inspector.as_ref().map(|(_, a)| a);
-    inspector_panel(ui, m, answer, m.loading_inspector(), true, out, acts);
+    // Keep the prior selection's same-revision answer visible while the next selection loads;
+    // inspector_panel disables its controls under the loading banner until it is replaced.
+    let answer = m
+        .inspector
+        .as_ref()
+        .filter(|((rev, _), _)| rev == &m.ui.revision)
+        .map(|(_, answer)| answer);
+    inspector_panel(ui, m, answer, m.loading_inspector(), out, acts);
 }
 
 /// The Inspector of a record tab (docs/SHELL.md S4): the record's own answer, whatever the
@@ -291,13 +311,17 @@ pub fn record_inspector(
     out: &mut Vec<Command>,
     acts: &mut Vec<PanelAction>,
 ) {
-    let answer = m.records.get(id).map(|(_, a)| a);
+    let answer = m
+        .records
+        .get(id)
+        .filter(|(rev, _)| rev == &m.ui.revision)
+        .map(|(_, a)| a);
     let loading = m
         .pending_record
         .as_ref()
-        .filter(|(_, r)| r == id)
+        .filter(|(rev, r)| r == id && rev == &m.ui.revision)
         .map(|(rev, _)| format!("loading {id} at {}\u{2026}", m.rev_short(rev)));
-    inspector_panel(ui, m, answer, loading, false, out, acts);
+    document::show(ui, m, answer, loading, id, out, acts);
 }
 
 fn inspector_panel(
@@ -305,7 +329,6 @@ fn inspector_panel(
     m: &Model,
     answer: Option<&Result<Inspector, String>>,
     loading: Option<String>,
-    own: bool,
     out: &mut Vec<Command>,
     acts: &mut Vec<PanelAction>,
 ) {
@@ -314,7 +337,12 @@ fn inspector_panel(
     }
     let Some(ans) = answer else {
         if loading.is_none() {
-            empty_state(ui);
+            empty_panel_context(
+                ui,
+                m,
+                "Inspector preview",
+                "Choose a record in Explorer or Queue",
+            );
         }
         return;
     };
@@ -339,7 +367,7 @@ fn inspector_panel(
             // The panel's own margin is 12 by 10; this brings the body to 18.
             Frame::new()
                 .inner_margin(Margin::symmetric(6, 8))
-                .show(ui, |ui| inspector_body(ui, m, i, own, out, acts));
+                .show(ui, |ui| inspector_body(ui, m, i, out, acts));
         });
 }
 
@@ -398,20 +426,14 @@ fn inspector_body(
     ui: &mut egui::Ui,
     m: &Model,
     i: &Inspector,
-    own: bool,
     out: &mut Vec<Command>,
     acts: &mut Vec<PanelAction>,
 ) {
     if m.ui.revision != RevSpec::Head {
-        // A record tab shows no corrections, so its banner only says which revision it shows.
-        let text = if own {
-            format!(
-                "Viewing {}; later corrections shown in amber",
-                m.revision_label()
-            )
-        } else {
-            format!("Viewing {}", m.revision_label())
-        };
+        let text = format!(
+            "Viewing {}; later corrections shown in amber",
+            m.revision_label()
+        );
         Frame::new()
             .stroke(Stroke::new(1.0, AMBER()))
             .fill(AMBER().gamma_multiply(0.12))
@@ -440,24 +462,45 @@ fn inspector_body(
         ui.add(Label::new(job).wrap()).on_hover_text(t);
     }
     ui.add_space(4.0);
+    let retro = m
+        .retro
+        .as_ref()
+        .filter(|((revision, id), _)| revision == &m.ui.revision && id == &i.id);
+    let retro_loading = m
+        .pending_retro
+        .as_ref()
+        .is_some_and(|(revision, id)| revision == &m.ui.revision && id == &i.id);
     ui.horizontal_wrapped(|ui| {
         if let Some(st) = &i.status {
             status_pill(ui, st);
         }
-        if own {
-            history_link(ui, i, acts);
-        }
-        if own && m.pending_retro.is_some() {
+        history_link(ui, i, acts);
+        if retro_loading {
             ui.label(muted("loading corrections\u{2026}"));
         }
-        if let Some((_, Ok(r))) = m.retro.as_ref().filter(|_| own) {
+        if let Some((_, Ok(r))) = retro {
             if r.status_changed {
                 let now = r.now.status.as_deref().unwrap_or("absent");
                 ui.label(amber(format!("later correction: {now}")));
             }
         }
     });
-    if let Some((_, Err(e))) = m.retro.as_ref().filter(|_| own) {
+    if i.presence == Presence::Present {
+        ui.horizontal_wrapped(|ui| {
+            let response = crate::widgets::compact_primary_button(ui, "Open in tab")
+                .on_hover_text("Open the full record in its own tab");
+            if response.clicked() {
+                acts.push(PanelAction::OpenRecord(i.id.clone()));
+            }
+            let secondary = ui
+                .button("Show relations")
+                .on_hover_text("Show relations for this record");
+            if secondary.clicked() {
+                acts.push(PanelAction::FocusTab(Tab::Relations));
+            }
+        });
+    }
+    if let Some((_, Err(e))) = retro {
         ui.label(RichText::new(format!("Error: cannot show later corrections: {e}")).color(ROSE()));
     }
     // The statement, or the body's first paragraph with the list it introduces, under the title.
@@ -483,19 +526,9 @@ fn inspector_body(
         ui.add(Label::new(job).wrap()).on_hover_text(&t);
         ui.add_space(6.0);
     }
-    ui.add_space(4.0);
-    if i.presence == Presence::Present {
-        if own {
-            relations_button(ui, acts);
-        } else if crate::widgets::primary_button(ui, "Select record").clicked() {
-            out.push(Command::Select(i.id.clone()));
-        }
-    }
     ui.add_space(6.0);
     // The declared links are listed only for the record the Relations answer is about.
-    if own || direct_relations(m, i).is_some() {
-        relations_list(ui, m, i, out);
-    }
+    relations_list(ui, m, i, out);
     // Fields already listed as declared links are not repeated.
     let declared: Vec<String> = direct_relations(m, i)
         .map(|rows| rows.into_iter().map(|(f, _, _)| f).collect())
@@ -568,9 +601,13 @@ pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>, acts: &mut
     if let Some(t) = &loading {
         ui.label(muted(t));
     }
-    let Some((_, ans)) = &m.inspector else {
+    let Some((_, ans)) = m
+        .inspector
+        .as_ref()
+        .filter(|((revision, _), _)| revision == &m.ui.revision)
+    else {
         if loading.is_none() {
-            empty_state(ui);
+            empty_panel_context(ui, m, "Evidence", "Select a record to inspect its sources");
         }
         return;
     };
@@ -585,6 +622,7 @@ pub fn evidence(ui: &mut egui::Ui, m: &Model, out: &mut Vec<Command>, acts: &mut
             return;
         }
     };
+    record_context(ui, i);
     if let Presence::Absent { at } = &i.presence {
         absent_line(ui, &i.id, at);
         return;
@@ -710,9 +748,13 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
     if let Some(t) = &loading {
         ui.label(muted(t));
     }
-    let Some((_, ans)) = &m.inspector else {
+    let Some((_, ans)) = m
+        .inspector
+        .as_ref()
+        .filter(|((revision, _), _)| revision == &m.ui.revision)
+    else {
         if loading.is_none() {
-            empty_state(ui);
+            empty_panel_context(ui, m, "History", "Select a record to trace status changes");
         }
         return;
     };
@@ -727,6 +769,7 @@ pub fn history(ui: &mut egui::Ui, m: &Model) {
             return;
         }
     };
+    record_context(ui, i);
     if let Presence::Absent { at } = &i.presence {
         absent_line(ui, &i.id, at);
         return;

@@ -1,7 +1,8 @@
 # `pulse` command line
 
-Every command reads git objects and prints JSON on stdout. Nothing is written to a research
-repository; the only file `pulse` writes is the state file you name with `--state`. An absent state file is a first run; a file of the wrong shape, `{}` included, is refused as damage (D26). Revisions default
+Commands print JSON on stdout. The [solution commands](RESEARCH-SOLUTION-PL.md) read manifests, committed Git trees and ordinary folders. `solution check FILE` validates the structure offline. `solution inspect FILE --map LOCAL` reads mapped inputs. `solution capture FILE --map LOCAL --state NEW [--keep] [--select KEY] [--sample ID]` creates a receipt and optionally a sibling `.files` directory. `solution reopen RECEIPT [--map LOCAL]` checks pinned inputs. `solution compare FILE --map LOCAL --state RECEIPT` lists affected studies and files.
+
+For the original Git commands, an absent state file is a first run. A file of the wrong shape, `{}` included, is refused as damage (D26). Revisions default
 to `HEAD`. Build with `cargo build --release`; the binary is `target/release/pulse`.
 
 Run `pulse help` for the exact synopsis. Times were measured on 2026-12-15 on one Windows machine with the repositories of the lab workspace;

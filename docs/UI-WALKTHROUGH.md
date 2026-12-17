@@ -72,6 +72,21 @@ Each step is "press X, expect Y". Y is one text that a kittest query must find o
 | X6 every action by keyboard | all steps; Esc is not used by any step (gap G4) |
 | X7 layout saved, reset, Queue not closable | 18 to 20 |
 
+## Current record-document route
+
+Start a fresh session on `main` for this additional check. The [Research Workspace review](RESEARCH-WORKSPACE-REVIEW.md) includes screenshots and test results.
+
+1. Press J to select Q-0001. Press Ctrl+K, type `C-0013`, press ArrowDown, then Shift+Enter to open C-0013. The selection remains Q-0001.
+2. Check that the C-0013 document opens beside Queue and the Inspector still previews Q-0001. **Open in tab** in the Inspector opens the record shown in that preview.
+3. Press Enter while the loaded C-0013 document has focus. Check that the graph header names C-0013 and that the same ID appears beside **Back to document**.
+4. Click S-0007 in the graph to inspect that source. Press Escape or activate **Back to document** to return to C-0013.
+
+Ctrl+K filters the Queue as you type. Press Enter to select a highlighted suggestion, or Shift+Enter to open it in a tab. Escape, Shift+Enter on a suggestion and running a command restore the previous text filter. Clicking away keeps the typed filter.
+
+Enter opens Relations only for a loaded, present document. Escape dismisses an active overlay or text field first. In a narrow window Ctrl+B toggles Explorer in the lower tab group.
+
+Record tabs share the current revision. Older layouts retain their saved tab positions. Changing the project or revision, closing the originating tab or resetting the layout clears the graph's return destination.
+
 ## Gaps found while writing this
 
 - **G1 (contract question for the lead).** The queue holds only open and proposed records, so C-0013

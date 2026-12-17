@@ -77,7 +77,7 @@ fn a_long_folder_name_leaves_the_header_buttons_in_a_narrow_window() {
     assert!(window.contains_rect(a) && window.contains_rect(ready));
     assert!(!a.intersects(ready), "the chips overlap: {a:?} {ready:?}");
     // The left-hand buttons and the chips do not run into each other.
-    let open = w.h.get_by_label_contains("Open").rect();
+    let open = w.h.get_by_label("Open…").rect();
     assert!(open.right() <= a.left(), "Open {open:?} runs into {a:?}");
 }
 

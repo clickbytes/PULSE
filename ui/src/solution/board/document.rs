@@ -1,0 +1,78 @@
+use super::*;
+
+impl Board<'_> {
+    pub(super) fn document(&mut self, ui: &mut Ui, d: &Document) {
+        let l = self.l;
+        ui.heading(d.fields.get("title").unwrap_or(&d.id));
+        ui.weak(format!("{} / {}", d.repo, d.path));
+        if let Some(key) = &d.measurement {
+            card(ui, key, |ui| {
+                series(
+                    ui,
+                    l,
+                    &self.w.view.series[key],
+                    self.nav.current.sample.as_deref(),
+                    &mut self.out,
+                );
+                let uses = &self.w.view.consumers[key];
+                if uses.len() > 1 {
+                    ui.colored_label(
+                        theme::AMBER(),
+                        l.t(
+                            "Shared measurement · not independent evidence",
+                            "Wspólny pomiar · brak niezależności danych",
+                        ),
+                    );
+                    for k in uses {
+                        if self.nav.current.document.as_ref() != Some(k) {
+                            self.row(ui, k)
+                        }
+                    }
+                }
+            });
+        } else if let Some(key) = d.fields.get("measurement") {
+            ui.colored_label(
+                theme::AMBER(),
+                format!("{} · {key}", l.t("Unavailable", "Niedostępne")),
+            );
+        }
+        if !d.fields.is_empty() {
+            card(ui, l.t("Metadata", "Metadane"), |ui| {
+                for (k, v) in &d.fields {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.weak(l.kind(k));
+                        ui.label(v);
+                    });
+                }
+            });
+        }
+        let body = d
+            .raw
+            .split_once("\n---")
+            .map(|(_, b)| b.trim())
+            .filter(|_| !d.fields.is_empty())
+            .unwrap_or(&d.raw);
+        for line in body.lines() {
+            if let Some(h) = line.strip_prefix("## ") {
+                ui.heading(h);
+            } else if !line.is_empty() {
+                ui.label(line);
+            }
+        }
+        if !d.links.is_empty() {
+            card(ui, l.t("Mentions", "Wzmianki"), |ui| {
+                for (alias, keys) in &d.links {
+                    if keys.is_empty() {
+                        ui.weak(format!("{alias} · ?"));
+                    }
+                    for k in keys {
+                        self.row(ui, k);
+                    }
+                }
+            });
+        }
+        ui.collapsing(l.t("Original Markdown", "Oryginalny Markdown"), |ui| {
+            ui.monospace(&d.raw);
+        });
+    }
+}

@@ -965,8 +965,10 @@ pub fn dock_style(style: &egui::Style) -> egui_dock::Style {
     d.tab.inactive = tab(CHROME(), TEXT_3());
     d.tab.inactive_with_kb_focus = tab(CHROME(), TEXT_3());
     d.tab.hovered = tab(HOVER(), TEXT());
-    d.tab.active = tab(PANEL(), TEXT());
-    d.tab.active_with_kb_focus = tab(PANEL(), TEXT());
+    d.tab.active = tab(PANEL(), TEXT_2());
+    d.tab.active_with_kb_focus = tab(PANEL(), TEXT_2());
+    // The shell paints the focused tab's violet top rule; keep dock's own focus distinct by
+    // using the brighter text only there. This also keeps an active-but-unfocused tab legible.
     d.tab.focused = tab(PANEL(), TEXT());
     d.tab.focused_with_kb_focus = tab(PANEL(), TEXT());
     d.tab.hline_below_active_tab_name = false;
@@ -992,7 +994,7 @@ pub fn caption(text: &str) -> egui::WidgetText {
         0.0,
         egui::TextFormat {
             font_id: crate::fonts::font(Role::Caption),
-            color: TEXT_3(),
+            color: TEXT_2(),
             extra_letter_spacing: tracking,
             ..Default::default()
         },

@@ -99,15 +99,6 @@ pub(crate) fn card() -> Frame {
         .inner_margin(Margin::same(crate::theme::space::M() as i8))
 }
 
-pub(crate) fn empty_state(ui: &mut egui::Ui) {
-    ui.vertical_centered(|ui| {
-        ui.add_space((ui.available_height() * 0.3).max(8.0));
-        ui.label(muted(
-            "Select a record in the Queue\nJ/K to move, Ctrl+K to jump to an id",
-        ));
-    });
-}
-
 pub(crate) fn looks_like_id(t: &str) -> bool {
     let Some((a, b)) = t.split_once('-') else {
         return false;
@@ -304,7 +295,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
             // The filter: centred in the bar; in a narrow window it moves into the gap between the
             // clusters and shrinks, so it never covers a button.
             let (lo, hi) = (left.right() + 12.0, right.left() - 12.0);
-            let w = (hi - lo).clamp(60.0, 520.0);
+            let w = (hi - lo).clamp(0.0, 520.0);
             let cx = full.center().x.min(hi - w / 2.0).max(lo + w / 2.0);
             let hint = if w < 320.0 {
                 "Ctrl+K"
@@ -503,7 +494,7 @@ pub fn revision_picker(ctx: &egui::Context, m: &mut Model, out: &mut Vec<Command
         });
 }
 
-pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
+pub fn status_bar(ui: &mut egui::Ui, m: &Model, focused: &crate::TabId) {
     // A 24 px footer on the chrome colour with a hairline on top; text in TEXT_2.
     let pale = crate::theme::TEXT_2();
     egui::Panel::bottom("statusbar")
@@ -559,6 +550,31 @@ pub fn status_bar(ui: &mut egui::Ui, m: &Model) {
                             .size(crate::theme::size::SMALL())
                             .color(pale),
                     );
+                }
+                let focus_label = match focused.record.as_deref() {
+                    Some(id) => format!("Document · {id}"),
+                    None if focused.kind == crate::Tab::Relations => m
+                        .graph_id()
+                        .map_or_else(|| "Relations".to_string(), |id| format!("Relations · {id}")),
+                    None => focused.kind.title().to_string(),
+                };
+                if m.repo.is_some() {
+                    let hint = format!("{focus_label} · Tab / Shift+Tab");
+                    let font = crate::fonts::font(crate::fonts::Role::Small);
+                    let hint_width = ui
+                        .painter()
+                        .layout_no_wrap(hint.clone(), font.clone(), crate::theme::ACCENT_TEXT())
+                        .size()
+                        .x;
+                    let gap = crate::theme::space::S();
+                    if ui.available_width() >= hint_width + gap {
+                        ui.add_space(gap);
+                        ui.label(
+                            RichText::new(hint)
+                                .font(font)
+                                .color(crate::theme::ACCENT_TEXT()),
+                        );
+                    }
                 }
             });
         });
@@ -661,6 +677,9 @@ pub fn queue(
         ui.disable();
     }
     let shown = format!("{} shown of {}", q.rows.len(), q.total);
+    if ui.ctx().content_rect().width() < crate::NARROW_WIDTH {
+        ui.label(muted("Ctrl+B · Toggle Explorer"));
+    }
     if !q.problems.is_empty() {
         let list: Vec<String> = q
             .problems
@@ -669,6 +688,16 @@ pub fn queue(
             .collect();
         ui.label(RichText::new(problems_text(q.problems.len())).color(ROSE()))
             .on_hover_text(list.join("\n"));
+    }
+    if q.rows.is_empty() {
+        ui.label(muted(&shown));
+        let message = if q.total == 0 {
+            "No queue items in this repository yet."
+        } else {
+            "No queue items match the current filters. Clear the filters to see all items."
+        };
+        ui.label(muted(message));
+        return;
     }
     let (needs, waiting): (Vec<&QueueRow>, Vec<&QueueRow>) =
         q.rows.iter().partition(|r| r.needs_author());
@@ -823,7 +852,7 @@ pub fn queue(
 /// and as a dialog (Ctrl+O, the "Open..." button) when one is.
 pub fn open_card(ui: &mut egui::Ui, m: &mut Model) {
     card().inner_margin(Margin::same(20)).show(ui, |ui| {
-        ui.set_width(720.0);
+        ui.set_width(ui.available_width().min(720.0));
         // The card is centred by its parent; its contents are left-aligned in it, as the
         // heading is, so the captions and the wrapped text line up with it.
         ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
@@ -851,16 +880,24 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
             m.filter_field_focused = f.has_focus();
         });
     });
-    ui.horizontal(|ui| {
-        ui.label(muted("Open a research repository"));
-        ui.label(muted("\u{b7} choose one of your projects, or type a path"));
+    ui.horizontal_wrapped(|ui| {
+        ui.label(crate::theme::heading(
+            "Open a research repository",
+            crate::theme::size::BODY(),
+        ));
+        if ui
+            .button("Research solution…")
+            .on_hover_text("Ctrl+Shift+O")
+            .clicked()
+        {
+            m.solution.active = true;
+        }
     });
     ui.add_space(8.0);
     let rows: Vec<pulse::projects::Entry> = m.visible_projects().into_iter().cloned().collect();
     if m.project_scan.entries.is_empty() {
         ui.label(muted(
-            "No projects yet. Type a folder below and add it as a project, or add a \
-                     projects folder: its git repositories are listed on their own.",
+            "No projects yet. Enter a repository path to open it. Add project pins it here. Add folder lists repositories inside a folder.",
         ));
     } else if rows.is_empty() {
         ui.label(muted("No project matches the filter."));
@@ -1040,9 +1077,11 @@ fn card_body(ui: &mut egui::Ui, m: &mut Model) {
     }
     ui.add_space(12.0);
     ui.label(muted(
-                "Up/Down choose, Enter open (in the path field: the typed path), Ctrl+O this dialog.\n\
-                 In a repository: J/K move in the queue, Ctrl+K filter, Ctrl+R revision, F5 read HEAD, F1 all keys",
-            ));
+        "Use ↑ and ↓ to choose a project. Press Enter to open it. F1 shows all shortcuts.",
+    ));
+    ui.label(muted(
+        "J/K  Queue    Ctrl+K  Search    Ctrl+R  Revision    F5  Refresh",
+    ));
 }
 
 /// A path cut in the middle so that its last folders stay visible: `D:\\Git\\…\\projects\\seed`.
@@ -1182,18 +1221,34 @@ pub(crate) fn rail_item(
     let color = if !enabled {
         // Dimmed, but still readable: the reason in the tooltip is the point of the item.
         crate::theme::TEXT_3().gamma_multiply(0.7)
-    } else if on || resp.hovered() {
+    } else if on || resp.hovered() || resp.has_focus() {
         ACCENT_TEXT()
     } else {
         crate::theme::TEXT_3()
     };
     if on || (enabled && resp.hovered()) {
-        ui.painter().rect_filled(rect, 0.0, crate::theme::RAISED());
+        ui.painter().rect_filled(
+            rect,
+            0.0,
+            if on {
+                crate::theme::SELECTED()
+            } else {
+                crate::theme::HOVER()
+            },
+        );
     }
     if on {
         let edge = egui::Rect::from_min_size(rect.min, egui::vec2(2.0, rect.height()));
         ui.painter()
             .rect_filled(edge, 0.0, crate::theme::ACCENT_TEXT());
+    }
+    if enabled && resp.has_focus() {
+        ui.painter().rect_stroke(
+            rect.shrink(1.0),
+            egui::CornerRadius::ZERO,
+            Stroke::new(1.0, crate::theme::ACCENT_TEXT()),
+            egui::StrokeKind::Inside,
+        );
     }
     let at = egui::Rect::from_center_size(rect.center(), egui::vec2(20.0, 20.0));
     crate::icons::paint(ui, icon, at, color);
@@ -1238,7 +1293,7 @@ fn selected_kind(m: &Model, id: &str) -> Option<String> {
 
 /// The strip over the docked panels: the path to the selected record ("question › Q-0009"), or
 /// "Queue" when nothing is selected.
-pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
+pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model, focused: &crate::TabId) {
     egui::Panel::top("breadcrumbs")
         .exact_size(34.0)
         .frame(
@@ -1271,6 +1326,33 @@ pub fn breadcrumbs(ui: &mut egui::Ui, m: &mut Model) {
                         ui.label(muted("Queue"));
                     }
                 }
+                if let Some(id) = focused.record.as_deref() {
+                    ui.add_space(crate::theme::space::M());
+                    ui.label(muted("Document"));
+                    ui.label(RichText::new("·").color(crate::theme::TEXT_3()));
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(id)
+                                .font(crate::widgets::id_font())
+                                .color(crate::theme::ACCENT_TEXT()),
+                        )
+                        .truncate(),
+                    );
+                } else if focused.kind == crate::Tab::Relations {
+                    if let Some(id) = m.graph_id() {
+                        ui.add_space(crate::theme::space::M());
+                        ui.label(muted("Relations"));
+                        ui.label(RichText::new("·").color(crate::theme::TEXT_3()));
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(id)
+                                    .font(crate::widgets::id_font())
+                                    .color(crate::theme::ACCENT_TEXT()),
+                            )
+                            .truncate(),
+                        );
+                    }
+                }
             });
         });
 }
@@ -1289,18 +1371,30 @@ pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
         return;
     }
     let mut open = true;
+    let help_width = (ctx.content_rect().width() - 24.0).clamp(280.0, 620.0);
     egui::Window::new("Keys")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-        .default_width(620.0)
+        .default_width(help_width)
         .show(ctx, |ui| {
             // Wide enough that most lines fit on one row; scrolls when the window is short.
-            ui.set_width(600.0);
+            ui.set_width(help_width - 20.0);
             ui.label(muted("F1 or ? opens this list, Esc closes it."));
+            crate::widgets::section_caption(ui, "Record documents");
+            ui.horizontal_wrapped(|ui| {
+                ui.label(mono("Shift+Enter"));
+                ui.label("Open the selected record from Queue or preview.");
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(mono("Enter / Esc"));
+                ui.label("Open Relations from a loaded record tab / return to its document.");
+            });
             ui.add_space(4.0);
-            let max_h = (ctx.content_rect().height() - 180.0).max(160.0);
+            // Reserve room for the title, introduction and document shortcuts, plus a margin
+            // around the window so it never meets the screen edge.
+            let max_h = (ctx.content_rect().height() - 260.0).max(120.0);
             // A solid bar: a floating one is not seen until the pointer is over it.
             ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
             egui::ScrollArea::vertical()
@@ -1361,6 +1455,7 @@ pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
                             continue;
                         }
                         crate::widgets::section_caption(ui, title);
+                        let help_column_width = (ui.available_width() - 150.0).max(120.0);
                         egui::Grid::new(("keys", title))
                             .num_columns(2)
                             .spacing([18.0, 7.0])
@@ -1377,17 +1472,17 @@ pub fn help_overlay(ctx: &egui::Context, m: &mut Model) {
                                             c.help.to_string(),
                                             egui::FontId::proportional(crate::theme::size::BODY()),
                                             crate::theme::TEXT(),
-                                            430.0,
+                                            help_column_width,
                                         )
                                         .size()
                                         .y;
                                     ui.allocate_ui_with_layout(
-                                        egui::vec2(430.0, h),
+                                        egui::vec2(help_column_width, h),
                                         egui::Layout::top_down(egui::Align::Min),
                                         |ui| {
                                             // Full column width keeps the stripes even; a plain
                                             // (not justified) layout keeps word gaps natural.
-                                            ui.set_min_width(430.0);
+                                            ui.set_min_width(help_column_width);
                                             ui.add(Label::new(c.help).wrap());
                                         },
                                     );

@@ -14,6 +14,7 @@ Requirements: a Rust toolchain, `git` on the `PATH`, and Python 3 for the oracle
 
 | What | Command |
 |---|---|
+| [Research solution demo](docs/RESEARCH-SOLUTION-PL.md) with two studies and shared measurements | `cargo run -p pulse-ui -- docs/examples/solution/research.solution.json --map docs/examples/solution/local.json` |
 | The window on a research repository | `cargo run -p pulse-ui --release -- D:\Git\origins\half-life-3` |
 | The window with the DevTool theme editor (debug build only; Ctrl+K, type `devtool`) | `cargo run -p pulse-ui -- D:\Git\origins\half-life-3` |
 | The window with the wgpu renderer (for machines without OpenGL 2) | `PULSE_RENDERER=wgpu cargo run -p pulse-ui --release --features wgpu -- <repo>`; in PowerShell set `$env:PULSE_RENDERER="wgpu"` first |
@@ -24,7 +25,7 @@ Requirements: a Rust toolchain, `git` on the `PATH`, and Python 3 for the oracle
 | The Linux test suite in Docker | `tools/linux_test.sh` (header of the script) |
 | The independent oracles | `py -3 -B tools/oracle_real.py`, `py -3 -B tools/oracle_registry.py` |
 
-The window writes only its state file; with `--control` also a token file, `control.port`, `control.log` and screenshots under the write root given ([docs/CONTROL-CHANNEL.md](docs/CONTROL-CHANNEL.md)).
+The window saves local state. Explicit solution exports create a manifest or a session file with optional folder copies. With `--control` the window also writes a token file, `control.port`, `control.log` and screenshots under the write root given ([docs/CONTROL-CHANNEL.md](docs/CONTROL-CHANNEL.md)).
 
 ## A five-minute walkthrough
 

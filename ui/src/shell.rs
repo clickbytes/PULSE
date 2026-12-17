@@ -166,6 +166,10 @@ pub(crate) enum PanelAction {
     /// Give record `id` a tab of its own, or focus the one it has. The one route to a record tab:
     /// a double click in the Explorer and Shift+Enter in the Ctrl+K list both come here.
     OpenRecord(String),
+    /// Show relations for a particular document, independent of list selection.
+    ShowRelations(String),
+    /// Return from a document's relations to its record tab.
+    FocusRecord(String),
     /// Hide or show a region (Ctrl+B, Ctrl+J, the rail).
     ToggleRegion(Region),
     /// Close the focused tab (Ctrl+W).
@@ -264,7 +268,7 @@ pub(crate) fn narrow_dock() -> DockState<TabId> {
     let mut dock = DockState::new(vec![Tab::Queue.into(), Tab::Relations.into()]);
     dock.main_surface_mut().split_below(
         NodeIndex::root(),
-        0.45,
+        0.60,
         vec![
             Tab::Inspector.into(),
             Tab::Evidence.into(),
@@ -465,10 +469,29 @@ impl PulseApp {
     /// Hides a region (the leaf holding Explorer for the left, History for the bottom) and keeps
     /// its tabs; the next call puts them back as the left or bottom split of the main surface.
     pub fn toggle(&mut self, region: Region) {
-        // Below NARROW_WIDTH the narrow dock is drawn; hiding in the wide one would show nothing
-        // and lose the region on widening (REVIEW-SHELL2 SH2-4).
+        // In the narrow layout Ctrl+B reveals Explorer as a bottom tab; the full-width layout
+        // keeps its independent left-region behavior.
         if self.narrow_last {
-            self.model.status = "widen the window to hide or show regions".into();
+            if region == Region::Left {
+                let tab = TabId::from(Tab::Explorer);
+                if let Some(path) = self.dock_narrow.find_tab(&tab) {
+                    self.dock_narrow.remove_tab(path);
+                    if self.last_dock_focus == tab {
+                        self.focus_id(&TabId::from(Tab::Queue));
+                    }
+                    self.model.status = "Explorer hidden".into();
+                } else if let Some(host) = self
+                    .dock_narrow
+                    .find_kind(Tab::Inspector)
+                    .or_else(|| self.dock_narrow.find_kind(Tab::Queue))
+                {
+                    self.dock_narrow[host.surface][host.node].append_tab(tab.clone());
+                    self.focus_id(&tab);
+                    self.model.status = "Explorer shown".into();
+                }
+            } else {
+                self.model.status = "widen the window to hide or show the bottom region".into();
+            }
             return;
         }
         let (anchor, slot) = match region {
@@ -546,6 +569,10 @@ impl PulseApp {
     fn apply_action(&mut self, a: PanelAction, narrow: bool) {
         match a {
             PanelAction::FocusTab(t) => {
+                if t == Tab::Relations {
+                    self.model.graph_target = None;
+                    self.model.graph_return = None;
+                }
                 self.reveal_tab(t, narrow);
                 self.focus_tab(t);
             }
@@ -554,10 +581,23 @@ impl PulseApp {
             PanelAction::SelectionScrolled => self.model.scroll_to_selected = false,
             PanelAction::EvidenceScrolled => self.model.ev_scroll = false,
             PanelAction::OpenRecord(id) => self.open_record_tab(&id),
+            PanelAction::ShowRelations(id) => {
+                self.model.graph_target = Some(id);
+                self.model.graph_return = self.model.graph_target.clone();
+                self.reveal_tab(Tab::Relations, narrow);
+                self.focus_tab(Tab::Relations);
+            }
+            PanelAction::FocusRecord(id) => {
+                self.model.graph_target = None;
+                self.model.graph_return = None;
+                self.open_record_tab(&id);
+            }
             PanelAction::ToggleRegion(r) => self.toggle(r),
             PanelAction::CloseFocused => self.close_focused_tab(narrow),
             PanelAction::Refresh => self.model.refresh_head(),
             PanelAction::ResetLayout => {
+                self.model.graph_target = None;
+                self.model.graph_return = None;
                 self.dock = default_dock();
                 self.dock_narrow = narrow_dock();
             }
@@ -575,6 +615,12 @@ impl PulseApp {
     /// Removes a record tab from both docks (a tab closed in one must not come back when the
     /// window is resized) and forgets it as the focused tab.
     pub(crate) fn close_record_tab(&mut self, tab: &TabId) {
+        if self.model.graph_return.as_deref() == tab.record.as_deref() {
+            self.model.graph_return = None;
+        }
+        if self.model.graph_target.as_deref() == tab.record.as_deref() {
+            self.model.graph_target = None;
+        }
         for dock in [&mut self.dock, &mut self.dock_narrow] {
             while let Some(path) = dock.find_tab(tab) {
                 dock.remove_tab(path);
@@ -662,8 +708,8 @@ impl PulseApp {
         }
     }
 
-    /// Opens the Inspector of record `id` in a tab of its own, beside the Inspector (or the Queue
-    /// when that is closed), in both docks; a tab that is already open is focused instead.
+    /// Opens record `id` in the center beside Queue (or Relations / Inspector in a custom
+    /// layout), in both docks. Existing saved positions are retained and focused in place.
     pub fn open_record_tab(&mut self, id: &str) {
         let tab = TabId::record(id);
         for dock in [&mut self.dock, &mut self.dock_narrow] {
@@ -671,13 +717,37 @@ impl PulseApp {
                 continue;
             }
             let host = dock
-                .find_kind(Tab::Inspector)
-                .or_else(|| dock.find_kind(Tab::Queue));
+                .find_kind(Tab::Queue)
+                .or_else(|| dock.find_kind(Tab::Relations))
+                .or_else(|| dock.find_kind(Tab::Inspector));
             if let Some(h) = host {
-                dock.main_surface_mut()[h.node].append_tab(tab.clone());
+                dock[h.surface][h.node].append_tab(tab.clone());
             }
         }
         self.focus_id(&tab);
+    }
+
+    /// Rebuilds the non-persisted narrow dock's record tabs from the restored wide layout.
+    /// The wide layout remains the source of truth for saved placement and custom surfaces.
+    pub(crate) fn sync_narrow_record_tabs(&mut self) {
+        let records: Vec<TabId> = self
+            .dock
+            .iter_all_tabs()
+            .filter_map(|(_, tab)| tab.record.as_ref().map(|_| tab.clone()))
+            .collect();
+        for tab in records {
+            if self.dock_narrow.find_tab(&tab).is_some() {
+                continue;
+            }
+            let host = self
+                .dock_narrow
+                .find_kind(Tab::Queue)
+                .or_else(|| self.dock_narrow.find_kind(Tab::Relations))
+                .or_else(|| self.dock_narrow.find_kind(Tab::Inspector));
+            if let Some(path) = host {
+                self.dock_narrow[path.surface][path.node].append_tab(tab);
+            }
+        }
     }
 
     fn close_focused_tab(&mut self, narrow: bool) {

@@ -8,6 +8,85 @@ use crate::view::{next_row, prev_row, QueueFilter, RevSpec, Session, UiState};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Location {
+    pub node: String,
+    pub document: Option<String>,
+    pub sample: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub struct Navigation {
+    pub current: Location,
+    pub tabs: Vec<String>,
+    pub history: Vec<Location>,
+}
+#[derive(Debug)]
+pub enum Navigate {
+    Node(String),
+    Document(String),
+    Close(String),
+    Sample(String),
+    Back,
+}
+
+impl Navigation {
+    pub fn apply(&mut self, view: &crate::view::SolutionView, action: Navigate) -> Result<()> {
+        let mut next = Location::default();
+        let back = matches!(action, Navigate::Back);
+        match action {
+            Navigate::Node(id) if view.manifest.nodes.iter().any(|n| n.id == id) => next.node = id,
+            Navigate::Document(key) => {
+                let doc = view
+                    .view
+                    .documents
+                    .get(&key)
+                    .ok_or_else(|| Error("document unavailable".into()))?;
+                next.node = doc.node.clone();
+                next.document = Some(key);
+            }
+            Navigate::Close(key) => {
+                self.tabs.retain(|k| k != &key);
+                if self.current.document.as_ref() != Some(&key) {
+                    return Ok(());
+                }
+                next.node = self.current.node.clone();
+            }
+            Navigate::Sample(id) => {
+                let series = self
+                    .current
+                    .document
+                    .as_ref()
+                    .and_then(|k| view.view.documents.get(k))
+                    .and_then(|d| d.measurement.as_ref())
+                    .and_then(|s| view.view.series.get(s));
+                if !series.is_some_and(|s| s.samples.contains_key(&id)) {
+                    return Err(Error("sample unavailable".into()));
+                }
+                next = self.current.clone();
+                next.sample = Some(id);
+            }
+            Navigate::Back => match self.history.pop() {
+                Some(loc) => next = loc,
+                None => return Ok(()),
+            },
+            _ => return Err(Error("unknown research node".into())),
+        }
+        if let Some(key) = &next.document {
+            if !self.tabs.contains(key) {
+                self.tabs.push(key.clone())
+            }
+        }
+        if next != self.current {
+            let old = std::mem::replace(&mut self.current, next);
+            if !back && !old.node.is_empty() {
+                self.history.push(old)
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "command", content = "arg", rename_all = "snake_case")]
 pub enum Command {

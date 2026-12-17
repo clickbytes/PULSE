@@ -148,7 +148,15 @@ pub fn relations(
     out: &mut Vec<Command>,
     acts: &mut Vec<crate::PanelAction>,
 ) {
-    let Some(id) = m.ui.selected.clone() else {
+    if let Some(id) = &m.graph_return {
+        ui.horizontal(|ui| {
+            if ui.button("Back to document").clicked() {
+                acts.push(crate::PanelAction::FocusRecord(id.clone()));
+            }
+            ui.label(id.as_str());
+        });
+    }
+    let Some(id) = m.graph_id().map(str::to_owned) else {
         ui.label(
             egui::RichText::new("Select a record to see what it rests on and what rests on it.")
                 .color(TEXT_3()),
@@ -166,18 +174,17 @@ pub fn relations(
         _ => {
             // The graph is asked only once the Inspector found the record (REVIEW-SHELL3 SH3-2):
             // say why there is nothing, rather than "loading" for ever.
-            let at = (m.ui.revision.clone(), id.clone());
-            let why = match m.inspector.as_ref() {
+            let why = match m.graph_inspector() {
                 _ if !m.worker_running() => {
                     "the view worker stopped; restart the window".to_string()
                 }
-                Some((k, Ok(i))) if *k == at && i.presence != pulse::view::Presence::Present => {
+                Some(Ok(i)) if i.presence != pulse::view::Presence::Present => {
                     format!(
                         "{id} is not a record at {}: nothing to draw",
                         m.revision_label()
                     )
                 }
-                Some((k, Err(e))) if *k == at => format!("Error: {e}"),
+                Some(Err(e)) => format!("Error: {e}"),
                 _ => format!("loading relations of {id}\u{2026}"),
             };
             ui.label(egui::RichText::new(why).color(TEXT_3()));

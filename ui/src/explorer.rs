@@ -177,7 +177,20 @@ fn group(
     }
     for it in &g.items {
         let selected = m.ui.selected.as_deref() == Some(it.id.as_str());
-        let r = record_row(ui, &g.kind, &it.id, &it.title, selected).on_hover_text(&it.title);
+        let r = if ui.available_width() < 235.0 {
+            let mut row = TreeRow::new(&it.id);
+            row.icon = Some((
+                crate::widgets::kind_icon(&g.kind),
+                crate::theme::kind_color(&g.kind),
+            ));
+            row.is_id = true;
+            row.detail_below = Some(&it.title);
+            row.detail_color = Some(TEXT_2());
+            row.selected = selected;
+            tree_row(ui, row).on_hover_text(&it.title)
+        } else {
+            record_row(ui, &g.kind, &it.id, &it.title, selected).on_hover_text(&it.title)
+        };
         if r.clicked() {
             cmds.push(Command::Select(it.id.clone()));
         }

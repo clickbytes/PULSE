@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "framework": "research-boilerplate",
+  "labId": "lab-01",
+  "solutionId": "sol-02",
+  "entry": "notes",
+  "repositories": [{ "id": "notebook", "name": "Dziennik" }],
+  "nodes": [{
+    "id": "notes", "kind": "research", "name": "Obserwacje",
+    "bindings": [{ "repo": "notebook", "role": "main", "root": "." }]
+  }]
+}

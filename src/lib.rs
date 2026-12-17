@@ -13,6 +13,7 @@ pub mod relations;
 pub mod retro;
 pub mod rules;
 pub mod since;
+pub mod solution;
 pub mod state;
 pub mod timeline;
 pub mod view;

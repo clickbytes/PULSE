@@ -261,6 +261,8 @@ pub struct TreeRow<'a> {
     pub is_id: bool,
     /// The muted second part, cut at the edge.
     pub detail: Option<&'a str>,
+    /// A second, single-line title below an identifier row.
+    pub detail_below: Option<&'a str>,
     /// The colour of `detail`; muted when unset.
     pub detail_color: Option<Color32>,
     /// A right-hand count badge.
@@ -281,6 +283,7 @@ impl<'a> TreeRow<'a> {
             label_color: None,
             is_id: false,
             detail: None,
+            detail_below: None,
             detail_color: None,
             count: None,
             dot: None,
@@ -295,7 +298,15 @@ impl<'a> TreeRow<'a> {
 /// accent edge. The accessible name is the label. Returns the click response.
 pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
     let width = ui.available_width();
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, size::ROW()), Sense::click());
+    let detail_line = crate::fonts::font(Role::Small).size;
+    let detail_top = size::ROW() * 0.72;
+    let stacked_height = detail_top + detail_line + 6.0;
+    let height = if row.detail_below.is_some() {
+        stacked_height
+    } else {
+        size::ROW()
+    };
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click());
     let full = Rect::from_x_y_ranges(ui.max_rect().x_range().expand(size::PAD()), rect.y_range());
     let p = ui.painter().clone();
     if row.selected {
@@ -308,10 +319,24 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
     } else if resp.hovered() {
         p.rect_filled(full, CornerRadius::ZERO, HOVER());
     }
+    // Keyboard focus is an outline, distinct from both the hover fill and selection fill.
+    if resp.has_focus() {
+        p.rect_stroke(
+            full.shrink(1.0),
+            CornerRadius::ZERO,
+            egui::Stroke::new(1.0, ACCENT_TEXT()),
+            egui::StrokeKind::Inside,
+        );
+    }
     let mut x = rect.left() + row.indent;
     if let Some((icon, color)) = row.icon {
+        let line_center = if row.detail_below.is_some() {
+            rect.top() + size::ROW() / 2.0
+        } else {
+            rect.center().y
+        };
         let r = Rect::from_center_size(
-            egui::pos2(x + ICON / 2.0, rect.center().y),
+            egui::pos2(x + ICON / 2.0, line_center),
             egui::Vec2::splat(ICON),
         );
         paint_icon(ui, icon, r, color);
@@ -355,11 +380,12 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
     };
     let lg = p.layout_no_wrap(row.label.to_string(), font, label_color);
     let lw = lg.size().x;
-    p.galley(
-        egui::pos2(x, rect.center().y - lg.size().y / 2.0),
-        lg,
-        label_color,
-    );
+    let label_y = if row.detail_below.is_some() {
+        rect.top() + size::ROW() / 2.0 - lg.size().y / 2.0
+    } else {
+        rect.center().y - lg.size().y / 2.0
+    };
+    p.galley(egui::pos2(x, label_y), lg, label_color);
     x += lw + 8.0;
     if let Some(d) = row.detail {
         let avail = (right - x - 4.0).max(0.0);
@@ -380,14 +406,47 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
             TEXT_3(),
         );
     }
+    if let Some(d) = row.detail_below {
+        let detail_x = rect.left() + row.indent + ICON + ICON_GAP;
+        let detail_width = (right - detail_x - 4.0).max(0.0);
+        let job = egui::text::LayoutJob {
+            wrap: egui::text::TextWrapping::truncate_at_width(detail_width),
+            ..egui::text::LayoutJob::single_section(
+                d.to_owned(),
+                egui::TextFormat::simple(
+                    crate::fonts::font(Role::Small),
+                    row.detail_color.unwrap_or(TEXT_2()),
+                ),
+            )
+        };
+        let galley = ui.fonts_mut(|f| f.layout_job(job));
+        p.galley(
+            egui::pos2(detail_x, rect.top() + detail_top),
+            galley,
+            TEXT_2(),
+        );
+    }
     let label = row.label.to_string();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
     let _ = RichText::new("");
     resp
 }
 
-/// The primary button: full width, 35 px, soft accent fill with accent text that lightens on hover.
+/// A full-width primary button; compact_primary_button uses the same styling at content width.
 pub fn primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    primary_button_with_width(ui, text, None)
+}
+
+/// A content-width primary button, for compact action rows.
+pub fn compact_primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    primary_button_with_width(ui, text, Some(0.0))
+}
+
+fn primary_button_with_width(
+    ui: &mut egui::Ui,
+    text: &str,
+    min_width: Option<f32>,
+) -> egui::Response {
     ui.scope(|ui| {
         let hover = ACCENT_SOFT().lerp_to_gamma(crate::theme::ACCENT(), 0.3);
         let v = &mut ui.visuals_mut().widgets;
@@ -404,8 +463,11 @@ pub fn primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
         let label = egui::RichText::new(text)
             .font(crate::fonts::font(Role::Strong))
             .color(ACCENT_TEXT());
-        let size = egui::vec2(ui.available_width(), size::BUTTON_HEIGHT());
-        ui.add_sized(size, egui::Button::new(label))
+        let button = egui::Button::new(label).min_size(egui::vec2(
+            min_width.unwrap_or_else(|| ui.available_width()),
+            size::BUTTON_HEIGHT(),
+        ));
+        ui.add(button)
     })
     .inner
 }
@@ -455,13 +517,13 @@ pub fn id_label(ui: &mut egui::Ui, id: &str) -> egui::Response {
 /// The accessible name is the text as given.
 pub fn section_caption(ui: &mut egui::Ui, text: &str) {
     use crate::theme::space;
-    ui.add_space(space::S());
+    ui.add_space(space::M());
     let resp = ui.add(egui::Label::new(crate::theme::caption(
         &text.to_uppercase(),
     )));
     let name = text.to_string();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, name.clone()));
-    ui.add_space(space::XS());
+    ui.add_space(space::S());
 }
 
 /// A record in a list: the kind's icon, the id and the muted title. The accessible name is the id.

@@ -1,4 +1,4 @@
-//! `pulse` command line. Every command reads git objects only and prints JSON.
+//! `pulse` command line. Commands print JSON.
 use pulse::git::{Error, Git, Result};
 use pulse::state::State;
 use pulse::{
@@ -8,6 +8,8 @@ use serde_json::Value;
 
 const USAGE: &str = "pulse <command> [options]
 
+  solution check <file>                           validate a research solution offline
+  solution inspect|capture|reopen|compare <file> [--map FILE] [--state FILE] [--keep] [--select KEY] [--sample ID]
   workspace <root> [--no-status] [--inbox]        every submodule against the commit the workspace pins;
                                                   --inbox adds what waits for a decision in each
   formats  <repo> [--rev REV]                     which record formats the repository uses
@@ -69,6 +71,7 @@ fn run(args: &[String]) -> Result<Value> {
     let repo = || Git::open(need(&pos, 0)?.as_str());
     let manifest = opt(rest, "--manifest").unwrap_or_else(|| "manifest.json".into());
     match cmd.as_str() {
+        "solution" => pulse::solution::cli(rest),
         "eval" => rules::evaluate(std::path::Path::new(need(&pos, 0)?), &manifest),
         "sample" => rules::sample(
             std::path::Path::new(need(&pos, 0)?),

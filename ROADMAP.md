@@ -12,6 +12,10 @@ Review numbers refer to past experiments or pending investigations. Milestones b
 | M5 · portability | Windows and Linux validation, second adapter and terminal client | Same object identity across clients, bounded resources, handoff across agents |
 | M6 · optional integrations | Scoped MCP, configurable skills and widgets, research-specific adapters | Optional features can be removed without losing historical access |
 
+## Research solution preview
+
+The [implementation guide and demo](docs/RESEARCH-SOLUTION-PL.md) cover the portable manifest, source snapshots and widget workspace in the [research-boilerplate plan](docs/PLAN-RESEARCH-SOLUTION-PL.md). The original dock retains a single active Git repository. The opt-in solution view aggregates read-only inputs. Next gate is a human walkthrough with two local mappings and independent replay.
+
 ## Status on 2026-12-15 (after iteration 3)
 
 - **M0 met.** Both synthetic datasets and three real repositories are evaluated in Rust and compared with independent Python oracles; acceptance A01 to A05 pass (`docs/ACCEPTANCE.md`).

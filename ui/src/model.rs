@@ -14,6 +14,7 @@ pub(crate) enum EvStep {
 /// Everything the panels read. View answers are cached by their inputs and recomputed only when a
 /// command changed those inputs (never git in an unchanged frame).
 pub struct Model {
+    pub(crate) solution: crate::solution::Studio,
     pub session: Option<Session>,
     /// Why the last attempt to open a repository failed; repeated when a command needs one, so a
     /// later command does not hide the reason behind "no repository is open". F5 retries the open
@@ -33,6 +34,8 @@ pub struct Model {
     pub status: String,
     pub status_is_error: bool,
     pub filter_text: String,
+    /// Queue filter saved when Ctrl+K opens its temporary suggestion search.
+    pub(crate) suggest_filter_before: Option<String>,
     pub rev_text: String,
     pub picker_open: bool,
     pub focus_filter: bool,
@@ -102,6 +105,10 @@ pub struct Model {
     /// The Relations tab's graph, keyed by (revision, record).
     pub graph: Option<((RevSpec, String), Answer<pulse::view::GraphView>)>,
     pub pending_graph: Option<(RevSpec, String)>,
+    /// Explicit Relations target from an open record tab; transient and cleared on selection/repo changes.
+    pub graph_target: Option<String>,
+    /// Origin document to return to after following a graph node.
+    pub graph_return: Option<String>,
     /// Whether a Relations tab is in the dock (the graph is asked only then).
     pub want_graph: bool,
     /// How many hops the Relations tab shows (1 or 2); set through `PanelAction::SetHops`.
@@ -145,6 +152,37 @@ impl Drop for Model {
 }
 
 impl Model {
+    /// Record whose graph is shown: an explicit document target takes precedence over selection.
+    pub fn graph_id(&self) -> Option<&str> {
+        self.graph_target.as_deref().or(self.ui.selected.as_deref())
+    }
+
+    /// Matching-revision answer for the graph center, from its tab or the selected Inspector.
+    pub fn graph_inspector(&self) -> Option<&Answer<Inspector>> {
+        let id = self.graph_id()?;
+        let rev = &self.ui.revision;
+        self.records
+            .get(id)
+            .filter(|(r, _)| r == rev)
+            .map(|(_, a)| a)
+            .or_else(|| {
+                self.inspector
+                    .as_ref()
+                    .filter(|(k, _)| k.0 == *rev && k.1 == id)
+                    .map(|(_, a)| a)
+            })
+    }
+
+    pub fn graph_needs_load(&self) -> bool {
+        let Some(id) = self.graph_id() else {
+            return false;
+        };
+        let present =
+            matches!(self.graph_inspector(), Some(Ok(i)) if i.presence == Presence::Present);
+        present
+            && !matches!(&self.graph, Some((k, a)) if k.0 == self.ui.revision && k.1 == id && a.as_ref().map_or(true, |g| g.hops == self.graph_hops))
+    }
+
     pub(crate) fn new(repo: Option<&Path>) -> Model {
         let mut m = Model {
             session: None,
@@ -160,8 +198,10 @@ impl Model {
             status: String::new(),
             status_is_error: false,
             filter_text: String::new(),
+            suggest_filter_before: None,
             rev_text: String::new(),
             picker_open: false,
+            solution: Default::default(),
             focus_filter: false,
             suggest: Default::default(),
             devtool: Default::default(),
@@ -196,6 +236,8 @@ impl Model {
             want_outline: false,
             graph: None,
             pending_graph: None,
+            graph_target: None,
+            graph_return: None,
             want_graph: false,
             graph_hops: 2,
             graph_zoom: None,
@@ -227,6 +269,10 @@ impl Model {
     /// selection and filter of the previous one are dropped once the new one has opened.
     /// An invalid path changes nothing but the status line.
     pub fn open_repo(&mut self, typed: &str) {
+        if crate::solution::is_manifest(Path::new(typed.trim())) {
+            self.solution.open(Path::new(typed.trim()));
+            return;
+        }
         let typed = typed.trim();
         match self.install(typed) {
             Ok(()) => {
@@ -448,6 +494,9 @@ impl Model {
     /// state). `install` (another repository) and `refresh_head` (F5) both call it, so a cache
     /// added to the model has one place to be listed.
     fn reset_view_state(&mut self) {
+        self.suggest_filter_before = None;
+        self.graph_target = None;
+        self.graph_return = None;
         self.queue = None;
         self.base = None;
         self.inspector = None;
@@ -492,6 +541,8 @@ impl Model {
             return Ok(());
         }
         let before = self.ui.selected.clone();
+        let explicit_selection = matches!(&cmd, Command::Select(_));
+        let revision_before = self.ui.revision.clone();
         let is_reset = cmd == Command::ResetLayout;
         let result = match apply(&mut self.ui, &session, self.store.as_mut(), cmd) {
             Ok(effect) => {
@@ -513,6 +564,17 @@ impl Model {
         if self.ui.selected != before {
             self.scroll_to_selected = true;
             self.ev_cursor = None;
+            self.graph_target = None;
+        }
+        if explicit_selection && result.is_ok() {
+            // An explicit selection of the current id is still navigation away from an
+            // explicitly targeted document graph; retain graph_return for the Back action.
+            self.graph_target = None;
+        }
+        if self.ui.revision != revision_before {
+            self.graph_target = None;
+            self.graph_return = None;
+            self.suggest_filter_before = None;
         }
         if self.ui.filter.text != self.filter_text {
             self.filter_text = self.ui.filter.text.clone();
@@ -626,8 +688,9 @@ impl Model {
                 .want_records
                 .iter()
                 .all(|id| self.records.get(id).map(|(r, _)| r) == Some(rev));
+        let graph_ok = !self.want_graph || !self.graph_needs_load();
         let Some(id) = &self.ui.selected else {
-            return queue_ok && base_ok;
+            return queue_ok && base_ok && graph_ok;
         };
         let key = (rev.clone(), id.clone());
         let insp_ok = self.inspector.as_ref().map(|(k, _)| k) == Some(&key);
@@ -637,11 +700,6 @@ impl Model {
         // The Relations tab (in either dock) asks for the graph of a record that is present; the
         // window is not settled while that answer is missing or belongs to another revision,
         // record or hop count (REVIEW-SHELL3 SH3-6).
-        let hops = self.graph_hops;
-        let graph_ok = !self.want_graph
-            || !present
-            || matches!(&self.graph, Some((k, a)) if *k == key
-                && a.as_ref().map_or(true, |g| g.hops == hops));
         queue_ok && base_ok && insp_ok && retro_ok && graph_ok
     }
 
@@ -827,6 +885,20 @@ impl Model {
                 self.recomputations += 1;
             }
         }
+        // Graph loading is independent of list selection: an open document can own this view.
+        if self.want_graph && self.graph_needs_load() {
+            if let Some(target) = self.graph_id().map(str::to_owned) {
+                let key = (rev.clone(), target.clone());
+                if self.pending_graph.as_ref() != Some(&key) {
+                    w.submit(
+                        Kind::Graph,
+                        Job::Graph(rev.clone(), target, self.graph_hops),
+                    );
+                    self.pending_graph = Some(key);
+                    self.recomputations += 1;
+                }
+            }
+        }
         let Some(id) = self.ui.selected.clone() else {
             self.inspector = None;
             self.retro = None;
@@ -847,15 +919,6 @@ impl Model {
             self.recomputations += 1;
         }
         let present = matches!(&self.inspector, Some((k, Ok(i))) if *k == ik && i.presence == Presence::Present);
-        // The graph waits for the Inspector's answer, and is asked only for a record that is there.
-        let hops = self.graph_hops;
-        let graph_fits = matches!(&self.graph, Some((k, a)) if *k == ik
-            && a.as_ref().map_or(true, |g| g.hops == hops));
-        if self.want_graph && present && !graph_fits && self.pending_graph.as_ref() != Some(&ik) {
-            w.submit(Kind::Graph, Job::Graph(rev.clone(), id.clone(), hops));
-            self.pending_graph = Some(ik.clone());
-            self.recomputations += 1;
-        }
         if rev == RevSpec::Head {
             self.retro = None;
         } else if present

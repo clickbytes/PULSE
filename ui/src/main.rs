@@ -5,13 +5,16 @@ use std::path::PathBuf;
 fn main() -> eframe::Result {
     let mut repo = None;
     let mut state = None;
+    let mut map = None;
     let mut size = [1200.0_f32, 760.0];
     let mut control: Option<ControlConfig> = None;
     let mut token_file = None;
     let mut write_root = None;
     let mut args = std::env::args_os().skip(1);
     while let Some(a) = args.next() {
-        if a == "--state" {
+        if a == "--map" {
+            map = Some(value(&mut args, "--map"));
+        } else if a == "--state" {
             state = Some(value(&mut args, "--state"));
         } else if a == "--control" {
             let text = args
@@ -49,7 +52,16 @@ fn main() -> eframe::Result {
     // Resolved before the control listener opens, so a refused renderer starts nothing.
     let renderer = renderer_from_env().unwrap_or_else(|e| refuse_start(&e));
     let state = state.or_else(default_state_path);
-    let mut app = PulseApp::with_state(repo.as_deref(), state);
+    let mut app = if let Some(path) = map {
+        let manifest = repo
+            .as_deref()
+            .unwrap_or_else(|| refuse_start("--map requires a solution file"));
+        let mut app = PulseApp::with_state(None, state);
+        app.open_solution(manifest, &path);
+        app
+    } else {
+        PulseApp::with_state(repo.as_deref(), state)
+    };
     // Debug builds use ui/theme.json when it exists; a broken file keeps the built-in theme and
     // opens the DevTool with the reason.
     if let Err(e) = pulse_ui::devtool::load_at_start() {
