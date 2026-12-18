@@ -39,7 +39,8 @@
         },
         "sidebarWidth": 272,
         "propertiesWidth": 320,
-        "panelHeight": 230
+        "panelHeight": 230,
+        "panelAlign": "center"
       },
       "slots": {
         "titlebar": [
