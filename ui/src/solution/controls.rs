@@ -367,6 +367,7 @@ fn template(group: bool) -> Result<String> {
         )
     }
     Ok(serde_json::to_string_pretty(&Manifest {
+        experiments: Vec::new(),
         format_version: 1,
         framework: "research-boilerplate".into(),
         lab_id: format!("lab-{id}"),

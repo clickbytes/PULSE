@@ -88,3 +88,13 @@ W oknie otwórz **Konfiguracja → Dziennik ocen**. Wskaż `target/demo-review.j
 Numer wpisu wyznacza stan wiedzy według kolejności zapisu. Czas wystąpienia obserwacji może być wcześniejszy. Opcja **Pokaż najnowsze oceny na grafie** nakłada ostatni stan z pliku na widok źródeł. Aby odtworzyć inną wersję źródeł, otwórz właściwy zapis, potem dołącz dziennik. Odświeżenie źródeł odłącza go. Przy braku choć jednej wymaganej wersji aplikacja pokazuje listę braków i pomija całą ocenę w grafie.
 
 Każde różne wejście wspólnej oceny ma osobną krawędź do dokumentu. Inspektor pokazuje całą podstawę, identyfikator wpisu, autora, recenzenta i uzasadnienie. Liczba relacji nie określa siły dowodów. Dziennik jest lokalnym plikiem dostarczonym przez użytkownika. Skrót pozwala rozpoznać treść, lecz nie potwierdza tożsamości autora.
+
+## Porównanie wyników SEED i SYNAPSE
+
+```powershell
+cargo run -p pulse-ui -- docs/examples/experiments/research.solution.json --map docs/examples/experiments/local.json
+```
+
+W SEED przełącz `coarse` na `fine` i wybierz **Pierwsze przekroczenie**. S013 ma odchylenie +0,34% przy progu ±0,2%. Powrót do `coarse` pokazuje brak wybranej próbki, ponieważ ten widok obejmuje 9 z 17 punktów. Przełączenie na SYNAPSE zmienia regułę. Tam S013 mieści się w budżecie z zapasem 1 ms, a S002 przekracza go o 4 ms. Przy ocenie liczy się znak wyniku. Na wykresie kwadrat oznacza przekroczenie, a pierścień wskazuje wybraną próbkę. Te same punkty można wybierać klawiaturą.
+
+Rozwiń **Wejścia eksperymentu**, żeby sprawdzić wersję źródła i skróty obu plików. [Kontrakt eksperymentów](EXPERIMENTS.md) opisuje obsługiwane metody i sposób sprawdzania wejść.

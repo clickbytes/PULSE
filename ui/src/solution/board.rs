@@ -1,5 +1,6 @@
 mod dashboard;
 mod document;
+mod experiments;
 mod provenance;
 mod relationships;
 use super::*;

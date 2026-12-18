@@ -1,6 +1,7 @@
 //! Small, composable primitives shared by the wizard, navigator and research cards.
 use super::*;
 use pulse::solution::SeriesStats;
+pub(super) mod residuals;
 mod samples;
 pub(super) use samples::series;
 
@@ -113,6 +114,11 @@ pub(super) fn metric(ui: &mut Ui, label: &str, value: String) {
 }
 /// Each collection keeps its own cursor in the current document's egui scope.
 const PAGE_SIZE: usize = 40;
+
+pub(super) fn show_item(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, rank: usize) {
+    let id = ui.make_persistent_id(key);
+    ui.data_mut(|d| d.insert_temp(id, rank / PAGE_SIZE));
+}
 
 pub(super) fn page(
     ui: &mut Ui,

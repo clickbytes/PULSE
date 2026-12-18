@@ -1,3 +1,4 @@
+use super::experiment::Experiment;
 use super::*;
 use crate::{record, relations};
 
@@ -8,6 +9,10 @@ pub struct Projection {
     pub documents: BTreeMap<String, Document>,
     pub series: BTreeMap<String, Series>,
     pub consumers: BTreeMap<String, Vec<String>>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub experiments: BTreeMap<String, Experiment>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub experiment_problems: BTreeMap<String, String>,
     #[serde(skip)]
     series_stats: BTreeMap<String, SeriesStats>,
     #[serde(skip)]
@@ -130,6 +135,19 @@ impl Projection {
     }
 
     pub(super) fn index(&mut self, m: &Manifest, repo: &str, out: source::Readout) {
+        for reference in m.experiments.iter().filter(|e| e.repo == repo) {
+            match Experiment::from_readout(reference, &out) {
+                Ok(experiment) => {
+                    self.experiments.insert(reference.id.clone(), experiment);
+                }
+                Err(error) => {
+                    self.problems
+                        .push(format!("experiment {}: {}", reference.id, error.0));
+                    self.experiment_problems
+                        .insert(reference.id.clone(), error.0);
+                }
+            }
+        }
         self.problems
             .extend(out.problems.into_iter().map(|p| format!("{repo}/{p}")));
         for (n, b) in m.uses(repo) {
@@ -189,6 +207,12 @@ impl Projection {
         }
     }
     pub(super) fn resolve(&mut self, m: &Manifest) {
+        for reference in &m.experiments {
+            if let Some(reason) = self.unavailable.get(&reference.repo) {
+                self.experiment_problems
+                    .insert(reference.id.clone(), reason.clone());
+            }
+        }
         let mut aliases: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
         for (k, d) in &self.documents {
             aliases

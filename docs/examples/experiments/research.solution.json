@@ -1,0 +1,27 @@
+{
+  "formatVersion": 1,
+  "framework": "research-boilerplate",
+  "labId": "demo",
+  "solutionId": "rule-comparison",
+  "entry": "lab",
+  "repositories": [
+    {"id":"seed-data","name":"SEED"},
+    {"id":"synapse-data","name":"SYNAPSE"}
+  ],
+  "nodes": [
+    {"id":"lab","kind":"group","name":"SEED + SYNAPSE","children":["seed","synapse"]},
+    {"id":"seed","kind":"research","name":"SEED","bindings":[
+      {"repo":"seed-data","role":"main","root":"."},
+      {"repo":"seed-data","role":"data","root":"."}
+    ]},
+    {"id":"synapse","kind":"research","name":"SYNAPSE","bindings":[
+      {"repo":"synapse-data","role":"main","root":"."},
+      {"repo":"synapse-data","role":"data","root":"."}
+    ]}
+  ],
+  "experiments": [
+    {"id":"seed-grid","node":"seed","repo":"seed-data","manifest":"manifest.json","dataset":"seed.csv"},
+    {"id":"synapse-budget","node":"synapse","repo":"synapse-data","manifest":"manifest.json","dataset":"synapse.csv"}
+  ],
+  "widgets": ["measurements","changes","dependencies"]
+}

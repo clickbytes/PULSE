@@ -39,8 +39,13 @@ pub struct Readout {
 pub fn digest(b: &[u8]) -> String {
     format!("{:x}", Sha256::digest(b))
 }
-fn preview(path: &str) -> bool {
-    path.ends_with(".md") || path.ends_with(".samples.json")
+fn preview(m: &Manifest, repo: &str, path: &str) -> bool {
+    path.ends_with(".md")
+        || path.ends_with(".samples.json")
+        || ((path.ends_with(".json") || path.ends_with(".csv"))
+            && m.experiments
+                .iter()
+                .any(|e| e.repo == repo && (e.manifest == path || e.dataset == path)))
 }
 fn wanted(m: &Manifest, id: &str, path: &str) -> bool {
     m.uses(id).any(|(_, b)| b.relative(path).is_some())
@@ -53,9 +58,6 @@ impl Readout {
         size: u64,
         get: impl FnOnce() -> Result<Vec<u8>>,
     ) -> Result<()> {
-        if !preview(path) {
-            return Ok(());
-        }
         if size > LIMIT {
             self.problems.push(format!("{path}: preview exceeds 4 MiB"))
         } else if let Ok(s) = String::from_utf8(get()?) {
@@ -110,7 +112,9 @@ fn git(m: &Manifest, id: &str, local: &Local, pin: Option<&Version>) -> Result<(
                 bytes,
             },
         );
-        out.preview(path, bytes, || batch.read_blob(object))?;
+        if preview(m, id, path) {
+            out.preview(path, bytes, || batch.read_blob(object))?;
+        }
     }
     Ok((
         Version {
@@ -206,8 +210,9 @@ fn scan(m: &Manifest, id: &str, base: &Path, preview_text: bool) -> Result<Reado
             if !include {
                 continue;
             }
-            let (stamp, data) = checked_file(&p, preview_text && preview(&name), None)?;
-            if preview_text {
+            let read_text = preview_text && preview(m, id, &name);
+            let (stamp, data) = checked_file(&p, read_text, None)?;
+            if read_text {
                 out.preview(&name, stamp.bytes, || Ok(data))?
             }
             out.files.insert(name, stamp);
@@ -277,7 +282,7 @@ fn validate_reference(path: &str, stamp: &Stamp) -> Result<()> {
     Ok(())
 }
 
-pub fn archived(dir: &Path, v: &Version) -> Result<Readout> {
+pub fn archived(dir: &Path, v: &Version, m: &Manifest, repo: &str) -> Result<Readout> {
     let meta = dir.symlink_metadata()?;
     if !meta.is_dir() || meta.is_symlink() {
         return Err(Error("invalid archive directory".into()));
@@ -285,11 +290,14 @@ pub fn archived(dir: &Path, v: &Version) -> Result<Readout> {
     let mut out = Readout::default();
     for (path, stamp) in &v.files {
         validate_reference(path, stamp)?;
-        let (actual, data) = checked_file(&dir.join(&stamp.hash), preview(path), None)?;
+        let read_text = preview(m, repo, path);
+        let (actual, data) = checked_file(&dir.join(&stamp.hash), read_text, None)?;
         if actual != *stamp {
             return Err(Error(format!("digest mismatch for {path}")));
         }
-        out.preview(path, stamp.bytes, || Ok(data))?;
+        if read_text {
+            out.preview(path, stamp.bytes, || Ok(data))?;
+        }
         out.files.insert(path.clone(), actual);
     }
     Ok(out)

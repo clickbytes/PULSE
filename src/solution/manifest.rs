@@ -1,3 +1,4 @@
+use super::experiment::ExperimentRef;
 use super::*;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -10,6 +11,8 @@ pub struct Manifest {
     pub entry: String,
     pub repositories: Vec<Repository>,
     pub nodes: Vec<Node>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub experiments: Vec<ExperimentRef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub widgets: Vec<Widget>,
     #[serde(default)]
@@ -199,6 +202,34 @@ impl Manifest {
                         return Err(fail("duplicate or overlapping bindings"));
                     }
                 }
+            }
+        }
+        let mut experiments = BTreeSet::new();
+        for experiment in &self.experiments {
+            let fail = |message| Error(format!("experiments.{}: {message}", experiment.id));
+            if !id(&experiment.id) || !experiments.insert(&experiment.id) {
+                return Err(fail("duplicate or invalid id"));
+            }
+            let study = nodes
+                .get(experiment.node.as_str())
+                .filter(|node| node.kind == Kind::Research)
+                .ok_or_else(|| fail("node must name a research study"))?;
+            if !safe(&experiment.manifest)
+                || !experiment.manifest.ends_with(".json")
+                || !safe(&experiment.dataset)
+                || !experiment.dataset.ends_with(".csv")
+            {
+                return Err(fail("expected safe JSON manifest and CSV dataset paths"));
+            }
+            if !study.bindings.iter().any(|binding| {
+                binding.repo == experiment.repo
+                    && binding.role == Role::Data
+                    && binding.relative(&experiment.manifest).is_some()
+                    && binding.relative(&experiment.dataset).is_some()
+            }) {
+                return Err(fail(
+                    "both artifacts must belong to one Data binding of the study",
+                ));
             }
         }
         let mut done = BTreeSet::new();

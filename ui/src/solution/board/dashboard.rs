@@ -27,6 +27,7 @@ impl Board<'_> {
                 }
             }
             Widget::Measurements => {
+                let experiments = self.experiments(ui);
                 let range = widgets::page(
                     ui,
                     l,
@@ -55,7 +56,7 @@ impl Board<'_> {
                         self.row(ui, key)
                     }
                 }
-                if rows.measurements.is_empty() {
+                if rows.measurements.is_empty() && !experiments {
                     ui.weak(l.t("No linked measurements", "Brak powiązanych pomiarów"));
                 }
             }

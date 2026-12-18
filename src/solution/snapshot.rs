@@ -324,7 +324,8 @@ impl Workspace {
                 .zip(pin)
                 .filter(|(_, version)| version.provider == Provider::Folder);
             let result = if let Some((path, version)) = archived {
-                source::archived(&archive(path), version).map(|view| (version.clone(), view))
+                source::archived(&archive(path), version, &m, id)
+                    .map(|view| (version.clone(), view))
             } else {
                 map.get(id)
                     .filter(|l| !l.path.as_os_str().is_empty())
