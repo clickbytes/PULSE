@@ -3,7 +3,10 @@
   "version": 1,
   "title": "PULSE · SEED Research Debugger, object model of the prototype",
   "doc": "Entry point of the model. tools/mockup.py loads the files in this order, checks them against schema.json and catalog.json, and builds the viewer.",
-  "source": {"file": "prototypes/PULSE_SEED.html", "sha256": "ba933c9a43b159a3a47c1252ae95dec7141264597a245d7aa7b153240da38ab1"},
+  "source": {
+    "file": "prototypes/PULSE_SEED.html",
+    "sha256": "ba933c9a43b159a3a47c1252ae95dec7141264597a245d7aa7b153240da38ab1"
+  },
   "files": [
     "tokens.json",
     "icons.json",
@@ -25,29 +28,180 @@
     "screens/dialogs.json"
   ],
   "root": "shell.app",
-  "viewport": {"width": 1440, "height": 900},
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
   "keys": [
-    {"key": "Ctrl+K", "do": [{"do": "set", "state": "query", "value": ""}, {"do": "dialog", "id": "palette"}], "doc": "Command palette."},
-    {"key": "Ctrl+B", "do": [{"do": "toggle", "state": "layout[0]"}], "doc": "Explorer."},
-    {"key": "Ctrl+J", "do": [{"do": "toggle", "state": "layout[2]"}], "doc": "Agent queue card (goes to Research first when elsewhere)."},
-    {"key": "Ctrl+1", "do": [{"do": "go", "view": 0}]},
-    {"key": "Ctrl+2", "do": [{"do": "go", "view": 1}]},
-    {"key": "Ctrl+3", "do": [{"do": "go", "view": 2}]},
-    {"key": "Ctrl+4", "do": [{"do": "go", "view": 3}]},
-    {"key": "Escape", "do": [{"do": "hide"}], "doc": "Close the dialog."}
+    {
+      "key": "Ctrl+K",
+      "do": [
+        {
+          "do": "set",
+          "state": "query",
+          "value": ""
+        },
+        {
+          "do": "dialog",
+          "id": "palette"
+        }
+      ],
+      "doc": "Command palette."
+    },
+    {
+      "key": "Ctrl+B",
+      "do": [
+        {
+          "do": "toggle",
+          "state": "layout[0]"
+        }
+      ],
+      "doc": "Explorer."
+    },
+    {
+      "key": "Ctrl+J",
+      "do": [
+        {
+          "do": "toggle",
+          "state": "layout[2]"
+        }
+      ],
+      "doc": "Agent queue card (goes to Research first when elsewhere)."
+    },
+    {
+      "key": "Ctrl+1",
+      "do": [
+        {
+          "do": "go",
+          "view": 0
+        }
+      ]
+    },
+    {
+      "key": "Ctrl+2",
+      "do": [
+        {
+          "do": "go",
+          "view": 1
+        }
+      ]
+    },
+    {
+      "key": "Ctrl+3",
+      "do": [
+        {
+          "do": "go",
+          "view": 2
+        }
+      ]
+    },
+    {
+      "key": "Ctrl+4",
+      "do": [
+        {
+          "do": "go",
+          "view": 3
+        }
+      ]
+    },
+    {
+      "key": "Escape",
+      "do": [
+        {
+          "do": "hide"
+        }
+      ],
+      "doc": "Close the dialog."
+    }
   ],
   "shots": {
-    "research": {"view": 0},
-    "queue": {"view": 1},
-    "linkz": {"view": 2, "tab": 2},
-    "dev": {"view": 3},
-    "graph": {"view": 4, "doc": "Graph"},
-    "claim": {"view": 4, "doc": "C-017"},
-    "finding": {"view": 4, "doc": "F-042"},
-    "conflict": {"view": 4, "doc": "F-057", "docs": ["Graph", "C-017", "F-042", "Data", "F-057"]},
-    "run": {"view": 4, "doc": "R-041", "docs": ["Graph", "C-017", "F-042", "Data", "R-041"]},
-    "history": {"view": 4, "doc": "Timeline", "docs": ["Graph", "C-017", "F-042", "Data", "Timeline"]},
-    "data": {"view": 4, "doc": "Data"},
-    "formula": {"view": 4, "doc": "Formula", "docs": ["Graph", "C-017", "F-042", "Data", "Formula"]}
+    "research": {
+      "view": 0
+    },
+    "queue": {
+      "view": 1
+    },
+    "linkz": {
+      "view": 2,
+      "tab": 2
+    },
+    "dev": {
+      "view": 3
+    },
+    "graph": {
+      "view": 4,
+      "doc": "Graph"
+    },
+    "claim": {
+      "view": 4,
+      "doc": "C-017"
+    },
+    "finding": {
+      "view": 4,
+      "doc": "F-042"
+    },
+    "conflict": {
+      "view": 4,
+      "doc": "F-057",
+      "docs": [
+        "Graph",
+        "C-017",
+        "F-042",
+        "Data",
+        "F-057"
+      ]
+    },
+    "run": {
+      "view": 4,
+      "doc": "R-041",
+      "docs": [
+        "Graph",
+        "C-017",
+        "F-042",
+        "Data",
+        "R-041"
+      ]
+    },
+    "history": {
+      "view": 4,
+      "doc": "Timeline",
+      "docs": [
+        "Graph",
+        "C-017",
+        "F-042",
+        "Data",
+        "Timeline"
+      ]
+    },
+    "data": {
+      "view": 4,
+      "doc": "Data"
+    },
+    "formula": {
+      "view": 4,
+      "doc": "Formula",
+      "docs": [
+        "Graph",
+        "C-017",
+        "F-042",
+        "Data",
+        "Formula"
+      ]
+    }
+  },
+  "open": {
+    "tabs": "docs",
+    "current": "doc",
+    "pinned": [
+      "Graph"
+    ],
+    "view": 4,
+    "redirect": {
+      "D-031": "Data",
+      "M-01": "Formula",
+      "s": "Formula",
+      "a": "Formula",
+      "α": "Formula"
+    }
   }
 }

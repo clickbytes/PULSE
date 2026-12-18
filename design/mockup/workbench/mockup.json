@@ -1,0 +1,417 @@
+{
+  "$schema": "../schema.json#/$defs/mockupFile",
+  "version": 1,
+  "title": "PULSE workbench: research as an IDE-style project (mockup v2)",
+  "doc": "Proposal of docs/RESEARCH-MODEL-PL.md: one workbench with an activity bar, side bar views, editor groups, Properties, a bottom panel (Problems, Checks, Decisions, Tasks, Output) and a status bar. The SEED data, tokens, icons and the v1 document templates are shared with the v1 model (../model).",
+  "source": {
+    "file": "prototypes/PULSE_SEED.html",
+    "sha256": "ba933c9a43b159a3a47c1252ae95dec7141264597a245d7aa7b153240da38ab1"
+  },
+  "files": [
+    "../model/tokens.json",
+    "../model/icons.json",
+    "state.json",
+    "../model/data/labs.json",
+    "../model/data/seed.json",
+    "data/workbench.json",
+    "screens/workbench.json",
+    "screens/sidebar.json",
+    "screens/panel.json",
+    "screens/properties.json",
+    "screens/dialogs.json",
+    "documents/start.json",
+    "documents/claim.json",
+    "documents/compare.json",
+    "documents/review.json",
+    "../model/documents/graph.json",
+    "../model/documents/history.json",
+    "../model/documents/data.json",
+    "../model/documents/formula.json",
+    "../model/documents/record.json"
+  ],
+  "root": "workbench.app",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "open": {
+    "tabs": "docs",
+    "current": "doc",
+    "pinned": [
+      "Start"
+    ],
+    "view": null,
+    "redirect": {
+      "M-01": "Formula",
+      "s": "Formula",
+      "a": "Formula",
+      "α": "Formula"
+    }
+  },
+  "keys": [
+    {
+      "key": "Ctrl+P",
+      "do": [
+        {
+          "do": "set",
+          "state": "paletteMode",
+          "value": ""
+        },
+        {
+          "do": "set",
+          "state": "query",
+          "value": ""
+        },
+        {
+          "do": "dialog",
+          "id": "palette"
+        }
+      ],
+      "doc": "Go to a record, document or sample."
+    },
+    {
+      "key": "Ctrl+Shift+P",
+      "do": [
+        {
+          "do": "set",
+          "state": "paletteMode",
+          "value": ">"
+        },
+        {
+          "do": "set",
+          "state": "query",
+          "value": ""
+        },
+        {
+          "do": "dialog",
+          "id": "palette"
+        }
+      ],
+      "doc": "Commands."
+    },
+    {
+      "key": "Ctrl+B",
+      "do": [
+        {
+          "do": "toggle",
+          "state": "sidebar"
+        }
+      ],
+      "doc": "Side bar."
+    },
+    {
+      "key": "Ctrl+J",
+      "do": [
+        {
+          "do": "toggle",
+          "state": "panelOpen"
+        }
+      ],
+      "doc": "Bottom panel."
+    },
+    {
+      "key": "F4",
+      "do": [
+        {
+          "do": "toggle",
+          "state": "properties"
+        }
+      ],
+      "doc": "Properties."
+    },
+    {
+      "key": "Ctrl+Shift+M",
+      "do": [
+        {
+          "do": "set",
+          "state": "panelOpen",
+          "value": true
+        },
+        {
+          "do": "set",
+          "state": "panelTab",
+          "value": "problems"
+        }
+      ],
+      "doc": "Problems."
+    },
+    {
+      "key": "Ctrl+Shift+E",
+      "do": [
+        {
+          "do": "set",
+          "state": "activity",
+          "value": "explorer"
+        },
+        {
+          "do": "set",
+          "state": "sidebar",
+          "value": true
+        }
+      ]
+    },
+    {
+      "key": "Ctrl+Shift+F",
+      "do": [
+        {
+          "do": "set",
+          "state": "activity",
+          "value": "search"
+        },
+        {
+          "do": "set",
+          "state": "sidebar",
+          "value": true
+        }
+      ]
+    },
+    {
+      "key": "Ctrl+Shift+G",
+      "do": [
+        {
+          "do": "set",
+          "state": "activity",
+          "value": "history"
+        },
+        {
+          "do": "set",
+          "state": "sidebar",
+          "value": true
+        }
+      ]
+    },
+    {
+      "key": "Ctrl+\\",
+      "do": [
+        {
+          "do": "toggle",
+          "state": "split"
+        }
+      ],
+      "doc": "Split the editor."
+    },
+    {
+      "key": "F12",
+      "do": [
+        {
+          "do": "open",
+          "doc": "{$selection}"
+        }
+      ],
+      "doc": "Go to definition of the selected object."
+    },
+    {
+      "key": "Alt+F12",
+      "do": [
+        {
+          "do": "set",
+          "state": "peek",
+          "value": "{$selection}"
+        }
+      ],
+      "doc": "Peek the selected object."
+    },
+    {
+      "key": "Shift+F12",
+      "do": [
+        {
+          "do": "set",
+          "state": "activity",
+          "value": "search"
+        },
+        {
+          "do": "set",
+          "state": "query",
+          "value": "{$selection}"
+        }
+      ],
+      "doc": "Find all references to the selected object."
+    },
+    {
+      "key": "Ctrl+.",
+      "do": [
+        {
+          "do": "set",
+          "state": "quickfix",
+          "value": "{$problem}"
+        }
+      ],
+      "doc": "Quick fixes for the selected problem."
+    },
+    {
+      "key": "Escape",
+      "do": [
+        {
+          "do": "hide"
+        },
+        {
+          "do": "set",
+          "state": "peek",
+          "value": null
+        },
+        {
+          "do": "set",
+          "state": "quickfix",
+          "value": null
+        },
+        {
+          "do": "set",
+          "state": "hover",
+          "value": null
+        }
+      ],
+      "doc": "Close the dialog, peek, quick fix or hover."
+    }
+  ],
+  "shots": {
+    "start": {
+      "doc": "Start"
+    },
+    "claim": {},
+    "hover": {
+      "hover": "F-057"
+    },
+    "problem": {
+      "doc": "Data",
+      "docs": [
+        "Start",
+        "C-017",
+        "Data"
+      ],
+      "selection": "S013",
+      "point": 13,
+      "problem": "P1"
+    },
+    "quickfix": {
+      "doc": "Data",
+      "docs": [
+        "Start",
+        "C-017",
+        "Data"
+      ],
+      "selection": "S013",
+      "point": 13,
+      "problem": "P1",
+      "quickfix": "P1"
+    },
+    "peek": {
+      "doc": "Data",
+      "docs": [
+        "Start",
+        "C-017",
+        "Data"
+      ],
+      "selection": "S013",
+      "point": 13,
+      "peek": "C-017"
+    },
+    "checks": {
+      "activity": "checks",
+      "panelTab": "checks"
+    },
+    "history": {
+      "activity": "history",
+      "doc": "Timeline",
+      "docs": [
+        "Start",
+        "C-017",
+        "Timeline"
+      ]
+    },
+    "compare": {
+      "doc": "Compare",
+      "docs": [
+        "Start",
+        "C-017",
+        "Compare"
+      ]
+    },
+    "impact": {
+      "impact": true
+    },
+    "review": {
+      "activity": "review",
+      "doc": "Review",
+      "docs": [
+        "Start",
+        "C-017",
+        "Review"
+      ]
+    },
+    "graph": {
+      "doc": "Graph",
+      "docs": [
+        "Start",
+        "C-017",
+        "Graph"
+      ]
+    },
+    "records": {
+      "activity": "records"
+    },
+    "palette": {
+      "dialog": "palette"
+    }
+  },
+  "scenarios": {
+    "morning": {
+      "title": "S-A · Morning: what changed since my last visit",
+      "steps": [
+        {
+          "caption": "Start page: changes, new problems and decisions since the last visit",
+          "state": {
+            "doc": "Start"
+          }
+        }
+      ]
+    },
+    "problem": {
+      "title": "S-B · From a problem to its cause",
+      "steps": [
+        {
+          "caption": "Problems lists the exceedance at S013",
+          "state": {
+            "problem": "P1"
+          }
+        }
+      ]
+    },
+    "revise": {
+      "title": "S-C · Revising a claim with an impact preview",
+      "steps": [
+        {
+          "caption": "The claim editor with CodeLens",
+          "state": {}
+        }
+      ]
+    },
+    "review": {
+      "title": "S-D · Reviewing a revision",
+      "steps": [
+        {
+          "caption": "Review lists revisions awaiting assessment",
+          "state": {
+            "activity": "review",
+            "doc": "Review",
+            "docs": [
+              "Start",
+              "C-017",
+              "Review"
+            ]
+          }
+        }
+      ]
+    },
+    "handoff": {
+      "title": "S-E · Handing off revisions",
+      "steps": [
+        {
+          "caption": "Problems must be cleared or accepted",
+          "state": {
+            "panelTab": "problems"
+          }
+        }
+      ]
+    }
+  }
+}

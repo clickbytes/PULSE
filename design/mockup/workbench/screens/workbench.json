@@ -1,0 +1,215 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "workbench",
+  "title": "Workbench frame: title bar, activity bar, editor groups, bottom panel, status bar",
+  "doc": "Worked example of the workbench model (docs/RESEARCH-MODEL-PL.md section 8). The frame is fixed; side bar views, Properties, panel tabs, documents and dialogs live in their own files and are drawn through Use. Tab labels, icons, colours and breadcrumbs come from the data root docinfo (data/workbench.json), keyed by document key.",
+  "source": "docs/RESEARCH-MODEL-PL.md section 8; layout conventions of Visual Studio Code and Visual Studio",
+  "origin": "static",
+  "plan": {"phase": "S1", "status": "planned", "pulse": "ui/src/panels.rs, ui/src/lib.rs, ui/src/solution/board.rs", "note": "Proposal: one workbench for Records and Research (changes O20 if the owner accepts)."},
+  "params": {"doc": ["d"]},
+  "templates": {
+    "app": {
+      "id": "wb",
+      "type": "Workbench",
+      "props": {
+        "showSidebar": {"path": "$sidebar", "truthy": true},
+        "showProperties": {"path": "$properties", "truthy": true},
+        "showPanel": {"path": "$panelOpen", "truthy": true},
+        "panelMax": {"path": "$panelMax", "truthy": true},
+        "sidebarWidth": 272, "propertiesWidth": 320, "panelHeight": 230
+      },
+      "slots": {
+        "titlebar": [{"type": "Use", "props": {"template": "workbench.titlebar"}}],
+        "activitybar": [{"type": "Use", "props": {"template": "workbench.activitybar"}}],
+        "sidebar": [{"id": "wb.sidebar", "type": "Switch", "props": {"on": "$activity"},
+          "cases": {
+            "explorer": [{"type": "Use", "props": {"template": "sidebar.explorer"}}],
+            "search": [{"type": "Use", "props": {"template": "sidebar.search"}}],
+            "history": [{"type": "Use", "props": {"template": "sidebar.history"}}],
+            "checks": [{"type": "Use", "props": {"template": "sidebar.checks"}}],
+            "review": [{"type": "Use", "props": {"template": "sidebar.review"}}],
+            "records": [{"type": "Use", "props": {"template": "sidebar.records"}}]
+          }}],
+        "editor": [{"type": "Use", "props": {"template": "workbench.editor"}}],
+        "properties": [{"type": "Use", "props": {"template": "properties.view"}}],
+        "panel": [{"type": "Use", "props": {"template": "workbench.panel"}}],
+        "statusbar": [{"type": "Use", "props": {"template": "workbench.statusbar"}}],
+        "overlays": [
+          {"type": "Use", "props": {"template": "dialogs.overlay"}},
+          {"id": "wb.toast", "type": "Toast", "when": {"path": "$toast", "truthy": true}, "props": {"text": "{$toast}"}, "plan": {"phase": "S1", "status": "planned"}}
+        ]
+      }
+    },
+
+    "titlebar": {
+      "id": "wb.title",
+      "type": "TitleBar",
+      "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/panels.rs top_bar"},
+      "children": [
+        {"id": "wb.title.back", "type": "Button", "props": {"icon": "arrow", "variant": "icon", "hint": "Back (Alt+Left)"}, "on": {"click": [{"do": "toast", "text": "Back: returns to the previous document, version, selection and scroll (not modelled in the mockup)"}]}, "plan": {"phase": "done", "status": "built", "pulse": "src/command.rs Navigate::Back"}},
+        {"id": "wb.title.forward", "type": "Button", "props": {"icon": "arrow", "variant": "icon", "hint": "Forward (Alt+Right)"}, "on": {"click": [{"do": "toast", "text": "Forward (not modelled in the mockup)"}]}, "plan": {"phase": "done", "status": "built", "pulse": "src/command.rs Navigate::Forward"}},
+        {"id": "wb.title.logo", "type": "Logo", "props": {"text": "PULSE"}, "plan": {"phase": "done", "status": "built", "pulse": "ui/src/panels.rs logo"}},
+        {"type": "Spacer"},
+        {"id": "wb.title.command", "type": "CommandCenter", "props": {"label": "SEED — {labs[$lab].name}", "hint": "Ctrl+P · Ctrl+Shift+P"},
+         "on": {"click": [{"do": "set", "state": "paletteMode", "value": ""}, {"do": "set", "state": "query", "value": ""}, {"do": "dialog", "id": "palette"}]},
+         "origin": "recorded", "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/suggest.rs; ui/src/solution/navigation.rs search_keys"}},
+        {"type": "Spacer"},
+        {"id": "wb.title.synthetic", "type": "StatusItem", "props": {"icon": "alert", "text": "synthetic data", "tone": "amber", "hint": "fixtures/seed/manifest.json marks this study's data as synthetic"},
+         "origin": "recorded", "plan": {"phase": "S1", "status": "planned", "pulse": "fixtures/seed/manifest.json synthetic: true"}},
+        {"id": "wb.title.bell", "type": "Button", "props": {"icon": "inbox", "variant": "icon", "hint": "Notifications", "active": {"path": "$bell", "truthy": true}},
+         "on": {"click": [{"do": "toggle", "state": "bell"}]}, "plan": {"phase": "S4", "status": "planned", "pulse": "src/inbox.rs InboxSnapshot"}},
+        {"id": "wb.title.help", "type": "Button", "props": {"label": "?", "variant": "icon", "hint": "Keyboard and help (F1)"}, "on": {"click": [{"do": "dialog", "id": "help"}]}, "plan": {"phase": "done", "status": "built", "pulse": "ui/src/panels.rs F1 help overlay"}}
+      ]
+    },
+
+    "activitybar": {
+      "id": "wb.activity",
+      "type": "ActivityBar",
+      "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/panels.rs rail", "note": "The classic rail becomes the activity bar; Records is one of its views."},
+      "children": [
+        {"id": "wb.activity.explorer", "type": "ActivityItem", "props": {"icon": "folder", "label": "Explorer", "shortcut": "Ctrl+Shift+E", "active": {"path": "$activity", "eq": "explorer"}},
+         "on": {"click": [{"do": "set", "state": "activity", "value": "explorer"}, {"do": "set", "state": "sidebar", "value": true}]}},
+        {"id": "wb.activity.search", "type": "ActivityItem", "props": {"icon": "search", "label": "Search", "shortcut": "Ctrl+Shift+F", "active": {"path": "$activity", "eq": "search"}},
+         "on": {"click": [{"do": "set", "state": "activity", "value": "search"}, {"do": "set", "state": "sidebar", "value": true}]}},
+        {"id": "wb.activity.history", "type": "ActivityItem", "props": {"icon": "branch", "label": "History · changes since your last visit", "shortcut": "Ctrl+Shift+G", "badge": "{changes.items|count}", "active": {"path": "$activity", "eq": "history"}},
+         "on": {"click": [{"do": "set", "state": "activity", "value": "history"}, {"do": "set", "state": "sidebar", "value": true}]}, "origin": "recorded", "plan": {"phase": "S4", "status": "planned", "pulse": "src/solution/startup.rs; ui/src/solution visits"}},
+        {"id": "wb.activity.checks", "type": "ActivityItem", "props": {"icon": "check", "label": "Checks", "badge": "{checks.summary.above}", "active": {"path": "$activity", "eq": "checks"}},
+         "on": {"click": [{"do": "set", "state": "activity", "value": "checks"}, {"do": "set", "state": "sidebar", "value": true}]}, "origin": "computed", "plan": {"phase": "S2", "status": "planned", "pulse": "src/verification.rs CheckResult; ui/src/solution/checks.rs"}},
+        {"id": "wb.activity.review", "type": "ActivityItem", "props": {"icon": "inbox", "label": "Review", "badge": "{reviews.items|count}", "active": {"path": "$activity", "eq": "review"}},
+         "on": {"click": [{"do": "set", "state": "activity", "value": "review"}, {"do": "set", "state": "sidebar", "value": true}]}, "origin": "recorded", "plan": {"phase": "S4", "status": "planned", "pulse": "src/verification/inbox.rs; src/solution/evidence.rs"}},
+        {"id": "wb.activity.records", "type": "ActivityItem", "props": {"icon": "file", "label": "Records (repository)", "active": {"path": "$activity", "eq": "records"}},
+         "on": {"click": [{"do": "set", "state": "activity", "value": "records"}, {"do": "set", "state": "sidebar", "value": true}]}, "origin": "recorded", "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/explorer.rs (classic window)"}}
+      ],
+      "slots": {
+        "bottom": [
+          {"id": "wb.activity.settings", "type": "ActivityItem", "props": {"icon": "gear", "label": "Settings"}, "on": {"click": [{"do": "dialog", "id": "settings"}]}, "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/solution/controls.rs Setup"}}
+        ]
+      }
+    },
+
+    "editor": {
+      "id": "wb.editor",
+      "type": "EditorArea",
+      "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/solution/board.rs nav.tabs; src/command.rs Navigation"},
+      "children": [
+        {"type": "Use", "props": {"template": "workbench.group"}},
+        {"type": "Use", "when": {"path": "$split", "truthy": true}, "props": {"template": "workbench.group2"}}
+      ]
+    },
+
+    "group": {
+      "id": "wb.group1",
+      "type": "EditorGroup",
+      "props": {"active": {"path": "$group", "eq": 1}},
+      "on": {"click": [{"do": "set", "state": "group", "value": 1}]},
+      "slots": {
+        "tabs": [{"type": "Repeat", "props": {"over": "$docs", "as": "t"}, "template": [
+          {"type": "EditorTab", "props": {"icon": "{docinfo[@t].icon}", "label": "{docinfo[@t].label}", "color": "{docinfo[@t].color}", "active": {"path": "$doc", "eq": "@t"}, "decoration": "{docinfo[@t].problem}", "closable": true, "closeLabel": "Close {docinfo[@t].label}"},
+           "on": {"click": [{"do": "set", "state": "doc", "value": "@t"}, {"do": "set", "state": "selection", "value": "{docinfo[@t].selects}"}]},
+           "slots": {"close": [{"type": "Button", "props": {"icon": "x", "variant": "icon", "hint": "Close (Ctrl+W)"}, "on": {"click": [{"do": "close", "doc": "@t"}]}}]}}
+        ]}],
+        "actions": [
+          {"id": "wb.group1.split", "type": "Button", "props": {"icon": "panel", "variant": "icon", "hint": "Split editor (Ctrl+\\)", "active": {"path": "$split", "truthy": true}}, "on": {"click": [{"do": "toggle", "state": "split"}]}},
+          {"id": "wb.group1.properties", "type": "Button", "props": {"icon": "expand", "variant": "icon", "hint": "Properties (F4)", "active": {"path": "$properties", "truthy": true}}, "on": {"click": [{"do": "toggle", "state": "properties"}]}}
+        ],
+        "breadcrumbs": [{"id": "wb.group1.crumbs", "type": "Breadcrumb", "children": [
+          {"type": "Text", "props": {"text": "{labs[$lab].area} › SEED › {docinfo[$doc].crumb}"}, "origin": "recorded"}
+        ]}],
+        "body": [{"type": "Use", "props": {"template": "workbench.doc", "args": {"d": "$doc"}}}]
+      }
+    },
+
+    "group2": {
+      "id": "wb.group2",
+      "type": "EditorGroup",
+      "props": {"active": {"path": "$group", "eq": 2}},
+      "on": {"click": [{"do": "set", "state": "group", "value": 2}]},
+      "slots": {
+        "tabs": [{"type": "Repeat", "props": {"over": "$docs2", "as": "t"}, "template": [
+          {"type": "EditorTab", "props": {"icon": "{docinfo[@t].icon}", "label": "{docinfo[@t].label}", "color": "{docinfo[@t].color}", "active": {"path": "$doc2", "eq": "@t"}, "closable": true, "closeLabel": "Close {docinfo[@t].label}"},
+           "on": {"click": [{"do": "set", "state": "doc2", "value": "@t"}]},
+           "slots": {"close": [{"type": "Button", "props": {"icon": "x", "variant": "icon", "hint": "Close (Ctrl+W)"}, "on": {"click": [{"do": "close", "doc": "@t"}]}}]}}
+        ]}],
+        "breadcrumbs": [{"id": "wb.group2.crumbs", "type": "Breadcrumb", "children": [
+          {"type": "Text", "props": {"text": "{labs[$lab].area} › SEED › {docinfo[$doc2].crumb}"}, "origin": "recorded"}
+        ]}],
+        "body": [
+          {"type": "Use", "when": {"path": "$doc2", "truthy": true}, "props": {"template": "workbench.doc", "args": {"d": "$doc2"}}},
+          {"type": "Empty", "when": {"not": {"path": "$doc2", "truthy": true}}, "props": {"text": "Drag a tab here, or open a document with Ctrl+P."}}
+        ]
+      }
+    },
+
+    "doc": {
+      "id": "wb.doc",
+      "type": "Switch",
+      "props": {"on": "@d"},
+      "note": "Document key -> editor. v1 document templates are reused for the graph, history, data, formula and other records; the claim, start, compare and review editors are new.",
+      "cases": {
+        "Start": [{"type": "Use", "props": {"template": "start.body"}}],
+        "C-017": [{"type": "Use", "props": {"template": "claim.body", "args": {"k": "C-017"}}}],
+        "Compare": [{"type": "Use", "props": {"template": "compare.body"}}],
+        "Review": [{"type": "Use", "props": {"template": "review.body"}}],
+        "Graph": [{"type": "Use", "props": {"template": "graph.body"}}],
+        "Timeline": [{"type": "Use", "props": {"template": "history.body"}}],
+        "Data": [{"type": "Use", "props": {"template": "data.body"}}],
+        "D-031": [{"type": "Use", "props": {"template": "data.body"}}],
+        "Formula": [{"type": "Use", "props": {"template": "formula.body"}}],
+        "M-01": [{"type": "Use", "props": {"template": "formula.body"}}],
+        "F-042": [{"type": "Use", "props": {"template": "record.body", "args": {"k": "F-042"}}}],
+        "F-057": [{"type": "Use", "props": {"template": "record.body", "args": {"k": "F-057"}}}],
+        "R-031": [{"type": "Use", "props": {"template": "record.body", "args": {"k": "R-031"}}}],
+        "R-041": [{"type": "Use", "props": {"template": "record.body", "args": {"k": "R-041"}}}],
+        "EXP-03": [{"type": "Use", "props": {"template": "record.body", "args": {"k": "EXP-03"}}}],
+        "H-03": [{"type": "Use", "props": {"template": "record.body", "args": {"k": "H-03"}}}],
+        "SEED": [{"type": "Use", "props": {"template": "record.body", "args": {"k": "SEED"}}}]
+      },
+      "default": [{"type": "Empty", "props": {"text": "Nothing open. Ctrl+P goes to a record."}}]
+    },
+
+    "panel": {
+      "id": "wb.panel",
+      "type": "Panel",
+      "plan": {"phase": "S2", "status": "planned", "note": "New: the bottom panel gathers what the prototype spread over the queue card, the inspector notes and the toasts."},
+      "slots": {
+        "tabs": [
+          {"id": "wb.panel.problems", "type": "PanelTab", "props": {"label": "Problems", "count": "{problems|count}", "countTone": "hot", "active": {"path": "$panelTab", "eq": "problems"}}, "on": {"click": [{"do": "set", "state": "panelTab", "value": "problems"}]}, "origin": "computed"},
+          {"id": "wb.panel.checks", "type": "PanelTab", "props": {"label": "Checks", "count": "{checks.summary.total}", "active": {"path": "$panelTab", "eq": "checks"}}, "on": {"click": [{"do": "set", "state": "panelTab", "value": "checks"}]}, "origin": "computed"},
+          {"id": "wb.panel.decisions", "type": "PanelTab", "props": {"label": "Decisions", "count": "{decisions|count}", "active": {"path": "$panelTab", "eq": "decisions"}}, "on": {"click": [{"do": "set", "state": "panelTab", "value": "decisions"}]}, "origin": "recorded"},
+          {"id": "wb.panel.tasks", "type": "PanelTab", "props": {"label": "Tasks", "count": "{tasks|count}", "active": {"path": "$panelTab", "eq": "tasks"}}, "on": {"click": [{"do": "set", "state": "panelTab", "value": "tasks"}]}, "origin": "recorded"},
+          {"id": "wb.panel.output", "type": "PanelTab", "props": {"label": "Output", "active": {"path": "$panelTab", "eq": "output"}}, "on": {"click": [{"do": "set", "state": "panelTab", "value": "output"}]}}
+        ],
+        "actions": [
+          {"id": "wb.panel.scope", "type": "Segmented", "when": {"path": "$panelTab", "eq": "problems"}, "props": {"value": "$problemScope", "options": [{"value": "all", "label": "Study"}, {"value": "current", "label": "Current document"}]}},
+          {"id": "wb.panel.max", "type": "Button", "props": {"icon": "expand", "variant": "icon", "hint": "Maximise panel", "active": {"path": "$panelMax", "truthy": true}}, "on": {"click": [{"do": "toggle", "state": "panelMax"}]}},
+          {"id": "wb.panel.close", "type": "Button", "props": {"icon": "x", "variant": "icon", "hint": "Hide panel (Ctrl+J)"}, "on": {"click": [{"do": "set", "state": "panelOpen", "value": false}]}}
+        ],
+        "body": [{"id": "wb.panel.body", "type": "Switch", "props": {"on": "$panelTab"},
+          "cases": {
+            "problems": [{"type": "Use", "props": {"template": "panel.problems"}}],
+            "checks": [{"type": "Use", "props": {"template": "panel.checks"}}],
+            "decisions": [{"type": "Use", "props": {"template": "panel.decisions"}}],
+            "tasks": [{"type": "Use", "props": {"template": "panel.tasks"}}],
+            "output": [{"type": "Use", "props": {"template": "panel.output"}}]
+          }}]
+      }
+    },
+
+    "statusbar": {
+      "id": "wb.status",
+      "type": "StatusBar",
+      "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/panels.rs status_bar"},
+      "children": [
+        {"id": "wb.status.rev", "type": "StatusItem", "when": {"not": {"path": "$asOf", "truthy": true}}, "props": {"icon": "branch", "text": "{docinfo[$doc].rev} · now", "hint": "Revision of the current document; nothing is a historical view"}, "origin": "recorded"},
+        {"id": "wb.status.asof", "type": "StatusItem", "when": {"path": "$asOf", "truthy": true}, "props": {"icon": "clock", "text": "as of {$asOf}", "tone": "amber", "hint": "Historical view: later records are hidden; later corrections are labelled"}, "on": {"click": [{"do": "set", "state": "asOf", "value": null}]}, "origin": "recorded", "plan": {"phase": "S4", "status": "planned", "pulse": "src/retro.rs; journal sequence cut"}},
+        {"id": "wb.status.problems", "type": "StatusItem", "props": {"icon": "alert", "text": "{problems|count:severity=error} errors · {problems|count:severity=warning} warnings", "hint": "Problems (Ctrl+Shift+M)"},
+         "on": {"click": [{"do": "set", "state": "panelOpen", "value": true}, {"do": "set", "state": "panelTab", "value": "problems"}]}, "origin": "computed", "plan": {"phase": "S2", "status": "planned"}},
+        {"id": "wb.status.checks", "type": "StatusItem", "props": {"icon": "check", "text": "checks {checks.summary.within}/{checks.summary.total}", "hint": "Within threshold / all checks; declared checks are not counted as run"},
+         "on": {"click": [{"do": "set", "state": "activity", "value": "checks"}]}, "origin": "computed", "plan": {"phase": "S2", "status": "planned"}},
+        {"type": "Spacer"},
+        {"id": "wb.status.mode", "type": "StatusItem", "props": {"text": "local · read only", "hint": "PULSE reads the sources and writes only its own stores"}, "plan": {"phase": "done", "status": "built"}},
+        {"id": "wb.status.sources", "type": "StatusItem", "props": {"icon": "folder", "text": "{workspace.sources}", "hint": "Sources of the solution that resolved"}, "origin": "recorded", "plan": {"phase": "done", "status": "built", "pulse": "ui/src/solution/controls.rs 'N / N sources'"}}
+      ]
+    }
+  }
+}

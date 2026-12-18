@@ -4,120 +4,341 @@
   "title": "PULSE mockup model",
   "description": "Shape of every file in design/mockup. Component props are checked against catalog.json by tools/mockup.py check, which also resolves paths, templates and ids.",
   "$defs": {
-    "origin": {"enum": ["static", "simulated", "recorded", "computed", "declared", "absent"]},
+    "origin": {
+      "enum": [
+        "static",
+        "simulated",
+        "recorded",
+        "computed",
+        "declared",
+        "absent"
+      ]
+    },
     "plan": {
       "type": "object",
-      "required": ["status"],
+      "required": [
+        "status"
+      ],
       "additionalProperties": false,
       "properties": {
-        "phase": {"enum": ["done", "S0", "S1", "S2", "S3", "S4", "S5", "wave3", "out"]},
-        "status": {"enum": ["built", "partial", "planned", "out"]},
-        "pulse": {"type": "string", "description": "Existing PULSE code or data closest to this element, as path or path:line."},
-        "target": {"type": "string", "description": "egui function this element should translate into, when it differs from the catalog's."},
-        "note": {"type": "string"}
+        "phase": {
+          "enum": [
+            "done",
+            "S0",
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "wave3",
+            "out"
+          ]
+        },
+        "status": {
+          "enum": [
+            "built",
+            "partial",
+            "planned",
+            "out"
+          ]
+        },
+        "pulse": {
+          "type": "string",
+          "description": "Existing PULSE code or data closest to this element, as path or path:line."
+        },
+        "target": {
+          "type": "string",
+          "description": "egui function this element should translate into, when it differs from the catalog's."
+        },
+        "note": {
+          "type": "string"
+        }
       }
     },
     "real": {
       "type": "object",
-      "required": ["origin"],
+      "required": [
+        "origin"
+      ],
       "additionalProperties": false,
       "description": "What stands for a simulated data item in PULSE.",
       "properties": {
-        "origin": {"$ref": "#/$defs/origin"},
-        "id": {"type": "string", "description": "The real identifier, e.g. RUN-031 for the prototype's R-031."},
-        "source": {"type": "string", "description": "File or type that holds it."},
-        "note": {"type": "string"}
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "id": {
+          "type": "string",
+          "description": "The real identifier, e.g. RUN-031 for the prototype's R-031."
+        },
+        "source": {
+          "type": "string",
+          "description": "File or type that holds it."
+        },
+        "note": {
+          "type": "string"
+        }
       }
     },
     "condition": {
       "type": "object",
       "minProperties": 1,
       "properties": {
-        "path": {"type": "string"},
-        "eq": {}, "ne": {}, "gt": {"type": "number"}, "lt": {"type": "number"},
-        "in": {"type": "array"},
-        "truthy": {"type": "boolean"},
-        "all": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
-        "any": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
-        "not": {"$ref": "#/$defs/condition"}
+        "path": {
+          "type": "string"
+        },
+        "eq": {},
+        "ne": {},
+        "gt": {
+          "type": "number"
+        },
+        "lt": {
+          "type": "number"
+        },
+        "in": {
+          "type": "array"
+        },
+        "truthy": {
+          "type": "boolean"
+        },
+        "all": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          }
+        },
+        "any": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          }
+        },
+        "not": {
+          "$ref": "#/$defs/condition"
+        }
       },
       "additionalProperties": false
     },
     "action": {
       "type": "object",
-      "required": ["do"],
+      "required": [
+        "do"
+      ],
       "properties": {
-        "do": {"enum": ["go", "set", "toggle", "open", "close", "dialog", "hide", "toast", "simulate", "focus"]},
-        "when": {"$ref": "#/$defs/condition"}
+        "do": {
+          "enum": [
+            "go",
+            "set",
+            "toggle",
+            "open",
+            "close",
+            "dialog",
+            "hide",
+            "toast",
+            "simulate",
+            "focus"
+          ]
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
+        }
       }
     },
-    "actions": {"type": "array", "items": {"$ref": "#/$defs/action"}},
-    "nodes": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+    "actions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/action"
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
     "node": {
       "type": "object",
-      "required": ["type"],
+      "required": [
+        "type"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$", "description": "Stable dotted id, unique in the model. Becomes the egui id salt and the test name. Optional inside Repeat templates."},
-        "type": {"type": "string", "description": "A key of catalog.json components."},
-        "props": {"type": "object"},
-        "children": {"$ref": "#/$defs/nodes"},
-        "slots": {"type": "object", "additionalProperties": {"$ref": "#/$defs/nodes"}},
-        "cases": {"type": "object", "additionalProperties": {"$ref": "#/$defs/nodes"}},
-        "default": {"$ref": "#/$defs/nodes"},
-        "template": {"$ref": "#/$defs/nodes"},
-        "when": {"$ref": "#/$defs/condition"},
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+          "description": "Stable dotted id, unique in the model. Becomes the egui id salt and the test name. Optional inside Repeat templates."
+        },
+        "type": {
+          "type": "string",
+          "description": "A key of catalog.json components."
+        },
+        "props": {
+          "type": "object"
+        },
+        "children": {
+          "$ref": "#/$defs/nodes"
+        },
+        "slots": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/nodes"
+          }
+        },
+        "cases": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/nodes"
+          }
+        },
+        "default": {
+          "$ref": "#/$defs/nodes"
+        },
+        "template": {
+          "$ref": "#/$defs/nodes"
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
+        },
         "on": {
           "type": "object",
-          "propertyNames": {"enum": ["click", "dblclick", "change", "enter", "select"]},
-          "additionalProperties": {"$ref": "#/$defs/actions"}
+          "propertyNames": {
+            "enum": [
+              "click",
+              "dblclick",
+              "change",
+              "enter",
+              "select"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/actions"
+          }
         },
         "a11y": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {"role": {"type": "string"}, "name": {"type": "string"}}
+          "properties": {
+            "role": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
         },
-        "origin": {"$ref": "#/$defs/origin"},
-        "plan": {"$ref": "#/$defs/plan"},
-        "note": {"type": "string"}
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "plan": {
+          "$ref": "#/$defs/plan"
+        },
+        "note": {
+          "type": "string"
+        }
       }
     },
     "screenFile": {
       "type": "object",
-      "required": ["id", "title", "origin", "plan", "templates"],
+      "required": [
+        "id",
+        "title",
+        "origin",
+        "plan",
+        "templates"
+      ],
       "additionalProperties": false,
       "properties": {
-        "$schema": {"type": "string"},
-        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Namespace of the templates: a template t in file id f is used as f.t."},
-        "title": {"type": "string"},
-        "doc": {"type": "string"},
-        "source": {"type": "string", "description": "Prototype functions or markup this file transcribes, e.g. PULSE_SEED.html graphX()."},
-        "origin": {"$ref": "#/$defs/origin"},
-        "plan": {"$ref": "#/$defs/plan"},
-        "params": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "Template name -> argument names it expects."},
-        "templates": {"type": "object", "additionalProperties": {"$ref": "#/$defs/node"}}
+        "$schema": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "Namespace of the templates: a template t in file id f is used as f.t."
+        },
+        "title": {
+          "type": "string"
+        },
+        "doc": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "Prototype functions or markup this file transcribes, e.g. PULSE_SEED.html graphX()."
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "plan": {
+          "$ref": "#/$defs/plan"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "Template name -> argument names it expects."
+        },
+        "templates": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/node"
+          }
+        }
       }
     },
     "stateFile": {
       "type": "object",
-      "required": ["variables"],
+      "required": [
+        "variables"
+      ],
       "additionalProperties": false,
       "properties": {
-        "$schema": {"type": "string"},
-        "doc": {"type": "string"},
+        "$schema": {
+          "type": "string"
+        },
+        "doc": {
+          "type": "string"
+        },
         "variables": {
           "type": "object",
           "additionalProperties": {
             "type": "object",
-            "required": ["type", "default", "doc"],
+            "required": [
+              "type",
+              "default",
+              "doc"
+            ],
             "additionalProperties": false,
             "properties": {
-              "type": {"enum": ["int", "number", "bool", "string", "list", "map", "nullable-string", "nullable-object"]},
+              "type": {
+                "enum": [
+                  "int",
+                  "number",
+                  "bool",
+                  "string",
+                  "list",
+                  "map",
+                  "nullable-string",
+                  "nullable-object"
+                ]
+              },
               "default": {},
-              "values": {"type": "array"},
-              "doc": {"type": "string"},
-              "rust": {"type": "string", "description": "Field and type in the window state the translation should use."},
-              "origin": {"$ref": "#/$defs/origin"}
+              "values": {
+                "type": "array"
+              },
+              "doc": {
+                "type": "string"
+              },
+              "rust": {
+                "type": "string",
+                "description": "Field and type in the window state the translation should use."
+              },
+              "origin": {
+                "$ref": "#/$defs/origin"
+              }
             }
           }
         }
@@ -125,80 +346,298 @@
     },
     "dataFile": {
       "type": "object",
-      "required": ["id", "origin"],
+      "required": [
+        "id",
+        "origin"
+      ],
       "properties": {
-        "$schema": {"type": "string"},
-        "id": {"type": "string", "description": "Name of the file in messages. Every other key of the file except $schema, doc, origin and source is a data root, reached in paths by its name (labs[$lab], seed.records['C-017']). Two files may not define the same root."},
-        "doc": {"type": "string"},
-        "origin": {"$ref": "#/$defs/origin"},
-        "source": {"type": "string"}
+        "$schema": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "description": "Name of the file in messages. Every other key of the file except $schema, doc, origin and source is a data root, reached in paths by its name (labs[$lab], seed.records['C-017']). Two files may not define the same root."
+        },
+        "doc": {
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "source": {
+          "type": "string"
+        }
       }
     },
     "tokensFile": {
       "type": "object",
-      "required": ["colors"],
+      "required": [
+        "colors"
+      ],
       "properties": {
-        "$schema": {"type": "string"},
-        "doc": {"type": "string"},
+        "$schema": {
+          "type": "string"
+        },
+        "doc": {
+          "type": "string"
+        },
         "colors": {
           "type": "object",
           "additionalProperties": {
             "type": "object",
-            "required": ["value"],
-            "properties": {"value": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}, "theme": {"type": ["string", "null"], "description": "Token name in ui/src/theme.rs, or null when the window has none."}, "doc": {"type": "string"}}
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+              },
+              "theme": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Token name in ui/src/theme.rs, or null when the window has none."
+              },
+              "doc": {
+                "type": "string"
+              }
+            }
           }
         },
-        "tones": {"type": "object", "additionalProperties": {"type": "string"}},
-        "kinds": {"type": "object", "additionalProperties": {"type": "string"}},
-        "fonts": {"type": "object"},
-        "sizes": {"type": "object"},
-        "radii": {"type": "object"}
+        "tones": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "kinds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "fonts": {
+          "type": "object"
+        },
+        "sizes": {
+          "type": "object"
+        },
+        "radii": {
+          "type": "object"
+        }
       }
     },
     "iconsFile": {
       "type": "object",
-      "required": ["icons"],
+      "required": [
+        "icons"
+      ],
       "properties": {
-        "$schema": {"type": "string"},
-        "doc": {"type": "string"},
+        "$schema": {
+          "type": "string"
+        },
+        "doc": {
+          "type": "string"
+        },
         "icons": {
           "type": "object",
           "additionalProperties": {
             "type": "object",
-            "required": ["path"],
-            "properties": {"path": {"type": "string", "description": "SVG path data on a 24x24 grid, stroked."}, "egui": {"type": ["string", "null"], "description": "Variant of ui/src/icons.rs Icon, or null when the window has none."}}
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "SVG path data on a 24x24 grid, stroked."
+              },
+              "egui": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Variant of ui/src/icons.rs Icon, or null when the window has none."
+              }
+            }
           }
         }
       }
     },
     "mockupFile": {
       "type": "object",
-      "required": ["version", "title", "source", "files", "root", "viewport"],
+      "required": [
+        "version",
+        "title",
+        "source",
+        "files",
+        "root",
+        "viewport"
+      ],
       "additionalProperties": false,
       "properties": {
-        "$schema": {"type": "string"},
-        "version": {"const": 1},
-        "title": {"type": "string"},
-        "doc": {"type": "string"},
+        "$schema": {
+          "type": "string"
+        },
+        "version": {
+          "const": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "doc": {
+          "type": "string"
+        },
         "source": {
           "type": "object",
-          "required": ["file", "sha256"],
-          "properties": {"file": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+          "required": [
+            "file",
+            "sha256"
+          ],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
         },
-        "files": {"type": "array", "items": {"type": "string"}, "description": "Model files relative to model/, in load order."},
-        "root": {"type": "string", "description": "Template that draws the whole window, e.g. shell.app."},
-        "viewport": {"type": "object", "required": ["width", "height"], "properties": {"width": {"type": "integer"}, "height": {"type": "integer"}}},
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Model files relative to this model folder, in load order. A path may start with ../ to share a file of another model (data, tokens, icons, document templates)."
+        },
+        "root": {
+          "type": "string",
+          "description": "Template that draws the whole window, e.g. shell.app."
+        },
+        "viewport": {
+          "type": "object",
+          "required": [
+            "width",
+            "height"
+          ],
+          "properties": {
+            "width": {
+              "type": "integer"
+            },
+            "height": {
+              "type": "integer"
+            }
+          }
+        },
         "keys": {
           "type": "array",
-          "items": {"type": "object", "required": ["key", "do"], "properties": {"key": {"type": "string"}, "do": {"$ref": "#/$defs/actions"}, "doc": {"type": "string"}}}
+          "items": {
+            "type": "object",
+            "required": [
+              "key",
+              "do"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "do": {
+                "$ref": "#/$defs/actions"
+              },
+              "doc": {
+                "type": "string"
+              }
+            }
+          }
         },
         "shots": {
           "type": "object",
           "description": "Named starting states for screenshots: name -> state overrides; matches tools/prototype_shots.py names.",
-          "additionalProperties": {"type": "object"}
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "open": {
+          "type": "object",
+          "description": "How the 'open' and 'close' actions manage document tabs in this model: state variables for the tab list and the current tab, tabs that cannot be closed, and the view to switch to (omit for none).",
+          "properties": {
+            "tabs": {
+              "type": "string"
+            },
+            "current": {
+              "type": "string"
+            },
+            "pinned": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "view": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "redirect": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "scenarios": {
+          "type": "object",
+          "description": "Named walkthroughs for the viewer's scenario player: a title and ordered steps, each a caption and state overrides applied from the model's defaults.",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "title",
+              "steps"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "doc": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "caption",
+                    "state"
+                  ],
+                  "properties": {
+                    "caption": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "object"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
         }
       }
     },
-    "catalogFile": {"type": "object", "required": ["version", "components", "actions"]}
+    "catalogFile": {
+      "type": "object",
+      "required": [
+        "version",
+        "components",
+        "actions"
+      ]
+    }
   }
 }

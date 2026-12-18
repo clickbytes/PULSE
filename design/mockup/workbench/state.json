@@ -1,0 +1,544 @@
+{
+  "$schema": "../schema.json#/$defs/stateFile",
+  "doc": "State of the workbench mockup. It keeps every v1 variable, because the workbench reuses the v1 document templates, and adds the workbench's own. Defaults: the claim C-017 open next to the Start page, Problems in the panel.",
+  "variables": {
+    "lab": {
+      "type": "int",
+      "default": 0,
+      "values": [
+        0,
+        1
+      ],
+      "doc": "Index into labs: 0 Theory of Objectivity (holds SEED), 1 Compute Architecture.",
+      "rust": "lab: usize",
+      "origin": "simulated"
+    },
+    "view": {
+      "type": "int",
+      "default": 4,
+      "values": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "doc": "Kept for the v1 document templates; the workbench has no top-level views.",
+      "rust": "view: View"
+    },
+    "panel": {
+      "type": "int",
+      "default": 0,
+      "values": [
+        0,
+        1
+      ],
+      "doc": "Explorer content: 0 Research explorer, 1 Extensions & skills. Kept for the v1 templates; the workbench uses activity.",
+      "rust": "explorer: ExplorerPanel"
+    },
+    "tab": {
+      "type": "int",
+      "default": 0,
+      "values": [
+        0,
+        1,
+        2
+      ],
+      "doc": "Bottom card tab on Research/Queue/LINKZ: 0 Agent queue, 1 Findings, 2 Probes.",
+      "rust": "queue_tab: QueueTab"
+    },
+    "list": {
+      "type": "bool",
+      "default": false,
+      "doc": "Research map shown as a list instead of the 2x2 map.",
+      "rust": "map_as_list: bool"
+    },
+    "folded": {
+      "type": "map",
+      "default": {},
+      "doc": "Explorer section index -> folded. Sections: 0 Projects, 1 Knowledge, 2 Workspace, 3 Lab extensions, 4 Research skills (extensions panel), 8 SEED · Research.",
+      "rust": "folded: BTreeSet<u8>"
+    },
+    "layout": {
+      "type": "list",
+      "default": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "doc": "Visible regions: [0] explorer, [1] review inbox, [2] agent queue, [3] run counters. Ctrl+B flips 0, Ctrl+J flips 2.",
+      "rust": "layout: Layout"
+    },
+    "modules": {
+      "type": "list",
+      "default": [
+        true,
+        true,
+        true
+      ],
+      "doc": "Lab extensions on/off: [0] Research skills, [1] Voice alerts, [2] Dev workspace.",
+      "rust": "extensions: [bool; 3]",
+      "origin": "simulated"
+    },
+    "sound": {
+      "type": "bool",
+      "default": false,
+      "doc": "Voice alerts on. Simulated.",
+      "rust": "(none)",
+      "origin": "simulated"
+    },
+    "doc": {
+      "type": "string",
+      "default": "C-017",
+      "values": [
+        "Start",
+        "Graph",
+        "Timeline",
+        "Data",
+        "Formula",
+        "Import",
+        "C-017",
+        "F-042",
+        "F-057",
+        "R-031",
+        "R-041",
+        "D-031",
+        "EXP-03",
+        "H-03",
+        "M-01",
+        "SEED",
+        "SEED-G",
+        "AVED",
+        "MATTER",
+        "BABE",
+        "Compare",
+        "Review"
+      ],
+      "doc": "Current document of editor group 1: a page name (Start, Graph, Timeline, Data, Formula, Compare, Impact, Review) or a record key.",
+      "rust": "workbench.groups[0].current: DocKey"
+    },
+    "docs": {
+      "type": "list",
+      "default": [
+        "Start",
+        "C-017"
+      ],
+      "doc": "Open tabs of editor group 1, in order. Start is pinned.",
+      "rust": "workbench.groups[0].tabs: Vec<DocKey>"
+    },
+    "mode": {
+      "type": "string",
+      "default": "Evidence",
+      "values": [
+        "Evidence",
+        "Projects",
+        "Knowledge",
+        "Impact"
+      ],
+      "doc": "Relation graph mode.",
+      "rust": "graph.mode: GraphMode"
+    },
+    "focusId": {
+      "type": "string",
+      "default": "C-017",
+      "doc": "Selected graph node; the Inspector summarises it.",
+      "rust": "graph.focus: String"
+    },
+    "edge": {
+      "type": "int",
+      "default": -1,
+      "doc": "Selected graph edge index in the current mode, -1 for none; when set the Inspector shows the relationship.",
+      "rust": "graph.edge: Option<usize>"
+    },
+    "isolated": {
+      "type": "bool",
+      "default": false,
+      "doc": "Graph shows only the focus node and its direct neighbours ('1 hop').",
+      "rust": "graph.one_hop: bool"
+    },
+    "zoom": {
+      "type": "number",
+      "default": 1,
+      "doc": "Graph zoom, 0.5 to 3; Fit resets to 1 and the pan to 0.",
+      "rust": "graph.zoom: f32"
+    },
+    "dx": {
+      "type": "number",
+      "default": 0,
+      "doc": "Graph pan x.",
+      "rust": "graph.pan: Vec2"
+    },
+    "dy": {
+      "type": "number",
+      "default": 0,
+      "doc": "Graph pan y.",
+      "rust": "graph.pan: Vec2"
+    },
+    "wide": {
+      "type": "bool",
+      "default": false,
+      "doc": "Inspector hidden ('Hide inspector').",
+      "rust": "desk.inspector_hidden: bool"
+    },
+    "version": {
+      "type": "int",
+      "default": 7,
+      "values": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "doc": "Selected revision index in the claim history (0 = R-003 ... 7 = R-041).",
+      "rust": "history.selected: usize"
+    },
+    "chartType": {
+      "type": "string",
+      "default": "Residual",
+      "values": [
+        "Residual",
+        "Values"
+      ],
+      "doc": "Data explorer chart.",
+      "rust": "data.chart: Chart"
+    },
+    "series": {
+      "type": "string",
+      "default": "Both",
+      "values": [
+        "Both",
+        "Coarse",
+        "Refined"
+      ],
+      "doc": "Data explorer grid filter.",
+      "rust": "data.view: String"
+    },
+    "point": {
+      "type": "int",
+      "default": 13,
+      "doc": "Selected sample row in seed.scan (13 is s = 0.0125, +0.34%).",
+      "rust": "data.sample: Option<String>"
+    },
+    "slope": {
+      "type": "number",
+      "default": 1,
+      "doc": "Formula preview slope a, -2 to 3. Preview only.",
+      "rust": "(none)",
+      "origin": "absent"
+    },
+    "target": {
+      "type": "int",
+      "default": 0,
+      "doc": "Project chosen in the task form and in Dev.",
+      "rust": "(none)",
+      "origin": "simulated"
+    },
+    "agent": {
+      "type": "string",
+      "default": "Codex",
+      "values": [
+        "Codex",
+        "Claude",
+        "Qwen"
+      ],
+      "doc": "Agent chosen in the task form.",
+      "rust": "(none)",
+      "origin": "simulated"
+    },
+    "task": {
+      "type": "string",
+      "default": "",
+      "doc": "Text of the quick task form.",
+      "rust": "(none)",
+      "origin": "simulated"
+    },
+    "devFile": {
+      "type": "int",
+      "default": 0,
+      "values": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "doc": "Open file in Dev: 0 src/main.rs, 1 AGENTS.md, 2 CLAUDE.md, 3 notes.md.",
+      "rust": "(none)",
+      "origin": "simulated"
+    },
+    "command": {
+      "type": "string",
+      "default": "",
+      "doc": "Dev terminal input.",
+      "rust": "(none)",
+      "origin": "simulated"
+    },
+    "query": {
+      "type": "string",
+      "default": "",
+      "doc": "Command palette filter text.",
+      "rust": "palette.query: String"
+    },
+    "dialog": {
+      "type": "nullable-string",
+      "default": null,
+      "doc": "Open dialog: a template name in dialogs (palette, labs, settings, widgets, help, project, probe, job, add, connect, skill, attach, changes, reset, editplan, disabled, ask, csv); null when none.",
+      "rust": "dialog: Option<Dialog>"
+    },
+    "dialogArgs": {
+      "type": "nullable-object",
+      "default": null,
+      "doc": "Arguments of the open dialog, read in its template as @name.",
+      "rust": "Dialog variant fields"
+    },
+    "toast": {
+      "type": "nullable-string",
+      "default": null,
+      "doc": "Message shown at the bottom for 3.2 s.",
+      "rust": "toast: Option<(String, Instant)>"
+    },
+    "formName": {
+      "type": "string",
+      "default": "",
+      "doc": "Add project dialog: project name; New LINKZ probe dialog: review topic (the prototype keeps both in the dialog's own input).",
+      "rust": "(none)",
+      "origin": "simulated"
+    },
+    "formQuestion": {
+      "type": "string",
+      "default": "",
+      "doc": "Add project dialog: research question.",
+      "rust": "(none)",
+      "origin": "simulated"
+    },
+    "formFrom": {
+      "type": "int",
+      "default": 0,
+      "doc": "New LINKZ probe dialog: index of the sending project.",
+      "rust": "(none)",
+      "origin": "simulated"
+    },
+    "formTo": {
+      "type": "int",
+      "default": 1,
+      "doc": "New LINKZ probe dialog: index of the receiving project; the prototype preselects 1.",
+      "rust": "(none)",
+      "origin": "simulated"
+    },
+    "formError": {
+      "type": "string",
+      "default": "",
+      "doc": "Error line of the Add project and New LINKZ probe dialogs ('Enter a name.', 'Name already used.', ...).",
+      "rust": "(none)",
+      "origin": "simulated"
+    },
+    "csvText": {
+      "type": "string",
+      "default": "",
+      "doc": "Text area of the Open numeric CSV dialog.",
+      "rust": "(none)",
+      "origin": "absent"
+    },
+    "csvRow": {
+      "type": "int",
+      "default": 0,
+      "doc": "Selected row of the local CSV preview (the prototype's runSeed).",
+      "rust": "(none)",
+      "origin": "absent"
+    },
+    "csvX": {
+      "type": "int",
+      "default": 0,
+      "doc": "Column drawn on x in the local CSV preview (the prototype's ix).",
+      "rust": "(none)",
+      "origin": "absent"
+    },
+    "csvY": {
+      "type": "int",
+      "default": 1,
+      "doc": "Column drawn on y in the local CSV preview (the prototype's iy).",
+      "rust": "(none)",
+      "origin": "absent"
+    },
+    "activity": {
+      "type": "string",
+      "default": "explorer",
+      "values": [
+        "explorer",
+        "search",
+        "history",
+        "checks",
+        "review",
+        "records"
+      ],
+      "doc": "Side bar view chosen on the activity bar. Records is the classic repository view in the same window.",
+      "rust": "workbench.activity: Activity"
+    },
+    "sidebar": {
+      "type": "bool",
+      "default": true,
+      "doc": "Side bar shown (Ctrl+B).",
+      "rust": "workbench.sidebar: bool"
+    },
+    "properties": {
+      "type": "bool",
+      "default": true,
+      "doc": "Properties shown (F4).",
+      "rust": "workbench.properties: bool"
+    },
+    "panelOpen": {
+      "type": "bool",
+      "default": true,
+      "doc": "Bottom panel shown (Ctrl+J).",
+      "rust": "workbench.panel: bool"
+    },
+    "panelTab": {
+      "type": "string",
+      "default": "problems",
+      "values": [
+        "problems",
+        "checks",
+        "decisions",
+        "tasks",
+        "output"
+      ],
+      "doc": "Active tab of the bottom panel.",
+      "rust": "workbench.panel_tab: PanelTab"
+    },
+    "panelMax": {
+      "type": "bool",
+      "default": false,
+      "doc": "Bottom panel maximised.",
+      "rust": "workbench.panel_max: bool"
+    },
+    "split": {
+      "type": "bool",
+      "default": false,
+      "doc": "Editor area split into two groups (Ctrl+\\).",
+      "rust": "workbench.groups.len() == 2"
+    },
+    "doc2": {
+      "type": "nullable-string",
+      "default": null,
+      "doc": "Current document of editor group 2.",
+      "rust": "workbench.groups[1].current"
+    },
+    "docs2": {
+      "type": "list",
+      "default": [],
+      "doc": "Open tabs of editor group 2.",
+      "rust": "workbench.groups[1].tabs"
+    },
+    "group": {
+      "type": "int",
+      "default": 1,
+      "values": [
+        1,
+        2
+      ],
+      "doc": "Editor group with the focus; open puts documents there.",
+      "rust": "workbench.focus_group: usize"
+    },
+    "selection": {
+      "type": "string",
+      "default": "C-017",
+      "doc": "Object shown in Properties: a record key, or a sample id such as S013.",
+      "rust": "workbench.selection: ObjectRef"
+    },
+    "frame": {
+      "type": "int",
+      "default": 0,
+      "doc": "Selected frame of the provenance stack in Properties.",
+      "rust": "properties.frame: usize"
+    },
+    "hover": {
+      "type": "nullable-string",
+      "default": null,
+      "doc": "Identifier whose hover card is shown (the mockup opens it through state).",
+      "rust": "(egui hover)"
+    },
+    "peek": {
+      "type": "nullable-string",
+      "default": null,
+      "doc": "Record shown in a peek view inside the current editor.",
+      "rust": "editor.peek: Option<ObjectRef>"
+    },
+    "quickfix": {
+      "type": "nullable-string",
+      "default": null,
+      "doc": "Problem id whose lightbulb menu is open.",
+      "rust": "editor.quick_fix: Option<ProblemId>"
+    },
+    "problem": {
+      "type": "nullable-string",
+      "default": null,
+      "doc": "Selected problem in Problems.",
+      "rust": "problems.selected: Option<ProblemId>"
+    },
+    "problemScope": {
+      "type": "string",
+      "default": "all",
+      "values": [
+        "all",
+        "current"
+      ],
+      "doc": "Problems of the whole study or of the current document only.",
+      "rust": "problems.scope: Scope"
+    },
+    "expanded": {
+      "type": "map",
+      "default": {},
+      "doc": "Tree node key -> expanded, for Explorer, Checks, Problems groups and Records.",
+      "rust": "BTreeSet<String>"
+    },
+    "asOf": {
+      "type": "nullable-string",
+      "default": null,
+      "doc": "Historical cut (a milestone such as R-031); the status bar shows 'as of'. Null is now.",
+      "rust": "workbench.as_of: Option<Cut>"
+    },
+    "compare": {
+      "type": "list",
+      "default": [
+        "C-017@1",
+        "C-017@2"
+      ],
+      "doc": "Left and right sides of the Compare editor.",
+      "rust": "compare: (ObjectRef, ObjectRef)"
+    },
+    "impact": {
+      "type": "bool",
+      "default": false,
+      "doc": "Impact preview (refactor-preview analogue) open over the claim editor.",
+      "rust": "editor.impact: bool"
+    },
+    "review": {
+      "type": "int",
+      "default": 0,
+      "doc": "Selected item in the Review view.",
+      "rust": "review.selected: usize"
+    },
+    "bell": {
+      "type": "bool",
+      "default": false,
+      "doc": "Notifications list open.",
+      "rust": "workbench.notifications_open: bool"
+    },
+    "paletteMode": {
+      "type": "string",
+      "default": "",
+      "values": [
+        "",
+        ">",
+        "@",
+        ":"
+      ],
+      "doc": "Palette mode: '' go to record, '>' commands, '@' document parts, ':' sample.",
+      "rust": "palette.mode: Mode"
+    }
+  }
+}
