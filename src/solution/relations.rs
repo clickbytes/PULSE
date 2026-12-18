@@ -86,6 +86,7 @@ pub enum RelationKind {
     AmbiguousMention,
     MeasurementLineage,
     Evidence(EvidenceRole),
+    CircularEvidence(EvidenceRole),
 }
 
 impl Relationship {
@@ -99,6 +100,9 @@ impl Relationship {
                 ambiguous: true, ..
             } => RelationKind::AmbiguousMention,
             Origin::MeasurementLineage => RelationKind::MeasurementLineage,
+            Origin::Journal { ref entry } if !entry.circular_basis.is_empty() => {
+                RelationKind::CircularEvidence(entry.role)
+            }
             Origin::Journal { ref entry } => RelationKind::Evidence(entry.role),
             Origin::Assessed { role, .. } => RelationKind::Evidence(role),
         }

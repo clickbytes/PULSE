@@ -3,6 +3,7 @@ use super::{
     BTreeMap, BTreeSet, Error, Result,
 };
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -66,6 +67,26 @@ pub struct ReviewImpact<'a> {
     pub dependents: BTreeSet<Endpoint>,
 }
 
+#[derive(Debug, Eq, PartialEq, Serialize)]
+pub struct ChangeImpacts<'a> {
+    pub historical_cut: u64,
+    pub through: u64,
+    /// Last sequence actually applied at the through cut, or zero for an empty journal.
+    pub through_sequence: u64,
+    pub changes: Vec<ChangeImpact<'a>>,
+}
+
+#[derive(Debug, Eq, PartialEq, Serialize)]
+pub struct ChangeImpact<'a> {
+    pub event: &'a ReviewEvent,
+    /// Last sequence actually applied before this event.
+    pub before_sequence: u64,
+    pub before: BTreeSet<Endpoint>,
+    pub through: Arc<BTreeSet<Endpoint>>,
+    pub added_by_through: BTreeSet<Endpoint>,
+    pub removed_by_through: BTreeSet<Endpoint>,
+}
+
 fn text(value: &str) -> bool {
     !value.trim().is_empty()
 }
@@ -75,6 +96,23 @@ fn endpoint(value: &Endpoint) -> bool {
 }
 
 impl ReviewChange {
+    pub(super) fn assessment(&self) -> Option<(EvidenceRole, &[Endpoint], &str)> {
+        match self {
+            Self::Record {
+                role,
+                basis,
+                reason,
+            }
+            | Self::Correct {
+                role,
+                basis,
+                reason,
+                ..
+            } => Some((*role, basis, reason)),
+            Self::Withdraw { .. } => None,
+        }
+    }
+
     fn supersedes(&self) -> Option<&str> {
         match self {
             Self::Record { .. } => None,
@@ -97,8 +135,8 @@ impl ReviewChange {
 fn apply<'a>(
     event: &'a ReviewEvent,
     active: &mut BTreeMap<&'a str, &'a ReviewEvent>,
-) -> Result<()> {
-    if let Some(previous_id) = event.change.supersedes() {
+) -> Result<Option<&'a ReviewEvent>> {
+    let previous = if let Some(previous_id) = event.change.supersedes() {
         let previous = active.remove(previous_id).ok_or_else(|| {
             Error(format!(
                 "{} supersedes an inactive review {previous_id}",
@@ -111,11 +149,14 @@ fn apply<'a>(
                 event.id
             )));
         }
-    }
+        Some(previous)
+    } else {
+        None
+    };
     if !matches!(event.change, ReviewChange::Withdraw { .. }) {
         active.insert(&event.id, event);
     }
-    Ok(())
+    Ok(previous)
 }
 
 fn ordered<'a>(active: &BTreeMap<&str, &'a ReviewEvent>) -> Vec<&'a ReviewEvent> {
@@ -124,11 +165,14 @@ fn ordered<'a>(active: &BTreeMap<&str, &'a ReviewEvent>) -> Vec<&'a ReviewEvent>
     reviews
 }
 
-fn affected(claim: &Endpoint, dependents: &ReviewDependents) -> BTreeSet<Endpoint> {
+fn affected<'a, Next: Iterator<Item = &'a Endpoint>>(
+    claim: &'a Endpoint,
+    successors: impl Fn(&'a Endpoint) -> Next,
+) -> BTreeSet<Endpoint> {
     let mut seen = BTreeSet::from([claim]);
     let mut queue = vec![claim];
     while let Some(endpoint) = queue.pop() {
-        for dependent in dependents.get(endpoint).into_iter().flatten() {
+        for dependent in successors(endpoint) {
             if seen.insert(dependent) {
                 queue.push(dependent);
             }
@@ -136,6 +180,52 @@ fn affected(claim: &Endpoint, dependents: &ReviewDependents) -> BTreeSet<Endpoin
     }
     seen.remove(claim);
     seen.into_iter().cloned().collect()
+}
+
+/// Reference counts retain a dependency until the last active assessment using it closes.
+#[derive(Default)]
+struct ActiveDependencies<'a>(BTreeMap<&'a Endpoint, BTreeMap<&'a Endpoint, usize>>);
+
+impl<'a> ActiveDependencies<'a> {
+    fn add(&mut self, event: &'a ReviewEvent) {
+        if let Some((_, basis, _)) = event.change.assessment() {
+            for input in basis {
+                *self
+                    .0
+                    .entry(input)
+                    .or_default()
+                    .entry(&event.claim)
+                    .or_default() += 1;
+            }
+        }
+    }
+
+    fn remove(&mut self, event: &'a ReviewEvent) {
+        if let Some((_, basis, _)) = event.change.assessment() {
+            for input in basis {
+                let successors = self.0.get_mut(input).expect("active assessment basis");
+                let count = successors
+                    .get_mut(&event.claim)
+                    .expect("active assessment claim");
+                *count -= 1;
+                if *count == 0 {
+                    successors.remove(&event.claim);
+                }
+                if successors.is_empty() {
+                    self.0.remove(input);
+                }
+            }
+        }
+    }
+
+    fn affected(&self, claim: &'a Endpoint) -> BTreeSet<Endpoint> {
+        affected(claim, |endpoint| {
+            self.0
+                .get(endpoint)
+                .into_iter()
+                .flat_map(|next| next.keys().copied())
+        })
+    }
 }
 
 impl ReviewJournal {
@@ -163,6 +253,64 @@ impl ReviewJournal {
             }
         }
         self.overlay(lab, solution, cut, through, &deps)
+    }
+
+    /// Compare active dependencies immediately before each later event with those
+    /// at the requested through cut. Reachability uses exact endpoint revisions.
+    pub fn impact_at_changes(
+        &self,
+        lab: &str,
+        solution: &str,
+        cut: u64,
+        through: u64,
+    ) -> Result<ChangeImpacts<'_>> {
+        self.validate(lab, solution)?;
+        if through < cut {
+            return Err(Error(
+                "retrospective sequence precedes historical sequence".into(),
+            ));
+        }
+        let mut active = BTreeMap::new();
+        let mut dependencies = ActiveDependencies::default();
+        let mut before_changes = Vec::new();
+        let mut sequence = 0;
+        for event in self
+            .events
+            .iter()
+            .take_while(|event| event.sequence <= through)
+        {
+            if event.sequence > cut {
+                before_changes.push((event, sequence, dependencies.affected(&event.claim)));
+            }
+            if let Some(previous) = apply(event, &mut active)? {
+                dependencies.remove(previous);
+            }
+            dependencies.add(event);
+            sequence = event.sequence;
+        }
+        let mut final_sets = BTreeMap::new();
+        let changes = before_changes
+            .into_iter()
+            .map(|(event, before_sequence, before)| {
+                let current = final_sets
+                    .entry(&event.claim)
+                    .or_insert_with(|| Arc::new(dependencies.affected(&event.claim)));
+                ChangeImpact {
+                    event,
+                    before_sequence,
+                    added_by_through: current.difference(&before).cloned().collect(),
+                    removed_by_through: before.difference(current).cloned().collect(),
+                    before,
+                    through: Arc::clone(current),
+                }
+            })
+            .collect();
+        Ok(ChangeImpacts {
+            historical_cut: cut,
+            through,
+            through_sequence: sequence,
+            changes,
+        })
     }
 
     pub fn validate(&self, lab_id: &str, solution_id: &str) -> Result<()> {
@@ -230,9 +378,11 @@ impl ReviewJournal {
             .take_while(|event| event.sequence <= through_sequence)
         {
             apply(event, &mut active)?;
-            let dependents = impacts
-                .entry(&event.claim)
-                .or_insert_with(|| affected(&event.claim, dependents));
+            let dependents = impacts.entry(&event.claim).or_insert_with(|| {
+                affected(&event.claim, |endpoint| {
+                    dependents.get(endpoint).into_iter().flatten()
+                })
+            });
             subsequent.push(ReviewImpact {
                 event,
                 dependents: dependents.clone(),

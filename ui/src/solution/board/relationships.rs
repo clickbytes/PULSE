@@ -14,14 +14,18 @@ fn caption(l: Lang, c: Category) -> String {
         RelationKind::Mention => l.t("Mention", "Wzmianka"),
         RelationKind::AmbiguousMention => l.t("Ambiguous mention", "Niejednoznaczna wzmianka"),
         RelationKind::MeasurementLineage => l.t("Measurement", "Pomiar"),
-        RelationKind::Evidence(role) => match role {
+        RelationKind::Evidence(role) | RelationKind::CircularEvidence(role) => match role {
             EvidenceRole::Challenges => l.t("Challenges", "Podważa"),
             EvidenceRole::Supports => l.t("Supports", "Wspiera"),
             EvidenceRole::Inconclusive => l.t("Inconclusive", "Nierozstrzygające"),
             EvidenceRole::OutsideScope => l.t("Outside scope", "Poza zakresem"),
         },
     };
-    format!("{dir} · {label}")
+    if matches!(c.kind, RelationKind::CircularEvidence(_)) {
+        format!("{dir} · {} · {label}", l.t("Circular", "Cykl"))
+    } else {
+        format!("{dir} · {label}")
+    }
 }
 
 impl Board<'_> {
@@ -311,6 +315,15 @@ impl Board<'_> {
                         ));
                     }
                     Origin::Journal { entry } => {
+                        if !entry.circular_basis.is_empty() {
+                            ui.colored_label(
+                                theme::AMBER(),
+                                l.t(
+                                    "Circular basis. Inspect the cycle in the journal.",
+                                    "Cykliczna podstawa oceny. Sprawdź cykl w dzienniku.",
+                                ),
+                            );
+                        }
                         identifier(ui, l.t("Recorded assessment", "Zapisana ocena"), &entry.id);
                         ui.label(&entry.reason);
                         ui.weak(format!(

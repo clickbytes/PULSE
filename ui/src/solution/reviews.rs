@@ -1,5 +1,6 @@
 //! Independent, read-only editorial history. The sequence cut never changes a checkout.
 use super::*;
+mod impact;
 #[cfg(test)]
 mod tests;
 use pulse::solution::relations::{Endpoint, EntityKind};
@@ -18,7 +19,8 @@ pub(super) struct ReviewPage {
     hash: String,
     cut: u64,
     historical: Vec<ReviewEvent>,
-    later: Vec<(ReviewEvent, Vec<Endpoint>)>,
+    through: u64,
+    later: Vec<impact::Later>,
 }
 impl ReviewPage {
     fn read(path: &Path, w: &SolutionView, cut: u64, latest: bool) -> Result<Self> {
@@ -26,7 +28,23 @@ impl ReviewPage {
         let journal: ReviewJournal = serde_json::from_slice(&bytes)?;
         let view = journal.at(&w.manifest.lab_id, &w.manifest.solution_id, cut, u64::MAX)?;
         let graph = journal.graph(w, if latest { u64::MAX } else { cut })?;
+        let time = journal.impact_at_changes(
+            &w.manifest.lab_id,
+            &w.manifest.solution_id,
+            cut,
+            u64::MAX,
+        )?;
+        if time.changes.len() != view.subsequent.len()
+            || !time
+                .changes
+                .iter()
+                .map(|c| c.event.id.as_str())
+                .eq(view.subsequent.iter().map(|c| c.event.id.as_str()))
+        {
+            return Err(Error("review event sequence mismatch".into()));
+        }
         Ok(Self {
+            through: time.through_sequence,
             graph,
             hash: digest(&bytes),
             cut,
@@ -34,11 +52,15 @@ impl ReviewPage {
             later: view
                 .subsequent
                 .into_iter()
-                .map(|impact| {
-                    (
-                        impact.event.clone(),
-                        impact.dependents.into_iter().collect(),
-                    )
+                .zip(time.changes)
+                .map(|(impact, change)| impact::Later {
+                    event: impact.event.clone(),
+                    original: impact.dependents,
+                    before_sequence: change.before_sequence,
+                    before: change.before,
+                    through: change.through,
+                    added: change.added_by_through,
+                    removed: change.removed_by_through,
                 })
                 .collect(),
         })
@@ -126,6 +148,7 @@ impl Reviews {
                 g.active - g.unavailable.len(),
                 g.active
             ));
+            impact::cycles(ui, l, w, g, &mut out);
             if !g.unavailable.is_empty() {
                 ui.colored_label(
                     theme::AMBER(),
@@ -173,25 +196,8 @@ impl Reviews {
                     page.later.len()
                 ));
                 let range = widgets::page(ui, l, "later", page.later.len());
-                for (event, dependents) in &page.later[range] {
-                    row(ui, l, w, event, &mut out);
-                    if !dependents.is_empty() {
-                        ui.collapsing(
-                            format!(
-                                "{} · {} · {}",
-                                l.t("Review dependencies", "Sprawdź zależności"),
-                                event.id,
-                                dependents.len()
-                            ),
-                            |ui| {
-                                for endpoint in
-                                    &dependents[widgets::page(ui, l, &event.id, dependents.len())]
-                                {
-                                    target(ui, l, w, endpoint, &mut out)
-                                }
-                            },
-                        );
-                    }
+                for change in &page.later[range] {
+                    change.display(ui, l, w, page, &mut out);
                 }
             });
         });

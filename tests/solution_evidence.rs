@@ -186,3 +186,152 @@ fn neighbors_requires_an_explicit_editorial_cut_and_reveals_input_digest() {
         .iter()
         .any(|c| c["rows"][0]["origin"]["entry"]["id"] == "corrected"));
 }
+
+#[test]
+fn self_and_transitive_circular_assessments_remain_inspectable_at_each_cut() {
+    let (w, mut j, claim, question) = fixture();
+    let another_repo = w
+        .relationships
+        .nodes()
+        .find(|e| e.key.ends_with("/model/study/claims/C-0013.md"))
+        .unwrap()
+        .clone();
+    let measurement = w
+        .relationships
+        .nodes()
+        .find(|e| e.kind == EntityKind::Measurement)
+        .unwrap()
+        .clone();
+    let event = |id: &str, sequence, target: &Endpoint, change| ReviewEvent {
+        id: id.into(),
+        sequence,
+        occurred_at: 0,
+        author: "author".into(),
+        reviewer: "editor".into(),
+        claim: target.clone(),
+        change,
+    };
+    let record = |basis| ReviewChange::Record {
+        role: EvidenceRole::Supports,
+        basis,
+        reason: "recorded input".into(),
+    };
+    let withdraw = |id: &str| ReviewChange::Withdraw {
+        supersedes: id.into(),
+        reason: "withdrawn".into(),
+    };
+    j.events = vec![
+        event(
+            "self",
+            1,
+            &claim,
+            record(vec![claim.clone(), claim.clone()]),
+        ),
+        event("withdraw-self", 2, &claim, withdraw("self")),
+        event(
+            "joint",
+            3,
+            &claim,
+            record(vec![another_repo.clone(), measurement.clone()]),
+        ),
+        event("middle", 4, &another_repo, record(vec![question.clone()])),
+        event("close-cycle", 5, &question, record(vec![claim.clone()])),
+        event("open-cycle", 6, &question, withdraw("close-cycle")),
+    ];
+    let one = j.graph(&w, 1).unwrap();
+    assert_eq!(one.cycles[0].endpoints, [claim.clone()]);
+    assert_eq!(one.cycles[0].reviews, ["self"]);
+    assert!(j.graph(&w, 2).unwrap().cycles.is_empty());
+
+    let cross = j.graph(&w, 5).unwrap();
+    assert_eq!(cross.cycles.len(), 1);
+    assert_eq!(
+        cross.cycles[0].endpoints,
+        [claim.clone(), question, another_repo.clone()]
+    );
+    assert_eq!(cross.cycles[0].reviews, ["joint", "middle", "close-cycle"]);
+    let page = cross
+        .index
+        .neighbors(
+            &claim,
+            Some(pulse::solution::relations::Category {
+                direction: Direction::Incoming,
+                kind: RelationKind::CircularEvidence(EvidenceRole::Supports),
+            }),
+            0,
+            10,
+        )
+        .unwrap();
+    assert_eq!(page.matching, 2);
+    let rows = page.categories.iter().flat_map(|category| &category.rows);
+    for row in rows {
+        let Origin::Journal { entry } = &row.origin else {
+            panic!("expected review edge")
+        };
+        assert_eq!(entry.circular_basis, [another_repo.clone()]);
+    }
+
+    let opened = j.graph(&w, 6).unwrap();
+    assert!(opened.cycles.is_empty());
+    let page = opened.index.neighbors(&claim, None, 0, 10).unwrap();
+    assert_eq!(
+        page.categories
+            .iter()
+            .find(|row| row.category.kind == RelationKind::Evidence(EvidenceRole::Supports))
+            .unwrap()
+            .total,
+        2
+    );
+    let older_claim = Endpoint {
+        revision: "earlier".into(),
+        ..claim.clone()
+    };
+    j.events.push(event(
+        "prior-revision",
+        7,
+        &claim,
+        record(vec![older_claim.clone()]),
+    ));
+    let distinct = j.graph(&w, 7).unwrap();
+    assert!(distinct.cycles.is_empty());
+    assert_eq!(distinct.unavailable[0].missing, [older_claim]);
+}
+
+#[test]
+fn long_recorded_dependency_cycle_has_one_diagnostic_and_finite_impact() {
+    let (w, mut j, _, _) = fixture();
+    const SIZE: usize = 4096;
+    let vertex = |i| Endpoint {
+        kind: EntityKind::Document,
+        key: format!("lab-01/study/source/claim-{i:04}.md"),
+        revision: "pinned".into(),
+    };
+    j.events = (0..SIZE)
+        .map(|i| ReviewEvent {
+            id: format!("edge-{i}"),
+            sequence: (i + 1) as u64,
+            occurred_at: 0,
+            author: "author".into(),
+            reviewer: "editor".into(),
+            claim: vertex((i + 1) % SIZE),
+            change: ReviewChange::Record {
+                basis: vec![vertex(i)],
+                role: EvidenceRole::Supports,
+                reason: "dependency chain".into(),
+            },
+        })
+        .collect();
+    let cyclic = j.graph(&w, SIZE as u64).unwrap();
+    assert_eq!(cyclic.cycles.len(), 1);
+    assert_eq!(cyclic.cycles[0].endpoints.len(), SIZE);
+    assert_eq!(cyclic.cycles[0].reviews.len(), SIZE);
+    assert_eq!(cyclic.unavailable.len(), SIZE);
+    assert!(j.graph(&w, SIZE as u64 - 1).unwrap().cycles.is_empty());
+    let change = j
+        .impact_at_changes("lab-01", "sol-01", SIZE as u64 - 1, SIZE as u64)
+        .unwrap();
+    let change = &change.changes[0];
+    assert_eq!(change.before.len(), SIZE - 1);
+    assert_eq!(*change.through, change.before);
+    assert!(!change.through.contains(&vertex(0)));
+}

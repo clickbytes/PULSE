@@ -114,3 +114,51 @@ fn journal_graph_uses_explicit_cut_and_discards_overlay_on_refresh() {
     h.run();
     assert!(h.state().model.solution.reviews.loaded.is_none());
 }
+
+#[test]
+fn circular_assessment_and_late_dependency_are_disclosed_at_separate_cuts() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = demo();
+    let find = |suffix: &str| {
+        w.relationships
+            .nodes()
+            .find(|e| e.key.ends_with(suffix))
+            .unwrap()
+            .clone()
+    };
+    let a = find("papers/claims/C-0013.md");
+    let b = find("model/study/claims/C-0013.md");
+    let record = |id: &str, sequence: u64, claim: &Endpoint, basis: &Endpoint| json!({"id":id,"sequence":sequence,"occurred_at":sequence,"author":"team","reviewer":"reader","claim":claim,"change":{"kind":"record","role":"supports","basis":[basis],"reason":"Joint review"}});
+    let journal = json!({"lab_id":"lab-01","solution_id":"sol-01","events":[
+        record("self",1,&a,&a),record("second",2,&b,&a),
+        {"id":"withdraw","sequence":3,"occurred_at":0,"author":"team","reviewer":"reader","claim":a,
+        "change":{"kind":"withdraw","supersedes":"self","reason":"Circular dependency"}}]});
+    let file = tmp.path().join("time.json");
+    std::fs::write(&file, serde_json::to_vec(&journal).unwrap()).unwrap();
+    let page = ReviewPage::read(&file, &w, 1, false).unwrap();
+    let mut app = PulseApp::new(None);
+    let s = &mut app.model.solution;
+    s.active = true;
+    s.install(w, false);
+    s.reviewed(Box::new(page));
+    s.nav
+        .apply(s.workspace.as_ref().unwrap(), Navigate::Document(a.key))
+        .unwrap();
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1366., 1800.))
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    h.run();
+    h.get_by_label("Circular evidence · 1");
+    h.get_by_label("Relationships · 6").click();
+    h.run();
+    h.get_by_label("From · Circular · Supports · 1");
+    h.get_by_label("To · Circular · Supports · 1");
+    assert!(h.query_by_label("From · Supports · 1").is_none());
+    h.get_by_label("History and corrections").click();
+    h.run();
+    h.get_by_label("Review dependencies · withdraw").click();
+    h.run();
+    h.get_by_label("At selected cut #1 · 0");
+    h.get_by_label("Immediately before change #2 · 1");
+    h.get_by_label("At journal end #3 · 1");
+}

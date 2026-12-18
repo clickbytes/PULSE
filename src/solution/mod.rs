@@ -91,7 +91,10 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
         let bytes = fs::read(path)?;
         let reviews: timeline::ReviewJournal = serde_json::from_slice(&bytes)?;
         let overlay = reviews.at(&m.lab_id, &m.solution_id, cut, through)?;
-        return Ok(json!({"journal_sha256":digest(&bytes),"at":cut,"overlay":overlay}));
+        let impact = reviews.impact_at_changes(&m.lab_id, &m.solution_id, cut, through)?;
+        return Ok(
+            json!({"journal_sha256":digest(&bytes),"at":cut,"overlay":overlay,"impact":impact}),
+        );
     }
     if action == "check" {
         return Ok(json!({"valid":true,"solution":m.solution_id,"nodes":m.nodes.len()}));

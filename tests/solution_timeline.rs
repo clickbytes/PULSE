@@ -233,3 +233,90 @@ fn affected_dependent_assessments_remain_active_until_reviewed() {
         BTreeSet::from([dependent])
     );
 }
+
+#[test]
+fn event_time_compares_exact_dependencies_against_the_through_cut() {
+    let a = endpoint("claim", "v1");
+    let b = endpoint("dependent", "v1");
+    let b2 = endpoint("dependent", "v2");
+    let c = endpoint("transitive", "v1");
+    let input = endpoint("finding", "data-v1");
+    let review = |id, seq, claim: &Endpoint, change| ReviewEvent {
+        claim: claim.clone(),
+        ..event(id, seq, 1, change)
+    };
+    let record = |basis: Vec<_>| ReviewChange::Record {
+        role: EvidenceRole::Supports,
+        basis,
+        reason: "recorded input".into(),
+    };
+    let correct = |id: &str, basis: Vec<_>| ReviewChange::Correct {
+        supersedes: id.into(),
+        role: EvidenceRole::Challenges,
+        basis,
+        reason: "changed scope".into(),
+    };
+    let complete = ReviewJournal {
+        events: vec![
+            review("a", 1, &a, record(vec![input.clone()])),
+            review("b", 2, &b, record(vec![a.clone(), a.clone()])),
+            review("b-independent", 4, &b, record(vec![a.clone()])),
+            review("a-first-change", 5, &a, correct("a", vec![input.clone()])),
+            review("a-self", 6, &a, record(vec![a.clone()])),
+            review("b-change", 7, &b, correct("b", vec![input.clone()])),
+            review(
+                "a-second-change",
+                8,
+                &a,
+                correct("a-first-change", vec![input.clone()]),
+            ),
+            review(
+                "b-withdraw",
+                9,
+                &b,
+                ReviewChange::Withdraw {
+                    supersedes: "b-independent".into(),
+                    reason: "basis removed".into(),
+                },
+            ),
+            review("b-new-revision", 10, &b2, record(vec![a.clone()])),
+            review("c-depends", 12, &c, record(vec![b2.clone()])),
+            review("a-cycle", 13, &a, record(vec![c.clone()])),
+            review("c-later", 15, &c, correct("c-depends", vec![input])),
+        ],
+        ..journal()
+    };
+    let history = complete.at("lab", "solution", 1, 14).unwrap();
+    assert!(history
+        .subsequent
+        .iter()
+        .all(|change| change.dependents.is_empty()));
+    let newer = complete
+        .impact_at_changes("lab", "solution", 1, 14)
+        .unwrap();
+    assert_eq!(
+        (newer.historical_cut, newer.through, newer.through_sequence),
+        (1, 14, 13)
+    );
+    let change = |id| {
+        newer
+            .changes
+            .iter()
+            .find(|change| change.event.id == id)
+            .unwrap()
+    };
+    let first = change("a-first-change");
+    let second = change("a-second-change");
+    assert_eq!(first.before_sequence, 4);
+    assert_eq!(second.before_sequence, 7);
+    assert_eq!(first.before, BTreeSet::from([b.clone()]));
+    assert_eq!(second.before, first.before);
+    assert_eq!(*first.through, BTreeSet::from([b2.clone(), c.clone()]));
+    assert!(std::sync::Arc::ptr_eq(&first.through, &second.through));
+    assert_eq!(first.added_by_through, BTreeSet::from([b2, c]));
+    assert_eq!(first.removed_by_through, BTreeSet::from([b]));
+    assert!(newer
+        .changes
+        .iter()
+        .all(|change| change.event.sequence < 15));
+}
