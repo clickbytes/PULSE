@@ -17,7 +17,8 @@ const USAGE: &str = "pulse <command> [options]
   verify audit DB --id HANDOFF
   verify run|retry|propose|accept|dismiss DB --id ID --task TASK --attempt ATTEMPT
          [--actor NAME] [--finding FINDING --reason TEXT]
-  solution neighbors <file> --map FILE --select KEY [--offset N] [--limit N]
+  solution neighbors <file> --map FILE --select KEY [--offset N] [--limit N] [--journal FILE --at SEQUENCE]
+  solution capture <file> --map FILE --state FILE --experiment ID --view NAME --sample ID [--keep]
   solution reviews <file> --journal FILE --at SEQUENCE [--through SEQUENCE]
   solution inspect|capture|reopen|compare <file> [--map FILE] [--state FILE] [--keep] [--select KEY] [--sample ID]
   workspace <root> [--no-status] [--inbox]        every submodule against the commit the workspace pins;

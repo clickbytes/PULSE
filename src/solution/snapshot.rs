@@ -8,6 +8,8 @@ const IMPORTER: &str = "research-boilerplate/1+pulse/1";
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Receipt {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub experiment_selection: Option<ExperimentSelection>,
     #[serde(default)]
     pub sample: Option<String>,
     pub session: String,
@@ -73,6 +75,14 @@ impl Receipt {
                 }
             }
         }
+        if let Some(pin) = &self.experiment_selection {
+            if self.selected.is_some() || self.sample.is_some() {
+                return Err(Error(
+                    "experiment and document receipt selections are mutually exclusive".into(),
+                ));
+            }
+            pin.validate(&m, self)?;
+        }
         if self.sample.is_some() && self.selected.is_none() {
             return Err(Error("receipt sample requires a document".into()));
         }
@@ -98,7 +108,7 @@ impl Receipt {
     }
 }
 
-fn lower_hex(value: &str, len: usize) -> bool {
+pub(super) fn lower_hex(value: &str, len: usize) -> bool {
     value.len() == len
         && value
             .bytes()
@@ -182,6 +192,8 @@ pub struct Workspace {
     pub manifest: Manifest,
     pub receipt: Receipt,
     pub view: Projection,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub experiment_selection: Option<ExperimentReplay>,
     #[serde(skip)]
     pub mapping: Mapping,
 }
@@ -271,6 +283,7 @@ impl Workspace {
             .unwrap_or_default()
             .as_nanos();
         let receipt = Receipt {
+            experiment_selection: None,
             sample: None,
             session: format!(
                 "{nanos}-{}-{}",
@@ -355,11 +368,17 @@ impl Workspace {
         }
         view.resolve(&m);
         check_selection(&r, &m, &mut view)?;
+        let experiment_selection = r
+            .experiment_selection
+            .as_ref()
+            .map(|pin| pin.replay(&view, &r))
+            .transpose()?;
         let mut workspace = Self {
             relationships: Default::default(),
             manifest: m,
             receipt: r,
             view,
+            experiment_selection,
             mapping: map,
         };
         workspace.relationships = relations::RelationshipIndex::from_workspace(&workspace, [])?;
@@ -376,6 +395,8 @@ impl Workspace {
             self.receipt.selected = key;
             self.receipt.sample = None;
         }
+        self.receipt.experiment_selection = None;
+        self.experiment_selection = None;
         Ok(())
     }
     pub fn changes(&self, old: &Receipt) -> Result<Changes> {

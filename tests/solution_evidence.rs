@@ -239,7 +239,7 @@ fn self_and_transitive_circular_assessments_remain_inspectable_at_each_cut() {
         event("open-cycle", 6, &question, withdraw("close-cycle")),
     ];
     let one = j.graph(&w, 1).unwrap();
-    assert_eq!(one.cycles[0].endpoints, [claim.clone()]);
+    assert_eq!(one.cycles[0].endpoints, std::slice::from_ref(&claim));
     assert_eq!(one.cycles[0].reviews, ["self"]);
     assert!(j.graph(&w, 2).unwrap().cycles.is_empty());
 
@@ -268,7 +268,7 @@ fn self_and_transitive_circular_assessments_remain_inspectable_at_each_cut() {
         let Origin::Journal { entry } = &row.origin else {
             panic!("expected review edge")
         };
-        assert_eq!(entry.circular_basis, [another_repo.clone()]);
+        assert_eq!(entry.circular_basis, std::slice::from_ref(&another_repo));
     }
 
     let opened = j.graph(&w, 6).unwrap();

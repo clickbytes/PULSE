@@ -10,14 +10,14 @@
 //! * A sample is addressed by `lab/project/dataset@revision#ID`, so equal local IDs never collide.
 use crate::git::{Error, Result};
 use crate::pins::sha256_hex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
 
 const GRID_TOLERANCE: f64 = 1e-9;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Method {
     ExpV1,
@@ -76,7 +76,7 @@ impl Method {
             },
         }
     }
-    fn exceeds(self, v: f64, threshold: f64) -> bool {
+    pub(crate) fn exceeds(self, v: f64, threshold: f64) -> bool {
         match self {
             Self::ExpV1 => v.abs() > threshold,
             Self::BudgetV1 => v > threshold,
@@ -112,7 +112,7 @@ pub enum SampleInput {
 }
 
 impl SampleInput {
-    fn evaluate(self, id: &str) -> Result<f64> {
+    pub(crate) fn evaluate(self, id: &str) -> Result<f64> {
         let value = match self {
             Self::Exponential { s, observed } => {
                 let expected = s.exp();
@@ -141,7 +141,8 @@ pub struct Sample {
     pub exceeds: bool,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Copy, Debug, serde::Deserialize, PartialEq, Eq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Coverage {
     pub samples: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -223,7 +224,7 @@ fn revision(v: &Value, path: &[&str]) -> Result<i64> {
         })
 }
 
-fn valid_identity(value: &str) -> bool {
+pub(crate) fn valid_identity(value: &str) -> bool {
     !value.is_empty()
         && !value.contains(['/', '@', '#'])
         && !value.chars().any(|c| c.is_whitespace() || c.is_control())

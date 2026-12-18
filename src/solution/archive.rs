@@ -1,4 +1,7 @@
-use super::{snapshot::archive, source, BTreeMap, Error, Provider, Result, Workspace};
+use super::{
+    snapshot::archive, source, BTreeMap, Error, ExperimentSelection, Provider, Receipt, Result,
+    Workspace,
+};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{self, Read, Write};
@@ -46,6 +49,15 @@ fn publish_blob(staged: &Path, destination: &mut fs::File, hash: &str, bytes: u6
 
 impl Workspace {
     pub fn save(&self, path: &Path, keep: bool) -> Result<()> {
+        if let Some(pin) = &self.receipt.experiment_selection {
+            return self.save_experiment_selection(
+                path,
+                keep,
+                &pin.experiment,
+                &pin.view,
+                &pin.sample,
+            );
+        }
         self.save_selection(
             path,
             keep,
@@ -83,6 +95,28 @@ impl Workspace {
         }
         r.selected = key;
         r.sample = sample;
+        r.experiment_selection = None;
+        self.save_receipt(path, keep, r)
+    }
+
+    pub fn save_experiment_selection(
+        &self,
+        path: &Path,
+        keep: bool,
+        experiment: &str,
+        view: &str,
+        sample: &str,
+    ) -> Result<()> {
+        let mut r = self.receipt.clone();
+        r.selected = None;
+        r.sample = None;
+        r.experiment_selection = Some(ExperimentSelection::from_workspace(
+            self, experiment, view, sample,
+        )?);
+        self.save_receipt(path, keep, r)
+    }
+
+    fn save_receipt(&self, path: &Path, keep: bool, mut r: Receipt) -> Result<()> {
         r.retained = keep;
         r.validate()?;
         let name = path

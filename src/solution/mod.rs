@@ -1,7 +1,8 @@
 //! Portable solution contract. Local paths belong exclusively to the user's mapping.
 mod archive;
-pub mod experiment;
 pub mod evidence;
+pub mod experiment;
+mod experiment_pin;
 mod manifest;
 mod projection;
 pub mod relations;
@@ -9,6 +10,7 @@ mod snapshot;
 mod source;
 pub mod timeline;
 use crate::git::{Error, Result};
+pub use experiment_pin::*;
 pub use manifest::*;
 pub use projection::*;
 use serde::{Deserialize, Serialize};
@@ -38,6 +40,8 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     let mut state = None;
     let mut key = None;
     let mut sample = None;
+    let mut experiment = None;
+    let mut view = None;
     let mut offset = 0;
     let mut limit = 10;
     let mut keep = false;
@@ -68,12 +72,43 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
             }
             "--map" => map = serde_json::from_slice(&fs::read(v)?)?,
             "--state" => state = Some(Path::new(v)),
-            "--select" => key = Some(v.clone()),
-            "--sample" => sample = Some(v.clone()),
+            "--select" => {
+                if key.replace(v.clone()).is_some() {
+                    return Err(Error("repeated --select".into()));
+                }
+            }
+            "--sample" => {
+                if sample.replace(v.clone()).is_some() {
+                    return Err(Error("repeated --sample".into()));
+                }
+            }
+            "--experiment" => {
+                if experiment.replace(v.as_str()).is_some() {
+                    return Err(Error("repeated --experiment".into()));
+                }
+            }
+            "--view" => {
+                if view.replace(v.as_str()).is_some() {
+                    return Err(Error("repeated --view".into()));
+                }
+            }
             "--offset" => offset = v.parse().map_err(|_| Error("invalid offset".into()))?,
             "--limit" => limit = v.parse().map_err(|_| Error("invalid limit".into()))?,
             _ => return Err(Error(format!("unknown option {k}"))),
         }
+    }
+    if action != "capture" && (experiment.is_some() || view.is_some() || sample.is_some()) {
+        return Err(Error(
+            "--experiment, --view and --sample are capture options".into(),
+        ));
+    }
+    if action == "capture"
+        && (experiment.is_some() || view.is_some())
+        && (experiment.is_none() || view.is_none() || sample.is_none() || key.is_some())
+    {
+        return Err(Error(
+            "experiment capture requires --experiment, --view and --sample without --select".into(),
+        ));
     }
     if action == "neighbors" && (journal.is_some() != at.is_some() || through != u64::MAX) {
         return Err(Error(
@@ -123,10 +158,15 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
         }
         "inspect" => Ok(json!(w)),
         "capture" => {
-            w.select(key)?;
-            w.receipt.sample = sample;
-            w.save(state()?, keep)?;
-            Ok(json!(Receipt::read(state()?)?))
+            let output = state()?;
+            if let (Some(experiment), Some(view), Some(sample)) =
+                (experiment, view, sample.as_deref())
+            {
+                w.save_experiment_selection(output, keep, experiment, view, sample)?;
+            } else {
+                w.save_selection(output, keep, key, sample)?;
+            }
+            Ok(json!(Receipt::read(output)?))
         }
         "compare" => Ok(json!(w.changes(&Receipt::read(state()?)?)?)),
         _ => Err(Error(format!("unknown solution command {action}"))),
