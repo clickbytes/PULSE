@@ -27,26 +27,153 @@ pub(super) fn archive(path: &Path) -> PathBuf {
 impl Receipt {
     pub fn read(path: &Path) -> Result<Self> {
         let r: Self = serde_json::from_slice(&fs::read(path)?)?;
-        if r.importer != IMPORTER || digest(r.manifest.as_bytes()) != r.manifest_hash {
+        r.validate()?;
+        Ok(r)
+    }
+
+    pub(super) fn validate(&self) -> Result<()> {
+        if self.importer != IMPORTER || digest(self.manifest.as_bytes()) != self.manifest_hash {
             return Err(Error("unsupported importer or changed manifest".into()));
         }
-        let m = Manifest::parse(&r.manifest)?;
-        if m.repositories.len() != r.versions.len() + r.missing.len()
-            || m.repositories
-                .iter()
-                .any(|repo| r.versions.contains_key(&repo.id) == r.missing.contains_key(&repo.id))
+        let m = Manifest::parse(&self.manifest)?;
+        if m.repositories.len() != self.versions.len() + self.missing.len()
+            || m.repositories.iter().any(|repo| {
+                self.versions.contains_key(&repo.id) == self.missing.contains_key(&repo.id)
+            })
         {
             return Err(Error("incomplete receipt".into()));
         }
-        for v in r.versions.values() {
-            if v.provider == Provider::Folder
-                && format!("sha256:{}", digest(&serde_json::to_vec(&v.files)?)) != v.revision
-            {
-                return Err(Error("folder inventory digest mismatch".into()));
+        for (repo, version) in &self.versions {
+            let git_algorithm = match version.provider {
+                Provider::Folder => {
+                    if format!("sha256:{}", digest(&serde_json::to_vec(&version.files)?))
+                        != version.revision
+                    {
+                        return Err(Error("folder inventory digest mismatch".into()));
+                    }
+                    None
+                }
+                Provider::Git => Some(
+                    git_digest(&version.revision)
+                        .ok_or_else(|| Error(format!("invalid pinned Git revision for {repo}")))?,
+                ),
+            };
+            for (path, stamp) in &version.files {
+                let hash_valid = match git_algorithm {
+                    Some(algorithm) => git_digest(&stamp.hash) == Some(algorithm),
+                    None => lower_hex(&stamp.hash, 64),
+                };
+                if !safe(path)
+                    || !hash_valid
+                    || !m
+                        .uses(repo)
+                        .any(|(_, binding)| binding.relative(path).is_some())
+                {
+                    return Err(Error(format!("invalid inventory entry {repo}/{path}")));
+                }
             }
         }
-        Ok(r)
+        if self.sample.is_some() && self.selected.is_none() {
+            return Err(Error("receipt sample requires a document".into()));
+        }
+        if let Some(key) = &self.selected {
+            let valid = document_key(key).is_some_and(|(lab, node, repo, path)| {
+                lab == m.lab_id
+                    && path.ends_with(".md")
+                    && self
+                        .versions
+                        .get(repo)
+                        .is_some_and(|v| v.files.contains_key(path))
+                    && m.uses(repo).any(|(study, binding)| {
+                        study.id == node
+                            && binding.role.records()
+                            && binding.relative(path).is_some()
+                    })
+            });
+            if !valid {
+                return Err(Error(format!("invalid receipt document key: {key}")));
+            }
+        }
+        Ok(())
     }
+}
+
+fn lower_hex(value: &str, len: usize) -> bool {
+    value.len() == len
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+}
+
+fn git_digest(value: &str) -> Option<&str> {
+    let (algorithm, hash) = value.split_once(':')?;
+    let len = match algorithm {
+        "sha1" => 40,
+        "sha256" => 64,
+        _ => return None,
+    };
+    lower_hex(hash, len).then_some(algorithm)
+}
+
+fn document_key(key: &str) -> Option<(&str, &str, &str, &str)> {
+    let (lab, key) = key.split_once('/')?;
+    let (node, key) = key.split_once('/')?;
+    let (repo, path) = key.split_once('/')?;
+    Some((lab, node, repo, path))
+}
+
+fn check_selection(r: &Receipt, manifest: &Manifest, view: &mut Projection) -> Result<()> {
+    let Some(key) = &r.selected else {
+        return Ok(());
+    };
+    let Some(document) = view.documents.get(key) else {
+        if document_key(key).is_some_and(|(_, _, repo, _)| view.unavailable.contains_key(repo)) {
+            view.problems.push(format!("selection unavailable: {key}"));
+            return Ok(());
+        }
+        return Err(Error(format!(
+            "receipt document not found in captured inputs: {key}"
+        )));
+    };
+    let Some(sample) = &r.sample else {
+        return Ok(());
+    };
+    if let Some(series) = document
+        .measurement
+        .as_ref()
+        .and_then(|m| view.series.get(m))
+    {
+        return if series.samples.contains_key(sample) {
+            Ok(())
+        } else {
+            Err(Error(format!(
+                "receipt sample not found in captured series: {sample}"
+            )))
+        };
+    }
+    let measurement_missing = document
+        .fields
+        .get("measurement")
+        .and_then(|key| key.split_once('/'))
+        .is_some_and(|(repo, path)| {
+            view.unavailable.contains_key(repo)
+                && r.versions
+                    .get(repo)
+                    .is_some_and(|v| v.files.contains_key(path))
+                && manifest.uses(repo).any(|(study, binding)| {
+                    study.id == document.node
+                        && binding.role == Role::Data
+                        && binding.relative(path).is_some()
+                })
+        });
+    if measurement_missing {
+        view.problems
+            .push(format!("sample unavailable: {sample} ({key})"));
+        return Ok(());
+    }
+    Err(Error(format!(
+        "receipt sample has no captured measurement: {sample}"
+    )))
 }
 #[derive(Debug, Serialize)]
 pub struct Workspace {
@@ -136,26 +263,25 @@ impl Workspace {
                 continue;
             }
             let pin = r.versions.get(id);
-            let result = map
-                .get(id)
-                .filter(|l| !l.path.as_os_str().is_empty())
-                .ok_or_else(|| Error("unmapped".into()))
-                .and_then(|l| source::read(&m, id, l, pin))
-                .and_then(|(v, out)| {
-                    if pin.is_some_and(|p| p != &v) {
-                        Err(Error("version mismatch".into()))
-                    } else {
-                        Ok((v, out))
-                    }
-                })
-                .or_else(|e| {
-                    if let (Some(path), Some(v)) = (replay, pin) {
-                        if r.retained && v.provider == Provider::Folder {
-                            return source::archived(&archive(path), v).map(|o| (v.clone(), o));
+            let archived = replay
+                .filter(|_| r.retained)
+                .zip(pin)
+                .filter(|(_, version)| version.provider == Provider::Folder);
+            let result = if let Some((path, version)) = archived {
+                source::archived(&archive(path), version).map(|view| (version.clone(), view))
+            } else {
+                map.get(id)
+                    .filter(|l| !l.path.as_os_str().is_empty())
+                    .ok_or_else(|| Error("unmapped".into()))
+                    .and_then(|l| source::read(&m, id, l, pin))
+                    .and_then(|(v, out)| {
+                        if pin.is_some_and(|p| p != &v) {
+                            Err(Error("version mismatch".into()))
+                        } else {
+                            Ok((v, out))
                         }
-                    }
-                    Err(e)
-                });
+                    })
+            };
             match result {
                 Ok((v, out)) => {
                     view.index(&m, id, out);
@@ -171,11 +297,7 @@ impl Workspace {
             }
         }
         view.resolve(&m);
-        if let Some(k) = &r.selected {
-            if !view.documents.contains_key(k) {
-                view.problems.push(format!("selection unavailable: {k}"))
-            }
-        }
+        check_selection(&r, &m, &mut view)?;
         let mut workspace = Self {
             relationships: Default::default(),
             manifest: m,
@@ -193,7 +315,10 @@ impl Workspace {
         {
             return Err(Error("unknown document key".into()));
         }
-        self.receipt.selected = key;
+        if self.receipt.selected != key {
+            self.receipt.selected = key;
+            self.receipt.sample = None;
+        }
         Ok(())
     }
     pub fn changes(&self, old: &Receipt) -> Result<Changes> {

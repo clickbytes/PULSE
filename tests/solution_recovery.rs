@@ -1,10 +1,12 @@
-use pulse::solution::{Local, Mapping, Provider, Workspace};
+use pulse::solution::{digest, Local, Mapping, Provider, Receipt, Workspace};
 use std::{fs, path::Path};
 
 const RAW: &str = include_str!("../docs/examples/solution/research.solution.json");
 const SERIES: &str = "series/a/latency.samples.json";
 const ORIGINAL: &[u8] =
     include_bytes!("../docs/examples/solution/measurements/series/a/latency.samples.json");
+const CLAIM: &str = "lab-01/latency/papers/claims/C-0013.md";
+const QUESTION: &str = "lab-01/latency/papers/questions/Q-0001.md";
 
 fn measurement(root: &Path) -> (Mapping, std::path::PathBuf) {
     let base = root.join("source");
@@ -19,6 +21,160 @@ fn measurement(root: &Path) -> (Mapping, std::path::PathBuf) {
         },
     )]);
     (mapping, series)
+}
+
+fn captured(root: &Path) -> (Mapping, std::path::PathBuf) {
+    let (mut mapping, _) = measurement(root);
+    let papers = root.join("papers");
+    for (path, data) in [
+        (
+            "claims/C-0013.md",
+            include_bytes!("../docs/examples/solution/papers/claims/C-0013.md").as_slice(),
+        ),
+        (
+            "questions/Q-0001.md",
+            include_bytes!("../docs/examples/solution/papers/questions/Q-0001.md").as_slice(),
+        ),
+    ] {
+        let destination = papers.join(path);
+        fs::create_dir_all(destination.parent().unwrap()).unwrap();
+        fs::write(destination, data).unwrap();
+    }
+    mapping.insert(
+        "papers".into(),
+        Local {
+            provider: Provider::Folder,
+            path: papers,
+        },
+    );
+    let receipt = root.join("snapshot");
+    Workspace::load(RAW.into(), &mapping)
+        .unwrap()
+        .save_selection(&receipt, true, Some(CLAIM.into()), Some("A-02".into()))
+        .unwrap();
+    (mapping, receipt)
+}
+
+#[test]
+fn receipt_rejects_foreign_or_unbound_keys_and_invalid_samples() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mapping, path) = captured(tmp.path());
+    let loaded = fs::read(&path).unwrap();
+    for key in [
+        "foreign/latency/papers/claims/C-0013.md",
+        "lab-01/replication/papers/claims/C-0013.md",
+        "lab-01/latency/papers/claims/absent.md",
+    ] {
+        let mut receipt: Receipt = serde_json::from_slice(&loaded).unwrap();
+        receipt.selected = Some(key.into());
+        fs::write(&path, serde_json::to_vec(&receipt).unwrap()).unwrap();
+        assert!(Receipt::read(&path).is_err(), "{key}");
+    }
+    let mut receipt: Receipt = serde_json::from_slice(&loaded).unwrap();
+    receipt.selected = None;
+    fs::write(&path, serde_json::to_vec(&receipt).unwrap()).unwrap();
+    assert!(Receipt::read(&path).is_err());
+
+    receipt.selected = Some(CLAIM.into());
+    receipt.sample = Some("uncaptured-sample".into());
+    fs::write(&path, serde_json::to_vec(&receipt).unwrap()).unwrap();
+    assert!(Workspace::reopen(&path, &mapping).is_err());
+
+    receipt.sample = Some("A-02".into());
+    receipt.selected = Some(QUESTION.into());
+    fs::write(&path, serde_json::to_vec(&receipt).unwrap()).unwrap();
+    assert!(Workspace::reopen(&path, &mapping).is_err());
+
+    let mut receipt: Receipt = serde_json::from_slice(&loaded).unwrap();
+    let version = receipt.versions.get_mut("measurements").unwrap();
+    let stamp = version.files.remove(SERIES).unwrap();
+    version
+        .files
+        .insert("series/outside/forged.samples.json".into(), stamp);
+    version.revision = format!(
+        "sha256:{}",
+        digest(&serde_json::to_vec(&version.files).unwrap())
+    );
+    fs::write(&path, serde_json::to_vec(&receipt).unwrap()).unwrap();
+    assert!(Receipt::read(&path).is_err());
+
+    let mut receipt: Receipt = serde_json::from_slice(&loaded).unwrap();
+    let version = receipt.versions.get_mut("measurements").unwrap();
+    version.provider = Provider::Git;
+    version.revision = format!("sha1:{}", "a".repeat(40));
+    fs::write(&path, serde_json::to_vec(&receipt).unwrap()).unwrap();
+    assert!(
+        Receipt::read(&path).is_err(),
+        "Git inventory blob has a folder digest"
+    );
+}
+
+#[test]
+fn retained_damage_stays_visible_when_current_mapping_still_matches() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mapping, path) = captured(tmp.path());
+    let pinned = Receipt::read(&path).unwrap();
+    let hash = &pinned.versions["measurements"].files[SERIES].hash;
+    let blob = tmp.path().join("snapshot.files").join(hash);
+    let mut damaged = ORIGINAL.to_vec();
+    damaged[0] ^= 1;
+    fs::write(&blob, damaged).unwrap();
+    for absent in [false, true] {
+        if absent {
+            fs::remove_file(&blob).unwrap();
+        }
+        let view = Workspace::reopen(&path, &mapping).unwrap();
+        assert!(view.view.unavailable.contains_key("measurements"));
+        assert!(view.view.documents.contains_key(CLAIM));
+        assert!(view.view.series.is_empty());
+        assert_eq!(view.receipt.sample.as_deref(), Some("A-02"));
+        assert!(view
+            .view
+            .problems
+            .iter()
+            .any(|message| message.starts_with("sample unavailable: A-02")));
+    }
+    fs::write(&blob, ORIGINAL).unwrap();
+    let document = &pinned.versions["papers"].files["claims/C-0013.md"];
+    let document_blob = tmp.path().join("snapshot.files").join(&document.hash);
+    let document_bytes = fs::read(&document_blob).unwrap();
+    fs::remove_file(&document_blob).unwrap();
+    let partial = Workspace::reopen(&path, &mapping).unwrap();
+    assert!(partial.view.unavailable.contains_key("papers"));
+    assert!(partial
+        .view
+        .series
+        .contains_key(&format!("measurements/{SERIES}")));
+    assert_eq!(partial.receipt.selected.as_deref(), Some(CLAIM));
+    assert!(partial
+        .view
+        .problems
+        .iter()
+        .any(|message| message == &format!("selection unavailable: {CLAIM}")));
+    fs::write(&document_blob, document_bytes).unwrap();
+    let mut view = Workspace::reopen(&path, &mapping).unwrap();
+    assert_eq!(view.receipt.sample.as_deref(), Some("A-02"));
+    view.select(Some(CLAIM.into())).unwrap();
+    assert_eq!(view.receipt.sample.as_deref(), Some("A-02"));
+    assert!(view.select(Some("unavailable".into())).is_err());
+    assert_eq!(view.receipt.sample.as_deref(), Some("A-02"));
+    view.select(Some(QUESTION.into())).unwrap();
+    assert!(view.receipt.sample.is_none());
+
+    let missing_value = tmp.path().join("missing-value");
+    view.save_selection(
+        &missing_value,
+        true,
+        Some(CLAIM.into()),
+        Some("A-03".into()),
+    )
+    .unwrap();
+    let restored = Workspace::reopen(&missing_value, &Mapping::new()).unwrap();
+    assert_eq!(restored.receipt.sample.as_deref(), Some("A-03"));
+    assert_eq!(
+        restored.view.series.values().next().unwrap().samples["A-03"],
+        None
+    );
 }
 
 #[test]

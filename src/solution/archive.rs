@@ -84,6 +84,7 @@ impl Workspace {
         r.selected = key;
         r.sample = sample;
         r.retained = keep;
+        r.validate()?;
         let name = path
             .file_name()
             .ok_or_else(|| Error("snapshot needs a file name".into()))?;
@@ -144,7 +145,11 @@ impl Workspace {
                 published.push(target);
                 publish_blob(&stage.path().join(hash), &mut file, hash, bytes)?;
             }
+            #[cfg(test)]
+            crash_tests::abort_at("archive complete", &path);
             receipt.persist_noclobber(&path).map_err(|e| e.error)?;
+            #[cfg(test)]
+            crash_tests::abort_at("receipt published", &path);
             Ok(())
         })();
         if result.is_err() {
@@ -154,5 +159,111 @@ impl Workspace {
             let _ = fs::remove_dir(&dir);
         }
         result
+    }
+}
+
+#[cfg(test)]
+mod crash_tests {
+    use super::*;
+    use crate::solution::{Local, Mapping};
+    use std::process::Command;
+
+    const DESTINATION: &str = "PULSE_SNAPSHOT_TEST_DESTINATION";
+    const BOUNDARY: &str = "PULSE_SNAPSHOT_TEST_BOUNDARY";
+    const MEASUREMENT: &[u8] =
+        include_bytes!("../../docs/examples/solution/measurements/series/a/latency.samples.json");
+    const RAW: &str = include_str!("../../docs/examples/solution/research.solution.json");
+    const SERIES: &str = "series/a/latency.samples.json";
+
+    pub(super) fn abort_at(boundary: &str, path: &Path) {
+        if std::env::var(BOUNDARY).as_deref() == Ok(boundary)
+            && std::env::var_os(DESTINATION).as_deref() == Some(path.as_os_str())
+        {
+            let mut output = io::stdout().lock();
+            writeln!(output, "aborting snapshot: {boundary}").unwrap();
+            output.flush().unwrap();
+            std::process::abort();
+        }
+    }
+
+    fn mapping(root: &Path) -> Mapping {
+        Mapping::from([(
+            "measurements".into(),
+            Local {
+                path: root.join("source"),
+                provider: Provider::Folder,
+            },
+        )])
+    }
+
+    #[test]
+    #[ignore = "spawn only from the isolated publication test"]
+    fn snapshot_worker() {
+        let destination = std::path::PathBuf::from(std::env::var_os(DESTINATION).unwrap());
+        let w = Workspace::load(RAW.into(), &mapping(destination.parent().unwrap())).unwrap();
+        w.save(&destination, true).unwrap();
+        panic!("snapshot returned without reaching the requested abort boundary");
+    }
+
+    #[test]
+    fn aborted_publication_reopens_only_after_receipt_marker() {
+        let workspace_target = Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
+        let project_path = if workspace_target.is_dir() {
+            workspace_target.as_path()
+        } else {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+        };
+        for parent in [std::env::temp_dir(), project_path.to_owned()] {
+            for (boundary, committed) in [("archive complete", false), ("receipt published", true)]
+            {
+                let temp = tempfile::tempdir_in(&parent).unwrap();
+                let root = temp.path().canonicalize().unwrap();
+                let source = root.join("source").join(SERIES);
+                fs::create_dir_all(source.parent().unwrap()).unwrap();
+                fs::write(&source, MEASUREMENT).unwrap();
+                let destination = root.join("snapshot");
+                let output = Command::new(std::env::current_exe().unwrap())
+                    .args([
+                        "--exact",
+                        "solution::archive::crash_tests::snapshot_worker",
+                        "--ignored",
+                        "--nocapture",
+                    ])
+                    .current_dir(&root)
+                    .env(DESTINATION, &destination)
+                    .env(BOUNDARY, boundary)
+                    .output()
+                    .unwrap();
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                assert!(
+                    stdout.contains(&format!("aborting snapshot: {boundary}")),
+                    "{}: {stdout}\n{stderr}",
+                    root.display()
+                );
+                assert!(!output.status.success());
+                assert!(!stderr.contains("panicked"));
+
+                let reserved = archive(&destination);
+                let blob = reserved.join(source::digest(MEASUREMENT));
+                assert_eq!(fs::read(&blob).unwrap(), MEASUREMENT);
+                let w = Workspace::load(RAW.into(), &mapping(&root)).unwrap();
+                assert!(w.save(&destination, true).is_err());
+                assert_eq!(fs::read(&blob).unwrap(), MEASUREMENT);
+                let recovered = if committed {
+                    destination
+                } else {
+                    assert!(!destination.exists());
+                    assert!(Workspace::reopen(&destination, &Mapping::new()).is_err());
+                    let retry = root.join("retry");
+                    w.save(&retry, true).unwrap();
+                    retry
+                };
+                fs::write(source, b"newer unpinned contents").unwrap();
+                let reopened = Workspace::reopen(&recovered, &Mapping::new()).unwrap();
+                let series = reopened.view.series.values().next().unwrap();
+                assert_eq!(series.samples["A-02"], Some(18.4));
+            }
+        }
     }
 }

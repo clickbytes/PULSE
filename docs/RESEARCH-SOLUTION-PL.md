@@ -47,7 +47,7 @@ W sekcji „Historia” można zaznaczyć „Potwierdź wizytę przy zapisie”.
 
 Lista wpływu pokazuje zmiany powiązań, dostępności źródła i plików w zakresie badania. Sam ruch gałęzi Git poza obserwowanym katalogiem pozostaje widoczny na liście repozytoriów. Zmiana wejścia wskazuje miejsce do sprawdzenia. Ocena tezy pozostaje osobną decyzją.
 
-Przy zachowywaniu kopii PULSE sprawdza każdą pozycję z pierwotnego spisu, przygotowuje pliki na tym samym woluminie i publikuje dokument sesji na końcu. Wymaga to obsługi dowiązań twardych. Jeśli po przerwaniu pozostał katalog `.files` bez dokumentu, użyj nowej nazwy. Istniejące pliki pozostaną nienaruszone.
+Przy zachowywaniu kopii PULSE sprawdza każdą pozycję z pierwotnego spisu, przygotowuje pliki na tym samym woluminie i publikuje dokument sesji na końcu. Na Windows zapis działa również na exFAT. Na innych systemach publikacja dokumentu bez nadpisywania może wymagać obsługi dowiązań twardych. [Opis odzyskiwania](SOLUTION-RECOVERY.md) podaje zakres testów i zasady kontroli archiwum. Jeśli po przerwaniu pozostał katalog `.files` bez dokumentu, użyj nowej nazwy. Istniejące pliki pozostaną nienaruszone.
 
 ```powershell
 $solution = 'docs/examples/solution/research.solution.json'
