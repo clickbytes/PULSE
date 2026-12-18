@@ -83,3 +83,25 @@ fn refresh_reports_removed_documents_and_samples_without_substituting() {
     assert!(nav.forward.is_empty());
     assert!(nav.history.is_empty());
 }
+
+#[test]
+fn opening_a_specific_sample_is_atomic_and_uses_one_history_step() {
+    let w = workspace();
+    let mut nav = Navigation::default();
+    nav.apply(&w, Navigate::Node("replication".into())).unwrap();
+    let origin = nav.current.clone();
+    let select = |s: &str| Navigate::DocumentSample {
+        document: "lab-01/latency/papers/claims/C-0013.md".into(),
+        sample: s.into(),
+    };
+    assert!(nav.apply(&w, select("unknown")).is_err());
+    assert_eq!(nav.current, origin);
+    assert!(nav.history.is_empty() && nav.tabs.is_empty());
+    nav.apply(&w, select("A-02")).unwrap();
+    assert_eq!(nav.current.sample.as_deref(), Some("A-02"));
+    assert_eq!(nav.history.len(), 1);
+    nav.apply(&w, Navigate::Back).unwrap();
+    assert_eq!(nav.current, origin);
+    nav.apply(&w, Navigate::Forward).unwrap();
+    assert_eq!(nav.current.sample.as_deref(), Some("A-02"));
+}

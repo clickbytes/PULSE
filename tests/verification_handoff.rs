@@ -426,3 +426,37 @@ fn upgrades_first_verification_schema_without_losing_source_tasks() {
     );
     assert_eq!(store.handoff(&id).unwrap().unwrap().task, task);
 }
+
+#[test]
+fn operator_trace_never_redirects_to_another_attempt_or_recipient_revision() {
+    let tmp = tempfile::tempdir().unwrap();
+    let demo = demo(tmp.path());
+    let w = &demo.workspace;
+    let mut store = VerificationStore::open(&demo.db).unwrap();
+    let (task, attempt) = run(&mut store, w, Some(Decision::Accept));
+    enable(&mut store, w, "enable", true);
+    let id = create(
+        &mut store,
+        w,
+        "send",
+        &propose(&task, &attempt, "replication", "inspect", None),
+    );
+    let mut h = store.handoff(&id).unwrap().unwrap();
+    store
+        .execute(
+            "retry",
+            &Action::Retry {
+                task,
+                attempt: attempt.clone(),
+                requested_by: "Author".into(),
+            },
+        )
+        .unwrap();
+    let task = store.tasks().unwrap().pop().unwrap();
+    assert_eq!(h.recorded_attempt(&task).unwrap().id, attempt);
+    assert_eq!(h.recipient_study(w), Some("replication"));
+    h.recipient.revision = "other".into();
+    assert!(h.recipient_study(w).is_none());
+    h.payload.assessment = "unrelated".into();
+    assert!(h.recorded_attempt(&task).is_none());
+}

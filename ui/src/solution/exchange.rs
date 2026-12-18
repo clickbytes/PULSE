@@ -6,6 +6,7 @@ use widgets::{field, identifier, reveal_focus, Lang};
 
 #[cfg(test)]
 mod tests;
+mod trail;
 
 #[derive(PartialEq, Eq)]
 struct Scope {
@@ -35,6 +36,7 @@ impl Studio {
         if path.is_empty() || self.replay.is_some() {
             return;
         }
+        let mut navigate = None;
         let mut reload = false;
         let mut action = None;
         let desk = &mut self.desk;
@@ -96,7 +98,10 @@ impl Studio {
                     ui.push_id(&item.id, |ui| {
                         let reason = desk.reasons.entry(item.id.clone()).or_default();
                         let active = enabled && item.policy_generation == history.generation;
-                        let exact_recipient = item.recipient.revision == w.receipt.manifest_hash;
+                        let exact_recipient = item.recipient_study(w).is_some();
+                        if let Some(next) = trail::show(ui, l, w, item, tasks) {
+                            navigate = Some(next);
+                        }
                         if let Some(next) =
                             review(ui, l, item, actor, reason, active, exact_recipient)
                         {
@@ -107,6 +112,16 @@ impl Studio {
             });
             reveal_focus(panel.header_response);
         });
+        if let Some(command) = navigate {
+            match self.nav.apply(w, command) {
+                Ok(()) => {
+                    self.checks.shown = false;
+                    self.drawer = false;
+                }
+                Err(e) => self.error(e),
+            }
+            return;
+        }
         if reload || action.is_some() {
             let path = path.to_owned();
             let snapshot = w.clone();

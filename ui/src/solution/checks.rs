@@ -226,11 +226,13 @@ impl Studio {
             }
         });
         if let Some((key, id)) = show {
-            match self
-                .nav
-                .apply(w, Navigate::Document(key))
-                .and_then(|_| self.nav.apply(w, Navigate::Sample(id)))
-            {
+            match self.nav.apply(
+                w,
+                Navigate::DocumentSample {
+                    document: key,
+                    sample: id,
+                },
+            ) {
                 Ok(()) => self.checks.shown = false,
                 Err(e) => self.error(e),
             }

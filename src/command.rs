@@ -29,6 +29,7 @@ pub enum Navigate {
     Document(String),
     Close(String),
     Sample(String),
+    DocumentSample { document: String, sample: String },
     Back,
     Forward,
 }
@@ -135,6 +136,15 @@ impl Navigation {
                     return Ok(());
                 }
                 next.node = self.current.node.clone();
+            }
+            Navigate::DocumentSample { document, sample } => {
+                if !Self::has_sample(view, &document, &sample) {
+                    return Err(Error("sample unavailable".into()));
+                }
+                next.node = view.view.documents[&document].node.clone();
+                self.samples.insert(document.clone(), sample.clone());
+                next.document = Some(document);
+                next.sample = Some(sample);
             }
             Navigate::Sample(id) => {
                 let Some(key) = &self.current.document else {

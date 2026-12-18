@@ -77,3 +77,9 @@ cargo run -p pulse -- verify audit $db --id $item
 ~~~
 
 Responses are `dismiss`, `defer` or `request_verification`. The last choice records a request. Running another check needs a separate explicit action. Disabling transfers blocks new sharing and invalidates outstanding approvals. A delivered item stays readable and answerable until withdrawal. A `withdraw` action takes `handoff`, `actor` and `reason`. The audit command shows historical records including withdrawn ones. Anyone with direct database access can inspect all local data. Actor names describe the workflow and provide no authentication.
+
+## Follow a handoff after restart
+
+Open the same solution, choose **Checks**, enter the database path and use **Load tasks**. Under **Local handoffs** load the history and expand **Decision trail** for the relevant transfer. Its task, attempt, assessment, route and reason belong to that transfer, including when a later retry exists. **Open recipient study** requires the recorded solution revision. **Open handoff sample** requires the exact source document, measurement and sample. Back returns to the previous study in a single step. A missing original remains visible as a diagnostic, with no link to a replacement.
+
+The Windows [two-process test](../ui/tests/solution_journey.rs) exercises these controls against a temporary SQLite file. Run `cargo test -p pulse-ui --test solution_journey`. Its ignored helper is launched explicitly from the parent test. The parent verifies the actual agent-independent result, including one accepted observation of A-02 at 18.4 ms, the purpose, pinned recipient, response, unchanged attempt and byte-equivalent serialized task and handoff records after reopening. This is a local headless egui test. It does not measure a person's ability to discover controls or authenticate either operator.

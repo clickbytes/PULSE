@@ -2,7 +2,8 @@
 //! Disabling the policy blocks new proposals, approvals and deliveries. A delivery
 //! remains readable and answerable by its exact recipient while its route stays valid.
 use super::{
-    read_task, required, storage, CheckResult, Decision, FrozenInput, Result, VerificationStore,
+    read_task, required, storage, Attempt, CheckResult, Decision, FrozenInput, FrozenSample,
+    Result, Task, VerificationStore,
 };
 use crate::{
     git::Error,
@@ -363,6 +364,10 @@ fn source(
         .last()
         .filter(|item| item.id == attempt)
         .ok_or_else(|| Error("handoff source attempt stale".into()))?;
+    Ok((sender, assessed_payload(target, attempt)?))
+}
+
+fn assessed_payload(target: &FrozenSample, attempt: &Attempt) -> Result<HandoffPayload> {
     let assessment = attempt
         .assessment
         .as_ref()
@@ -387,7 +392,35 @@ fn source(
         document: target.inputs.document_input.clone(),
         measurement: target.inputs.measurement.clone(),
     };
-    Ok((sender, payload))
+    Ok(payload)
+}
+
+impl Handoff {
+    /// Historical inspection remains available after a retry. Only the exact recorded
+    /// attempt may explain this delivery, even if a newer attempt has the same value.
+    pub fn recorded_attempt<'a>(&self, task: &'a Task) -> Option<&'a Attempt> {
+        if self.task != task.id
+            || self.lab != task.target.lab()
+            || self.solution != task.target.solution()
+        {
+            return None;
+        }
+        let attempt = task.attempts.iter().find(|a| a.id == self.attempt)?;
+        if attempt.finding.as_ref()?.id != self.payload.finding
+            || assessed_payload(&task.target, attempt).ok()? != self.payload
+        {
+            return None;
+        }
+        Some(attempt)
+    }
+
+    pub fn recipient_study<'a>(&'a self, w: &Workspace) -> Option<&'a str> {
+        let (_, id) = self.recipient.key.rsplit_once('/')?;
+        (self.lab == w.manifest.lab_id
+            && self.solution == w.manifest.solution_id
+            && study(w, id).ok()? == self.recipient)
+            .then_some(id)
+    }
 }
 
 fn check_route(connection: &Connection, workspace: &Workspace, handoff: &Handoff) -> Result<()> {
