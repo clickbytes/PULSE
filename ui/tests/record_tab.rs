@@ -779,11 +779,11 @@ fn a_record_tab_for_an_unknown_id_says_it_is_absent() {
 /// U01: keyboard focus, the selected Queue row and the active record tab are three things.
 /// With Q-0001 selected and the tab C-0013 active, the document's actions act on C-0013 and
 /// J/K move only inside the list that has focus.
+///
+/// The tab C-0013 is open and active when this starts; the helper never opens it.
 fn acts_on_the_active_tab_not_the_selection(w: &mut Win) {
     assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
-    w.h.state_mut().open_record_tab("C-0013");
-    w.settle();
-    w.h.run();
+    assert_eq!(tabs_of(w, "C-0013"), 1);
     assert_eq!(w.h.state().model.focus, Tab::Inspector);
 
     // J/K with the document focused move nothing.
@@ -798,11 +798,11 @@ fn acts_on_the_active_tab_not_the_selection(w: &mut Win) {
     assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
 
     // Back in the document, Enter does the same for the document, not for Q-0001.
-    w.h.state_mut().model.graph_target = None;
-    w.h.state_mut().model.graph_return = None;
-    w.h.state_mut().open_record_tab("C-0013");
+    w.h.get_by_label("Back to document").click();
     w.settle();
     w.h.run();
+    assert!(w.h.state().model.graph_target.is_none());
+    assert_eq!(w.h.state().model.focus, Tab::Inspector);
     w.key(Key::Enter);
     w.settle();
     assert_eq!(graph_center(w), "C-0013", "Enter");
@@ -822,6 +822,9 @@ fn document_actions_follow_the_active_tab_not_the_selected_row() {
     let mut w = window();
     w.select("Q-0001");
     w.clear_filter();
+    w.h.state_mut().open_record_tab("C-0013");
+    w.settle();
+    w.h.run();
     acts_on_the_active_tab_not_the_selection(&mut w);
 }
 
@@ -849,10 +852,20 @@ fn jk_move_only_inside_the_list_that_has_focus() {
     w.key(Key::K);
     assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
     // Focus on Evidence: J moves the evidence cursor, not the selection.
+    // (Q-0001 rests on nothing, so the cursor is walked on C-0013, which has sources.)
+    w.select("C-0013");
+    w.clear_filter();
     w.h.state_mut().focus_tab(Tab::Evidence);
     w.h.run();
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("C-0013"));
+    let before = w.h.state().model.ev_cursor;
     w.key(Key::J);
-    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("C-0013"));
+    assert_ne!(
+        w.h.state().model.ev_cursor,
+        before,
+        "J moved the evidence cursor"
+    );
 }
 
 #[test]
@@ -869,7 +882,22 @@ fn document_actions_still_follow_the_tab_after_switching_projects_and_back() {
     w.h.state_mut().model.open_repo(&original);
     w.settle();
     w.h.run();
+    // The tab came through the round trip by itself; nothing reopens it.
+    assert_eq!(tabs_of(&w, "C-0013"), 1, "the record tab survived");
+    assert!(
+        matches!(
+            w.h.state().model.records.get("C-0013"),
+            Some((_, Ok(i))) if i.id == "C-0013"
+        ),
+        "and its record loaded again"
+    );
+    assert!(w.has(C13_TITLE));
     w.select("Q-0001");
     w.clear_filter();
+    // Back on the tab, as a click on it does.
+    w.h.get_by_role_and_label(egui::accesskit::Role::Tab, "C-0013")
+        .click();
+    w.settle();
+    w.h.run();
     acts_on_the_active_tab_not_the_selection(&mut w);
 }

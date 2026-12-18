@@ -411,3 +411,106 @@ fn choosing_a_source_keeps_the_open_document() {
 }
 
 const C13_TITLE: &str = "S08 Lost City methane: its carbon is radiocarbon-dead";
+
+/// A double click on the lowest visible Queue row opens that row. The first click selects it, which
+/// used to scroll the table, so the second click landed on another row.
+#[test]
+fn a_double_click_on_the_lowest_visible_queue_row_opens_that_row() {
+    // The lowest row is whole in some heights and cut by the edge in others.
+    let mut cut = 0;
+    for height in (440..=560).step_by(8) {
+        cut += usize::from(double_click_the_lowest_queue_row(height as f32));
+    }
+    assert!(cut > 0, "some heights cut the lowest row");
+}
+
+/// Double-clicks the lowest row that shows at all; says whether the edge cut it.
+fn double_click_the_lowest_queue_row(height: f32) -> bool {
+    use pulse_ui::DockExt;
+    let mut w = support::window_sized(egui::vec2(1280.0, height));
+    let ids: Vec<String> =
+        w.h.state()
+            .model
+            .queue_view()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .rows
+            .iter()
+            .map(|r| r.id.clone())
+            .collect();
+    // The Queue's own area: rows are drawn below its tab bar and header, down to its bottom edge.
+    let area = {
+        let path = w.h.state().dock.find_kind(pulse_ui::Tab::Queue).unwrap();
+        w.h.state().dock.main_surface()[path.node].rect().unwrap()
+    };
+    // A row is 31 px high; a row the edge cuts shows only its upper part.
+    const ROW: f32 = 31.0;
+    let visible: Vec<(String, egui::Pos2, bool)> = ids
+        .iter()
+        .filter_map(|id| {
+            let c =
+                w.h.query_all_by_label(id)
+                    .map(|n| n.rect().center())
+                    .find(|p| {
+                        p.x > area.left() + 20.0 && p.x < area.right() && p.y > area.top() + 40.0
+                    })?;
+            let (top, bottom) = (c.y - ROW / 2.0, c.y + ROW / 2.0);
+            if top >= area.bottom() - 4.0 {
+                return None;
+            }
+            let shown_bottom = bottom.min(area.bottom() - 1.0);
+            Some((
+                id.clone(),
+                egui::pos2(c.x, (top + shown_bottom) / 2.0),
+                bottom > area.bottom(),
+            ))
+        })
+        .collect();
+    assert!(
+        visible.len() < ids.len(),
+        "the window is small enough for rows to lie below"
+    );
+    let (id, pos, was_cut) = visible
+        .iter()
+        .max_by(|a, b| a.1.y.total_cmp(&b.1.y))
+        .cloned()
+        .expect("a visible row");
+    // As with a hand: the table has drawn the frames between the two clicks.
+    w.h.event(egui::Event::PointerMoved(pos));
+    w.h.run();
+    w.h.ctx
+        .options_mut(|o| o.input_options.max_double_click_delay = 2.0);
+    for click in 0..2 {
+        for pressed in [true, false] {
+            w.h.event(egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            });
+        }
+        w.h.step();
+        if click == 0 {
+            for _ in 0..3 {
+                w.h.step();
+            }
+        }
+    }
+    w.settle();
+    w.h.run();
+    assert_eq!(
+        tabs_of(&w, &id),
+        1,
+        "height {height}: the double-clicked row {id} opened"
+    );
+    let tabs =
+        w.h.state()
+            .dock
+            .iter_all_tabs()
+            .filter(|(_, t)| t.record.is_some())
+            .count();
+    assert_eq!(tabs, 1, "and no other record opened");
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some(id.as_str()));
+    was_cut
+}

@@ -285,11 +285,8 @@ fn a_truncated_relations_header_names_the_limit_of_the_view() {
     assert!(h.query_by_label_contains(&expect).is_some(), "{expect}");
 }
 
-/// Zooming in keeps the centre node in the canvas (the scroll offset used to stay where it was, so
-/// the node slid away from the view).
-#[test]
-fn zooming_in_keeps_the_centre_node_in_view() {
-    let (_t, repo) = clone_bundle("half-life-3");
+fn relations_window() -> (tempfile::TempDir, Harness<'static, PulseApp>) {
+    let (t, repo) = clone_bundle("half-life-3");
     let app = PulseApp::new(Some(&repo));
     let mut h = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
@@ -303,28 +300,90 @@ fn zooming_in_keeps_the_centre_node_in_view() {
     settle(&mut h);
     h.get_by_label("Relations").click();
     settle(&mut h);
+    (t, h)
+}
+
+/// The canvas of the Relations tab, between its first row of buttons and the History tab.
+fn canvas_of(h: &Harness<'_, PulseApp>) -> egui::Rect {
+    let hops = h.get_by_label("2 hops").rect();
+    let fit = h.get_by_label("Fit").rect();
+    let history = h.query_all_by_label("History").next().unwrap().rect();
+    egui::Rect::from_min_max(
+        egui::pos2(hops.left() - 12.0, hops.bottom()),
+        egui::pos2(fit.right() + 12.0, history.top()),
+    )
+}
+
+/// Asserts that the graph's centre node `id` lies inside the canvas.
+fn assert_centre_in_view(h: &Harness<'_, PulseApp>, id: &str, when: &str) {
+    let canvas = canvas_of(h);
+    let centre = h
+        .query_all_by_label(id)
+        .map(|n| n.rect().center())
+        .find(|p| p.x >= canvas.left() && p.x <= canvas.right() && p.y >= canvas.top());
+    let centre = centre.unwrap_or_else(|| {
+        let all: Vec<_> = h.query_all_by_label(id).map(|n| n.rect()).collect();
+        panic!("{when}: no centre node {id}: {all:?} in {canvas:?}")
+    });
+    assert!(
+        canvas.contains(centre),
+        "{when}: the centre node {centre:?} left the canvas {canvas:?}"
+    );
+}
+
+/// Zooming in keeps the centre node in the canvas (the scroll offset used to stay where it was, so
+/// the node slid away from the view).
+#[test]
+fn zooming_in_keeps_the_centre_node_in_view() {
+    let (_t, mut h) = relations_window();
     for step in 0..6 {
-        let hops = h.get_by_label("2 hops").rect();
-        let fit = h.get_by_label("Fit").rect();
-        let history = h.query_all_by_label("History").next().unwrap().rect();
-        let canvas = egui::Rect::from_min_max(
-            egui::pos2(hops.left() - 12.0, hops.bottom()),
-            egui::pos2(fit.right() + 12.0, history.top()),
-        );
-        let centre = h
-            .query_all_by_label("C-0013")
-            .map(|n| n.rect().center())
-            .find(|p| p.x >= canvas.left() && p.x <= canvas.right() && p.y >= canvas.top());
-        let centre = centre.unwrap_or_else(|| {
-            let all: Vec<_> = h.query_all_by_label("C-0013").map(|n| n.rect()).collect();
-            panic!("no centre node at zoom step {step}: {all:?} in {canvas:?}")
-        });
-        assert!(
-            canvas.contains(centre),
-            "step {step}: the centre node {centre:?} left the canvas {canvas:?}"
-        );
+        assert_centre_in_view(&h, "C-0013", &format!("zoom step {step}"));
         h.get_by_label("Zoom in").click();
         settle(&mut h);
         h.run();
+    }
+}
+
+/// A changed depth or a changed centre record starts with the centre node in view, however far
+/// the canvas was zoomed and scrolled before.
+#[test]
+fn changing_hops_or_the_centre_keeps_the_centre_node_in_view() {
+    let (_t, mut h) = relations_window();
+    for _ in 0..5 {
+        h.get_by_label("Zoom in").click();
+        settle(&mut h);
+        h.run();
+    }
+    assert_centre_in_view(&h, "C-0013", "zoomed in");
+    h.get_by_label("1 hop").click();
+    settle(&mut h);
+    h.run();
+    assert_centre_in_view(&h, "C-0013", "after 1 hop");
+    h.get_by_label("2 hops").click();
+    settle(&mut h);
+    h.run();
+    assert_centre_in_view(&h, "C-0013", "after 2 hops");
+    // Another centre: a click on a neighbour makes it the centre.
+    let canvas = canvas_of(&h);
+    let node = h
+        .query_all_by_label("S-0007")
+        .map(|n| n.rect().center())
+        .find(|p| canvas.contains(*p));
+    if let Some(pos) = node {
+        h.event(egui::Event::PointerMoved(pos));
+        h.run();
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            });
+            h.step();
+        }
+        settle(&mut h);
+        h.run();
+        assert_eq!(h.state().model.ui.selected.as_deref(), Some("S-0007"));
+        assert_centre_in_view(&h, "S-0007", "after a new centre");
     }
 }

@@ -650,6 +650,11 @@ enum Item<'a> {
     Row(&'a QueueRow),
 }
 
+/// Remembers, for the next frame, that the pointer chose a Queue row.
+fn remember_pointer_row(response: &egui::Response, key: egui::Id, id: String) {
+    response.ctx.data_mut(|d| d.insert_temp(key, id));
+}
+
 pub fn queue(
     ui: &mut egui::Ui,
     m: &Model,
@@ -716,8 +721,10 @@ pub fn queue(
             .iter()
             .position(|i| matches!(i, Item::Row(r) if r.id == s))
     });
+    let clicked_key = egui::Id::unique("pulse-queue-clicked");
     ui.scope(|ui| {
         ui.style_mut().interaction.selectable_labels = false;
+        let ctx = ui.ctx().clone();
         let (id_w, status_w) = column_widths(ui, &q.rows);
         let mut table = TableBuilder::new(ui)
             .sense(Sense::click())
@@ -729,7 +736,10 @@ pub fn queue(
             .column(Column::remainder().clip(true));
         if loading.is_none() && m.scroll_to_selected {
             acts.push(crate::PanelAction::SelectionScrolled);
-            if let Some(i) = scroll_idx {
+            // A row the pointer chose is under the pointer already: scrolling it would move the
+            // rows under a double click, so the second click would land on another row.
+            let clicked = ctx.data_mut(|d| d.remove_temp::<String>(clicked_key));
+            if let Some(i) = scroll_idx.filter(|_| clicked.as_deref() != selected) {
                 table = table.scroll_to_row(i + 1, None);
             }
         }
@@ -840,6 +850,7 @@ pub fn queue(
                             let response = row.response();
                             if response.clicked() {
                                 out.push(Command::Select(r.id.clone()));
+                                remember_pointer_row(&response, clicked_key, r.id.clone());
                             }
                             // One click previews; a double click opens the record's own tab.
                             if response.double_clicked() {

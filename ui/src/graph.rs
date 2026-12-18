@@ -10,7 +10,9 @@
 #![allow(non_snake_case)]
 use std::collections::{BTreeMap, VecDeque};
 
-use eframe::egui::{self, pos2, vec2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke};
+use eframe::egui::{
+    self, pos2, vec2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, Vec2,
+};
 use pulse::command::Command;
 use pulse::view::GraphView;
 
@@ -40,6 +42,8 @@ fn DOT() -> Color32 {
     theme::LINE()
 }
 const GRID: f32 = 18.0;
+/// The clearance an edge keeps from a node's disc and labels, at zoom 1.
+const ROUTE_MARGIN: f32 = 6.0;
 const GLOW_RADIUS: f32 = 260.0;
 const GLOW_SEGMENTS: u32 = 64;
 // A node's disc, the text of a title, the chip behind an edge's field name.
@@ -173,28 +177,30 @@ pub(crate) fn segment_hits_rect(a: Pos2, b: Pos2, r: Rect) -> bool {
     t0 <= t1
 }
 
-/// The points of an edge from `a` to `b` that does not cross any of `obstacles` (the label
-/// rectangles of the other nodes): a straight line when it is clear, else bent round the
-/// corners of the rectangle in its way. A rectangle that cannot be passed leaves the line as it is.
-pub(crate) fn route_edge(a: Pos2, b: Pos2, obstacles: &[Rect]) -> Vec<Pos2> {
-    const MARGIN: f32 = 6.0;
+/// The points of an edge from `a` to `b` that does not cross any of `obstacles` (the discs and
+/// labels of the other nodes): a straight line when it is clear, else bent round the rectangle in
+/// its way, by one corner or by the two corners of one side. `margin` is the clearance kept round
+/// a rectangle. A rectangle that cannot be passed is left alone and the others are still avoided.
+pub(crate) fn route_edge(a: Pos2, b: Pos2, obstacles: &[Rect], margin: f32) -> Vec<Pos2> {
     let mut path = vec![a, b];
-    for _ in 0..obstacles.len() * 2 + 2 {
+    let mut impassable: Vec<Rect> = vec![];
+    for _ in 0..obstacles.len() * 3 + 3 {
         let hit = (0..path.len() - 1).find_map(|i| {
             obstacles
                 .iter()
+                .filter(|r| !impassable.contains(r))
                 .find(|r| segment_hits_rect(path[i], path[i + 1], **r))
                 .map(|r| (i, *r))
         });
         let Some((i, r)) = hit else { break };
         let (from, to) = (path[i], path[i + 1]);
-        let around = r.expand(MARGIN);
-        let corners = [
+        let around = r.expand(margin);
+        let (lt, rt, lb, rb) = (
             around.left_top(),
             around.right_top(),
             around.left_bottom(),
             around.right_bottom(),
-        ];
+        );
         let clear = |p: Pos2, q: Pos2| !segment_hits_rect(p, q, r);
         let length = |ws: &[Pos2]| {
             let mut at = from;
@@ -206,16 +212,13 @@ pub(crate) fn route_edge(a: Pos2, b: Pos2, obstacles: &[Rect]) -> Vec<Pos2> {
             sum
         };
         // One corner when it is enough, else the two corners of one side, the nearer first.
-        let mut options: Vec<Vec<Pos2>> = corners
-            .iter()
-            .filter(|w| clear(from, **w) && clear(**w, to))
-            .map(|w| vec![*w])
+        let mut options: Vec<Vec<Pos2>> = [lt, rt, lb, rb]
+            .into_iter()
+            .filter(|w| clear(from, *w) && clear(*w, to))
+            .map(|w| vec![w])
             .collect();
         if options.is_empty() {
-            for pair in [
-                [around.left_top(), around.right_top()],
-                [around.left_bottom(), around.right_bottom()],
-            ] {
+            for pair in [[lt, rt], [lb, rb], [lt, lb], [rt, rb]] {
                 let [w1, w2] = if (pair[0] - from).length() <= (pair[1] - from).length() {
                     pair
                 } else {
@@ -226,32 +229,43 @@ pub(crate) fn route_edge(a: Pos2, b: Pos2, obstacles: &[Rect]) -> Vec<Pos2> {
                 }
             }
         }
-        let Some(best) = options
+        match options
             .into_iter()
             .min_by(|x, y| length(x).total_cmp(&length(y)))
-        else {
-            break;
-        };
-        for (k, w) in best.into_iter().enumerate() {
-            path.insert(i + 1 + k, w);
+        {
+            Some(best) => {
+                for (k, w) in best.into_iter().enumerate() {
+                    path.insert(i + 1 + k, w);
+                }
+            }
+            None => impassable.push(r),
         }
     }
     path
 }
 
-/// The point half way along a polyline, and the direction of the segment it falls on.
-fn polyline_middle(path: &[Pos2]) -> (Pos2, egui::Vec2) {
+/// The point at `fraction` (0 to 1) of the way along a polyline.
+fn point_along(path: &[Pos2], fraction: f32) -> Pos2 {
     let total: f32 = path.windows(2).map(|w| (w[1] - w[0]).length()).sum();
-    let mut left = total / 2.0;
+    let mut left = total * fraction;
     for w in path.windows(2) {
         let len = (w[1] - w[0]).length();
-        if left <= len || len == 0.0 {
-            let t = if len == 0.0 { 0.0 } else { left / len };
-            return (w[0] + (w[1] - w[0]) * t, (w[1] - w[0]).normalized());
+        if left <= len && len > 0.0 {
+            return w[0] + (w[1] - w[0]) * (left / len);
         }
         left -= len;
     }
-    (path[0], vec2(1.0, 0.0))
+    path[path.len() - 1]
+}
+
+/// Where the chip with the field name of an edge goes: the middle of the path if it is clear of
+/// `avoid` (the node labels and the chips already placed), else the nearest clear place along it.
+/// `None` when the whole path is covered; the field is then in the node's hover text.
+pub(crate) fn chip_spot(path: &[Pos2], size: egui::Vec2, avoid: &[Rect]) -> Option<Rect> {
+    [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9]
+        .into_iter()
+        .map(|f| Rect::from_center_size(point_along(path, f), size))
+        .find(|chip| !avoid.iter().any(|r| r.intersects(*chip)))
 }
 
 /// The scroll offset that keeps the anchor (the centre node) where it was on the screen when the
@@ -270,6 +284,30 @@ pub(crate) fn offset_after_zoom(
     let on_screen = on_screen.max(lo).min(viewport - lo);
     let max = (content_new - viewport).max(vec2(0.0, 0.0));
     (anchor_new - on_screen).max(vec2(0.0, 0.0)).min(max)
+}
+
+/// The scroll offset that puts the anchor (the centre node) in the middle of the viewport, kept
+/// inside the content.
+pub(crate) fn centre_offset(
+    anchor: egui::Vec2,
+    viewport: egui::Vec2,
+    content: egui::Vec2,
+) -> egui::Vec2 {
+    let max = (content - viewport).max(vec2(0.0, 0.0));
+    (anchor - viewport / 2.0).max(vec2(0.0, 0.0)).min(max)
+}
+
+/// What one drawing of the graph is: its centre record, its depth and its commit.
+type ViewKey = (String, usize, String);
+
+/// The last frame's view of the graph: for which drawing, at what zoom, where the centre node
+/// was in the content and how far the canvas was scrolled.
+#[derive(Clone)]
+struct ViewState {
+    key: ViewKey,
+    zoom: f32,
+    anchor: egui::Vec2,
+    offset: egui::Vec2,
 }
 
 /// The Relations tab.
@@ -367,16 +405,25 @@ pub fn relations(
     let viewport = vec2(ui.available_width(), height);
     let content = (size * z).max(viewport);
     let anchor = content / 2.0 + (centre_at - bbox_centre) * z;
-    let last = ui.data(|d| d.get_temp::<(String, f32, egui::Vec2, egui::Vec2)>(view_key));
+    // The view belongs to one drawing: this record, this depth, this commit. Another one starts
+    // with its centre node in the middle of the canvas.
+    let key = (g.center.clone(), g.hops, g.commit.clone());
+    let last = ui.data(|d| d.get_temp::<ViewState>(view_key));
     // The new offset is applied one frame later, when the area knows the size of the new content
-    // (an offset beyond the end of the old content springs back).
+    // (an offset beyond the end of the old content springs back). An offset made for another
+    // drawing is dropped.
     let apply_key = egui::Id::unique("pulse-graph-apply");
-    let apply = ui.data_mut(|d| d.remove_temp::<egui::Vec2>(apply_key));
-    let pending = last
-        .filter(|(id, z_old, ..)| *id == g.center && (z_old - z).abs() > f32::EPSILON)
-        .map(|(_, _, anchor_old, offset_old)| {
-            offset_after_zoom(offset_old, anchor_old, anchor, viewport, content)
-        });
+    let apply = ui
+        .data_mut(|d| d.remove_temp::<(ViewKey, egui::Vec2)>(apply_key))
+        .filter(|(k, _)| *k == key)
+        .map(|(_, off)| off);
+    let pending = match &last {
+        Some(v) if v.key == key && (v.zoom - z).abs() > f32::EPSILON => Some(offset_after_zoom(
+            v.offset, v.anchor, anchor, viewport, content,
+        )),
+        Some(v) if v.key == key => None,
+        _ => Some(centre_offset(anchor, viewport, content)),
+    };
     let mut area = egui::ScrollArea::both()
         .auto_shrink([false, false])
         .max_height(height);
@@ -384,7 +431,7 @@ pub fn relations(
         area = area.scroll_offset(off);
     }
     if let Some(off) = pending {
-        ui.data_mut(|d| d.insert_temp(apply_key, off));
+        ui.data_mut(|d| d.insert_temp(apply_key, (key.clone(), off)));
         ui.ctx().request_repaint();
     }
     let canvas_out = area.show(ui, |ui| {
@@ -419,9 +466,12 @@ pub fn relations(
             glow.add_triangle(0, 1 + i, 1 + (i + 1) % GLOW_SEGMENTS);
         }
         p.add(egui::Shape::mesh(glow));
-        // The rectangle each node's id and title take under its disc: an edge that is not
-        // the node's own goes round it, so a label never hides another node's edge.
-        let labels: Vec<(&str, Rect)> = g
+        // The rectangle each node takes: its disc with its ring, and the id and title under it.
+        // An edge that is not the node's own goes round it, so neither the disc nor a label ever
+        // hides another node's edge.
+        // `parts` are the pieces themselves (disc, id, title), which a chip must not cover; the
+        // one rectangle round them is what an edge goes round.
+        let labels: Vec<(&str, Rect, Vec<Rect>)> = g
             .nodes
             .iter()
             .filter_map(|n| {
@@ -429,18 +479,27 @@ pub fn relations(
                 let nr = radius(&n.id);
                 let id_font =
                     crate::fonts::sized(crate::fonts::Role::Id, crate::theme::size::BODY() * z);
-                let mut r = text_rect(&p, c + vec2(0.0, nr + 10.0 * z), &n.id, id_font);
+                let mut parts = vec![
+                    disc_footprint(c, nr, z),
+                    text_rect(&p, c + vec2(0.0, nr + 10.0 * z), &n.id, id_font),
+                ];
                 if z >= TITLES_FROM {
                     let font = crate::fonts::sized(
                         crate::fonts::Role::Small,
                         crate::theme::size::SMALL() * z,
                     );
                     let title = node_title(n);
-                    r = r.union(text_rect(&p, c + vec2(0.0, nr + 26.0 * z), &title, font));
+                    parts.push(text_rect(&p, c + vec2(0.0, nr + 26.0 * z), &title, font));
                 }
-                Some((n.id.as_str(), r))
+                let whole = parts.iter().skip(1).fold(parts[0], |r, q| r.union(*q));
+                Some((n.id.as_str(), whole, parts))
             })
             .collect();
+        let all_parts: Vec<Rect> = labels
+            .iter()
+            .flat_map(|(_, _, parts)| parts.iter().copied())
+            .collect();
+        let mut chips: Vec<Rect> = vec![];
         // Edges first, under the nodes, with the field name on a chip at the middle.
         for e in &g.edges {
             let (Some(a), Some(b)) = (pos(&e.from), pos(&e.to)) else {
@@ -460,10 +519,10 @@ pub fn relations(
             };
             let obstacles: Vec<Rect> = labels
                 .iter()
-                .filter(|(id, _)| *id != e.from && *id != e.to)
-                .map(|(_, r)| *r)
+                .filter(|(id, ..)| *id != e.from && *id != e.to)
+                .map(|(_, r, _)| *r)
                 .collect();
-            let path = route_edge(a2, b2, &obstacles);
+            let path = route_edge(a2, b2, &obstacles, ROUTE_MARGIN * z);
             p.add(egui::Shape::line(path.clone(), Stroke::new(1.55, color)));
             // The head points along the last segment.
             let last = path[path.len() - 1];
@@ -479,13 +538,17 @@ pub fn relations(
             if !centre_link {
                 continue;
             }
-            let (mid, _) = polyline_middle(&path);
             let text = p.layout_no_wrap(
                 e.field.clone(),
                 crate::fonts::sized(crate::fonts::Role::Small, crate::theme::size::SMALL() * z),
                 CHIP_TEXT(),
             );
-            let chip = Rect::from_center_size(mid, text.size() + vec2(8.0, 2.0) * z);
+            // On a stretch of the edge that no node covers, or not at all.
+            let avoid: Vec<Rect> = all_parts.iter().chain(&chips).copied().collect();
+            let Some(chip) = chip_spot(&path, text.size() + vec2(8.0, 2.0) * z, &avoid) else {
+                continue;
+            };
+            chips.push(chip);
             p.rect_filled(
                 chip,
                 CornerRadius::same(crate::theme::radius::WIDGET()),
@@ -572,17 +635,22 @@ pub fn relations(
     ui.data_mut(|d| {
         d.insert_temp(
             view_key,
-            (
-                g.center.clone(),
-                z,
+            ViewState {
+                key,
+                zoom: z,
                 anchor,
-                pending.unwrap_or_else(|| canvas_out.state.clamped_offset()),
-            ),
+                offset: pending.unwrap_or_else(|| canvas_out.state.clamped_offset()),
+            },
         )
     });
     let canvas = canvas_out.inner_rect;
     zoom_buttons(ui, acts, canvas, z);
     legend(ui, g);
+}
+
+/// The square a node's disc takes with its ring (the ring is 5 zoomed px out and 3 wide).
+fn disc_footprint(c: Pos2, radius: f32, z: f32) -> Rect {
+    Rect::from_center_size(c, Vec2::splat(2.0 * (radius + 6.5 * z)))
 }
 
 /// The title line under a node.
@@ -711,7 +779,7 @@ mod route_tests {
     #[test]
     fn a_clear_edge_stays_straight() {
         let r = Rect::from_min_max(pos2(40.0, 40.0), pos2(80.0, 60.0));
-        let path = route_edge(pos2(0.0, 0.0), pos2(100.0, 0.0), &[r]);
+        let path = route_edge(pos2(0.0, 0.0), pos2(100.0, 0.0), &[r], 6.0);
         assert_eq!(path, vec![pos2(0.0, 0.0), pos2(100.0, 0.0)]);
     }
 
@@ -721,7 +789,7 @@ mod route_tests {
         let label = Rect::from_min_max(pos2(40.0, -10.0), pos2(80.0, 10.0));
         let (a, b) = (pos2(0.0, 0.0), pos2(120.0, 0.0));
         assert!(segment_hits_rect(a, b, label));
-        let path = route_edge(a, b, &[label]);
+        let path = route_edge(a, b, &[label], 6.0);
         assert!(path.len() > 2, "the edge bends");
         assert_eq!((path[0], *path.last().unwrap()), (a, b));
         for w in path.windows(2) {
@@ -740,7 +808,7 @@ mod route_tests {
             Rect::from_min_max(pos2(30.0, -10.0), pos2(60.0, 10.0)),
             Rect::from_min_max(pos2(90.0, -10.0), pos2(120.0, 10.0)),
         ];
-        let path = route_edge(pos2(0.0, 0.0), pos2(150.0, 0.0), &labels);
+        let path = route_edge(pos2(0.0, 0.0), pos2(150.0, 0.0), &labels, 6.0);
         for w in path.windows(2) {
             for l in &labels {
                 assert!(!segment_hits_rect(w[0], w[1], *l));
@@ -797,5 +865,114 @@ mod route_tests {
         );
         let on_screen = vec2(998.0, 20.0) - off;
         assert!(on_screen.x <= 460.0 && on_screen.y < 400.0, "{on_screen:?}");
+    }
+
+    fn assert_clear(path: &[Pos2], rects: &[Rect]) {
+        for w in path.windows(2) {
+            for r in rects {
+                assert!(
+                    !segment_hits_rect(w[0], w[1], *r),
+                    "{:?} to {:?} crosses {r:?}",
+                    w[0],
+                    w[1]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_edge_that_crosses_a_label_from_top_to_bottom_goes_round_its_side() {
+        // The label is wider than the gap above and below it, in the edge's own column.
+        let label = Rect::from_min_max(pos2(-50.0, 22.0), pos2(50.0, 53.0));
+        let (a, b) = (pos2(0.0, -60.0), pos2(0.0, 60.0));
+        assert!(segment_hits_rect(a, b, label));
+        let path = route_edge(a, b, &[label], 6.0);
+        assert!(path.len() > 2, "the edge bends");
+        assert_eq!((path[0], *path.last().unwrap()), (a, b));
+        assert_clear(&path, &[label]);
+    }
+
+    #[test]
+    fn one_impassable_obstacle_does_not_stop_the_others() {
+        // `a` sits inside the first rectangle, so no way round it exists; the second one, further
+        // along the line, must still be avoided.
+        let boxed = Rect::from_min_max(pos2(-10.0, -10.0), pos2(30.0, 10.0));
+        let in_the_way = Rect::from_min_max(pos2(80.0, -10.0), pos2(120.0, 10.0));
+        let (a, b) = (pos2(0.0, 0.0), pos2(200.0, 0.0));
+        let path = route_edge(a, b, &[boxed, in_the_way], 6.0);
+        assert!(path.len() > 2, "the second obstacle bent the edge");
+        for w in path.windows(2) {
+            assert!(!segment_hits_rect(w[0], w[1], in_the_way));
+        }
+    }
+
+    #[test]
+    fn the_margin_keeps_a_detour_off_a_disc_and_scales_with_the_zoom() {
+        // A node's disc and its id label under it, as one obstacle.
+        let node = Rect::from_min_max(pos2(-30.0, -30.0), pos2(30.0, 50.0));
+        for margin in [6.0, 12.0] {
+            let path = route_edge(pos2(-100.0, 0.0), pos2(100.0, 5.0), &[node], margin);
+            assert!(path.len() > 2);
+            // Every waypoint is `margin` or more away from the rectangle.
+            for w in &path[1..path.len() - 1] {
+                let gap = (node.distance_to_pos(*w)).abs();
+                assert!(
+                    gap >= margin - 0.01,
+                    "waypoint {w:?} is {gap} from the node"
+                );
+            }
+            assert_clear(&path, &[node]);
+        }
+    }
+
+    #[test]
+    fn a_chip_leaves_the_middle_when_a_label_covers_it() {
+        let path = [pos2(0.0, 0.0), pos2(200.0, 0.0)];
+        let size = vec2(40.0, 14.0);
+        let free = chip_spot(&path, size, &[]).unwrap();
+        assert_eq!(
+            free.center(),
+            pos2(100.0, 0.0),
+            "the middle when it is free"
+        );
+        let label = Rect::from_min_max(pos2(70.0, -20.0), pos2(130.0, 20.0));
+        let moved = chip_spot(&path, size, &[label]).unwrap();
+        assert!(!moved.intersects(label), "{moved:?} is under the label");
+        assert!(path[0].x <= moved.center().x && moved.center().x <= path[1].x);
+        // A path that is covered from end to end gets no chip.
+        let all = Rect::from_min_max(pos2(-10.0, -30.0), pos2(210.0, 30.0));
+        assert!(chip_spot(&path, size, &[all]).is_none());
+    }
+
+    #[test]
+    fn a_new_drawing_starts_with_the_centre_node_in_the_middle() {
+        let viewport = vec2(500.0, 400.0);
+        let content = vec2(1200.0, 900.0);
+        let off = centre_offset(vec2(700.0, 500.0), viewport, content);
+        assert_eq!(vec2(700.0, 500.0) - off, viewport / 2.0);
+        // Near the edge of the content the offset stops at the content, and never goes negative.
+        let off = centre_offset(vec2(100.0, 880.0), viewport, content);
+        assert_eq!(off, vec2(0.0, 500.0));
+        assert_eq!(
+            centre_offset(vec2(100.0, 100.0), viewport, vec2(300.0, 300.0)),
+            vec2(0.0, 0.0)
+        );
+    }
+
+    #[test]
+    fn the_footprint_of_a_node_covers_its_disc_and_ring_at_every_zoom() {
+        for z in [0.5, 1.0, 3.0] {
+            let (c, r) = (pos2(10.0, 20.0), R * z);
+            let f = disc_footprint(c, r, z);
+            // The outer edge of the ring is r + 5z + 1.5z out, on every side.
+            for dir in [
+                vec2(1.0, 0.0),
+                vec2(-1.0, 0.0),
+                vec2(0.0, 1.0),
+                vec2(0.0, -1.0),
+            ] {
+                assert!(f.contains(c + dir * (r + 6.5 * z - 0.01)));
+            }
+        }
     }
 }

@@ -34,29 +34,70 @@ fn the_queue_tab_name_reads_its_count_as_words() {
     assert!(w.h.query_all_by_label("Inspector").next().is_some());
 }
 
-fn fractions(dock: &egui_dock::DockState<pulse_ui::TabId>) -> Vec<f32> {
-    dock.main_surface()
-        .iter()
-        .filter_map(|n| match n {
-            egui_dock::Node::Horizontal(s) | egui_dock::Node::Vertical(s) => Some(s.fraction),
-            _ => None,
-        })
-        .collect()
+/// The active tab of each region is marked selected in the accessibility tree, the others not.
+#[test]
+fn the_active_tab_is_marked_selected() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    use pulse_ui::Tab;
+    let mut w = support::window();
+    let selected = |w: &support::Win, name: &str| {
+        w.h.get_by_role_and_label(egui::accesskit::Role::Tab, name)
+            .accesskit_node()
+            .is_selected()
+    };
+    // The Queue and the Relations tab share a region; the Queue is the one shown.
+    assert_eq!(selected(&w, "Queue, 11 records"), Some(true));
+    assert_eq!(selected(&w, "Relations"), Some(false));
+    w.h.state_mut().focus_tab(Tab::Relations);
+    w.h.run();
+    assert_eq!(selected(&w, "Relations"), Some(true));
+    assert_eq!(selected(&w, "Queue, 11 records"), Some(false));
+}
+
+/// The share of the left (or top) child of the split that holds `kind`.
+fn split_of(dock: &egui_dock::DockState<pulse_ui::TabId>, kind: pulse_ui::Tab) -> f32 {
+    use pulse_ui::DockExt;
+    let node = dock.find_kind(kind).expect("the tab is docked").node;
+    let parent = node.parent().expect("it sits in a split");
+    match &dock.main_surface()[parent] {
+        egui_dock::Node::Horizontal(s) | egui_dock::Node::Vertical(s) => s.fraction,
+        _ => panic!("the parent is not a split"),
+    }
+}
+
+fn set_split_of(dock: &mut egui_dock::DockState<pulse_ui::TabId>, kind: pulse_ui::Tab, f: f32) {
+    use pulse_ui::DockExt;
+    let node = dock.find_kind(kind).expect("the tab is docked").node;
+    let parent = node.parent().expect("it sits in a split");
+    match &mut dock.main_surface_mut()[parent] {
+        egui_dock::Node::Horizontal(s) | egui_dock::Node::Vertical(s) => s.fraction = f,
+        _ => panic!("the parent is not a split"),
+    }
 }
 
 /// U06: in a narrow window the Explorer is not drawn until it is asked for (Ctrl+B), and after the
-/// window is widened again the side panels come back with the proportions they had.
+/// window is widened again the side panels come back with the proportions the user had set.
 #[test]
 fn a_narrow_window_opens_the_side_panel_on_demand_and_widening_restores_the_proportions() {
     use pulse_ui::{DockExt, Tab};
     let mut w = support::window();
-    // Let the wide layout settle and keep its proportions.
     for _ in 0..3 {
         w.h.run();
     }
-    let before = fractions(&w.h.state().dock);
-    assert!(!before.is_empty());
-    assert!(w.h.state().dock.find_kind(Tab::Explorer).is_some());
+    // Proportions that are not the defaults (0.17 and 0.8), inside the side tree's 200-320 px.
+    set_split_of(&mut w.h.state_mut().dock, Tab::Explorer, 0.22);
+    set_split_of(&mut w.h.state_mut().dock, Tab::History, 0.7);
+    for _ in 0..3 {
+        w.h.run();
+    }
+    let (explorer, history) = (
+        split_of(&w.h.state().dock, Tab::Explorer),
+        split_of(&w.h.state().dock, Tab::History),
+    );
+    assert!(
+        (explorer - 0.22).abs() < 0.01 && (history - 0.7).abs() < 0.01,
+        "the set proportions hold in the wide window: {explorer} {history}"
+    );
 
     w.h.set_size(egui::vec2(800.0, 700.0));
     w.settle();
@@ -79,63 +120,97 @@ fn a_narrow_window_opens_the_side_panel_on_demand_and_widening_restores_the_prop
         w.h.run();
     }
     assert!(w.h.state().dock.find_kind(Tab::Explorer).is_some());
-    let after = fractions(&w.h.state().dock);
-    assert_eq!(before.len(), after.len());
-    for (a, b) in before.iter().zip(&after) {
-        assert!(
-            (a - b).abs() < 0.01,
-            "proportions {before:?} then {after:?}"
-        );
-    }
+    let (explorer, history) = (
+        split_of(&w.h.state().dock, Tab::Explorer),
+        split_of(&w.h.state().dock, Tab::History),
+    );
+    assert!(
+        (explorer - 0.22).abs() < 0.01 && (history - 0.7).abs() < 0.01,
+        "the set proportions are back: Explorer {explorer} (0.22), History {history} (0.7)"
+    );
 }
 
-/// U06: Esc closes an overlay and the keyboard focus is where it was before it.
+/// What an overlay is called, how it is opened and how to tell it is open.
+type Overlay = (
+    &'static str,
+    fn(&mut support::Win),
+    fn(&support::Win) -> bool,
+);
+
+/// U06: Esc closes an overlay, no widget keeps the keyboard, and the keys act where they did
+/// before it: J moves the Queue (or the evidence cursor) again.
 #[test]
 fn escape_returns_the_focus_to_where_it_was_before_an_overlay() {
     use pulse_ui::Tab;
     let mut w = support::window();
     w.select("Q-0001");
     w.clear_filter();
-    for focus in [Tab::Queue, Tab::Evidence, Tab::History] {
-        w.h.state_mut().focus_tab(focus);
-        w.h.run();
-        // Ctrl+K, Ctrl+R, F1 and Ctrl+O each open something that takes the keys.
-        w.ctrl(Key::K);
-        w.key(Key::Escape);
-        assert_eq!(
-            w.h.state().model.focus,
-            focus,
-            "Ctrl+K then Esc from {focus:?}"
-        );
-        w.ctrl(Key::R);
-        assert!(w.h.state().model.picker_open);
-        w.key(Key::Escape);
-        assert!(!w.h.state().model.picker_open);
-        assert_eq!(
-            w.h.state().model.focus,
-            focus,
-            "Ctrl+R then Esc from {focus:?}"
-        );
-        w.key(Key::F1);
-        assert!(w.h.state().model.help_open);
-        w.key(Key::Escape);
-        assert!(!w.h.state().model.help_open);
-        assert_eq!(w.h.state().model.focus, focus, "F1 then Esc from {focus:?}");
-        w.ctrl(Key::O);
-        assert!(w.h.state().model.open_dialog);
-        w.key(Key::Escape);
-        assert!(!w.h.state().model.open_dialog);
-        assert_eq!(
-            w.h.state().model.focus,
-            focus,
-            "Ctrl+O then Esc from {focus:?}"
-        );
+    let no_widget_has_focus = |w: &support::Win| w.h.ctx.memory(|m| m.focused()).is_none();
+    // Each opens something that takes the keys: a text field, or a list of its own.
+    let overlays: [Overlay; 4] = [
+        (
+            "Ctrl+K",
+            |w| w.ctrl(Key::K),
+            |w| w.h.ctx.memory(|m| m.focused()).is_some(),
+        ),
+        (
+            "Ctrl+R",
+            |w| w.ctrl(Key::R),
+            |w| w.h.state().model.picker_open,
+        ),
+        ("F1", |w| w.key(Key::F1), |w| w.h.state().model.help_open),
+        (
+            "Ctrl+O",
+            |w| w.ctrl(Key::O),
+            |w| w.h.state().model.open_dialog,
+        ),
+    ];
+    for focus in [Tab::Queue, Tab::Evidence] {
+        if focus == Tab::Evidence {
+            // Q-0001 rests on nothing; C-0013 has sources to walk.
+            w.select("C-0013");
+            w.clear_filter();
+        }
+        for (name, open, is_open) in overlays {
+            w.h.state_mut().focus_tab(focus);
+            w.h.run();
+            open(&mut w);
+            assert!(is_open(&w), "{name} opened its overlay from {focus:?}");
+            w.key(Key::Escape);
+            let m = &w.h.state().model;
+            assert!(
+                !m.picker_open && !m.help_open && !m.open_dialog,
+                "{name}: Esc closed the overlay"
+            );
+            assert!(
+                no_widget_has_focus(&w),
+                "{name}: no widget keeps the keyboard after Esc"
+            );
+            assert_eq!(m.focus, focus, "{name} then Esc from {focus:?}");
+            // The keys work where they did.
+            let (selected, cursor) = (m.ui.selected.clone(), m.ev_cursor);
+            w.key(Key::J);
+            let m = &w.h.state().model;
+            match focus {
+                Tab::Queue => {
+                    assert_ne!(m.ui.selected, selected, "{name}: J moves the Queue");
+                    w.key(Key::K);
+                    assert_eq!(w.h.state().model.ui.selected, selected);
+                }
+                _ => {
+                    assert_eq!(m.ui.selected, selected, "{name}: J leaves the selection");
+                    assert!(m.ev_cursor.is_some(), "{name}: J moves the evidence cursor");
+                    let _ = cursor;
+                }
+            }
+        }
     }
     // A document tab keeps being the keyboard target too.
     w.h.state_mut().open_record_tab("C-0013");
     w.settle();
     w.ctrl(Key::K);
     w.key(Key::Escape);
+    assert!(no_widget_has_focus(&w));
     assert_eq!(w.h.state().model.focus, Tab::Inspector);
     w.key(Key::Enter);
     w.settle();
@@ -146,10 +221,16 @@ fn escape_returns_the_focus_to_where_it_was_before_an_overlay() {
     );
 }
 
-/// U06: status is words, not colour alone: every Queue row has its status as text.
+/// U06: status is words, not colour alone: each Queue row's own line carries its status word.
 #[test]
 fn queue_rows_say_their_status_in_words() {
+    use egui_kittest::kittest::Queryable;
+    use pulse_ui::DockExt;
     let w = support::window();
+    let area = {
+        let path = w.h.state().dock.find_kind(pulse_ui::Tab::Queue).unwrap();
+        w.h.state().dock.main_surface()[path.node].rect().unwrap()
+    };
     let rows: Vec<(String, String)> =
         w.h.state()
             .model
@@ -162,12 +243,27 @@ fn queue_rows_say_their_status_in_words() {
             .map(|r| (r.id.clone(), r.status.clone()))
             .collect();
     assert!(!rows.is_empty());
+    let mut checked = 0;
     for (id, status) in rows {
-        assert!(
-            w.has(&status),
-            "{id}: the status word {status:?} is in the window"
-        );
+        let Some(id_at) =
+            w.h.query_all_by_label(&id)
+                .map(|n| n.rect())
+                .find(|r| area.contains(r.center()))
+        else {
+            continue; // below the visible part of the Queue
+        };
+        // The status word sits on the row's own line, to the right of its id.
+        let own =
+            w.h.query_all_by_role(egui::accesskit::Role::Label)
+                .any(|n| {
+                    n.value().as_deref() == Some(status.as_str())
+                        && (n.rect().center().y - id_at.center().y).abs() < 8.0
+                        && n.rect().left() > id_at.right()
+                });
+        assert!(own, "{id}: its own line carries the status word {status:?}");
+        checked += 1;
     }
+    assert!(checked >= 3, "some rows are visible ({checked})");
 }
 
 /// U05: the preview shows the whole statement and title; only list rows are cut.
@@ -185,10 +281,12 @@ fn the_preview_shows_the_whole_statement_without_hover() {
             .max_by_key(|(n, _)| *n)
             .expect("a statement in the preview");
     assert!(longest.0 > 400, "the fixture's T-0004 statement is long");
-    // Four rows of the body line height are 84 px; the whole text needs more.
+    // The body line height is the theme's; the whole text needs well over four rows of it.
+    let line = pulse_ui::theme::size::BODY() * 1.6;
     assert!(
-        longest.1 > 84.0,
-        "the statement is cut at four rows ({} px)",
-        longest.1
+        longest.1 > 5.0 * line,
+        "the statement is cut at four rows: {} px is {:.1} rows of {line} px",
+        longest.1,
+        longest.1 / line
     );
 }

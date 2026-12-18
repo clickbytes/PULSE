@@ -20,7 +20,11 @@ Status: written 2026-12-16 from two screenshots the owner sent:
 
 **Open:**
 - The chips keep "(on)" and "(off)" because tests and UI-WALKTHROUGH.md quote them.
-- Closed on 2026-12-18 (wave 1): the Queue tab's accessible name reads "Queue, 11 records", and the active tab is marked selected. Zooming the graph keeps the centre node where it was on screen. Edges bend round the labels of other nodes.
+
+**Closed on 2026-12-18 (wave 1, fixed after review):**
+- The Queue tab's accessible name reads "Queue, 11 records", and the active tab of each region is marked selected.
+- Zooming the Relations graph keeps the centre node where it was on the screen. A changed depth or centre record starts with the centre node in the middle of the canvas.
+- An edge goes round the disc, id and title of every node that is not one of its ends (a margin of 6 px at zoom 1, scaled with the zoom). It bends at one corner of the rectangle, or at two corners of one side (top, bottom, left or right); a rectangle it cannot pass is left alone and the others are still avoided. The field name of a link to the centre sits on a stretch of the edge that no node covers, and is left out (it stays in the node's hover text) when none is clear.
 
 The owner's verdict: "our application lacks depth". This file compares the two by region and names the causes. It ends with an ordering plan. The tokens it cites are in [THEME.md](THEME.md) section 3, and the extract it rests on is the prototype's CSS.
 
