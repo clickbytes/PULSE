@@ -70,6 +70,8 @@ pub(crate) struct Preferences {
     startup: Vec<startup::Entry>,
     editorial_points: Vec<SavedEntry<pulse::verification::editorial::challenges::EditorialCut>>,
     hidden: Vec<Widget>,
+    /// Claim drafts that survive a restart; an entry this build cannot read is kept as it is.
+    drafts: Vec<SavedEntry<pulse::solution::draft::saved::SavedDraft>>,
     visits: std::collections::BTreeMap<String, Visit>,
 }
 #[derive(Default)]
@@ -186,6 +188,8 @@ enum Outcome {
     Prepared(Box<SolutionView>, OpenedFrom, Comparison),
     Invalid(String, String),
     Saved(String),
+    /// A claim draft was exported: the draft buffer key and the message.
+    DraftExported(String, String),
     CreatedManifest(wizard::Created),
     DocumentDiff(Box<comparison::ComparisonPanel>),
     ArchiveComparisonFailed(Box<comparison::ArchiveFailure>),
@@ -406,6 +410,11 @@ impl Studio {
                 self.settings = true;
             }
             Ok(Outcome::Saved(s)) => {
+                self.message = s;
+                self.failed = false;
+            }
+            Ok(Outcome::DraftExported(key, s)) => {
+                self.draft_exported(&key);
                 self.message = s;
                 self.failed = false;
             }

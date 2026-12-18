@@ -28,8 +28,10 @@ impl Studio {
                     .map(|d| d.node.as_str())
             })
             .ok_or_else(invalid)?;
-        let existing = self.drafts.buffers.entry(key).or_default();
+        self.draft_buffer(&key, w);
+        let existing = self.drafts.buffers.entry(key.clone()).or_default();
         existing.attach(study, sample, l)?;
+        self.save_draft(&key, w);
         self.settings = false;
         self.inbox.close();
         self.checks.shown = false;
@@ -60,6 +62,8 @@ impl Buffer {
         }
         self.claim.study = study.into();
         self.sample = Some(sample.clone());
+        self.lost_pin = None;
+        self.exported = false;
         self.invalidate();
         Ok(())
     }

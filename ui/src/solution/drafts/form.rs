@@ -49,6 +49,7 @@ impl Buffer {
                     match pins::target(w, location, l) {
                         Some(Ok(sample)) => {
                             self.sample = Some(sample);
+                            self.lost_pin = None;
                             changed = true;
                         }
                         Some(Err(e)) => self.error = Some(e.0),
@@ -81,6 +82,7 @@ impl Buffer {
         });
         if changed {
             self.invalidate();
+            self.exported = false;
         }
         if reveal_focus(ui.button(l.t("Preview claim", "Podgląd tezy"))).clicked() {
             self.invalidate();
@@ -107,6 +109,78 @@ impl Buffer {
             self.discard = reveal_focus(ui.button(l.t("Discard draft", "Usuń szkic"))).clicked();
             false
         }
+    }
+}
+
+/// What a restored draft could not bring back, and the saved sample pin that is still waiting.
+pub(super) fn notices(ui: &mut Ui, l: Lang, b: &mut Buffer) {
+    if b.notices.is_empty() && b.lost_pin.is_none() {
+        return;
+    }
+    card(ui, l.t("Restored draft", "Przywrócony szkic"), |ui| {
+        ui.label(l.t(
+            "The text is as you left it. These parts could not be restored exactly:",
+            "Tekst jest taki, jak go zostawiono. Tych elementów nie udało się przywrócić dokładnie:",
+        ));
+        for problem in &b.notices {
+            ui.colored_label(theme::AMBER(), describe(l, problem));
+        }
+        if let Some(pin) = &b.lost_pin {
+            ui.label(format!(
+                "{} · {} · {}",
+                l.t(
+                    "Saved sample, not attached",
+                    "Zapisana próbka, niedołączona"
+                ),
+                pin.source(),
+                pin.sample()
+            ));
+            ui.weak(l.t(
+                "It stays saved with the draft until you forget it or attach another sample.",
+                "Pozostaje zapisana ze szkicem, dopóki jej nie usuniesz lub nie dołączysz innej próbki.",
+            ));
+            if reveal_focus(ui.button(l.t("Forget saved sample", "Zapomnij zapisaną próbkę")))
+                .clicked()
+            {
+                b.lost_pin = None;
+                b.exported = false;
+            }
+        }
+        if reveal_focus(ui.button(l.t("Dismiss notice", "Zamknij komunikat"))).clicked() {
+            b.notices.clear();
+        }
+    });
+}
+
+fn describe(l: Lang, problem: &DraftProblem) -> String {
+    match problem {
+        DraftProblem::SourcesChanged => l
+            .t(
+                "The manifest or its applied sources changed since the draft was saved.",
+                "Manifest lub użyte źródła zmieniły się od zapisania szkicu.",
+            )
+            .into(),
+        DraftProblem::StudyMissing { study } => format!(
+            "{} · {study}",
+            l.t(
+                "The draft's study is not in this manifest",
+                "Badania z tego szkicu nie ma w tym manifeście"
+            )
+        ),
+        DraftProblem::SampleMissing { sample, reason } => format!(
+            "{} · {} · {} · {reason}",
+            l.t("Saved sample is missing", "Brak zapisanej próbki"),
+            sample.source(),
+            sample.sample()
+        ),
+        DraftProblem::SampleChanged { sample, now } => format!(
+            "{} · {} · {} · {} → {}",
+            l.t("Saved sample changed", "Zapisana próbka zmieniła się"),
+            sample.source(),
+            sample.sample(),
+            sample.input_hash().get(..12).unwrap_or_default(),
+            now.get(..12).unwrap_or_default()
+        ),
     }
 }
 

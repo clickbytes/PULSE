@@ -250,3 +250,237 @@ fn experiment_pin_cannot_follow_a_study_change() {
         "synapse-data"
     );
 }
+
+// ---- a draft that survives a restart
+
+fn restarted(
+    w: Workspace,
+    commands: Vec<Navigate>,
+    origin: OpenedFrom,
+    saved: &serde_json::Value,
+) -> Harness<'static, PulseApp> {
+    let mut app = PulseApp::new(None);
+    let s = &mut app.model.solution;
+    s.active = true;
+    s.restore(saved);
+    s.install_prepared(Box::new(w), origin, Comparison::Previous(None));
+    for cmd in commands {
+        s.nav.apply(s.workspace.as_ref().unwrap(), cmd).unwrap();
+    }
+    let mut h = Harness::builder()
+        .with_size(VIEW)
+        .with_max_steps(60)
+        .with_accessibility_check(true)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    click(&mut h, "Draft claim");
+    h
+}
+
+/// What the window would write to its state file.
+fn saved_state(h: &Harness<'_, PulseApp>) -> serde_json::Value {
+    serde_json::json!(h.state().model.solution.prefs)
+}
+
+fn file_origin(dir: &Path, w: &Workspace) -> OpenedFrom {
+    let path = dir.join("research.solution.json");
+    std::fs::write(&path, &w.receipt.manifest).unwrap();
+    OpenedFrom::Manifest {
+        path,
+        mapping: None,
+    }
+}
+
+#[test]
+fn a_draft_comes_back_after_a_restart_with_its_study_and_exact_sample() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = workspace();
+    let origin = file_origin(tmp.path(), &w);
+    let nav = || {
+        vec![
+            Navigate::Document(DOC.into()),
+            Navigate::Sample("A-02".into()),
+        ]
+    };
+    let mut h = window_at(workspace(), nav(), origin.clone());
+    press(&mut h, "Attach sample · A-02");
+    fill(&mut h);
+    h.run();
+    let pinned = buffer(&h).sample.as_ref().unwrap().hash().to_owned();
+    let state = saved_state(&h);
+    assert_eq!(state["drafts"].as_array().unwrap().len(), 1, "{state}");
+    assert_eq!(state["drafts"][0]["version"], 1);
+    assert_eq!(state["drafts"][0]["claim"]["title"], "Latency bound");
+    drop(h);
+
+    // The restart: a new window reads the saved state and opens the same manifest. The draft
+    // returns when Draft claim is opened, before anything is typed or attached.
+    let h = restarted(workspace(), vec![], origin, &state);
+    let b = buffer(&h);
+    assert_eq!(b.claim.study, "latency");
+    assert_eq!(b.claim.id, "C-0042");
+    assert_eq!(b.claim.title, "Latency bound");
+    assert_eq!(b.claim.criterion, "Check the maximum");
+    assert_eq!(b.sample.as_ref().unwrap().hash(), pinned);
+    assert!(b.notices.is_empty() && b.lost_pin.is_none());
+    assert!(b.preview.is_none(), "a preview is never restored");
+    assert_eq!(saved_state(&h)["drafts"], state["drafts"]);
+}
+
+#[test]
+fn a_changed_source_after_a_restart_is_named_and_keeps_the_text_without_a_substitute() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = workspace();
+    let origin = file_origin(tmp.path(), &w);
+    let mut h = window_at(
+        workspace(),
+        vec![
+            Navigate::Document(DOC.into()),
+            Navigate::Sample("A-02".into()),
+        ],
+        origin.clone(),
+    );
+    press(&mut h, "Attach sample · A-02");
+    fill(&mut h);
+    h.run();
+    let state = saved_state(&h);
+    drop(h);
+
+    // The papers source is now a folder that holds the claim but not the measurements it pinned.
+    let mut remapped = w.mapping.clone();
+    let local = remapped.get_mut("papers").unwrap();
+    let changed = tmp.path().join("different-papers");
+    let record = Path::new("claims/C-0013.md");
+    std::fs::create_dir_all(changed.join("claims")).unwrap();
+    std::fs::copy(local.path.join(record), changed.join(record)).unwrap();
+    local.path = changed;
+    let raw = w.receipt.manifest.clone();
+    let moved = Workspace::load(raw, &remapped).unwrap();
+    let h = restarted(moved, vec![Navigate::Document(DOC.into())], origin, &state);
+    let b = buffer(&h);
+    assert_eq!(b.claim.title, "Latency bound", "the text is kept");
+    assert!(b.sample.is_none(), "no sample takes the pin's place");
+    assert!(!b.notices.is_empty(), "the window says what is wrong");
+    let lost = b.lost_pin.as_ref().expect("the pin is kept");
+    assert_eq!(lost.sample(), "A-02");
+    assert!(h
+        .query_by_label_contains("Saved sample, not attached")
+        .is_some());
+    // The saved copy still names the same pin, so a later start with the source back restores it.
+    let again = saved_state(&h);
+    assert_eq!(again["drafts"][0]["sample"], state["drafts"][0]["sample"]);
+    assert_eq!(again["drafts"][0]["claim"], state["drafts"][0]["claim"]);
+}
+
+#[test]
+fn a_missing_study_after_a_restart_is_named_and_the_text_is_kept() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = workspace();
+    let origin = file_origin(tmp.path(), &w);
+    let mut h = window_at(workspace(), vec![], origin.clone());
+    click(&mut h, "Opóźnienia · latency");
+    fill(&mut h);
+    h.run();
+    let mut state = saved_state(&h);
+    drop(h);
+    // The same manifest file now has no study of that name (the saved study is renamed here).
+    state["drafts"][0]["claim"]["study"] = "gone".into();
+    let h = restarted(workspace(), vec![], origin, &state);
+    let b = buffer(&h);
+    assert_eq!(b.claim.study, "gone", "no other study is chosen for it");
+    assert_eq!(b.claim.title, "Latency bound");
+    assert!(b
+        .notices
+        .iter()
+        .any(|p| matches!(p, DraftProblem::StudyMissing { study } if study == "gone")));
+    assert!(h
+        .query_by_label_contains("The draft's study is not in this manifest")
+        .is_some());
+}
+
+#[test]
+fn an_unreadable_saved_draft_is_kept_as_it_was_and_reported_never_overwritten() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = workspace();
+    let origin = file_origin(tmp.path(), &w);
+    let mut h = window_at(workspace(), vec![], origin.clone());
+    click(&mut h, "Opóźnienia · latency");
+    fill(&mut h);
+    h.run();
+    let mut state = saved_state(&h);
+    drop(h);
+    // An entry from a newer build sits next to this build's own entry; another has an unknown
+    // version for this very manifest.
+    let newer = serde_json::json!({"version": 2, "key": "later", "text": "from a newer build"});
+    let mut same_key = state["drafts"][0].clone();
+    same_key["version"] = 7.into();
+    same_key["claim"]["title"] = "written by version 7".into();
+    state["drafts"] = serde_json::json!([newer, same_key, state["drafts"][0].clone()]);
+
+    let mut h = restarted(workspace(), vec![], origin, &state);
+    assert_eq!(
+        buffer(&h).claim.title,
+        "Latency bound",
+        "the readable entry is used"
+    );
+    edit(&mut h, 1, "Latency bound, edited");
+    h.run();
+    let after = saved_state(&h);
+    let entries = after["drafts"].as_array().unwrap();
+    assert_eq!(entries.len(), 3, "{after}");
+    assert!(
+        entries.contains(&state["drafts"][0]),
+        "the newer entry is intact"
+    );
+    assert!(
+        entries.contains(&state["drafts"][1]),
+        "the version 7 entry is intact"
+    );
+    assert!(entries
+        .iter()
+        .any(|e| e["version"] == 1 && e["claim"]["title"] == "Latency boundLatency bound, edited"));
+}
+
+#[test]
+fn discard_and_a_successful_export_clear_the_saved_draft() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = workspace();
+    let origin = file_origin(tmp.path(), &w);
+    let file = tmp.path().join("C-0042.md");
+    let mut h = window_at(
+        workspace(),
+        vec![
+            Navigate::Document(DOC.into()),
+            Navigate::Sample("A-02".into()),
+        ],
+        origin,
+    );
+    press(&mut h, "Attach sample · A-02");
+    fill(&mut h);
+    h.run();
+    assert_eq!(saved_state(&h)["drafts"].as_array().unwrap().len(), 1);
+
+    // A successful export removes the saved copy; the text stays in the window.
+    press(&mut h, "Preview claim");
+    edit(&mut h, 7, file.to_str().unwrap());
+    press(&mut h, "Confirm export");
+    for _ in 0..200 {
+        h.step();
+        if file.exists() && h.state().model.solution.pending.is_none() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    h.run();
+    assert!(file.exists());
+    assert_eq!(buffer(&h).claim.id, "C-0042");
+    assert!(saved_state(&h)["drafts"].as_array().unwrap().is_empty());
+
+    // The next edit saves it again; discarding it removes the entry.
+    edit(&mut h, 2, "A narrower statement");
+    h.run();
+    assert_eq!(saved_state(&h)["drafts"].as_array().unwrap().len(), 1);
+    press(&mut h, "Discard draft");
+    press(&mut h, "Confirm discard");
+    h.run();
+    assert!(saved_state(&h)["drafts"].as_array().unwrap().is_empty());
+}
