@@ -1,5 +1,19 @@
 # Research workflow gaps
 
+## Status after the 18 December implementation
+
+The original observations below describe earlier builds. The [delivery log](RESEARCH-ITERATION.md) records the interventions. The [acceptance matrix and dated checkpoints](TRACEABILITY.md) distinguish local results from unresolved field tests.
+
+| Original question | What can now be checked | Remaining limit |
+|---|---|---|
+| Why did the assessment change? | [Review challenges](RESEARCH-CHALLENGES.md) and [inspect pinned inputs](RETAINED-EVIDENCE.md) from an explicitly loaded store. The signed series preview uses the same upper-bound comparison as the local measurement check. | A single point cannot establish a median. A reviewer's reason and an author's interpretation are separate records. |
+| Which publication and revision? | [Read both C-0013 records in one study](RESEARCH-SOLUTION-PL.md#dwie-publikacje-w-jednym-badaniu) and [compare the selection](DOCUMENT-COMPARISON.md) to a specified session. | A chosen comparison file does not establish an author's intended predecessor. Only Main is the proposed destination for new claim drafts. |
+| Is the result reproducible? | [Replay the declared SEED history](EXPERIMENT-HISTORY.md) and inspect shared input rows and the recomputed result. | Synthetic history gives no independent evidence of an actual historical execution. |
+| What needs attention? | [Startup checks](STARTUP-CHECKS.md) and the [research inbox](RESEARCH-INBOX.md) separate changed sources, pending decisions and recorded context. | Local decisions require explicitly opening the store. A source visit does not advance the editorial review point. |
+| Does the window help a researcher? | Keyboard, isolated process recovery and [workload probes](WINDOW-WORKLOAD.md) exercise the local workflow. | An unprompted human walkthrough with a representative corpus, physical scaling and Linux remains open. |
+
+## Initial review
+
 Review against the original [product charter](PRODUCT.md), [domain](DOMAIN.md), [UX](UX.md), [SEED scenarios](../prototypes/PULSE_SEED.html), [decisions](DECISIONS.md), and [open items](OPEN-ITEMS.md). The [traceability checkpoint](TRACEABILITY.md#windows-integration-checkpoint-18-december-2026) establishes a local claim-to-handoff journey on the solution fixture. The remaining priority is to explain a scientific change and recover the evidence behind it during day-to-day research.
 
 | Priority | Workflow gap and current evidence | Next testable outcome |

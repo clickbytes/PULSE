@@ -67,7 +67,9 @@ cargo run -p pulse -- solution draft $opis --map $mapa --input docs/examples/pee
 
 Wynik proponuje `papers/claims/C-0042.md`. Pole `exported` pozostaje równe `false`. Po zamianie ról w kopii opisu proponowany cel zmienia się na `model/study/claims/C-0042.md`. Wybrana publikacja i próbka pozostają te same. Zmienia się skrót manifestu, więc eksport wymaga nowego potwierdzenia. Powtórne użycie istniejącego ID jako nowej tezy jest blokowane w całym badaniu. Do pracy z osobnymi obszarami identyfikatorów użyj dwóch badań pod wspólną grupą.
 
-[Test zamiany ról i odtworzenia](../tests/solution_peers.rs) · [Test klawiatury](../ui/tests/solution_peers.rs) · [Zasady eksportu](CLAIM-DRAFTS.md)
+Gdy zabraknie przypisania `model`, aplikacja otworzy konfigurację. Po powrocie do badania w karcie **Wzmianki** zobaczysz tylko dostępny cel oraz ostrzeżenie o możliwych innych dopasowaniach. Dotyczy ono niedostępnego repozytorium z rekordami w tym badaniu. Sprawdź również ostrzeżenia o pominiętych plikach we wczytanych źródłach. W wynikach CLI interpretuj `resolved` razem z `view.unavailable` i `view.problems`.
+
+[Scenariusz odbioru z badaczem](RESEARCH-FIELD-PL.md) · [Test zamiany ról i odtworzenia](../tests/solution_peers.rs) · [Test klawiatury](../ui/tests/solution_peers.rs) · [Zasady eksportu](CLAIM-DRAFTS.md)
 
 ## Konfiguracja widżetów
 

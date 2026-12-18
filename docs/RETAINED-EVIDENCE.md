@@ -12,7 +12,7 @@ The core regression uses disposable source copies and verifies independent paper
 
 ## Window
 
-Choose an archive in Setup, then open a captured check, handoff, editorial decision or a challenge from the loaded Inbox. **Inspect retained inputs** uses the exact frozen check target. **Compare claim wording** looks up a peer statement independently and can still show changed text when the pair no longer matches. Neither action grants access to the missing source on the live board. Inspect again to recheck the archived files.
+In the loaded Inbox, use **Choose archive** or keep the path from Setup. Select a check with a recorded finding, a handoff, an editorial decision or a challenge. **Inspect retained inputs** uses the exact frozen check target. **Compare claim wording** looks up a peer statement independently and can still show changed text when the pair no longer matches. Neither action grants access to the missing source on the live board. Inspect again to recheck the archived files.
 
 [Window tests](../ui/src/solution/inbox/tests.rs) compare wording and inspect a changed paper, recover A-02 at +18.4 ms from an exact archive, remove its measurement blob and check the remaining paper and stale response guards. A second case reconstructs SEED's absolute-threshold result from a retained source after the live mapping is removed. [Keyboard checks](../ui/src/solution/inbox/retained_view.rs) exercise both digests at 410 logical pixels.
 
