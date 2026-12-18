@@ -231,6 +231,27 @@ impl Manifest {
                     "both artifacts must belong to one Data binding of the study",
                 ));
             }
+            if let Some(note) = &experiment.lineage {
+                if note.question.is_none() && note.protocol.is_none() {
+                    return Err(fail("lineage needs an authored question or protocol"));
+                }
+                if note
+                    .question
+                    .as_ref()
+                    .is_some_and(|question| !id(&question.id) || question.text.trim().is_empty())
+                {
+                    return Err(fail("lineage question needs a valid id and text"));
+                }
+                if note.protocol.as_ref().is_some_and(|protocol| {
+                    !id(&protocol.id)
+                        || protocol.revision < 0
+                        || protocol.description.trim().is_empty()
+                }) {
+                    return Err(fail(
+                        "lineage protocol needs a valid id, nonnegative revision and description",
+                    ));
+                }
+            }
         }
         let mut done = BTreeSet::new();
         let mut path = Vec::new();

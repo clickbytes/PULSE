@@ -67,6 +67,7 @@ fn signed_fixture() -> Experiment {
             hash: "data-digest".into(),
         },
         evaluation: Evaluation {
+            declared_grid: None,
             scope: Scope {
                 lab: "synthetic".into(),
                 project: "study".into(),
@@ -164,4 +165,36 @@ fn sample_label_uses_the_monospace_id_font_only_for_the_id() {
         );
     });
     out.textures_delta.clear();
+}
+
+#[test]
+fn signed_rows_never_collapse_into_vertical_text_at_a_pane_boundary() {
+    for width in [298., 405., 556., 760.] {
+        let fixture = signed_fixture();
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(width, 2600.))
+            .with_context_setup(crate::theme::apply)
+            .build_ui_state(
+                move |ui, cursor: &mut ExperimentFocus| {
+                    experiment(ui, Lang(false), &fixture, "revision", cursor);
+                },
+                ExperimentFocus {
+                    id: "fixture".into(),
+                    view: "all".into(),
+                    ..Default::default()
+                },
+            );
+        h.run();
+        for index in 0..40 {
+            let label = format!("S-{index:03} · {} ms", index - 47);
+            let rect = h.get_by_label(&label).rect();
+            assert!(
+                rect.left() >= 0.
+                    && rect.right() <= width + 1.
+                    && rect.height() <= 42.
+                    && rect.width() >= 110.,
+                "{width}, {label}, {rect:?}"
+            );
+        }
+    }
 }

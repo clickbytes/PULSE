@@ -3,6 +3,8 @@ use super::{manifest::safe, source::Readout, Error, Result};
 use crate::rules::{self, Evaluation};
 use serde::{Deserialize, Serialize};
 
+pub mod lineage;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExperimentRef {
@@ -11,6 +13,8 @@ pub struct ExperimentRef {
     pub repo: String,
     pub manifest: String,
     pub dataset: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lineage: Option<lineage::LineageNote>,
 }
 
 #[derive(Debug, Serialize)]

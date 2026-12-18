@@ -1,6 +1,8 @@
 //! Small, composable primitives shared by the wizard, navigator and research cards.
+mod tiles;
 use super::*;
 use pulse::solution::SeriesStats;
+pub(super) use tiles::tiles;
 pub(super) mod residuals;
 mod samples;
 pub(super) use samples::series;

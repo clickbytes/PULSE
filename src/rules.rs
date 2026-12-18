@@ -159,6 +159,19 @@ pub struct View {
     pub exceedances: Vec<usize>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Grid {
+    pub start: f64,
+    pub step: f64,
+    pub end: f64,
+}
+
+impl Grid {
+    pub(crate) fn ordinal(self, coordinate: f64) -> Result<usize> {
+        grid_index((self.start, self.step, self.end), coordinate)
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct Evaluation {
     pub scope: Scope,
@@ -166,6 +179,8 @@ pub struct Evaluation {
     pub dataset: Dataset,
     pub method: Method,
     pub threshold: f64,
+    #[serde(skip)]
+    pub declared_grid: Option<Grid>,
     pub views: BTreeMap<String, View>,
     pub samples: BTreeMap<String, Sample>,
 }
@@ -574,6 +589,7 @@ fn evaluate_table(m: Manifest, table: Table) -> Result<Evaluation> {
         dataset: m.dataset,
         method: m.rule,
         threshold: m.threshold,
+        declared_grid: m.grid.map(|(start, step, end)| Grid { start, step, end }),
         views,
         samples,
     })

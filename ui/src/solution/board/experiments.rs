@@ -205,26 +205,25 @@ fn experiment(
         v.max_abs,
         unit,
     );
-    ui.horizontal_wrapped(|ui| {
-        for (rank, p) in points.iter().enumerate() {
-            let (marker, color) = if p.exceeds {
-                ("■ ", theme::ROSE())
-            } else {
-                ("", ui.visuals().text_color())
-            };
-            let text = sample_text(ui, marker, p.id, &format!(" · {}", p.signed_value), color);
-            let selected = cursor.sample.as_deref() == Some(p.id);
-            let response = ui
-                .push_id(("experiment-sample", p.id), |ui| {
-                    reveal_focus(ui.add(egui::Button::selectable(selected, text).wrap()))
-                })
-                .inner;
-            response.widget_info(|| {
-                egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, p.label())
-            });
-            if response.clicked() {
-                focus = Some(rank)
-            }
+    widgets::tiles(ui, points.len(), 126.0, |ui, rank| {
+        let p = &points[rank];
+        let (marker, color) = if p.exceeds {
+            ("■ ", theme::ROSE())
+        } else {
+            ("", ui.visuals().text_color())
+        };
+        let text = sample_text(ui, marker, p.id, &format!(" · {}", p.signed_value), color);
+        let selected = cursor.sample.as_deref() == Some(p.id);
+        let response = ui
+            .push_id(("experiment-sample", p.id), |ui| {
+                reveal_focus(ui.add(egui::Button::selectable(selected, text).wrap()))
+            })
+            .inner;
+        response.widget_info(|| {
+            egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, p.label())
+        });
+        if response.clicked() {
+            focus = Some(rank)
         }
     });
     if let Some(i) = focus {

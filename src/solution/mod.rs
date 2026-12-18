@@ -45,6 +45,8 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     let mut sample = None;
     let mut experiment = None;
     let mut view = None;
+    let mut against = None;
+    let mut replay = false;
     let mut offset = 0;
     let mut limit = 10;
     let mut path_query = path_cli::Query::default();
@@ -57,6 +59,10 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     while let Some(k) = it.next() {
         if !seen.insert(k.as_str()) {
             return Err(Error(format!("repeated {k}")));
+        }
+        if k == "--replay" {
+            replay = true;
+            continue;
         }
         if k == "--keep" {
             keep = true;
@@ -85,22 +91,24 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
             "--sample" => sample = Some(v.clone()),
             "--experiment" => experiment = Some(v.as_str()),
             "--view" => view = Some(v.as_str()),
+            "--against" => against = Some(v.as_str()),
             "--offset" => offset = v.parse().map_err(|_| Error("invalid offset".into()))?,
             "--limit" => limit = v.parse().map_err(|_| Error("invalid limit".into()))?,
             _ if action == "path" => path_query.parse(k, v)?,
             _ => return Err(Error(format!("unknown option {k}"))),
         }
     }
-    if action != "capture"
+    if !matches!(action.as_str(), "capture" | "lineage")
         && (experiment.is_some() || view.is_some() || (action != "diff" && sample.is_some()))
     {
         return Err(Error(
-            "--experiment, --view and --sample are capture options".into(),
+            "unexpected capture options (use solution lineage for experiment views or solution diff for document samples)".into(),
         ));
     }
     let allowed: &[&str] = match action.as_str() {
         "check" => &[],
         "inspect" | "reopen" => &["--map"],
+        "lineage" => &["--map", "--replay", "--experiment", "--view", "--against"],
         "capture" => &[
             "--map",
             "--state",
@@ -156,6 +164,22 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     let state = || state.ok_or_else(|| Error("--state FILE required".into()));
     if action == "reopen" {
         return Ok(json!(Workspace::reopen(Path::new(file), &map)?));
+    }
+    if action == "lineage" {
+        let id = experiment.ok_or_else(|| Error("--experiment ID required".into()))?;
+        if against.is_some() && view.is_none() {
+            return Err(Error("--against requires --view".into()));
+        }
+        let workspace = if replay {
+            Workspace::reopen(Path::new(file), &map)?
+        } else {
+            Workspace::load(fs::read_to_string(file)?, &map)?
+        };
+        return match (view, against) {
+            (Some(left), Some(right)) => Ok(json!(workspace.experiment_overlap(id, left, right)?)),
+            (Some(name), None) => Ok(json!(workspace.experiment_view(id, name)?)),
+            _ => Ok(json!(workspace.experiment_lineage(id)?)),
+        };
     }
     let raw = fs::read_to_string(file)?;
     let m = Manifest::parse(&raw)?;
