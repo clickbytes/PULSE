@@ -906,7 +906,7 @@
     },
     "Workbench": {
       "kind": "frame",
-      "doc": "The IDE-style window: title bar, activity bar, side bar, editor area, properties, panel, status bar, overlays. Regions hide by their conditions.",
+      "doc": "The IDE-style window: title bar, activity bar, side bar, editor area, properties, panel, status bar, overlays. Regions hide by their conditions. panelAlign 'center' (default, as in VS Code) docks the panel under the editor only, so the side bar and Properties run the full height; 'justify' spans it under them.",
       "props": {
         "showSidebar": "cond",
         "showProperties": "cond",
@@ -914,7 +914,8 @@
         "panelMax": "cond",
         "sidebarWidth": "int",
         "propertiesWidth": "int",
-        "panelHeight": "int"
+        "panelHeight": "int",
+        "panelAlign": "string"
       },
       "slots": [
         "titlebar",
