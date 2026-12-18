@@ -11,19 +11,24 @@
     "pulse": "ui/src/explorer.rs; ui/src/solution/board.rs",
     "note": "New workbench side bar."
   },
-  "params": {"refs": ["k"]},
+  "params": {
+    "refs": [
+      "k"
+    ]
+  },
   "templates": {
     "explorer": {
       "id": "sidebar.explorer",
       "type": "SideBar",
-      "props": {"title": "Explorer · {workspace.name}"},
+      "props": {
+        "title": "Study {workspace.name}"
+      },
       "children": [
         {
           "id": "sidebar.explorer.tree",
           "type": "ViewPane",
           "props": {
-            "title": "{workspace.name} · {workspace.solution}",
-            "count": "{problems|count}",
+            "title": "Study {workspace.name}",
             "folded": "$folded['sb.tree']",
             "grow": true
           },
@@ -33,23 +38,40 @@
               "type": "TreeItem",
               "props": {
                 "icon": "search",
-                "label": "Questions & hypotheses",
+                "label": "Questions and hypotheses",
                 "level": 0,
                 "twisty": true,
-                "expanded": {"not": {"path": "$folded['x.q']", "truthy": true}}
+                "expanded": {
+                  "not": {
+                    "path": "$folded['x.q']",
+                    "truthy": true
+                  }
+                }
               },
-              "on": {"click": [{"do": "toggle", "state": "folded['x.q']"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "toggle",
+                    "state": "folded['x.q']"
+                  }
+                ]
+              },
               "origin": "declared"
             },
             {
               "id": "sidebar.explorer.qgrid",
               "type": "TreeItem",
-              "props": {"icon": "search", "label": "Q-grid", "level": 1, "description": "declared"},
+              "props": {
+                "icon": "search",
+                "label": "Question Q-grid",
+                "level": 1,
+                "description": "only described"
+              },
               "on": {
                 "click": [
                   {
                     "do": "toast",
-                    "text": "Q-grid: 'Does evaluating the intermediate grid points change the conclusion about the residual limit?' (declared in annotated.solution.json). No editor document for questions in this mockup."
+                    "text": "Q-grid: 'Does evaluating the intermediate grid points change the conclusion about the residual limit?' (declared in annotated.solution.json). No editor document for questions here."
                   }
                 ]
               },
@@ -59,22 +81,47 @@
                 "status": "planned",
                 "pulse": "docs/examples/experiments/annotated.solution.json lineage.question"
               },
-              "when": {"not": {"path": "$folded['x.q']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.q']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.h03",
               "type": "TreeItem",
               "props": {
                 "icon": "branch",
-                "label": "H-03",
+                "label": "Hypothesis H-03",
                 "level": 1,
-                "selected": {"path": "$selection", "eq": "H-03"},
-                "description": "target unavailable",
+                "selected": {
+                  "path": "$selection",
+                  "eq": "H-03"
+                },
+                "description": "not written down",
                 "color": "kind-hypothesis"
               },
-              "on": {"click": [{"do": "open", "doc": "H-03"}, {"do": "set", "state": "selection", "value": "H-03"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "H-03"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "H-03"
+                  }
+                ]
+              },
               "origin": "declared",
-              "when": {"not": {"path": "$folded['x.q']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.q']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.claims",
@@ -84,10 +131,22 @@
                 "label": "Claims",
                 "level": 0,
                 "twisty": true,
-                "expanded": {"not": {"path": "$folded['x.claims']", "truthy": true}}
+                "expanded": {
+                  "not": {
+                    "path": "$folded['x.claims']",
+                    "truthy": true
+                  }
+                }
               },
-              "on": {"click": [{"do": "toggle", "state": "folded['x.claims']"}]},
-              "slots": {"trail": [{"type": "Count", "props": {"value": "{problems|count:record=C-017}", "tone": "amber"}}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "toggle",
+                    "state": "folded['x.claims']"
+                  }
+                ]
+              },
+              "slots": {},
               "origin": "recorded"
             },
             {
@@ -95,50 +154,101 @@
               "type": "TreeItem",
               "props": {
                 "icon": "target",
-                "label": "C-017 @2",
+                "label": "Claim C-017, version 2",
                 "level": 1,
-                "selected": {"path": "$selection", "eq": "C-017"},
-                "description": "Contested",
-                "decoration": "{docinfo['C-017'].problem}",
+                "selected": {
+                  "path": "$selection",
+                  "eq": "C-017"
+                },
+                "description": "challenged",
                 "color": "kind-claim"
               },
-              "on": {"click": [{"do": "open", "doc": "C-017"}, {"do": "set", "state": "selection", "value": "C-017"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "C-017"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "C-017"
+                  }
+                ]
+              },
               "origin": "recorded",
-              "when": {"not": {"path": "$folded['x.claims']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.claims']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.c0042",
               "type": "TreeItem",
-              "props": {"icon": "target", "label": "C-0042 · draft", "level": 1, "muted": true, "description": "claim draft"},
+              "props": {
+                "icon": "target",
+                "label": "Claim draft C-0042",
+                "level": 1,
+                "muted": true,
+                "description": "draft"
+              },
               "on": {
                 "click": [
                   {
                     "do": "toast",
-                    "text": "C-0042 is a claim draft (docs/examples/experiments/claim-draft.json). Drafts are not opened in this mockup."
+                    "text": "C-0042 is a claim draft (docs/examples/experiments/claim-draft.json). Drafts are not opened here."
                   }
                 ]
               },
               "origin": "declared",
-              "plan": {"phase": "S3", "status": "planned", "pulse": "src/solution/draft.rs; docs/CLAIM-DRAFTS.md"},
-              "when": {"not": {"path": "$folded['x.claims']", "truthy": true}}
+              "plan": {
+                "phase": "S3",
+                "status": "planned",
+                "pulse": "src/solution/draft.rs; docs/CLAIM-DRAFTS.md"
+              },
+              "when": {
+                "not": {
+                  "path": "$folded['x.claims']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.protocols",
               "type": "TreeItem",
               "props": {
                 "icon": "code",
-                "label": "Protocols",
+                "label": "Methods",
                 "level": 0,
                 "twisty": true,
-                "expanded": {"not": {"path": "$folded['x.proto']", "truthy": true}}
+                "expanded": {
+                  "not": {
+                    "path": "$folded['x.proto']",
+                    "truthy": true
+                  }
+                }
               },
-              "on": {"click": [{"do": "toggle", "state": "folded['x.proto']"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "toggle",
+                    "state": "folded['x.proto']"
+                  }
+                ]
+              },
               "origin": "declared"
             },
             {
               "id": "sidebar.explorer.proto1",
               "type": "TreeItem",
-              "props": {"icon": "code", "label": "grid-comparison@1", "level": 1, "description": "declared"},
+              "props": {
+                "icon": "code",
+                "label": "Method “grid comparison”",
+                "level": 1,
+                "description": "only described"
+              },
               "on": {
                 "click": [
                   {
@@ -153,22 +263,47 @@
                 "status": "planned",
                 "pulse": "docs/examples/experiments/annotated.solution.json lineage.protocol"
               },
-              "when": {"not": {"path": "$folded['x.proto']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.proto']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.exp03",
               "type": "TreeItem",
               "props": {
                 "icon": "flask",
-                "label": "EXP-03 · experiment",
+                "label": "Experiment EXP-03",
                 "level": 1,
-                "selected": {"path": "$selection", "eq": "EXP-03"},
-                "description": "declared",
+                "selected": {
+                  "path": "$selection",
+                  "eq": "EXP-03"
+                },
+                "description": "only described",
                 "color": "kind-experiment"
               },
-              "on": {"click": [{"do": "open", "doc": "EXP-03"}, {"do": "set", "state": "selection", "value": "EXP-03"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "EXP-03"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "EXP-03"
+                  }
+                ]
+              },
               "origin": "declared",
-              "when": {"not": {"path": "$folded['x.proto']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.proto']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.data",
@@ -178,9 +313,21 @@
                 "label": "Data",
                 "level": 0,
                 "twisty": true,
-                "expanded": {"not": {"path": "$folded['x.data']", "truthy": true}}
+                "expanded": {
+                  "not": {
+                    "path": "$folded['x.data']",
+                    "truthy": true
+                  }
+                }
               },
-              "on": {"click": [{"do": "toggle", "state": "folded['x.data']"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "toggle",
+                    "state": "folded['x.data']"
+                  }
+                ]
+              },
               "origin": "recorded"
             },
             {
@@ -188,56 +335,128 @@
               "type": "TreeItem",
               "props": {
                 "icon": "grid",
-                "label": "D-031 @1 · seed.csv",
+                "label": "Data set D-031 · seed.csv",
                 "level": 1,
-                "selected": {"path": "$selection", "eq": "D-031"},
-                "description": "synthetic",
-                "decoration": "{docinfo['D-031'].problem}",
+                "selected": {
+                  "path": "$selection",
+                  "eq": "D-031"
+                },
+                "description": "made-up test data",
                 "color": "kind-dataset"
               },
-              "on": {"click": [{"do": "open", "doc": "D-031"}, {"do": "set", "state": "selection", "value": "D-031"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "D-031"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "D-031"
+                  }
+                ]
+              },
               "origin": "recorded",
-              "when": {"not": {"path": "$folded['x.data']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.data']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.view-coarse",
               "type": "TreeItem",
-              "props": {"icon": "grid", "label": "view coarse · 9 samples", "level": 2},
+              "props": {
+                "icon": "grid",
+                "label": "Coarse grid · 9 points",
+                "level": 2
+              },
               "on": {
                 "click": [
-                  {"do": "open", "doc": "Data"},
-                  {"do": "set", "state": "selection", "value": "D-031"},
-                  {"do": "set", "state": "series", "value": "Coarse"}
+                  {
+                    "do": "open",
+                    "doc": "Data"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "D-031"
+                  },
+                  {
+                    "do": "set",
+                    "state": "series",
+                    "value": "Coarse grid"
+                  }
                 ]
               },
               "origin": "recorded",
-              "when": {"not": {"path": "$folded['x.data']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.data']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.view-fine",
               "type": "TreeItem",
-              "props": {"icon": "grid", "label": "view fine · 17 samples", "level": 2, "decoration": "amber"},
+              "props": {
+                "icon": "grid",
+                "label": "Fine grid · 17 points",
+                "level": 2,
+                "description": "one point over the limit"
+              },
               "on": {
                 "click": [
-                  {"do": "open", "doc": "Data"},
-                  {"do": "set", "state": "selection", "value": "D-031"},
-                  {"do": "set", "state": "series", "value": "Refined"}
+                  {
+                    "do": "open",
+                    "doc": "Data"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "D-031"
+                  },
+                  {
+                    "do": "set",
+                    "state": "series",
+                    "value": "Fine grid"
+                  }
                 ]
               },
               "origin": "recorded",
-              "when": {"not": {"path": "$folded['x.data']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.data']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.runs",
               "type": "TreeItem",
               "props": {
                 "icon": "play",
-                "label": "Runs (declared)",
+                "label": "Runs (only described)",
                 "level": 0,
                 "twisty": true,
-                "expanded": {"not": {"path": "$folded['x.runs']", "truthy": true}}
+                "expanded": {
+                  "not": {
+                    "path": "$folded['x.runs']",
+                    "truthy": true
+                  }
+                }
               },
-              "on": {"click": [{"do": "toggle", "state": "folded['x.runs']"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "toggle",
+                    "state": "folded['x.runs']"
+                  }
+                ]
+              },
               "origin": "declared"
             },
             {
@@ -245,44 +464,94 @@
               "type": "TreeItem",
               "props": {
                 "icon": "play",
-                "label": "RUN-031 · coarse",
+                "label": "Run RUN-031 · coarse grid",
                 "level": 1,
-                "selected": {"path": "$selection", "eq": "R-031"},
-                "description": "declared",
-                "decoration": "{docinfo['R-031'].problem}",
+                "selected": {
+                  "path": "$selection",
+                  "eq": "R-031"
+                },
+                "description": "only described",
                 "color": "kind-run"
               },
-              "on": {"click": [{"do": "open", "doc": "R-031"}, {"do": "set", "state": "selection", "value": "R-031"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "R-031"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "R-031"
+                  }
+                ]
+              },
               "origin": "declared",
-              "when": {"not": {"path": "$folded['x.runs']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.runs']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.run41",
               "type": "TreeItem",
               "props": {
                 "icon": "play",
-                "label": "RUN-041 · fine",
+                "label": "Run RUN-041 · fine grid",
                 "level": 1,
-                "selected": {"path": "$selection", "eq": "R-041"},
-                "description": "declared",
-                "decoration": "{docinfo['R-041'].problem}",
+                "selected": {
+                  "path": "$selection",
+                  "eq": "R-041"
+                },
+                "description": "only described",
                 "color": "kind-run"
               },
-              "on": {"click": [{"do": "open", "doc": "R-041"}, {"do": "set", "state": "selection", "value": "R-041"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "R-041"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "R-041"
+                  }
+                ]
+              },
               "origin": "declared",
-              "when": {"not": {"path": "$folded['x.runs']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.runs']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.findings",
               "type": "TreeItem",
               "props": {
                 "icon": "check",
-                "label": "Findings",
+                "label": "Results",
                 "level": 0,
                 "twisty": true,
-                "expanded": {"not": {"path": "$folded['x.findings']", "truthy": true}}
+                "expanded": {
+                  "not": {
+                    "path": "$folded['x.findings']",
+                    "truthy": true
+                  }
+                }
               },
-              "on": {"click": [{"do": "toggle", "state": "folded['x.findings']"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "toggle",
+                    "state": "folded['x.findings']"
+                  }
+                ]
+              },
               "origin": "declared"
             },
             {
@@ -290,118 +559,275 @@
               "type": "TreeItem",
               "props": {
                 "icon": "check",
-                "label": "F-042",
+                "label": "Result F-042",
                 "level": 1,
-                "selected": {"path": "$selection", "eq": "F-042"},
-                "description": "supports",
-                "decoration": "{docinfo['F-042'].problem}",
+                "selected": {
+                  "path": "$selection",
+                  "eq": "F-042"
+                },
+                "description": "supports the claim",
                 "color": "kind-finding"
               },
-              "on": {"click": [{"do": "open", "doc": "F-042"}, {"do": "set", "state": "selection", "value": "F-042"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "F-042"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "F-042"
+                  }
+                ]
+              },
               "origin": "declared",
-              "when": {"not": {"path": "$folded['x.findings']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.findings']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.f057",
               "type": "TreeItem",
               "props": {
                 "icon": "alert",
-                "label": "F-057",
+                "label": "Result F-057",
                 "level": 1,
-                "selected": {"path": "$selection", "eq": "F-057"},
-                "description": "challenges",
-                "decoration": "{docinfo['F-057'].problem}",
+                "selected": {
+                  "path": "$selection",
+                  "eq": "F-057"
+                },
+                "description": "disagrees with the claim",
                 "color": "kind-conflict"
               },
-              "on": {"click": [{"do": "open", "doc": "F-057"}, {"do": "set", "state": "selection", "value": "F-057"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "F-057"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "F-057"
+                  }
+                ]
+              },
               "origin": "declared",
-              "when": {"not": {"path": "$folded['x.findings']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.findings']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.documents",
               "type": "TreeItem",
               "props": {
                 "icon": "file",
-                "label": "Documents",
+                "label": "Pages",
                 "level": 0,
                 "twisty": true,
-                "expanded": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+                "expanded": {
+                  "not": {
+                    "path": "$folded['x.docs']",
+                    "truthy": true
+                  }
+                }
               },
-              "on": {"click": [{"do": "toggle", "state": "folded['x.docs']"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "toggle",
+                    "state": "folded['x.docs']"
+                  }
+                ]
+              },
               "origin": "declared"
             },
             {
               "id": "sidebar.explorer.d-graph",
               "type": "TreeItem",
-              "props": {"icon": "branch", "label": "Relation graph", "level": 1},
-              "on": {"click": [{"do": "open", "doc": "Graph"}, {"do": "set", "state": "selection", "value": "C-017"}]},
+              "props": {
+                "icon": "branch",
+                "label": "Map of connections",
+                "level": 1
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Graph"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "C-017"
+                  }
+                ]
+              },
               "origin": "declared",
-              "when": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.docs']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.d-timeline",
               "type": "TreeItem",
-              "props": {"icon": "clock", "label": "Claim history", "level": 1},
-              "on": {"click": [{"do": "open", "doc": "Timeline"}, {"do": "set", "state": "selection", "value": "C-017"}]},
+              "props": {
+                "icon": "clock",
+                "label": "History of claim C-017",
+                "level": 1
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Timeline"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "C-017"
+                  }
+                ]
+              },
               "origin": "declared",
-              "when": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.docs']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.d-compare",
               "type": "TreeItem",
               "props": {
                 "icon": "panel",
-                "label": "Compare C-017 @1 ↔ @2",
-                "level": 1,
-                "decoration": "{docinfo['Compare'].problem}"
+                "label": "Compare version 1 and 2",
+                "level": 1
               },
               "on": {
                 "click": [
-                  {"do": "set", "state": "compare", "value": ["C-017@1", "C-017@2"]},
-                  {"do": "open", "doc": "Compare"},
-                  {"do": "set", "state": "selection", "value": "C-017"}
+                  {
+                    "do": "set",
+                    "state": "compare",
+                    "value": [
+                      "C-017@1",
+                      "C-017@2"
+                    ]
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Compare"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "C-017"
+                  }
                 ]
               },
               "origin": "declared",
-              "when": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.docs']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.d-review",
               "type": "TreeItem",
-              "props": {"icon": "inbox", "label": "Review", "level": 1},
-              "on": {"click": [{"do": "open", "doc": "Review"}, {"do": "set", "state": "selection", "value": "C-017"}]},
-              "slots": {"trail": [{"type": "Count", "props": {"value": "{reviews.items|count}", "tone": "amber"}}]},
+              "props": {
+                "icon": "inbox",
+                "label": "To review",
+                "level": 1
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Review"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "C-017"
+                  }
+                ]
+              },
+              "slots": {
+                "trail": [
+                  {
+                    "type": "Count",
+                    "props": {
+                      "value": "{reviews.items|count}",
+                      "tone": "amber"
+                    }
+                  }
+                ]
+              },
               "origin": "computed",
-              "when": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.docs']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.d-formula",
               "type": "TreeItem",
               "props": {
                 "icon": "code",
-                "label": "M-01 · formula (illustrative)",
+                "label": "Formula M-01 · example only",
                 "level": 1,
                 "muted": true,
-                "description": "no model object"
+                "description": "not a real model"
               },
-              "on": {"click": [{"do": "open", "doc": "Formula"}, {"do": "set", "state": "selection", "value": "M-01"}]},
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Formula"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "M-01"
+                  }
+                ]
+              },
               "origin": "absent",
               "plan": {
                 "phase": "out",
                 "status": "out",
                 "note": "The model M-01 and the slope preview are prototype-only; PULSE has only the fixed rule exp-v1."
               },
-              "when": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+              "when": {
+                "not": {
+                  "path": "$folded['x.docs']",
+                  "truthy": true
+                }
+              }
             },
             {
               "id": "sidebar.explorer.synapse",
               "type": "TreeItem",
               "props": {
                 "icon": "cube",
-                "label": "SYNAPSE",
+                "label": "Study SYNAPSE",
                 "level": 0,
-                "description": "budget-v1 · 1 above",
-                "decoration": "amber"
+                "description": "1 check over the limit"
               },
               "on": {
                 "click": [
@@ -412,7 +838,11 @@
                 ]
               },
               "origin": "computed",
-              "plan": {"phase": "S1", "status": "planned", "pulse": "src/solution/manifest.rs nodes; fixtures/synapse"}
+              "plan": {
+                "phase": "S1",
+                "status": "planned",
+                "pulse": "src/solution/manifest.rs nodes; fixtures/synapse"
+              }
             }
           ],
           "slots": {
@@ -420,17 +850,25 @@
               {
                 "id": "sidebar.explorer.reload",
                 "type": "Button",
-                "props": {"icon": "arrow", "variant": "icon", "hint": "Reload sources (nothing is written)"},
+                "props": {
+                  "icon": "arrow",
+                  "variant": "icon",
+                  "hint": "Read the files again (nothing is changed)"
+                },
                 "on": {
                   "click": [
                     {
                       "do": "simulate",
                       "effect": "Re-read manifest.json, history.json and seed.csv",
-                      "text": "Reload sources"
+                      "text": "Read the files again"
                     }
                   ]
                 },
-                "plan": {"phase": "done", "status": "built", "pulse": "ui/src/solution/controls.rs reload"}
+                "plan": {
+                  "phase": "done",
+                  "status": "built",
+                  "pulse": "ui/src/solution/controls.rs reload"
+                }
               }
             ]
           },
@@ -440,25 +878,37 @@
             "status": "partial",
             "pulse": "ui/src/solution/board.rs browser; ui/src/explorer.rs",
             "note": "Solution Explorer analogue. Items carry decorations from problems (record issues and tensions); declared runs say so."
-          }
+          },
+          "note": "PULSE term: Explorer (Solution Explorer analogue). Count and coloured dots removed: they had no word."
         },
         {
           "id": "sidebar.explorer.outline",
           "type": "ViewPane",
-          "props": {"title": "Outline", "count": "{outline[$doc]|count}", "folded": "$folded['sb.outline']"},
+          "props": {
+            "title": "On this page",
+            "count": "{outline[$doc]|count}",
+            "folded": "$folded['sb.outline']"
+          },
           "children": [
             {
               "type": "Repeat",
-              "props": {"over": "outline[$doc]", "as": "o"},
+              "props": {
+                "over": "outline[$doc]",
+                "as": "o"
+              },
               "template": [
                 {
                   "type": "TreeItem",
-                  "props": {"icon": "{@o.icon}", "label": "{@o.label}", "level": 0},
+                  "props": {
+                    "icon": "{@o.icon}",
+                    "label": "{@o.label}",
+                    "level": 0
+                  },
                   "on": {
                     "click": [
                       {
                         "do": "toast",
-                        "text": "Reveal '{@o.label}' in the editor (scrolling to a part is not modelled)"
+                        "text": "Go to “{@o.label}” on the page (scrolling is not shown here)"
                       }
                     ]
                   }
@@ -469,8 +919,15 @@
             },
             {
               "type": "Empty",
-              "props": {"text": "No parts for this document."},
-              "when": {"not": {"path": "outline[$doc]", "truthy": true}},
+              "props": {
+                "text": "No parts for this document."
+              },
+              "when": {
+                "not": {
+                  "path": "outline[$doc]",
+                  "truthy": true
+                }
+              },
               "origin": "computed"
             }
           ],
@@ -480,19 +937,27 @@
             "status": "planned",
             "pulse": "ui/src/solution/board/document.rs",
             "note": "Outline analogue: the parts of the open document."
-          }
+          },
+          "note": "PULSE term: Outline."
         },
         {
           "id": "sidebar.explorer.timeline",
           "type": "ViewPane",
-          "props": {"title": "Timeline", "count": "{timeline|count}", "folded": "$folded['sb.timeline']"},
+          "props": {
+            "title": "History of this claim",
+            "count": "{timeline|count}",
+            "folded": "$folded['sb.timeline']"
+          },
           "children": [
             {
               "type": "Timeline",
               "children": [
                 {
                   "type": "Repeat",
-                  "props": {"over": "timeline", "as": "t"},
+                  "props": {
+                    "over": "timeline",
+                    "as": "t"
+                  },
                   "template": [
                     {
                       "type": "TimelineItem",
@@ -500,13 +965,27 @@
                         "token": "{@t.rid}",
                         "title": "{@t.state}",
                         "text": "{@t.text}",
-                        "selected": {"path": "$version", "eq": "@t.i"}
+                        "selected": {
+                          "path": "$version",
+                          "eq": "@t.i"
+                        }
                       },
                       "on": {
                         "click": [
-                          {"do": "set", "state": "version", "value": "@t.i"},
-                          {"do": "open", "doc": "Timeline"},
-                          {"do": "set", "state": "selection", "value": "C-017"}
+                          {
+                            "do": "set",
+                            "state": "version",
+                            "value": "@t.i"
+                          },
+                          {
+                            "do": "open",
+                            "doc": "Timeline"
+                          },
+                          {
+                            "do": "set",
+                            "state": "selection",
+                            "value": "C-017"
+                          }
                         ]
                       }
                     }
@@ -518,7 +997,11 @@
             },
             {
               "type": "Text",
-              "props": {"text": "Declared milestones, no dates in the file.", "style": "small", "tone": "mut"},
+              "props": {
+                "text": "Steps as written in the history file. It gives no dates.",
+                "style": "small",
+                "tone": "mut"
+              },
               "origin": "static"
             }
           ],
@@ -530,18 +1013,26 @@
                 "props": {
                   "icon": "clock",
                   "variant": "icon",
-                  "hint": "View as of the selected milestone (only the status bar marker is modelled)"
+                  "hint": "Show the study as it was at the selected step (only the status bar shows this in the mockup)"
                 },
                 "on": {
                   "click": [
-                    {"do": "set", "state": "asOf", "value": "{timeline[$version].rid}"},
+                    {
+                      "do": "set",
+                      "state": "asOf",
+                      "value": "{timeline[$version].rid}"
+                    },
                     {
                       "do": "toast",
                       "text": "As of {timeline[$version].rid}: the status bar shows the cut. The mockup does not hide later records."
                     }
                   ]
                 },
-                "plan": {"phase": "S4", "status": "planned", "pulse": "src/retro.rs; journal sequence cut"}
+                "plan": {
+                  "phase": "S4",
+                  "status": "planned",
+                  "pulse": "src/retro.rs; journal sequence cut"
+                }
               }
             ]
           },
@@ -551,7 +1042,8 @@
             "status": "planned",
             "pulse": "ui/src/solution/lineage/history.rs",
             "note": "Timeline analogue of the claim: milestones of history.json, declared."
-          }
+          },
+          "note": "PULSE term: Timeline."
         }
       ],
       "origin": "declared",
@@ -565,20 +1057,37 @@
     "refs": {
       "id": "sidebar.refs",
       "type": "Stack",
-      "props": {"gap": 2},
+      "props": {
+        "gap": 2
+      },
       "children": [
         {
           "type": "Text",
-          "props": {"text": "References to {$query} · {refs[@k].count}", "style": "small", "tone": "mut"}
+          "props": {
+            "text": "Where {$query} is used · {refs[@k].count} places",
+            "style": "small",
+            "tone": "mut"
+          }
         },
         {
           "type": "Repeat",
-          "props": {"over": "refs[@k].groups", "as": "g"},
+          "props": {
+            "over": "refs[@k].groups",
+            "as": "g"
+          },
           "template": [
-            {"type": "Label", "props": {"text": "{@g.label}"}},
+            {
+              "type": "Label",
+              "props": {
+                "text": "{@g.label}"
+              }
+            },
             {
               "type": "Repeat",
-              "props": {"over": "@g.items", "as": "r"},
+              "props": {
+                "over": "@g.items",
+                "as": "r"
+              },
               "template": [
                 {
                   "type": "ResultRow",
@@ -586,19 +1095,30 @@
                     "icon": "{@r.icon}",
                     "label": "{@r.label}",
                     "detail": "{@r.detail}",
-                    "right": "{@r.origin}",
                     "color": "{@r.color}",
-                    "level": 1
+                    "level": 1,
+                    "origin": "{@r.origin}",
+                    "source": "{@r.source}"
                   },
                   "on": {
                     "click": [
-                      {"do": "open", "doc": "@r.doc"},
-                      {"do": "set", "state": "selection", "value": "@r.selection"},
+                      {
+                        "do": "open",
+                        "doc": "@r.doc"
+                      },
+                      {
+                        "do": "set",
+                        "state": "selection",
+                        "value": "@r.selection"
+                      },
                       {
                         "do": "set",
                         "state": "point",
                         "value": "@r.point",
-                        "when": {"path": "@r.point", "truthy": true}
+                        "when": {
+                          "path": "@r.point",
+                          "truthy": true
+                        }
                       }
                     ]
                   }
@@ -610,7 +1130,7 @@
         {
           "type": "Text",
           "props": {
-            "text": "Results of another study that share an alias are listed apart and are not references.",
+            "text": "Items of another study with the same name are listed apart.",
             "style": "small",
             "tone": "mut"
           },
@@ -628,32 +1148,66 @@
     "search": {
       "id": "sidebar.search",
       "type": "SideBar",
-      "props": {"title": "Search"},
+      "props": {
+        "title": "Find"
+      },
       "children": [
         {
           "id": "sidebar.search.pane",
           "type": "ViewPane",
-          "props": {"title": "References", "folded": "$folded['sb.search']", "grow": true},
+          "props": {
+            "title": "Where is this used?",
+            "folded": "$folded['sb.search']",
+            "grow": true
+          },
           "children": [
             {
               "id": "sidebar.search.query",
               "type": "TextInput",
-              "props": {"placeholder": "Search records, samples, text. Shift+F12 searches the selection.", "value": "$query"},
-              "a11y": {"role": "textbox", "name": "Search"}
+              "props": {
+                "placeholder": "Type a name or a point, for example C-017 or S013",
+                "value": "$query"
+              },
+              "a11y": {
+                "role": "textbox",
+                "name": "Search"
+              }
             },
             {
               "id": "sidebar.search.results",
               "type": "Switch",
-              "props": {"on": "$query"},
+              "props": {
+                "on": "$query"
+              },
               "cases": {
-                "C-017": [{"type": "Use", "props": {"template": "sidebar.refs", "args": {"k": "C-017"}}}],
-                "S013": [{"type": "Use", "props": {"template": "sidebar.refs", "args": {"k": "S013"}}}]
+                "C-017": [
+                  {
+                    "type": "Use",
+                    "props": {
+                      "template": "sidebar.refs",
+                      "args": {
+                        "k": "C-017"
+                      }
+                    }
+                  }
+                ],
+                "S013": [
+                  {
+                    "type": "Use",
+                    "props": {
+                      "template": "sidebar.refs",
+                      "args": {
+                        "k": "S013"
+                      }
+                    }
+                  }
+                ]
               },
               "default": [
                 {
                   "type": "Empty",
                   "props": {
-                    "text": "Type an id, or press Shift+F12 on a selected object. In this mockup only C-017 and S013 have result lists."
+                    "text": "Type a name, for example C-017 or S013. Only these two have example lists in this mockup."
                   }
                 }
               ]
@@ -663,79 +1217,50 @@
         }
       ],
       "origin": "computed",
-      "plan": {"phase": "S3", "status": "planned", "pulse": "ui/src/solution/navigation.rs search_keys"}
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "ui/src/solution/navigation.rs search_keys"
+      }
     },
     "history": {
       "id": "sidebar.history",
       "type": "SideBar",
-      "props": {"title": "History"},
+      "props": {
+        "title": "What changed"
+      },
       "children": [
         {
           "id": "sidebar.history.changes",
           "type": "ViewPane",
           "props": {
-            "title": "Changes since your last visit",
+            "title": "Since you last looked",
             "count": "{changes.items|count}",
             "folded": "$folded['sb.changes']"
           },
           "children": [
             {
-              "type": "Text",
-              "props": {"text": "Since {changes.since.basis}: {changes.since.label}", "style": "small", "tone": "mut"},
-              "origin": "simulated"
-            },
-            {
-              "type": "OriginBadge",
-              "props": {"origin": "{changes.since.origin}", "source": "{changes.since.note}"},
-              "origin": "simulated"
-            },
-            {
-              "type": "Repeat",
-              "props": {"over": "changes.items", "as": "c"},
-              "template": [
-                {
-                  "type": "ResultRow",
-                  "props": {"icon": "{@c.icon}", "label": "{@c.text}", "detail": "{@c.detail}", "right": "{@c.origin}"},
-                  "on": {
-                    "click": [
-                      {"do": "open", "doc": "@c.doc"},
-                      {"do": "set", "state": "selection", "value": "@c.selection"},
-                      {
-                        "do": "set",
-                        "state": "point",
-                        "value": "@c.point",
-                        "when": {"path": "@c.point", "truthy": true}
-                      },
-                      {
-                        "do": "set",
-                        "state": "problem",
-                        "value": "@c.problem",
-                        "when": {"path": "@c.problem", "truthy": true}
-                      },
-                      {
-                        "do": "set",
-                        "state": "review",
-                        "value": "@c.review",
-                        "when": {"path": "@c.review", "truthy": true}
-                      }
-                    ]
-                  }
-                }
-              ],
-              "origin": "declared",
-              "note": "Each item carries its own origin: declared, computed."
-            },
-            {
               "type": "Row",
-              "props": {"style": "tools", "wrap": true},
+              "props": {
+                "style": "tools",
+                "wrap": true
+              },
               "children": [
                 {
                   "id": "sidebar.history.mark",
                   "type": "Button",
-                  "props": {"label": "Mark as seen (at {changes.seenAt})", "variant": "primary"},
+                  "props": {
+                    "label": "I have seen these",
+                    "variant": "primary",
+                    "hint": "Saves that you saw them. It is not a review."
+                  },
                   "on": {
                     "click": [
-                      {"do": "set", "state": "seenAt", "value": "{changes.seenAt}"},
+                      {
+                        "do": "set",
+                        "state": "seenAt",
+                        "value": "{changes.seenAt}"
+                      },
                       {
                         "do": "simulate",
                         "effect": "Record a confirmed visit at {changes.seenAt} (visit snapshot, ui/src/solution/visits.rs). Seeing is not an assessment.",
@@ -743,16 +1268,25 @@
                       },
                       {
                         "do": "toast",
-                        "text": "Marked as seen at {changes.seenAt}. The mockup records no visit. This is not an assessment."
+                        "text": "Saved that you saw these changes. This is not a review."
                       }
                     ]
                   },
                   "origin": "recorded",
-                  "plan": {"phase": "S4", "status": "planned", "pulse": "ui/src/solution/visits.rs Visit::from_snapshot"}
+                  "plan": {
+                    "phase": "S4",
+                    "status": "planned",
+                    "pulse": "ui/src/solution/visits.rs Visit::from_snapshot"
+                  },
+                  "note": "PULSE term: Mark as seen (confirmed visit). Not an assessment."
                 },
                 {
                   "type": "Text",
-                  "props": {"text": "Last seen at {$seenAt}", "style": "small", "tone": "mut"},
+                  "props": {
+                    "text": "You last looked at step {$seenAt}",
+                    "style": "small",
+                    "tone": "mut"
+                  },
                   "origin": "simulated"
                 }
               ]
@@ -760,11 +1294,80 @@
             {
               "type": "Text",
               "props": {
-                "text": "'Seen' only confirms that you looked at the changes. An assessment is a separate record with a reviewer and a reason (Review).",
+                "text": "Compared with {changes.since.basis}: {changes.since.label}",
                 "style": "small",
                 "tone": "mut"
               },
-              "origin": "static"
+              "origin": "simulated"
+            },
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "{changes.since.origin}",
+                "source": "{changes.since.note}"
+              },
+              "origin": "simulated"
+            },
+            {
+              "type": "Repeat",
+              "props": {
+                "over": "changes.items",
+                "as": "c"
+              },
+              "template": [
+                {
+                  "type": "ResultRow",
+                  "props": {
+                    "icon": "{@c.icon}",
+                    "label": "{@c.text}",
+                    "detail": "{@c.detail}",
+                    "origin": "{@c.origin}",
+                    "source": "{@c.source}"
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "open",
+                        "doc": "@c.doc"
+                      },
+                      {
+                        "do": "set",
+                        "state": "selection",
+                        "value": "@c.selection"
+                      },
+                      {
+                        "do": "set",
+                        "state": "point",
+                        "value": "@c.point",
+                        "when": {
+                          "path": "@c.point",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "set",
+                        "state": "problem",
+                        "value": "@c.problem",
+                        "when": {
+                          "path": "@c.problem",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "set",
+                        "state": "review",
+                        "value": "@c.review",
+                        "when": {
+                          "path": "@c.review",
+                          "truthy": true
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "origin": "declared",
+              "note": "Each item carries its own origin: declared, computed."
             }
           ],
           "origin": "declared"
@@ -772,28 +1375,62 @@
         {
           "id": "sidebar.history.revisions",
           "type": "ViewPane",
-          "props": {"title": "C-017 · revisions", "count": "2", "folded": "$folded['sb.revisions']"},
+          "props": {
+            "title": "Versions of claim C-017",
+            "count": "2",
+            "folded": "$folded['sb.revisions']"
+          },
           "children": [
             {
               "type": "Row",
-              "props": {"style": "xrow"},
+              "props": {
+                "style": "xrow"
+              },
               "children": [
-                {"type": "Token", "props": {"text": "@2", "color": "kind-claim"}},
+                {
+                  "type": "Token",
+                  "props": {
+                    "text": "version 2",
+                    "color": "kind-claim"
+                  }
+                },
                 {
                   "type": "Text",
-                  "props": {"text": "entire restricted interval · from R-023 · current", "style": "small"},
+                  "props": {
+                    "text": "the whole range · since step R-023 · current",
+                    "style": "small"
+                  },
                   "origin": "declared"
                 },
-                {"type": "Spacer"},
+                {
+                  "type": "Spacer"
+                },
                 {
                   "id": "sidebar.history.compare",
                   "type": "Button",
-                  "props": {"label": "Compare with @1", "variant": "soft"},
+                  "props": {
+                    "label": "Compare with version 1",
+                    "variant": "soft"
+                  },
                   "on": {
                     "click": [
-                      {"do": "set", "state": "compare", "value": ["C-017@1", "C-017@2"]},
-                      {"do": "open", "doc": "Compare"},
-                      {"do": "set", "state": "selection", "value": "C-017"}
+                      {
+                        "do": "set",
+                        "state": "compare",
+                        "value": [
+                          "C-017@1",
+                          "C-017@2"
+                        ]
+                      },
+                      {
+                        "do": "open",
+                        "doc": "Compare"
+                      },
+                      {
+                        "do": "set",
+                        "state": "selection",
+                        "value": "C-017"
+                      }
                     ]
                   },
                   "origin": "declared",
@@ -807,61 +1444,145 @@
             },
             {
               "type": "Row",
-              "props": {"style": "xrow", "wrap": true},
+              "props": {
+                "style": "xrow",
+                "wrap": true
+              },
               "children": [
-                {"type": "Pill", "props": {"text": "{timing.items[0].label}", "tone": "{timing.items[0].tone}"}},
-                {"type": "Text", "props": {"text": "scope @2", "style": "small", "tone": "mut"}},
-                {"type": "Spacer"},
                 {
-                  "type": "OriginBadge",
-                  "props": {"origin": "{timing.items[0].origin}", "source": "{timing.items[0].source}"}
-                }
-              ],
-              "origin": "declared"
-            },
-            {
-              "type": "Row",
-              "props": {"style": "xrow", "wrap": true},
-              "children": [
-                {"type": "Pill", "props": {"text": "{timing.items[1].label}", "tone": "{timing.items[1].tone}"}},
-                {"type": "Text", "props": {"text": "criterion (R-009)", "style": "small", "tone": "mut"}},
-                {"type": "Spacer"},
-                {
-                  "type": "OriginBadge",
-                  "props": {"origin": "{timing.items[1].origin}", "source": "{timing.items[1].source}"}
-                }
-              ],
-              "origin": "declared"
-            },
-            {
-              "type": "Row",
-              "props": {"style": "xrow", "wrap": true},
-              "children": [
-                {"type": "Token", "props": {"text": "@1", "color": "kind-claim"}},
+                  "type": "Pill",
+                  "props": {
+                    "text": "{timing.items[0].label}",
+                    "tone": "{timing.items[0].tone}"
+                  }
+                },
                 {
                   "type": "Text",
-                  "props": {"text": "sampled points · from R-014", "style": "small"},
-                  "origin": "declared"
+                  "props": {
+                    "text": "where it applies, version 2",
+                    "style": "small",
+                    "tone": "mut"
+                  }
                 },
-                {"type": "Spacer"},
-                {"type": "Pill", "props": {"text": "{timing.items[2].label}", "tone": "{timing.items[2].tone}"}},
+                {
+                  "type": "Spacer"
+                },
                 {
                   "type": "OriginBadge",
-                  "props": {"origin": "{timing.items[2].origin}", "source": "{timing.items[2].source}"}
+                  "props": {
+                    "origin": "{timing.items[0].origin}",
+                    "source": "{timing.items[0].source}"
+                  }
+                }
+              ],
+              "origin": "declared"
+            },
+            {
+              "type": "Row",
+              "props": {
+                "style": "xrow",
+                "wrap": true
+              },
+              "children": [
+                {
+                  "type": "Pill",
+                  "props": {
+                    "text": "{timing.items[1].label}",
+                    "tone": "{timing.items[1].tone}"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "how it is tested (step R-009)",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                },
+                {
+                  "type": "Spacer"
+                },
+                {
+                  "type": "OriginBadge",
+                  "props": {
+                    "origin": "{timing.items[1].origin}",
+                    "source": "{timing.items[1].source}"
+                  }
+                }
+              ],
+              "origin": "declared"
+            },
+            {
+              "type": "Row",
+              "props": {
+                "style": "xrow",
+                "wrap": true
+              },
+              "children": [
+                {
+                  "type": "Token",
+                  "props": {
+                    "text": "version 1",
+                    "color": "kind-claim"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "sampled points · since step R-014",
+                    "style": "small"
+                  },
+                  "origin": "declared"
+                },
+                {
+                  "type": "Spacer"
+                },
+                {
+                  "type": "Pill",
+                  "props": {
+                    "text": "{timing.items[2].label}",
+                    "tone": "{timing.items[2].tone}"
+                  }
+                },
+                {
+                  "type": "OriginBadge",
+                  "props": {
+                    "origin": "{timing.items[2].origin}",
+                    "source": "{timing.items[2].source}"
+                  }
                 }
               ],
               "origin": "declared"
             },
             {
               "type": "Text",
-              "props": {"text": "{timing.rule}", "style": "small", "tone": "mut"},
+              "props": {
+                "text": "{timing.rule}",
+                "style": "small",
+                "tone": "mut"
+              },
               "origin": "declared"
             },
             {
               "id": "sidebar.history.timeline",
               "type": "Button",
-              "props": {"label": "Open claim history (8 milestones)", "variant": "link"},
-              "on": {"click": [{"do": "open", "doc": "Timeline"}, {"do": "set", "state": "selection", "value": "C-017"}]},
+              "props": {
+                "label": "Open the history of this claim (8 steps)",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Timeline"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "C-017"
+                  }
+                ]
+              },
               "origin": "declared"
             }
           ],
@@ -880,22 +1601,34 @@
     "checks": {
       "id": "sidebar.checks",
       "type": "SideBar",
-      "props": {"title": "Checks"},
+      "props": {
+        "title": "Checks"
+      },
       "children": [
         {
           "id": "sidebar.checks.tree",
           "type": "ViewPane",
           "props": {
             "title": "Results",
-            "count": "{checks.summary[$seedCsv].total}",
             "folded": "$folded['sb.checks']",
             "grow": true
           },
           "children": [
-            {"type": "Text", "props": {"text": "{checks.summary[$seedCsv].line}", "style": "p"}, "origin": "computed"},
             {
               "type": "Text",
-              "props": {"text": "{checks.summary[$seedCsv].coverage}", "style": "small", "tone": "mut"},
+              "props": {
+                "text": "{checks.summary[$seedCsv].line}",
+                "style": "p"
+              },
+              "origin": "computed"
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{checks.summary[$seedCsv].coverage}",
+                "style": "small",
+                "tone": "mut"
+              },
               "origin": "computed"
             },
             {
@@ -904,26 +1637,39 @@
               "props": {
                 "tone": "warn",
                 "icon": "alert",
-                "caption": "Hypothetical",
+                "caption": "Example only",
                 "title": "{checks.reimport.title}",
                 "text": "{checks.reimport.text}"
               },
-              "when": {"path": "$seedCsv", "eq": "reimported"},
+              "when": {
+                "path": "$seedCsv",
+                "eq": "reimported"
+              },
               "origin": "simulated"
             },
             {
               "id": "sidebar.checks.rerun-stale-btn",
               "type": "Button",
-              "props": {"label": "Re-run stale checks", "icon": "arrow", "variant": "primary"},
-              "when": {"path": "$seedCsv", "eq": "reimported"},
+              "props": {
+                "label": "Check again with the new data (old results are kept)",
+                "icon": "arrow",
+                "variant": "primary"
+              },
+              "when": {
+                "path": "$seedCsv",
+                "eq": "reimported"
+              },
               "on": {
                 "click": [
                   {
                     "do": "simulate",
                     "effect": "Queue verification::Action::Retry for each stale check; the old results stay in Task.attempts",
-                    "text": "Re-run stale checks"
+                    "text": "Check again with the new data (old results are kept)"
                   },
-                  {"do": "toast", "text": "Re-run stale checks: simulated. The mockup computes no new results."}
+                  {
+                    "do": "toast",
+                    "text": "Example: checking again. The mockup works out no new results."
+                  }
                 ]
               },
               "origin": "simulated"
@@ -931,7 +1677,7 @@
             {
               "type": "Text",
               "props": {
-                "text": "Within threshold on a finite grid is not a proof of the claim. Declared runs were not executed by PULSE. Stale means the inputs changed since the run, not that the result is wrong.",
+                "text": "Within the limit at the points checked does not prove it holds everywhere.",
                 "style": "small",
                 "tone": "amber"
               },
@@ -946,18 +1692,41 @@
                   "all": [
                     {
                       "all": [
-                        {"not": {"path": "$folded[@c.parent]", "truthy": true}},
-                        {"not": {"path": "$folded[@c.anc]", "truthy": true}}
+                        {
+                          "not": {
+                            "path": "$folded[@c.parent]",
+                            "truthy": true
+                          }
+                        },
+                        {
+                          "not": {
+                            "path": "$folded[@c.anc]",
+                            "truthy": true
+                          }
+                        }
                       ]
                     },
-                    {"any": [{"path": "@c.mode", "eq": "both"}, {"path": "@c.mode", "eq": "$seedCsv"}]}
+                    {
+                      "any": [
+                        {
+                          "path": "@c.mode",
+                          "eq": "both"
+                        },
+                        {
+                          "path": "@c.mode",
+                          "eq": "$seedCsv"
+                        }
+                      ]
+                    }
                   ]
                 }
               },
               "template": [
                 {
                   "type": "Switch",
-                  "props": {"on": "@c.level"},
+                  "props": {
+                    "on": "@c.level"
+                  },
                   "cases": {
                     "0": [
                       {
@@ -968,26 +1737,56 @@
                           "detail": "{@c.detail}",
                           "kind": "{@c.kind}",
                           "level": 0,
-                          "expanded": {"not": {"path": "$folded[@c.key]", "truthy": true}}
+                          "expanded": {
+                            "not": {
+                              "path": "$folded[@c.key]",
+                              "truthy": true
+                            }
+                          }
                         },
                         "on": {
                           "click": [
                             {
                               "do": "toggle",
                               "state": "folded[@c.key]",
-                              "when": {"not": {"path": "@c.leaf", "truthy": true}}
+                              "when": {
+                                "not": {
+                                  "path": "@c.leaf",
+                                  "truthy": true
+                                }
+                              }
                             },
                             {
                               "do": "open",
                               "doc": "@c.opens.doc",
-                              "when": {"all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.doc", "truthy": true}]}
+                              "when": {
+                                "all": [
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "path": "@c.opens.doc",
+                                    "truthy": true
+                                  }
+                                ]
+                              }
                             },
                             {
                               "do": "set",
                               "state": "selection",
                               "value": "@c.opens.selection",
                               "when": {
-                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.selection", "truthy": true}]
+                                "all": [
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "path": "@c.opens.selection",
+                                    "truthy": true
+                                  }
+                                ]
                               }
                             },
                             {
@@ -995,16 +1794,33 @@
                               "state": "point",
                               "value": "@c.opens.point",
                               "when": {
-                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.point", "truthy": true}]
+                                "all": [
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "path": "@c.opens.point",
+                                    "truthy": true
+                                  }
+                                ]
                               }
                             },
                             {
                               "do": "toast",
-                              "text": "Another study: switching studies is not modelled.",
+                              "text": "Another study: switching studies is not shown here.",
                               "when": {
                                 "all": [
-                                  {"path": "@c.leaf", "truthy": true},
-                                  {"not": {"path": "@c.opens.doc", "truthy": true}}
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "not": {
+                                      "path": "@c.opens.doc",
+                                      "truthy": true
+                                    }
+                                  }
                                 ]
                               }
                             }
@@ -1013,8 +1829,11 @@
                             {
                               "do": "simulate",
                               "effect": "Re-run this check from its frozen inputs (local verification, no agent)",
-                              "text": "Re-run",
-                              "when": {"path": "@c.rerun", "truthy": true}
+                              "text": "Check again",
+                              "when": {
+                                "path": "@c.rerun",
+                                "truthy": true
+                              }
                             }
                           ]
                         }
@@ -1029,26 +1848,56 @@
                           "detail": "{@c.detail}",
                           "kind": "{@c.kind}",
                           "level": 1,
-                          "expanded": {"not": {"path": "$folded[@c.key]", "truthy": true}}
+                          "expanded": {
+                            "not": {
+                              "path": "$folded[@c.key]",
+                              "truthy": true
+                            }
+                          }
                         },
                         "on": {
                           "click": [
                             {
                               "do": "toggle",
                               "state": "folded[@c.key]",
-                              "when": {"not": {"path": "@c.leaf", "truthy": true}}
+                              "when": {
+                                "not": {
+                                  "path": "@c.leaf",
+                                  "truthy": true
+                                }
+                              }
                             },
                             {
                               "do": "open",
                               "doc": "@c.opens.doc",
-                              "when": {"all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.doc", "truthy": true}]}
+                              "when": {
+                                "all": [
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "path": "@c.opens.doc",
+                                    "truthy": true
+                                  }
+                                ]
+                              }
                             },
                             {
                               "do": "set",
                               "state": "selection",
                               "value": "@c.opens.selection",
                               "when": {
-                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.selection", "truthy": true}]
+                                "all": [
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "path": "@c.opens.selection",
+                                    "truthy": true
+                                  }
+                                ]
                               }
                             },
                             {
@@ -1056,16 +1905,33 @@
                               "state": "point",
                               "value": "@c.opens.point",
                               "when": {
-                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.point", "truthy": true}]
+                                "all": [
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "path": "@c.opens.point",
+                                    "truthy": true
+                                  }
+                                ]
                               }
                             },
                             {
                               "do": "toast",
-                              "text": "Another study: switching studies is not modelled.",
+                              "text": "Another study: switching studies is not shown here.",
                               "when": {
                                 "all": [
-                                  {"path": "@c.leaf", "truthy": true},
-                                  {"not": {"path": "@c.opens.doc", "truthy": true}}
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "not": {
+                                      "path": "@c.opens.doc",
+                                      "truthy": true
+                                    }
+                                  }
                                 ]
                               }
                             }
@@ -1074,8 +1940,11 @@
                             {
                               "do": "simulate",
                               "effect": "Re-run this check from its frozen inputs (local verification, no agent)",
-                              "text": "Re-run",
-                              "when": {"path": "@c.rerun", "truthy": true}
+                              "text": "Check again",
+                              "when": {
+                                "path": "@c.rerun",
+                                "truthy": true
+                              }
                             }
                           ]
                         }
@@ -1090,26 +1959,56 @@
                           "detail": "{@c.detail}",
                           "kind": "{@c.kind}",
                           "level": 2,
-                          "expanded": {"not": {"path": "$folded[@c.key]", "truthy": true}}
+                          "expanded": {
+                            "not": {
+                              "path": "$folded[@c.key]",
+                              "truthy": true
+                            }
+                          }
                         },
                         "on": {
                           "click": [
                             {
                               "do": "toggle",
                               "state": "folded[@c.key]",
-                              "when": {"not": {"path": "@c.leaf", "truthy": true}}
+                              "when": {
+                                "not": {
+                                  "path": "@c.leaf",
+                                  "truthy": true
+                                }
+                              }
                             },
                             {
                               "do": "open",
                               "doc": "@c.opens.doc",
-                              "when": {"all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.doc", "truthy": true}]}
+                              "when": {
+                                "all": [
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "path": "@c.opens.doc",
+                                    "truthy": true
+                                  }
+                                ]
+                              }
                             },
                             {
                               "do": "set",
                               "state": "selection",
                               "value": "@c.opens.selection",
                               "when": {
-                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.selection", "truthy": true}]
+                                "all": [
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "path": "@c.opens.selection",
+                                    "truthy": true
+                                  }
+                                ]
                               }
                             },
                             {
@@ -1117,16 +2016,33 @@
                               "state": "point",
                               "value": "@c.opens.point",
                               "when": {
-                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.point", "truthy": true}]
+                                "all": [
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "path": "@c.opens.point",
+                                    "truthy": true
+                                  }
+                                ]
                               }
                             },
                             {
                               "do": "toast",
-                              "text": "Another study: switching studies is not modelled.",
+                              "text": "Another study: switching studies is not shown here.",
                               "when": {
                                 "all": [
-                                  {"path": "@c.leaf", "truthy": true},
-                                  {"not": {"path": "@c.opens.doc", "truthy": true}}
+                                  {
+                                    "path": "@c.leaf",
+                                    "truthy": true
+                                  },
+                                  {
+                                    "not": {
+                                      "path": "@c.opens.doc",
+                                      "truthy": true
+                                    }
+                                  }
                                 ]
                               }
                             }
@@ -1135,8 +2051,11 @@
                             {
                               "do": "simulate",
                               "effect": "Re-run this check from its frozen inputs (local verification, no agent)",
-                              "text": "Re-run",
-                              "when": {"path": "@c.rerun", "truthy": true}
+                              "text": "Check again",
+                              "when": {
+                                "path": "@c.rerun",
+                                "truthy": true
+                              }
                             }
                           ]
                         }
@@ -1150,11 +2069,16 @@
             },
             {
               "type": "Text",
-              "props": {"text": "{checks.kindNote}", "style": "small", "tone": "mut"},
+              "props": {
+                "text": "{checks.kindNote}",
+                "style": "small",
+                "tone": "mut"
+              },
               "origin": "declared"
             }
           ],
-          "origin": "computed"
+          "origin": "computed",
+          "note": "PULSE term: Test Explorer analogue. No count on the pane: a count next to the list read as a contradiction."
         }
       ],
       "slots": {
@@ -1162,50 +2086,80 @@
           {
             "id": "sidebar.checks.run",
             "type": "Button",
-            "props": {"icon": "play", "variant": "icon", "hint": "Run check (local, no agent)"},
+            "props": {
+              "icon": "play",
+              "variant": "icon",
+              "hint": "Check again (on this computer)"
+            },
             "on": {
               "click": [
                 {
                   "do": "simulate",
                   "effect": "Queue a local verification task for the selected views and recompute the check",
-                  "text": "Run check"
+                  "text": "Check again"
                 }
               ]
             },
-            "plan": {"phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Queue, Action::Run"}
+            "plan": {
+              "phase": "S2",
+              "status": "planned",
+              "pulse": "src/verification.rs Action::Queue, Action::Run"
+            }
           },
           {
             "id": "sidebar.checks.rerun",
             "type": "Button",
-            "props": {"icon": "arrow", "variant": "icon", "hint": "Re-run above threshold"},
+            "props": {
+              "icon": "arrow",
+              "variant": "icon",
+              "hint": "Check again those over the limit"
+            },
             "on": {
               "click": [
                 {
                   "do": "simulate",
                   "effect": "Re-run the checks that are above threshold from their frozen inputs",
-                  "text": "Re-run above threshold"
+                  "text": "Check again those over the limit"
                 }
               ]
             },
-            "plan": {"phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Retry"}
+            "plan": {
+              "phase": "S2",
+              "status": "planned",
+              "pulse": "src/verification.rs Action::Retry"
+            }
           },
           {
             "id": "sidebar.checks.rerun-stale",
             "type": "Button",
-            "props": {"icon": "arrow", "variant": "icon", "hint": "Re-run stale checks (new attempts; old results stay)"},
-            "when": {"path": "$seedCsv", "eq": "reimported"},
+            "props": {
+              "icon": "arrow",
+              "variant": "icon",
+              "hint": "Check again with the new data (old results are kept)"
+            },
+            "when": {
+              "path": "$seedCsv",
+              "eq": "reimported"
+            },
             "on": {
               "click": [
                 {
                   "do": "simulate",
                   "effect": "Queue verification::Action::Retry for each stale check; the old results stay in Task.attempts",
-                  "text": "Re-run stale checks"
+                  "text": "Check again with the new data (old results are kept)"
                 },
-                {"do": "toast", "text": "Re-run stale checks: simulated. The mockup computes no new results."}
+                {
+                  "do": "toast",
+                  "text": "Example: checking again. The mockup works out no new results."
+                }
               ]
             },
             "origin": "simulated",
-            "plan": {"phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Retry"}
+            "plan": {
+              "phase": "S2",
+              "status": "planned",
+              "pulse": "src/verification.rs Action::Retry"
+            }
           }
         ]
       },
@@ -1220,13 +2174,15 @@
     "review": {
       "id": "sidebar.review",
       "type": "SideBar",
-      "props": {"title": "Review"},
+      "props": {
+        "title": "To review"
+      },
       "children": [
         {
           "id": "sidebar.review.list",
           "type": "ViewPane",
           "props": {
-            "title": "Awaiting assessment",
+            "title": "Waiting for your judgement",
             "count": "{reviews.items|count}",
             "folded": "$folded['sb.review']",
             "grow": true
@@ -1234,22 +2190,40 @@
           "children": [
             {
               "type": "Repeat",
-              "props": {"over": "reviews.items", "as": "r"},
+              "props": {
+                "over": "reviews.items",
+                "as": "r"
+              },
               "template": [
                 {
                   "type": "ResultRow",
                   "props": {
                     "icon": "{@r.icon}",
                     "label": "{@r.title}",
-                    "detail": "{@r.kind} · {@r.object}{@r.rev} · {@r.state}",
-                    "right": "{@r.origin}",
-                    "selected": {"path": "$review", "eq": "@r_i"}
+                    "detail": "{@r.kind} · claim {@r.object}, {@r.rev}",
+                    "selected": {
+                      "path": "$review",
+                      "eq": "@r_i"
+                    },
+                    "origin": "{@r.origin}",
+                    "source": "{@r.source}"
                   },
                   "on": {
                     "click": [
-                      {"do": "set", "state": "review", "value": "@r_i"},
-                      {"do": "open", "doc": "Review"},
-                      {"do": "set", "state": "selection", "value": "C-017"}
+                      {
+                        "do": "set",
+                        "state": "review",
+                        "value": "@r_i"
+                      },
+                      {
+                        "do": "open",
+                        "doc": "Review"
+                      },
+                      {
+                        "do": "set",
+                        "state": "selection",
+                        "value": "C-017"
+                      }
                     ]
                   }
                 }
@@ -1257,18 +2231,21 @@
               "origin": "computed"
             },
             {
-              "type": "Text",
-              "props": {"text": "{reviews.note}", "style": "small", "tone": "mut"},
-              "origin": "computed"
-            },
-            {
               "type": "Empty",
-              "props": {"text": "Nothing awaits an assessment."},
-              "when": {"not": {"path": "reviews.items", "truthy": true}},
+              "props": {
+                "text": "Nothing is waiting for your judgement."
+              },
+              "when": {
+                "not": {
+                  "path": "reviews.items",
+                  "truthy": true
+                }
+              },
               "origin": "computed"
             }
           ],
-          "origin": "computed"
+          "origin": "computed",
+          "note": "PULSE terms: verification::Assessment (accept or dismiss, reviewer, reason); RecordedAssessment with an evidence role. The journal of the fixtures is empty."
         }
       ],
       "origin": "computed",
@@ -1282,21 +2259,34 @@
     "records": {
       "id": "sidebar.records",
       "type": "SideBar",
-      "props": {"title": "Records · {records.repo}"},
+      "props": {
+        "title": "Repository · {records.repo}"
+      },
       "children": [
         {
           "id": "sidebar.records.tree",
           "type": "ViewPane",
-          "props": {"title": "{records.kind}", "folded": "$folded['sb.records']", "grow": true},
+          "props": {
+            "title": "{records.kind}",
+            "folded": "$folded['sb.records']",
+            "grow": true
+          },
           "children": [
             {
               "type": "Text",
-              "props": {"text": "{records.note}", "style": "small", "tone": "mut"},
+              "props": {
+                "text": "{records.note}",
+                "style": "small",
+                "tone": "mut"
+              },
               "origin": "recorded"
             },
             {
               "type": "Repeat",
-              "props": {"over": "records.groups", "as": "g"},
+              "props": {
+                "over": "records.groups",
+                "as": "g"
+              },
               "template": [
                 {
                   "type": "TreeItem",
@@ -1305,24 +2295,58 @@
                     "label": "{@g.label}",
                     "level": 0,
                     "twisty": true,
-                    "expanded": {"not": {"path": "$folded[@g.key]", "truthy": true}}
+                    "expanded": {
+                      "not": {
+                        "path": "$folded[@g.key]",
+                        "truthy": true
+                      }
+                    }
                   },
-                  "on": {"click": [{"do": "toggle", "state": "folded[@g.key]"}]},
-                  "slots": {"trail": [{"type": "Count", "props": {"value": "{@g.count}"}}]}
+                  "on": {
+                    "click": [
+                      {
+                        "do": "toggle",
+                        "state": "folded[@g.key]"
+                      }
+                    ]
+                  },
+                  "slots": {
+                    "trail": [
+                      {
+                        "type": "Count",
+                        "props": {
+                          "value": "{@g.count}"
+                        }
+                      }
+                    ]
+                  }
                 },
                 {
                   "type": "Repeat",
-                  "props": {"over": "@g.items", "as": "i"},
-                  "when": {"not": {"path": "$folded[@g.key]", "truthy": true}},
+                  "props": {
+                    "over": "@g.items",
+                    "as": "i"
+                  },
+                  "when": {
+                    "not": {
+                      "path": "$folded[@g.key]",
+                      "truthy": true
+                    }
+                  },
                   "template": [
                     {
                       "type": "TreeItem",
-                      "props": {"icon": "file", "label": "{@i.id}", "level": 1, "description": "{@i.title}{@i.note}"},
+                      "props": {
+                        "icon": "file",
+                        "label": "{@i.id}",
+                        "level": 1,
+                        "description": "{@i.title}{@i.note}"
+                      },
                       "on": {
                         "click": [
                           {
                             "do": "toast",
-                            "text": "Classic record {@i.id}: the Records editor is not modelled in this mockup."
+                            "text": "Classic record {@i.id}: its page is not shown here."
                           }
                         ]
                       }

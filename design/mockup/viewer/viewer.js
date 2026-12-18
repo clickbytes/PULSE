@@ -618,6 +618,12 @@ R.Stack = (n, c) => {
 R.Row = (n, c) => {
   const p = P(n);
   const sc = styleClass(p);
+  // style "inline": the children flow as one paragraph, a single space between them (Term, Text, OriginBadge)
+  if (sc.includes('inline')) {
+    const out = [];
+    kids(n, c).forEach((k, i) => { if (i) out.push(document.createTextNode(' ')); out.push(k); });
+    return el('div', { class: 'wb-inline' }, out);
+  }
   let st = '';
   if (p.align) st += 'align-items:' + ({ start: 'flex-start', end: 'flex-end', stretch: 'stretch', baseline: 'baseline' }[p.align] || 'center') + ';';
   if (p.gap !== undefined) st += 'gap:' + p.gap + 'px;';
@@ -716,7 +722,7 @@ R.Button = (n, c) => {
   const label = T(n, 'label', c);
   const content = p.icon ? [ico(T(n, 'icon', c)), label ? (v === 'icon' || v === 'ghost' ? el('span', { class: 'small' }, label) : label) : null] : [label];
   const b = el('button', { type: 'button', class: [cls, p.full ? 'openx' : '', activeCls].filter(Boolean).join(' '),
-    title: T(n, 'hint', c) || null, disabled }, content);
+    title: T(n, 'hint', c) || (c.wb && label ? label : null), disabled }, content);
   return bind(b, n, c);
 };
 R.Select = (n, c) => {
@@ -838,8 +844,9 @@ R.TimelineItem = (n, c) => {
   return bind(b, n, c);
 };
 R.Diff = (n, c) => {
-  const k = P(n).kind;
-  // the prototype draws an unchanged line (= ...) in the plus style too
+  const k = T(n, 'kind', c);
+  // the prototype draws an unchanged line (= ...) in the plus style too; inside a Workbench it is a neutral grey line
+  if (c.wb && (k === 'equal' || k === 'same')) return el('div', { class: 'equal' }, T(n, 'text', c));
   return el('div', { class: k === 'minus' ? 'minus' : 'plus' }, T(n, 'text', c));
 };
 R.Formula = (n, c) => {
@@ -1013,7 +1020,7 @@ R.Graph = (n, c) => {
     const col = tok(r.color) || tok(kind) || '#9dacf9';
     const sel = k === focus && edgeSel < 0;
     const icon = r.icon || KIND_ICON[kind] || 'cube';
-    svg += '<g role="button" tabindex="0" transform="translate(' + nd.x + ' ' + nd.y + ')" data-pick="' + esc(k) + '"><title>' + esc(title) + ' · inspect</title><circle r="' + (sel ? 43 : 32) + '" fill="' + col + '" opacity="' + (sel ? 0.12 : 0.045) + '"/><circle class="halo" r="' + (sel ? 34 : 27) + '" fill="#1c1f2c" stroke="' + col + '" stroke-width="' + (sel ? 2 : 1.3) + '"/><circle r="24" fill="' + col + '" opacity=".13"/><svg x="-13" y="-13" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + iconPath(icon) + '"/></svg><g stroke="#171923" stroke-width="5" paint-order="stroke" text-anchor="middle"><text y="54" font-size="15" font-weight="650" fill="' + col + '">' + esc(k) + '</text>' + (kind === 'Project' ? '' : '<text y="72" font-size="13" fill="#d2d6e5">' + esc(title) + '</text>') + '</g></g>';
+    svg += '<g role="button" tabindex="0" transform="translate(' + nd.x + ' ' + nd.y + ')" data-pick="' + esc(k) + '"><title>' + esc(title) + ' · inspect</title><circle r="' + (sel ? 43 : 32) + '" fill="' + col + '" opacity="' + (sel ? 0.12 : 0.045) + '"/><circle class="halo" r="' + (sel ? 34 : 27) + '" fill="#1c1f2c" stroke="' + col + '" stroke-width="' + (sel ? 2 : 1.3) + '"/><circle r="24" fill="' + col + '" opacity=".13"/><svg x="-13" y="-13" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + iconPath(icon) + '"/></svg><g stroke="#171923" stroke-width="5" paint-order="stroke" text-anchor="middle"><text y="54" font-size="15" font-weight="650" fill="' + col + '">' + esc(k) + '</text>' + (kind === 'Project' ? '' : '<text y="72" font-size="13" fill="#d2d6e5">' + esc(title.length > 30 ? title.slice(0, 29) + '\u2026' : title) + '</text>') + '</g></g>';
   }
   const panOf = (key, fallback) => (p[key] ? Number(readPath(p[key], c.scope)) || 0 : fallback);
   const getPan = () => [panOf('panX', panLocal.dx), panOf('panY', panLocal.dy)];
@@ -1093,11 +1100,20 @@ function sevColor(v) {
 }
 const tinted = (svgEl, color) => { if (color) svgEl.style.color = color; return svgEl; };
 const ORIGINS = new Set(['recorded', 'computed', 'declared', 'simulated', 'absent', 'static']);
+// manifest 'origins': words = the badge text per origin (the tooltip keeps the technical name and the source);
+// quiet = origins whose badge shows only while the origin overlay (Alt+O) is on. Without the field nothing changes.
+const ORIGIN_CFG = M.origins || {};
+const ORIGIN_WORDS = ORIGIN_CFG.words || {};
+const ORIGIN_QUIET = new Set(ORIGIN_CFG.quiet || []);
 function originBadge(origin, source) {
   if (!origin) return null;
   const base = String(source || '').split('/').pop();
-  return el('span', { class: 'wb-ob ' + (ORIGINS.has(origin) ? origin : 'static'), title: origin + (source ? ' · ' + source : '') },
-    origin, origin === 'declared' && base ? el('i', null, ' · ' + base) : null);
+  const word = ORIGIN_WORDS[origin] || origin;
+  const quiet = ORIGIN_QUIET.has(origin);
+  // with a plain-language word the file name is left to the tooltip; without one the badge reads as before
+  return el('span', { class: 'wb-ob ' + (ORIGINS.has(origin) ? origin : 'static') + (quiet ? ' quiet' : ''), title: origin + (source ? ' · ' + source : ''),
+    'aria-label': word + (word !== origin ? ' (' + origin + ')' : '') },
+  word, origin === 'declared' && base && !ORIGIN_WORDS[origin] ? el('i', null, ' · ' + base) : null);
 }
 const afterRender = [];
 /** whether at least one action of a list would run (no 'when', or a 'when' that holds) */
@@ -1131,15 +1147,20 @@ R.Workbench = (n, c) => {
 R.TitleBar = (n, c) => el('div', { class: 'wb-titlebar' }, kids(n, c));
 R.CommandCenter = (n, c) => bind(el('button', { type: 'button', class: 'wb-cmd', title: T(n, 'hint', c) || null },
   ico('search'), el('span', { class: 'wb-cmd-l clip' }, T(n, 'label', c)), el('small', null, T(n, 'hint', c))), n, c);
-R.ActivityBar = (n, c) => el('div', { class: 'wb-act', role: 'toolbar', 'aria-orientation': 'vertical', 'aria-label': 'Activity bar' },
-  kids(n, c), el('span', { class: 'grow' }), slotOf(n, 'bottom', c));
+R.ActivityBar = (n, c) => {
+  const labels = P(n).labels !== undefined && COND(n, 'labels', c);
+  const cl = Object.assign({}, c, { actLabels: labels });
+  return el('div', { class: 'wb-act' + (labels ? ' labels' : ''), role: 'toolbar', 'aria-orientation': 'vertical', 'aria-label': 'Activity bar' },
+    kids(n, cl), el('span', { class: 'grow' }), slotOf(n, 'bottom', cl));
+};
 R.ActivityItem = (n, c) => {
   const p = P(n), active = COND(n, 'active', c);
   const badge = p.badge === undefined ? '' : T(n, 'badge', c);
   const tip = T(n, 'label', c) + (p.shortcut ? ' (' + T(n, 'shortcut', c) + ')' : '');
   return bind(el('button', { type: 'button', class: 'wb-ai' + (active ? ' on' : ''), title: tip, 'aria-label': T(n, 'label', c),
     'aria-pressed': p.active === undefined ? null : String(active) },
-  ico(T(n, 'icon', c)), badge !== '' && badge !== '0' ? el('span', { class: 'wb-badge' }, badge) : null), n, c);
+  ico(T(n, 'icon', c)), c.actLabels ? el('span', { class: 'wb-ai-l' }, T(n, 'label', c)) : null,
+  badge !== '' && badge !== '0' ? el('span', { class: 'wb-badge' }, badge) : null), n, c);
 };
 R.SideBar = (n, c) => el('div', { class: 'wb-sidebar' },
   el('div', { class: 'wb-sb-h' }, el('span', { class: 'wb-sb-t clip' }, T(n, 'title', c)), el('span', { class: 'wb-tools' }, slotOf(n, 'actions', c))),
@@ -1239,6 +1260,10 @@ R.ProvenanceStack = (n, c) => {
   if (!frames.length) box.append(el('div', { class: 'wb-frame none' }, 'No provenance recorded.'));
   return box;
 };
+R.Term = (n, c) => {
+  const meaning = T(n, 'meaning', c);
+  return el('span', { class: 'wb-term', tabindex: '0', title: meaning, 'aria-description': meaning, 'data-meaning': meaning }, T(n, 'label', c));
+};
 R.OriginBadge = (n, c) => originBadge(T(n, 'origin', c), T(n, 'source', c));
 R.Panel = (n, c) => el('div', { class: 'wb-panel' },
   el('div', { class: 'wb-ptabs' }, el('div', { class: 'wb-ptabs-l', role: 'tablist' }, slotOf(n, 'tabs', c)), el('span', { class: 'grow' }),
@@ -1251,11 +1276,13 @@ function toneColor(t) {
 }
 R.PanelTab = (n, c) => {
   const p = P(n), count = p.count === undefined ? '' : T(n, 'count', c);
+  const hint1 = p.countHint === undefined ? '' : T(n, 'countHint', c);
   const count2 = p.count2 === undefined ? '' : T(n, 'count2', c), hint2 = p.count2Hint === undefined ? '' : T(n, 'count2Hint', c);
   const c2t = p.count2Tone === undefined ? '' : T(n, 'count2Tone', c);
   const c2col = { '': null, hot: WBC.err, err: WBC.err, error: WBC.err, amber: WBC.warn, warn: WBC.warn, warning: WBC.warn, violet: '#b69afa', accent: '#b69afa' }[c2t] || (c2t ? sevColor(c2t) : null);
-  return bind(el('button', { type: 'button', role: 'tab', class: 'wb-ptab' + (COND(n, 'active', c) ? ' on' : '') },
-    T(n, 'label', c), count !== '' ? el('span', { class: 'wb-count' + (p.countTone === 'hot' ? ' hot' : '') }, count) : null,
+  return bind(el('button', { type: 'button', role: 'tab', title: T(n, 'label', c), class: 'wb-ptab' + (COND(n, 'active', c) ? ' on' : '') },
+    el('span', { class: 'wb-ptab-t' }, T(n, 'label', c)), count !== '' ? el('span', { class: 'wb-count' + (p.countTone === 'hot' ? ' hot' : ''), title: hint1 || null,
+      'aria-label': hint1 ? hint1 + ': ' + count : null }, count) : null,
     count2 !== '' ? el('span', { class: 'wb-count c2', title: hint2 || null, 'aria-label': (hint2 ? hint2 + ': ' : '') + count2,
       style: '--c2:' + (c2col || '#b69afa') }, glyph('tension', 'wb-c2g'), count2) : null), n, c);
 };
@@ -1274,13 +1301,15 @@ R.TrustItem = (n, c) => {
   const p = P(n), on = n.on || {};
   const raw = T(n, 'state', c), st = TRUST[raw] ? raw : 'notrecorded';
   const [g, word] = TRUST[st];
+  // stateLabel is the plain wording shown on the row; the tooltip and the aria label keep the technical state name
+  const shownWord = p.stateLabel === undefined ? word : (T(n, 'stateLabel', c) || word);
   const label = T(n, 'label', c), value = p.value === undefined ? '' : T(n, 'value', c);
   const note = p.note === undefined ? '' : T(n, 'note', c);
   const calm = st === 'notrecorded' || st === 'na';
   const clickable = !!(on.click || on.dblclick);
-  const shown = value !== '' ? value : calm ? word : '';
+  const shown = value !== '' ? value : calm ? shownWord : '';
   const row = el('div', { class: 'wb-tr ' + st + (clickable ? ' act' : ''), role: clickable ? 'button' : 'listitem', tabindex: clickable ? '0' : null,
-    'aria-label': label + ': ' + word + (value !== '' ? ', ' + value : '') + (note ? '. ' + note : '') },
+    'aria-label': label + ': ' + (shownWord !== word ? shownWord + ' (' + word + ')' : word) + (value !== '' ? ', ' + value : '') + (note ? '. ' + note : '') },
     el('span', { class: 'wb-trg', title: word }, glyph(g, 'wb-trgi')),
     el('span', { class: 'wb-tr-l' }, label),
     shown !== '' ? el('span', { class: 'wb-tr-v' + (value === '' ? ' calm' : '') }, shown) : null,
@@ -1308,7 +1337,7 @@ R.ProblemRow = (n, c) => {
   const bulbActs = on.select || on.quickfix;
   const bulb = bulbActs && anyApplies(bulbActs, c.scope) ? bulbActs : null;
   const row = el('div', { class: 'wb-pr' + (COND(n, 'selected', c) ? ' on' : ''), role: 'row', tabindex: '0', 'aria-label': sevWord + ': ' + msg },
-    el('span', { class: 'wb-sevw', title: sevWord }, glyph(GLYPH[sev] ? sev : 'info', 'wb-sev ' + sev)), el('span', { class: 'wb-pr-m' }, msg),
+    el('span', { class: 'wb-sevw', title: sevWord }, glyph(GLYPH[sev] ? sev : 'info', 'wb-sev ' + sev)), el('span', { class: 'wb-pr-m', title: msg }, msg),
     p.location !== undefined ? el('span', { class: 'wb-pr-loc' }, T(n, 'location', c)) : null,
     el('span', { class: 'grow' }),
     p.origin !== undefined ? originBadge(T(n, 'origin', c)) : null,
@@ -1342,8 +1371,8 @@ R.CheckItem = (n, c) => {
 R.StatusItem = (n, c) => {
   const p = P(n), tone = p.tone === undefined ? '' : T(n, 'tone', c);
   const clickable = !!(n.on && (n.on.click || n.on.dblclick));
-  const e = el(clickable ? 'button' : 'span', { type: clickable ? 'button' : null, class: 'wb-si' + (tone ? ' t-' + tone : ''), title: T(n, 'hint', c) || null },
-    p.icon ? ico(T(n, 'icon', c)) : null, p.text === undefined ? null : el('span', null, T(n, 'text', c)));
+  const e = el(clickable ? 'button' : 'span', { type: clickable ? 'button' : null, class: 'wb-si' + (tone ? ' t-' + tone : ''), title: [p.text === undefined ? '' : T(n, 'text', c), T(n, 'hint', c)].filter(Boolean).join(' · ') || null },
+    p.icon ? ico(T(n, 'icon', c)) : null, p.text === undefined ? null : el('span', { class: 'wb-si-t' }, T(n, 'text', c)));
   return bind(e, n, c);
 };
 R.Kbd = (n, c) => el('span', { class: 'wb-kbds' }, T(n, 'keys', c).split('+').map((k) => el('kbd', null, k.trim())));
@@ -1356,6 +1385,7 @@ R.ResultRow = (n, c) => {
     el('span', { class: 'wb-rr-l' }, T(n, 'label', c)),
     p.detail !== undefined ? el('span', { class: 'wb-rr-d clip' }, T(n, 'detail', c)) : null,
     el('span', { class: 'grow' }),
+    p.origin !== undefined && T(n, 'origin', c) ? originBadge(T(n, 'origin', c), p.source === undefined ? '' : T(n, 'source', c)) : null,
     right === '' ? null : KEYLIKE.test(right) ? el('span', { class: 'wb-kbds' }, right.split('+').map((k) => el('kbd', null, k.trim()))) : el('span', { class: 'wb-rr-r' }, right));
   return bind(row, n, c);
 };

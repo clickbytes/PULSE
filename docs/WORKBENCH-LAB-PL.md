@@ -499,6 +499,8 @@ Nowych zapisów wymagają: zakres i znaczenie oceny, środowisko, wymiary niezal
 
 **Stan 2026-12-18:** wiersze P1 są wprowadzone do makiety v2 (`design/mockup/workbench.html`). Doszedł też scenariusz S-G (`#scenario=stale`), oznaczony jako hipotetyczny, bo w fixture'ach nie ma nowszego `seed.csv`. Nowe zdjęcia: `trust`, `independence`, `stale`, `review-scope`, `review-raw` i `review-audit`. Wiersze P2 i P3 czekają na decyzje O25–O28.
 
+**Słowa:** teksty interfejsu idą za słownikiem prostego języka w [PLAIN-LANGUAGE-PL.md](PLAIN-LANGUAGE-PL.md) (O29).
+
 | Prio | Plik | Zmiana |
 |---|---|---|
 | P1 | `data/workbench.json` | `problems`: pole `family` (`record` albo `tension`), znak `needs decision`, nowe teksty i trzy nowe wpisy z §5.3; P6 usunięty. `checks`: stany `stale` i `disabled` z przykładem (jeden przestarzały wynik po ponownym imporcie). `checklist` dla S013, F-057, F-042 i D-031 z §3. `independence` dla F-042 i F-057 |

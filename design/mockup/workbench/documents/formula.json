@@ -1,0 +1,192 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "formula",
+  "title": "SEED desk document: formula",
+  "doc": "Formula alpha(s)/alpha0 = e^(as) with a slope slider and a curve over the scan.",
+  "source": "PULSE_SEED.html formulaX(), curve()",
+  "origin": "absent",
+  "plan": {
+    "phase": "S2",
+    "status": "partial",
+    "pulse": "docs/examples/experiments (rule exp-v1)",
+    "note": "Only the exp-v1 formula can be shown (S2); the model M-01 and its slope are out."
+  },
+  "templates": {
+    "body": {
+      "id": "formula.body",
+      "type": "Stack",
+      "props": {
+        "style": "inside"
+      },
+      "children": [
+        {
+          "type": "Label",
+          "props": {
+            "text": "Formula M-01 · try it (example only)"
+          }
+        },
+        {
+          "id": "formula.text",
+          "type": "Formula",
+          "props": {
+            "text": "α(s) / α₀ = e^(as)"
+          },
+          "origin": "static",
+          "plan": {
+            "phase": "S2",
+            "status": "partial",
+            "pulse": "docs/examples/experiments (rule exp-v1)",
+            "note": "PULSE shows the fixed formula of the rule exp-v1 as a static document."
+          }
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "stripx"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "Slope a"
+              }
+            },
+            {
+              "id": "formula.slope",
+              "type": "Slider",
+              "props": {
+                "label": "Slope",
+                "value": "$slope",
+                "min": -2,
+                "max": 3,
+                "step": 0.05
+              },
+              "a11y": {
+                "role": "slider",
+                "name": "Slope"
+              },
+              "origin": "absent",
+              "plan": {
+                "phase": "out",
+                "status": "out",
+                "note": "No model with a slope parameter in PULSE; the slider would need one."
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{$slope|fixed:2}",
+                "style": "bold"
+              }
+            },
+            {
+              "id": "formula.reset",
+              "type": "Button",
+              "props": {
+                "label": "Start again"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "slope",
+                    "value": 1
+                  }
+                ]
+              },
+              "origin": "absent",
+              "plan": {
+                "phase": "out",
+                "status": "out",
+                "note": "Preview only."
+              }
+            }
+          ]
+        },
+        {
+          "id": "formula.curve",
+          "type": "Plot",
+          "props": {
+            "rows": "seed.scan",
+            "x": "s",
+            "series": [
+              {
+                "name": "Model a = {$slope}",
+                "fn": "exp(x*a)",
+                "a": "$slope",
+                "color": "series-1"
+              },
+              {
+                "name": "Observed",
+                "field": "observed",
+                "color": "series-2"
+              }
+            ],
+            "selected": "$point",
+            "pointAction": [
+              {
+                "do": "set",
+                "state": "point",
+                "value": "@i"
+              },
+              {
+                "do": "set",
+                "state": "wide",
+                "value": false
+              },
+              {
+                "do": "set",
+                "state": "series",
+                "value": "Coarse grid",
+                "when": {
+                  "path": "@i",
+                  "eq": 0
+                }
+              },
+              {
+                "do": "set",
+                "state": "series",
+                "value": "Both grids",
+                "when": {
+                  "path": "@i",
+                  "ne": 0
+                }
+              },
+              {
+                "do": "set",
+                "state": "chartType",
+                "value": "Difference from exp(s)"
+              },
+              {
+                "do": "open",
+                "doc": "Data"
+              }
+            ]
+          },
+          "origin": "absent",
+          "plan": {
+            "phase": "out",
+            "status": "out",
+            "note": "The model curve needs the parameter a, which PULSE does not have."
+          },
+          "note": "The first series is computed in the viewer as exp(x * a) over the rows' s; no row field holds it. Clicking a point selects that sample and opens Data (locate)."
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Across: s · up: α relative to its value at s = 0. Changing the slope only changes this preview.",
+            "style": "small"
+          },
+          "origin": "absent"
+        }
+      ],
+      "origin": "absent",
+      "plan": {
+        "phase": "S2",
+        "status": "partial",
+        "pulse": "docs/examples/experiments (rule exp-v1)",
+        "note": "Static formula of exp-v1 only; the interactive model is out."
+      }
+    }
+  }
+}

@@ -113,9 +113,10 @@
         "MATTER",
         "BABE",
         "Compare",
-        "Review"
+        "Review",
+        "Help"
       ],
-      "doc": "Current document of editor group 1: a page name (Start, Graph, Timeline, Data, Formula, Compare, Impact, Review) or a record key.",
+      "doc": "Current document of editor group 1: a page name (Start, Graph, Timeline, Data, Formula, Compare, Impact, Review, Help) or a record key.",
       "rust": "workbench.groups[0].current: DocKey"
     },
     "docs": {
@@ -199,21 +200,21 @@
     },
     "chartType": {
       "type": "string",
-      "default": "Residual",
+      "default": "Difference from exp(s)",
       "values": [
-        "Residual",
-        "Values"
+        "Difference from exp(s)",
+        "Measured values"
       ],
       "doc": "Data explorer chart.",
       "rust": "data.chart: Chart"
     },
     "series": {
       "type": "string",
-      "default": "Both",
+      "default": "Both grids",
       "values": [
-        "Both",
-        "Coarse",
-        "Refined"
+        "Both grids",
+        "Coarse grid",
+        "Fine grid"
       ],
       "doc": "Data explorer grid filter.",
       "rust": "data.view: String"

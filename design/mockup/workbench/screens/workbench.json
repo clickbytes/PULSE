@@ -196,7 +196,7 @@
             "click": [
               {
                 "do": "toast",
-                "text": "Back: returns to the previous document, version, selection and scroll (not modelled in the mockup)"
+                "text": "Back: returns to the previous page, version and selection (not in the mockup)"
               }
             ]
           },
@@ -218,7 +218,7 @@
             "click": [
               {
                 "do": "toast",
-                "text": "Forward (not modelled in the mockup)"
+                "text": "Forward (not in the mockup)"
               }
             ]
           },
@@ -247,8 +247,8 @@
           "id": "wb.title.command",
           "type": "CommandCenter",
           "props": {
-            "label": "SEED — {labs[$lab].name}",
-            "hint": "Ctrl+P · Ctrl+Shift+P"
+            "label": "Search or type a command",
+            "hint": "Study SEED"
           },
           "on": {
             "click": [
@@ -273,7 +273,8 @@
             "phase": "S1",
             "status": "partial",
             "pulse": "ui/src/suggest.rs; ui/src/solution/navigation.rs search_keys"
-          }
+          },
+          "note": "PULSE terms: command centre, palette. Keys: Ctrl+P (go to), Ctrl+Shift+P (commands)."
         },
         {
           "type": "Spacer"
@@ -283,16 +284,17 @@
           "type": "StatusItem",
           "props": {
             "icon": "alert",
-            "text": "synthetic data",
+            "text": "Made-up test data",
             "tone": "amber",
-            "hint": "fixtures/seed/manifest.json marks this study's data as synthetic"
+            "hint": "Made-up test data for trying PULSE. This is a mockup: nothing you do here is saved."
           },
           "origin": "recorded",
           "plan": {
             "phase": "S1",
             "status": "planned",
             "pulse": "fixtures/seed/manifest.json synthetic: true"
-          }
+          },
+          "note": "PULSE term: synthetic data. fixtures/seed/manifest.json has synthetic: true."
         },
         {
           "id": "wb.title.bell",
@@ -300,7 +302,7 @@
           "props": {
             "icon": "inbox",
             "variant": "icon",
-            "hint": "Notifications",
+            "hint": "What needs your attention",
             "active": {
               "path": "$bell",
               "truthy": true
@@ -324,15 +326,21 @@
           "id": "wb.title.help",
           "type": "Button",
           "props": {
-            "label": "?",
-            "variant": "icon",
-            "hint": "Keyboard and help (F1)"
+            "label": "Help",
+            "variant": "ghost",
+            "hint": "Help: what do these words mean? (F1)",
+            "icon": "flask"
           },
           "on": {
             "click": [
               {
-                "do": "dialog",
-                "id": "help"
+                "do": "open",
+                "doc": "Help"
+              },
+              {
+                "do": "set",
+                "state": "selection",
+                "value": "SEED"
               }
             ]
           },
@@ -340,7 +348,8 @@
             "phase": "done",
             "status": "built",
             "pulse": "ui/src/panels.rs F1 help overlay"
-          }
+          },
+          "note": "Opens the Help page. The old keyboard dialog is reachable from the Help page."
         }
       ]
     },
@@ -359,7 +368,7 @@
           "type": "ActivityItem",
           "props": {
             "icon": "folder",
-            "label": "Explorer",
+            "label": "Study",
             "shortcut": "Ctrl+Shift+E",
             "active": {
               "path": "$activity",
@@ -379,14 +388,15 @@
                 "value": true
               }
             ]
-          }
+          },
+          "note": "The tree of the study (PULSE term: Explorer)"
         },
         {
           "id": "wb.activity.search",
           "type": "ActivityItem",
           "props": {
             "icon": "search",
-            "label": "Search",
+            "label": "Find",
             "shortcut": "Ctrl+Shift+F",
             "active": {
               "path": "$activity",
@@ -406,14 +416,15 @@
                 "value": true
               }
             ]
-          }
+          },
+          "note": "Search and references"
         },
         {
           "id": "wb.activity.history",
           "type": "ActivityItem",
           "props": {
             "icon": "branch",
-            "label": "History · changes since your last visit",
+            "label": "What changed",
             "shortcut": "Ctrl+Shift+G",
             "badge": "{changes.items|count}",
             "active": {
@@ -440,15 +451,15 @@
             "phase": "S4",
             "status": "planned",
             "pulse": "src/solution/startup.rs; ui/src/solution visits"
-          }
+          },
+          "note": "Changes since you last looked (PULSE term: History)"
         },
         {
           "id": "wb.activity.checks",
           "type": "ActivityItem",
           "props": {
             "icon": "check",
-            "label": "Checks · above threshold + stale",
-            "badge": "{checks.summary[$seedCsv].attention}",
+            "label": "Checks",
             "active": {
               "path": "$activity",
               "eq": "checks"
@@ -474,14 +485,14 @@
             "status": "planned",
             "pulse": "src/verification.rs CheckResult; ui/src/solution/checks.rs"
           },
-          "note": "The badge counts checks above threshold plus stale ones (docs/WORKBENCH-LAB-PL.md 6.2). Stale is the hypothetical re-import of seed.csv (state seedCsv); in the fixtures it is 0."
+          "note": "Checks against limits. No badge: only “What changed” and “To review” count things to do."
         },
         {
           "id": "wb.activity.review",
           "type": "ActivityItem",
           "props": {
             "icon": "inbox",
-            "label": "Review",
+            "label": "To review",
             "badge": "{reviews.items|count}",
             "active": {
               "path": "$activity",
@@ -507,14 +518,15 @@
             "phase": "S4",
             "status": "planned",
             "pulse": "src/verification/inbox.rs; src/solution/evidence.rs"
-          }
+          },
+          "note": "Items waiting for your judgement (PULSE term: Review)"
         },
         {
           "id": "wb.activity.records",
           "type": "ActivityItem",
           "props": {
             "icon": "file",
-            "label": "Records (repository)",
+            "label": "Repository",
             "active": {
               "path": "$activity",
               "eq": "records"
@@ -539,7 +551,8 @@
             "phase": "S1",
             "status": "partial",
             "pulse": "ui/src/explorer.rs (classic window)"
-          }
+          },
+          "note": "Classic records (questions, claims, decisions, tasks)"
         }
       ],
       "slots": {
@@ -563,9 +576,13 @@
               "phase": "S1",
               "status": "partial",
               "pulse": "ui/src/solution/controls.rs Setup"
-            }
+            },
+            "note": "Settings"
           }
         ]
+      },
+      "props": {
+        "labels": true
       }
     },
     "editor": {
@@ -657,7 +674,7 @@
                       "props": {
                         "icon": "x",
                         "variant": "icon",
-                        "hint": "Close (Ctrl+W)"
+                        "hint": "Close this page (Ctrl+W)"
                       },
                       "on": {
                         "click": [
@@ -683,7 +700,7 @@
             "props": {
               "icon": "panel",
               "variant": "icon",
-              "hint": "Split editor (Ctrl+\\)",
+              "hint": "Show two pages side by side (Ctrl+\\)",
               "active": {
                 "path": "$split",
                 "truthy": true
@@ -753,7 +770,7 @@
             "props": {
               "icon": "expand",
               "variant": "icon",
-              "hint": "Properties (F4)",
+              "hint": "Show or hide Details (F4)",
               "active": {
                 "path": "$properties",
                 "truthy": true
@@ -777,7 +794,7 @@
               {
                 "type": "Text",
                 "props": {
-                  "text": "{labs[$lab].area} › SEED › {docinfo[$doc].crumb}"
+                  "text": "{labs[$lab].area} › Study SEED › {docinfo[$doc].crumb}"
                 },
                 "origin": "recorded"
               }
@@ -890,7 +907,7 @@
                       "props": {
                         "icon": "x",
                         "variant": "icon",
-                        "hint": "Close (Ctrl+W)"
+                        "hint": "Close this page (Ctrl+W)"
                       },
                       "on": {
                         "click": [
@@ -917,7 +934,7 @@
               {
                 "type": "Text",
                 "props": {
-                  "text": "{labs[$lab].area} › SEED › {docinfo[$doc2].crumb}"
+                  "text": "{labs[$lab].area} › Study SEED › {docinfo[$doc2].crumb}"
                 },
                 "origin": "recorded"
               }
@@ -951,7 +968,7 @@
               }
             },
             "props": {
-              "text": "Drag a tab here, or open a document with Ctrl+P."
+              "text": "Drag a page here, or open one with the search box at the top."
             }
           }
         ]
@@ -1124,13 +1141,21 @@
               }
             }
           }
+        ],
+        "Help": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "help.body"
+            }
+          }
         ]
       },
       "default": [
         {
           "type": "Empty",
           "props": {
-            "text": "Nothing open. Ctrl+P goes to a record."
+            "text": "Nothing open. Use the search box at the top to open a page."
           }
         }
       ]
@@ -1149,16 +1174,14 @@
             "id": "wb.panel.problems",
             "type": "PanelTab",
             "props": {
-              "label": "Problems",
-              "count": "{problemFamilies.record.count}",
+              "label": "Needs attention",
+              "count": "{problemsTotal.count}",
               "countTone": "amber",
               "active": {
                 "path": "$panelTab",
                 "eq": "problems"
               },
-              "count2": "{problemFamilies.tension.count}",
-              "count2Tone": "accent",
-              "count2Hint": "record issues · evidence tensions"
+              "countHint": "{problemsTotal.hint}"
             },
             "on": {
               "click": [
@@ -1169,18 +1192,20 @@
                 }
               ]
             },
-            "origin": "computed"
+            "origin": "computed",
+            "note": "One number: everything that needs attention. The hint says how it splits: missing information and things that need your decision. The two sections inside keep their own counts."
           },
           {
             "id": "wb.panel.checks",
             "type": "PanelTab",
             "props": {
               "label": "Checks",
-              "count": "{checks.summary[$seedCsv].total}",
+              "count": "{checks.summary[$seedCsv].attention}",
               "active": {
                 "path": "$panelTab",
                 "eq": "checks"
-              }
+              },
+              "countHint": "{checks.summary[$seedCsv].attentionHint}"
             },
             "on": {
               "click": [
@@ -1191,14 +1216,14 @@
                 }
               ]
             },
-            "origin": "computed"
+            "origin": "computed",
+            "note": "The number counts only checks that need attention (over the limit or out of date), not all lines of the list."
           },
           {
             "id": "wb.panel.decisions",
             "type": "PanelTab",
             "props": {
               "label": "Decisions",
-              "count": "{decisions|count}",
               "active": {
                 "path": "$panelTab",
                 "eq": "decisions"
@@ -1219,7 +1244,7 @@
             "id": "wb.panel.tasks",
             "type": "PanelTab",
             "props": {
-              "label": "Tasks",
+              "label": "To do",
               "count": "{tasks|count}",
               "active": {
                 "path": "$panelTab",
@@ -1235,27 +1260,8 @@
                 }
               ]
             },
-            "origin": "recorded"
-          },
-          {
-            "id": "wb.panel.output",
-            "type": "PanelTab",
-            "props": {
-              "label": "Output",
-              "active": {
-                "path": "$panelTab",
-                "eq": "output"
-              }
-            },
-            "on": {
-              "click": [
-                {
-                  "do": "set",
-                  "state": "panelTab",
-                  "value": "output"
-                }
-              ]
-            }
+            "origin": "recorded",
+            "note": "PULSE term: local tasks."
           }
         ],
         "actions": [
@@ -1271,14 +1277,15 @@
               "options": [
                 {
                   "value": "all",
-                  "label": "Study"
+                  "label": "Whole study"
                 },
                 {
                   "value": "current",
-                  "label": "Current document"
+                  "label": "This page"
                 }
               ]
-            }
+            },
+            "note": "PULSE terms: Study / Current document."
           },
           {
             "id": "wb.panel.max",
@@ -1286,7 +1293,7 @@
             "props": {
               "icon": "expand",
               "variant": "icon",
-              "hint": "Maximise panel",
+              "hint": "Make the panel larger",
               "active": {
                 "path": "$panelMax",
                 "truthy": true
@@ -1307,7 +1314,7 @@
             "props": {
               "icon": "x",
               "variant": "icon",
-              "hint": "Hide panel (Ctrl+J)"
+              "hint": "Hide the panel (Ctrl+J)"
             },
             "on": {
               "click": [
@@ -1393,8 +1400,8 @@
           },
           "props": {
             "icon": "branch",
-            "text": "{docinfo[$doc].rev} · now",
-            "hint": "Revision of the current document; nothing is a historical view"
+            "text": "{docinfo[$doc].rev}",
+            "hint": "Which version you are looking at. Nothing here is a past state. (PULSE term: revision)"
           },
           "origin": "recorded"
         },
@@ -1407,9 +1414,9 @@
           },
           "props": {
             "icon": "clock",
-            "text": "as of {$asOf}",
+            "text": "As it was at step {$asOf}",
             "tone": "amber",
-            "hint": "Historical view: later records are hidden; later corrections are labelled"
+            "hint": "Later records are hidden; later corrections are labelled."
           },
           "on": {
             "click": [
@@ -1431,8 +1438,8 @@
           "id": "wb.status.problems",
           "type": "StatusItem",
           "props": {
-            "text": "⚠ {problemFamilies.record.count} record issues · ◆ {problemFamilies.tension.count} tensions",
-            "hint": "Record issues (defects of the record) and evidence tensions (need a decision). Tensions do not go to zero (Ctrl+Shift+M)"
+            "text": "{problemFamilies.record.count} things are missing · {problemFamilies.tension.count} need your decision",
+            "hint": "Missing information can be fixed. Things that need your decision do not go to zero: each ends in a decision with a reason. (PULSE terms: Problems; record issues, evidence tensions; Ctrl+Shift+M)"
           },
           "on": {
             "click": [
@@ -1452,15 +1459,15 @@
           "plan": {
             "phase": "S2",
             "status": "planned"
-          }
+          },
+          "note": "Words instead of marks: a mark alone was read as an error."
         },
         {
           "id": "wb.status.checks",
           "type": "StatusItem",
           "props": {
-            "icon": "check",
-            "text": "✓ {checks.summary[$seedCsv].within} within · ▲ {checks.summary[$seedCsv].above} above · ◐ {checks.summary[$seedCsv].stale} stale · last check: not recorded",
-            "hint": "Checks by state: within threshold, above threshold, stale (inputs changed since the run). Declared runs and checks not run are not counted. PULSE records no time of the last check."
+            "text": "{checks.summary[$seedCsv].statusText}",
+            "hint": "{checks.summary[$seedCsv].statusHint}"
           },
           "on": {
             "click": [
@@ -1476,7 +1483,7 @@
             "phase": "S2",
             "status": "planned"
           },
-          "note": "Shape plus word plus colour for each count; no \"1/4\" ratio that could be read as a success rate (docs/WORKBENCH-LAB-PL.md 6.15)."
+          "note": "No “1/4” ratio that could be read as a success rate; the counts say what they count. The results are worked out from the files each time; no check run is saved."
         },
         {
           "type": "Spacer"
@@ -1485,8 +1492,8 @@
           "id": "wb.status.mode",
           "type": "StatusItem",
           "props": {
-            "text": "local · read only",
-            "hint": "PULSE reads the sources and writes only its own stores"
+            "text": "On this computer · your files are not changed",
+            "hint": "PULSE reads your files and writes only its own stores. (PULSE term: local, read only)"
           },
           "plan": {
             "phase": "done",
@@ -1499,7 +1506,7 @@
           "props": {
             "icon": "folder",
             "text": "{workspace.sources}",
-            "hint": "Sources of the solution that resolved"
+            "hint": "Folders of the study that PULSE found. (PULSE term: sources)"
           },
           "origin": "recorded",
           "plan": {

@@ -15,7 +15,9 @@
     "problems": {
       "id": "panel.problems",
       "type": "Stack",
-      "props": {"scroll": true},
+      "props": {
+        "scroll": true
+      },
       "children": [
         {
           "id": "panel.problems.record",
@@ -35,8 +37,22 @@
             "as": "p",
             "where": {
               "all": [
-                {"path": "@p.family", "eq": "record"},
-                {"any": [{"path": "$problemScope", "eq": "all"}, {"path": "@p.at[$doc]", "truthy": true}]}
+                {
+                  "path": "@p.family",
+                  "eq": "record"
+                },
+                {
+                  "any": [
+                    {
+                      "path": "$problemScope",
+                      "eq": "all"
+                    },
+                    {
+                      "path": "@p.at[$doc]",
+                      "truthy": true
+                    }
+                  ]
+                }
               ]
             }
           },
@@ -48,96 +64,203 @@
                 "message": "{@p.message}",
                 "location": "{@p.location}",
                 "origin": "{@p.originLabel}",
-                "selected": {"path": "$problem", "eq": "@p.id"}
+                "selected": {
+                  "path": "$problem",
+                  "eq": "@p.id"
+                }
               },
               "on": {
-                "click": [{"do": "set", "state": "problem", "value": "@p.id"}],
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "problem",
+                    "value": "@p.id"
+                  }
+                ],
                 "dblclick": [
-                  {"do": "set", "state": "problem", "value": "@p.id"},
-                  {"do": "open", "doc": "@p.opens.doc"},
-                  {"do": "set", "state": "selection", "value": "@p.opens.selection"},
+                  {
+                    "do": "set",
+                    "state": "problem",
+                    "value": "@p.id"
+                  },
+                  {
+                    "do": "open",
+                    "doc": "@p.opens.doc"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "@p.opens.selection"
+                  },
                   {
                     "do": "set",
                     "state": "point",
                     "value": "@p.opens.point",
-                    "when": {"path": "@p.opens.point", "truthy": true}
+                    "when": {
+                      "path": "@p.opens.point",
+                      "truthy": true
+                    }
                   },
                   {
                     "do": "set",
                     "state": "review",
                     "value": "@p.opens.review",
-                    "when": {"path": "@p.opens.review", "truthy": true}
+                    "when": {
+                      "path": "@p.opens.review",
+                      "truthy": true
+                    }
                   }
                 ],
                 "select": [
-                  {"do": "set", "state": "problem", "value": "@p.id"},
-                  {"do": "set", "state": "quickfix", "value": "@p.id"}
+                  {
+                    "do": "set",
+                    "state": "problem",
+                    "value": "@p.id"
+                  },
+                  {
+                    "do": "set",
+                    "state": "quickfix",
+                    "value": "@p.id"
+                  }
                 ]
               }
             },
             {
               "type": "Row",
-              "props": {"style": "tools", "wrap": true},
-              "when": {"path": "$problem", "eq": "@p.id"},
+              "props": {
+                "style": "tools",
+                "wrap": true
+              },
+              "when": {
+                "path": "$problem",
+                "eq": "@p.id"
+              },
               "children": [
                 {
                   "type": "Text",
-                  "props": {"text": "{@p.basis}", "style": "small", "tone": "mut"},
+                  "props": {
+                    "text": "{@p.basis}",
+                    "style": "small",
+                    "tone": "mut"
+                  },
                   "origin": "computed"
                 },
-                {"type": "Spacer"},
+                {
+                  "type": "Spacer"
+                },
                 {
                   "type": "Button",
-                  "props": {"label": "Open location", "variant": "soft"},
+                  "props": {
+                    "label": "Show where",
+                    "variant": "soft"
+                  },
                   "on": {
                     "click": [
-                      {"do": "open", "doc": "@p.opens.doc"},
-                      {"do": "set", "state": "selection", "value": "@p.opens.selection"},
+                      {
+                        "do": "open",
+                        "doc": "@p.opens.doc"
+                      },
+                      {
+                        "do": "set",
+                        "state": "selection",
+                        "value": "@p.opens.selection"
+                      },
                       {
                         "do": "set",
                         "state": "point",
                         "value": "@p.opens.point",
-                        "when": {"path": "@p.opens.point", "truthy": true}
+                        "when": {
+                          "path": "@p.opens.point",
+                          "truthy": true
+                        }
                       },
                       {
                         "do": "set",
                         "state": "review",
                         "value": "@p.opens.review",
-                        "when": {"path": "@p.opens.review", "truthy": true}
+                        "when": {
+                          "path": "@p.opens.review",
+                          "truthy": true
+                        }
                       }
                     ]
                   }
                 },
                 {
                   "type": "Button",
-                  "props": {"label": "Quick fixes (Ctrl+.)", "icon": "alert", "variant": "soft"},
-                  "on": {"click": [{"do": "set", "state": "quickfix", "value": "@p.id"}]}
+                  "props": {
+                    "label": "What you can do",
+                    "icon": "alert",
+                    "variant": "soft"
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "set",
+                        "state": "quickfix",
+                        "value": "@p.id"
+                      }
+                    ]
+                  }
                 }
               ]
             },
             {
               "type": "QuickFix",
-              "props": {"title": "Quick fixes for {@p.id} · each says what it creates; nothing is applied without a reason"},
-              "when": {"path": "$quickfix", "eq": "@p.id"},
+              "props": {
+                "title": "What you can do"
+              },
+              "when": {
+                "path": "$quickfix",
+                "eq": "@p.id"
+              },
               "children": [
                 {
                   "type": "Repeat",
-                  "props": {"over": "@p.fixes", "as": "f"},
+                  "props": {
+                    "over": "@p.fixes",
+                    "as": "f"
+                  },
                   "template": [
                     {
                       "type": "Button",
-                      "props": {"label": "{@f.label}", "variant": "menu"},
+                      "props": {
+                        "label": "{@f.label}",
+                        "variant": "menu"
+                      },
                       "on": {
                         "click": [
-                          {"do": "set", "state": "quickfix", "value": null},
-                          {"do": "open", "doc": "C-017", "when": {"path": "@f.act", "eq": "draft"}},
+                          {
+                            "do": "set",
+                            "state": "quickfix",
+                            "value": null
+                          },
+                          {
+                            "do": "open",
+                            "doc": "C-017",
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "draft"
+                            }
+                          },
                           {
                             "do": "set",
                             "state": "selection",
                             "value": "C-017",
-                            "when": {"path": "@f.act", "eq": "draft"}
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "draft"
+                            }
                           },
-                          {"do": "set", "state": "impact", "value": true, "when": {"path": "@f.act", "eq": "draft"}},
+                          {
+                            "do": "set",
+                            "state": "impact",
+                            "value": true,
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "draft"
+                            }
+                          },
                           {
                             "do": "dialog",
                             "id": "ask",
@@ -146,58 +269,122 @@
                               "context": "{@p.message} · {@p.location}",
                               "text": "Verify independently {@p.record} {@p.sample} — {@p.message}"
                             },
-                            "when": {"path": "@f.act", "eq": "task"}
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "task"
+                            }
                           },
                           {
                             "do": "set",
                             "state": "review",
                             "value": "@p.review",
-                            "when": {"any": [{"path": "@f.act", "eq": "inconclusive"}, {"path": "@f.act", "eq": "review"}]}
+                            "when": {
+                              "any": [
+                                {
+                                  "path": "@f.act",
+                                  "eq": "inconclusive"
+                                },
+                                {
+                                  "path": "@f.act",
+                                  "eq": "review"
+                                }
+                              ]
+                            }
                           },
                           {
                             "do": "open",
                             "doc": "Review",
-                            "when": {"any": [{"path": "@f.act", "eq": "inconclusive"}, {"path": "@f.act", "eq": "review"}]}
+                            "when": {
+                              "any": [
+                                {
+                                  "path": "@f.act",
+                                  "eq": "inconclusive"
+                                },
+                                {
+                                  "path": "@f.act",
+                                  "eq": "review"
+                                }
+                              ]
+                            }
                           },
                           {
                             "do": "set",
                             "state": "selection",
                             "value": "C-017",
-                            "when": {"any": [{"path": "@f.act", "eq": "inconclusive"}, {"path": "@f.act", "eq": "review"}]}
+                            "when": {
+                              "any": [
+                                {
+                                  "path": "@f.act",
+                                  "eq": "inconclusive"
+                                },
+                                {
+                                  "path": "@f.act",
+                                  "eq": "review"
+                                }
+                              ]
+                            }
                           },
-                          {"do": "open", "doc": "@p.run", "when": {"path": "@f.act", "eq": "open-run"}},
+                          {
+                            "do": "open",
+                            "doc": "@p.run",
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "open-run"
+                            }
+                          },
                           {
                             "do": "set",
                             "state": "selection",
                             "value": "@p.run",
-                            "when": {"path": "@f.act", "eq": "open-run"}
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "open-run"
+                            }
                           },
                           {
                             "do": "simulate",
                             "effect": "Prepare an entry 'replicates' in the dataset manifest of D-031 (a new record, optional). Nothing is written.",
-                            "text": "Record replicates",
-                            "when": {"path": "@f.act", "eq": "replicates"}
+                            "text": "Write down the repeats",
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "replicates"
+                            }
                           },
                           {
                             "do": "toast",
-                            "text": "Record replicates: simulated. The manifest of D-031 has no field for it yet.",
-                            "when": {"path": "@f.act", "eq": "replicates"}
+                            "text": "Example: writing down the repeats. The description of data set D-031 has no place for it yet.",
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "replicates"
+                            }
                           }
                         ]
                       }
                     },
-                    {"type": "Text", "props": {"text": "{@f.creates}", "style": "small", "tone": "mut"}}
+                    {
+                      "type": "Text",
+                      "props": {
+                        "text": "{@f.creates}",
+                        "style": "small",
+                        "tone": "mut"
+                      }
+                    }
                   ],
                   "origin": "computed"
                 },
                 {
                   "type": "Text",
                   "props": {
-                    "text": "No quick fix: nothing can be changed from here. Open the object instead.",
+                    "text": "Nothing to do from here. Open the page to look at it.",
                     "style": "small",
                     "tone": "mut"
                   },
-                  "when": {"not": {"path": "@p.fixes", "truthy": true}},
+                  "when": {
+                    "not": {
+                      "path": "@p.fixes",
+                      "truthy": true
+                    }
+                  },
                   "origin": "static"
                 }
               ],
@@ -231,8 +418,22 @@
             "as": "p",
             "where": {
               "all": [
-                {"path": "@p.family", "eq": "tension"},
-                {"any": [{"path": "$problemScope", "eq": "all"}, {"path": "@p.at[$doc]", "truthy": true}]}
+                {
+                  "path": "@p.family",
+                  "eq": "tension"
+                },
+                {
+                  "any": [
+                    {
+                      "path": "$problemScope",
+                      "eq": "all"
+                    },
+                    {
+                      "path": "@p.at[$doc]",
+                      "truthy": true
+                    }
+                  ]
+                }
               ]
             }
           },
@@ -244,96 +445,203 @@
                 "message": "{@p.message}",
                 "location": "{@p.location}",
                 "origin": "{@p.originLabel}",
-                "selected": {"path": "$problem", "eq": "@p.id"}
+                "selected": {
+                  "path": "$problem",
+                  "eq": "@p.id"
+                }
               },
               "on": {
-                "click": [{"do": "set", "state": "problem", "value": "@p.id"}],
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "problem",
+                    "value": "@p.id"
+                  }
+                ],
                 "dblclick": [
-                  {"do": "set", "state": "problem", "value": "@p.id"},
-                  {"do": "open", "doc": "@p.opens.doc"},
-                  {"do": "set", "state": "selection", "value": "@p.opens.selection"},
+                  {
+                    "do": "set",
+                    "state": "problem",
+                    "value": "@p.id"
+                  },
+                  {
+                    "do": "open",
+                    "doc": "@p.opens.doc"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "@p.opens.selection"
+                  },
                   {
                     "do": "set",
                     "state": "point",
                     "value": "@p.opens.point",
-                    "when": {"path": "@p.opens.point", "truthy": true}
+                    "when": {
+                      "path": "@p.opens.point",
+                      "truthy": true
+                    }
                   },
                   {
                     "do": "set",
                     "state": "review",
                     "value": "@p.opens.review",
-                    "when": {"path": "@p.opens.review", "truthy": true}
+                    "when": {
+                      "path": "@p.opens.review",
+                      "truthy": true
+                    }
                   }
                 ],
                 "select": [
-                  {"do": "set", "state": "problem", "value": "@p.id"},
-                  {"do": "set", "state": "quickfix", "value": "@p.id"}
+                  {
+                    "do": "set",
+                    "state": "problem",
+                    "value": "@p.id"
+                  },
+                  {
+                    "do": "set",
+                    "state": "quickfix",
+                    "value": "@p.id"
+                  }
                 ]
               }
             },
             {
               "type": "Row",
-              "props": {"style": "tools", "wrap": true},
-              "when": {"path": "$problem", "eq": "@p.id"},
+              "props": {
+                "style": "tools",
+                "wrap": true
+              },
+              "when": {
+                "path": "$problem",
+                "eq": "@p.id"
+              },
               "children": [
                 {
                   "type": "Text",
-                  "props": {"text": "{@p.basis}", "style": "small", "tone": "mut"},
+                  "props": {
+                    "text": "{@p.basis}",
+                    "style": "small",
+                    "tone": "mut"
+                  },
                   "origin": "computed"
                 },
-                {"type": "Spacer"},
+                {
+                  "type": "Spacer"
+                },
                 {
                   "type": "Button",
-                  "props": {"label": "Open location", "variant": "soft"},
+                  "props": {
+                    "label": "Show where",
+                    "variant": "soft"
+                  },
                   "on": {
                     "click": [
-                      {"do": "open", "doc": "@p.opens.doc"},
-                      {"do": "set", "state": "selection", "value": "@p.opens.selection"},
+                      {
+                        "do": "open",
+                        "doc": "@p.opens.doc"
+                      },
+                      {
+                        "do": "set",
+                        "state": "selection",
+                        "value": "@p.opens.selection"
+                      },
                       {
                         "do": "set",
                         "state": "point",
                         "value": "@p.opens.point",
-                        "when": {"path": "@p.opens.point", "truthy": true}
+                        "when": {
+                          "path": "@p.opens.point",
+                          "truthy": true
+                        }
                       },
                       {
                         "do": "set",
                         "state": "review",
                         "value": "@p.opens.review",
-                        "when": {"path": "@p.opens.review", "truthy": true}
+                        "when": {
+                          "path": "@p.opens.review",
+                          "truthy": true
+                        }
                       }
                     ]
                   }
                 },
                 {
                   "type": "Button",
-                  "props": {"label": "Quick fixes (Ctrl+.)", "icon": "alert", "variant": "soft"},
-                  "on": {"click": [{"do": "set", "state": "quickfix", "value": "@p.id"}]}
+                  "props": {
+                    "label": "What you can do",
+                    "icon": "alert",
+                    "variant": "soft"
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "set",
+                        "state": "quickfix",
+                        "value": "@p.id"
+                      }
+                    ]
+                  }
                 }
               ]
             },
             {
               "type": "QuickFix",
-              "props": {"title": "Quick fixes for {@p.id} · each says what it creates; nothing is applied without a reason"},
-              "when": {"path": "$quickfix", "eq": "@p.id"},
+              "props": {
+                "title": "What you can do"
+              },
+              "when": {
+                "path": "$quickfix",
+                "eq": "@p.id"
+              },
               "children": [
                 {
                   "type": "Repeat",
-                  "props": {"over": "@p.fixes", "as": "f"},
+                  "props": {
+                    "over": "@p.fixes",
+                    "as": "f"
+                  },
                   "template": [
                     {
                       "type": "Button",
-                      "props": {"label": "{@f.label}", "variant": "menu"},
+                      "props": {
+                        "label": "{@f.label}",
+                        "variant": "menu"
+                      },
                       "on": {
                         "click": [
-                          {"do": "set", "state": "quickfix", "value": null},
-                          {"do": "open", "doc": "C-017", "when": {"path": "@f.act", "eq": "draft"}},
+                          {
+                            "do": "set",
+                            "state": "quickfix",
+                            "value": null
+                          },
+                          {
+                            "do": "open",
+                            "doc": "C-017",
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "draft"
+                            }
+                          },
                           {
                             "do": "set",
                             "state": "selection",
                             "value": "C-017",
-                            "when": {"path": "@f.act", "eq": "draft"}
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "draft"
+                            }
                           },
-                          {"do": "set", "state": "impact", "value": true, "when": {"path": "@f.act", "eq": "draft"}},
+                          {
+                            "do": "set",
+                            "state": "impact",
+                            "value": true,
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "draft"
+                            }
+                          },
                           {
                             "do": "dialog",
                             "id": "ask",
@@ -342,58 +650,122 @@
                               "context": "{@p.message} · {@p.location}",
                               "text": "Verify independently {@p.record} {@p.sample} — {@p.message}"
                             },
-                            "when": {"path": "@f.act", "eq": "task"}
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "task"
+                            }
                           },
                           {
                             "do": "set",
                             "state": "review",
                             "value": "@p.review",
-                            "when": {"any": [{"path": "@f.act", "eq": "inconclusive"}, {"path": "@f.act", "eq": "review"}]}
+                            "when": {
+                              "any": [
+                                {
+                                  "path": "@f.act",
+                                  "eq": "inconclusive"
+                                },
+                                {
+                                  "path": "@f.act",
+                                  "eq": "review"
+                                }
+                              ]
+                            }
                           },
                           {
                             "do": "open",
                             "doc": "Review",
-                            "when": {"any": [{"path": "@f.act", "eq": "inconclusive"}, {"path": "@f.act", "eq": "review"}]}
+                            "when": {
+                              "any": [
+                                {
+                                  "path": "@f.act",
+                                  "eq": "inconclusive"
+                                },
+                                {
+                                  "path": "@f.act",
+                                  "eq": "review"
+                                }
+                              ]
+                            }
                           },
                           {
                             "do": "set",
                             "state": "selection",
                             "value": "C-017",
-                            "when": {"any": [{"path": "@f.act", "eq": "inconclusive"}, {"path": "@f.act", "eq": "review"}]}
+                            "when": {
+                              "any": [
+                                {
+                                  "path": "@f.act",
+                                  "eq": "inconclusive"
+                                },
+                                {
+                                  "path": "@f.act",
+                                  "eq": "review"
+                                }
+                              ]
+                            }
                           },
-                          {"do": "open", "doc": "@p.run", "when": {"path": "@f.act", "eq": "open-run"}},
+                          {
+                            "do": "open",
+                            "doc": "@p.run",
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "open-run"
+                            }
+                          },
                           {
                             "do": "set",
                             "state": "selection",
                             "value": "@p.run",
-                            "when": {"path": "@f.act", "eq": "open-run"}
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "open-run"
+                            }
                           },
                           {
                             "do": "simulate",
                             "effect": "Prepare an entry 'replicates' in the dataset manifest of D-031 (a new record, optional). Nothing is written.",
-                            "text": "Record replicates",
-                            "when": {"path": "@f.act", "eq": "replicates"}
+                            "text": "Write down the repeats",
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "replicates"
+                            }
                           },
                           {
                             "do": "toast",
-                            "text": "Record replicates: simulated. The manifest of D-031 has no field for it yet.",
-                            "when": {"path": "@f.act", "eq": "replicates"}
+                            "text": "Example: writing down the repeats. The description of data set D-031 has no place for it yet.",
+                            "when": {
+                              "path": "@f.act",
+                              "eq": "replicates"
+                            }
                           }
                         ]
                       }
                     },
-                    {"type": "Text", "props": {"text": "{@f.creates}", "style": "small", "tone": "mut"}}
+                    {
+                      "type": "Text",
+                      "props": {
+                        "text": "{@f.creates}",
+                        "style": "small",
+                        "tone": "mut"
+                      }
+                    }
                   ],
                   "origin": "computed"
                 },
                 {
                   "type": "Text",
                   "props": {
-                    "text": "No quick fix: nothing can be changed from here. Open the object instead.",
+                    "text": "Nothing to do from here. Open the page to look at it.",
                     "style": "small",
                     "tone": "mut"
                   },
-                  "when": {"not": {"path": "@p.fixes", "truthy": true}},
+                  "when": {
+                    "not": {
+                      "path": "@p.fixes",
+                      "truthy": true
+                    }
+                  },
                   "origin": "static"
                 }
               ],
@@ -412,7 +784,7 @@
         {
           "type": "Text",
           "props": {
-            "text": "Record issues can reach zero. Evidence tensions are not meant to: each one ends in a decision recorded with a reason. A synthetic dataset is context, not a problem: it is marked in the title bar.",
+            "text": "Missing information can be fixed and can reach zero. Things that need your decision end with a decision and a reason, not with zero.",
             "style": "small",
             "tone": "mut"
           },
@@ -426,17 +798,30 @@
         "pulse": "src/verification.rs CheckResult; ui/src/solution/checks.rs; src/solution/relations.rs",
         "note": "Problems: two families. Record issues are defects of the record and can reach zero; evidence tensions are information that ends in a decision recorded with a reason (docs/WORKBENCH-LAB-PL.md 5)."
       },
-      "note": "Select a row, double click opens the location, the lightbulb (select) or Ctrl+. opens the quick fixes or decisions. The Current document scope filters through @p.at[$doc]."
+      "note": "Select a row, double click opens the location, the lightbulb (select) or Ctrl+. opens the quick fixes or decisions. The Current document scope filters through @p.at[$doc]. PULSE terms: Problems panel; record issues; evidence tensions; quick fixes (Ctrl+.). “Record issues / Evidence tensions” are shown as “Missing or broken information / Needs your decision”."
     },
     "checks": {
       "id": "panel.checks",
       "type": "Stack",
-      "props": {"scroll": true},
+      "props": {
+        "scroll": true
+      },
       "children": [
-        {"type": "Text", "props": {"text": "{checks.summary[$seedCsv].line}", "style": "p"}, "origin": "computed"},
         {
           "type": "Text",
-          "props": {"text": "{checks.summary[$seedCsv].coverage}", "style": "small", "tone": "mut"},
+          "props": {
+            "text": "{checks.summary[$seedCsv].line}",
+            "style": "p"
+          },
+          "origin": "computed"
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{checks.summary[$seedCsv].coverage}",
+            "style": "small",
+            "tone": "mut"
+          },
           "origin": "computed"
         },
         {
@@ -445,38 +830,58 @@
           "props": {
             "tone": "warn",
             "icon": "alert",
-            "caption": "Hypothetical",
+            "caption": "Example only",
             "title": "{checks.reimport.title}",
             "text": "{checks.reimport.text}"
           },
-          "when": {"path": "$seedCsv", "eq": "reimported"},
+          "when": {
+            "path": "$seedCsv",
+            "eq": "reimported"
+          },
           "origin": "simulated"
         },
         {
           "type": "Row",
-          "props": {"style": "tools", "wrap": true},
-          "when": {"path": "$seedCsv", "eq": "reimported"},
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "when": {
+            "path": "$seedCsv",
+            "eq": "reimported"
+          },
           "children": [
             {
               "id": "panel.checks.rerun-stale",
               "type": "Button",
-              "props": {"label": "Re-run stale checks", "icon": "arrow", "variant": "primary"},
-              "when": {"path": "$seedCsv", "eq": "reimported"},
+              "props": {
+                "label": "Check again with the new data (old results are kept)",
+                "icon": "arrow",
+                "variant": "primary"
+              },
+              "when": {
+                "path": "$seedCsv",
+                "eq": "reimported"
+              },
               "on": {
                 "click": [
                   {
                     "do": "simulate",
                     "effect": "Queue verification::Action::Retry for each stale check: new attempts; the old results stay in Task.attempts and are not overwritten",
-                    "text": "Re-run stale checks"
+                    "text": "Check again with the new data (old results are kept)"
                   },
                   {
                     "do": "toast",
-                    "text": "Re-run stale checks: simulated. The mockup computes no new results; the old ones stay visible."
+                    "text": "Example: checking again. The mockup works out no new results; the old ones stay visible."
                   }
                 ]
               },
               "origin": "simulated",
-              "plan": {"phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Retry"}
+              "plan": {
+                "phase": "S2",
+                "status": "planned",
+                "pulse": "src/verification.rs Action::Retry"
+              }
             }
           ]
         },
@@ -487,34 +892,72 @@
             "as": "c",
             "where": {
               "all": [
-                {"path": "@c.leaf", "truthy": true},
-                {"any": [{"path": "@c.mode", "eq": "both"}, {"path": "@c.mode", "eq": "$seedCsv"}]}
+                {
+                  "path": "@c.leaf",
+                  "truthy": true
+                },
+                {
+                  "any": [
+                    {
+                      "path": "@c.mode",
+                      "eq": "both"
+                    },
+                    {
+                      "path": "@c.mode",
+                      "eq": "$seedCsv"
+                    }
+                  ]
+                }
               ]
             }
           },
           "template": [
             {
               "type": "CheckItem",
-              "props": {"state": "{@c.state}", "label": "{@c.flat}", "detail": "{@c.detail}", "kind": "{@c.kind}", "level": 0},
+              "props": {
+                "state": "{@c.state}",
+                "label": "{@c.flat}",
+                "detail": "{@c.detail}",
+                "kind": "{@c.kind}",
+                "level": 0
+              },
               "on": {
                 "click": [
-                  {"do": "open", "doc": "@c.opens.doc", "when": {"path": "@c.opens.doc", "truthy": true}},
+                  {
+                    "do": "open",
+                    "doc": "@c.opens.doc",
+                    "when": {
+                      "path": "@c.opens.doc",
+                      "truthy": true
+                    }
+                  },
                   {
                     "do": "set",
                     "state": "selection",
                     "value": "@c.opens.selection",
-                    "when": {"path": "@c.opens.selection", "truthy": true}
+                    "when": {
+                      "path": "@c.opens.selection",
+                      "truthy": true
+                    }
                   },
                   {
                     "do": "set",
                     "state": "point",
                     "value": "@c.opens.point",
-                    "when": {"path": "@c.opens.point", "truthy": true}
+                    "when": {
+                      "path": "@c.opens.point",
+                      "truthy": true
+                    }
                   },
                   {
                     "do": "toast",
-                    "text": "Another study: switching studies is not modelled.",
-                    "when": {"not": {"path": "@c.opens.doc", "truthy": true}}
+                    "text": "Another study: switching studies is not shown here.",
+                    "when": {
+                      "not": {
+                        "path": "@c.opens.doc",
+                        "truthy": true
+                      }
+                    }
                   }
                 ]
               }
@@ -524,12 +967,20 @@
         },
         {
           "type": "Text",
-          "props": {"text": "{checks.kindNote}", "style": "small", "tone": "mut"},
+          "props": {
+            "text": "{checks.kindNote}",
+            "style": "small",
+            "tone": "mut"
+          },
           "origin": "declared"
         },
         {
           "type": "Text",
-          "props": {"text": "{checks.summary[$seedCsv].note}", "style": "small", "tone": "mut"},
+          "props": {
+            "text": "{checks.summary[$seedCsv].note}",
+            "style": "small",
+            "tone": "mut"
+          },
           "origin": "computed"
         }
       ],
@@ -544,25 +995,56 @@
     "decisions": {
       "id": "panel.decisions",
       "type": "Stack",
-      "props": {"scroll": true},
+      "props": {
+        "scroll": true
+      },
       "children": [
         {
           "type": "Card",
-          "props": {"icon": "inbox", "title": "{handoff.title}", "count": "not ready"},
+          "props": {
+            "icon": "inbox",
+            "title": "{handoff.title}",
+            "count": "not ready"
+          },
           "slots": {
             "body": [
               {
                 "type": "Repeat",
-                "props": {"over": "handoff.lines", "as": "l"},
+                "props": {
+                  "over": "handoff.lines",
+                  "as": "l"
+                },
                 "template": [
                   {
                     "type": "Row",
-                    "props": {"style": "xrow"},
+                    "props": {
+                      "style": "xrow"
+                    },
                     "children": [
-                      {"type": "Icon", "props": {"name": "{@l.icon}", "tone": "{@l.tone}"}},
-                      {"type": "Text", "props": {"text": "{@l.text}", "style": "p"}},
-                      {"type": "Spacer"},
-                      {"type": "OriginBadge", "props": {"origin": "{@l.origin}", "source": "{@l.source}"}}
+                      {
+                        "type": "Icon",
+                        "props": {
+                          "name": "{@l.icon}",
+                          "tone": "{@l.tone}"
+                        }
+                      },
+                      {
+                        "type": "Text",
+                        "props": {
+                          "text": "{@l.text}",
+                          "style": "p"
+                        }
+                      },
+                      {
+                        "type": "Spacer"
+                      },
+                      {
+                        "type": "OriginBadge",
+                        "props": {
+                          "origin": "{@l.origin}",
+                          "source": "{@l.source}"
+                        }
+                      }
                     ]
                   }
                 ]
@@ -571,16 +1053,22 @@
                 "id": "panel.decisions.handoff",
                 "type": "Button",
                 "props": {
-                  "label": "Build handoff package",
+                  "label": "Prepare the hand-over package",
                   "variant": "primary",
-                  "disabled": {"not": {"path": "handoff.ready", "truthy": true}}
+                  "disabled": {
+                    "not": {
+                      "path": "handoff.ready",
+                      "truthy": true
+                    }
+                  },
+                  "hint": "Not available until every item that needs your decision has a decision with a reason."
                 },
                 "on": {
                   "click": [
                     {
                       "do": "simulate",
                       "effect": "Build a package of revisions with their evidence (src/verification/handoff.rs)",
-                      "text": "Package"
+                      "text": "Hand-over package"
                     }
                   ]
                 },
@@ -595,29 +1083,52 @@
           },
           "origin": "computed"
         },
-        {"type": "Label", "props": {"text": "Open decisions"}},
+        {
+          "type": "Label",
+          "props": {
+            "text": "Waiting for your decision"
+          }
+        },
         {
           "type": "Repeat",
-          "props": {"over": "decisions", "as": "d"},
+          "props": {
+            "over": "decisions",
+            "as": "d"
+          },
           "template": [
             {
               "type": "ResultRow",
               "props": {
                 "icon": "inbox",
                 "label": "{@d.title}",
-                "detail": "{@d.object} · {@d.state} · needs a {@d.needs}",
-                "right": "{@d.origin}"
+                "detail": "{@d.object} · open · needs a reason",
+                "origin": "{@d.origin}",
+                "source": "{@d.source}"
               },
               "on": {
                 "click": [
-                  {"do": "open", "doc": "{@d.doc}"},
-                  {"do": "set", "state": "review", "value": "@d.review"},
-                  {"do": "set", "state": "selection", "value": "C-017"},
+                  {
+                    "do": "open",
+                    "doc": "{@d.doc}"
+                  },
+                  {
+                    "do": "set",
+                    "state": "review",
+                    "value": "@d.review"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "C-017"
+                  },
                   {
                     "do": "set",
                     "state": "problem",
                     "value": "@d.problem",
-                    "when": {"path": "@d.problem", "truthy": true}
+                    "when": {
+                      "path": "@d.problem",
+                      "truthy": true
+                    }
                   }
                 ]
               }
@@ -628,7 +1139,7 @@
         {
           "type": "Text",
           "props": {
-            "text": "Recorded decisions: none for SEED. A decision is recorded only with a reviewer and a reason (verification::Assessment).",
+            "text": "No decision is written down yet. A decision is saved only with your name and a reason.",
             "style": "small",
             "tone": "mut"
           },
@@ -641,39 +1152,92 @@
         "status": "planned",
         "pulse": "src/verification.rs Assessment; src/solution/evidence.rs RecordedAssessment; src/verification/handoff.rs",
         "note": "Decisions: assessments and handoff acceptance. A decision exists only when it has a reviewer and a reason."
-      }
+      },
+      "note": "PULSE terms: Decisions; verification::Assessment; RecordedAssessment. A decision exists only with a reviewer and a reason."
     },
     "tasks": {
       "id": "panel.tasks",
       "type": "Stack",
-      "props": {"scroll": true},
+      "props": {
+        "scroll": true
+      },
       "children": [
         {
           "type": "Row",
-          "props": {"style": "tools", "wrap": true},
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
           "children": [
             {
               "type": "Text",
-              "props": {"text": "{tasksNote.text}", "style": "small", "tone": "mut"},
+              "props": {
+                "text": "{tasksNote.text}",
+                "style": "small",
+                "tone": "mut"
+              },
               "origin": "recorded"
             },
-            {"type": "OriginBadge", "props": {"origin": "{tasksNote.origin}", "source": "{tasksNote.source}"}}
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "{tasksNote.origin}",
+                "source": "{tasksNote.source}"
+              }
+            }
           ]
         },
         {
           "type": "Repeat",
-          "props": {"over": "tasks", "as": "t"},
+          "props": {
+            "over": "tasks",
+            "as": "t"
+          },
           "template": [
             {
               "type": "Row",
-              "props": {"style": "xrow"},
+              "props": {
+                "style": "xrow"
+              },
               "children": [
-                {"type": "Token", "props": {"text": "{@t.id}"}},
-                {"type": "Text", "props": {"text": "{@t.title}", "style": "p"}},
-                {"type": "Spacer"},
-                {"type": "Text", "props": {"text": "{@t.agent} · {@t.project}", "style": "small", "tone": "mut"}},
-                {"type": "Pill", "props": {"text": "{@t.label}", "tone": "{@t.tone}"}},
-                {"type": "OriginBadge", "props": {"origin": "{@t.origin}", "source": "{@t.source}"}}
+                {
+                  "type": "Token",
+                  "props": {
+                    "text": "{@t.id}"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{@t.title}",
+                    "style": "p"
+                  }
+                },
+                {
+                  "type": "Spacer"
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{@t.agent} · {@t.project}",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                },
+                {
+                  "type": "Pill",
+                  "props": {
+                    "text": "{@t.label}",
+                    "tone": "{@t.tone}"
+                  }
+                },
+                {
+                  "type": "OriginBadge",
+                  "props": {
+                    "origin": "{@t.origin}",
+                    "source": "{@t.source}"
+                  }
+                }
               ]
             }
           ],
@@ -691,20 +1255,48 @@
     "output": {
       "id": "panel.output",
       "type": "Stack",
-      "props": {"scroll": true},
+      "props": {
+        "scroll": true
+      },
       "children": [
         {
           "type": "Repeat",
-          "props": {"over": "output", "as": "l"},
+          "props": {
+            "over": "output",
+            "as": "l"
+          },
           "template": [
             {
               "type": "Row",
-              "props": {"style": "xrow"},
+              "props": {
+                "style": "xrow"
+              },
               "children": [
-                {"type": "Text", "props": {"text": "[{@l.tag}]", "style": "small", "tone": "mut"}},
-                {"type": "Text", "props": {"text": "{@l.text}", "style": "small"}},
-                {"type": "Spacer"},
-                {"type": "OriginBadge", "props": {"origin": "{@l.origin}", "source": "{@l.source}"}}
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "[{@l.tag}]",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{@l.text}",
+                    "style": "small"
+                  }
+                },
+                {
+                  "type": "Spacer"
+                },
+                {
+                  "type": "OriginBadge",
+                  "props": {
+                    "origin": "{@l.origin}",
+                    "source": "{@l.source}"
+                  }
+                }
               ]
             }
           ],

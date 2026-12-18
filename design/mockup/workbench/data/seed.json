@@ -1,0 +1,2020 @@
+{
+  "$schema": "../../schema.json#/$defs/dataFile",
+  "id": "seed",
+  "origin": "simulated",
+  "doc": "SEED case study of the prototype. seed.records maps a record key to {kind, title, desc, state, icon, color (a colors key), stateTone, label, real; project (index in labs[0].projects) for projects; run, finding, repro, locate for runs, findings and EXP-03}. seed.graphs[mode] = {nodes: [{id, x, y}] on an 800x455 canvas, edges: [{i, a, b, t, aTitle, bTitle, aDesc, bDesc, aColor, bColor, real}], legend: [{label, color}]}; an edge's index i is the value of the edge state. seed.relations[key] lists the direct relations the Inspector shows (the prototype's relations(k): first mention of a pair wins, modes in the order Evidence, Projects, Knowledge, Impact). seed.revisions[i] holds the history fields already worked out (prev, next, minus, plus, statusLine, evidence, conflict). seed.scan has 17 rows: recorded id, s, observed, grid from fixtures/seed/seed.csv; expected = exp(s) and residual (percent) are computed; coarse marks the even rows, the view coarse of the manifest. Prototype identifiers (R-031 for a run) stay as the mockup shows them; real.id has the PULSE identifier (RUN-031). docNames maps a desk document key to its tab name. same[a][b] is true when a equals b (indexes 0-16 and every document key): conditions cannot compare two paths, so 'selected' and 'active' read same[@item][$state].",
+  "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*",
+  "seed": {
+    "records": {
+      "C-017": {
+        "kind": "Claim",
+        "title": "Follows exp(s) within 0.2%",
+        "desc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+        "state": "Challenged: a result disagrees",
+        "icon": "target",
+        "color": "kind-claim",
+        "stateTone": "pink",
+        "label": "Follows exp(s) within 0.2% · C-017",
+        "real": {
+          "origin": "recorded",
+          "id": "C-017@2",
+          "source": "fixtures/seed/manifest.json · technical note: Manifest claim text: \"For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.\" The prototype words it differently. Its state Contested is declared: the last milestone is R-041 Contested (fixtures/seed/history.json). Revisions @1 and @2 come from milestones R-014 and R-023.",
+          "note": "The study’s file words the claim as: “For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.” This page words it more simply. It is described as challenged at its last step (R-041). Versions 1 and 2 come from steps R-014 and R-023."
+        }
+      },
+      "H-03": {
+        "kind": "Hypothesis",
+        "title": "One parameter for all series?",
+        "desc": "Could one common parameter account for several measured series? This example checks only one series.",
+        "state": "no record of it",
+        "icon": "branch",
+        "color": "kind-hypothesis",
+        "stateTone": "mint",
+        "label": "One parameter for all series? · H-03",
+        "real": {
+          "origin": "declared",
+          "id": "H-03",
+          "source": "fixtures/seed/history.json · technical note: Relation [C-017@2, tests, H-03, \"one observable only\"]. H-03 is a target the UI calls \"target unavailable\" (ui/src/solution/lineage/history.rs:213-218); there is no hypothesis record behind it.",
+          "note": "Only mentioned as the target of a link. There is no record of this hypothesis."
+        }
+      },
+      "F-042": {
+        "kind": "Result",
+        "title": "Coarse grid: 9 within the limit",
+        "desc": "All nine points of the coarse grid are within the 0.2% limit. The largest difference is 0.16%.",
+        "state": "supports claim C-017",
+        "icon": "check",
+        "color": "kind-finding",
+        "stateTone": "mint",
+        "label": "Coarse grid: 9 within the limit · F-042",
+        "real": {
+          "origin": "declared",
+          "id": "F-042",
+          "source": "fixtures/seed/history.json · technical note: runs[RUN-031].finding. Relation [F-042, supports, C-017@2, \"sampled subset only\"]. The text's numbers are computed: fixtures/seed/expected.json coarse count 9, maximum_abs 0.16, no exceedance.",
+          "note": "Described in the history file as the result of run RUN-031. The numbers (9 points, largest difference 0.16%) are calculated by PULSE."
+        },
+        "run": "R-031",
+        "finding": "F-042",
+        "repro": "Use every second row of the data file, starting at row 1. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
+        "locate": 0
+      },
+      "F-057": {
+        "kind": "Result",
+        "title": "Fine grid: S013 over the limit",
+        "desc": "At s = 0.0125 the fine grid gives +0.34%. Repeat with a different generator before changing the model.",
+        "state": "disagrees with claim C-017",
+        "icon": "alert",
+        "color": "kind-conflict",
+        "stateTone": "pink",
+        "label": "Fine grid: S013 over the limit · F-057",
+        "real": {
+          "origin": "declared",
+          "id": "F-057",
+          "source": "fixtures/seed/history.json · technical note: runs[RUN-041].finding, sample S013. Relation [F-057, challenges, C-017@2, \"S013\"]. The +0.34% is computed: fixtures/seed/expected.json fine.sample S013 = 0.34; the rule exp-v1 limit is 0.2 absolute (fixtures/seed/manifest.json).",
+          "note": "Described in the history file as the result of run RUN-041, at point S013. The +0.34% is calculated by PULSE; the limit is 0.2%."
+        },
+        "run": "R-041",
+        "finding": "F-057",
+        "repro": "Use all 17 rows. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
+        "locate": 13
+      },
+      "R-031": {
+        "kind": "Run",
+        "title": "Coarse grid, 9 points",
+        "desc": "Nine evenly spaced points, spacing 0.005. The measured values are compared with exp(s).",
+        "state": "only described",
+        "icon": "play",
+        "color": "kind-run",
+        "stateTone": "mint",
+        "label": "Coarse grid, 9 points · R-031",
+        "real": {
+          "origin": "declared",
+          "id": "RUN-031",
+          "source": "fixtures/seed/history.json · technical note: runs[0]: at milestone R-031, view coarse, finding F-042. A declared run, not executed. The prototype calls the run R-031, the same id as the milestone R-031 (Supported); DOMAIN.md keeps them apart.",
+          "note": "Described in the history file: a run on the coarse grid at step R-031. PULSE did not run it. This page calls the run R-031, like the step; elsewhere it is RUN-031."
+        },
+        "run": "R-031",
+        "finding": "F-042",
+        "repro": "Use every second row of the data file, starting at row 1. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
+        "locate": 0
+      },
+      "R-041": {
+        "kind": "Run",
+        "title": "Fine grid, 17 points",
+        "desc": "Seventeen points, spacing 0.0025. The coarse points were reused, so this is not a separate confirmation.",
+        "state": "only described",
+        "icon": "play",
+        "color": "kind-run",
+        "stateTone": "mint",
+        "label": "Fine grid, 17 points · R-041",
+        "real": {
+          "origin": "declared",
+          "id": "RUN-041",
+          "source": "fixtures/seed/history.json · technical note: runs[1]: at milestone R-041, view fine, finding F-057, sample S013, shared_inputs RUN-031. A declared run, not executed. Shared inputs are why the text says it is not an independent replication.",
+          "note": "Described in the history file: a run on the fine grid at step R-041, point S013. PULSE did not run it. It reuses the points of run RUN-031, so it is not a separate confirmation."
+        },
+        "run": "R-041",
+        "finding": "F-057",
+        "repro": "Use all 17 rows. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
+        "locate": 13
+      },
+      "D-031": {
+        "kind": "Data set",
+        "title": "seed.csv",
+        "desc": "Made-up measurements. The coarse grid uses every second row.",
+        "state": "17 rows",
+        "icon": "grid",
+        "color": "kind-dataset",
+        "stateTone": "mint",
+        "label": "seed.csv · D-031",
+        "real": {
+          "origin": "recorded",
+          "id": "D-031@1",
+          "source": "fixtures/seed/manifest.json · technical note: File seed.csv (the prototype says seed_scan.csv), key id, columns id, s, observed, grid; 17 rows S000-S016; sha256 4542a486...",
+          "note": "The file seed.csv: columns id, s, observed, grid; 17 rows S000 to S016; file fingerprint 4542a486… (shows the file has not changed)"
+        }
+      },
+      "EXP-03": {
+        "kind": "Experiment",
+        "title": "Halving the grid spacing",
+        "desc": "Halve the spacing and keep the reference curve and the 0.2% limit fixed.",
+        "state": "only described",
+        "icon": "flask",
+        "color": "kind-experiment",
+        "stateTone": "mint",
+        "label": "Halving the grid spacing · EXP-03",
+        "real": {
+          "origin": "declared",
+          "id": "EXP-03",
+          "source": "docs/examples/experiments/history.solution.json · technical note: history.artifact_experiment of the experiment seed-grid. Protocol grid-comparison@1 (docs/examples/experiments/annotated.solution.json): \"Compare the coarse and fine views of one dataset...\"; the prototype's \"Halve the spacing\" text is its own.",
+          "note": "The experiment “grid comparison” (compare the coarse and fine grids of one data set), only described."
+        },
+        "run": "",
+        "finding": "",
+        "repro": "Use both grids. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
+        "locate": 13
+      },
+      "M-01": {
+        "kind": "Model",
+        "title": "Exponential law (example)",
+        "desc": "α(s) / α₀ = exp(a·s). The reference uses a = 1. A toy model for this workspace.",
+        "state": "example only",
+        "icon": "code",
+        "color": "kind-model",
+        "stateTone": "mint",
+        "label": "Exponential law (example) · M-01",
+        "real": {
+          "origin": "absent",
+          "note": "Example only: PULSE has no model object. Only the rule “compare with exp(s), limit 0.2%” exists."
+        }
+      },
+      "s": {
+        "kind": "Parameter",
+        "title": "Scan parameter",
+        "desc": "A number without a unit, from −0.02 to 0.02.",
+        "state": "input",
+        "icon": "gear",
+        "color": "kind-parameter",
+        "stateTone": "mint",
+        "label": "Scan parameter · s",
+        "real": {
+          "origin": "absent",
+          "note": "Example only: s exists only as a column of seed.csv, from −0.02 to 0.02 in steps of 0.0025."
+        }
+      },
+      "a": {
+        "kind": "Parameter",
+        "title": "Slope",
+        "desc": "How strongly the measured value reacts to s.",
+        "state": "fixed at 1",
+        "icon": "gear",
+        "color": "kind-parameter",
+        "stateTone": "mint",
+        "label": "Slope · a",
+        "real": {
+          "origin": "absent",
+          "note": "Example only: the rule fixes the reference at exp(s)."
+        }
+      },
+      "α": {
+        "kind": "Model",
+        "title": "Normalized α",
+        "desc": "Ratio of the example quantity to its value at s = 0.",
+        "state": "measured quantity",
+        "icon": "code",
+        "color": "kind-model",
+        "stateTone": "mint",
+        "label": "Normalized α · α",
+        "real": {
+          "origin": "absent",
+          "note": "Example only: the column “observed” holds the values."
+        }
+      },
+      "SEED": {
+        "kind": "Study",
+        "title": "SEED",
+        "desc": "Explore a family of unitless quantities that depend on one parameter.",
+        "state": "in progress",
+        "icon": "cube",
+        "color": "kind-project",
+        "stateTone": "mint",
+        "label": "SEED",
+        "real": {
+          "origin": "recorded",
+          "id": "seed",
+          "source": "docs/examples/experiments/research.solution.json · technical note: Research node seed (experiment seed-grid).",
+          "note": "The study SEED (experiment “seed-grid”)."
+        },
+        "project": 4
+      },
+      "SEED-G": {
+        "kind": "Study",
+        "title": "SEED-G",
+        "desc": "Checks how sensitive the result is to the parameter and to the grid.",
+        "state": "in progress",
+        "icon": "cube",
+        "color": "kind-project",
+        "stateTone": "mint",
+        "label": "SEED-G",
+        "real": {
+          "origin": "absent",
+          "note": "Invented by the old prototype; PULSE has no study of this name."
+        },
+        "project": 0
+      },
+      "AVED": {
+        "kind": "Study",
+        "title": "AVED",
+        "desc": "Studies assumptions about the observer in related models.",
+        "state": "in progress",
+        "icon": "cube",
+        "color": "kind-project",
+        "stateTone": "mint",
+        "label": "AVED",
+        "real": {
+          "origin": "absent",
+          "note": "Invented by the old prototype; PULSE has no study of this name."
+        },
+        "project": 1
+      },
+      "MATTER": {
+        "kind": "Study",
+        "title": "MATTER",
+        "desc": "Checks stability limits using constraints on parameters.",
+        "state": "in progress",
+        "icon": "cube",
+        "color": "kind-project",
+        "stateTone": "mint",
+        "label": "MATTER",
+        "real": {
+          "origin": "absent",
+          "note": "Invented by the old prototype; PULSE has no study of this name."
+        },
+        "project": 2
+      },
+      "BABE": {
+        "kind": "Study",
+        "title": "BABE",
+        "desc": "Provides comparisons of baseline abundance.",
+        "state": "in progress",
+        "icon": "cube",
+        "color": "kind-project",
+        "stateTone": "mint",
+        "label": "BABE",
+        "real": {
+          "origin": "absent",
+          "note": "Invented by the old prototype; PULSE has no study of this name."
+        },
+        "project": 3
+      }
+    },
+    "recordList": [
+      {
+        "key": "C-017",
+        "label": "Follows exp(s) within 0.2% · C-017"
+      },
+      {
+        "key": "H-03",
+        "label": "One parameter for all series? · H-03"
+      },
+      {
+        "key": "F-042",
+        "label": "Coarse grid: 9 within the limit · F-042"
+      },
+      {
+        "key": "F-057",
+        "label": "Fine grid: S013 over the limit · F-057"
+      },
+      {
+        "key": "R-031",
+        "label": "Coarse grid, 9 points · R-031"
+      },
+      {
+        "key": "R-041",
+        "label": "Fine grid, 17 points · R-041"
+      },
+      {
+        "key": "D-031",
+        "label": "seed.csv · D-031"
+      },
+      {
+        "key": "EXP-03",
+        "label": "Halving the grid spacing · EXP-03"
+      },
+      {
+        "key": "M-01",
+        "label": "Exponential law (example) · M-01"
+      },
+      {
+        "key": "s",
+        "label": "Scan parameter · s"
+      },
+      {
+        "key": "a",
+        "label": "Slope · a"
+      },
+      {
+        "key": "α",
+        "label": "Normalized α · α"
+      },
+      {
+        "key": "SEED",
+        "label": "SEED"
+      },
+      {
+        "key": "SEED-G",
+        "label": "SEED-G"
+      },
+      {
+        "key": "AVED",
+        "label": "AVED"
+      },
+      {
+        "key": "MATTER",
+        "label": "MATTER"
+      },
+      {
+        "key": "BABE",
+        "label": "BABE"
+      }
+    ],
+    "revisions": [
+      {
+        "i": 0,
+        "id": "003",
+        "rid": "R-003",
+        "state": "Proposed",
+        "claim": "No wording written down for this step.",
+        "why": "“One parameter may explain the scan.”",
+        "prev": 0,
+        "next": 1,
+        "hasMinus": false,
+        "same": false,
+        "minus": "",
+        "plus": "",
+        "statusLine": "Proposed",
+        "snapshot": "State at step R-003",
+        "reviewLabel": "Judge the state at step R-003",
+        "context": "R-003 · No wording written down for this step.",
+        "evidence": false,
+        "conflict": false,
+        "real": {
+          "origin": "declared",
+          "id": "R-003",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-003 (Proposed) of fixtures/seed/history.json says: \"One parameter may explain the scan.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-003 of the history file (Proposed). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 1,
+        "id": "005",
+        "rid": "R-005",
+        "state": "Written precisely",
+        "claim": "No wording written down for this step.",
+        "why": "“Reference fixed at exp(s).”",
+        "prev": 0,
+        "next": 2,
+        "hasMinus": false,
+        "same": false,
+        "minus": "",
+        "plus": "",
+        "statusLine": "Proposed → Written precisely",
+        "snapshot": "State at step R-005",
+        "reviewLabel": "Judge the state at step R-005",
+        "context": "R-005 · No wording written down for this step.",
+        "evidence": false,
+        "conflict": false,
+        "real": {
+          "origin": "declared",
+          "id": "R-005",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-005 (Formalized) of fixtures/seed/history.json says: \"Reference fixed at exp(s).\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-005 of the history file (Written precisely). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 2,
+        "id": "009",
+        "rid": "R-009",
+        "state": "Preliminary",
+        "claim": "No wording written down for this step.",
+        "why": "“Tolerance declared before comparison.”",
+        "prev": 1,
+        "next": 3,
+        "hasMinus": false,
+        "same": false,
+        "minus": "",
+        "plus": "",
+        "statusLine": "Written precisely → Preliminary",
+        "snapshot": "State at step R-009",
+        "reviewLabel": "Judge the state at step R-009",
+        "context": "R-009 · No wording written down for this step.",
+        "evidence": false,
+        "conflict": false,
+        "real": {
+          "origin": "declared",
+          "id": "R-009",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-009 (Preliminary) of fixtures/seed/history.json says: \"Tolerance declared before comparison.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-009 of the history file (Preliminary). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 3,
+        "id": "014",
+        "rid": "R-014",
+        "state": "Supported by results",
+        "claim": "Version 1 applies to: sampled points.",
+        "why": "“Coarse scan within tolerance on sampled points.”",
+        "prev": 2,
+        "next": 4,
+        "hasMinus": false,
+        "same": false,
+        "minus": "",
+        "plus": "Added: where it applies: sampled points",
+        "statusLine": "Preliminary → Supported by results",
+        "snapshot": "State at step R-014",
+        "reviewLabel": "Judge the state at step R-014",
+        "context": "R-014 · Version 1 applies to: sampled points.",
+        "evidence": false,
+        "conflict": false,
+        "real": {
+          "origin": "declared",
+          "id": "R-014",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-014 (Supported) of fixtures/seed/history.json says: \"Coarse scan within tolerance on sampled points.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. Scope revision @1 starts here: \"sampled points\", the only claim text the file records. No dates in the file.",
+          "note": "Step R-014 of the history file (Supported by results). The note is the file’s own wording, in quotes. The file records where the claim applies only at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 4,
+        "id": "019",
+        "rid": "R-019",
+        "state": "Challenged: a result disagrees",
+        "claim": "No wording written down for this step.",
+        "why": "“Wider scan reported a violation outside the later domain. Raw file unavailable.”",
+        "prev": 3,
+        "next": 5,
+        "hasMinus": false,
+        "same": false,
+        "minus": "",
+        "plus": "",
+        "statusLine": "Supported by results → Challenged: a result disagrees",
+        "snapshot": "State at step R-019",
+        "reviewLabel": "Judge the state at step R-019",
+        "context": "R-019 · No wording written down for this step.",
+        "evidence": false,
+        "conflict": false,
+        "real": {
+          "origin": "declared",
+          "id": "R-019",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-019 (Contested) of fixtures/seed/history.json says: \"Wider scan reported a violation outside the later domain. Raw file unavailable.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-019 of the history file (Challenged: a result disagrees). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 5,
+        "id": "023",
+        "rid": "R-023",
+        "state": "Rewritten",
+        "claim": "Version 2 applies to: the whole range from −0.02 to 0.02.",
+        "why": "“Scope restricted to the interval [-0.02, 0.02].”",
+        "prev": 4,
+        "next": 6,
+        "hasMinus": true,
+        "same": false,
+        "minus": "Removed: where it applies: sampled points",
+        "plus": "Added: where it applies: the whole range from −0.02 to 0.02",
+        "statusLine": "Challenged: a result disagrees → Rewritten",
+        "snapshot": "State at step R-023",
+        "reviewLabel": "Judge the state at step R-023",
+        "context": "R-023 · Version 2 applies to: the whole range from −0.02 to 0.02.",
+        "evidence": false,
+        "conflict": false,
+        "real": {
+          "origin": "declared",
+          "id": "R-023",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-023 (Revised) of fixtures/seed/history.json says: \"Scope restricted to the interval [-0.02, 0.02].\". The prototype's wording differs, and so does its claim text for every milestone except R-003. Scope revision @2 starts here: \"entire restricted interval\", the only claim text the file records. No dates in the file.",
+          "note": "Step R-023 of the history file (Rewritten). The note is the file’s own wording, in quotes. The file records where the claim applies only at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 6,
+        "id": "031",
+        "rid": "R-031",
+        "state": "Supported by results",
+        "claim": "No wording written down for this step.",
+        "why": "“Coarse samples satisfy tolerance. Coverage is finite.”",
+        "prev": 5,
+        "next": 7,
+        "hasMinus": false,
+        "same": false,
+        "minus": "",
+        "plus": "",
+        "statusLine": "Rewritten → Supported by results",
+        "snapshot": "State at step R-031",
+        "reviewLabel": "Judge the state at step R-031",
+        "context": "R-031 · No wording written down for this step.",
+        "evidence": true,
+        "conflict": false,
+        "real": {
+          "origin": "declared",
+          "id": "R-031",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-031 (Supported) of fixtures/seed/history.json says: \"Coarse samples satisfy tolerance. Coverage is finite.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-031 of the history file (Supported by results). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 7,
+        "id": "041",
+        "rid": "R-041",
+        "state": "Challenged: a result disagrees",
+        "claim": "No wording written down for this step.",
+        "why": "“Additional midpoint exceeds the threshold.”",
+        "prev": 6,
+        "next": 7,
+        "hasMinus": false,
+        "same": false,
+        "minus": "",
+        "plus": "",
+        "statusLine": "Supported by results → Challenged: a result disagrees",
+        "snapshot": "State at step R-041",
+        "reviewLabel": "Judge the state at step R-041",
+        "context": "R-041 · No wording written down for this step.",
+        "evidence": true,
+        "conflict": true,
+        "real": {
+          "origin": "declared",
+          "id": "R-041",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-041 (Contested) of fixtures/seed/history.json says: \"Additional midpoint exceeds the threshold.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-041 of the history file (Challenged: a result disagrees). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      }
+    ],
+    "graphs": {
+      "Evidence": {
+        "nodes": [
+          {
+            "id": "EXP-03",
+            "x": 112,
+            "y": 83
+          },
+          {
+            "id": "R-031",
+            "x": 305,
+            "y": 83
+          },
+          {
+            "id": "R-041",
+            "x": 305,
+            "y": 355
+          },
+          {
+            "id": "D-031",
+            "x": 112,
+            "y": 355
+          },
+          {
+            "id": "F-042",
+            "x": 493,
+            "y": 83
+          },
+          {
+            "id": "F-057",
+            "x": 493,
+            "y": 355
+          },
+          {
+            "id": "C-017",
+            "x": 645,
+            "y": 217
+          },
+          {
+            "id": "H-03",
+            "x": 651,
+            "y": 45
+          }
+        ],
+        "edges": [
+          {
+            "i": 0,
+            "a": "EXP-03",
+            "b": "R-031",
+            "t": "describes",
+            "aTitle": "Halving the grid spacing",
+            "bTitle": "Coarse grid, 9 points",
+            "aDesc": "Halve the spacing and keep the reference curve and the 0.2% limit fixed.",
+            "bDesc": "Nine evenly spaced points, spacing 0.005. The measured values are compared with exp(s).",
+            "aColor": "kind-experiment",
+            "bColor": "kind-run",
+            "real": {
+              "origin": "declared",
+              "source": "docs/examples/experiments/history.solution.json",
+              "note": "history.artifact_experiment EXP-03 and runs[RUN-031]; defines is declared."
+            }
+          },
+          {
+            "i": 1,
+            "a": "D-031",
+            "b": "R-041",
+            "t": "is read by",
+            "aTitle": "seed.csv",
+            "bTitle": "Fine grid, 17 points",
+            "aDesc": "Made-up measurements. The coarse grid uses every second row.",
+            "bDesc": "Seventeen points, spacing 0.0025. The coarse points were reused, so this is not a separate confirmation.",
+            "aColor": "kind-dataset",
+            "bColor": "kind-run",
+            "real": {
+              "origin": "computed",
+              "source": "fixtures/seed/manifest.json",
+              "note": "views.fine of dataset D-031: all 17 ids."
+            }
+          },
+          {
+            "i": 2,
+            "a": "D-031",
+            "b": "R-031",
+            "t": "is a part of",
+            "aTitle": "seed.csv",
+            "bTitle": "Coarse grid, 9 points",
+            "aDesc": "Made-up measurements. The coarse grid uses every second row.",
+            "bDesc": "Nine evenly spaced points, spacing 0.005. The measured values are compared with exp(s).",
+            "aColor": "kind-dataset",
+            "bColor": "kind-run",
+            "real": {
+              "origin": "computed",
+              "source": "fixtures/seed/manifest.json",
+              "note": "views.coarse of dataset D-031: 9 of the 17 ids (the 9 shared rows)."
+            }
+          },
+          {
+            "i": 3,
+            "a": "R-031",
+            "b": "F-042",
+            "t": "gave",
+            "aTitle": "Coarse grid, 9 points",
+            "bTitle": "Coarse grid: 9 within the limit",
+            "aDesc": "Nine evenly spaced points, spacing 0.005. The measured values are compared with exp(s).",
+            "bDesc": "All nine points of the coarse grid are within the 0.2% limit. The largest difference is 0.16%.",
+            "aColor": "kind-run",
+            "bColor": "kind-finding",
+            "real": {
+              "origin": "declared",
+              "source": "fixtures/seed/history.json",
+              "note": "runs[RUN-031].finding."
+            }
+          },
+          {
+            "i": 4,
+            "a": "R-041",
+            "b": "F-057",
+            "t": "gave",
+            "aTitle": "Fine grid, 17 points",
+            "bTitle": "Fine grid: S013 over the limit",
+            "aDesc": "Seventeen points, spacing 0.0025. The coarse points were reused, so this is not a separate confirmation.",
+            "bDesc": "At s = 0.0125 the fine grid gives +0.34%. Repeat with a different generator before changing the model.",
+            "aColor": "kind-run",
+            "bColor": "kind-conflict",
+            "real": {
+              "origin": "declared",
+              "source": "fixtures/seed/history.json",
+              "note": "runs[RUN-041].finding."
+            }
+          },
+          {
+            "i": 5,
+            "a": "F-042",
+            "b": "C-017",
+            "t": "supports",
+            "labelDx": 18,
+            "aTitle": "Coarse grid: 9 within the limit",
+            "bTitle": "Follows exp(s) within 0.2%",
+            "aDesc": "All nine points of the coarse grid are within the 0.2% limit. The largest difference is 0.16%.",
+            "bDesc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+            "aColor": "kind-finding",
+            "bColor": "kind-claim",
+            "real": {
+              "origin": "declared",
+              "source": "fixtures/seed/history.json",
+              "note": "relations[0] supports C-017@2, \"sampled subset only\"."
+            }
+          },
+          {
+            "i": 6,
+            "a": "F-057",
+            "b": "C-017",
+            "t": "disagrees with",
+            "aTitle": "Fine grid: S013 over the limit",
+            "bTitle": "Follows exp(s) within 0.2%",
+            "aDesc": "At s = 0.0125 the fine grid gives +0.34%. Repeat with a different generator before changing the model.",
+            "bDesc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+            "aColor": "kind-conflict",
+            "bColor": "kind-claim",
+            "real": {
+              "origin": "declared",
+              "source": "fixtures/seed/history.json",
+              "note": "relations[1] challenges C-017@2, \"S013\"."
+            }
+          },
+          {
+            "i": 7,
+            "a": "C-017",
+            "b": "H-03",
+            "t": "tests",
+            "aTitle": "Follows exp(s) within 0.2%",
+            "bTitle": "One parameter for all series?",
+            "aDesc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+            "bDesc": "Could one common parameter account for several measured series? This example checks only one series.",
+            "aColor": "kind-claim",
+            "bColor": "kind-hypothesis",
+            "real": {
+              "origin": "declared",
+              "source": "fixtures/seed/history.json",
+              "note": "relations[2] tests H-03, \"one observable only\"; H-03 is target unavailable."
+            }
+          }
+        ],
+        "legend": [
+          {
+            "label": "Experiment",
+            "color": "kind-experiment"
+          },
+          {
+            "label": "Run",
+            "color": "kind-run"
+          },
+          {
+            "label": "Dataset",
+            "color": "kind-dataset"
+          },
+          {
+            "label": "Finding",
+            "color": "kind-finding"
+          },
+          {
+            "label": "Conflict",
+            "color": "kind-conflict"
+          },
+          {
+            "label": "Claim",
+            "color": "kind-claim"
+          },
+          {
+            "label": "Hypothesis",
+            "color": "kind-hypothesis"
+          }
+        ]
+      },
+      "Projects": {
+        "nodes": [
+          {
+            "id": "SEED",
+            "x": 393,
+            "y": 210
+          },
+          {
+            "id": "SEED-G",
+            "x": 150,
+            "y": 95
+          },
+          {
+            "id": "AVED",
+            "x": 650,
+            "y": 95
+          },
+          {
+            "id": "MATTER",
+            "x": 150,
+            "y": 340
+          },
+          {
+            "id": "BABE",
+            "x": 650,
+            "y": 340
+          }
+        ],
+        "edges": [
+          {
+            "i": 0,
+            "a": "SEED",
+            "b": "SEED-G",
+            "t": "informs",
+            "aTitle": "SEED",
+            "bTitle": "SEED-G",
+            "aDesc": "Explore a family of unitless quantities that depend on one parameter.",
+            "bDesc": "Checks how sensitive the result is to the parameter and to the grid.",
+            "aColor": "kind-project",
+            "bColor": "kind-project",
+            "real": {
+              "origin": "absent",
+              "note": "Graph mode Projects has no data in PULSE."
+            }
+          },
+          {
+            "i": 1,
+            "a": "SEED",
+            "b": "AVED",
+            "t": "shares a model with",
+            "aTitle": "SEED",
+            "bTitle": "AVED",
+            "aDesc": "Explore a family of unitless quantities that depend on one parameter.",
+            "bDesc": "Studies assumptions about the observer in related models.",
+            "aColor": "kind-project",
+            "bColor": "kind-project",
+            "real": {
+              "origin": "absent",
+              "note": "Graph mode Projects has no data in PULSE."
+            }
+          },
+          {
+            "i": 2,
+            "a": "SEED-G",
+            "b": "MATTER",
+            "t": "limits",
+            "aTitle": "SEED-G",
+            "bTitle": "MATTER",
+            "aDesc": "Checks how sensitive the result is to the parameter and to the grid.",
+            "bDesc": "Checks stability limits using constraints on parameters.",
+            "aColor": "kind-project",
+            "bColor": "kind-project",
+            "real": {
+              "origin": "absent",
+              "note": "Graph mode Projects has no data in PULSE."
+            }
+          },
+          {
+            "i": 3,
+            "a": "BABE",
+            "b": "MATTER",
+            "t": "is the baseline for",
+            "aTitle": "BABE",
+            "bTitle": "MATTER",
+            "aDesc": "Provides comparisons of baseline abundance.",
+            "bDesc": "Checks stability limits using constraints on parameters.",
+            "aColor": "kind-project",
+            "bColor": "kind-project",
+            "real": {
+              "origin": "absent",
+              "note": "Graph mode Projects has no data in PULSE."
+            }
+          },
+          {
+            "i": 4,
+            "a": "SEED",
+            "b": "MATTER",
+            "t": "bounds",
+            "labelDy": 12,
+            "aTitle": "SEED",
+            "bTitle": "MATTER",
+            "aDesc": "Explore a family of unitless quantities that depend on one parameter.",
+            "bDesc": "Checks stability limits using constraints on parameters.",
+            "aColor": "kind-project",
+            "bColor": "kind-project",
+            "real": {
+              "origin": "absent",
+              "note": "Graph mode Projects has no data in PULSE."
+            }
+          }
+        ],
+        "legend": [
+          {
+            "label": "Project",
+            "color": "kind-project"
+          }
+        ]
+      },
+      "Knowledge": {
+        "nodes": [
+          {
+            "id": "s",
+            "x": 115,
+            "y": 97
+          },
+          {
+            "id": "a",
+            "x": 115,
+            "y": 339
+          },
+          {
+            "id": "M-01",
+            "x": 350,
+            "y": 205
+          },
+          {
+            "id": "α",
+            "x": 350,
+            "y": 50
+          },
+          {
+            "id": "C-017",
+            "x": 630,
+            "y": 205
+          },
+          {
+            "id": "H-03",
+            "x": 630,
+            "y": 50
+          },
+          {
+            "id": "F-057",
+            "x": 630,
+            "y": 360
+          }
+        ],
+        "edges": [
+          {
+            "i": 0,
+            "a": "s",
+            "b": "M-01",
+            "t": "is read by",
+            "aTitle": "Scan parameter",
+            "bTitle": "Exponential law (example)",
+            "aDesc": "A number without a unit, from −0.02 to 0.02.",
+            "bDesc": "α(s) / α₀ = exp(a·s). The reference uses a = 1. A toy model for this workspace.",
+            "aColor": "kind-parameter",
+            "bColor": "kind-model",
+            "real": {
+              "origin": "absent",
+              "note": "No such object or relation in PULSE (s or M-01 is absent from the fixtures)."
+            }
+          },
+          {
+            "i": 1,
+            "a": "a",
+            "b": "M-01",
+            "t": "sets the slope of",
+            "aTitle": "Slope",
+            "bTitle": "Exponential law (example)",
+            "aDesc": "How strongly the measured value reacts to s.",
+            "bDesc": "α(s) / α₀ = exp(a·s). The reference uses a = 1. A toy model for this workspace.",
+            "aColor": "kind-parameter",
+            "bColor": "kind-model",
+            "real": {
+              "origin": "absent",
+              "note": "No such object or relation in PULSE (a or M-01 is absent from the fixtures)."
+            }
+          },
+          {
+            "i": 2,
+            "a": "M-01",
+            "b": "α",
+            "t": "predicts",
+            "aTitle": "Exponential law (example)",
+            "bTitle": "Normalized α",
+            "aDesc": "α(s) / α₀ = exp(a·s). The reference uses a = 1. A toy model for this workspace.",
+            "bDesc": "Ratio of the example quantity to its value at s = 0.",
+            "aColor": "kind-model",
+            "bColor": "kind-model",
+            "real": {
+              "origin": "absent",
+              "note": "No such object or relation in PULSE (M-01 or α is absent from the fixtures)."
+            }
+          },
+          {
+            "i": 3,
+            "a": "M-01",
+            "b": "C-017",
+            "t": "is the reference for",
+            "aTitle": "Exponential law (example)",
+            "bTitle": "Follows exp(s) within 0.2%",
+            "aDesc": "α(s) / α₀ = exp(a·s). The reference uses a = 1. A toy model for this workspace.",
+            "bDesc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+            "aColor": "kind-model",
+            "bColor": "kind-claim",
+            "real": {
+              "origin": "absent",
+              "note": "No such object or relation in PULSE (M-01 or C-017 is absent from the fixtures)."
+            }
+          },
+          {
+            "i": 4,
+            "a": "C-017",
+            "b": "H-03",
+            "t": "tests",
+            "aTitle": "Follows exp(s) within 0.2%",
+            "bTitle": "One parameter for all series?",
+            "aDesc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+            "bDesc": "Could one common parameter account for several measured series? This example checks only one series.",
+            "aColor": "kind-claim",
+            "bColor": "kind-hypothesis",
+            "real": {
+              "origin": "declared",
+              "source": "fixtures/seed/history.json",
+              "note": "relations[2] tests H-03, \"one observable only\"; H-03 is target unavailable."
+            }
+          },
+          {
+            "i": 5,
+            "a": "F-057",
+            "b": "C-017",
+            "t": "disagrees with",
+            "aTitle": "Fine grid: S013 over the limit",
+            "bTitle": "Follows exp(s) within 0.2%",
+            "aDesc": "At s = 0.0125 the fine grid gives +0.34%. Repeat with a different generator before changing the model.",
+            "bDesc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+            "aColor": "kind-conflict",
+            "bColor": "kind-claim",
+            "real": {
+              "origin": "declared",
+              "source": "fixtures/seed/history.json",
+              "note": "relations[1] challenges C-017@2, \"S013\"."
+            }
+          }
+        ],
+        "legend": [
+          {
+            "label": "Parameter",
+            "color": "kind-parameter"
+          },
+          {
+            "label": "Model",
+            "color": "kind-model"
+          },
+          {
+            "label": "Claim",
+            "color": "kind-claim"
+          },
+          {
+            "label": "Hypothesis",
+            "color": "kind-hypothesis"
+          },
+          {
+            "label": "Conflict",
+            "color": "kind-conflict"
+          }
+        ]
+      },
+      "Impact": {
+        "nodes": [
+          {
+            "id": "D-031",
+            "x": 95,
+            "y": 205
+          },
+          {
+            "id": "F-042",
+            "x": 280,
+            "y": 78
+          },
+          {
+            "id": "F-057",
+            "x": 280,
+            "y": 335
+          },
+          {
+            "id": "C-017",
+            "x": 470,
+            "y": 205
+          },
+          {
+            "id": "H-03",
+            "x": 673,
+            "y": 78
+          },
+          {
+            "id": "SEED-G",
+            "x": 673,
+            "y": 335
+          }
+        ],
+        "edges": [
+          {
+            "i": 0,
+            "a": "D-031",
+            "b": "F-042",
+            "t": "affects",
+            "aTitle": "seed.csv",
+            "bTitle": "Coarse grid: 9 within the limit",
+            "aDesc": "Made-up measurements. The coarse grid uses every second row.",
+            "bDesc": "All nine points of the coarse grid are within the 0.2% limit. The largest difference is 0.16%.",
+            "aColor": "kind-dataset",
+            "bColor": "kind-finding",
+            "real": {
+              "origin": "computed",
+              "source": "fixtures/seed/manifest.json",
+              "note": "Consumers of dataset D-031: the findings of the runs that read it."
+            }
+          },
+          {
+            "i": 1,
+            "a": "D-031",
+            "b": "F-057",
+            "t": "affects",
+            "aTitle": "seed.csv",
+            "bTitle": "Fine grid: S013 over the limit",
+            "aDesc": "Made-up measurements. The coarse grid uses every second row.",
+            "bDesc": "At s = 0.0125 the fine grid gives +0.34%. Repeat with a different generator before changing the model.",
+            "aColor": "kind-dataset",
+            "bColor": "kind-conflict",
+            "real": {
+              "origin": "computed",
+              "source": "fixtures/seed/manifest.json",
+              "note": "Consumers of dataset D-031: the findings of the runs that read it."
+            }
+          },
+          {
+            "i": 2,
+            "a": "F-042",
+            "b": "C-017",
+            "t": "supports",
+            "aTitle": "Coarse grid: 9 within the limit",
+            "bTitle": "Follows exp(s) within 0.2%",
+            "aDesc": "All nine points of the coarse grid are within the 0.2% limit. The largest difference is 0.16%.",
+            "bDesc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+            "aColor": "kind-finding",
+            "bColor": "kind-claim",
+            "real": {
+              "origin": "declared",
+              "source": "fixtures/seed/history.json",
+              "note": "relations[0] supports C-017@2, \"sampled subset only\"."
+            }
+          },
+          {
+            "i": 3,
+            "a": "F-057",
+            "b": "C-017",
+            "t": "disagrees with",
+            "aTitle": "Fine grid: S013 over the limit",
+            "bTitle": "Follows exp(s) within 0.2%",
+            "aDesc": "At s = 0.0125 the fine grid gives +0.34%. Repeat with a different generator before changing the model.",
+            "bDesc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+            "aColor": "kind-conflict",
+            "bColor": "kind-claim",
+            "real": {
+              "origin": "declared",
+              "source": "fixtures/seed/history.json",
+              "note": "relations[1] challenges C-017@2, \"S013\"."
+            }
+          },
+          {
+            "i": 4,
+            "a": "C-017",
+            "b": "H-03",
+            "t": "tests",
+            "aTitle": "Follows exp(s) within 0.2%",
+            "bTitle": "One parameter for all series?",
+            "aDesc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+            "bDesc": "Could one common parameter account for several measured series? This example checks only one series.",
+            "aColor": "kind-claim",
+            "bColor": "kind-hypothesis",
+            "real": {
+              "origin": "declared",
+              "source": "fixtures/seed/history.json",
+              "note": "relations[2] tests H-03, \"one observable only\"; H-03 is target unavailable."
+            }
+          },
+          {
+            "i": 5,
+            "a": "C-017",
+            "b": "SEED-G",
+            "t": "is judged in",
+            "aTitle": "Follows exp(s) within 0.2%",
+            "bTitle": "SEED-G",
+            "aDesc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+            "bDesc": "Checks how sensitive the result is to the parameter and to the grid.",
+            "aColor": "kind-claim",
+            "bColor": "kind-project",
+            "real": {
+              "origin": "absent",
+              "note": "No such object or relation in PULSE (C-017 or SEED-G is absent from the fixtures)."
+            }
+          }
+        ],
+        "legend": [
+          {
+            "label": "Dataset",
+            "color": "kind-dataset"
+          },
+          {
+            "label": "Finding",
+            "color": "kind-finding"
+          },
+          {
+            "label": "Conflict",
+            "color": "kind-conflict"
+          },
+          {
+            "label": "Claim",
+            "color": "kind-claim"
+          },
+          {
+            "label": "Hypothesis",
+            "color": "kind-hypothesis"
+          },
+          {
+            "label": "Project",
+            "color": "kind-project"
+          }
+        ]
+      }
+    },
+    "relations": {
+      "C-017": [
+        {
+          "t": "supports",
+          "dir": "in",
+          "text": "← supports",
+          "other": "F-042"
+        },
+        {
+          "t": "disagrees with",
+          "dir": "in",
+          "text": "← disagrees with",
+          "other": "F-057"
+        },
+        {
+          "t": "tests",
+          "dir": "out",
+          "text": "tests",
+          "other": "H-03"
+        },
+        {
+          "t": "is the reference for",
+          "dir": "in",
+          "text": "← is the reference for",
+          "other": "M-01"
+        },
+        {
+          "t": "is judged in",
+          "dir": "out",
+          "text": "is judged in",
+          "other": "SEED-G"
+        }
+      ],
+      "H-03": [
+        {
+          "t": "tests",
+          "dir": "in",
+          "text": "← tests",
+          "other": "C-017"
+        }
+      ],
+      "F-042": [
+        {
+          "t": "gave",
+          "dir": "in",
+          "text": "← gave",
+          "other": "R-031"
+        },
+        {
+          "t": "supports",
+          "dir": "out",
+          "text": "supports",
+          "other": "C-017"
+        },
+        {
+          "t": "affects",
+          "dir": "in",
+          "text": "← affects",
+          "other": "D-031"
+        }
+      ],
+      "F-057": [
+        {
+          "t": "gave",
+          "dir": "in",
+          "text": "← gave",
+          "other": "R-041"
+        },
+        {
+          "t": "disagrees with",
+          "dir": "out",
+          "text": "disagrees with",
+          "other": "C-017"
+        },
+        {
+          "t": "affects",
+          "dir": "in",
+          "text": "← affects",
+          "other": "D-031"
+        }
+      ],
+      "R-031": [
+        {
+          "t": "describes",
+          "dir": "in",
+          "text": "← describes",
+          "other": "EXP-03"
+        },
+        {
+          "t": "is a part of",
+          "dir": "in",
+          "text": "← is a part of",
+          "other": "D-031"
+        },
+        {
+          "t": "gave",
+          "dir": "out",
+          "text": "gave",
+          "other": "F-042"
+        }
+      ],
+      "R-041": [
+        {
+          "t": "is read by",
+          "dir": "in",
+          "text": "← is read by",
+          "other": "D-031"
+        },
+        {
+          "t": "gave",
+          "dir": "out",
+          "text": "gave",
+          "other": "F-057"
+        }
+      ],
+      "D-031": [
+        {
+          "t": "is read by",
+          "dir": "out",
+          "text": "is read by",
+          "other": "R-041"
+        },
+        {
+          "t": "is a part of",
+          "dir": "out",
+          "text": "is a part of",
+          "other": "R-031"
+        },
+        {
+          "t": "affects",
+          "dir": "out",
+          "text": "affects",
+          "other": "F-042"
+        },
+        {
+          "t": "affects",
+          "dir": "out",
+          "text": "affects",
+          "other": "F-057"
+        }
+      ],
+      "EXP-03": [
+        {
+          "t": "describes",
+          "dir": "out",
+          "text": "describes",
+          "other": "R-031"
+        }
+      ],
+      "M-01": [
+        {
+          "t": "is read by",
+          "dir": "in",
+          "text": "← is read by",
+          "other": "s"
+        },
+        {
+          "t": "sets the slope of",
+          "dir": "in",
+          "text": "← sets the slope of",
+          "other": "a"
+        },
+        {
+          "t": "predicts",
+          "dir": "out",
+          "text": "predicts",
+          "other": "α"
+        },
+        {
+          "t": "is the reference for",
+          "dir": "out",
+          "text": "is the reference for",
+          "other": "C-017"
+        }
+      ],
+      "s": [
+        {
+          "t": "is read by",
+          "dir": "out",
+          "text": "is read by",
+          "other": "M-01"
+        }
+      ],
+      "a": [
+        {
+          "t": "sets the slope of",
+          "dir": "out",
+          "text": "sets the slope of",
+          "other": "M-01"
+        }
+      ],
+      "α": [
+        {
+          "t": "predicts",
+          "dir": "in",
+          "text": "← predicts",
+          "other": "M-01"
+        }
+      ],
+      "SEED": [
+        {
+          "t": "informs",
+          "dir": "out",
+          "text": "informs",
+          "other": "SEED-G"
+        },
+        {
+          "t": "shares a model with",
+          "dir": "out",
+          "text": "shares a model with",
+          "other": "AVED"
+        },
+        {
+          "t": "bounds",
+          "dir": "out",
+          "text": "bounds",
+          "other": "MATTER"
+        }
+      ],
+      "SEED-G": [
+        {
+          "t": "informs",
+          "dir": "in",
+          "text": "← informs",
+          "other": "SEED"
+        },
+        {
+          "t": "limits",
+          "dir": "out",
+          "text": "limits",
+          "other": "MATTER"
+        },
+        {
+          "t": "is judged in",
+          "dir": "in",
+          "text": "← is judged in",
+          "other": "C-017"
+        }
+      ],
+      "AVED": [
+        {
+          "t": "shares a model with",
+          "dir": "in",
+          "text": "← shares a model with",
+          "other": "SEED"
+        }
+      ],
+      "MATTER": [
+        {
+          "t": "limits",
+          "dir": "in",
+          "text": "← limits",
+          "other": "SEED-G"
+        },
+        {
+          "t": "is the baseline for",
+          "dir": "in",
+          "text": "← is the baseline for",
+          "other": "BABE"
+        },
+        {
+          "t": "bounds",
+          "dir": "in",
+          "text": "← bounds",
+          "other": "SEED"
+        }
+      ],
+      "BABE": [
+        {
+          "t": "is the baseline for",
+          "dir": "out",
+          "text": "is the baseline for",
+          "other": "MATTER"
+        }
+      ]
+    },
+    "scan": [
+      {
+        "i": 0,
+        "id": "S000",
+        "s": -0.02,
+        "observed": 0.9786303554294644,
+        "expected": 0.9801986733067553,
+        "residual": -0.16,
+        "grid": "both grids",
+        "coarse": true,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S000",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 1,
+        "id": "S001",
+        "s": -0.0175,
+        "observed": 0.9813747877587087,
+        "expected": 0.9826522356650732,
+        "residual": -0.13,
+        "grid": "fine grid only",
+        "coarse": false,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S001",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 2,
+        "id": "S002",
+        "s": -0.015,
+        "observed": 0.9842253388574199,
+        "expected": 0.9851119396030626,
+        "residual": -0.09,
+        "grid": "both grids",
+        "coarse": true,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S002",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 3,
+        "id": "S003",
+        "s": -0.0125,
+        "observed": 0.9869358749235604,
+        "expected": 0.9875778004938814,
+        "residual": -0.065,
+        "grid": "fine grid only",
+        "coarse": false,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S003",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 4,
+        "id": "S004",
+        "s": -0.01,
+        "observed": 0.9896538138156685,
+        "expected": 0.9900498337491681,
+        "residual": -0.04,
+        "grid": "both grids",
+        "coarse": true,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S004",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 5,
+        "id": "S005",
+        "s": -0.0075,
+        "observed": 0.9927265604301022,
+        "expected": 0.9925280548191384,
+        "residual": 0.02,
+        "grid": "fine grid only",
+        "coarse": false,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S005",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 6,
+        "id": "S006",
+        "s": -0.005,
+        "observed": 0.9955597360562384,
+        "expected": 0.9950124791926823,
+        "residual": 0.055,
+        "grid": "both grids",
+        "coarse": true,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S006",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 7,
+        "id": "S007",
+        "s": -0.0025,
+        "observed": 0.9977026230219396,
+        "expected": 0.9975031223974601,
+        "residual": 0.02,
+        "grid": "fine grid only",
+        "coarse": false,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S007",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 8,
+        "id": "S008",
+        "s": 0.0,
+        "observed": 1.0,
+        "expected": 1.0,
+        "residual": 0,
+        "grid": "both grids",
+        "coarse": true,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S008",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 9,
+        "id": "S009",
+        "s": 0.0025,
+        "observed": 1.002803878544077,
+        "expected": 1.0025031276057952,
+        "residual": 0.03,
+        "grid": "fine grid only",
+        "coarse": false,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S009",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 10,
+        "id": "S010",
+        "s": 0.005,
+        "observed": 1.0057160296240024,
+        "expected": 1.005012520859401,
+        "residual": 0.07,
+        "grid": "both grids",
+        "coarse": true,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S010",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 11,
+        "id": "S011",
+        "s": 0.0075,
+        "observed": 1.0084853472302062,
+        "expected": 1.0075281954445339,
+        "residual": 0.095,
+        "grid": "fine grid only",
+        "coarse": false,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S011",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 12,
+        "id": "S012",
+        "s": 0.01,
+        "observed": 1.0113632323013775,
+        "expected": 1.010050167084168,
+        "residual": 0.13,
+        "grid": "both grids",
+        "coarse": true,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S012",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 13,
+        "id": "S013",
+        "s": 0.0125,
+        "observed": 1.0160212182758726,
+        "expected": 1.0125784515406344,
+        "residual": 0.34,
+        "grid": "fine grid only",
+        "coarse": false,
+        "outside": true,
+        "tone": "pink",
+        "verdict": "Over the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S013",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1. fixtures/seed/expected.json: fine.exceeds [S013], sample S013 = 0.34.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 14,
+        "id": "S014",
+        "s": 0.015,
+        "observed": 1.0166357342126426,
+        "expected": 1.015113064615719,
+        "residual": 0.15,
+        "grid": "both grids",
+        "coarse": true,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S014",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 15,
+        "id": "S015",
+        "s": 0.0175,
+        "observed": 1.0187734415751277,
+        "expected": 1.0176540221507617,
+        "residual": 0.11,
+        "grid": "fine grid only",
+        "coarse": false,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S015",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      },
+      {
+        "i": 16,
+        "id": "S016",
+        "s": 0.02,
+        "observed": 1.021017501098777,
+        "expected": 1.0202013400267558,
+        "residual": 0.08,
+        "grid": "both grids",
+        "coarse": true,
+        "outside": false,
+        "tone": "mint",
+        "verdict": "Within the limit",
+        "real": {
+          "origin": "recorded",
+          "id": "S016",
+          "source": "fixtures/seed/seed.csv · technical note: id, s, observed and grid are recorded; expected (exp(s)), residual and the verdict are computed by the rule exp-v1.",
+          "note": "id, s, observed and grid are in the file. The expected value, the difference and the verdict are calculated by PULSE by the rule “compare with exp(s), limit 0.2%”."
+        }
+      }
+    ],
+    "dataset": {
+      "alias": "D-031",
+      "file": "seed.csv",
+      "fine": 17,
+      "coarse": 9,
+      "downloadName": "seed_demo.csv",
+      "real": {
+        "origin": "recorded",
+        "id": "D-031@1",
+        "source": "fixtures/seed/manifest.json · technical note: The fixture file is seed.csv (columns id, s, observed, grid), not seed_scan.csv; the prototype's download seed_scan_demo.csv (s, observed, model, residual_pct) has no counterpart.",
+        "note": "The file is seed.csv (columns id, s, observed, grid). The old prototype’s download has no counterpart."
+      }
+    }
+  },
+  "docNames": {
+    "Graph": "Map of connections",
+    "Data": "Measurements",
+    "Timeline": "History of claim C-017",
+    "Formula": "Formula (example)",
+    "Import": "Data file (old prototype)",
+    "C-017": "C-017",
+    "H-03": "H-03",
+    "F-042": "F-042",
+    "F-057": "F-057",
+    "R-031": "R-031",
+    "R-041": "R-041",
+    "D-031": "D-031",
+    "EXP-03": "EXP-03",
+    "M-01": "M-01",
+    "s": "s",
+    "a": "a",
+    "α": "α",
+    "SEED": "SEED",
+    "SEED-G": "SEED-G",
+    "AVED": "AVED",
+    "MATTER": "MATTER",
+    "BABE": "BABE"
+  },
+  "csvDemo": {
+    "names": [
+      "x",
+      "y"
+    ],
+    "columns": [
+      {
+        "i": 0,
+        "name": "x"
+      },
+      {
+        "i": 1,
+        "name": "y"
+      }
+    ],
+    "rows": [
+      {
+        "i": 0,
+        "n": 1,
+        "x": 0,
+        "y": 2
+      },
+      {
+        "i": 1,
+        "n": 2,
+        "x": 1,
+        "y": 5
+      }
+    ],
+    "real": {
+      "origin": "absent",
+      "note": "A table preview outside a study. PULSE reads data only through a study."
+    }
+  },
+  "same": {
+    "0": {
+      "0": true
+    },
+    "1": {
+      "1": true
+    },
+    "2": {
+      "2": true
+    },
+    "3": {
+      "3": true
+    },
+    "4": {
+      "4": true
+    },
+    "5": {
+      "5": true
+    },
+    "6": {
+      "6": true
+    },
+    "7": {
+      "7": true
+    },
+    "8": {
+      "8": true
+    },
+    "9": {
+      "9": true
+    },
+    "10": {
+      "10": true
+    },
+    "11": {
+      "11": true
+    },
+    "12": {
+      "12": true
+    },
+    "13": {
+      "13": true
+    },
+    "14": {
+      "14": true
+    },
+    "15": {
+      "15": true
+    },
+    "16": {
+      "16": true
+    },
+    "Graph": {
+      "Graph": true
+    },
+    "Data": {
+      "Data": true
+    },
+    "Timeline": {
+      "Timeline": true
+    },
+    "Formula": {
+      "Formula": true
+    },
+    "Import": {
+      "Import": true
+    },
+    "C-017": {
+      "C-017": true
+    },
+    "H-03": {
+      "H-03": true
+    },
+    "F-042": {
+      "F-042": true
+    },
+    "F-057": {
+      "F-057": true
+    },
+    "R-031": {
+      "R-031": true
+    },
+    "R-041": {
+      "R-041": true
+    },
+    "D-031": {
+      "D-031": true
+    },
+    "EXP-03": {
+      "EXP-03": true
+    },
+    "M-01": {
+      "M-01": true
+    },
+    "s": {
+      "s": true
+    },
+    "a": {
+      "a": true
+    },
+    "α": {
+      "α": true
+    },
+    "SEED": {
+      "SEED": true
+    },
+    "SEED-G": {
+      "SEED-G": true
+    },
+    "AVED": {
+      "AVED": true
+    },
+    "MATTER": {
+      "MATTER": true
+    },
+    "BABE": {
+      "BABE": true
+    }
+  }
+}
