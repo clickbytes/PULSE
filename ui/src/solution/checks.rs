@@ -74,6 +74,7 @@ impl Studio {
                     &mut checks.path,
                 );
                 checks.sync_database();
+                self.inbox.reset_if_changed(checks.epoch);
                 widgets::field(ui, l.t("Your name", "Twoje imię"), &mut checks.actor);
                 let path_ok = !checks.path.trim().is_empty();
                 let actor = checks.actor.trim();
@@ -85,6 +86,21 @@ impl Studio {
                 .clicked()
                 {
                     reload = true
+                }
+                if self.inbox.focus.is_some() {
+                    if reveal_focus(ui.button(l.t("Back to inbox", "Wróć do spraw"))).clicked() {
+                        self.inbox.open();
+                    }
+                    return;
+                }
+                if self.replay.is_none()
+                    && reveal_focus(ui.add_enabled(
+                        path_ok,
+                        egui::Button::new(l.t("Load research inbox", "Wczytaj sprawy badawcze")),
+                    ))
+                    .clicked()
+                {
+                    self.inbox.requested = true;
                 }
                 if let Some(choice) = checks.target.get(w, l, &self.nav.current) {
                     match choice {
@@ -119,13 +135,26 @@ impl Studio {
                 return;
             }
             let actor = checks.actor.trim();
-            let page = widgets::page_with_labels(
-                ui,
-                ("verification-tasks", checks.epoch),
-                checks.tasks.all().len(),
-                l.t("Previous checks", "Poprzednie sprawdzenia"),
-                l.t("Next checks", "Następne sprawdzenia"),
-            );
+            let page = if let Some(id) = self.inbox.check() {
+                let Ok(index) = checks
+                    .tasks
+                    .all()
+                    .binary_search_by(|task| task.id.as_str().cmp(id))
+                else {
+                    return;
+                };
+                index..index + 1
+            } else if self.inbox.focus.is_some() {
+                return;
+            } else {
+                widgets::page_with_labels(
+                    ui,
+                    ("verification-tasks", checks.epoch),
+                    checks.tasks.all().len(),
+                    l.t("Previous checks", "Poprzednie sprawdzenia"),
+                    l.t("Next checks", "Następne sprawdzenia"),
+                )
+            };
             for task in &checks.tasks.all()[page] {
                 let frozen = &task.target;
                 let exact = checks.matches.exact(w, frozen);
@@ -239,6 +268,7 @@ impl Studio {
             })
             .collect();
         self.editorial = Default::default();
+        self.inbox = Default::default();
         if self.checks.store_id != id {
             self.desk = Default::default();
             self.checks.notes.clear();

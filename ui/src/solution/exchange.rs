@@ -31,6 +31,20 @@ pub(super) struct Desk {
     reasons: BTreeMap<String, String>,
 }
 
+impl Desk {
+    pub(super) fn loaded(w: &SolutionView, epoch: u64, path: &str, history: Exchange) -> Self {
+        Self {
+            scope: Some(Scope {
+                db: path.into(),
+                epoch,
+                lab: w.manifest.lab_id.clone(),
+                solution: w.manifest.solution_id.clone(),
+            }),
+            history: Some(Arc::new(history)),
+            ..Default::default()
+        }
+    }
+}
 impl Studio {
     pub(super) fn exchange_panel(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
         let path = self.checks.path.trim();
@@ -42,6 +56,7 @@ impl Studio {
         let mut navigate = None;
         let mut reload = false;
         let mut action = None;
+        let selected = self.inbox.handoff();
         let desk = &mut self.desk;
         if !desk.scope.as_ref().is_some_and(|scope| {
             scope.db == path
@@ -65,64 +80,82 @@ impl Studio {
         let actor = inputs.actor;
         ui.push_id(("handoffs", epoch), |ui| {
             ui.add_enabled_ui(self.pending.is_none(), |ui| {
-                let panel = ui.collapsing(l.t("Local handoffs", "Przekazania lokalne"), |ui| {
-                    ui.weak(l.t(
-                        "Local operator view · no network",
-                        "Widok lokalnego operatora · bez sieci",
-                    ));
-                    if reveal_focus(
-                        ui.button(l.t("Load handoff history", "Wczytaj historię przekazań")),
-                    )
-                    .clicked()
-                    {
-                        reload = true
-                    }
-                    let Some(history) = &desk.history else { return };
-                    let enabled = history.enabled;
-                    ui.label(format!(
-                        "{} · {}",
-                        l.t("Policy generation", "Wersja zasad"),
-                        history.generation
-                    ));
-                    if actor.is_empty() {
-                        ui.weak(l.t("Enter your name above", "Podaj swoje imię powyżej"));
-                    }
-                    let label = if enabled {
-                        l.t("Disable new transfers", "Wyłącz nowe przekazania")
-                    } else {
-                        l.t("Enable local transfers", "Włącz przekazania lokalne")
-                    };
-                    if reveal_focus(ui.add_enabled(!actor.is_empty(), egui::Button::new(label)))
-                        .clicked()
-                    {
-                        action = Some(HandoffAction::SetEnabled {
-                            enabled: !enabled,
-                            actor: actor.into(),
-                        })
-                    }
-                    let draft = ui.add_enabled_ui(enabled, |ui| {
-                        proposal(ui, l, w, &mut inputs, &mut desk.draft)
-                    });
-                    if let Some(next) = draft.inner {
-                        action = Some(next);
-                    }
-                    let range = widgets::page(ui, l, "transfers", history.records.len());
-                    for item in &history.records[range] {
-                        ui.push_id(&item.id, |ui| {
-                            let reason = desk.reasons.entry(item.id.clone()).or_default();
-                            let active = enabled && item.policy_generation == history.generation;
-                            let exact_recipient = item.recipient_study(w).is_some();
-                            if let Some(next) = trail::show(ui, l, w, item, &mut inputs) {
-                                navigate = Some(next);
-                            }
-                            if let Some(next) =
-                                review(ui, l, item, actor, reason, active, exact_recipient)
+                let panel =
+                    egui::CollapsingHeader::new(l.t("Local handoffs", "Przekazania lokalne"))
+                        .open(selected.map(|_| true))
+                        .show(ui, |ui| {
+                            ui.weak(l.t(
+                                "Local operator view · no network",
+                                "Widok lokalnego operatora · bez sieci",
+                            ));
+                            if reveal_focus(
+                                ui.button(
+                                    l.t("Load handoff history", "Wczytaj historię przekazań"),
+                                ),
+                            )
+                            .clicked()
                             {
-                                action = Some(next)
+                                reload = true
+                            }
+                            let Some(history) = &desk.history else { return };
+                            let enabled = history.enabled;
+                            ui.label(format!(
+                                "{} · {}",
+                                l.t("Policy generation", "Wersja zasad"),
+                                history.generation
+                            ));
+                            if actor.is_empty() {
+                                ui.weak(l.t("Enter your name above", "Podaj swoje imię powyżej"));
+                            }
+                            if selected.is_none() {
+                                let label = if enabled {
+                                    l.t("Disable new transfers", "Wyłącz nowe przekazania")
+                                } else {
+                                    l.t("Enable local transfers", "Włącz przekazania lokalne")
+                                };
+                                if reveal_focus(
+                                    ui.add_enabled(!actor.is_empty(), egui::Button::new(label)),
+                                )
+                                .clicked()
+                                {
+                                    action = Some(HandoffAction::SetEnabled {
+                                        enabled: !enabled,
+                                        actor: actor.into(),
+                                    })
+                                }
+                                let draft = ui.add_enabled_ui(enabled, |ui| {
+                                    proposal(ui, l, w, &mut inputs, &mut desk.draft)
+                                });
+                                if let Some(next) = draft.inner {
+                                    action = Some(next);
+                                }
+                            }
+                            let range = if let Some(id) = selected {
+                                let Some(i) = history.records.iter().position(|item| item.id == id)
+                                else {
+                                    return;
+                                };
+                                i..i + 1
+                            } else {
+                                widgets::page(ui, l, "transfers", history.records.len())
+                            };
+                            for item in &history.records[range] {
+                                ui.push_id(&item.id, |ui| {
+                                    let reason = desk.reasons.entry(item.id.clone()).or_default();
+                                    let active =
+                                        enabled && item.policy_generation == history.generation;
+                                    let exact_recipient = item.recipient_study(w).is_some();
+                                    if let Some(next) = trail::show(ui, l, w, item, &mut inputs) {
+                                        navigate = Some(next);
+                                    }
+                                    if let Some(next) =
+                                        review(ui, l, item, actor, reason, active, exact_recipient)
+                                    {
+                                        action = Some(next)
+                                    }
+                                });
                             }
                         });
-                    }
-                });
                 reveal_focus(panel.header_response);
             });
         });
@@ -191,6 +224,7 @@ impl Studio {
                     scope.lab == w.manifest.lab_id && scope.solution == w.manifest.solution_id
                 })
         }) {
+            self.inbox = Default::default();
             self.desk.history = Some(Arc::new(history));
         }
     }

@@ -1,0 +1,83 @@
+use super::*;
+use widgets::identifier;
+pub(super) enum Command {
+    Review,
+    Source(Navigate),
+}
+pub(super) fn show(ui: &mut Ui, l: Lang, page: &Mounted, key: &InboxKey) -> Option<Command> {
+    let row = page.inbox.row(key)?;
+    let record = page.inbox.record(&page.snapshot, key)?;
+    let (task, attempt) = match record {
+        InboxRecord::Check(task, attempt) => {
+            ui.strong(l.t("Verification attempt", "Próba weryfikacji"));
+            (task, &attempt.id)
+        }
+        InboxRecord::Handoff(item) => {
+            ui.strong(format!("{} → {}", item.sender.key, item.recipient.key));
+            identifier(ui, l.t("Handoff", "Przekazanie"), &item.id);
+            ui.label(&item.purpose);
+            if let Some(response) = &item.response {
+                ui.label(format!("{} · {}", response.actor, response.reason));
+            }
+            if let Some(withdrawal) = &item.withdrawal {
+                ui.label(format!("{} · {}", withdrawal.actor, withdrawal.reason));
+            }
+            (page.task(&item.task)?, &item.attempt)
+        }
+        InboxRecord::Editorial(link) => {
+            ui.strong(format!(
+                "#{} · {}",
+                link.sequence,
+                editorial::caption(l, link.role)
+            ));
+            identifier(ui, l.t("Decision", "Decyzja"), &link.head);
+            ui.label(format!("{} · {}", link.editor, link.reason));
+            editorial::claim(ui, l, &link.claim);
+            (page.task(&link.finding.task)?, &link.finding.attempt)
+        }
+    };
+    identifier(ui, l.t("Check", "Weryfikacja"), &task.id);
+    identifier(ui, l.t("Attempt", "Próba"), attempt);
+    pins::summary(ui, l, &task.target);
+    if let Some(a) = task.attempts.iter().find(|a| a.id == *attempt) {
+        if let Some(f) = &a.finding {
+            identifier(ui, l.t("Finding", "Ustalenie"), &f.id);
+        }
+        if let Some(review) = &a.assessment {
+            ui.label(format!("{} · {}", review.reviewer, review.reason));
+        }
+    }
+    if row.source == SourceAvailability::Exact {
+        if reveal_focus(ui.button(l.t("Open inbox sample", "Otwórz próbkę ze sprawy"))).clicked()
+        {
+            return Some(Command::Source(pins::source(&task.target)));
+        }
+    } else {
+        ui.colored_label(
+            theme::AMBER(),
+            l.t(
+                "Exact source unavailable in this view",
+                "Brak zgodnej wersji źródła w widoku",
+            ),
+        );
+    }
+    if page.inbox.store_id.is_none() {
+        ui.weak(l.t(
+            "Use verify migrate and reload to review this legacy store.",
+            "Użyj verify migrate i wczytaj ponownie starszą bazę.",
+        ));
+    } else if reveal_focus(ui.button(l.t("Open in checks", "Otwórz w weryfikacji"))).clicked() {
+        return Some(Command::Review);
+    }
+    None
+}
+
+impl Mounted {
+    fn task(&self, id: &str) -> Option<&pulse::verification::Task> {
+        let tasks = &self.snapshot.tasks;
+        let i = tasks
+            .binary_search_by(|task| task.id.as_str().cmp(id))
+            .ok()?;
+        tasks.get(i)
+    }
+}

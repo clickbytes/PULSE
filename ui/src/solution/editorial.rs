@@ -18,6 +18,15 @@ pub(super) struct Editor {
     error: Option<String>,
 }
 
+impl Editor {
+    pub(super) fn latest(epoch: u64, page: EditorialProjection) -> Self {
+        Self {
+            epoch,
+            history: Some(Box::new(Ledger::new(page, false))),
+            ..Default::default()
+        }
+    }
+}
 struct Ledger {
     page: EditorialProjection,
     explicit_cut: bool,
@@ -88,13 +97,14 @@ impl Studio {
             return;
         };
         let readonly = self.replay.is_some();
+        let selected = self.inbox.editorial();
         let mut read = None;
         let mut write = None;
         let mut navigate = None;
         ui.push_id(("editorial", epoch), |ui| {
             ui.add_enabled_ui(self.pending.is_none(), |ui| {
-                let header =
-                    ui.collapsing(l.t("Editorial decisions", "Decyzje redakcyjne"), |ui| {
+                let title=l.t("Editorial decisions", "Decyzje redakcyjne");
+                let header=egui::CollapsingHeader::new(title).open(selected.map(|_|true)).show(ui,|ui| {
                         ui.weak(l.t(
                             "Local history · accepting a check leaves the claim unchanged.",
                             "Historia lokalna · akceptacja weryfikacji pozostawia tezę bez zmian.",
@@ -145,12 +155,12 @@ impl Studio {
                             ui.weak(l.t("Read-only history", "Historia tylko do odczytu"));
                         }
                         let mut choose = None;
-                        history::show(ui, l, ledger, &mut inputs, w, &mut navigate);
+                        if selected.is_none(){history::show(ui, l, ledger, &mut inputs, w, &mut navigate);}
                         if latest && !readonly && page.store_id.is_none(){
                             ui.weak(l.t("Upgrade this database with verify migrate and reload tasks.","Zaktualizuj bazę poleceniem verify migrate i wczytaj zadania ponownie."));
                         }
                         if latest && !readonly && page.store_id.is_some() {
-                            choose = compose::choices(ui, l, ledger, &mut inputs, w);
+                            choose = compose::choices(ui, l, ledger, &mut inputs, w,selected);
                         }
                         if let Some(selected) = choose {
                             editor.error = None;
@@ -264,6 +274,7 @@ impl Studio {
             self.error(Error("Verification database changed. Reload tasks.".into()));
             return;
         }
+        self.inbox = Default::default();
         self.editorial = Editor {
             epoch: response.epoch,
             through: if !response.projection.explicit_cut {
@@ -277,7 +288,7 @@ impl Studio {
     }
 }
 
-fn caption(l: Lang, role: EvidenceRole) -> &'static str {
+pub(super) fn caption(l: Lang, role: EvidenceRole) -> &'static str {
     match role {
         EvidenceRole::Challenges => l.t("Challenges", "Podważa"),
         EvidenceRole::Supports => l.t("Supports", "Wspiera"),
@@ -286,7 +297,7 @@ fn caption(l: Lang, role: EvidenceRole) -> &'static str {
     }
 }
 
-fn claim(ui: &mut Ui, l: Lang, target: &EditorialClaim) {
+pub(super) fn claim(ui: &mut Ui, l: Lang, target: &EditorialClaim) {
     let (source, statement) = match target {
         EditorialClaim::Document {
             key,

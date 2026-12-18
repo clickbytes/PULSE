@@ -1,6 +1,7 @@
 //! Trusted creation of a frozen check from a captured solution selection.
 //! No caller-supplied target is deserialized from the command line.
 mod editorial;
+mod inbox;
 use pulse::git::{Error, Result};
 use pulse::solution::{Mapping, Workspace};
 use pulse::verification::{paths, Action, Decision, FrozenSample, VerificationStore};
@@ -30,6 +31,9 @@ pub fn run(args: &[String]) -> Result<Value> {
             .ok_or_else(|| Error(format!("{key} required")))
     };
     let path = Path::new(db);
+    if action == "inbox" {
+        return inbox::run(path, args);
+    }
     if action == "migrate" {
         if !args.is_empty() || !path.is_file() {
             return Err(Error(

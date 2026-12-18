@@ -26,11 +26,18 @@ impl Studio {
                 }
                 if ui.button(l.t("Research", "Badania")).clicked() {
                     self.settings = false;
+                    self.inbox.close();
                     self.checks.shown = false;
                 }
                 if ui.button(l.t("Checks", "Weryfikacja")).clicked() {
                     self.settings = false;
+                    self.inbox.close();
                     self.checks.shown = true;
+                }
+                if self.inbox.available() && ui.button(l.t("Inbox", "Sprawy")).clicked() {
+                    self.settings = false;
+                    self.checks.shown = false;
+                    self.inbox.open();
                 }
                 if ui
                     .add_enabled(

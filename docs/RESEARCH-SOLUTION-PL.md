@@ -129,3 +129,13 @@ cargo run -p pulse-ui -- docs/examples/experiments/annotated.solution.json --map
 Wybierz **Pokaż protokół i pokrycie**. W przykładzie SEED obie siatki pochodzą z jednego pliku. Widok `coarse` obejmuje 9 z 17 punktów. Widok `fine` uwzględnia dodatkowych 8 punktów i wykrywa przekroczenie. Przycisk **Sprawdź · fine · S013** otwiera tę próbkę na wykresie. Opis pytania i protokołu pochodzi z przykładowego manifestu. [Raport](EXPERIMENT-LINEAGE.md) wylicza liczebności na podstawie zachowanych danych.
 
 Wpisz `S013` w wyszukiwarce, aby znaleźć widoki zawierające ten identyfikator. Sprawdź badanie i nazwę zbioru przed wybraniem wyniku. W danych SYNAPSE `S013` dotyczy czasu odpowiedzi i ma inne znaczenie niż w SEED.
+
+## Co wymaga decyzji
+
+W panelu **Weryfikacja** podaj istniejący plik SQLite i wybierz **Wczytaj sprawy badawcze**. Wczytanie jest jawne. Lista obejmuje bieżące badanie lub grupę. Przełącznik **Skrzynka całego rozwiązania** rozszerza zakres.
+
+- **Decyzje** obejmują na przykład proponowane ustalenia i przekazania wymagające odpowiedzi.
+- **Praca oczekująca** obejmuje wykonanie zaplanowanego sprawdzenia lub przegląd obserwacji.
+- **Zablokowane** pokazują brakujący warunek. **Zapisany kontekst** obejmuje wcześniejsze decyzje i aktywne oceny.
+
+Wybierz pozycję i sprawdź jej źródło. **Otwórz w weryfikacji** ponownie odczytuje bazę i przechodzi do właściwego formularza tylko wtedy, gdy zgadza się wpis i jego stan. **Wróć do spraw** zachowuje filtry. Po zmianie rekordu ponownie wczytaj listę. Zatwierdzona wizyta dotyczy zmian plików. Nie wyznacza czasu przeczytania decyzji w lokalnej bazie. Dostępny jest również [odczyt z CLI](INBOX-CLI.md).

@@ -21,12 +21,18 @@ pub(super) fn choices(
     ledger: &Ledger,
     inputs: &mut ExchangeInputs<'_>,
     w: &Arc<SolutionView>,
+    focus: Option<&str>,
 ) -> Option<Result<Draft>> {
     let mut selected = None;
     let active = &ledger.page.active;
     if !active.is_empty() {
         ui.strong(l.t("Active links", "Aktywne powiązania"));
-        let range = widgets::page(ui, l, "active-links", active.len());
+        let range = if let Some(id) = focus {
+            let i = active.iter().position(|link| link.link == id)?;
+            i..i + 1
+        } else {
+            widgets::page(ui, l, "active-links", active.len())
+        };
         for link in &active[range] {
             ui.push_id(&link.head, |ui| {
                 ui.label(format!(
@@ -67,6 +73,9 @@ pub(super) fn choices(
                 });
             });
         }
+    }
+    if focus.is_some() {
+        return selected;
     }
     let accepted = inputs.tasks.assessed_accepts();
     ui.strong(format!(

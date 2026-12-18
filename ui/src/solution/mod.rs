@@ -5,6 +5,7 @@ mod comparison;
 mod controls;
 mod editorial;
 mod exchange;
+mod inbox;
 mod lineage;
 mod lists;
 mod navigation;
@@ -48,6 +49,7 @@ pub(crate) struct Preferences {
 #[derive(Default)]
 pub(crate) struct Studio {
     comparison: Option<Box<comparison::ComparisonPanel>>,
+    inbox: inbox::Panel,
     lineage: lineage::Panel,
     lists: lists::Lists,
     desk: exchange::Desk,
@@ -122,6 +124,7 @@ enum Comparison {
     Confirmed(Result<Changes>),
 }
 enum Outcome {
+    Inbox(Box<inbox::Response>),
     Lineage(Box<lineage::Report>),
     Editorial(editorial::Response),
     Exchange(String, pulse::verification::handoff::Exchange),
@@ -290,6 +293,7 @@ impl Studio {
         };
         self.pending = None;
         match result {
+            Ok(Outcome::Inbox(response)) => self.inbox_loaded(*response),
             Ok(Outcome::Lineage(report)) => self.lineaged(report),
             Ok(Outcome::Editorial(response)) => self.editorial_loaded(response),
             Ok(Outcome::Exchange(path, history)) => self.exchanged(path, history),
@@ -360,6 +364,7 @@ impl Studio {
         self.editorial = Default::default();
         self.lists = Default::default();
         self.lineage = Default::default();
+        self.inbox = Default::default();
         self.reviews.invalidate();
         self.routes = Default::default();
         self.confirm = false;
@@ -464,13 +469,24 @@ impl Studio {
                         .id_salt("setup")
                         .show(ui, |ui| self.setup(ui, lang, w.as_deref()));
                 } else if let Some(w) = w {
-                    if self.checks.shown {
+                    if self.inbox.shown {
                         egui::ScrollArea::vertical()
-                            .id_salt("local-checks")
+                            .id_salt(("inbox", self.inbox.detail_open()))
+                            .show(ui, |ui| self.inbox_view(ui, lang, &w));
+                    } else if self.checks.shown {
+                        egui::ScrollArea::vertical()
+                            .id_salt(("local-checks", self.inbox.focus.is_some()))
                             .show(ui, |ui| {
                                 self.checks_panel(ui, lang, &w);
-                                self.exchange_panel(ui, lang, &w);
-                                self.editorial_panel(ui, lang, &w);
+                                if self.inbox.focus.is_none() || self.inbox.handoff().is_some() {
+                                    self.exchange_panel(ui, lang, &w);
+                                }
+                                if self.inbox.focus.is_none() || self.inbox.editorial().is_some() {
+                                    self.editorial_panel(ui, lang, &w);
+                                }
+                                if self.inbox.requested {
+                                    self.load_inbox(&w, None);
+                                }
                             });
                     } else {
                         self.board(ui, lang, &w);

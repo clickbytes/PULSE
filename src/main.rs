@@ -12,6 +12,7 @@ const USAGE: &str = "pulse <command> [options]
   solution check <file>                           validate a research solution offline
   verify queue DB --receipt FILE [--map FILE] --actor NAME --id ID
   verify list DB
+  verify inbox DB --manifest FILE --map FILE [--study ID] [--status work|decision|blocked|recorded] [--offset N] [--limit N]
   verify migrate DB
   verify candidate DB --task TASK --attempt ATTEMPT
   verify history DB --lab LAB --solution SOLUTION [--through N]
