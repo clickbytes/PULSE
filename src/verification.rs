@@ -13,6 +13,7 @@ mod crash_tests;
 pub mod editorial;
 mod experiment;
 pub mod handoff;
+pub mod inbox;
 pub mod paths;
 pub use experiment::FrozenExperiment;
 
@@ -457,20 +458,7 @@ impl VerificationStore {
     }
 
     pub fn tasks(&self) -> Result<Vec<Task>> {
-        let mut statement = self
-            .connection
-            .prepare("SELECT id, state FROM verification_tasks ORDER BY id")
-            .map_err(storage)?;
-        let rows = statement
-            .query_map([], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            })
-            .map_err(storage)?;
-        rows.map(|row| {
-            let (id, state) = row.map_err(storage)?;
-            decode_task(&id, &state)
-        })
-        .collect()
+        read_tasks(&self.connection)
     }
 
     pub fn execute(&mut self, command_id: &str, action: &Action) -> Result<Outcome> {
@@ -611,6 +599,22 @@ fn required(value: &str, label: &str) -> Result<()> {
     Ok(())
 }
 
+fn read_tasks(connection: &Connection) -> Result<Vec<Task>> {
+    let mut statement = connection
+        .prepare("SELECT id, state FROM verification_tasks ORDER BY id")
+        .map_err(storage)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(storage)?;
+    rows.map(|row| {
+        let (id, state) = row.map_err(storage)?;
+        decode_task(&id, &state)
+    })
+    .collect()
+}
+
 fn read_task(connection: &Connection, id: &str) -> Result<Option<Task>> {
     connection
         .query_row(
@@ -649,8 +653,17 @@ fn decode_task(id: &str, data: &str) -> Result<Task> {
         hash: stored.target.hash,
     };
     target.validate()?;
+    if stored.attempts.is_empty() {
+        return Err(Error("stored verification task has no attempts".into()));
+    }
     let mut expected = None;
-    for attempt in &stored.attempts {
+    let mut ids = std::collections::BTreeSet::new();
+    for (index, attempt) in stored.attempts.iter().enumerate() {
+        required(&attempt.id, "stored attempt ID")?;
+        required(&attempt.requested_by, "stored requester")?;
+        if !ids.insert(&attempt.id) {
+            return Err(Error("duplicate stored verification attempt ID".into()));
+        }
         if let Some(observation) = &attempt.observation {
             let expected = match &expected {
                 Some(observation) => observation,
@@ -666,6 +679,32 @@ fn decode_task(id: &str, data: &str) -> Result<Task> {
         {
             return Err(Error(
                 "stored verification finding has no available observation".into(),
+            ));
+        }
+        if let Some(finding) = &attempt.finding {
+            required(&finding.id, "stored finding ID")?;
+            required(&finding.author, "stored finding author")?;
+        }
+        if let Some(assessment) = &attempt.assessment {
+            required(&assessment.id, "stored assessment ID")?;
+            required(&assessment.reviewer, "stored reviewer")?;
+            required(&assessment.reason, "stored assessment reason")?;
+            if attempt
+                .finding
+                .as_ref()
+                .is_none_or(|finding| finding.id != assessment.finding)
+            {
+                return Err(Error(
+                    "stored verification assessment has no matching finding".into(),
+                ));
+            }
+        }
+        if index + 1 < stored.attempts.len()
+            && (attempt.observation.is_none()
+                || attempt.finding.is_some() && attempt.assessment.is_none())
+        {
+            return Err(Error(
+                "stored verification retry follows an open attempt".into(),
             ));
         }
     }

@@ -347,8 +347,16 @@ impl super::super::VerificationStore {
         scope: &EditorialScope,
         through: u64,
     ) -> Result<EditorialProjection> {
-        scope.validate()?;
         let tx = self.connection.unchecked_transaction().map_err(storage)?;
+        Self::read_editorial(&tx, scope, through)
+    }
+
+    pub(in crate::verification) fn read_editorial(
+        connection: &Connection,
+        scope: &EditorialScope,
+        through: u64,
+    ) -> Result<EditorialProjection> {
+        scope.validate()?;
         let mut projection = EditorialProjection {
             store_id: None,
             scope: scope.clone(),
@@ -357,10 +365,10 @@ impl super::super::VerificationStore {
             events: Vec::new(),
             active: Vec::new(),
         };
-        let Some(identity) = available_store_id(&tx)? else {
+        let Some(identity) = available_store_id(connection)? else {
             return Ok(projection);
         };
-        let state = walk_history(&tx, scope, &identity, through, |event| {
+        let state = walk_history(connection, scope, &identity, through, |event| {
             projection.events.push(event)
         })?;
         projection.store_id = Some(identity);

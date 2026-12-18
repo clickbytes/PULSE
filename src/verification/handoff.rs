@@ -217,17 +217,23 @@ impl Exchange {
 fn exchange(connection: &Connection, workspace: &Workspace) -> Result<Exchange> {
     let (enabled, generation) = policy(connection, workspace)?;
     let mut statement = connection
-        .prepare("SELECT state FROM handoffs ORDER BY rowid DESC")
+        .prepare("SELECT id, state FROM handoffs ORDER BY rowid DESC")
         .map_err(storage)?;
     let rows = statement
-        .query_map([], |row| row.get::<_, String>(0))
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
         .map_err(storage)?;
     let mut records = Vec::new();
     for row in rows {
-        let record: Handoff = serde_json::from_str(&row.map_err(storage)?)?;
+        let (id, state) = row.map_err(storage)?;
+        let record: Handoff = serde_json::from_str(&state)?;
         if record.lab == workspace.manifest.lab_id
             && record.solution == workspace.manifest.solution_id
         {
+            if record.id != id {
+                return Err(Error("stored handoff identity mismatch".into()));
+            }
             records.push(record)
         }
     }
@@ -237,6 +243,89 @@ fn exchange(connection: &Connection, workspace: &Workspace) -> Result<Exchange> 
         records,
     })
 }
+pub(super) fn read_inbox_exchange(
+    connection: &Connection,
+    workspace: &Workspace,
+) -> Result<(
+    Exchange,
+    std::collections::BTreeMap<String, super::inbox::HandoffEligibility>,
+)> {
+    use super::inbox::{HandoffEligibility as Eligibility, HandoffPhase as Phase};
+    let exchange = exchange(connection, workspace)?;
+    let mut actions = std::collections::BTreeMap::new();
+    let records: std::collections::BTreeMap<_, _> = exchange
+        .records
+        .iter()
+        .map(|record| (record.id.as_str(), record))
+        .collect();
+    if exchange.generation < 0 {
+        return Err(Error("invalid handoff policy generation".into()));
+    }
+    for record in &exchange.records {
+        validate_recorded_source(connection, record)?;
+        let unique: std::collections::BTreeSet<_> = record.route.iter().collect();
+        let route_matches = match &record.forward_from {
+            None => record.route.len() == 2,
+            Some(id) => records.get(id.as_str()).is_some_and(|parent| {
+                parent.delivery.is_some()
+                    && parent.task == record.task
+                    && parent.attempt == record.attempt
+                    && parent.payload.matches_exactly(&record.payload)
+                    && record
+                        .route
+                        .split_last()
+                        .is_some_and(|(_, earlier)| earlier == parent.route)
+            }),
+        };
+        if record.route.len() < 2
+            || unique.len() != record.route.len()
+            || !route_matches
+            || record.route.last() != Some(&record.recipient)
+            || record.route.get(record.route.len().saturating_sub(2)) != Some(&record.sender)
+            || record.delivery.is_some() && record.approval.is_none()
+            || record.response.is_some() && record.delivery.is_none()
+            || record.policy_generation < 0
+            || record.policy_generation > exchange.generation
+        {
+            return Err(Error(format!("inconsistent stored handoff {}", record.id)));
+        }
+        let eligibility = if record.withdrawal.is_some() || record.response.is_some() {
+            Eligibility::Recorded
+        } else {
+            let (phase, gate) = if record.delivery.is_some() {
+                (
+                    Phase::Respond,
+                    response_gate(connection, workspace, record, &record.recipient),
+                )
+            } else {
+                (
+                    if record.approval.is_some() {
+                        Phase::Deliver
+                    } else {
+                        Phase::Approve
+                    },
+                    transfer_gate(
+                        connection,
+                        workspace,
+                        record,
+                        exchange.enabled,
+                        exchange.generation,
+                    ),
+                )
+            };
+            match gate {
+                Ok(()) => Eligibility::Available(phase),
+                Err(error) => Eligibility::Blocked {
+                    phase,
+                    reason: error.to_string(),
+                },
+            }
+        };
+        actions.insert(record.id.clone(), eligibility);
+    }
+    Ok((exchange, actions))
+}
+
 impl VerificationStore {
     pub fn exchange(&self, workspace: &Workspace) -> Result<Exchange> {
         let tx = self.connection.unchecked_transaction().map_err(storage)?;
@@ -693,6 +782,48 @@ fn propose(
     Ok(HandoffOutcome::Proposed { handoff: id })
 }
 
+fn transfer_gate(
+    connection: &Connection,
+    workspace: &Workspace,
+    handoff: &Handoff,
+    enabled: bool,
+    generation: i64,
+) -> Result<()> {
+    if !enabled || handoff.policy_generation != generation {
+        return Err(Error(
+            "handoff policy disabled or approval generation stale".into(),
+        ));
+    }
+    check_route(connection, workspace, handoff)?;
+    if handoff.recipient_study(workspace).is_none() {
+        return Err(Error("handoff recipient revision is unavailable".into()));
+    }
+    let (_, payload) = source(
+        connection,
+        workspace,
+        &handoff.task,
+        &handoff.attempt,
+        handoff.payload.provenance.kind(),
+    )?;
+    if !handoff.payload.matches_exactly(&payload) {
+        return Err(Error(
+            "handoff payload differs from the original proposal".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn response_gate(
+    connection: &Connection,
+    workspace: &Workspace,
+    handoff: &Handoff,
+    recipient: &Endpoint,
+) -> Result<()> {
+    recipient_access(workspace, handoff, recipient)?;
+    check_route(connection, workspace, handoff)?;
+    validate_recorded_source(connection, handoff)
+}
+
 fn apply(
     tx: &Transaction<'_>,
     command_id: &str,
@@ -782,27 +913,7 @@ fn apply(
         action,
         HandoffAction::Approve { .. } | HandoffAction::Deliver { .. }
     ) {
-        if !enabled || handoff.policy_generation != generation {
-            return Err(Error(
-                "handoff policy disabled or approval generation stale".into(),
-            ));
-        }
-        check_route(tx, workspace, &handoff)?;
-        if handoff.recipient_study(workspace).is_none() {
-            return Err(Error("handoff recipient revision is unavailable".into()));
-        }
-        let (_, payload) = source(
-            tx,
-            workspace,
-            &handoff.task,
-            &handoff.attempt,
-            handoff.payload.provenance.kind(),
-        )?;
-        if !handoff.payload.matches_exactly(&payload) {
-            return Err(Error(
-                "handoff payload differs from the original proposal".into(),
-            ));
-        }
+        transfer_gate(tx, workspace, &handoff, enabled, generation)?;
     }
     let outcome = match action {
         HandoffAction::Approve { reviewer, .. } => {
@@ -845,9 +956,7 @@ fn apply(
             reason,
             ..
         } => {
-            recipient_access(workspace, &handoff, recipient)?;
-            check_route(tx, workspace, &handoff)?;
-            validate_recorded_source(tx, &handoff)?;
+            response_gate(tx, workspace, &handoff, recipient)?;
             required(actor, "response actor")?;
             required(reason, "response reason")?;
             if handoff.response.is_some() {
