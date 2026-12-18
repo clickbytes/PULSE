@@ -6,11 +6,15 @@ use pulse::{
     solution::experiment::Experiment,
 };
 use widgets::{
-    residuals::{residuals, Point},
+    residuals::{residuals, signed, Point},
     reveal_focus,
 };
 
 use pulse::command::ExperimentFocus;
+
+#[cfg(test)]
+mod tests;
+
 impl Board<'_> {
     pub(super) fn experiments(&mut self, ui: &mut Ui) -> bool {
         let l = self.l;
@@ -96,6 +100,7 @@ fn experiment(
     let Some(first) = e.views.keys().next() else {
         return false;
     };
+    let old = cursor.view.clone();
     if !e.views.contains_key(&cursor.view) {
         cursor.view = first.clone()
     }
@@ -131,7 +136,6 @@ fn experiment(
         identifier(ui, "CSV SHA-256", &e.dataset.sha256);
     });
     let original = cursor.clone();
-    let old = cursor.view.clone();
     ui.horizontal_wrapped(|ui| {
         for (name, v) in &e.views {
             reveal_focus(ui.selectable_value(
@@ -148,10 +152,8 @@ fn experiment(
             .sample
             .as_ref()
             .and_then(|id| v.ids.iter().position(|k| k == id));
-        if let Some(rank) = cursor.rank {
-            widgets::show_item(ui, page_key, rank)
-        }
     }
+    follow_selection(ui, &cursor.view, cursor.rank);
     let coverage = &v.coverage;
     ui.horizontal_wrapped(|ui| {
         ui.label(format!(
@@ -190,7 +192,7 @@ fn experiment(
                 id,
                 value: s.value,
                 exceeds: s.exceeds,
-                label: format!("{id} · {}", signed(s.value, unit)),
+                signed_value: signed(s.value, unit),
             }
         })
         .collect();
@@ -203,19 +205,23 @@ fn experiment(
         v.max_abs,
         unit,
     );
-    ui.weak(l.t(
-        "Dashed line · limit     Square · over limit",
-        "Linia przerywana · próg     Kwadrat · przekroczenie",
-    ));
     ui.horizontal_wrapped(|ui| {
         for (rank, p) in points.iter().enumerate() {
-            let text = if p.exceeds {
-                egui::RichText::new(format!("■ {}", p.label)).color(theme::ROSE())
+            let (marker, color) = if p.exceeds {
+                ("■ ", theme::ROSE())
             } else {
-                egui::RichText::new(&p.label)
+                ("", ui.visuals().text_color())
             };
-            let response =
-                reveal_focus(ui.selectable_label(cursor.sample.as_deref() == Some(p.id), text));
+            let text = sample_text(ui, marker, p.id, &format!(" · {}", p.signed_value), color);
+            let selected = cursor.sample.as_deref() == Some(p.id);
+            let response = ui
+                .push_id(("experiment-sample", p.id), |ui| {
+                    reveal_focus(ui.add(egui::Button::selectable(selected, text).wrap()))
+                })
+                .inner;
+            response.widget_info(|| {
+                egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, p.label())
+            });
             if response.clicked() {
                 focus = Some(rank)
             }
@@ -227,13 +233,8 @@ fn experiment(
     }
     if let Some(id) = &cursor.sample {
         if cursor.rank.is_none() {
-            ui.colored_label(
-                theme::AMBER(),
-                format!(
-                    "{} · {id}",
-                    l.t("Absent from this view", "Brak w tym widoku")
-                ),
-            );
+            let before = format!("{} · ", l.t("Absent from this view", "Brak w tym widoku"));
+            ui.label(sample_text(ui, &before, id, "", theme::AMBER()));
         } else {
             details(ui, l, e, &e.samples[id], unit);
         }
@@ -241,23 +242,53 @@ fn experiment(
     original != *cursor
 }
 
-fn signed(value: f64, unit: &str) -> String {
-    let short = if value == 0. {
-        "0".to_owned()
-    } else if value.abs() < 0.00005 || value.abs() >= 1e6 {
-        format!("{value:+.3e}")
-    } else {
-        format!("{value:+.4}")
-            .trim_end_matches('0')
-            .trim_end_matches('.')
-            .to_string()
+fn follow_selection(ui: &Ui, view: &str, rank: Option<usize>) {
+    let anchor = ui.make_persistent_id(("experiment-sample-anchor", view));
+    let frame = ui.ctx().cumulative_frame_nr();
+    let follow = ui.data_mut(|data| {
+        let previous = data.get_temp::<(u64, Option<usize>)>(anchor);
+        data.insert_temp(anchor, (frame, rank));
+        previous
+            .is_none_or(|(last, prior_rank)| frame.saturating_sub(last) > 1 || prior_rank != rank)
+    });
+    if let Some(rank) = rank.filter(|_| follow) {
+        widgets::show_item(ui, ("view-rows", view), rank);
+    }
+}
+
+fn sample_text(
+    ui: &Ui,
+    before: &str,
+    id: &str,
+    after: &str,
+    color: egui::Color32,
+) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    let body = egui::TextFormat {
+        font_id: egui::TextStyle::Body.resolve(ui.style()),
+        color,
+        ..Default::default()
     };
-    format!("{short} {unit}")
+    job.append(before, 0., body.clone());
+    job.append(
+        id,
+        0.,
+        egui::TextFormat {
+            font_id: crate::widgets::id_font(),
+            ..body.clone()
+        },
+    );
+    job.append(after, 0., body);
+    job
 }
 
 fn details(ui: &mut Ui, l: Lang, e: &Evaluation, s: &Sample, unit: &str) {
     ui.separator();
-    ui.strong(&s.identity);
+    ui.label(
+        egui::RichText::new(&s.identity)
+            .font(crate::widgets::id_font())
+            .strong(),
+    );
     ui.label(match s.input {
         SampleInput::Exponential { s, observed } => format!("s = {s} · observed = {observed}"),
         SampleInput::Budget {
