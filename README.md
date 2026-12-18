@@ -15,12 +15,13 @@ Build with a Rust toolchain. Git sources need `git` on PATH. The [folder-only wo
 | What | Command |
 |---|---|
 | [Research solution demo](docs/RESEARCH-SOLUTION-PL.md) with two studies and shared measurements | `cargo run -p pulse-ui -- docs/examples/solution/research.solution.json --map docs/examples/solution/local.json` |
+| [Two publications in one study](docs/RESEARCH-SOLUTION-PL.md#dwie-publikacje-w-jednym-badaniu) sharing the alias C-0013 | `cargo run -p pulse-ui -- docs/examples/peers/research.solution.json --map docs/examples/solution/local.json` |
 | [SEED and SYNAPSE](docs/EXPERIMENT-LINEAGE.md) with annotated protocols | `cargo run -p pulse-ui -- docs/examples/experiments/annotated.solution.json --map docs/examples/experiments/local.json` |
-| [Declare an experiment](docs/EXPERIMENT-AUTHORING.md) in a [new study](docs/RESEARCH-SOLUTION-PL.md) | Open Setup → Single research → Add binding → Data, then Experiments → Add experiment |
+| [Declare an experiment](docs/EXPERIMENT-AUTHORING.md) in a [new study](docs/RESEARCH-SOLUTION-PL.md) | Open Setup → Single research → Add binding. Choose the main repository, set the role to Data and select Apply change. Open Experiments → Add experiment |
 | [Read SEED's synthetic history](docs/EXPERIMENT-HISTORY.md) and inspect RUN-041 | `cargo run -p pulse-ui -- docs/examples/experiments/history.solution.json --map docs/examples/experiments/local.json` |
 | Compare the two views of the same SEED dataset | `cargo run -p pulse -- solution lineage docs/examples/experiments/annotated.solution.json --map docs/examples/experiments/local.json --experiment seed-grid --view coarse --against fine` |
-| The window on a research repository | `cargo run -p pulse-ui --release -- D:\Git\origins\half-life-3` |
-| The window with the DevTool theme editor (debug build only; Ctrl+K, type `devtool`) | `cargo run -p pulse-ui -- D:\Git\origins\half-life-3` |
+| The window on a research repository | `cargo run -p pulse-ui --release -- <path to your local Git repository>` |
+| The window with the DevTool theme editor (debug build only; Ctrl+K, type `devtool`) | `cargo run -p pulse-ui -- <path to your local Git repository>` |
 | The window with the wgpu renderer (for machines without OpenGL 2) | `PULSE_RENDERER=wgpu cargo run -p pulse-ui --release --features wgpu -- <repo>`; in PowerShell set `$env:PULSE_RENDERER="wgpu"` first |
 | The command line | `cargo run -p pulse --release -- inbox <repo>`; every command is in [docs/CLI.md](docs/CLI.md) |
 | A keyboard walkthrough of the window | [docs/UI-WALKTHROUGH.md](docs/UI-WALKTHROUGH.md) |
@@ -37,7 +38,7 @@ The `research-boilerplate` solution file names studies, groups, repositories, bi
 
 1. Open the annotated SEED and SYNAPSE demo above. Select **fine · 17** and **First exceedance**. The synthetic SEED sample **S013** exceeds the absolute error threshold. Its absence from **coarse · 9** is a question of coverage.
 2. Return to the fine view. In **Setup → History** choose a new snapshot file outside the sources and enable **Keep folder bytes**. Save the snapshot. **Pin selection** records the exact revision and sample for [later replay](docs/SAVED-PINS.md).
-3. Use **Draft claim** to [preview a question as a claim](docs/CLAIM-DRAFTS.md). Use **Checks** for a separate [local verification](docs/LOCAL-VERIFICATION.md). The [research inbox](docs/RESEARCH-INBOX.md) lists work and decisions from an explicitly opened local database.
+3. Use **Draft claim** to [write a claim and optionally attach the exact sample](docs/CLAIM-DRAFTS.md). Use **Checks** for a separate [local verification](docs/LOCAL-VERIFICATION.md). The [research inbox](docs/RESEARCH-INBOX.md) lists work and decisions from an explicitly opened local database.
 4. To track a solution over time, enable its [startup review](docs/STARTUP-REVIEW.md) and confirm a visit on a new save. Checking again preserves that reference point.
 
 These are local research actions. Draft export creates an external Markdown file. Local verification, assessment and handoff commands write to a user-selected SQLite database. They do not publish research or submit work to a network provider.

@@ -24,7 +24,14 @@ rtk proxy cargo test --offline --target-dir target/solution-build --test solutio
 
 ## Run a comparison
 
-In History, choose a previous receipt and use **Compare selected document**. The report follows the full document key and selected sample. A different manifest requires an explicit prior mapping for any inputs that were not retained.
+1. With the document open, select a sample if one is relevant. Choose **Compare document**. The initial path comes from Setup.
+2. Enter a snapshot saved with **Keep folder bytes**, or select it under **Recent archives**. Up to twelve entries are available. An empty override disables the action. **Use Setup path** restores the default. Neither this choice nor the independent Inbox picker changes where Setup saves the next snapshot.
+3. Check the sample ID and **Effective archive**, then choose **Run comparison**. This route reads the receipt and retained inputs without consulting local mappings. A missing retained input stays unavailable. A file from another lab or solution is refused.
+4. Read the file and session ID on the report. They identify the snapshot used for that comparison. Editing the Setup path does not rerun it. The result follows the full document key and sample. **Close comparison** returns keyboard focus to **Compare document**.
+
+[Polish narrow view](examples/authoring/archive-640.png) · [English wide view](examples/authoring/archive-1180.png) · [Keyboard tests](../ui/src/solution/board/comparison_actions/tests.rs)
+
+For a receipt without retained inputs, use **Setup → History → Compare selected document** with existing mappings, or supply an explicit prior mapping to the CLI. This route can retrieve only the pinned revisions.
 
 ```powershell
 cargo run -p pulse -- solution diff docs/examples/solution/research.solution.json --map docs/examples/solution/local.json --state before.json --select lab-01/latency/papers/claims/C-0013.md --sample A-02
