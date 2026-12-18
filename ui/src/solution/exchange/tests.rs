@@ -1,128 +1,155 @@
 use super::*;
+use crate::solution::testkit::*;
 use crate::PulseApp;
 use egui_kittest::{kittest::Queryable, Harness};
-use pulse::verification::{Action, FrozenSample, Outcome as CheckOutcome};
+use pulse::verification::{Action, FrozenSample};
 use std::time::Duration;
 
 const PURPOSE: &str = "Check whether replication needs this measurement.";
 const REASON: &str = "Compare against the replication series.";
-const VIEW: egui::Vec2 = egui::vec2(640., 560.);
-
-fn workspace() -> Workspace {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let mut mapping: Mapping = serde_json::from_str(include_str!(
-        "../../../../docs/examples/solution/local.json"
-    ))
-    .unwrap();
-    for entry in mapping.values_mut() {
-        entry.path = root.join(&entry.path);
-    }
-    Workspace::load(
-        include_str!("../../../../docs/examples/solution/research.solution.json").into(),
-        &mapping,
-    )
-    .unwrap()
-}
-
-fn seed_accepted_sample(store: &mut VerificationStore, w: &Workspace) {
+#[test]
+fn cached_match_expires_with_a_replaced_workspace() {
+    let w = Arc::new(workspace());
     let target =
-        FrozenSample::from_workspace(w, "lab-01/latency/papers/claims/C-0013.md", "A-02").unwrap();
-    seed_target(store, target);
+        FrozenSample::from_workspace(&w, "lab-01/latency/papers/claims/C-0013.md", "A-02").unwrap();
+    let mut matching = checks::state::TargetMatches::default();
+    assert!(matching.exact(&w, &target));
+    assert!(matching.exact(&w, &target));
+    assert_eq!(Arc::strong_count(&w), 1);
+    drop(w);
+    let mut replaced = workspace();
+    replaced.view.documents.clear();
+    assert!(!matching.exact(&Arc::new(replaced), &target));
+    assert!(matching.exact(&Arc::new(workspace()), &target));
 }
-fn seed_target(store: &mut VerificationStore, target: FrozenSample) {
-    let CheckOutcome::Queued { task, attempt } = store
+
+#[test]
+fn accepted_candidates_and_checks_page_independently() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("verification.sqlite");
+    let w = workspace();
+    let mut store = VerificationStore::open(&file).unwrap();
+    let target =
+        FrozenSample::from_workspace(&w, "lab-01/latency/papers/claims/C-0013.md", "A-02").unwrap();
+    for index in 0..41 {
+        seed_named_target(&mut store, &format!("{index:02}"), target.clone());
+    }
+    let mut app = PulseApp::new(None);
+    let studio = &mut app.model.solution;
+    studio.active = true;
+    studio.install(Box::new(w), false);
+    studio.checks.path = file.display().to_string();
+    studio.loaded_tasks(studio.checks.path.clone(), store.tasks().unwrap());
+    drop(store);
+    let mut h = Harness::builder()
+        .with_size(VIEW)
+        .with_max_steps(30)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    click(&mut h, "Checks");
+    assert!(h.query_by_label("task:q00").is_some());
+    assert!(h.query_by_label("task:q39").is_some());
+    assert!(h.query_by_label("task:q40").is_none());
+    click(&mut h, "Next checks");
+    assert!(h.query_by_label("task:q00").is_none());
+    assert!(h.query_by_label("task:q40").is_some());
+    type_in(&mut h, 1, "Local operator");
+    click(&mut h, "Local handoffs");
+    click(&mut h, "Load handoff history");
+    click(&mut h, "Enable local transfers");
+    assert!(h.query_by_label("Draft handoff · task:q00").is_some());
+    assert!(h.query_by_label("Draft handoff · task:q39").is_some());
+    assert!(h.query_by_label("Draft handoff · task:q40").is_none());
+    click(&mut h, "Next candidates");
+    assert!(h.query_by_label("Draft handoff · task:q00").is_none());
+    assert!(h.query_by_label("Draft handoff · task:q40").is_some());
+    assert!(h.query_by_label("task:q40").is_some());
+
+    let mut store = VerificationStore::open(&file).unwrap();
+    let rows = store.tasks().unwrap();
+    let last = &rows[40];
+    store
         .execute(
-            "q",
-            &Action::Queue {
-                target: Box::new(target),
+            "retry40",
+            &Action::Retry {
+                task: last.id.clone(),
+                attempt: last.attempts[0].id.clone(),
                 requested_by: "Analyst".into(),
             },
         )
-        .unwrap()
-    else {
-        panic!("queue should create an attempt")
-    };
-    store
-        .execute(
-            "r",
-            &Action::Run {
-                task: task.clone(),
-                attempt: attempt.clone(),
-            },
-        )
         .unwrap();
-    let CheckOutcome::Proposed { finding } = store
-        .execute(
-            "p",
-            &Action::Propose {
-                task: task.clone(),
-                attempt: attempt.clone(),
-                author: "Analyst".into(),
-            },
-        )
-        .unwrap()
-    else {
-        panic!("check should produce a proposal")
-    };
-    store
-        .execute(
-            "a",
-            &Action::Assess {
-                task,
-                attempt,
-                finding: finding.id,
-                decision: Decision::Accept,
-                reviewer: "Reviewer".into(),
-                reason: "Frozen observation checked.".into(),
-            },
-        )
-        .unwrap();
+    let studio = &mut h.state_mut().model.solution;
+    studio.loaded_tasks(studio.checks.path.clone(), store.tasks().unwrap());
+    let inputs = studio.checks.exchange_inputs().unwrap();
+    assert_eq!(inputs.tasks.accepted().len(), 40);
+    assert_eq!(inputs.tasks.assessed_accepts().last(), Some(&(40, 0)));
+    h.run();
+    assert!(h.query_by_label("Draft handoff · task:q40").is_none());
+    assert!(h.query_by_label("Run check").is_some());
 }
 
-fn settle(h: &mut Harness<'_, PulseApp>) {
-    for _ in 0..400 {
-        h.step();
-        if h.state().model.solution.pending.is_none() {
-            h.run();
-            let studio = &h.state().model.solution;
-            assert!(!studio.failed, "{}", studio.message);
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("handoff worker did not finish");
-}
-
-fn type_in(h: &mut Harness<'_, PulseApp>, index: usize, text: &str) {
-    h.query_all_by_role(egui::accesskit::Role::TextInput)
-        .nth(index)
-        .unwrap()
-        .focus();
-    h.run();
-    h.event(egui::Event::Text(text.into()));
-    h.run();
-}
-
-fn click(h: &mut Harness<'_, PulseApp>, label: &str) {
-    h.get_by_label(label).scroll_to_me();
-    h.run();
-    h.get_by_label(label).click();
-    settle(h);
-}
-
-fn press(h: &mut Harness<'_, PulseApp>, label: &str) {
-    h.get_by_label(label).focus();
-    h.run();
-    let node = h.get_by_label(label);
-    assert!(node.is_focused());
-    assert!(
-        egui::Rect::from_min_size(egui::Pos2::ZERO, VIEW)
-            .expand(1.)
-            .contains_rect(node.rect()),
-        "focused {label} is outside the viewport",
+#[test]
+fn changing_databases_clears_desk_even_before_loading_reused_task_ids() {
+    let temp = tempfile::tempdir().unwrap();
+    let a = temp.path().join("a.sqlite");
+    let b = temp.path().join("b.sqlite");
+    let w = workspace();
+    let mut first = VerificationStore::open(&a).unwrap();
+    let mut second = VerificationStore::open(&b).unwrap();
+    seed_accepted_sample(&mut first, &w);
+    seed_target(
+        &mut second,
+        FrozenSample::from_workspace(&w, "lab-01/latency/papers/claims/C-0013.md", "A-01").unwrap(),
     );
-    h.key_press(egui::Key::Enter);
-    settle(h);
+    let a_rows = first.tasks().unwrap();
+    let b_rows = second.tasks().unwrap();
+    assert_eq!(a_rows[0].id, b_rows[0].id);
+    assert_ne!(a_rows[0].target.sample(), b_rows[0].target.sample());
+    let stale_history = first.exchange(&w).unwrap();
+    let a = a.display().to_string();
+    let b = b.display().to_string();
+    let mut app = PulseApp::new(None);
+    let studio = &mut app.model.solution;
+    studio.active = true;
+    studio.install(Box::new(w), false);
+    studio.checks.path = a.clone();
+    studio.loaded_tasks(a.clone(), a_rows.clone());
+    let mut h = Harness::builder()
+        .with_size(VIEW)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    click(&mut h, "Checks");
+    click(&mut h, "Local handoffs");
+    click(&mut h, "Load handoff history");
+    {
+        let s = &mut h.state_mut().model.solution;
+        s.desk.draft.purpose = PURPOSE.into();
+        s.desk.draft.recipient = "latency".into();
+        s.desk.reasons.insert("proposal".into(), REASON.into());
+        assert!(s.desk.history.is_some());
+        s.checks.path.clone_from(&b);
+    }
+    h.run();
+    let s = &mut h.state_mut().model.solution;
+    assert_eq!(s.desk.scope.as_ref().unwrap().db, b);
+    assert!(s.desk.history.is_none());
+    assert!(s.desk.draft.purpose.is_empty());
+    assert!(s.desk.draft.recipient.is_empty());
+    assert!(s.desk.reasons.is_empty());
+    s.loaded_tasks(a.clone(), a_rows);
+    s.exchanged(a.clone(), stale_history);
+    assert!(s.desk.history.is_none());
+    assert!(s.checks.exchange_inputs().is_none());
+    s.loaded_tasks(b, b_rows);
+    assert_eq!(
+        s.checks.exchange_inputs().unwrap().tasks.all()[0]
+            .target
+            .sample(),
+        "A-01"
+    );
+    s.checks.path = a;
+    h.run();
+    let s = &mut h.state_mut().model.solution;
+    assert!(s.checks.exchange_inputs().is_none());
+    assert!(s.desk.history.is_none());
 }
 
 fn record(h: &Harness<'_, PulseApp>) -> Handoff {

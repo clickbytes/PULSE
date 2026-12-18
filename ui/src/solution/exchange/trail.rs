@@ -4,9 +4,9 @@ use super::*;
 pub(super) fn show(
     ui: &mut Ui,
     l: Lang,
-    w: &SolutionView,
+    w: &Arc<SolutionView>,
     h: &Handoff,
-    tasks: &[Task],
+    inputs: &mut ExchangeInputs<'_>,
 ) -> Option<Navigate> {
     let mut go = None;
     let trail = ui.collapsing(l.t("Decision trail", "Historia decyzji"), |ui| {
@@ -36,9 +36,9 @@ pub(super) fn show(
                 ),
             );
         }
-        let Some((task, attempt)) = tasks
-            .iter()
-            .find(|t| t.id == h.task)
+        let Some((task, attempt)) = inputs
+            .tasks
+            .get(&h.task)
             .and_then(|task| h.recorded_attempt(task).map(|a| (task, a)))
         else {
             ui.colored_label(
@@ -58,7 +58,7 @@ pub(super) fn show(
             .experiment()
             .map_or_else(|| target.document(), |e| e.selection.identity.as_str());
         ui.label(format!("{} / {}", identity, target.sample()));
-        if target.matches_workspace(w) {
+        if inputs.matches.exact(w, target) {
             if reveal_focus(ui.button(l.t("Open handoff sample", "Otwórz próbkę przekazania")))
                 .clicked()
             {

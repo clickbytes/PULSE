@@ -3,12 +3,15 @@ mod board;
 mod checks;
 mod comparison;
 mod controls;
+mod editorial;
 mod exchange;
 mod lists;
 mod navigation;
 mod pins;
 mod reviews;
 mod routes;
+#[cfg(test)]
+mod testkit;
 mod visits;
 mod widgets;
 use crate::theme;
@@ -46,6 +49,7 @@ pub(crate) struct Studio {
     comparison: Option<Box<comparison::ComparisonPanel>>,
     lists: lists::Lists,
     desk: exchange::Desk,
+    editorial: editorial::Editor,
     checks: checks::Checks,
     reviews: reviews::Reviews,
     routes: routes::Routes,
@@ -116,6 +120,7 @@ enum Comparison {
     Confirmed(Result<Changes>),
 }
 enum Outcome {
+    Editorial(editorial::Response),
     Exchange(String, pulse::verification::handoff::Exchange),
     Checks(String, Vec<pulse::verification::Task>),
     Reviews(Box<reviews::ReviewPage>),
@@ -282,6 +287,7 @@ impl Studio {
         };
         self.pending = None;
         match result {
+            Ok(Outcome::Editorial(response)) => self.editorial_loaded(response),
             Ok(Outcome::Exchange(path, history)) => self.exchanged(path, history),
             Ok(Outcome::Checks(path, tasks)) => self.loaded_tasks(path, tasks),
             Ok(Outcome::Reviews(page)) => self.reviewed(page),
@@ -347,6 +353,7 @@ impl Studio {
         };
         self.opened_from = origin;
         self.comparison = None;
+        self.editorial = Default::default();
         self.lists = Default::default();
         self.reviews.invalidate();
         self.routes = Default::default();
@@ -458,6 +465,7 @@ impl Studio {
                             .show(ui, |ui| {
                                 self.checks_panel(ui, lang, &w);
                                 self.exchange_panel(ui, lang, &w);
+                                self.editorial_panel(ui, lang, &w);
                             });
                     } else {
                         self.board(ui, lang, &w);

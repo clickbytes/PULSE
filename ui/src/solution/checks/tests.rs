@@ -47,11 +47,21 @@ fn explicit_controls_keep_observation_and_editorial_decision_separate() {
     ] {
         if label == "Accept finding" {
             let s = &mut h.state_mut().model.solution;
-            let task = &s.checks.tasks[0];
-            let finding = task.attempts[0].finding.as_ref().unwrap();
-            s.checks
-                .notes
-                .insert(finding.id.clone(), "reviewed sample".into());
+            let original_path = s.checks.path.clone();
+            let rows = VerificationStore::open(&db).unwrap().tasks().unwrap();
+            let task = &rows[0];
+            let attempt = &task.attempts[0];
+            let finding = attempt.finding.as_ref().unwrap();
+            let note = || NoteKey::new(task, &attempt.id, &finding.id);
+            s.checks.notes.insert(note(), "unsubmitted draft".into());
+            s.checks.path = tmp.path().join("other.db").display().to_string();
+            s.checks.sync_database();
+            assert!(s.checks.notes.is_empty());
+            assert!(s.checks.tasks.all().is_empty());
+            s.checks.path.clone_from(&original_path);
+            s.loaded_tasks(original_path, rows.clone());
+            assert!(s.checks.notes.is_empty());
+            s.checks.notes.insert(note(), "reviewed sample".into());
             h.run();
         }
         h.get_by_label(label).click();

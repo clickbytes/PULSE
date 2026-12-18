@@ -1,8 +1,11 @@
 //! Local, explicit workflow. No automatic task execution on refresh or on opening a project.
 use super::*;
+mod attempts;
+pub(super) mod state;
 #[cfg(test)]
 mod tests;
-use pulse::verification::{paths, Action, CheckResult, Decision, Task, VerificationStore};
+use pulse::verification::{paths, Action, Task, VerificationStore};
+use state::{ActiveTarget, NoteKey, TargetMatches, Tasks};
 use std::collections::BTreeMap;
 use widgets::{card, identifier, reveal_focus, Lang};
 
@@ -11,21 +14,52 @@ pub(super) struct Checks {
     pub shown: bool,
     pub path: String,
     actor: String,
-    notes: BTreeMap<String, String>,
-    tasks: Vec<Task>,
-    loaded: String,
+    notes: BTreeMap<NoteKey, String>,
+    tasks: Tasks,
+    loaded: bool,
+    database: String,
+    epoch: u64,
+    target: ActiveTarget,
+    matches: TargetMatches,
 }
+
+pub(super) struct ExchangeInputs<'a> {
+    pub path: &'a str,
+    pub actor: &'a str,
+    pub tasks: &'a Tasks,
+    pub matches: &'a mut TargetMatches,
+}
+
 impl Checks {
-    pub(super) fn exchange_inputs(&self) -> (&str, &str, &[Task]) {
-        if self.loaded == self.path {
-            (&self.path, self.actor.trim(), &self.tasks)
-        } else {
-            ("", "", &[])
+    fn sync_database(&mut self) {
+        let path = self.path.trim();
+        if self.database != path {
+            self.database = path.into();
+            self.epoch = self.epoch.wrapping_add(1);
+            self.notes.clear();
+            self.tasks = Tasks::default();
+            self.matches = TargetMatches::default();
+            self.loaded = false;
         }
+    }
+
+    pub(super) fn database_epoch(&self) -> u64 {
+        self.epoch
+    }
+
+    pub(super) fn exchange_inputs(&mut self) -> Option<ExchangeInputs<'_>> {
+        (self.loaded && !self.database.is_empty() && self.database == self.path.trim()).then_some(
+            ExchangeInputs {
+                path: &self.database,
+                actor: self.actor.trim(),
+                tasks: &self.tasks,
+                matches: &mut self.matches,
+            },
+        )
     }
 }
 impl Studio {
-    pub(super) fn checks_panel(&mut self, ui: &mut Ui, l: Lang, w: &SolutionView) {
+    pub(super) fn checks_panel(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
         let mut request = None;
         let mut reload = false;
         let mut show = None;
@@ -37,6 +71,7 @@ impl Studio {
                     l.t("Local SQLite file", "Lokalny plik SQLite"),
                     &mut checks.path,
                 );
+                checks.sync_database();
                 widgets::field(ui, l.t("Your name", "Twoje imię"), &mut checks.actor);
                 let path_ok = !checks.path.trim().is_empty();
                 let actor = checks.actor.trim();
@@ -49,10 +84,10 @@ impl Studio {
                 {
                     reload = true
                 }
-                if let Some(choice) = pins::target(w, &self.nav.current, l) {
+                if let Some(choice) = checks.target.get(w, l, &self.nav.current) {
                     match choice {
                         Ok(target) => {
-                            pins::summary(ui, l, &target);
+                            pins::summary(ui, l, target);
                             if reveal_focus(ui.add_enabled(
                                 ready,
                                 egui::Button::new(
@@ -62,13 +97,13 @@ impl Studio {
                             .clicked()
                             {
                                 request = Some(Action::Queue {
-                                    target: Box::new(target),
+                                    target: Box::new(target.clone()),
                                     requested_by: actor.into(),
                                 });
                             }
                         }
                         Err(e) => {
-                            ui.colored_label(theme::AMBER(), e.0);
+                            ui.colored_label(theme::AMBER(), &e.0);
                         }
                     }
                 } else {
@@ -78,19 +113,21 @@ impl Studio {
                     ));
                 }
             });
-            if checks.loaded != checks.path || checks.loaded.is_empty() {
+            if !checks.loaded {
                 return;
             }
             let actor = checks.actor.trim();
-            let ready = !actor.is_empty();
-            for task in &checks.tasks {
+            let page = widgets::page_with_labels(
+                ui,
+                ("verification-tasks", checks.epoch),
+                checks.tasks.all().len(),
+                l.t("Previous checks", "Poprzednie sprawdzenia"),
+                l.t("Next checks", "Następne sprawdzenia"),
+            );
+            for task in &checks.tasks.all()[page] {
                 let frozen = &task.target;
-                if frozen.lab() != w.manifest.lab_id || frozen.solution() != w.manifest.solution_id
-                {
-                    continue;
-                }
-                let exact = frozen.matches_workspace(w);
-                ui.push_id(&task.id, |ui| {
+                let exact = checks.matches.exact(w, frozen);
+                ui.push_id((checks.epoch, &task.id, frozen.hash()), |ui| {
                     card(ui, &task.id, |ui| {
                         pins::summary(ui, l, frozen);
                         if exact {
@@ -99,7 +136,7 @@ impl Studio {
                             )
                             .clicked()
                             {
-                                show = Some(pins::source(frozen))
+                                show = Some(pins::source(frozen));
                             }
                         } else {
                             ui.colored_label(
@@ -110,127 +147,9 @@ impl Studio {
                                 ),
                             );
                         }
-                        for attempt in &task.attempts {
-                            ui.separator();
-                            identifier(ui, &attempt.requested_by, &attempt.id);
-                            if let Some(obs) = &attempt.observation {
-                                let text = match obs.result {
-                                    CheckResult::AboveThreshold
-                                        if obs.method == Some(pulse::rules::Method::ExpV1) =>
-                                    {
-                                        l.t(
-                                            "Absolute error exceeds limit",
-                                            "Błąd bezwzględny przekracza próg",
-                                        )
-                                    }
-                                    CheckResult::AtOrBelowThreshold
-                                        if obs.method == Some(pulse::rules::Method::ExpV1) =>
-                                    {
-                                        l.t(
-                                            "Absolute error within limit",
-                                            "Błąd bezwzględny w granicach progu",
-                                        )
-                                    }
-                                    CheckResult::AboveThreshold => {
-                                        l.t("Above threshold", "Powyżej progu")
-                                    }
-                                    CheckResult::AtOrBelowThreshold => l.t(
-                                        "At or below threshold",
-                                        "Na poziomie progu lub poniżej",
-                                    ),
-                                    CheckResult::Unavailable => {
-                                        l.t("Observation unavailable", "Brak obserwacji")
-                                    }
-                                };
-                                ui.strong(text);
-                            }
-                            if let Some(f) = &attempt.finding {
-                                identifier(
-                                    ui,
-                                    &format!("{} · {}", l.t("Proposal", "Propozycja"), f.author),
-                                    &f.id,
-                                )
-                            }
-                            if let Some(a) = &attempt.assessment {
-                                let text = match a.decision {
-                                    Decision::Accept => l.t("Accepted", "Przyjęte"),
-                                    Decision::Dismiss => l.t("Dismissed", "Odrzucone"),
-                                };
-                                ui.label(format!("{text} · {} · {}", a.reviewer, a.reason));
-                            }
-                        }
-                        let Some(a) = task.attempts.last() else {
-                            return;
-                        };
-                        let task = task.id.clone();
-                        let attempt = a.id.clone();
-                        if a.observation.is_none() {
-                            ui.weak(l.t("Queued", "W kolejce"));
-                            if reveal_focus(ui.button(l.t("Run check", "Wykonaj sprawdzenie")))
-                                .clicked()
-                            {
-                                request = Some(Action::Run { task, attempt })
-                            }
-                            return;
-                        }
-                        if let Some(f) = a.finding.as_ref().filter(|_| a.assessment.is_none()) {
-                            let note = checks.notes.entry(f.id.clone()).or_default();
-                            widgets::field(ui, l.t("Review reason", "Uzasadnienie oceny"), note);
-                            ui.horizontal_wrapped(|ui| {
-                                for (label, decision) in [
-                                    (
-                                        l.t("Accept finding", "Przyjmij ustalenie"),
-                                        Decision::Accept,
-                                    ),
-                                    (
-                                        l.t("Dismiss finding", "Odrzuć ustalenie"),
-                                        Decision::Dismiss,
-                                    ),
-                                ] {
-                                    if reveal_focus(ui.add_enabled(
-                                        ready && !note.trim().is_empty(),
-                                        egui::Button::new(label),
-                                    ))
-                                    .clicked()
-                                    {
-                                        request = Some(Action::Assess {
-                                            task: task.clone(),
-                                            attempt: attempt.clone(),
-                                            finding: f.id.clone(),
-                                            decision,
-                                            reviewer: actor.into(),
-                                            reason: note.trim().into(),
-                                        })
-                                    }
-                                }
-                            });
-                            return;
-                        }
-                        if a.finding.is_none()
-                            && frozen.value().is_some()
-                            && reveal_focus(ui.add_enabled(
-                                ready,
-                                egui::Button::new(l.t("Propose finding", "Zaproponuj ustalenie")),
-                            ))
-                            .clicked()
+                        if let Some(action) = attempts::show(ui, l, task, actor, &mut checks.notes)
                         {
-                            request = Some(Action::Propose {
-                                task: task.clone(),
-                                attempt: attempt.clone(),
-                                author: actor.into(),
-                            })
-                        }
-                        if reveal_focus(ui.add_enabled(
-                            ready,
-                            egui::Button::new(l.t("New attempt", "Nowa próba")),
-                        ))
-                        .clicked()
-                        {
-                            request = Some(Action::Retry {
-                                task,
-                                attempt,
-                                requested_by: actor.into(),
-                            })
+                            request = Some(action);
                         }
                     });
                 });
@@ -241,6 +160,7 @@ impl Studio {
                 Ok(()) => self.checks.shown = false,
                 Err(e) => self.error(e),
             }
+            return;
         }
         if reload || request.is_some() {
             let expected = request.as_ref().and_then(|action| match action {
@@ -251,12 +171,11 @@ impl Studio {
                 | Action::Propose { task, .. } => self
                     .checks
                     .tasks
-                    .iter()
-                    .find(|t| t.id == *task)
+                    .get(task)
                     .map(|t| t.target.hash().to_owned()),
             });
-            self.checks.loaded.clear();
-            let path = self.checks.path.clone();
+            self.checks.loaded = false;
+            let path = self.checks.database.clone();
             let lab = w.manifest.lab_id.clone();
             let solution = w.manifest.solution_id.clone();
             let mapping = w.mapping.clone();
@@ -301,7 +220,22 @@ impl Studio {
         }
     }
     pub(super) fn loaded_tasks(&mut self, path: String, tasks: Vec<Task>) {
-        self.checks.loaded = path;
-        self.checks.tasks = tasks;
+        self.checks.sync_database();
+        if self.checks.database != path.trim() || self.checks.database.is_empty() {
+            return;
+        }
+        let Some(w) = &self.workspace else { return };
+        let tasks = tasks
+            .into_iter()
+            .filter(|task| {
+                task.target.lab() == w.manifest.lab_id
+                    && task.target.solution() == w.manifest.solution_id
+            })
+            .collect();
+        self.checks.tasks = Tasks::new(tasks);
+        self.checks
+            .notes
+            .retain(|key, _| key.still_pending(&self.checks.tasks));
+        self.checks.loaded = true;
     }
 }

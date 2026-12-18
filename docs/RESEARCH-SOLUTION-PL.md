@@ -110,3 +110,12 @@ Otwórz dokument i wybierz próbkę. W panelu historii wskaż wcześniejszy zapi
 ## Przekazanie wyniku eksperymentu
 
 Po akceptacji wyniku otwórz **Checks → Local handoffs** i wczytaj historię z tej samej lokalnej bazy. Po włączeniu przekazań wybierz inne badanie, podaj cel i utwórz propozycję. Przed zatwierdzeniem możesz sprawdzić próbkę, regułę, zakres i dokładną treść. Zatwierdzenie i dostarczenie są osobnymi działaniami. Z historii decyzji można [wrócić do próbki](EXPERIMENT-HANDOFF.md), jeśli dane nadal pasują do zapisanej rewizji.
+
+## Od obserwacji do oceny tezy
+
+1. W **Checks** wczytaj zadania z lokalnej bazy i podaj nazwę osoby podejmującej decyzję. Otwórz **Decyzje redakcyjne** i wczytaj historię z pustym polem numeru wpisu.
+2. Przy zaakceptowanej obserwacji wybierz **Podgląd powiązania**. Sprawdź treść tezy, jej rewizję, źródło i próbkę. Dla SEED w widoku `fine` próbka `S013` ma wartość +0,34% przy progu 0,2%. Rola **Podważa** wymaga decyzji redaktora i uzasadnienia.
+3. Potwierdź powiązanie. Można je później skorygować lub wycofać. Wczytanie historii do wpisu 1 pokazuje stan po pierwszym zapisie. Po rozwinięciu wpisu przycisk **Otwórz ocenioną próbkę** przywraca pasujący widok.
+4. Historia jest lokalna. Jej numeracja jest osobna dla każdego rozwiązania w bazie. Importowany dziennik ocen ma własną numerację. [Opis komend](EDITORIAL-CLI.md) zawiera też przykład wycofania po utracie dostępu do plików.
+
+Zadania, próby i propozycje przekazania mają osobne strony po 40 pozycji. Zmiana ścieżki bazy usuwa z okna wczytane zadania, notatki i wersje robocze. Po podmianie pliku pod tą samą ścieżką ponownie wczytaj dane.
