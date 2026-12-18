@@ -238,3 +238,49 @@ fn local_handoff_keeps_approval_delivery_and_recipient_response_separate() {
     assert!(desk.draft.purpose.is_empty());
     assert!(desk.draft.recipient.is_empty());
 }
+
+#[test]
+fn changed_file_backed_manifest_blocks_local_handoff_mutation() {
+    let tmp = tempfile::tempdir().unwrap();
+    let db = tmp.path().join("checks.sqlite");
+    let manifest = tmp.path().join("live.solution.json");
+    let mapping = tmp.path().join("local.json");
+    let w = workspace();
+    std::fs::write(&manifest, &w.receipt.manifest).unwrap();
+    std::fs::write(&mapping, serde_json::to_vec(&w.mapping).unwrap()).unwrap();
+    let store = VerificationStore::open(&db).unwrap();
+    let mut app = PulseApp::new(None);
+    let studio = &mut app.model.solution;
+    studio.open_mapped(&manifest, &mapping);
+    drop(store);
+    let mut h = Harness::builder()
+        .with_size(VIEW)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    settle(&mut h);
+    click(&mut h, "Checks");
+    type_in(&mut h, 0, &db.display().to_string());
+    type_in(&mut h, 1, "Local operator");
+    press(&mut h, "Load tasks");
+    click(&mut h, "Local handoffs");
+    press(&mut h, "Load handoff history");
+    let old = std::fs::read(&db).unwrap();
+    let mut moved: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
+    moved["nodes"][2]["name"] = serde_json::json!("Changed recipient context");
+    std::fs::write(&manifest, moved.to_string()).unwrap();
+    h.get_by_label("Enable local transfers").click_accesskit();
+    for _ in 0..400 {
+        h.step();
+        if h.state().model.solution.pending.is_none() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let studio = &h.state().model.solution;
+    assert!(
+        studio.message.contains("manifest changed on disk"),
+        "{}",
+        studio.message
+    );
+    assert_eq!(std::fs::read(&db).unwrap(), old);
+}

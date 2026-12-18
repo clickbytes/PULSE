@@ -2,10 +2,10 @@
 //! No caller-supplied target is deserialized from the command line.
 use pulse::git::{Error, Result};
 use pulse::solution::{Mapping, Workspace};
-use pulse::verification::{Action, Decision, FrozenSample, VerificationStore};
+use pulse::verification::{paths, Action, Decision, FrozenSample, VerificationStore};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub fn run(args: &[String]) -> Result<Value> {
     let [action, db, rest @ ..] = args else {
@@ -38,11 +38,14 @@ pub fn run(args: &[String]) -> Result<Value> {
             if !args.is_empty() {
                 return Err(Error("audit needs only --id".into()));
             }
-            return Ok(json!(VerificationStore::open(path)?.handoff(&id)?));
+            return Ok(json!(VerificationStore::open_read_only(path)?.handoff(&id)?));
         }
-        let raw = std::fs::read_to_string(take(&mut args, "--manifest")?)?;
-        let map = serde_json::from_slice(&std::fs::read(take(&mut args, "--map")?)?)?;
+        let manifest = PathBuf::from(take(&mut args, "--manifest")?);
+        let mapping = PathBuf::from(take(&mut args, "--map")?);
+        let raw = std::fs::read_to_string(&manifest)?;
+        let map = serde_json::from_slice(&std::fs::read(&mapping)?)?;
         let workspace = Workspace::load(raw, &map)?;
+        let database = paths::database_path(path, &map, &[manifest, mapping])?;
         if action == "receive" {
             let recipient = take(&mut args, "--recipient")?;
             if !args.is_empty() {
@@ -55,47 +58,51 @@ pub fn run(args: &[String]) -> Result<Value> {
                 .endpoints(pulse::solution::relations::EntityKind::Study, &key)
                 .next()
                 .ok_or_else(|| Error("unknown recipient".into()))?;
-            return Ok(json!(
-                VerificationStore::open(path)?.handoff_for(&workspace, endpoint, &id)?
-            ));
+            return Ok(json!(VerificationStore::open_read_only(&database)?
+                .handoff_for(&workspace, endpoint, &id)?));
         }
         let command = serde_json::from_str(&take(&mut args, "--action")?)?;
         if !args.is_empty() {
             return Err(Error("unexpected handoff option".into()));
         }
         return Ok(json!(
-            VerificationStore::open(path)?.execute_handoff(&id, &workspace, &command)?
+            VerificationStore::open(&database)?.execute_handoff(&id, &workspace, &command)?
         ));
     }
     if action == "list" && args.is_empty() {
         if !path.is_file() {
             return Err(Error("verification database not found".into()));
         }
-        return Ok(json!(VerificationStore::open(path)?.tasks()?));
+        return Ok(json!(VerificationStore::open_read_only(path)?.tasks()?));
     }
     let command = take(&mut args, "--id")?;
-    let request = if action == "queue" {
-        let receipt = take(&mut args, "--receipt")?;
+    let (request, database) = if action == "queue" {
+        let receipt = PathBuf::from(take(&mut args, "--receipt")?);
+        let mut protected = paths::protected_snapshot(&receipt).to_vec();
         let map: Mapping = match args.remove("--map") {
-            Some(p) => serde_json::from_slice(&std::fs::read(p)?)?,
+            Some(p) => {
+                protected.push(PathBuf::from(p));
+                serde_json::from_slice(&std::fs::read(p)?)?
+            }
             None => Mapping::new(),
         };
-        let w = Workspace::reopen(Path::new(&receipt), &map)?;
+        let w = Workspace::reopen(&receipt, &map)?;
         let (Some(key), Some(sample)) = (&w.receipt.selected, &w.receipt.sample) else {
             return Err(Error("capture a document and sample first".into()));
         };
         let target = FrozenSample::from_workspace(&w, key, sample)?;
-        Action::Queue {
+        let request = Action::Queue {
             target: Box::new(target),
             requested_by: take(&mut args, "--actor")?,
-        }
+        };
+        (request, paths::database_path(path, &map, &protected)?)
     } else {
         if !path.is_file() {
             return Err(Error("verification database not found".into()));
         }
         let task = take(&mut args, "--task")?;
         let attempt = take(&mut args, "--attempt")?;
-        match action.as_str() {
+        let request = match action.as_str() {
             "run" => Action::Run { task, attempt },
             "propose" => Action::Propose {
                 task,
@@ -120,12 +127,13 @@ pub fn run(args: &[String]) -> Result<Value> {
                 reason: take(&mut args, "--reason")?,
             },
             _ => return Err(Error(format!("unknown verification operation {action}"))),
-        }
+        };
+        (request, path.to_owned())
     };
     if let Some(key) = args.keys().next() {
         return Err(Error(format!("unexpected argument {key}")));
     }
     Ok(json!(
-        VerificationStore::open(path)?.execute(&command, &request)?
+        VerificationStore::open(&database)?.execute(&command, &request)?
     ))
 }

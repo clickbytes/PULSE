@@ -18,7 +18,7 @@ use pulse::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{mpsc, Arc},
 };
 use visits::{identity, Basis, Visit};
@@ -65,14 +65,49 @@ pub(crate) struct Studio {
     failed: bool,
     drawer: bool,
     replay: Option<String>,
+    opened_from: OpenedFrom,
     pending: Option<mpsc::Receiver<Result<Outcome>>>,
 }
+#[derive(Clone, Default)]
+enum OpenedFrom {
+    #[default]
+    Memory,
+    Manifest {
+        path: PathBuf,
+        mapping: Option<PathBuf>,
+    },
+    Receipt(PathBuf),
+}
+
+impl OpenedFrom {
+    fn manifest_path(&self) -> Option<&Path> {
+        match self {
+            Self::Manifest { path, .. } => Some(path),
+            Self::Memory | Self::Receipt(_) => None,
+        }
+    }
+
+    fn protected(&self) -> Vec<PathBuf> {
+        match self {
+            Self::Memory => Vec::new(),
+            Self::Manifest { path, mapping } => {
+                std::iter::once(path).chain(mapping).cloned().collect()
+            }
+            Self::Receipt(path) => pulse::verification::paths::protected_snapshot(path).to_vec(),
+        }
+    }
+
+    fn replay(&self) -> bool {
+        matches!(self, Self::Receipt(_))
+    }
+}
+
 enum Outcome {
     Exchange(String, pulse::verification::handoff::Exchange),
     Checks(String, Vec<pulse::verification::Task>),
     Reviews(Box<reviews::ReviewPage>),
-    Loaded(Box<SolutionView>, bool),
-    Reviewed(Box<SolutionView>, Result<Changes>),
+    Loaded(Box<SolutionView>, OpenedFrom),
+    Reviewed(Box<SolutionView>, Result<Changes>, OpenedFrom),
     Invalid(String, String),
     Saved(String),
     Compared(Changes),
@@ -85,11 +120,16 @@ impl Studio {
         let p = p.to_owned();
         let map = map.to_owned();
         self.run(move || {
-            let raw = std::fs::read_to_string(p)?;
-            let local = serde_json::from_slice(&std::fs::read(map)?)?;
+            let path = std::path::absolute(p)?;
+            let map = std::path::absolute(map)?;
+            let raw = std::fs::read_to_string(&path)?;
+            let local = serde_json::from_slice(&std::fs::read(&map)?)?;
             Ok(Outcome::Loaded(
                 Box::new(Workspace::load(raw, &local)?),
-                false,
+                OpenedFrom::Manifest {
+                    path,
+                    mapping: Some(map),
+                },
             ))
         });
     }
@@ -114,13 +154,15 @@ impl Studio {
         let visits = self.prefs.visits.clone();
         std::thread::spawn(move || {
             let result = match f() {
-                Ok(Outcome::Loaded(w, false)) => match visits.get(&identity(&w.manifest)) {
-                    Some(visit) => {
-                        let diff = visit.compare(&w);
-                        Ok(Outcome::Reviewed(w, diff))
+                Ok(Outcome::Loaded(w, origin)) if !origin.replay() => {
+                    match visits.get(&identity(&w.manifest)) {
+                        Some(visit) => {
+                            let diff = visit.compare(&w);
+                            Ok(Outcome::Reviewed(w, diff, origin))
+                        }
+                        None => Ok(Outcome::Loaded(w, origin)),
                     }
-                    None => Ok(Outcome::Loaded(w, false)),
-                },
+                }
                 other => other,
             };
             let _ = tx.send(result);
@@ -136,11 +178,11 @@ impl Studio {
         };
         let maps = self.prefs.maps.clone();
         self.run(move || {
-            let path = Path::new(file.trim());
+            let path = std::path::absolute(file.trim())?;
             let raw = if replay {
-                Receipt::read(path)?.manifest
+                Receipt::read(&path)?.manifest
             } else {
-                std::fs::read_to_string(path)?
+                std::fs::read_to_string(&path)?
             };
             let manifest = match Manifest::parse(&raw) {
                 Ok(m) => m,
@@ -149,11 +191,19 @@ impl Studio {
             let key = scope_key(&manifest, &raw);
             let map = maps.get(&key).cloned().unwrap_or_default();
             let w = if replay {
-                Workspace::reopen(path, &map)?
+                Workspace::reopen(&path, &map)?
             } else {
                 Workspace::load(raw, &map)?
             };
-            Ok(Outcome::Loaded(Box::new(w), replay))
+            let origin = if replay {
+                OpenedFrom::Receipt(path)
+            } else {
+                OpenedFrom::Manifest {
+                    path,
+                    mapping: None,
+                }
+            };
+            Ok(Outcome::Loaded(Box::new(w), origin))
         });
     }
     fn refresh(&mut self, raw: String) {
@@ -161,23 +211,24 @@ impl Studio {
         self.run(move || {
             Ok(Outcome::Loaded(
                 Box::new(Workspace::load(raw, &map)?),
-                false,
+                OpenedFrom::Memory,
             ))
         })
     }
     fn reload(&mut self, w: &SolutionView) {
-        if let Some(file) = self.replay.clone() {
-            self.save_path = file.clone();
-            let map = self.mapping.clone();
-            self.run(move || {
-                Ok(Outcome::Loaded(
-                    Box::new(Workspace::reopen(Path::new(&file), &map)?),
-                    true,
-                ))
-            })
-        } else {
-            self.refresh(w.receipt.manifest.clone())
-        }
+        let origin = self.opened_from.clone();
+        let raw = w.receipt.manifest.clone();
+        let map = self.mapping.clone();
+        self.run(move || {
+            let workspace = match &origin {
+                OpenedFrom::Receipt(path) => Workspace::reopen(path, &map)?,
+                OpenedFrom::Manifest { path, .. } => {
+                    Workspace::load(std::fs::read_to_string(path)?, &map)?
+                }
+                OpenedFrom::Memory => Workspace::load(raw, &map)?,
+            };
+            Ok(Outcome::Loaded(Box::new(workspace), origin))
+        });
     }
     fn poll(&mut self, ctx: &egui::Context) {
         let Some(rx) = &self.pending else { return };
@@ -223,8 +274,9 @@ impl Studio {
                 }
                 self.settings = false;
             }
-            Ok(Outcome::Reviewed(w, result)) => {
+            Ok(Outcome::Reviewed(w, result, origin)) => {
                 self.install(w, false);
+                self.opened_from = origin;
                 match result {
                     Ok(c) => {
                         self.basis = Basis::Confirmed;
@@ -237,10 +289,14 @@ impl Studio {
                     }
                 }
             }
-            Ok(Outcome::Loaded(w, replay)) => self.install(w, replay),
+            Ok(Outcome::Loaded(w, origin)) => {
+                self.install(w, origin.replay());
+                self.opened_from = origin;
+            }
         }
     }
     fn install(&mut self, w: Box<SolutionView>, replay: bool) {
+        self.opened_from = OpenedFrom::Memory;
         self.lists = Default::default();
         self.reviews.invalidate();
         self.basis = Basis::Previous;

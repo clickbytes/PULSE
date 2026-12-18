@@ -2,7 +2,9 @@
 use super::*;
 #[cfg(test)]
 mod tests;
-use pulse::verification::{Action, CheckResult, Decision, FrozenSample, Task, VerificationStore};
+use pulse::verification::{
+    paths, Action, CheckResult, Decision, FrozenSample, Task, VerificationStore,
+};
 use std::collections::BTreeMap;
 use widgets::{card, identifier, reveal_focus, Lang};
 
@@ -250,39 +252,38 @@ impl Studio {
             let path = self.checks.path.clone();
             let lab = w.manifest.lab_id.clone();
             let solution = w.manifest.solution_id.clone();
-            let roots = w
-                .mapping
-                .values()
-                .map(|m| m.path.clone())
-                .collect::<Vec<_>>();
+            let mapping = w.mapping.clone();
+            let origin = self.opened_from.clone();
+            let manifest_hash = w.receipt.manifest_hash.clone();
+            let cached_manifest = w.receipt.manifest.clone();
             self.run(move || {
-                let file = Path::new(path.trim());
-                if !file.is_file() && !matches!(request, Some(Action::Queue { .. })) {
+                let file =
+                    paths::database_path(Path::new(path.trim()), &mapping, &origin.protected())?;
+                let queue = matches!(request, Some(Action::Queue { .. }));
+                if !file.is_file() && !queue {
                     return Err(Error("verification database not found".into()));
                 }
-                let parent = std::path::absolute(file)?
-                    .parent()
-                    .ok_or_else(|| Error("choose a local file".into()))?
-                    .canonicalize()?;
-                if roots.iter().any(|r| {
-                    r.canonicalize().is_ok_and(|root| {
-                        parent.starts_with(&root)
-                            || file.canonicalize().is_ok_and(|f| f.starts_with(&root))
-                    })
-                }) {
-                    return Err(Error("save the database outside source folders".into()));
+                if queue {
+                    paths::current_manifest(
+                        origin.manifest_path(),
+                        &manifest_hash,
+                        &cached_manifest,
+                    )?;
                 }
-                let mut store = VerificationStore::open(file)?;
-                if let Some(action) = request {
+                let store = if let Some(action) = request {
                     let mut bytes = [0u8; 16];
                     getrandom::fill(&mut bytes).map_err(|e| Error(e.to_string()))?;
                     let hash = expected.ok_or_else(|| Error("reload verification tasks".into()))?;
+                    let mut store = VerificationStore::open(&file)?;
                     store.execute_checked(
                         &format!("ui-{:032x}", u128::from_le_bytes(bytes)),
                         &action,
                         Some(&hash),
                     )?;
-                }
+                    store
+                } else {
+                    VerificationStore::open_read_only(&file)?
+                };
                 let tasks = store
                     .tasks()?
                     .into_iter()

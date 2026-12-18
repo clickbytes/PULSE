@@ -1,6 +1,6 @@
 //! Trusted local operator view. Proposal, approval, delivery and response are separate actions.
 use super::*;
-use pulse::verification::{handoff::*, Decision, Task, VerificationStore};
+use pulse::verification::{handoff::*, paths, Decision, Task, VerificationStore};
 use std::collections::BTreeMap;
 use widgets::{field, identifier, reveal_focus, Lang};
 
@@ -110,34 +110,43 @@ impl Studio {
         if reload || action.is_some() {
             let path = path.to_owned();
             let snapshot = w.clone();
+            let origin = self.opened_from.clone();
             let expected = desk.history.as_ref().map(Exchange::fingerprint).transpose();
             self.run(move || {
-                let file = Path::new(path.trim());
+                let file = paths::database_path(
+                    Path::new(path.trim()),
+                    &snapshot.mapping,
+                    &origin.protected(),
+                )?;
                 if !file.is_file() {
                     return Err(Error("load verification tasks first".into()));
                 }
-                let canonical = file.canonicalize()?;
-                if snapshot.mapping.values().any(|r| {
-                    r.path
-                        .canonicalize()
-                        .is_ok_and(|base| canonical.starts_with(base))
-                }) {
-                    return Err(Error("choose a database outside source folders".into()));
-                }
-                let mut store = VerificationStore::open(file)?;
-                if let Some(command) = action {
+                let store = if let Some(command) = action {
                     let pin = expected?.ok_or_else(|| Error("reload local handoffs".into()))?;
                     let mut bytes = [0u8; 16];
                     getrandom::fill(&mut bytes).map_err(|e| Error(e.to_string()))?;
-                    let current =
-                        Workspace::load(snapshot.receipt.manifest.clone(), &snapshot.mapping)?;
+                    let raw = paths::current_manifest(
+                        origin.manifest_path(),
+                        &snapshot.receipt.manifest_hash,
+                        &snapshot.receipt.manifest,
+                    )?;
+                    let current = Workspace::load(raw, &snapshot.mapping)?;
+                    paths::current_manifest(
+                        origin.manifest_path(),
+                        &snapshot.receipt.manifest_hash,
+                        &snapshot.receipt.manifest,
+                    )?;
+                    let mut store = VerificationStore::open(&file)?;
                     store.execute_handoff_checked(
                         &format!("ui-{:032x}", u128::from_le_bytes(bytes)),
                         &current,
                         &command,
                         Some(&pin),
                     )?;
-                }
+                    store
+                } else {
+                    VerificationStore::open_read_only(&file)?
+                };
                 Ok(Outcome::Exchange(path, store.exchange(&snapshot)?))
             });
         }

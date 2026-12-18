@@ -14,7 +14,7 @@ $manifest = 'docs/examples/solution/research.solution.json'
 $map = 'docs/examples/solution/local.json'
 $key = 'lab-01/latency/papers/claims/C-0013.md'
 cargo run -p pulse -- solution capture $manifest --map $map --state $receipt --keep --select $key --sample A-02
-$queued = cargo run -p pulse -- verify queue $db --id q1 --actor analyst --receipt $receipt | ConvertFrom-Json
+$queued = cargo run -p pulse -- verify queue $db --id q1 --actor analyst --receipt $receipt --map $map | ConvertFrom-Json
 $target = @('--task', $queued.task, '--attempt', $queued.attempt)
 cargo run -p pulse -- verify run $db --id r1 @target
 $proposal = cargo run -p pulse -- verify propose $db --id p1 @target --actor analyst | ConvertFrom-Json
@@ -28,11 +28,13 @@ The user supplies an idempotency key with each command. Repeat a request using t
 
 ## Window
 
-Select a measurement in a document, open **Checks**, enter an SQLite path outside mapped sources and your name. Queue the sample, run the check, propose a finding and explicitly assess it with a reason. Load tasks from the same database after a restart. The UI filters tasks by lab and solution. The CLI lists all tasks in the specified local database. A mismatched input cannot navigate to a substitute sample.
+Select a measurement in a document, open **Checks**, enter an SQLite path outside mapped sources and your name. Queue the sample, run the check, propose a finding and explicitly assess it with a reason. Load tasks from the same database after a restart. The UI filters tasks by lab and solution. The CLI lists all tasks in the specified local database. A mismatched input cannot navigate to a substitute sample. If a file-backed manifest changes on disk, the window asks you to reopen it before queuing a new sample or applying a handoff action. F5 reloads that manifest. A previously queued check can still run against its frozen target. A temporary manifest preview and a reopened receipt can also queue a sample from the inputs shown.
 
 ## Boundaries
 
-Keep the database on a local disk. It contains named actors and frozen data. Treat its files as private research material. SQLite provides local transactions, not user authentication. The workflow never writes to the original research records. Use a fresh destination for the demo. SQLite is bundled so no external database service is required. The application marker and schema version guard against adopting unrelated databases. An observation, proposal and decision remain separately addressable under each attempt. The [acceptance matrix](ACCEPTANCE.md) also requires interrupted-write and multi-client testing.
+Keep the database on a local disk, outside all research folders, manifests, mapping files and retained inventories. Its parent directory must already exist. When a mapping is supplied, the CLI and window reject a database or SQLite sidecar under those source roots, including paths through resolved directory aliases. They also protect the receipt and its `.files` directory when queuing from a capture. Use `--map` on `verify queue` to apply the checks to known source locations. An offline receipt without a mapping has portable pins and retained bytes but contains no local source paths. Existing frozen-task operations take the database path alone. Keep that file in its original external location.
+
+The database contains named actors and frozen data. Treat it and its sidecars as private research material. SQLite provides local transactions, not user authentication. The location check follows existing aliases but has no knowledge of unlisted roots or other hard links to the same file. It runs before opening SQLite and assumes ordinary local filesystem use. Read-only list, receive and audit operations open the store without migrating it. SQLite is bundled so no external database service is required. The application marker and schema version guard against adopting unrelated databases. An observation, proposal and decision remain separately addressable under each attempt. The [acceptance matrix](ACCEPTANCE.md) also requires interrupted-write and multi-client testing.
 
 ## Optional local handoff
 

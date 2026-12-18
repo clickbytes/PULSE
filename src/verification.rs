@@ -10,6 +10,7 @@ use std::{path::Path, time::Duration};
 #[cfg(test)]
 mod crash_tests;
 pub mod handoff;
+pub mod paths;
 
 type Result<T> = std::result::Result<T, Error>;
 const POLICY: &str = "sample-threshold/1";
@@ -266,6 +267,7 @@ pub struct VerificationStore {
 
 impl VerificationStore {
     pub fn open(path: &Path) -> Result<Self> {
+        let path = paths::database_path(path, &crate::solution::Mapping::new(), &[])?;
         let mut connection = Connection::open(path).map_err(storage)?;
         connection
             .busy_timeout(Duration::from_secs(5))
@@ -304,6 +306,26 @@ impl VerificationStore {
             handoff::initialize(&tx)?;
         }
         tx.commit().map_err(storage)?;
+        Ok(Self { connection })
+    }
+
+    pub fn open_read_only(path: &Path) -> Result<Self> {
+        let path = paths::database_path(path, &crate::solution::Mapping::new(), &[])?;
+        let connection =
+            Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .map_err(storage)?;
+        connection
+            .busy_timeout(Duration::from_secs(5))
+            .map_err(storage)?;
+        let application: u32 = connection
+            .query_row("PRAGMA application_id", [], |row| row.get(0))
+            .map_err(storage)?;
+        let version: u32 = connection
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(storage)?;
+        if application != APPLICATION_ID || !matches!(version, 1 | 2) {
+            return Err(Error("unsupported verification store version".into()));
+        }
         Ok(Self { connection })
     }
 
