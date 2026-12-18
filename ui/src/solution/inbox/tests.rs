@@ -245,15 +245,7 @@ fn challenge_shows_one_dataset_with_two_coverages_and_no_substitute_after_loss()
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("experiment.db");
     let mut store = VerificationStore::open(&path).unwrap();
-    let mut map: Mapping = serde_json::from_str(include_str!(
-        "../../../../docs/examples/experiments/local.json"
-    ))
-    .unwrap();
-    for local in map.values_mut() {
-        local.path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join(&local.path);
-    }
+    let mut map = experiment_map();
     let raw = include_str!("../../../../docs/examples/experiments/annotated.solution.json");
     let w = Workspace::load(raw.into(), &map).unwrap();
     let scope = EditorialScope::from_workspace(&w);
@@ -494,4 +486,104 @@ fn compared_wording_belongs_to_the_selected_receipt_and_loaded_link() {
     press(&mut h, "Reload inbox");
     h.state_mut().model.solution.claim_compared(old);
     assert!(h.state().model.solution.inbox.comparison.is_none());
+}
+
+fn experiment_map() -> Mapping {
+    let mut map: Mapping = serde_json::from_str(include_str!(
+        "../../../../docs/examples/experiments/local.json"
+    ))
+    .unwrap();
+    for local in map.values_mut() {
+        local.path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join(&local.path);
+    }
+    map
+}
+
+#[test]
+fn from_accepted_finding_attaches_only_its_exact_sample() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("draft.db");
+    let mut store = VerificationStore::open(&path).unwrap();
+    let w = Workspace::load(
+        include_str!("../../../../docs/examples/experiments/history.solution.json").into(),
+        &experiment_map(),
+    )
+    .unwrap();
+    let seed = FrozenSample::from_experiment(&w, "seed-grid", "fine", "S013").unwrap();
+    let synapse = FrozenSample::from_experiment(&w, "synapse-budget", "all", "S013").unwrap();
+    seed_target(&mut store, seed.clone());
+    seed_named_target(&mut store, "other", synapse);
+    let unchanged = std::fs::read(&path).unwrap();
+    let mut h = window(&path, w);
+    let action = "Use sample in claim draft";
+    press(&mut h, "Accepted finding · task:q · attempt:q");
+    press(&mut h, action);
+    let attached = format!("Attached · {} · S013", seed.document());
+    h.get_by_label(&attached);
+    type_in(&mut h, 0, "C-0042");
+    type_in(&mut h, 1, "Study-local draft");
+    click(&mut h, "Inbox");
+    press(&mut h, "Accepted finding · task:qother · attempt:qother");
+    h.get_by_label(action).click_accesskit();
+    for _ in 0..400 {
+        h.step();
+        if h.state().model.solution.failed {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let s = &h.state().model.solution;
+    assert!(
+        s.failed && s.message.contains("another sample"),
+        "{}",
+        s.message
+    );
+    assert!(!s.drafts.shown && s.inbox.shown);
+    h.get_by_label("Draft claim").click_accesskit();
+    h.run();
+    h.get_by_label(&attached);
+    use egui_kittest::kittest::NodeT;
+    assert!(h
+        .query_all_by_value("Study-local draft")
+        .any(|node| node.accesskit_node().role() == egui::accesskit::Role::TextInput));
+    assert_eq!(std::fs::read(&path).unwrap(), unchanged);
+}
+
+#[test]
+fn draft_route_is_cancelled_after_leaving_the_finding_and_disabled_for_changed_inputs() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("draft.db");
+    let mut store = VerificationStore::open(&path).unwrap();
+    let w = workspace();
+    seed_accepted_sample(&mut store, &w);
+    let mut h = window(&path, w);
+    let item = "Accepted finding · task:q · attempt:q";
+    let action = "Use sample in claim draft";
+    press(&mut h, item);
+    let s = &mut h.state_mut().model.solution;
+    let mounted = s.workspace.clone().unwrap();
+    let selected = s.inbox.selected.clone().unwrap();
+    s.read_inbox(&mounted, Some(Destination::Draft(selected.clone())));
+    s.inbox.close();
+    s.inbox.open();
+    s.inbox.selected = Some(selected);
+    settle(&mut h);
+    assert!(!h.state().model.solution.drafts.shown);
+    assert!(h.state().model.solution.inbox.shown);
+    click(&mut h, "Inbox");
+    press(&mut h, item);
+    press(&mut h, action);
+    h.get_by_label("Attached · lab-01/latency/papers/claims/C-0013.md · A-02");
+    let mut other = mounted.mapping.clone();
+    other.remove("measurements");
+    let next = Workspace::load(mounted.receipt.manifest.clone(), &other).unwrap();
+    let s = &mut h.state_mut().model.solution;
+    s.install(Box::new(next), false);
+    s.load_inbox(&s.workspace.clone().unwrap(), None);
+    settle(&mut h);
+    press(&mut h, item);
+    h.get_by_label("Exact source unavailable in this view");
+    assert!(h.query_by_label(action).is_none());
 }

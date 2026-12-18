@@ -2,6 +2,7 @@ use super::*;
 use widgets::identifier;
 pub(super) enum Command {
     Review,
+    Draft,
     Source(Navigate),
     Compare(String),
 }
@@ -64,8 +65,24 @@ pub(super) fn show(
             "Use verify migrate and reload to review this legacy store.",
             "Użyj verify migrate i wczytaj ponownie starszą bazę.",
         ));
-    } else if reveal_focus(ui.button(l.t("Open in checks", "Otwórz w weryfikacji"))).clicked() {
-        return Some(Command::Review);
+    } else {
+        if can_draft(row) {
+            ui.weak(l.t(
+                "Attach only the exact sample. You supply the claim and decide its scope.",
+                "Dołączysz samą próbkę. Treść tezy i jej zakres określasz samodzielnie.",
+            ));
+            if reveal_focus(ui.add_enabled(
+                context.ready,
+                egui::Button::new(l.t("Use sample in claim draft", "Dołącz próbkę do szkicu tezy")),
+            ))
+            .clicked()
+            {
+                return Some(Command::Draft);
+            }
+        }
+        if reveal_focus(ui.button(l.t("Open in checks", "Otwórz w weryfikacji"))).clicked() {
+            return Some(Command::Review);
+        }
     }
     None
 }

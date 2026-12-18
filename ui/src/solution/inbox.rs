@@ -22,6 +22,7 @@ pub(super) struct Panel {
     pub focus: Option<InboxKey>,
     loaded: Option<Arc<Mounted>>,
     selected: Option<InboxKey>,
+    draft_requested: bool,
     challenges: challenges::Controls,
     comparison: Option<Box<ComparedClaim>>,
 }
@@ -34,7 +35,20 @@ struct Mounted {
 }
 pub(super) struct Response {
     mounted: Mounted,
-    focus: Option<InboxKey>,
+    focus: Option<Destination>,
+}
+
+enum Destination {
+    Review(InboxKey),
+    Draft(InboxKey),
+}
+
+impl Destination {
+    fn key(&self) -> &InboxKey {
+        match self {
+            Self::Review(key) | Self::Draft(key) => key,
+        }
+    }
 }
 impl Panel {
     pub fn review_counts(&self) -> Option<[usize; 3]> {
@@ -59,12 +73,19 @@ impl Panel {
             *self = Self::default();
         }
     }
+    // Only one worker can be pending. Leaving a detail consumes its intent,
+    // even if the same item is selected again before the worker returns.
+    pub fn cancel_attachment(&mut self) {
+        self.draft_requested = false;
+    }
     pub fn open(&mut self) {
+        self.cancel_attachment();
         self.shown = true;
         self.selected = None;
         self.focus = None;
     }
     pub fn close(&mut self) {
+        self.cancel_attachment();
         self.shown = false;
         self.focus = None;
     }
@@ -89,10 +110,15 @@ impl Panel {
 }
 impl Studio {
     pub(super) fn load_inbox(&mut self, w: &Arc<SolutionView>, focus: Option<InboxKey>) {
+        self.read_inbox(w, focus.map(Destination::Review));
+    }
+
+    fn read_inbox(&mut self, w: &Arc<SolutionView>, focus: Option<Destination>) {
         self.inbox.requested = false;
         if self.pending.is_some() || self.replay.is_some() {
             return;
         }
+        self.inbox.draft_requested = matches!(focus, Some(Destination::Draft(_)));
         let old = self.inbox.loaded.clone();
         let points = self.prefs.editorial_points.clone();
         let epoch = self.checks.database_epoch();
@@ -107,7 +133,7 @@ impl Studio {
                 .inbox_snapshot(&snapshot)
                 .map_err(|e| Error(e.to_string()))?;
             let inbox = Inbox::project(&snapshot, &records)?;
-            if let Some(key) = &focus {
+            if let Some(key) = focus.as_ref().map(Destination::key) {
                 let stale = || Error("Inbox item changed. Reload the inbox before review.".into());
                 let prior = old
                     .as_ref()
@@ -154,7 +180,23 @@ impl Studio {
         {
             return;
         }
-        if let Some(key) = focus {
+        if let Some(Destination::Draft(key)) = &focus {
+            if std::mem::take(&mut self.inbox.draft_requested)
+                && self.inbox.shown
+                && self.active
+                && !self.startup.shown
+                && self.wizard.is_none()
+                && !self.settings
+                && !self.drafts.shown
+                && self.inbox.selected.as_ref() == Some(key)
+            {
+                if let Err(error) = self.use_finding(&w, &mounted, key) {
+                    self.error(error);
+                }
+            }
+            return;
+        }
+        if let Some(Destination::Review(key)) = focus {
             let prior = self.inbox.loaded.clone();
             let epoch = mounted.epoch;
             let path = mounted.path;
@@ -205,6 +247,7 @@ impl Studio {
         }
         if let Some(key) = self.inbox.selected.clone() {
             if reveal_focus(ui.button(l.t("Back to inbox", "Wróć do spraw"))).clicked() {
+                self.inbox.cancel_attachment();
                 self.inbox.selected = None;
                 return;
             }
@@ -223,6 +266,7 @@ impl Studio {
             );
             match command {
                 Some(detail::Command::Review) => self.load_inbox(w, Some(key)),
+                Some(detail::Command::Draft) => self.read_inbox(w, Some(Destination::Draft(key))),
                 Some(detail::Command::Compare(link)) => self.compare_claim(w, &page, link),
                 Some(detail::Command::Source(next)) => self.open_inbox_sample(w, next),
                 None => {}
@@ -241,4 +285,31 @@ impl Studio {
             Err(err) => self.error(err),
         }
     }
+
+    fn use_finding(&mut self, w: &SolutionView, page: &Mounted, key: &InboxKey) -> Result<()> {
+        let invalid = || Error("Draft requires an exact accepted finding".into());
+        let row = page
+            .inbox
+            .row(key)
+            .filter(|row| can_draft(row))
+            .ok_or_else(invalid)?;
+        let Some(InboxRecord::Check(task, _)) = page.inbox.record(&page.snapshot, &row.key) else {
+            return Err(invalid());
+        };
+        if !task.target.matches_workspace(w) {
+            return Err(invalid());
+        }
+        self.draft_from_finding(w, &task.target)
+    }
+}
+
+fn can_draft(row: &InboxRow) -> bool {
+    row.source == SourceAvailability::Exact
+        && matches!(
+            row.item,
+            InboxItem::Check {
+                phase: CheckPhase::Assessed(pulse::verification::Decision::Accept),
+                ..
+            }
+        )
 }

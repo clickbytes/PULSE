@@ -20,7 +20,7 @@ The operation uses exclusive creation and syncs the output. An interrupted or fa
 
 Choose **Draft claim** in a live solution. When starting from a group, choose the intended study. When inspecting a sample, choose **Attach sample** to include its qualified context. The attachment survives navigation and can be removed with **Detach sample**. Switching studies requires a compatible attachment. Edit the fields, choose **Preview claim**, check the proposed study, repository, path, source revision and rendered text. Supply an external path ending with the indicated filename, then choose **Confirm export**.
 
-Research, Setup and Checks hide the form. Return to Draft claim under the same manifest to resume. Refresh invalidates the preview. Each manifest has a separate in-memory buffer. Discard requires a second click. No draft text is stored in preferences. Quitting discards all unexported buffers. Historical snapshots do not offer drafting.
+Research, Setup and Checks hide the form. Return to Draft claim under the same manifest to resume. Refresh invalidates the preview. A file-backed buffer also distinguishes the manifest location and applied source mappings. See [draft origins](DRAFT-ORIGINS.md) for in-memory previews. Discard requires a second click. No draft text is stored in preferences. Quitting discards all unexported buffers. Historical snapshots do not offer drafting.
 
 ## CLI walkthrough
 

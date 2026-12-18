@@ -600,6 +600,14 @@ impl Studio {
                 } else {
                     self.toolbar(ui, lang, w.as_deref());
                 }
+                if !self.active
+                    || self.inspect.is_some()
+                    || self.startup.shown
+                    || self.settings
+                    || self.wizard.is_some()
+                {
+                    self.inbox.cancel_attachment();
+                }
                 if self.pending.is_some() {
                     ui.horizontal(|ui| {
                         ui.spinner();

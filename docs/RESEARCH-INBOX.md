@@ -65,3 +65,7 @@ A future opt-in extension could capture an editorial sequence only when confirma
 6. Confirm a snapshot, refresh and restart. Without reopening the DB, show only proven captured changes. After explicit DB reload, reconstruct the same pending decisions. Test keyboard and Back on wide and narrow layouts, including a card beyond the first page. Count one decision per exact occurrence even when the evidence appears elsewhere on the board.
 
 The first implementation should show an accurate count, an exact route back to the original evidence and a stable prior-visit comparison in this fixture. A later usability run can measure how many actions it takes to reach the next decision and whether the source cut or stale data is misread. The existing open items supply precedents for status consistency and explicit refresh. [Open items](OPEN-ITEMS.md)
+
+## Start a claim from an accepted finding
+
+Select a recorded check with an accepted finding whose source still matches the loaded workspace. **Use sample in claim draft** reads the store again and checks the exact row, status, store and source before attaching the sample. Leaving the detail cancels the destination. An existing attachment to another sample or a populated draft for another study stays intact. The action carries no editorial role, finding verdict or new wording. Export remains a separate reviewed action. [Draft workflow](CLAIM-DRAFTS.md) · [Window tests](../ui/src/solution/inbox/tests.rs)

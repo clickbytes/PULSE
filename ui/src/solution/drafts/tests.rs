@@ -5,10 +5,18 @@ use egui_kittest::{kittest::Queryable, Harness};
 const DOC: &str = "lab-01/latency/papers/claims/C-0013.md";
 
 fn window(w: Workspace, commands: Vec<Navigate>) -> Harness<'static, PulseApp> {
+    window_at(w, commands, OpenedFrom::Memory)
+}
+
+fn window_at(
+    w: Workspace,
+    commands: Vec<Navigate>,
+    origin: OpenedFrom,
+) -> Harness<'static, PulseApp> {
     let mut app = PulseApp::new(None);
     let s = &mut app.model.solution;
     s.active = true;
-    s.install(Box::new(w), false);
+    s.install_prepared(Box::new(w), origin, Comparison::Previous(None));
     for cmd in commands {
         s.nav.apply(s.workspace.as_ref().unwrap(), cmd).unwrap();
     }
@@ -19,6 +27,74 @@ fn window(w: Workspace, commands: Vec<Navigate>) -> Harness<'static, PulseApp> {
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     click(&mut h, "Draft claim");
     h
+}
+
+#[test]
+fn file_origin_and_applied_local_sources_isolate_draft_buffers() {
+    let tmp = tempfile::tempdir().unwrap();
+    let a = tmp.path().join("a.json");
+    let b = tmp.path().join("b.json");
+    let origin = |path: &Path| OpenedFrom::Manifest {
+        path: path.into(),
+        mapping: None,
+    };
+    let w = workspace();
+    let raw = w.receipt.manifest.clone();
+    let map = w.mapping.clone();
+    std::fs::write(&a, &raw).unwrap();
+    std::fs::write(&b, &raw).unwrap();
+    let mut h = window_at(
+        w,
+        vec![
+            Navigate::Document(DOC.into()),
+            Navigate::Sample("A-02".into()),
+        ],
+        origin(&a),
+    );
+    press(&mut h, "Attach sample · A-02");
+    fill(&mut h);
+    press(&mut h, "Preview claim");
+    edit(&mut h, 7, tmp.path().join("private.md").to_str().unwrap());
+    let assert_private = |h: &Harness<'_, PulseApp>| {
+        assert_eq!(buffer(h).claim.title, "Latency bound");
+        assert_eq!(buffer(h).sample.as_ref().unwrap().sample(), "A-02");
+        assert!(buffer(h).output.ends_with("private.md"));
+        assert!(buffer(h).preview.is_none());
+    };
+    let switch = |h: &mut Harness<'_, PulseApp>, path: &Path, map: &Mapping| {
+        let w = Workspace::load(raw.clone(), map).unwrap();
+        h.state_mut().model.solution.install_prepared(
+            Box::new(w),
+            origin(path),
+            Comparison::Previous(None),
+        );
+        h.run();
+        click(h, "Draft claim");
+    };
+    h.key_press(egui::Key::F5);
+    settle(&mut h);
+    click(&mut h, "Draft claim");
+    assert_private(&h);
+    switch(&mut h, &b, &map);
+    assert!(buffer(&h).claim.title.is_empty());
+    assert!(buffer(&h).output.is_empty());
+    assert!(buffer(&h).sample.is_none());
+    switch(&mut h, &a, &map);
+    assert_private(&h);
+
+    let mut remapped = map.clone();
+    let local = remapped.get_mut("papers").unwrap();
+    let changed = tmp.path().join("different-papers");
+    let record = Path::new("claims/C-0013.md");
+    std::fs::create_dir_all(changed.join("claims")).unwrap();
+    std::fs::copy(local.path.join(record), changed.join(record)).unwrap();
+    local.path = changed;
+    switch(&mut h, &a, &remapped);
+    assert!(buffer(&h).claim.title.is_empty());
+    assert!(buffer(&h).output.is_empty());
+    assert!(buffer(&h).sample.is_none());
+    switch(&mut h, &a, &map);
+    assert_private(&h);
 }
 
 fn edit(h: &mut Harness<'_, PulseApp>, index: usize, value: &str) {
@@ -57,7 +133,7 @@ fn fill(h: &mut Harness<'_, PulseApp>) {
 
 fn buffer<'a>(h: &'a Harness<'_, PulseApp>) -> &'a Buffer {
     let s = &h.state().model.solution;
-    &s.drafts.buffers[&s.workspace.as_ref().unwrap().receipt.manifest_hash]
+    &s.drafts.buffers[&draft_key(&s.opened_from, s.workspace.as_ref().unwrap()).unwrap()]
 }
 
 #[test]
