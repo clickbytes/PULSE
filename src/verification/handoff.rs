@@ -1,0 +1,572 @@
+//! Explicit, local exchange of an assessed sample observation between solution studies.
+//! Disabling the policy blocks new proposals, approvals and deliveries. A delivery
+//! remains readable and answerable by its exact recipient while its route stays valid.
+use super::{
+    read_task, required, storage, CheckResult, Decision, FrozenInput, Result, VerificationStore,
+};
+use crate::{
+    git::Error,
+    solution::{
+        digest,
+        relations::{Endpoint, EntityKind},
+        Kind, Workspace,
+    },
+};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
+use serde::{Deserialize, Serialize};
+
+pub(super) fn initialize(tx: &Transaction<'_>) -> Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE handoff_policy (lab TEXT NOT NULL, solution TEXT NOT NULL,
+            enabled INTEGER NOT NULL, generation INTEGER NOT NULL, PRIMARY KEY(lab, solution));
+         CREATE TABLE handoffs (id TEXT PRIMARY KEY NOT NULL, dedup TEXT UNIQUE NOT NULL, state TEXT NOT NULL);
+         CREATE TABLE handoff_commands (id TEXT PRIMARY KEY NOT NULL, request TEXT NOT NULL, outcome TEXT NOT NULL);
+         PRAGMA user_version = 2;",
+    ).map_err(storage)?;
+    Ok(())
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum HandoffAction {
+    SetEnabled {
+        enabled: bool,
+        actor: String,
+    },
+    Propose {
+        task: String,
+        attempt: String,
+        recipient: String,
+        purpose: String,
+        author: String,
+        forward_from: Option<String>,
+    },
+    Approve {
+        handoff: String,
+        reviewer: String,
+    },
+    Deliver {
+        handoff: String,
+        approval: String,
+        actor: String,
+    },
+    Respond {
+        handoff: String,
+        recipient: Endpoint,
+        decision: RecipientDecision,
+        actor: String,
+        reason: String,
+    },
+    Withdraw {
+        handoff: String,
+        actor: String,
+        reason: String,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecipientDecision {
+    Dismiss,
+    Defer,
+    RequestVerification,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct HandoffPayload {
+    pub finding: String,
+    pub assessment: String,
+    pub sample: String,
+    pub value: f64,
+    pub unit: String,
+    pub threshold: f64,
+    pub result: CheckResult,
+    pub input_hash: String,
+    pub document: FrozenInput,
+    pub measurement: FrozenInput,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct Approval {
+    pub id: String,
+    pub reviewer: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct Delivery {
+    pub id: String,
+    pub actor: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct RecipientResponse {
+    pub id: String,
+    pub actor: String,
+    pub decision: RecipientDecision,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct Withdrawal {
+    pub id: String,
+    pub actor: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Handoff {
+    pub id: String,
+    pub lab: String,
+    pub solution: String,
+    pub task: String,
+    pub attempt: String,
+    pub policy_generation: i64,
+    pub sender: Endpoint,
+    pub recipient: Endpoint,
+    pub route: Vec<Endpoint>,
+    pub forward_from: Option<String>,
+    pub purpose: String,
+    pub author: String,
+    pub payload: HandoffPayload,
+    pub approval: Option<Approval>,
+    pub delivery: Option<Delivery>,
+    pub response: Option<RecipientResponse>,
+    pub withdrawal: Option<Withdrawal>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum HandoffOutcome {
+    Policy { enabled: bool, generation: i64 },
+    Proposed { handoff: String },
+    Approved { approval: Approval },
+    Delivered { delivery: Delivery },
+    Responded { response: RecipientResponse },
+    Withdrawn { withdrawal: Withdrawal },
+}
+
+impl VerificationStore {
+    pub fn execute_handoff(
+        &mut self,
+        command_id: &str,
+        workspace: &Workspace,
+        action: &HandoffAction,
+    ) -> Result<HandoffOutcome> {
+        required(command_id, "handoff command ID")?;
+        let scope = (&workspace.manifest.lab_id, &workspace.manifest.solution_id);
+        let request = serde_json::to_string(&(scope, &workspace.receipt.manifest_hash, action))?;
+        let tx = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(storage)?;
+        let prior: Option<(String, String)> = tx
+            .query_row(
+                "SELECT request, outcome FROM handoff_commands WHERE id = ?1",
+                [command_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
+            .map_err(storage)?;
+        if let Some((previous, outcome)) = prior {
+            if previous != request {
+                return Err(Error("conflicting handoff command ID".into()));
+            }
+            return Ok(serde_json::from_str(&outcome)?);
+        }
+        let outcome = apply(&tx, command_id, workspace, action)?;
+        tx.execute(
+            "INSERT INTO handoff_commands (id, request, outcome) VALUES (?1, ?2, ?3)",
+            params![command_id, request, serde_json::to_string(&outcome)?],
+        )
+        .map_err(storage)?;
+        tx.commit().map_err(storage)?;
+        Ok(outcome)
+    }
+
+    /// Local audit view, including disabled or withdrawn handoffs.
+    pub fn handoff(&self, id: &str) -> Result<Option<Handoff>> {
+        read(&self.connection, id)
+    }
+
+    /// Recipient view. Auditable records remain in the local store if access later changes.
+    pub fn handoff_for(
+        &self,
+        workspace: &Workspace,
+        recipient: &Endpoint,
+        id: &str,
+    ) -> Result<Handoff> {
+        let handoff = scoped(&self.connection, workspace, id)?;
+        recipient_access(workspace, &handoff, recipient)?;
+        check_route(&self.connection, workspace, &handoff)?;
+        Ok(handoff)
+    }
+}
+
+fn read(connection: &Connection, id: &str) -> Result<Option<Handoff>> {
+    connection
+        .query_row("SELECT state FROM handoffs WHERE id = ?1", [id], |row| {
+            row.get::<_, String>(0)
+        })
+        .optional()
+        .map_err(storage)?
+        .map(|state| Ok(serde_json::from_str(&state)?))
+        .transpose()
+}
+
+fn scoped(connection: &Connection, workspace: &Workspace, id: &str) -> Result<Handoff> {
+    read(connection, id)?
+        .filter(|item| {
+            item.lab == workspace.manifest.lab_id && item.solution == workspace.manifest.solution_id
+        })
+        .ok_or_else(|| Error("handoff unavailable in this solution".into()))
+}
+
+fn study(workspace: &Workspace, id: &str) -> Result<Endpoint> {
+    if !workspace
+        .manifest
+        .nodes
+        .iter()
+        .any(|node| node.id == id && node.kind == Kind::Research)
+    {
+        return Err(Error(
+            "handoff recipient or sender must be a research study in this solution".into(),
+        ));
+    }
+    Ok(Endpoint {
+        kind: EntityKind::Study,
+        key: format!(
+            "{}/{}/{id}",
+            workspace.manifest.lab_id, workspace.manifest.solution_id
+        ),
+        revision: workspace.receipt.manifest_hash.clone(),
+    })
+}
+
+fn policy(connection: &Connection, workspace: &Workspace) -> Result<(bool, i64)> {
+    Ok(connection
+        .query_row(
+            "SELECT enabled, generation FROM handoff_policy WHERE lab = ?1 AND solution = ?2",
+            params![workspace.manifest.lab_id, workspace.manifest.solution_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(storage)?
+        .unwrap_or((false, 0)))
+}
+
+fn source(
+    connection: &Connection,
+    workspace: &Workspace,
+    task: &str,
+    attempt: &str,
+) -> Result<(Endpoint, HandoffPayload)> {
+    let task = read_task(connection, task)?
+        .ok_or_else(|| Error("handoff source task unavailable".into()))?;
+    let target = &task.target;
+    let pins_match = |input: &FrozenInput| {
+        workspace
+            .receipt
+            .versions
+            .get(&input.repository)
+            .is_some_and(|version| {
+                version.revision == input.revision
+                    && version
+                        .files
+                        .get(&input.path)
+                        .is_some_and(|stamp| stamp.hash == input.hash && stamp.bytes == input.bytes)
+            })
+    };
+    let doc = workspace
+        .view
+        .documents
+        .get(target.document())
+        .filter(|doc| {
+            doc.measurement.as_deref().is_some_and(|key| {
+                key == format!(
+                    "{}/{}",
+                    target.inputs.measurement.repository, target.inputs.measurement.path
+                ) && workspace.view.series.contains_key(key)
+            })
+        })
+        .ok_or_else(|| Error("handoff source document or sample unavailable".into()))?;
+    if target.lab() != workspace.manifest.lab_id
+        || target.solution() != workspace.manifest.solution_id
+        || target.inputs.manifest_hash != workspace.receipt.manifest_hash
+        || !pins_match(&target.inputs.document_input)
+        || !pins_match(&target.inputs.measurement)
+    {
+        return Err(Error(
+            "handoff source pins changed or belong to another solution".into(),
+        ));
+    }
+    let sender = study(workspace, &doc.node)?;
+    let attempt = task
+        .attempts
+        .last()
+        .filter(|item| item.id == attempt)
+        .ok_or_else(|| Error("handoff source attempt stale".into()))?;
+    let assessment = attempt
+        .assessment
+        .as_ref()
+        .filter(|item| item.decision == Decision::Accept)
+        .ok_or_else(|| Error("handoff source needs an accepted finding".into()))?;
+    let observation = attempt
+        .observation
+        .as_ref()
+        .filter(|item| item.input_hash == target.hash())
+        .ok_or_else(|| Error("handoff observation unavailable".into()))?;
+    let payload = HandoffPayload {
+        finding: assessment.finding.clone(),
+        assessment: assessment.id.clone(),
+        sample: target.sample().into(),
+        value: observation
+            .value
+            .ok_or_else(|| Error("handoff sample unavailable".into()))?,
+        unit: observation.unit.clone(),
+        threshold: observation.threshold,
+        result: observation.result,
+        input_hash: target.hash().into(),
+        document: target.inputs.document_input.clone(),
+        measurement: target.inputs.measurement.clone(),
+    };
+    Ok((sender, payload))
+}
+
+fn check_route(connection: &Connection, workspace: &Workspace, handoff: &Handoff) -> Result<()> {
+    let mut previous = handoff.forward_from.as_deref().map(str::to_owned);
+    let mut visited = std::collections::BTreeSet::from([handoff.id.clone()]);
+    if handoff.withdrawal.is_some() {
+        return Err(Error("handoff withdrawn".into()));
+    }
+    while let Some(id) = previous {
+        if !visited.insert(id.clone()) {
+            return Err(Error("cyclic handoff history".into()));
+        }
+        let ancestor = scoped(connection, workspace, &id)?;
+        if ancestor.withdrawal.is_some() || ancestor.delivery.is_none() {
+            return Err(Error("handoff ancestor withdrawn or undelivered".into()));
+        }
+        previous = ancestor.forward_from;
+    }
+    Ok(())
+}
+
+fn recipient_access(workspace: &Workspace, handoff: &Handoff, recipient: &Endpoint) -> Result<()> {
+    let id = handoff
+        .recipient
+        .key
+        .rsplit_once('/')
+        .map(|(_, node)| node)
+        .ok_or_else(|| Error("invalid stored recipient".into()))?;
+    if handoff.delivery.is_none()
+        || recipient != &handoff.recipient
+        || *recipient != study(workspace, id)?
+    {
+        return Err(Error(
+            "handoff unavailable to this recipient at this revision".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn apply(
+    tx: &Transaction<'_>,
+    command_id: &str,
+    workspace: &Workspace,
+    action: &HandoffAction,
+) -> Result<HandoffOutcome> {
+    let (enabled, generation) = policy(tx, workspace)?;
+    let id = match action {
+        HandoffAction::SetEnabled {
+            enabled: requested,
+            actor,
+        } => {
+            required(actor, "policy actor")?;
+            let generation = if *requested != enabled {
+                generation
+                    .checked_add(1)
+                    .ok_or_else(|| Error("handoff policy generation exhausted".into()))?
+            } else {
+                generation
+            };
+            tx.execute(
+                "INSERT INTO handoff_policy(lab, solution, enabled, generation) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(lab, solution) DO UPDATE SET enabled = excluded.enabled, generation = excluded.generation",
+                params![workspace.manifest.lab_id, workspace.manifest.solution_id, requested, generation],
+            ).map_err(storage)?;
+            return Ok(HandoffOutcome::Policy {
+                enabled: *requested,
+                generation,
+            });
+        }
+        HandoffAction::Propose {
+            task,
+            attempt,
+            recipient,
+            purpose,
+            author,
+            forward_from,
+        } => {
+            if !enabled {
+                return Err(Error("local handoff policy disabled".into()));
+            }
+            required(purpose, "handoff purpose")?;
+            required(author, "handoff author")?;
+            let recipient = study(workspace, recipient)?;
+            let (origin, payload) = source(tx, workspace, task, attempt)?;
+            let (sender, mut route) = if let Some(parent) = forward_from {
+                let parent = scoped(tx, workspace, parent)?;
+                recipient_access(workspace, &parent, &parent.recipient)?;
+                check_route(tx, workspace, &parent)?;
+                if parent.task != *task || parent.attempt != *attempt || parent.payload != payload {
+                    return Err(Error("forwarded handoff source differs from parent".into()));
+                }
+                (parent.recipient, parent.route)
+            } else {
+                (origin.clone(), vec![origin])
+            };
+            if route.contains(&recipient) {
+                return Err(Error("handoff route repeats a study".into()));
+            }
+            route.push(recipient.clone());
+            let id = format!("handoff:{command_id}");
+            let handoff = Handoff {
+                id: id.clone(),
+                lab: workspace.manifest.lab_id.clone(),
+                solution: workspace.manifest.solution_id.clone(),
+                task: task.clone(),
+                attempt: attempt.clone(),
+                policy_generation: generation,
+                sender,
+                recipient,
+                route,
+                forward_from: forward_from.clone(),
+                purpose: purpose.trim().into(),
+                author: author.clone(),
+                payload,
+                approval: None,
+                delivery: None,
+                response: None,
+                withdrawal: None,
+            };
+            let dedup = digest(&serde_json::to_vec(&(
+                &handoff.payload.finding,
+                &handoff.recipient,
+                &handoff.purpose,
+            ))?);
+            let count = tx.execute(
+                "INSERT INTO handoffs(id, dedup, state) VALUES (?1, ?2, ?3) ON CONFLICT(dedup) DO NOTHING",
+                params![id, dedup, serde_json::to_string(&handoff)?],
+            ).map_err(storage)?;
+            if count == 0 {
+                return Err(Error(
+                    "handoff for this finding, recipient and purpose already exists".into(),
+                ));
+            }
+            return Ok(HandoffOutcome::Proposed { handoff: id });
+        }
+        HandoffAction::Approve { handoff, .. }
+        | HandoffAction::Deliver { handoff, .. }
+        | HandoffAction::Respond { handoff, .. }
+        | HandoffAction::Withdraw { handoff, .. } => handoff,
+    };
+    let mut handoff = scoped(tx, workspace, id)?;
+    if matches!(
+        action,
+        HandoffAction::Approve { .. } | HandoffAction::Deliver { .. }
+    ) {
+        if !enabled || handoff.policy_generation != generation {
+            return Err(Error(
+                "handoff policy disabled or approval generation stale".into(),
+            ));
+        }
+        check_route(tx, workspace, &handoff)?;
+        let (_, payload) = source(tx, workspace, &handoff.task, &handoff.attempt)?;
+        if payload != handoff.payload {
+            return Err(Error(
+                "handoff payload differs from the original proposal".into(),
+            ));
+        }
+    }
+    let outcome = match action {
+        HandoffAction::Approve { reviewer, .. } => {
+            required(reviewer, "handoff reviewer")?;
+            if handoff.approval.is_some() {
+                return Err(Error("handoff already approved".into()));
+            }
+            let approval = Approval {
+                id: format!("approval:{command_id}"),
+                reviewer: reviewer.clone(),
+            };
+            handoff.approval = Some(approval.clone());
+            HandoffOutcome::Approved { approval }
+        }
+        HandoffAction::Deliver {
+            approval, actor, ..
+        } => {
+            required(actor, "delivery actor")?;
+            if handoff.delivery.is_some()
+                || !handoff
+                    .approval
+                    .as_ref()
+                    .is_some_and(|item| item.id == *approval)
+            {
+                return Err(Error(
+                    "missing, stale or already used handoff approval".into(),
+                ));
+            }
+            let delivery = Delivery {
+                id: format!("delivery:{command_id}"),
+                actor: actor.clone(),
+            };
+            handoff.delivery = Some(delivery.clone());
+            HandoffOutcome::Delivered { delivery }
+        }
+        HandoffAction::Respond {
+            recipient,
+            decision,
+            actor,
+            reason,
+            ..
+        } => {
+            recipient_access(workspace, &handoff, recipient)?;
+            check_route(tx, workspace, &handoff)?;
+            required(actor, "response actor")?;
+            required(reason, "response reason")?;
+            if handoff.response.is_some() {
+                return Err(Error("handoff already answered".into()));
+            }
+            let response = RecipientResponse {
+                id: format!("response:{command_id}"),
+                actor: actor.clone(),
+                decision: *decision,
+                reason: reason.clone(),
+            };
+            handoff.response = Some(response.clone());
+            HandoffOutcome::Responded { response }
+        }
+        HandoffAction::Withdraw { actor, reason, .. } => {
+            required(actor, "withdrawal actor")?;
+            required(reason, "withdrawal reason")?;
+            if handoff.withdrawal.is_some() {
+                return Err(Error("handoff already withdrawn".into()));
+            }
+            let withdrawal = Withdrawal {
+                id: format!("withdrawal:{command_id}"),
+                actor: actor.clone(),
+                reason: reason.clone(),
+            };
+            handoff.withdrawal = Some(withdrawal.clone());
+            HandoffOutcome::Withdrawn { withdrawal }
+        }
+        HandoffAction::SetEnabled { .. } | HandoffAction::Propose { .. } => {
+            unreachable!("command already handled")
+        }
+    };
+    tx.execute(
+        "UPDATE handoffs SET state = ?2 WHERE id = ?1",
+        params![id, serde_json::to_string(&handoff)?],
+    )
+    .map_err(storage)?;
+    Ok(outcome)
+}

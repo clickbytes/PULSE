@@ -5,10 +5,20 @@ use pulse::{
     formats, inputs, pins, record, registry, relations, rules, since, timeline, workspace,
 };
 use serde_json::Value;
+mod verify_cli;
 
 const USAGE: &str = "pulse <command> [options]
 
   solution check <file>                           validate a research solution offline
+  verify queue DB --receipt FILE [--map FILE] --actor NAME --id ID
+  verify list DB
+  verify handoff DB --manifest FILE --map FILE --id COMMAND --action JSON
+  verify receive DB --manifest FILE --map FILE --id HANDOFF --recipient STUDY
+  verify audit DB --id HANDOFF
+  verify run|retry|propose|accept|dismiss DB --id ID --task TASK --attempt ATTEMPT
+         [--actor NAME] [--finding FINDING --reason TEXT]
+  solution neighbors <file> --map FILE --select KEY [--offset N] [--limit N]
+  solution reviews <file> --journal FILE --at SEQUENCE [--through SEQUENCE]
   solution inspect|capture|reopen|compare <file> [--map FILE] [--state FILE] [--keep] [--select KEY] [--sample ID]
   workspace <root> [--no-status] [--inbox]        every submodule against the commit the workspace pins;
                                                   --inbox adds what waits for a decision in each
@@ -72,6 +82,7 @@ fn run(args: &[String]) -> Result<Value> {
     let manifest = opt(rest, "--manifest").unwrap_or_else(|| "manifest.json".into());
     match cmd.as_str() {
         "solution" => pulse::solution::cli(rest),
+        "verify" => verify_cli::run(rest),
         "eval" => rules::evaluate(std::path::Path::new(need(&pos, 0)?), &manifest),
         "sample" => rules::sample(
             std::path::Path::new(need(&pos, 0)?),

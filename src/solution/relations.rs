@@ -1,7 +1,7 @@
 use super::{BTreeMap, Error, Result, Workspace};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EntityKind {
     Study,
@@ -9,14 +9,14 @@ pub enum EntityKind {
     Measurement,
 }
 
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 pub struct Endpoint {
     pub kind: EntityKind,
     pub key: String,
     pub revision: String,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EvidenceRole {
     Supports,
@@ -149,7 +149,7 @@ pub struct RelationshipPage<'a> {
 }
 
 /// One graph supplies the node list and all document inspections. Counts count edges.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct RelationshipIndex {
     edges: Vec<Relationship>,
     adjacency: BTreeMap<Endpoint, BTreeMap<Category, Vec<usize>>>,

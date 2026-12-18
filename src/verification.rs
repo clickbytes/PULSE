@@ -1,0 +1,561 @@
+//! Durable state for deterministic local sample checks.
+use crate::{
+    git::Error,
+    solution::{digest, Workspace},
+};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
+use serde::{Deserialize, Serialize};
+use std::{path::Path, time::Duration};
+
+pub mod handoff;
+
+type Result<T> = std::result::Result<T, Error>;
+const POLICY: &str = "sample-threshold/1";
+const APPLICATION_ID: u32 = 0x5055_4c53;
+
+fn storage(error: rusqlite::Error) -> Error {
+    Error(format!("verification store: {error}"))
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FrozenInput {
+    pub repository: String,
+    pub path: String,
+    pub revision: String,
+    pub hash: String,
+    pub bytes: u64,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Inputs {
+    lab: String,
+    solution: String,
+    manifest_hash: String,
+    document: String,
+    document_input: FrozenInput,
+    measurement: FrozenInput,
+    sample: String,
+    value_bits: Option<u64>,
+    threshold_bits: u64,
+    unit: String,
+    policy: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FrozenSample {
+    inputs: Inputs,
+    hash: String,
+}
+
+impl FrozenSample {
+    pub fn from_workspace(workspace: &Workspace, document: &str, sample: &str) -> Result<Self> {
+        let doc = workspace
+            .view
+            .documents
+            .get(document)
+            .ok_or_else(|| Error("verification document unavailable".into()))?;
+        let key = doc
+            .measurement
+            .as_deref()
+            .ok_or_else(|| Error("verification measurement unavailable".into()))?;
+        let (repository, path) = key
+            .split_once('/')
+            .ok_or_else(|| Error("invalid measurement path".into()))?;
+        let series = workspace
+            .view
+            .series
+            .get(key)
+            .ok_or_else(|| Error("verification series unavailable".into()))?;
+        let value = series
+            .samples
+            .get(sample)
+            .ok_or_else(|| Error("verification sample unavailable".into()))?;
+        let pin = |repository: &str, path: &str| {
+            let version = workspace
+                .receipt
+                .versions
+                .get(repository)
+                .ok_or_else(|| Error(format!("missing frozen revision for {repository}")))?;
+            let stamp = version
+                .files
+                .get(path)
+                .ok_or_else(|| Error(format!("missing frozen input {repository}/{path}")))?;
+            Ok::<_, Error>(FrozenInput {
+                repository: repository.into(),
+                path: path.into(),
+                revision: version.revision.clone(),
+                hash: stamp.hash.clone(),
+                bytes: stamp.bytes,
+            })
+        };
+        let inputs = Inputs {
+            lab: workspace.manifest.lab_id.clone(),
+            solution: workspace.manifest.solution_id.clone(),
+            manifest_hash: workspace.receipt.manifest_hash.clone(),
+            document: document.into(),
+            document_input: pin(&doc.repo, &doc.path)?,
+            measurement: pin(repository, path)?,
+            sample: sample.into(),
+            value_bits: value.map(f64::to_bits),
+            threshold_bits: series.threshold.to_bits(),
+            unit: series.unit.clone(),
+            policy: POLICY.into(),
+        };
+        let hash = digest(&serde_json::to_vec(&inputs)?);
+        Ok(Self { inputs, hash })
+    }
+
+    fn validate(&self) -> Result<()> {
+        if self.inputs.policy != POLICY
+            || self.hash != digest(&serde_json::to_vec(&self.inputs)?)
+            || !self.threshold().is_finite()
+            || self.value().is_some_and(|value| !value.is_finite())
+        {
+            return Err(Error("invalid frozen verification inputs".into()));
+        }
+        Ok(())
+    }
+
+    pub fn lab(&self) -> &str {
+        &self.inputs.lab
+    }
+
+    pub fn solution(&self) -> &str {
+        &self.inputs.solution
+    }
+
+    pub fn document(&self) -> &str {
+        &self.inputs.document
+    }
+
+    pub fn sample(&self) -> &str {
+        &self.inputs.sample
+    }
+
+    pub fn hash(&self) -> &str {
+        &self.hash
+    }
+
+    pub fn unit(&self) -> &str {
+        &self.inputs.unit
+    }
+
+    pub fn value(&self) -> Option<f64> {
+        self.inputs.value_bits.map(f64::from_bits)
+    }
+
+    pub fn threshold(&self) -> f64 {
+        f64::from_bits(self.inputs.threshold_bits)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckResult {
+    AboveThreshold,
+    AtOrBelowThreshold,
+    Unavailable,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Observation {
+    pub input_hash: String,
+    pub value: Option<f64>,
+    pub unit: String,
+    pub threshold: f64,
+    pub result: CheckResult,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct ProposedFinding {
+    pub id: String,
+    pub author: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Decision {
+    Accept,
+    Dismiss,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct Assessment {
+    pub id: String,
+    pub finding: String,
+    pub decision: Decision,
+    pub reviewer: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Attempt {
+    pub id: String,
+    pub requested_by: String,
+    pub observation: Option<Observation>,
+    pub finding: Option<ProposedFinding>,
+    pub assessment: Option<Assessment>,
+}
+
+impl Attempt {
+    fn new(command_id: &str, requested_by: &str) -> Self {
+        Self {
+            id: format!("attempt:{command_id}"),
+            requested_by: requested_by.into(),
+            observation: None,
+            finding: None,
+            assessment: None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Task {
+    pub id: String,
+    pub target: FrozenSample,
+    pub attempts: Vec<Attempt>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Action {
+    Queue {
+        target: Box<FrozenSample>,
+        requested_by: String,
+    },
+    Run {
+        task: String,
+        attempt: String,
+    },
+    Propose {
+        task: String,
+        attempt: String,
+        author: String,
+    },
+    Assess {
+        task: String,
+        attempt: String,
+        finding: String,
+        decision: Decision,
+        reviewer: String,
+        reason: String,
+    },
+    Retry {
+        task: String,
+        attempt: String,
+        requested_by: String,
+    },
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Outcome {
+    Queued { task: String, attempt: String },
+    Finished { observation: Observation },
+    Proposed { finding: ProposedFinding },
+    Assessed { assessment: Assessment },
+}
+
+pub struct VerificationStore {
+    connection: Connection,
+}
+
+impl VerificationStore {
+    pub fn open(path: &Path) -> Result<Self> {
+        let mut connection = Connection::open(path).map_err(storage)?;
+        connection
+            .busy_timeout(Duration::from_secs(5))
+            .map_err(storage)?;
+        let tx = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(storage)?;
+        let version: u32 = tx
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(storage)?;
+        let application: u32 = tx
+            .query_row("PRAGMA application_id", [], |row| row.get(0))
+            .map_err(storage)?;
+        match (application, version) {
+            (0, 0) => {
+                let occupied: bool = tx
+                    .query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema)", [], |row| {
+                        row.get(0)
+                    })
+                    .map_err(storage)?;
+                if occupied {
+                    return Err(Error("file is already a different SQLite database".into()));
+                }
+                tx.execute_batch(
+                    "CREATE TABLE verification_tasks (id TEXT PRIMARY KEY NOT NULL, state TEXT NOT NULL);
+                 CREATE TABLE verification_commands (id TEXT PRIMARY KEY NOT NULL, request TEXT NOT NULL, outcome TEXT NOT NULL);
+                 PRAGMA user_version = 1;",
+                ).map_err(storage)?;
+                tx.pragma_update(None, "application_id", APPLICATION_ID)
+                    .map_err(storage)?;
+            }
+            (APPLICATION_ID, 1 | 2) => {}
+            _ => return Err(Error("unsupported verification store version".into())),
+        };
+        if version < 2 {
+            handoff::initialize(&tx)?;
+        }
+        tx.commit().map_err(storage)?;
+        Ok(Self { connection })
+    }
+
+    pub fn task(&self, id: &str) -> Result<Option<Task>> {
+        read_task(&self.connection, id)
+    }
+
+    pub fn tasks(&self) -> Result<Vec<Task>> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT state FROM verification_tasks ORDER BY id")
+            .map_err(storage)?;
+        let rows = statement
+            .query_map([], |row| row.get::<_, String>(0))
+            .map_err(storage)?;
+        rows.map(|row| decode_task(&row.map_err(storage)?))
+            .collect()
+    }
+
+    pub fn execute(&mut self, command_id: &str, action: &Action) -> Result<Outcome> {
+        self.execute_checked(command_id, action, None)
+    }
+
+    /// Bind an interactive action to the exact input shown when its button was drawn.
+    pub fn execute_checked(
+        &mut self,
+        command_id: &str,
+        action: &Action,
+        expected: Option<&str>,
+    ) -> Result<Outcome> {
+        required(command_id, "command ID")?;
+        let request = serde_json::to_string(action)?;
+        let tx = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(storage)?;
+        if let Some(hash) = expected {
+            let matches = match action {
+                Action::Queue { target, .. } => target.hash() == hash,
+                Action::Run { task, .. }
+                | Action::Assess { task, .. }
+                | Action::Retry { task, .. }
+                | Action::Propose { task, .. } => {
+                    read_task(&tx, task)?.is_some_and(|t| t.id == *task && t.target.hash() == hash)
+                }
+            };
+            if !matches {
+                return Err(Error("verification inputs changed, reload tasks".into()));
+            }
+        }
+        let prior: Option<(String, String)> = tx
+            .query_row(
+                "SELECT request, outcome FROM verification_commands WHERE id = ?1",
+                [command_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
+            .map_err(storage)?;
+        if let Some((previous, outcome)) = prior {
+            if previous != request {
+                return Err(Error("conflicting verification command ID".into()));
+            }
+            return Ok(serde_json::from_str(&outcome)?);
+        }
+        let outcome = apply(&tx, command_id, action)?;
+        tx.execute(
+            "INSERT INTO verification_commands (id, request, outcome) VALUES (?1, ?2, ?3)",
+            params![command_id, request, serde_json::to_string(&outcome)?],
+        )
+        .map_err(storage)?;
+        tx.commit().map_err(storage)?;
+        Ok(outcome)
+    }
+}
+
+fn required(value: &str, label: &str) -> Result<()> {
+    if value.trim().is_empty() {
+        return Err(Error(format!("verification requires {label}")));
+    }
+    Ok(())
+}
+
+fn read_task(connection: &Connection, id: &str) -> Result<Option<Task>> {
+    connection
+        .query_row(
+            "SELECT state FROM verification_tasks WHERE id = ?1",
+            [id],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(storage)?
+        .map(|state| decode_task(&state))
+        .transpose()
+}
+
+fn decode_task(data: &str) -> Result<Task> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct StoredTarget {
+        inputs: Inputs,
+        hash: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct StoredTask {
+        id: String,
+        target: StoredTarget,
+        attempts: Vec<Attempt>,
+    }
+
+    let stored: StoredTask = serde_json::from_str(data)?;
+    let target = FrozenSample {
+        inputs: stored.target.inputs,
+        hash: stored.target.hash,
+    };
+    target.validate()?;
+    Ok(Task {
+        id: stored.id,
+        target,
+        attempts: stored.attempts,
+    })
+}
+
+fn apply(tx: &Transaction<'_>, command_id: &str, action: &Action) -> Result<Outcome> {
+    let (task_id, attempt_id) = match action {
+        Action::Queue {
+            target,
+            requested_by,
+        } => {
+            required(requested_by, "requester")?;
+            target.validate()?;
+            let id = format!("task:{command_id}");
+            let attempt = Attempt::new(command_id, requested_by);
+            let outcome = Outcome::Queued {
+                task: id.clone(),
+                attempt: attempt.id.clone(),
+            };
+            let state = Task {
+                id,
+                target: target.as_ref().clone(),
+                attempts: vec![attempt],
+            };
+            tx.execute(
+                "INSERT INTO verification_tasks (id, state) VALUES (?1, ?2)",
+                params![state.id, serde_json::to_string(&state)?],
+            )
+            .map_err(storage)?;
+            return Ok(outcome);
+        }
+        Action::Run { task, attempt }
+        | Action::Propose { task, attempt, .. }
+        | Action::Assess { task, attempt, .. }
+        | Action::Retry { task, attempt, .. } => (task, attempt),
+    };
+    let mut task =
+        read_task(tx, task_id)?.ok_or_else(|| Error("unknown verification task".into()))?;
+    let attempt = task
+        .attempts
+        .last_mut()
+        .filter(|attempt| attempt.id == *attempt_id)
+        .ok_or_else(|| Error("stale verification attempt".into()))?;
+    let outcome = match action {
+        Action::Run { .. } => {
+            if attempt.observation.is_some() {
+                return Err(Error("verification attempt already finished".into()));
+            }
+            task.target.validate()?;
+            let value = task.target.value();
+            let threshold = task.target.threshold();
+            let result = match value {
+                None => CheckResult::Unavailable,
+                Some(value) if value > threshold => CheckResult::AboveThreshold,
+                Some(_) => CheckResult::AtOrBelowThreshold,
+            };
+            let observation = Observation {
+                input_hash: task.target.hash.clone(),
+                value,
+                unit: task.target.unit().into(),
+                threshold,
+                result,
+            };
+            attempt.observation = Some(observation.clone());
+            Outcome::Finished { observation }
+        }
+        Action::Propose { author, .. } => {
+            required(author, "finding author")?;
+            if !attempt
+                .observation
+                .as_ref()
+                .is_some_and(|item| item.result != CheckResult::Unavailable)
+            {
+                return Err(Error("verification observation unavailable".into()));
+            }
+            if attempt.finding.is_some() {
+                return Err(Error("verification finding already proposed".into()));
+            }
+            let finding = ProposedFinding {
+                id: format!("finding:{command_id}"),
+                author: author.clone(),
+            };
+            attempt.finding = Some(finding.clone());
+            Outcome::Proposed { finding }
+        }
+        Action::Assess {
+            finding,
+            decision,
+            reviewer,
+            reason,
+            ..
+        } => {
+            required(reviewer, "reviewer")?;
+            required(reason, "review reason")?;
+            if !attempt
+                .finding
+                .as_ref()
+                .is_some_and(|item| item.id == *finding)
+            {
+                return Err(Error("unknown verification finding for attempt".into()));
+            }
+            if attempt.assessment.is_some() {
+                return Err(Error("verification finding already assessed".into()));
+            }
+            let assessment = Assessment {
+                id: format!("assessment:{command_id}"),
+                finding: finding.clone(),
+                decision: *decision,
+                reviewer: reviewer.clone(),
+                reason: reason.clone(),
+            };
+            attempt.assessment = Some(assessment.clone());
+            Outcome::Assessed { assessment }
+        }
+        Action::Retry { requested_by, .. } => {
+            required(requested_by, "requester")?;
+            if attempt.observation.is_none()
+                || (attempt.finding.is_some() && attempt.assessment.is_none())
+            {
+                return Err(Error("verification attempt still open".into()));
+            }
+            let retry = Attempt::new(command_id, requested_by);
+            let outcome = Outcome::Queued {
+                task: task.id.clone(),
+                attempt: retry.id.clone(),
+            };
+            task.attempts.push(retry);
+            outcome
+        }
+        Action::Queue { .. } => unreachable!("queue creates a task"),
+    };
+    tx.execute(
+        "UPDATE verification_tasks SET state = ?2 WHERE id = ?1",
+        params![task.id, serde_json::to_string(&task)?],
+    )
+    .map_err(storage)?;
+    Ok(outcome)
+}

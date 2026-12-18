@@ -1,5 +1,7 @@
 # `pulse` command line
 
+See [local sample checks and handoffs](LOCAL-VERIFICATION.md) for the SQLite-backed `verify` commands. `solution neighbors FILE --map MAP --select DOCUMENT` paginates incident relationships with `--limit` and `--offset` applied per category. `solution reviews FILE --journal JOURNAL --at N [--through M]` separates the assessments available at recording sequence N from later entries through M. The review journal is supplied explicitly. Its digest and scope are part of the comparison. Impact uses explicit bases active at the historical cut.
+
 Commands print JSON on stdout. The [solution commands](RESEARCH-SOLUTION-PL.md) read manifests, committed Git trees and ordinary folders. `solution check FILE` validates the structure offline. `solution inspect FILE --map LOCAL` reads mapped inputs. `solution capture FILE --map LOCAL --state NEW [--keep] [--select KEY] [--sample ID]` creates a receipt and optionally a sibling `.files` directory. `solution reopen RECEIPT [--map LOCAL]` checks pinned inputs. `solution compare FILE --map LOCAL --state RECEIPT` lists affected studies and files.
 
 For the original Git commands, an absent state file is a first run. A file of the wrong shape, `{}` included, is refused as damage (D26). Revisions default

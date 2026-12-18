@@ -50,6 +50,8 @@ impl Receipt {
 }
 #[derive(Debug, Serialize)]
 pub struct Workspace {
+    #[serde(skip)]
+    pub relationships: relations::RelationshipIndex,
     pub manifest: Manifest,
     pub receipt: Receipt,
     pub view: Projection,
@@ -174,12 +176,15 @@ impl Workspace {
                 view.problems.push(format!("selection unavailable: {k}"))
             }
         }
-        Ok(Self {
+        let mut workspace = Self {
+            relationships: Default::default(),
             manifest: m,
             receipt: r,
             view,
             mapping: map,
-        })
+        };
+        workspace.relationships = relations::RelationshipIndex::from_workspace(&workspace, [])?;
+        Ok(workspace)
     }
     pub fn select(&mut self, key: Option<String>) -> Result<()> {
         if key

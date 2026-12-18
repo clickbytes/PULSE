@@ -5,6 +5,7 @@ mod projection;
 pub mod relations;
 mod snapshot;
 mod source;
+pub mod timeline;
 use crate::git::{Error, Result};
 pub use manifest::*;
 pub use projection::*;
@@ -35,7 +36,12 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     let mut state = None;
     let mut key = None;
     let mut sample = None;
+    let mut offset = 0;
+    let mut limit = 10;
     let mut keep = false;
+    let mut journal = None;
+    let mut at = None;
+    let mut through = u64::MAX;
     let mut it = opts.iter();
     while let Some(k) = it.next() {
         if k == "--keep" {
@@ -46,10 +52,24 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
             .next()
             .ok_or_else(|| Error(format!("missing value for {k}")))?;
         match k.as_str() {
+            "--journal" => journal = Some(v),
+            "--at" => {
+                at = Some(
+                    v.parse::<u64>()
+                        .map_err(|_| Error("invalid --at sequence".into()))?,
+                )
+            }
+            "--through" => {
+                through = v
+                    .parse()
+                    .map_err(|_| Error("invalid --through sequence".into()))?
+            }
             "--map" => map = serde_json::from_slice(&fs::read(v)?)?,
             "--state" => state = Some(Path::new(v)),
             "--select" => key = Some(v.clone()),
             "--sample" => sample = Some(v.clone()),
+            "--offset" => offset = v.parse().map_err(|_| Error("invalid offset".into()))?,
+            "--limit" => limit = v.parse().map_err(|_| Error("invalid limit".into()))?,
             _ => return Err(Error(format!("unknown option {k}"))),
         }
     }
@@ -59,11 +79,30 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     }
     let raw = fs::read_to_string(file)?;
     let m = Manifest::parse(&raw)?;
+    if action == "reviews" {
+        let path = journal.ok_or_else(|| Error("--journal FILE required".into()))?;
+        let cut = at.ok_or_else(|| Error("--at SEQUENCE required".into()))?;
+        let bytes = fs::read(path)?;
+        let reviews: timeline::ReviewJournal = serde_json::from_slice(&bytes)?;
+        let overlay = reviews.at(&m.lab_id, &m.solution_id, cut, through)?;
+        return Ok(json!({"journal_sha256":digest(&bytes),"at":cut,"overlay":overlay}));
+    }
     if action == "check" {
         return Ok(json!({"valid":true,"solution":m.solution_id,"nodes":m.nodes.len()}));
     }
     let mut w = Workspace::load(raw, &map)?;
     match action.as_str() {
+        "neighbors" => {
+            let key = key.ok_or_else(|| Error("--select document key required".into()))?;
+            let endpoint = w
+                .relationships
+                .endpoints(relations::EntityKind::Document, &key)
+                .next()
+                .ok_or_else(|| Error("document unavailable".into()))?;
+            Ok(
+                json!({"endpoint":endpoint,"neighbors":w.relationships.neighbors(endpoint,None,offset,limit),"unavailable":w.view.unavailable,"problems":w.view.problems}),
+            )
+        }
         "inspect" => Ok(json!(w)),
         "capture" => {
             w.select(key)?;

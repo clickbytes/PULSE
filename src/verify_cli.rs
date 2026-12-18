@@ -1,0 +1,131 @@
+//! Trusted creation of a frozen check from a captured solution selection.
+//! No caller-supplied target is deserialized from the command line.
+use pulse::git::{Error, Result};
+use pulse::solution::{Mapping, Workspace};
+use pulse::verification::{Action, Decision, FrozenSample, VerificationStore};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+pub fn run(args: &[String]) -> Result<Value> {
+    let [action, db, rest @ ..] = args else {
+        return Err(Error("verify <operation> <database> [options]".into()));
+    };
+    let mut args = BTreeMap::new();
+    for pair in rest.chunks(2) {
+        let [k, v] = pair else {
+            return Err(Error("expected --option value".into()));
+        };
+        if !k.starts_with("--")
+            || v.trim().is_empty()
+            || args.insert(k.as_str(), v.as_str()).is_some()
+        {
+            return Err(Error(format!("invalid or repeated argument {k}")));
+        }
+    }
+    let take = |map: &mut BTreeMap<&str, &str>, key: &str| {
+        map.remove(key)
+            .map(str::to_owned)
+            .ok_or_else(|| Error(format!("{key} required")))
+    };
+    let path = Path::new(db);
+    if matches!(action.as_str(), "handoff" | "receive" | "audit") {
+        if !path.is_file() {
+            return Err(Error("verification database not found".into()));
+        }
+        let id = take(&mut args, "--id")?;
+        if action == "audit" {
+            if !args.is_empty() {
+                return Err(Error("audit needs only --id".into()));
+            }
+            return Ok(json!(VerificationStore::open(path)?.handoff(&id)?));
+        }
+        let raw = std::fs::read_to_string(take(&mut args, "--manifest")?)?;
+        let map = serde_json::from_slice(&std::fs::read(take(&mut args, "--map")?)?)?;
+        let workspace = Workspace::load(raw, &map)?;
+        if action == "receive" {
+            let recipient = take(&mut args, "--recipient")?;
+            if !args.is_empty() {
+                return Err(Error("unexpected receive option".into()));
+            }
+            let m = &workspace.manifest;
+            let key = format!("{}/{}/{recipient}", m.lab_id, m.solution_id);
+            let endpoint = workspace
+                .relationships
+                .endpoints(pulse::solution::relations::EntityKind::Study, &key)
+                .next()
+                .ok_or_else(|| Error("unknown recipient".into()))?;
+            return Ok(json!(
+                VerificationStore::open(path)?.handoff_for(&workspace, endpoint, &id)?
+            ));
+        }
+        let command = serde_json::from_str(&take(&mut args, "--action")?)?;
+        if !args.is_empty() {
+            return Err(Error("unexpected handoff option".into()));
+        }
+        return Ok(json!(
+            VerificationStore::open(path)?.execute_handoff(&id, &workspace, &command)?
+        ));
+    }
+    if action == "list" && args.is_empty() {
+        if !path.is_file() {
+            return Err(Error("verification database not found".into()));
+        }
+        return Ok(json!(VerificationStore::open(path)?.tasks()?));
+    }
+    let command = take(&mut args, "--id")?;
+    let request = if action == "queue" {
+        let receipt = take(&mut args, "--receipt")?;
+        let map: Mapping = match args.remove("--map") {
+            Some(p) => serde_json::from_slice(&std::fs::read(p)?)?,
+            None => Mapping::new(),
+        };
+        let w = Workspace::reopen(Path::new(&receipt), &map)?;
+        let (Some(key), Some(sample)) = (&w.receipt.selected, &w.receipt.sample) else {
+            return Err(Error("capture a document and sample first".into()));
+        };
+        let target = FrozenSample::from_workspace(&w, key, sample)?;
+        Action::Queue {
+            target: Box::new(target),
+            requested_by: take(&mut args, "--actor")?,
+        }
+    } else {
+        if !path.is_file() {
+            return Err(Error("verification database not found".into()));
+        }
+        let task = take(&mut args, "--task")?;
+        let attempt = take(&mut args, "--attempt")?;
+        match action.as_str() {
+            "run" => Action::Run { task, attempt },
+            "propose" => Action::Propose {
+                task,
+                attempt,
+                author: take(&mut args, "--actor")?,
+            },
+            "retry" => Action::Retry {
+                task,
+                attempt,
+                requested_by: take(&mut args, "--actor")?,
+            },
+            "accept" | "dismiss" => Action::Assess {
+                task,
+                attempt,
+                finding: take(&mut args, "--finding")?,
+                decision: if action == "accept" {
+                    Decision::Accept
+                } else {
+                    Decision::Dismiss
+                },
+                reviewer: take(&mut args, "--actor")?,
+                reason: take(&mut args, "--reason")?,
+            },
+            _ => return Err(Error(format!("unknown verification operation {action}"))),
+        }
+    };
+    if let Some(key) = args.keys().next() {
+        return Err(Error(format!("unexpected argument {key}")));
+    }
+    Ok(json!(
+        VerificationStore::open(path)?.execute(&command, &request)?
+    ))
+}

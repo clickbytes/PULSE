@@ -16,5 +16,6 @@ pub mod since;
 pub mod solution;
 pub mod state;
 pub mod timeline;
+pub mod verification;
 pub mod view;
 pub mod workspace;
