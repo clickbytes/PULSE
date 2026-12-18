@@ -7,6 +7,8 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBe
 use serde::{Deserialize, Serialize};
 use std::{path::Path, time::Duration};
 
+#[cfg(test)]
+mod crash_tests;
 pub mod handoff;
 
 type Result<T> = std::result::Result<T, Error>;
@@ -372,7 +374,11 @@ impl VerificationStore {
             params![command_id, request, serde_json::to_string(&outcome)?],
         )
         .map_err(storage)?;
+        #[cfg(test)]
+        crash_tests::abort_at("before commit", command_id);
         tx.commit().map_err(storage)?;
+        #[cfg(test)]
+        crash_tests::abort_at("after commit", command_id);
         Ok(outcome)
     }
 }
