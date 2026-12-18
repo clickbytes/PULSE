@@ -1,0 +1,1102 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "claim",
+  "title": "Claim editor: C-017@2",
+  "doc": "The claim editor of scenario S-C. The status is derived and always comes with its why. Structured fields follow docs/examples/experiments/claim-draft.json (statement, quantifier, scope, criterion, assumptions). Overlays: the impact preview, a peek and a hover card. peek and hover are separate templates, so the frame can also show them over other documents (the problem scenario peeks C-017 from the data editor).",
+  "source": "docs/RESEARCH-MODEL-PL.md sections 3, 4 and scenario S-C; Visual Studio editor with CodeLens, Peek and refactor preview",
+  "origin": "static",
+  "plan": {
+    "phase": "S3",
+    "status": "planned",
+    "pulse": "ui/src/solution/board/document.rs; ui/src/solution/drafts.rs",
+    "note": "New claim editor."
+  },
+  "params": {
+    "body": [
+      "k"
+    ]
+  },
+  "templates": {
+    "body": {
+      "id": "claim.body",
+      "type": "Stack",
+      "props": {
+        "style": "inside"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "style": "stripx"
+          },
+          "children": [
+            {
+              "id": "claim.chip",
+              "type": "Token",
+              "props": {
+                "text": "{@k}",
+                "color": "kind-claim"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "@k"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{claimdoc.header.kind} · {claimdoc.header.rev} · {claimdoc.header.revNote}",
+                "style": "small",
+                "tone": "mut"
+              }
+            },
+            {
+              "type": "Spacer"
+            },
+            {
+              "type": "Pill",
+              "props": {
+                "text": "{claimdoc.header.status}",
+                "tone": "{claimdoc.header.tone}"
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "derived, not set",
+                "style": "small",
+                "tone": "mut"
+              }
+            }
+          ],
+          "origin": "declared"
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{claimdoc.statement.text}",
+            "style": "h2"
+          },
+          "origin": "recorded"
+        },
+        {
+          "type": "Use",
+          "props": {
+            "template": "claim.impact"
+          },
+          "note": "Inline under the title, like an embedded peek: it pushes the editor content down."
+        },
+        {
+          "type": "Use",
+          "props": {
+            "template": "claim.peek"
+          },
+          "note": "Inline under the title, like an embedded peek: it pushes the editor content down."
+        },
+        {
+          "type": "Shade",
+          "children": [
+            {
+              "type": "Label",
+              "props": {
+                "text": "Why this status"
+              }
+            },
+            {
+              "type": "Repeat",
+              "props": {
+                "over": "claimdoc.why",
+                "as": "w"
+              },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "style": "xrow",
+                    "wrap": true
+                  },
+                  "children": [
+                    {
+                      "type": "Icon",
+                      "props": {
+                        "name": "{@w.icon}",
+                        "tone": "mut"
+                      }
+                    },
+                    {
+                      "type": "Text",
+                      "props": {
+                        "text": "{@w.text}",
+                        "style": "small"
+                      }
+                    },
+                    {
+                      "type": "Spacer"
+                    },
+                    {
+                      "type": "OriginBadge",
+                      "props": {
+                        "origin": "{@w.origin}",
+                        "source": "{@w.source}"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "origin": "declared"
+        },
+        {
+          "id": "claim.lens",
+          "type": "CodeLens",
+          "children": [
+            {
+              "id": "claim.lens.supports",
+              "type": "Button",
+              "props": {
+                "label": "{claimdoc.lens.supports}",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "F-042"
+                  },
+                  {
+                    "do": "set",
+                    "state": "hover",
+                    "value": "F-042"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "claim.lens.challenges",
+              "type": "Button",
+              "props": {
+                "label": "{claimdoc.lens.challenges}",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "F-057"
+                  },
+                  {
+                    "do": "set",
+                    "state": "hover",
+                    "value": "F-057"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "claim.lens.checks",
+              "type": "Button",
+              "props": {
+                "label": "{claimdoc.lens.checks}",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "activity",
+                    "value": "checks"
+                  },
+                  {
+                    "do": "set",
+                    "state": "sidebar",
+                    "value": true
+                  }
+                ]
+              }
+            },
+            {
+              "id": "claim.lens.revisions",
+              "type": "Button",
+              "props": {
+                "label": "{claimdoc.lens.revisions}",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Timeline"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "C-017"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "claim.lens.reviewed",
+              "type": "Button",
+              "props": {
+                "label": "reviewed at {$reviewedAt}",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "activity",
+                    "value": "history"
+                  },
+                  {
+                    "do": "set",
+                    "state": "sidebar",
+                    "value": true
+                  }
+                ]
+              },
+              "origin": "simulated",
+              "note": "Visit baseline of the mockup; Mark as reviewed moves it to R-041."
+            }
+          ],
+          "origin": "computed",
+          "plan": {
+            "phase": "S3",
+            "status": "planned",
+            "pulse": "src/solution/relations.rs; ui/src/solution/checks.rs",
+            "note": "CodeLens: balance, checks, revisions, last review."
+          }
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "children": [
+            {
+              "id": "claim.compare",
+              "type": "Button",
+              "props": {
+                "label": "Compare with @1",
+                "icon": "branch",
+                "variant": "soft"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "compare",
+                    "value": [
+                      "C-017@1",
+                      "C-017@2"
+                    ]
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Compare"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "C-017"
+                  }
+                ]
+              },
+              "plan": {
+                "phase": "S3",
+                "status": "planned",
+                "pulse": "src/solution/compare.rs; ui/src/solution/comparison.rs"
+              }
+            },
+            {
+              "id": "claim.impact.open",
+              "type": "Button",
+              "props": {
+                "label": "Preview impact of narrowing the scope",
+                "icon": "alert",
+                "variant": "soft"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "impact",
+                    "value": true
+                  }
+                ]
+              },
+              "plan": {
+                "phase": "S3",
+                "status": "planned",
+                "pulse": "src/solution/relations.rs",
+                "note": "Refactor preview: what a narrower scope would touch; nothing is saved from the preview."
+              }
+            },
+            {
+              "id": "claim.refs",
+              "type": "Button",
+              "props": {
+                "label": "Find all references (Shift+F12)",
+                "icon": "search",
+                "variant": "soft"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "activity",
+                    "value": "search"
+                  },
+                  {
+                    "do": "set",
+                    "state": "sidebar",
+                    "value": true
+                  },
+                  {
+                    "do": "set",
+                    "state": "query",
+                    "value": "C-017"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "claim.peek-f057",
+              "type": "Button",
+              "props": {
+                "label": "Peek F-057",
+                "icon": "expand",
+                "variant": "soft"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "peek",
+                    "value": "F-057"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "claim.statement",
+          "type": "Card",
+          "props": {
+            "icon": "file",
+            "title": "Statement"
+          },
+          "slots": {
+            "body": [
+              {
+                "type": "KeyValue",
+                "props": {
+                  "key": "Statement",
+                  "value": "{claimdoc.statement.text}"
+                },
+                "slots": {
+                  "valueNodes": [
+                    {
+                      "type": "OriginBadge",
+                      "props": {
+                        "origin": "{claimdoc.statement.origin}",
+                        "source": "{claimdoc.statement.source}"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "origin": "recorded",
+          "note": "Every field says where it comes from; a field that nobody recorded says so (absent)."
+        },
+        {
+          "id": "claim.scope",
+          "type": "Card",
+          "props": {
+            "icon": "target",
+            "title": "Quantifier & scope"
+          },
+          "slots": {
+            "body": [
+              {
+                "type": "KeyValue",
+                "props": {
+                  "key": "Quantifier",
+                  "value": "{claimdoc.quantifier.text}"
+                },
+                "slots": {
+                  "valueNodes": [
+                    {
+                      "type": "OriginBadge",
+                      "props": {
+                        "origin": "{claimdoc.quantifier.origin}",
+                        "source": "{claimdoc.quantifier.source}"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "KeyValue",
+                "props": {
+                  "key": "Scope",
+                  "value": "{claimdoc.scope.text}"
+                },
+                "slots": {
+                  "valueNodes": [
+                    {
+                      "type": "OriginBadge",
+                      "props": {
+                        "origin": "{claimdoc.scope.origin}",
+                        "source": "{claimdoc.scope.source}"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "origin": "declared",
+          "note": "Every field says where it comes from; a field that nobody recorded says so (absent)."
+        },
+        {
+          "id": "claim.criterion",
+          "type": "Card",
+          "props": {
+            "icon": "check",
+            "title": "Criterion"
+          },
+          "slots": {
+            "body": [
+              {
+                "type": "KeyValue",
+                "props": {
+                  "key": "Criterion",
+                  "value": "{claimdoc.criterion.text}"
+                },
+                "slots": {
+                  "valueNodes": [
+                    {
+                      "type": "OriginBadge",
+                      "props": {
+                        "origin": "{claimdoc.criterion.origin}",
+                        "source": "{claimdoc.criterion.source}"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "origin": "recorded",
+          "note": "Every field says where it comes from; a field that nobody recorded says so (absent)."
+        },
+        {
+          "id": "claim.assumptions",
+          "type": "Card",
+          "props": {
+            "icon": "alert",
+            "title": "Assumptions"
+          },
+          "slots": {
+            "body": [
+              {
+                "type": "KeyValue",
+                "props": {
+                  "key": "Assumptions",
+                  "value": "{claimdoc.assumptions.text}"
+                },
+                "slots": {
+                  "valueNodes": [
+                    {
+                      "type": "OriginBadge",
+                      "props": {
+                        "origin": "{claimdoc.assumptions.origin}",
+                        "source": "{claimdoc.assumptions.source}"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "Row",
+                "props": {
+                  "style": "xrow",
+                  "wrap": true
+                },
+                "children": [
+                  {
+                    "type": "Text",
+                    "props": {
+                      "text": "{claimdoc.assumptions.related}",
+                      "style": "small",
+                      "tone": "mut"
+                    }
+                  },
+                  {
+                    "type": "Spacer"
+                  },
+                  {
+                    "type": "OriginBadge",
+                    "props": {
+                      "origin": "declared",
+                      "source": "{claimdoc.assumptions.relatedSource}"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "origin": "declared",
+          "note": "Every field says where it comes from; a field that nobody recorded says so (absent)."
+        },
+        {
+          "id": "claim.balance",
+          "type": "Card",
+          "props": {
+            "icon": "link",
+            "title": "Evidence balance",
+            "count": "{claimdoc.balance|count}"
+          },
+          "slots": {
+            "body": [
+              {
+                "type": "Repeat",
+                "props": {
+                  "over": "claimdoc.balance",
+                  "as": "b"
+                },
+                "template": [
+                  {
+                    "type": "Row",
+                    "props": {
+                      "style": "xrow",
+                      "wrap": true
+                    },
+                    "children": [
+                      {
+                        "type": "Token",
+                        "props": {
+                          "text": "{@b.id}",
+                          "color": "{@b.color}"
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "set",
+                              "state": "selection",
+                              "value": "@b.id"
+                            },
+                            {
+                              "do": "set",
+                              "state": "hover",
+                              "value": "@b.id"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Pill",
+                        "props": {
+                          "text": "{@b.role}",
+                          "tone": "{@b.tone}"
+                        }
+                      },
+                      {
+                        "type": "Text",
+                        "props": {
+                          "text": "{@b.text}",
+                          "style": "small"
+                        }
+                      },
+                      {
+                        "type": "Spacer"
+                      },
+                      {
+                        "type": "OriginBadge",
+                        "props": {
+                          "origin": "{@b.origin}",
+                          "source": "{@b.source}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Text",
+                    "props": {
+                      "text": "{@b.run} · {@b.coverage}",
+                      "style": "small",
+                      "tone": "mut"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "claim.shared",
+                "type": "Notice",
+                "props": {
+                  "tone": "warn",
+                  "icon": "alert",
+                  "caption": "Not independent",
+                  "title": "Shared inputs",
+                  "text": "{claimdoc.shared.text}"
+                },
+                "origin": "computed"
+              },
+              {
+                "type": "Text",
+                "props": {
+                  "text": "No assessment of C-017@2 is recorded. The balance lists the links; a person assesses them (Review).",
+                  "style": "small",
+                  "tone": "mut"
+                },
+                "origin": "static"
+              },
+              {
+                "id": "claim.review",
+                "type": "Button",
+                "props": {
+                  "label": "Open Review",
+                  "variant": "link"
+                },
+                "on": {
+                  "click": [
+                    {
+                      "do": "open",
+                      "doc": "Review"
+                    },
+                    {
+                      "do": "set",
+                      "state": "selection",
+                      "value": "C-017"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "origin": "declared",
+          "plan": {
+            "phase": "S3",
+            "status": "planned",
+            "pulse": "src/solution/evidence.rs ReviewGraph; src/solution/relations.rs",
+            "note": "Evidence listed with origin and coverage. Never summed: shared inputs make two runs one piece of evidence."
+          }
+        },
+        {
+          "type": "Use",
+          "props": {
+            "template": "claim.hover"
+          }
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "ui/src/solution/board/document.rs; ui/src/solution/drafts.rs; docs/CLAIM-DRAFTS.md",
+        "note": "Claim editor: header with the derived status and its why, CodeLens, structured fields (statement, quantifier and scope, criterion, assumptions), evidence balance."
+      },
+      "note": "Overlays at the end: the impact preview ($impact), a peek ($peek) and a hover card ($hover)."
+    },
+    "impact": {
+      "id": "claim.impact",
+      "type": "Peek",
+      "props": {
+        "title": "{impact.title}",
+        "color": "kind-claim"
+      },
+      "when": {
+        "path": "$impact",
+        "truthy": true
+      },
+      "on": {
+        "click": [
+          {
+            "do": "set",
+            "state": "impact",
+            "value": false
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "{impact.intro}",
+            "style": "p"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{impact.draft}",
+            "style": "small",
+            "tone": "amber"
+          }
+        },
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "impact.items",
+            "as": "i"
+          },
+          "template": [
+            {
+              "type": "ResultRow",
+              "props": {
+                "icon": "{@i.icon}",
+                "label": "{@i.label}",
+                "detail": "{@i.group} · {@i.detail}",
+                "right": "{@i.origin}"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "@i.doc"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "children": [
+            {
+              "id": "claim.impact.apply",
+              "type": "Button",
+              "props": {
+                "label": "Apply as draft",
+                "variant": "primary"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "simulate",
+                    "effect": "Create a draft revision @3 of C-017 with a narrower scope (claim draft, docs/CLAIM-DRAFTS.md). Saving it needs a reason.",
+                    "text": "Draft created"
+                  },
+                  {
+                    "do": "set",
+                    "state": "impact",
+                    "value": false
+                  }
+                ]
+              },
+              "plan": {
+                "phase": "S3",
+                "status": "planned",
+                "pulse": "src/solution/draft.rs; docs/CLAIM-DRAFTS.md"
+              }
+            },
+            {
+              "id": "claim.impact.cancel",
+              "type": "Button",
+              "props": {
+                "label": "Cancel",
+                "variant": "outline"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "impact",
+                    "value": false
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Apply as draft creates a draft only. Nothing is saved, and no evidence link is removed.",
+            "style": "small",
+            "tone": "mut"
+          },
+          "origin": "static"
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "src/solution/relations.rs; src/solution/evidence.rs ReviewGraph::direct_dependents",
+        "note": "Refactor preview before a revision is saved: evidence links and dependents the draft would touch."
+      }
+    },
+    "peek": {
+      "id": "claim.peek",
+      "type": "Peek",
+      "props": {
+        "title": "{objects[$peek].chip} · {objects[$peek].kind} (peek)",
+        "color": "{objects[$peek].color}"
+      },
+      "when": {
+        "path": "$peek",
+        "truthy": true
+      },
+      "on": {
+        "click": [
+          {
+            "do": "set",
+            "state": "peek",
+            "value": null
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "{objects[$peek].title}",
+            "style": "bold"
+          }
+        },
+        {
+          "type": "KeyValue",
+          "props": {
+            "key": "Revision",
+            "value": "{objects[$peek].rev}"
+          }
+        },
+        {
+          "type": "KeyValue",
+          "props": {
+            "key": "Status",
+            "value": "{objects[$peek].status}"
+          }
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "children": [
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "{objects[$peek].origin}",
+                "source": "{objects[$peek].source}"
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{objects[$peek].statusNote}",
+                "style": "small",
+                "tone": "mut"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "children": [
+            {
+              "id": "claim.peek.open",
+              "type": "Button",
+              "props": {
+                "label": "Open (F12)",
+                "variant": "soft"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "{objects[$peek].doc}"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "$peek"
+                  },
+                  {
+                    "do": "set",
+                    "state": "peek",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "claim.peek.close",
+              "type": "Button",
+              "props": {
+                "label": "Close (Esc)",
+                "variant": "outline"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "peek",
+                    "value": null
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "ui/src/solution/board/document.rs",
+        "note": "Peek: another object inside the current editor, without leaving it."
+      }
+    },
+    "hover": {
+      "id": "claim.hover",
+      "type": "HoverCard",
+      "props": {
+        "title": "{objects[$hover].title}",
+        "kind": "{objects[$hover].chip} · {objects[$hover].kind}",
+        "color": "{objects[$hover].color}"
+      },
+      "when": {
+        "path": "$hover",
+        "truthy": true
+      },
+      "children": [
+        {
+          "type": "KeyValue",
+          "props": {
+            "key": "Revision",
+            "value": "{objects[$hover].rev}"
+          }
+        },
+        {
+          "type": "KeyValue",
+          "props": {
+            "key": "Status",
+            "value": "{objects[$hover].status}"
+          }
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "children": [
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "{objects[$hover].origin}",
+                "source": "{objects[$hover].source}"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "children": [
+            {
+              "id": "claim.hover.open",
+              "type": "Button",
+              "props": {
+                "label": "Open (F12)",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "{objects[$hover].doc}"
+                  },
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "$hover"
+                  },
+                  {
+                    "do": "set",
+                    "state": "hover",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "claim.hover.peek",
+              "type": "Button",
+              "props": {
+                "label": "Peek (Alt+F12)",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "peek",
+                    "value": "$hover"
+                  },
+                  {
+                    "do": "set",
+                    "state": "hover",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "claim.hover.close",
+              "type": "Button",
+              "props": {
+                "label": "Close (Esc)",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "hover",
+                    "value": null
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "egui on_hover_ui",
+        "note": "Hover card over an identifier; opened through $hover in the mockup."
+      }
+    }
+  }
+}

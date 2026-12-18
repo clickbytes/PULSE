@@ -1,0 +1,714 @@
+{
+  "$schema": "../schema.json#/$defs/mockupFile",
+  "version": 1,
+  "title": "PULSE workbench: research as an IDE-style project (mockup v2)",
+  "doc": "Proposal of docs/RESEARCH-MODEL-PL.md: one workbench with an activity bar, side bar views, editor groups, Properties, a bottom panel (Problems, Checks, Decisions, Tasks, Output) and a status bar. The SEED data, tokens, icons and the v1 document templates are shared with the v1 model (../model).",
+  "source": {
+    "file": "prototypes/PULSE_SEED.html",
+    "sha256": "ba933c9a43b159a3a47c1252ae95dec7141264597a245d7aa7b153240da38ab1"
+  },
+  "files": [
+    "../model/tokens.json",
+    "../model/icons.json",
+    "state.json",
+    "../model/data/labs.json",
+    "../model/data/seed.json",
+    "data/workbench.json",
+    "screens/workbench.json",
+    "screens/sidebar.json",
+    "screens/panel.json",
+    "screens/properties.json",
+    "screens/dialogs.json",
+    "documents/start.json",
+    "documents/claim.json",
+    "documents/compare.json",
+    "documents/review.json",
+    "../model/documents/graph.json",
+    "../model/documents/history.json",
+    "../model/documents/data.json",
+    "../model/documents/formula.json",
+    "../model/documents/record.json"
+  ],
+  "root": "workbench.app",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "open": {
+    "tabs": "docs",
+    "current": "doc",
+    "pinned": [
+      "Start"
+    ],
+    "view": null,
+    "redirect": {
+      "M-01": "Formula",
+      "s": "Formula",
+      "a": "Formula",
+      "α": "Formula"
+    }
+  },
+  "keys": [
+    {
+      "key": "Ctrl+P",
+      "do": [
+        {
+          "do": "set",
+          "state": "paletteMode",
+          "value": ""
+        },
+        {
+          "do": "set",
+          "state": "query",
+          "value": ""
+        },
+        {
+          "do": "dialog",
+          "id": "palette"
+        }
+      ],
+      "doc": "Go to a record, document or sample."
+    },
+    {
+      "key": "Ctrl+Shift+P",
+      "do": [
+        {
+          "do": "set",
+          "state": "paletteMode",
+          "value": ">"
+        },
+        {
+          "do": "set",
+          "state": "query",
+          "value": ""
+        },
+        {
+          "do": "dialog",
+          "id": "palette"
+        }
+      ],
+      "doc": "Commands."
+    },
+    {
+      "key": "Ctrl+B",
+      "do": [
+        {
+          "do": "toggle",
+          "state": "sidebar"
+        }
+      ],
+      "doc": "Side bar."
+    },
+    {
+      "key": "Ctrl+J",
+      "do": [
+        {
+          "do": "toggle",
+          "state": "panelOpen"
+        }
+      ],
+      "doc": "Bottom panel."
+    },
+    {
+      "key": "F4",
+      "do": [
+        {
+          "do": "toggle",
+          "state": "properties"
+        }
+      ],
+      "doc": "Properties."
+    },
+    {
+      "key": "Ctrl+Shift+M",
+      "do": [
+        {
+          "do": "set",
+          "state": "panelOpen",
+          "value": true
+        },
+        {
+          "do": "set",
+          "state": "panelTab",
+          "value": "problems"
+        }
+      ],
+      "doc": "Problems."
+    },
+    {
+      "key": "Ctrl+Shift+E",
+      "do": [
+        {
+          "do": "set",
+          "state": "activity",
+          "value": "explorer"
+        },
+        {
+          "do": "set",
+          "state": "sidebar",
+          "value": true
+        }
+      ]
+    },
+    {
+      "key": "Ctrl+Shift+F",
+      "do": [
+        {
+          "do": "set",
+          "state": "activity",
+          "value": "search"
+        },
+        {
+          "do": "set",
+          "state": "sidebar",
+          "value": true
+        }
+      ]
+    },
+    {
+      "key": "Ctrl+Shift+G",
+      "do": [
+        {
+          "do": "set",
+          "state": "activity",
+          "value": "history"
+        },
+        {
+          "do": "set",
+          "state": "sidebar",
+          "value": true
+        }
+      ]
+    },
+    {
+      "key": "Ctrl+\\",
+      "do": [
+        {
+          "do": "toggle",
+          "state": "split"
+        },
+        {
+          "do": "set",
+          "state": "group",
+          "value": 2,
+          "when": {
+            "all": [
+              {
+                "path": "$split",
+                "truthy": true
+              },
+              {
+                "not": {
+                  "path": "$doc2",
+                  "truthy": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "do": "open",
+          "doc": "{$doc}",
+          "when": {
+            "all": [
+              {
+                "path": "$split",
+                "truthy": true
+              },
+              {
+                "not": {
+                  "path": "$doc2",
+                  "truthy": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "do": "set",
+          "state": "group",
+          "value": 1,
+          "when": {
+            "not": {
+              "path": "$split",
+              "truthy": true
+            }
+          }
+        }
+      ],
+      "doc": "Split the editor."
+    },
+    {
+      "key": "F12",
+      "do": [
+        {
+          "do": "open",
+          "doc": "{$selection}"
+        }
+      ],
+      "doc": "Go to definition of the selected object."
+    },
+    {
+      "key": "Alt+F12",
+      "do": [
+        {
+          "do": "set",
+          "state": "peek",
+          "value": "{$selection}"
+        }
+      ],
+      "doc": "Peek the selected object."
+    },
+    {
+      "key": "Shift+F12",
+      "do": [
+        {
+          "do": "set",
+          "state": "activity",
+          "value": "search"
+        },
+        {
+          "do": "set",
+          "state": "query",
+          "value": "{$selection}"
+        }
+      ],
+      "doc": "Find all references to the selected object."
+    },
+    {
+      "key": "Ctrl+.",
+      "do": [
+        {
+          "do": "set",
+          "state": "quickfix",
+          "value": "{$problem}"
+        }
+      ],
+      "doc": "Quick fixes for the selected problem."
+    },
+    {
+      "key": "Escape",
+      "do": [
+        {
+          "do": "hide"
+        },
+        {
+          "do": "set",
+          "state": "peek",
+          "value": null
+        },
+        {
+          "do": "set",
+          "state": "quickfix",
+          "value": null
+        },
+        {
+          "do": "set",
+          "state": "hover",
+          "value": null
+        }
+      ],
+      "doc": "Close the dialog, peek, quick fix or hover."
+    }
+  ],
+  "shots": {
+    "start": {
+      "doc": "Start"
+    },
+    "claim": {},
+    "hover": {
+      "hover": "F-057"
+    },
+    "problem": {
+      "doc": "Data",
+      "docs": [
+        "Start",
+        "C-017",
+        "Data"
+      ],
+      "selection": "S013",
+      "point": 13,
+      "problem": "P1"
+    },
+    "quickfix": {
+      "doc": "Data",
+      "docs": [
+        "Start",
+        "C-017",
+        "Data"
+      ],
+      "selection": "S013",
+      "point": 13,
+      "problem": "P1",
+      "quickfix": "P1"
+    },
+    "peek": {
+      "doc": "Data",
+      "docs": [
+        "Start",
+        "C-017",
+        "Data"
+      ],
+      "selection": "S013",
+      "point": 13,
+      "peek": "C-017"
+    },
+    "checks": {
+      "activity": "checks",
+      "panelTab": "checks"
+    },
+    "history": {
+      "activity": "history",
+      "doc": "Timeline",
+      "docs": [
+        "Start",
+        "C-017",
+        "Timeline"
+      ]
+    },
+    "compare": {
+      "doc": "Compare",
+      "docs": [
+        "Start",
+        "C-017",
+        "Compare"
+      ]
+    },
+    "impact": {
+      "impact": true
+    },
+    "review": {
+      "activity": "review",
+      "doc": "Review",
+      "docs": [
+        "Start",
+        "C-017",
+        "Review"
+      ]
+    },
+    "graph": {
+      "doc": "Graph",
+      "docs": [
+        "Start",
+        "C-017",
+        "Graph"
+      ]
+    },
+    "records": {
+      "activity": "records"
+    },
+    "palette": {
+      "dialog": "palette"
+    },
+    "palette-parts": {
+      "dialog": "palette",
+      "paletteMode": "parts"
+    },
+    "palette-commands": {
+      "dialog": "palette",
+      "paletteMode": ">"
+    },
+    "search": {
+      "activity": "search",
+      "query": "C-017"
+    },
+    "decisions": {
+      "panelTab": "decisions"
+    },
+    "tasks": {
+      "panelTab": "tasks"
+    },
+    "output": {
+      "panelTab": "output"
+    },
+    "morning": {
+      "doc": "Start",
+      "docs": [
+        "Start",
+        "C-017"
+      ],
+      "selection": "SEED",
+      "activity": "history"
+    },
+    "review-reason": {
+      "activity": "review",
+      "doc": "Review",
+      "docs": [
+        "Start",
+        "C-017",
+        "Review"
+      ],
+      "reason": "Example reason typed by the reviewer."
+    }
+  },
+  "scenarios": {
+    "morning": {
+      "title": "S-A · Poranek: co się zmieniło od ostatniej wizyty",
+      "doc": "Strona startowa, widok History i „Mark as reviewed”. Baza porównania to kamień milowy R-031; w makiecie nie ma zapisanej wizyty, więc jest oznaczona jako symulowana.",
+      "steps": [
+        {
+          "caption": "Strona startowa. Prawa kolumna to „od ostatniej wizyty”: zmiany w tezie i przebiegach, nowe problemy i decyzja do podjęcia. To dane zadeklarowane (history.json) albo wyliczone; PULSE niczego nie wykonał.",
+          "state": {
+            "doc": "Start",
+            "docs": [
+              "Start",
+              "C-017"
+            ],
+            "selection": "SEED"
+          }
+        },
+        {
+          "caption": "Widok History w pasku bocznym wylicza te same zmiany, a licznik na pasku aktywności pokazuje ich liczbę. Baza porównania (R-031) jest symulowana: fixtures nie zawierają zapisanej wizyty.",
+          "state": {
+            "doc": "Start",
+            "docs": [
+              "Start",
+              "C-017"
+            ],
+            "selection": "SEED",
+            "activity": "history"
+          }
+        },
+        {
+          "caption": "Klik w zmianę otwiera obiekt w edytorze: teza C-017 w rewizji @2. Status Contested jest wyliczony i ma „dlaczego”; CodeLens czyta jeszcze „reviewed at R-031”.",
+          "state": {
+            "doc": "C-017",
+            "selection": "C-017",
+            "activity": "history"
+          }
+        },
+        {
+          "caption": "Po przejrzeniu „Mark as reviewed” zapisuje wizytę przy rewizji R-041, więc CodeLens czyta „reviewed at R-041”. W makiecie to symulacja: nic nie zostaje zapisane.",
+          "state": {
+            "doc": "C-017",
+            "selection": "C-017",
+            "activity": "history",
+            "reviewedAt": "R-041"
+          }
+        }
+      ]
+    },
+    "problem": {
+      "title": "S-B · Od problemu do przyczyny",
+      "doc": "Problems, otwarcie miejsca, stos pochodzenia, peek i żarówka. Peek nad edytorem danych wymaga, aby ramka okna pokazała szablon claim.peek także nad innymi dokumentami.",
+      "steps": [
+        {
+          "caption": "Problems: błąd P1 „S013 +0.34% exceeds 0.2%”. Miejsce to C-017@2 · fine · S013, pochodzenie computed. Ostrzeżenie P2 mówi, że RUN-031 i RUN-041 dzielą 9 wejść, więc nie są niezależnym dowodem.",
+          "state": {
+            "doc": "C-017",
+            "panelTab": "problems",
+            "problem": "P1"
+          }
+        },
+        {
+          "caption": "Podwójny klik otwiera dane ustawione na S013. W Properties stos pochodzenia: próbka ← widok fine ← D-031@1 ← RUN-041 (declared, not executed) ← grid-comparison@1.",
+          "state": {
+            "doc": "Data",
+            "docs": [
+              "Start",
+              "C-017",
+              "Data"
+            ],
+            "selection": "S013",
+            "point": 13,
+            "problem": "P1"
+          }
+        },
+        {
+          "caption": "Peek (Alt+F12) pokazuje tezę C-017 bez opuszczania danych.",
+          "state": {
+            "peek": "C-017",
+            "doc": "Data",
+            "docs": [
+              "Start",
+              "C-017",
+              "Data"
+            ],
+            "selection": "S013",
+            "point": 13,
+            "problem": "P1"
+          }
+        },
+        {
+          "caption": "Żarówka (Ctrl+.) proponuje cztery poprawki i przy każdej mówi, co utworzy. Żadna nie zapisuje decyzji bez powodu.",
+          "state": {
+            "quickfix": "P1",
+            "doc": "Data",
+            "docs": [
+              "Start",
+              "C-017",
+              "Data"
+            ],
+            "selection": "S013",
+            "point": 13,
+            "problem": "P1"
+          }
+        },
+        {
+          "caption": "„Draft narrower scope” niczego nie zapisuje: najpierw podgląd skutków (refactor preview).",
+          "state": {
+            "doc": "C-017",
+            "docs": [
+              "Start",
+              "C-017",
+              "Data"
+            ],
+            "selection": "C-017",
+            "problem": "P1",
+            "impact": true
+          }
+        }
+      ]
+    },
+    "revise": {
+      "title": "S-C · Rewizja tezy z podglądem skutków",
+      "doc": "Edytor tezy, porównanie @1 z @2 i podgląd skutków zwężenia zakresu. Zależności między projektami nie są w PULSE zapisane, więc podgląd nie wymyśla zależnych tez.",
+      "steps": [
+        {
+          "caption": "Edytor tezy C-017@2. Status Contested jest wyliczony, nie ustawiony, i ma „dlaczego”. CodeLens: 1 support · 1 challenge · checks 1/2 · 8 revisions. Bilans dowodów nie sumuje F-042 i F-057, bo przebiegi dzielą wejścia.",
+          "state": {
+            "doc": "C-017",
+            "selection": "C-017"
+          }
+        },
+        {
+          "caption": "Compare with @1: zakres „sampled points” → „entire restricted interval”. Dla @1 plik nie zapisuje brzmienia ani kryterium, więc strona to mówi, a brzmienie z prototypu jest oznaczone jako symulowane.",
+          "state": {
+            "doc": "Compare",
+            "docs": [
+              "Start",
+              "C-017",
+              "Compare"
+            ],
+            "selection": "C-017",
+            "activity": "history"
+          }
+        },
+        {
+          "caption": "Podgląd skutków przed zapisem nowej rewizji: powiązania F-042, F-057 i H-03 są przypięte do @2 i wymagają decyzji dla @3. Zależnych tez w innych projektach PULSE nie zapisuje; SYNAPSE ma własną C-017@2, to inna teza.",
+          "state": {
+            "doc": "C-017",
+            "selection": "C-017",
+            "impact": true
+          }
+        },
+        {
+          "caption": "P3 przypomina, że skończona siatka nie dowodzi tezy ogólnej. „Apply as draft” tworzy tylko szkic; zapis rewizji wymaga powodu.",
+          "state": {
+            "doc": "C-017",
+            "selection": "C-017",
+            "problem": "P3",
+            "panelTab": "problems"
+          }
+        }
+      ]
+    },
+    "review": {
+      "title": "S-D · Przegląd rewizji i dowodów",
+      "doc": "Review listuje to, co czeka na ocenę. Ocena to osobny wiersz z osobnym autorem i powodem; dziennik ocen w fixtures jest pusty.",
+      "steps": [
+        {
+          "caption": "Review: trzy pozycje czekają na ocenę (powiązanie F-057, nieaktualny status Supported z R-031, rewizja @1 → @2). Żadna nie ma zapisanej oceny.",
+          "state": {
+            "activity": "review",
+            "doc": "Review",
+            "docs": [
+              "Start",
+              "C-017",
+              "Review"
+            ],
+            "review": 0,
+            "selection": "C-017"
+          }
+        },
+        {
+          "caption": "Diff: Supported z R-031 opierało się na F-042 (tylko podzbiór), a od R-041 F-057 to podważa. Dowody mają znaczki pochodzenia; P2 przypomina, że RUN-031 i RUN-041 dzielą 9 wejść.",
+          "state": {
+            "activity": "review",
+            "doc": "Review",
+            "docs": [
+              "Start",
+              "C-017",
+              "Review"
+            ],
+            "review": 1,
+            "selection": "C-017"
+          }
+        },
+        {
+          "caption": "Formularz oceny: Accept, Dismiss i Mark inconclusive są wyłączone, dopóki nie ma powodu.",
+          "state": {
+            "activity": "review",
+            "doc": "Review",
+            "docs": [
+              "Start",
+              "C-017",
+              "Review"
+            ],
+            "review": 0,
+            "selection": "C-017"
+          }
+        },
+        {
+          "caption": "Po wpisaniu powodu przyciski się odblokowują. W makiecie nic nie jest zapisywane: zapis oceny to verification::Action::Assess z recenzentem i powodem.",
+          "state": {
+            "activity": "review",
+            "doc": "Review",
+            "docs": [
+              "Start",
+              "C-017",
+              "Review"
+            ],
+            "review": 0,
+            "selection": "C-017",
+            "reason": "Example reason typed by the reviewer."
+          }
+        }
+      ]
+    },
+    "handoff": {
+      "title": "S-E · Przekazanie rewizji",
+      "doc": "Przekazanie wymaga Problems bez otwartych błędów albo z każdym błędem świadomie przyjętym (z powodem). Paczka z dowodami to faza S5 i nie istnieje jeszcze w PULSE.",
+      "steps": [
+        {
+          "caption": "Przekazanie zaczyna się od Problems: jeden otwarty błąd P1 i trzy ostrzeżenia (P2, P3, P7).",
+          "state": {
+            "doc": "C-017",
+            "panelTab": "problems",
+            "problem": "P1"
+          }
+        },
+        {
+          "caption": "Decisions: gotowość do przekazania C-017@2. „Build handoff package” jest wyłączone, bo P1 nie jest ani naprawiony, ani przyjęty z powodem.",
+          "state": {
+            "doc": "C-017",
+            "panelTab": "decisions"
+          }
+        },
+        {
+          "caption": "Checks pokazują pokrycie i trzy wyniki, nie „wszystko zielone”: coarse obejmuje 9 z 17 próbek, fine ma jeden wynik powyżej progu, a RUN-031 i RUN-041 są tylko zadeklarowane.",
+          "state": {
+            "doc": "C-017",
+            "activity": "checks",
+            "panelTab": "checks"
+          }
+        },
+        {
+          "caption": "Błąd trzeba przyjąć świadomie: ocena z powodem w Review. Dopiero potem można zbudować paczkę rewizji z dowodami.",
+          "state": {
+            "activity": "review",
+            "doc": "Review",
+            "docs": [
+              "Start",
+              "C-017",
+              "Review"
+            ],
+            "review": 0,
+            "selection": "C-017",
+            "panelTab": "decisions"
+          }
+        }
+      ]
+    }
+  }
+}

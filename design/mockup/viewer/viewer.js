@@ -9,15 +9,20 @@ const NS = 'http://www.w3.org/2000/svg';
 const DATA_META = new Set(['$schema', 'id', 'doc', 'origin', 'source']);
 
 const TPL = {}, DATA = {};
-const TOK = MODEL['tokens.json'] || {};
-const ICONS = (MODEL['icons.json'] || {}).icons || {};
-const STATE_DEFS = (MODEL['state.json'] || {}).variables || {};
+/* a model lists its files as written (../model/tokens.json for a shared one); @canon gives each
+   the path after the last model/ or <model>/ folder, which says what the file is */
+const CANON = MODEL['@canon'] || {};
+const canonOf = (rel) => CANON[rel] || rel;
+const byCanon = (name) => { const rel = M.files.find((r) => canonOf(r) === name); return (rel && MODEL[rel]) || {}; };
+const TOK = byCanon('tokens.json');
+const ICONS = byCanon('icons.json').icons || {};
+const STATE_DEFS = byCanon('state.json').variables || {};
 for (const rel of M.files) {
   const d = MODEL[rel];
   if (!d) continue;
-  if (/^(screens|documents)\//.test(rel)) {
+  if (/^(screens|documents)\//.test(canonOf(rel))) {
     for (const [k, v] of Object.entries(d.templates || {})) TPL[d.id + '.' + k] = { node: v, file: d };
-  } else if (/^data\//.test(rel)) {
+  } else if (/^data\//.test(canonOf(rel))) {
     for (const k of Object.keys(d)) if (!DATA_META.has(k)) DATA[k] = d[k];
   }
 }
@@ -213,8 +218,26 @@ const txt = (s, scope) => (typeof s === 'string') ? interpolate(s, scope) : (s =
 /* ---------- state store ---------- */
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
-function initState() {
+function resetState() {
   for (const [k, d] of Object.entries(STATE_DEFS)) ST[k] = clone(d.default === undefined ? null : d.default);
+}
+const SCEN = M.scenarios || {};
+let PLAY = null;      // the scenario being played: {name, step}
+let LISTING = false;  // the Alt+S list of scenarios is open
+/** show step n (1-based) of a scenario: the defaults, then the step's state */
+function playStep(name, n) {
+  const sc = SCEN[name];
+  if (!sc || !sc.steps.length) { console.error('unknown scenario', name); return false; }
+  n = Math.max(1, Math.min(sc.steps.length, Number(n) || 1));
+  resetState();
+  for (const [k, v] of Object.entries(sc.steps[n - 1].state || {})) ST[k] = clone(v);
+  PLAY = { name, step: n };
+  LISTING = false;
+  try { history.replaceState(null, '', '#scenario=' + encodeURIComponent(name) + '&step=' + n); } catch (_) { /* a file URL may refuse */ }
+  return true;
+}
+function initState() {
+  resetState();
   const params = new URLSearchParams(location.hash.replace(/^#/, ''));
   const shot = params.get('shot');
   if (shot) {
@@ -222,6 +245,7 @@ function initState() {
     if (!over) console.error('unknown shot', shot);
     else for (const [k, v] of Object.entries(over)) ST[k] = clone(v);
   }
+  if (params.get('scenario')) playStep(params.get('scenario'), params.get('step') || 1);
   if (params.get('state')) {
     try { for (const [k, v] of Object.entries(JSON.parse(params.get('state')))) ST[k] = v; }
     catch (e) { console.error('bad #state', e); }
@@ -332,21 +356,34 @@ function doAction(a, scope) {
     case 'set': setPath(a.state, argv(a.value, scope), scope); break;
     case 'toggle': setPath(a.state, !truthy(readPath(String(a.state).startsWith('$') ? a.state : '$' + a.state, scope)), scope); break;
     case 'open': {
+      const o = M.open;
+      if (!o) throw new PathError('this model has no "open" block in mockup.json');
       let k = String(argv(a.doc, scope));
-      if (k === 'D-031') k = 'Data';
-      if (['M-01', 's', 'a', 'α'].includes(k)) k = 'Formula';
-      if (ST.lab !== 0) break;
-      if (!ST.docs.includes(k)) ST.docs.push(k);
-      ST.doc = k;
+      if (o.redirect && Object.prototype.hasOwnProperty.call(o.redirect, k)) k = o.redirect[k];
+      if ('lab' in ST && ST.lab !== 0) break; // the SEED study lives in lab 0 (the prototype's seedLab)
+      // editor group 2, when it has the focus, keeps its own list (the variables named like the first with a 2)
+      const second = ST.split && ST.group === 2 && (o.tabs + '2') in ST && (o.current + '2') in ST;
+      const tabs = second ? o.tabs + '2' : o.tabs, cur = second ? o.current + '2' : o.current;
+      if (!ST[tabs].includes(k)) ST[tabs].push(k);
+      ST[cur] = k;
       hideDialog();
-      ST.view = 4;
+      if (Number.isInteger(o.view)) ST.view = o.view;
       break;
     }
     case 'close': {
+      const o = M.open;
+      if (!o) throw new PathError('this model has no "open" block in mockup.json');
       const k = String(argv(a.doc, scope));
-      const n = ST.docs.indexOf(k);
-      if (n >= 0) ST.docs.splice(n, 1);
-      if (ST.doc === k) ST.doc = ST.docs[n - 1] || 'Graph';
+      if ((o.pinned || []).includes(k)) break;
+      const lists = [[o.tabs, o.current]];
+      if ((o.tabs + '2') in ST && (o.current + '2') in ST) lists.push([o.tabs + '2', o.current + '2']);
+      if (ST.group === 2) lists.reverse();
+      const hit = lists.find(([t]) => ST[t].includes(k));
+      if (!hit) break;
+      const [tabs, cur] = hit;
+      const n = ST[tabs].indexOf(k);
+      ST[tabs].splice(n, 1);
+      if (ST[cur] === k) ST[cur] = ST[tabs][n - 1] || (o.pinned || [])[0] || ST[tabs][0] || null;
       break;
     }
     case 'dialog': ST.dialog = txt(a.id, scope); ST.dialogArgs = a.args ? argv(a.args, scope) : {}; break;
@@ -422,7 +459,7 @@ function useTemplate(name, args, c, n) {
   if ((c.depth || 0) > 40) return [errBox(n, 'templates nest too deep at ' + name)];
   let scope = args || {};
   if (t.file.id === 'dialogs') scope = Object.assign({}, ST.dialogArgs || {}, scope);
-  return renderNode(t.node, { scope, origin: t.file.origin, plan: t.file.plan, depth: (c.depth || 0) + 1, tabKind: null });
+  return renderNode(t.node, { scope, origin: t.file.origin, plan: t.file.plan, depth: (c.depth || 0) + 1, tabKind: null, wb: c.wb });
 }
 
 /* ---------- catalog types ---------- */
@@ -509,10 +546,28 @@ R.Section = (n, c) => {
 R.TreeItem = (n, c) => {
   const p = P(n);
   const label = T(n, 'label', c);
+  if (c.wb) return workbenchTreeItem(n, c, label);
   const cls = [p.level ? 'sub' : '', p.muted ? 'mut' : '', COND(n, 'selected', c) ? 'selected' : ''].filter(Boolean).join(' ');
   return bind(el('button', { type: 'button', class: cls, title: label },
     p.icon ? ico(T(n, 'icon', c)) : null, el('span', { class: 'grow clip' }, label), slotOf(n, 'trail', c)), n, c);
 };
+/** TreeItem in the workbench: twisty, kind-coloured icon, label, muted description, trailing nodes, problem decoration */
+function workbenchTreeItem(n, c, label) {
+  const p = P(n);
+  const col = p.color ? tok(T(n, 'color', c)) : null;
+  const hasTw = p.twisty === undefined ? p.expanded !== undefined : !!p.twisty;
+  const open = p.expanded !== undefined && COND(n, 'expanded', c);
+  const dec = p.decoration === undefined ? null : sevColor(T(n, 'decoration', c));
+  const cls = ['wb-ti', COND(n, 'selected', c) ? 'on' : '', p.muted ? 'mut' : ''].filter(Boolean).join(' ');
+  return bind(el('button', { type: 'button', class: cls, title: label, style: '--lv:' + (p.level || 0), role: 'treeitem',
+    'aria-expanded': hasTw ? String(open) : null },
+  hasTw ? ico(open ? 'down' : 'chev', 'wb-tw') : el('span', { class: 'wb-tw0' }),
+  p.icon ? tinted(ico(T(n, 'icon', c), 'wb-ti-i'), col) : null,
+  el('span', { class: 'wb-ti-l clip' }, label),
+  p.description === undefined ? null : el('span', { class: 'wb-ti-d clip' }, T(n, 'description', c)),
+  el('span', { class: 'grow' }), slotOf(n, 'trail', c),
+  dec ? el('i', { class: 'wb-dec', style: 'background:' + dec }) : null), n, c);
+}
 R.Main = (n, c) => {
   const all = kids(n, c);
   if (ST.view === 4) {
@@ -600,9 +655,11 @@ R.Breadcrumb = (n, c) => {
   return el('div', { class: 'crumb' }, out, el('span', { class: 'grow' }), slotOf(n, 'right', c));
 };
 R.DocTabs = (n, c) => el('div', { id: 'docs' }, kids(n, Object.assign({}, c, { tabKind: 'doc' })));
-R.StatusBar = (n, c) => el('footer', { class: 'flex' }, kids(n, c));
+R.StatusBar = (n, c) => (c.wb ? el('div', { class: 'wb-statusbar' }, kids(n, c)) : el('footer', { class: 'flex' }, kids(n, c)));
 R.Dialog = (n, c) => {
-  const d = el('dialog', { id: 'modal' },
+  // a dialog that holds a PaletteList is the quick-open panel: input, mode chips and list in one card
+  const hasPal = (x) => !!x && typeof x === 'object' && (x.type === 'PaletteList' || [].concat(x.children || []).some(hasPal));
+  const d = el('dialog', { id: 'modal', class: hasPal(n) ? 'wb-paldlg' : null },
     el('div', { class: 'top' }, el('h2', { id: 'heading', class: 'grow' }, T(n, 'title', c)),
       el('button', { type: 'button', 'aria-label': 'Close', onclick: () => runActions([{ do: 'hide' }], {}) }, '✕')),
     el('div', { id: 'content' }, kids(n, c)));
@@ -999,6 +1056,293 @@ R.Graph = (n, c) => {
   return mesh;
 };
 
+/* ---------- workbench (mockup v2): the IDE-style frame and its widgets ----------
+   Everything here draws only when a model uses these types; the v1 types above are untouched.
+   Inside a Workbench the context carries wb:true, which switches TreeItem and StatusBar to the
+   workbench look. Glyphs the model's icon set lacks (severity, check states, lightbulb) are drawn here. */
+
+const WBC = { err: '#ff7a8f', warn: '#ffc476', info: '#79baff', ok: '#57deba' };
+const GLYPH = {
+  error: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  warning: '<path d="M12 3l10 18H2ZM12 9v5M12 17v1"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/>',
+  above: '<path d="M6 6l12 12M18 6L6 18"/>',
+  within: '<path d="M4 13l5 5L20 6"/>',
+  unavailable: '<path d="M6 12h12"/>',
+  declared: '<circle cx="12" cy="12" r="8" stroke-dasharray="3.2 3"/>',
+  notrun: '<circle cx="12" cy="12" r="8"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.9.8 1.3 1.6 1.3 2.4h5c0-.8.4-1.6 1.3-2.4A6 6 0 0 0 12 3Z"/>',
+};
+function glyph(name, cls) {
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('class', 'i ' + (cls || ''));
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = GLYPH[name] || GLYPH.info;
+  return s;
+}
+/** colour of a problem tone or severity: error, warning, info or any tone or colour token */
+function sevColor(v) {
+  if (!v) return null;
+  return { error: WBC.err, err: WBC.err, warning: WBC.warn, warn: WBC.warn, info: WBC.info }[v] || tok(v);
+}
+const tinted = (svgEl, color) => { if (color) svgEl.style.color = color; return svgEl; };
+const ORIGINS = new Set(['recorded', 'computed', 'declared', 'simulated', 'absent', 'static']);
+function originBadge(origin, source) {
+  if (!origin) return null;
+  const base = String(source || '').split('/').pop();
+  return el('span', { class: 'wb-ob ' + (ORIGINS.has(origin) ? origin : 'static'), title: origin + (source ? ' · ' + source : '') },
+    origin, origin === 'declared' && base ? el('i', null, ' · ' + base) : null);
+}
+const afterRender = [];
+/** whether at least one action of a list would run (no 'when', or a 'when' that holds) */
+const anyApplies = (acts, scope) => (acts || []).some((a) => { try { return !a.when || evalCond(a.when, scope); } catch (_) { return false; } });
+const PAL = { sel: 0 };
+
+R.Workbench = (n, c) => {
+  const p = P(n), cw = Object.assign({}, c, { wb: true });
+  const flag = (k) => (p[k] === undefined ? true : COND(n, k, c));
+  const max = p.panelMax !== undefined && COND(n, 'panelMax', c) && flag('showPanel');
+  document.body.className = 'wbody' + (OVERLAY ? ' ov' : '');
+  const sec = (name) => slotOf(n, name, cw);
+  const vars = '--sw:' + (p.sidebarWidth || 272) + 'px;--pw:' + (p.propertiesWidth || 320) + 'px;--ph:' + (p.panelHeight || 230) + 'px';
+  return [
+    el('div', { class: 'wb' + (max ? ' max' : ''), style: vars },
+      el('div', { class: 'wb-title' }, sec('titlebar')),
+      el('div', { class: 'wb-top' },
+        el('div', { class: 'wb-actwrap' }, sec('activitybar')),
+        flag('showSidebar') ? el('div', { class: 'wb-side' }, sec('sidebar')) : null,
+        el('div', { class: 'wb-editor' }, sec('editor')),
+        flag('showProperties') ? el('div', { class: 'wb-props' }, sec('properties')) : null),
+      flag('showPanel') ? el('div', { class: 'wb-panelwrap' }, sec('panel')) : null,
+      el('div', { class: 'wb-statuswrap' }, sec('statusbar'))),
+    ...sec('overlays')];
+};
+R.TitleBar = (n, c) => el('div', { class: 'wb-titlebar' }, kids(n, c));
+R.CommandCenter = (n, c) => bind(el('button', { type: 'button', class: 'wb-cmd', title: T(n, 'hint', c) || null },
+  ico('search'), el('span', { class: 'wb-cmd-l clip' }, T(n, 'label', c)), el('small', null, T(n, 'hint', c))), n, c);
+R.ActivityBar = (n, c) => el('div', { class: 'wb-act', role: 'toolbar', 'aria-orientation': 'vertical', 'aria-label': 'Activity bar' },
+  kids(n, c), el('span', { class: 'grow' }), slotOf(n, 'bottom', c));
+R.ActivityItem = (n, c) => {
+  const p = P(n), active = COND(n, 'active', c);
+  const badge = p.badge === undefined ? '' : T(n, 'badge', c);
+  const tip = T(n, 'label', c) + (p.shortcut ? ' (' + T(n, 'shortcut', c) + ')' : '');
+  return bind(el('button', { type: 'button', class: 'wb-ai' + (active ? ' on' : ''), title: tip, 'aria-label': T(n, 'label', c),
+    'aria-pressed': p.active === undefined ? null : String(active) },
+  ico(T(n, 'icon', c)), badge !== '' && badge !== '0' ? el('span', { class: 'wb-badge' }, badge) : null), n, c);
+};
+R.SideBar = (n, c) => el('div', { class: 'wb-sidebar' },
+  el('div', { class: 'wb-sb-h' }, el('span', { class: 'wb-sb-t clip' }, T(n, 'title', c)), el('span', { class: 'wb-tools' }, slotOf(n, 'actions', c))),
+  el('div', { class: 'wb-sb-b' }, kids(n, c)));
+R.ViewPane = (n, c) => {
+  const p = P(n);
+  const folded = p.folded ? truthy(readPath(p.folded, c.scope)) : false;
+  const count = p.count === undefined ? '' : T(n, 'count', c);
+  const toggle = () => {
+    if (p.folded) setPath(p.folded, !folded, c.scope);
+    if (n.on && n.on.click) runActions(n.on.click, c.scope); else render();
+  };
+  const head = el('div', { class: 'wb-pane-h', role: 'button', tabindex: '0', 'aria-expanded': String(!folded) },
+    ico(folded ? 'chev' : 'down', 'wb-tw'), el('span', { class: 'wb-pane-t clip' }, T(n, 'title', c)),
+    count !== '' ? el('span', { class: 'wb-count' }, count) : null, el('span', { class: 'grow' }),
+    el('span', { class: 'wb-tools' }, slotOf(n, 'actions', c)));
+  head.addEventListener('click', toggle);
+  head.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } });
+  return el('section', { class: 'wb-pane' + (p.grow ? ' grow' : '') + (folded ? ' folded' : '') }, head,
+    folded ? null : el('div', { class: 'wb-pane-b', 'data-scroll': 'pane:' + T(n, 'title', c) }, kids(n, c)));
+};
+R.EditorArea = (n, c) => el('div', { class: 'wb-groups' }, kids(n, c));
+R.EditorGroup = (n, c) => {
+  const active = COND(n, 'active', c);
+  const g = el('div', { class: 'wb-group' + (active ? ' active' : ''), 'data-group': n.id || null },
+    el('div', { class: 'wb-tabrow' },
+      el('div', { class: 'wb-tabs', role: 'tablist', 'data-scroll': 'tabs:' + (n.id || '') }, slotOf(n, 'tabs', c)),
+      el('div', { class: 'wb-tools wb-eact' }, slotOf(n, 'actions', c))),
+    el('div', { class: 'wb-crumbs' }, slotOf(n, 'breadcrumbs', c)),
+    el('div', { class: 'wb-gbody wb-desk', 'data-scroll': 'group:' + (n.id || '') }, slotOf(n, 'body', c)));
+  // a click anywhere in an unfocused group gives it the focus; the click goes on to what was hit
+  if (n.on && n.on.click && !active) g.addEventListener('click', () => runActions(n.on.click, c.scope), true);
+  return g;
+};
+R.EditorTab = (n, c) => {
+  const p = P(n), active = COND(n, 'active', c);
+  const col = p.color ? tok(T(n, 'color', c)) : null;
+  const dec = p.decoration === undefined ? null : sevColor(T(n, 'decoration', c));
+  const label = T(n, 'label', c);
+  let close = slotOf(n, 'close', c);
+  if (!close.length && p.closable) close = [el('button', { type: 'button', class: 'wb-x', title: T(n, 'closeLabel', c) || 'Close' }, '×')];
+  const tab = el('div', { class: 'wb-tab' + (active ? ' on' : '') + (p.preview ? ' preview' : ''), role: 'tab', 'aria-selected': String(active), title: label },
+    p.icon ? tinted(ico(T(n, 'icon', c)), col) : null, el('span', { class: 'wb-tab-l' }, label),
+    dec ? el('i', { class: 'wb-dec', style: 'background:' + dec, title: 'Has problems' }) : null,
+    el('span', { class: 'wb-tab-x' }, close));
+  return bind(tab, n, c);
+};
+R.CodeLens = (n, c) => {
+  const out = [];
+  kids(n, c).forEach((x, i) => { if (i) out.push(el('span', { class: 'wb-sep', 'aria-hidden': 'true' }, '|')); out.push(x); });
+  return el('div', { class: 'wb-lens' }, out);
+};
+R.HoverCard = (n, c) => {
+  const col = P(n).color ? tok(T(n, 'color', c)) : null;
+  return el('div', { class: 'wb-hover', role: 'dialog', 'aria-label': T(n, 'title', c), style: col ? '--k:' + col : null },
+    el('div', { class: 'wb-hover-h' }, el('span', { class: 'wb-kind' }, T(n, 'kind', c)), el('b', { class: 'clip' }, T(n, 'title', c))),
+    el('div', { class: 'wb-hover-b' }, kids(n, c)));
+};
+R.Peek = (n, c) => {
+  const col = P(n).color ? tok(T(n, 'color', c)) : null;
+  const on = n.on || {};
+  const title = el('span', { class: 'wb-peek-t clip' }, T(n, 'title', c));
+  if (on.click) { title.addEventListener('click', () => runActions(on.click, c.scope)); title.classList.add('link'); }
+  const closer = on.close || [{ do: 'set', state: 'peek', value: null }];
+  return el('section', { class: 'wb-peek', style: col ? '--k:' + col : null },
+    el('div', { class: 'wb-peek-h' }, title, el('span', { class: 'grow' }),
+      el('button', { type: 'button', class: 'wb-x on', title: 'Close peek (Esc)', 'aria-label': 'Close peek', onclick: (ev) => { ev.stopPropagation(); runActions(closer, c.scope); } }, ico('x'))),
+    el('div', { class: 'wb-peek-b' }, kids(n, c)));
+};
+R.QuickFix = (n, c) => el('div', { class: 'wb-qf', role: 'menu' },
+  el('div', { class: 'wb-qf-h' }, glyph('bulb', 'wb-bulb'), el('span', null, T(n, 'title', c) || 'Quick fixes')),
+  el('div', { class: 'wb-qf-b' }, kids(n, c)));
+R.Properties = (n, c) => el('div', { class: 'wb-properties' },
+  el('div', { class: 'wb-prop-h' }, el('span', { class: 'wb-prop-t clip' }, T(n, 'title', c) || 'Properties'), el('span', { class: 'wb-tools' }, slotOf(n, 'actions', c))),
+  el('div', { class: 'wb-prop-b', 'data-scroll': 'props' }, kids(n, c)));
+R.ProvenanceStack = (n, c) => {
+  const p = P(n), on = n.on || {};
+  const src = p.frames ? readPath(p.frames, c.scope) : [];
+  const frames = Array.isArray(src) ? src : Object.values(src || {});
+  const as = p.as || 'f';
+  const sel = p.selected ? readPath(p.selected, c.scope) : null;
+  const box = el('div', { class: 'wb-stack', role: 'list', 'aria-label': 'Provenance stack' });
+  frames.forEach((f, i) => {
+    const sc = Object.assign({}, c.scope, { [as]: f, [as + '_i']: i, i, frame: f });
+    const hit = sel !== null && sel !== undefined && sel !== '' && (sel === i || (f.id !== undefined && String(sel) === String(f.id)));
+    const kc = f.kind ? tok(f.kind) : null;
+    const row = el('div', { class: 'wb-frame' + (hit ? ' on' : ''), role: 'listitem', 'aria-current': hit ? 'true' : null },
+      el('span', { class: 'wb-fi', 'aria-hidden': 'true' }, hit ? '▸' : String(i)),
+      el('span', { class: 'wb-fk', style: kc ? 'color:' + kc : null }, f.kind || ''),
+      el('span', { class: 'wb-fid' }, f.id === undefined ? '' : String(f.id)),
+      el('span', { class: 'wb-fl' }, f.label || f.text || ''),
+      originBadge(f.origin, f.source));
+    const acts = on.click || on.select;
+    if (acts) { row.style.cursor = 'pointer'; row.addEventListener('click', () => runActions(acts, sc)); }
+    box.append(row);
+  });
+  if (!frames.length) box.append(el('div', { class: 'wb-frame none' }, 'No provenance recorded.'));
+  return box;
+};
+R.OriginBadge = (n, c) => originBadge(T(n, 'origin', c), T(n, 'source', c));
+R.Panel = (n, c) => el('div', { class: 'wb-panel' },
+  el('div', { class: 'wb-ptabs' }, el('div', { class: 'wb-ptabs-l', role: 'tablist' }, slotOf(n, 'tabs', c)), el('span', { class: 'grow' }),
+    el('div', { class: 'wb-tools' }, slotOf(n, 'actions', c))),
+  el('div', { class: 'wb-pbody', 'data-scroll': 'panel' }, slotOf(n, 'body', c)));
+R.PanelTab = (n, c) => {
+  const p = P(n), count = p.count === undefined ? '' : T(n, 'count', c);
+  return bind(el('button', { type: 'button', role: 'tab', class: 'wb-ptab' + (COND(n, 'active', c) ? ' on' : '') },
+    T(n, 'label', c), count !== '' ? el('span', { class: 'wb-count' + (p.countTone === 'hot' ? ' hot' : '') }, count) : null), n, c);
+};
+R.ProblemGroup = (n, c) => {
+  const p = P(n), count = p.count === undefined ? '' : T(n, 'count', c);
+  const open = p.expanded !== undefined && COND(n, 'expanded', c);
+  const row = el('div', { class: 'wb-pg', role: 'row', 'aria-expanded': p.expanded === undefined ? null : String(open) },
+    p.expanded === undefined ? el('span', { class: 'wb-tw0' }) : ico(open ? 'down' : 'chev', 'wb-tw'),
+    p.icon ? ico(T(n, 'icon', c), 'wb-pg-i') : null, el('span', { class: 'wb-pg-l' }, T(n, 'label', c)),
+    p.detail !== undefined ? el('span', { class: 'wb-pg-d clip' }, T(n, 'detail', c)) : null,
+    count !== '' ? el('span', { class: 'wb-count' }, count) : null);
+  return bind(row, n, c);
+};
+R.ProblemRow = (n, c) => {
+  const p = P(n), on = n.on || {};
+  const sev = T(n, 'severity', c) || 'info';
+  const msg = T(n, 'message', c);
+  // the lightbulb at the end of the row is the row's 'select' event (click selects, double click opens)
+  const bulbActs = on.select || on.quickfix;
+  const bulb = bulbActs && anyApplies(bulbActs, c.scope) ? bulbActs : null;
+  const row = el('div', { class: 'wb-pr' + (COND(n, 'selected', c) ? ' on' : ''), role: 'row', tabindex: '0', 'aria-label': sev + ': ' + msg },
+    glyph(GLYPH[sev] ? sev : 'info', 'wb-sev ' + sev), el('span', { class: 'wb-pr-m' }, msg),
+    p.location !== undefined ? el('span', { class: 'wb-pr-loc' }, T(n, 'location', c)) : null,
+    el('span', { class: 'grow' }),
+    p.origin !== undefined ? originBadge(T(n, 'origin', c)) : null,
+    bulb ? el('button', { type: 'button', class: 'wb-bulbbtn', title: 'Quick fixes (Ctrl+.)', 'aria-label': 'Quick fixes',
+      onclick: (ev) => { ev.stopPropagation(); runActions(bulb, c.scope); } }, glyph('bulb')) : null);
+  return bind(row, n, c);
+};
+const CHECK_STATES = { above: 'above', within: 'within', unavailable: 'unavailable', declared: 'declared', notrun: 'notrun', 'not run': 'notrun', 'not-run': 'notrun', not_run: 'notrun' };
+const CHECK_TEXT = { above: 'above threshold', within: 'within threshold', unavailable: 'unavailable', declared: 'declared, not run', notrun: 'not run' };
+R.CheckItem = (n, c) => {
+  const p = P(n), on = n.on || {};
+  const st = CHECK_STATES[T(n, 'state', c)] || null;
+  // the run button that shows on hover is the row's 'select' event; it shows when one of its actions applies
+  const runActs = on.select || on.enter || on.run;
+  const run = runActs && anyApplies(runActs, c.scope) ? runActs : null;
+  const hasTw = p.expanded !== undefined, open = hasTw && COND(n, 'expanded', c);
+  const row = el('div', { class: 'wb-ci' + (COND(n, 'selected', c) ? ' on' : ''), role: 'treeitem', style: '--lv:' + (p.level || 0),
+    'aria-expanded': hasTw ? String(open) : null, 'aria-label': T(n, 'label', c) + (st ? ' (' + CHECK_TEXT[st] + ')' : '') },
+  hasTw ? ico(open ? 'down' : 'chev', 'wb-tw') : el('span', { class: 'wb-tw0' }),
+  st ? el('span', { class: 'wb-st ' + st, title: CHECK_TEXT[st] }, glyph(st)) : el('span', { class: 'wb-st0' }),
+  el('span', { class: 'wb-ci-l clip' }, T(n, 'label', c)),
+  p.detail !== undefined ? el('span', { class: 'wb-ci-d clip' }, T(n, 'detail', c)) : null,
+  run ? el('button', { type: 'button', class: 'wb-run', title: 'Run this check', 'aria-label': 'Run this check',
+    onclick: (ev) => { ev.stopPropagation(); runActions(run, c.scope); } }, ico('play')) : null);
+  return bind(row, n, c);
+};
+R.StatusItem = (n, c) => {
+  const p = P(n), tone = p.tone === undefined ? '' : T(n, 'tone', c);
+  const clickable = !!(n.on && (n.on.click || n.on.dblclick));
+  const e = el(clickable ? 'button' : 'span', { type: clickable ? 'button' : null, class: 'wb-si' + (tone ? ' t-' + tone : ''), title: T(n, 'hint', c) || null },
+    p.icon ? ico(T(n, 'icon', c)) : null, p.text === undefined ? null : el('span', null, T(n, 'text', c)));
+  return bind(e, n, c);
+};
+R.Kbd = (n, c) => el('span', { class: 'wb-kbds' }, T(n, 'keys', c).split('+').map((k) => el('kbd', null, k.trim())));
+const KEYLIKE = /^(Ctrl|Alt|Shift|Cmd|Meta|F\d{1,2}|Esc|Enter|Tab|Space)\b/;
+R.ResultRow = (n, c) => {
+  const p = P(n), col = p.color ? tok(T(n, 'color', c)) : null;
+  const right = p.right === undefined ? '' : T(n, 'right', c);
+  const row = el('div', { class: 'wb-rr' + (COND(n, 'selected', c) ? ' on' : ''), role: 'option', style: p.level ? '--lv:' + p.level : null },
+    p.icon ? tinted(ico(T(n, 'icon', c), 'wb-rr-i'), col) : el('span', { class: 'wb-rr-i0' }),
+    el('span', { class: 'wb-rr-l' }, T(n, 'label', c)),
+    p.detail !== undefined ? el('span', { class: 'wb-rr-d clip' }, T(n, 'detail', c)) : null,
+    el('span', { class: 'grow' }),
+    right === '' ? null : KEYLIKE.test(right) ? el('span', { class: 'wb-kbds' }, right.split('+').map((k) => el('kbd', null, k.trim()))) : el('span', { class: 'wb-rr-r' }, right));
+  return bind(row, n, c);
+};
+R.PaletteList = (n, c) => {
+  const p = P(n), on = n.on || {};
+  const cur = p.value ? readPath(p.value, c.scope) : '';
+  const mode = ST.paletteMode ? String(ST.paletteMode) : '';
+  const input = el('input', { type: 'text', class: 'wb-pal-in', placeholder: T(n, 'placeholder', c) || null, autocomplete: 'off', spellcheck: 'false',
+    'aria-label': T(n, 'placeholder', c) || 'Command palette' });
+  input.value = cur === null || cur === undefined ? '' : String(cur);
+  const list = el('div', { class: 'wb-pal-list', role: 'listbox' }, kids(n, c));
+  const rows = () => [...list.querySelectorAll('.wb-rr')];
+  const mark = () => {
+    const rs = rows();
+    if (rs.some((r) => r.classList.contains('on'))) return;
+    rs.forEach((r, i) => r.classList.toggle('kb', i === PAL.sel));
+  };
+  input.addEventListener('input', () => {
+    PAL.sel = 0;
+    if (p.value) setPath(p.value.replace(/^\$/, ''), input.value, c.scope);
+    if (on.change) runActions(on.change, Object.assign({}, c.scope, { value: input.value })); else render();
+  });
+  input.addEventListener('keydown', (ev) => {
+    const rs = rows();
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      if (rs.length) PAL.sel = (PAL.sel + (ev.key === 'ArrowDown' ? 1 : rs.length - 1)) % rs.length;
+      rs.forEach((r, i) => { r.classList.remove('on'); r.classList.toggle('kb', i === PAL.sel); });
+      if (rs[PAL.sel]) rs[PAL.sel].scrollIntoView({ block: 'nearest' });
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      if (on.enter) runActions(on.enter, Object.assign({}, c.scope, { value: input.value }));
+      else if (rs[PAL.sel]) rs[PAL.sel].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    }
+  });
+  mark();
+  afterRender.push(() => { input.focus(); const k = input.value.length; try { input.setSelectionRange(k, k); } catch (_) { /* not a text field */ } });
+  // not a floating layer: the dialog card around it is the panel (see .wb-paldlg), so the pieces are plain flex items
+  const bar = el('div', { class: 'wb-pal-bar' }, mode ? el('span', { class: 'wb-pal-mode', title: 'Palette mode' }, mode) : null, input);
+  return el('div', { class: 'wb-pal', role: 'group', 'aria-label': 'Command palette' }, bar, list);
+};
+
 /* ---------- origin overlay ---------- */
 
 let OVERLAY = /(^|[#&])overlay=1/.test(location.hash);
@@ -1035,17 +1379,21 @@ function render() {
   const focusKey = active && active.closest && active.closest('[data-nid]') ? active.closest('[data-nid]').getAttribute('data-nid') : null;
   const sel = active && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
   const scrolls = [];
-  document.querySelectorAll('[data-nid],#views,#docs,main,#tree,#inspect,.xmain,.listmap,.feedlist,.list,#log').forEach((e) => {
-    if (e.scrollTop || e.scrollLeft) scrolls.push([e.getAttribute('data-nid') || (e.id ? '#' + e.id : '.' + e.className), e.scrollTop, e.scrollLeft]);
+  document.querySelectorAll('[data-nid],[data-scroll],#views,#docs,main,#tree,#inspect,.xmain,.listmap,.feedlist,.list,#log').forEach((e) => {
+    if (!e.scrollTop && !e.scrollLeft) return;
+    const ds = e.getAttribute('data-scroll');
+    scrolls.push([ds ? '~' + ds : e.getAttribute('data-nid') || (e.id ? '#' + e.id : '.' + e.className), e.scrollTop, e.scrollLeft]);
   });
   pendingModals.length = 0;
+  afterRender.length = 0;
   const root = TPL[M.root];
   let nodes;
   if (!root) nodes = [errBox({ id: 'root' }, 'root template ' + M.root + ' does not exist')];
   else nodes = renderNode(root.node, { scope: {}, origin: root.file.origin, plan: root.file.plan, depth: 0 });
   app.replaceChildren(...nodes);
   for (const [key, top, left] of scrolls) {
-    const e = key[0] === '#' || key[0] === '.' ? document.querySelector(key[0] === '#' ? key : key.split(' ').map((x) => '.' + x).join('').replace(/^\.\./, '.')) : document.querySelector('[data-nid="' + key + '"]');
+    const e = key[0] === '~' ? [...document.querySelectorAll('[data-scroll]')].find((x) => '~' + x.getAttribute('data-scroll') === key)
+      : key[0] === '#' || key[0] === '.' ? document.querySelector(key[0] === '#' ? key : key.split(' ').map((x) => '.' + x).join('').replace(/^\.\./, '.')) : document.querySelector('[data-nid="' + key + '"]');
     if (e) { e.scrollTop = top; e.scrollLeft = left; }
   }
   for (const d of pendingModals) { try { d.showModal(); } catch (e) { d.setAttribute('open', ''); } }
@@ -1060,7 +1408,31 @@ function render() {
     const f = e && (e.matches('input,textarea,select,button') ? e : e.querySelector('input,textarea,select'));
     if (f) { f.focus(); if (sel && f === active && f.setSelectionRange) { try { f.setSelectionRange(sel[0], sel[1]); } catch (_) { /* not a text field */ } } }
   }
+  for (const f of afterRender) f();
   applyOverlay();
+  applyPlayer();
+}
+
+/* ---------- scenario player ---------- */
+
+/** the bar at the bottom right while a scenario plays, and the Alt+S list of scenarios */
+function applyPlayer() {
+  for (const id of ['scn', 'scn-list']) { const old = document.getElementById(id); if (old) old.remove(); }
+  if (LISTING && Object.keys(SCEN).length) {
+    document.body.append(el('div', { id: 'scn-list', role: 'dialog', 'aria-label': 'Scenarios' },
+      el('div', { class: 'scn-h' }, el('b', { class: 'grow' }, 'Scenarios'), el('span', { class: 'mut' }, 'Alt+S')),
+      Object.entries(SCEN).map(([k, sc]) => el('button', { type: 'button', onclick: () => { playStep(k, 1); render(); } },
+        el('b', null, sc.title), el('small', null, k + ' · ' + sc.steps.length + (sc.steps.length === 1 ? ' step' : ' steps'))))));
+  }
+  if (!PLAY || !SCEN[PLAY.name]) return;
+  const sc = SCEN[PLAY.name], total = sc.steps.length, step = sc.steps[PLAY.step - 1];
+  document.body.append(el('div', { id: 'scn', role: 'region', 'aria-label': 'Scenario player' },
+    el('div', { class: 'scn-h' }, el('b', { class: 'grow' }, sc.title),
+      el('button', { type: 'button', title: 'Close the scenario bar', 'aria-label': 'Close the scenario bar', onclick: () => { PLAY = null; render(); } }, '✕')),
+    el('p', null, step.caption),
+    el('div', { class: 'scn-f' }, el('span', { class: 'mut' }, 'step ' + PLAY.step + ' / ' + total), el('span', { class: 'grow' }),
+      el('button', { type: 'button', disabled: PLAY.step <= 1, onclick: () => { playStep(PLAY.name, PLAY.step - 1); render(); } }, 'Prev'),
+      el('button', { type: 'button', class: 'primary', disabled: PLAY.step >= total, onclick: () => { playStep(PLAY.name, PLAY.step + 1); render(); } }, 'Next'))));
 }
 
 /* ---------- keys ---------- */
@@ -1074,6 +1446,8 @@ function keyMatches(spec, ev) {
 }
 document.addEventListener('keydown', (ev) => {
   if (ev.altKey && ev.key.toLowerCase() === 'o') { ev.preventDefault(); OVERLAY = !OVERLAY; applyOverlay(); return; }
+  if (ev.altKey && ev.key.toLowerCase() === 's' && Object.keys(SCEN).length) { ev.preventDefault(); LISTING = !LISTING; applyPlayer(); return; }
+  if (ev.key === 'Escape' && LISTING) { LISTING = false; applyPlayer(); }
   for (const k of M.keys || []) {
     if (!keyMatches(k.key, ev)) continue;
     if (ST.dialog && k.key !== 'Escape') return;
@@ -1100,7 +1474,20 @@ try {
       target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     }
   }
+  // test hook: #keys=Alt+S;Ctrl+P presses keys in order (as the keydown listener sees them)
+  const ks = new URLSearchParams(location.hash.replace(/^#/, '')).get('keys');
+  if (ks) {
+    for (const spec of ks.replace(/ /g, '+').split(';')) {
+      const parts = spec.split('+').map((x) => x.trim());
+      const key = parts.pop();
+      const low = parts.map((x) => x.toLowerCase());
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: key.length === 1 ? key.toLowerCase() : key, ctrlKey: low.includes('ctrl'),
+        altKey: low.includes('alt'), shiftKey: low.includes('shift'), bubbles: true, cancelable: true }));
+    }
+  }
   document.body.dataset.state = JSON.stringify(ST);
+  document.body.dataset.player = PLAY ? PLAY.name + ':' + PLAY.step : '';
+  document.body.dataset.listing = LISTING ? '1' : '';
 } catch (e) {
   document.title = 'ERR ' + e.message;
   console.error(e);

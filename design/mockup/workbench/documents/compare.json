@@ -1,0 +1,227 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "compare",
+  "title": "Compare C-017 @1 with @2",
+  "doc": "The compare editor: both sides with revision and milestone, the diff of scope, statement and criterion, and the evidence that differs. Sides come from the state variable compare; the diff lines of revs.diff are written for the order @1, @2.",
+  "source": "docs/RESEARCH-MODEL-PL.md scenario S-C; Visual Studio diff editor",
+  "origin": "static",
+  "plan": {
+    "phase": "S3",
+    "status": "planned",
+    "pulse": "src/solution/compare.rs; ui/src/solution/comparison.rs",
+    "note": "New compare editor."
+  },
+  "params": {"side": ["s"]},
+  "templates": {
+    "body": {
+      "id": "compare.body",
+      "type": "Stack",
+      "props": {"style": "inside"},
+      "children": [
+        {
+          "type": "Row",
+          "props": {"style": "stripx"},
+          "children": [
+            {
+              "id": "compare.chip",
+              "type": "Token",
+              "props": {"text": "C-017", "color": "kind-claim"},
+              "on": {"click": [{"do": "set", "state": "selection", "value": "C-017"}]}
+            },
+            {"type": "Text", "props": {"text": "Compare revisions", "style": "small", "tone": "mut"}},
+            {"type": "Spacer"},
+            {
+              "id": "compare.open-claim",
+              "type": "Button",
+              "props": {"label": "Open claim @2", "variant": "soft"},
+              "on": {"click": [{"do": "open", "doc": "C-017"}, {"do": "set", "state": "selection", "value": "C-017"}]}
+            },
+            {
+              "id": "compare.impact",
+              "type": "Button",
+              "props": {"label": "Preview impact of narrowing", "variant": "soft"},
+              "on": {"click": [{"do": "open", "doc": "C-017"}, {"do": "set", "state": "impact", "value": true}]},
+              "plan": {"phase": "S3", "status": "planned", "pulse": "src/solution/relations.rs"}
+            }
+          ]
+        },
+        {"type": "Text", "props": {"text": "C-017 · @1 ↔ @2", "style": "h2"}},
+        {
+          "type": "Text",
+          "props": {
+            "text": "Scope, statement and criterion are diffed line by line. Each side shows its revision and the milestone of history.json that starts it. Where the file records nothing, the side says so.",
+            "style": "p"
+          }
+        },
+        {
+          "id": "compare.sides",
+          "type": "Columns",
+          "props": {"template": ["1fr", "1fr"], "gap": 14},
+          "children": [
+            {"type": "Use", "props": {"template": "compare.side", "args": {"s": "$compare[0]"}}},
+            {"type": "Use", "props": {"template": "compare.side", "args": {"s": "$compare[1]"}}}
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S3",
+            "status": "planned",
+            "pulse": "src/solution/compare.rs; ui/src/solution/comparison.rs",
+            "note": "Side-by-side comparison in two editor groups or one editor with two columns."
+          }
+        },
+        {
+          "id": "compare.diff",
+          "type": "Card",
+          "props": {"icon": "branch", "title": "Diff · scope, statement, criterion"},
+          "slots": {
+            "body": [
+              {
+                "type": "Repeat",
+                "props": {"over": "revs.diff", "as": "d", "where": {"path": "@d.field", "ne": "Evidence"}},
+                "template": [
+                  {
+                    "type": "Row",
+                    "props": {"style": "xrow", "wrap": true},
+                    "children": [
+                      {"type": "Text", "props": {"text": "{@d.field}", "style": "small", "tone": "mut"}},
+                      {"type": "Diff", "props": {"kind": "{@d.kind}", "text": "{@d.text}"}},
+                      {"type": "Spacer"},
+                      {"type": "OriginBadge", "props": {"origin": "{@d.origin}", "source": "{@d.source}"}}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "origin": "declared"
+        },
+        {
+          "id": "compare.evidence",
+          "type": "Card",
+          "props": {"icon": "link", "title": "Evidence that differs"},
+          "slots": {
+            "body": [
+              {
+                "type": "Repeat",
+                "props": {"over": "revs.diff", "as": "d", "where": {"path": "@d.field", "eq": "Evidence"}},
+                "template": [
+                  {
+                    "type": "Row",
+                    "props": {"style": "xrow", "wrap": true},
+                    "children": [
+                      {"type": "Diff", "props": {"kind": "{@d.kind}", "text": "{@d.text}"}},
+                      {"type": "Spacer"},
+                      {"type": "OriginBadge", "props": {"origin": "{@d.origin}", "source": "{@d.source}"}}
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "Text",
+                "props": {
+                  "text": "A finding links to one revision. F-042 and F-057 are bound to @2; whether they say anything about @1 is a decision for a reviewer, not something PULSE assumes.",
+                  "style": "small",
+                  "tone": "mut"
+                },
+                "origin": "static"
+              }
+            ]
+          },
+          "origin": "declared"
+        },
+        {
+          "id": "compare.limits",
+          "type": "Notice",
+          "props": {
+            "tone": "info",
+            "icon": "alert",
+            "caption": "Limits",
+            "title": "What this comparison cannot show",
+            "text": "history.json records for @1 and @2 only the scope; statements and criteria of earlier revisions are not in the file. The prototype's wording is marked simulated."
+          },
+          "origin": "declared"
+        },
+        {
+          "id": "compare.review",
+          "type": "Button",
+          "props": {"label": "Review this revision", "variant": "soft"},
+          "on": {
+            "click": [
+              {"do": "set", "state": "review", "value": 2},
+              {"do": "open", "doc": "Review"},
+              {"do": "set", "state": "selection", "value": "C-017"}
+            ]
+          },
+          "origin": "computed"
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "src/solution/compare.rs; ui/src/solution/comparison.rs; docs/CLAIM-COMPARISON.md",
+        "note": "Diff between two revisions of a claim, with evidence."
+      }
+    },
+    "side": {
+      "type": "Card",
+      "props": {"icon": "file", "title": "{revs[@s].chip}", "count": "{revs[@s].rev}"},
+      "slots": {
+        "body": [
+          {"type": "KeyValue", "props": {"key": "Milestone", "value": "{revs[@s].milestone}"}},
+          {"type": "Text", "props": {"text": "{revs[@s].milestoneText}", "style": "small", "tone": "mut"}},
+          {
+            "type": "KeyValue",
+            "props": {"key": "Scope", "value": "{revs[@s].scope}"},
+            "slots": {
+              "valueNodes": [{"type": "OriginBadge", "props": {"origin": "declared", "source": "{revs[@s].scopeSource}"}}]
+            }
+          },
+          {
+            "type": "KeyValue",
+            "props": {"key": "Statement", "value": "{revs[@s].statement}"},
+            "slots": {
+              "valueNodes": [
+                {
+                  "type": "OriginBadge",
+                  "props": {"origin": "{revs[@s].statementOrigin}", "source": "{revs[@s].statementSource}"}
+                }
+              ]
+            }
+          },
+          {
+            "type": "Text",
+            "props": {"text": "{revs[@s].protoStatement}", "style": "small", "tone": "mut"},
+            "when": {"path": "revs[@s].protoStatement", "truthy": true},
+            "origin": "simulated"
+          },
+          {
+            "type": "KeyValue",
+            "props": {"key": "Criterion", "value": "{revs[@s].criterion}"},
+            "slots": {
+              "valueNodes": [
+                {
+                  "type": "OriginBadge",
+                  "props": {"origin": "{revs[@s].criterionOrigin}", "source": "{revs[@s].criterionSource}"}
+                }
+              ]
+            }
+          },
+          {
+            "type": "KeyValue",
+            "props": {"key": "Evidence", "value": "{revs[@s].evidence}"},
+            "slots": {
+              "valueNodes": [
+                {
+                  "type": "OriginBadge",
+                  "props": {"origin": "{revs[@s].evidenceOrigin}", "source": "{revs[@s].evidenceSource}"}
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "origin": "declared"
+    }
+  }
+}

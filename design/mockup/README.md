@@ -10,6 +10,24 @@ The model exists so the window can be translated from it into egui code one obje
 
 The prototype's data is simulated. A picture of the mockup shows a layout, never a result.
 
+## Two models
+
+| Folder | What it is | Viewer |
+|---|---|---|
+| `model/` | v1: a faithful copy of the prototype, kept as the reference | `mockup.html` |
+| `workbench/` | v2: the IDE-style workbench proposed in [docs/RESEARCH-MODEL-PL.md](../../docs/RESEARCH-MODEL-PL.md) | `workbench.html` |
+
+The workbench shares v1's tokens, icons, SEED data and document templates through `../model/...` paths in its `files`. It adds:
+- its own state;
+- the data roots `docinfo`, `problems`, `checks`, `changes`, `reviews`, `impact`, `stacks` and others in `workbench/data/workbench.json`;
+- the views, panels and documents of the workbench.
+
+Two features exist only in the workbench viewer:
+- **Scenarios**, the walkthroughs S-A to S-E: `workbench.html#scenario=problem`, or Alt+S to pick one. Each step has a Polish caption.
+- **Shots**, which cover every scenario step besides the named states.
+
+The layout is a proposal. The owner decides after seeing it (docs/RESEARCH-MODEL-PL.md §9).
+
 ## Files
 
 | File | Holds |
@@ -26,9 +44,12 @@ The prototype's data is simulated. A picture of the mockup shows a layout, never
 ## Commands
 
 ```
-py -3 tools/mockup.py check            # schema, catalog, paths, templates, ids, origins
-py -3 tools/mockup.py build            # writes design/mockup/mockup.html (open it in a browser)
-py -3 tools/mockup.py shots [NAME...]  # headless screenshots of the model, next to tools/prototype_shots.py
+py -3 tools/mockup.py check            # every model: schema, catalog, paths, templates, ids, origins
+py -3 tools/mockup.py build            # writes design/mockup/mockup.html and workbench.html (open them in a browser)
+py -3 tools/mockup.py build --verify   # fails if a committed page differs from a fresh build
+py -3 tools/mockup.py shots [NAME...]  # headless screenshots to %TEMP%/pulse-mockup-shots, next to tools/prototype_shots.py
+py -3 tools/mockup.py shots --model design/mockup/workbench --scenario all   # one picture per scenario step
+py -3 tools/mockup.py shots --errors   # lists error boxes instead of writing pictures
 ```
 
 ## Model conventions

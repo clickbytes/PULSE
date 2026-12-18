@@ -1,0 +1,384 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "review",
+  "title": "Review: items awaiting assessment",
+  "doc": "The selected review item with its diff, its evidence and the assessment form. An assessment needs a reason; Accept, Dismiss and Mark inconclusive stay disabled without one, and the mockup records nothing.",
+  "source": "docs/RESEARCH-MODEL-PL.md scenario S-D; Visual Studio pull request review",
+  "origin": "static",
+  "plan": {
+    "phase": "S4",
+    "status": "planned",
+    "pulse": "ui/src/solution/reviews.rs; src/verification/inbox.rs",
+    "note": "New review editor."
+  },
+  "templates": {
+    "body": {
+      "id": "review.body",
+      "type": "Stack",
+      "props": {
+        "style": "inside"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "style": "stripx"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "Review",
+                "style": "small",
+                "tone": "mut"
+              }
+            },
+            {
+              "type": "Spacer"
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{reviews.items|count} awaiting assessment",
+                "style": "small",
+                "tone": "mut"
+              },
+              "origin": "computed"
+            }
+          ]
+        },
+        {
+          "type": "Stack",
+          "props": {
+            "gap": 12
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "style": "stripx"
+              },
+              "children": [
+                {
+                  "type": "Pill",
+                  "props": {
+                    "text": "{reviews.items[$review].state}",
+                    "tone": "amber"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{reviews.items[$review].kind} · {reviews.items[$review].object}{reviews.items[$review].rev}",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                },
+                {
+                  "type": "Spacer"
+                },
+                {
+                  "type": "OriginBadge",
+                  "props": {
+                    "origin": "{reviews.items[$review].origin}",
+                    "source": "{reviews.items[$review].source}"
+                  }
+                }
+              ],
+              "origin": "computed"
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{reviews.items[$review].title}",
+                "style": "h2"
+              },
+              "origin": "computed"
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{reviews.items[$review].why}",
+                "style": "p"
+              },
+              "origin": "declared"
+            },
+            {
+              "id": "review.diff",
+              "type": "Card",
+              "props": {
+                "icon": "branch",
+                "title": "Diff"
+              },
+              "slots": {
+                "body": [
+                  {
+                    "type": "Repeat",
+                    "props": {
+                      "over": "reviews.items[$review].diff",
+                      "as": "d"
+                    },
+                    "template": [
+                      {
+                        "type": "Diff",
+                        "props": {
+                          "kind": "{@d.kind}",
+                          "text": "{@d.text}"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "origin": "declared"
+            },
+            {
+              "id": "review.form",
+              "type": "Card",
+              "props": {
+                "icon": "check",
+                "title": "Assessment"
+              },
+              "slots": {
+                "body": [
+                  {
+                    "type": "Text",
+                    "props": {
+                      "text": "Reviewer: you (local identity). The check result and this assessment are separate rows with separate authors.",
+                      "style": "small",
+                      "tone": "mut"
+                    },
+                    "origin": "static"
+                  },
+                  {
+                    "id": "review.reason",
+                    "type": "TextArea",
+                    "props": {
+                      "value": "$reason",
+                      "rows": 3,
+                      "label": "Reason (required)",
+                      "placeholder": "Why do you accept, dismiss or find this inconclusive?"
+                    },
+                    "a11y": {
+                      "role": "textbox",
+                      "name": "Reason"
+                    }
+                  },
+                  {
+                    "type": "Row",
+                    "props": {
+                      "style": "tools",
+                      "wrap": true
+                    },
+                    "children": [
+                      {
+                        "id": "review.accept",
+                        "type": "Button",
+                        "props": {
+                          "label": "Accept",
+                          "variant": "primary",
+                          "disabled": {
+                            "not": {
+                              "path": "$reason",
+                              "truthy": true
+                            }
+                          }
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "simulate",
+                              "effect": "Record an assessment: decision accept, reviewer, reason (verification::Action::Assess)",
+                              "text": "Accept: simulated, nothing is recorded"
+                            },
+                            {
+                              "do": "set",
+                              "state": "reason",
+                              "value": ""
+                            },
+                            {
+                              "do": "toast",
+                              "text": "Accept: simulated, nothing is recorded"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "review.dismiss",
+                        "type": "Button",
+                        "props": {
+                          "label": "Dismiss",
+                          "variant": "outline",
+                          "disabled": {
+                            "not": {
+                              "path": "$reason",
+                              "truthy": true
+                            }
+                          }
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "simulate",
+                              "effect": "Record an assessment: decision dismiss, reviewer, reason (verification::Action::Assess)",
+                              "text": "Dismiss: simulated, nothing is recorded"
+                            },
+                            {
+                              "do": "set",
+                              "state": "reason",
+                              "value": ""
+                            },
+                            {
+                              "do": "toast",
+                              "text": "Dismiss: simulated, nothing is recorded"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "review.inconclusive",
+                        "type": "Button",
+                        "props": {
+                          "label": "Mark inconclusive",
+                          "variant": "outline",
+                          "disabled": {
+                            "not": {
+                              "path": "$reason",
+                              "truthy": true
+                            }
+                          }
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "simulate",
+                              "effect": "Record an assessment with the evidence role Inconclusive (src/solution/relations.rs EvidenceRole)",
+                              "text": "Inconclusive: simulated, nothing is recorded"
+                            },
+                            {
+                              "do": "set",
+                              "state": "reason",
+                              "value": ""
+                            },
+                            {
+                              "do": "toast",
+                              "text": "Inconclusive: simulated, nothing is recorded"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Text",
+                    "props": {
+                      "text": "Accept and Dismiss stay disabled until a reason is typed. The mockup records nothing; the journal of the fixtures stays empty.",
+                      "style": "small",
+                      "tone": "amber"
+                    },
+                    "origin": "static"
+                  }
+                ]
+              },
+              "origin": "recorded",
+              "plan": {
+                "phase": "S4",
+                "status": "planned",
+                "pulse": "src/verification.rs Assessment, Decision; src/solution/evidence.rs RecordedAssessment",
+                "note": "Accept or dismiss with a reason; an evidence role Inconclusive or Outside scope is recorded the same way."
+              }
+            },
+            {
+              "id": "review.evidence",
+              "type": "Card",
+              "props": {
+                "icon": "link",
+                "title": "Evidence",
+                "count": "{reviews.items[$review].evidence|count}"
+              },
+              "slots": {
+                "body": [
+                  {
+                    "type": "Repeat",
+                    "props": {
+                      "over": "reviews.items[$review].evidence",
+                      "as": "e"
+                    },
+                    "template": [
+                      {
+                        "type": "Row",
+                        "props": {
+                          "style": "xrow",
+                          "wrap": true
+                        },
+                        "children": [
+                          {
+                            "type": "Token",
+                            "props": {
+                              "text": "{@e.id}"
+                            }
+                          },
+                          {
+                            "type": "Text",
+                            "props": {
+                              "text": "{@e.role}",
+                              "style": "small",
+                              "tone": "mut"
+                            }
+                          },
+                          {
+                            "type": "Text",
+                            "props": {
+                              "text": "{@e.text}",
+                              "style": "small"
+                            }
+                          },
+                          {
+                            "type": "Spacer"
+                          },
+                          {
+                            "type": "OriginBadge",
+                            "props": {
+                              "origin": "{@e.origin}",
+                              "source": "{@e.source}"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "review.open-object",
+                    "type": "Button",
+                    "props": {
+                      "label": "Open the object",
+                      "variant": "link"
+                    },
+                    "on": {
+                      "click": [
+                        {
+                          "do": "open",
+                          "doc": "{reviews.items[$review].doc}"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "origin": "declared"
+            }
+          ],
+          "id": "review.detail",
+          "note": "The list of items awaiting assessment is the Review side bar view; the editor shows the selected item, like a pull request."
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "S4",
+        "status": "planned",
+        "pulse": "ui/src/solution/reviews.rs; src/verification/inbox.rs; src/solution/evidence.rs",
+        "note": "Review: the diff of a revision with its evidence, then an assessment with a reason."
+      }
+    }
+  }
+}

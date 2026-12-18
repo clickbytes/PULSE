@@ -1,0 +1,499 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "start",
+  "title": "Start page",
+  "doc": "A Visual Studio style start page. Left: open recent and how to get started. Right: what changed since the last visit.",
+  "source": "Visual Studio 2026 start window; docs/RESEARCH-MODEL-PL.md scenario S-A",
+  "origin": "static",
+  "plan": {
+    "phase": "S4",
+    "status": "planned",
+    "pulse": "ui/src/solution/startup.rs; ui/src/solution/visits.rs",
+    "note": "New start page."
+  },
+  "templates": {
+    "body": {
+      "id": "start.body",
+      "type": "Stack",
+      "props": {"style": "inside"},
+      "children": [
+        {
+          "type": "PageTitle",
+          "props": {"caption": "Start · {workspace.name}", "title": "Welcome back"},
+          "slots": {
+            "stats": [
+              {
+                "type": "Stat",
+                "props": {"tone": "hot", "value": "{problems|count:severity=error}", "label": "errors (✕)"}
+              },
+              {
+                "type": "Stat",
+                "props": {"tone": "amber", "value": "{problems|count:severity=warning}", "label": "warnings (⚠)"}
+              },
+              {
+                "type": "Stat",
+                "props": {"tone": "amber", "value": "{reviews.items|count}", "label": "awaiting assessment"}
+              }
+            ]
+          },
+          "origin": "computed"
+        },
+        {
+          "id": "start.synthetic",
+          "type": "Notice",
+          "props": {
+            "tone": "warn",
+            "icon": "alert",
+            "caption": "Synthetic data",
+            "title": "The data of this study is synthetic",
+            "text": "fixtures/seed/manifest.json marks it synthetic. Runs RUN-031 and RUN-041 are declared in history.json, not executed by PULSE."
+          },
+          "slots": {
+            "actions": [
+              {
+                "id": "start.synthetic.problems",
+                "type": "Button",
+                "props": {"label": "Show problems", "variant": "soft"},
+                "on": {
+                  "click": [
+                    {"do": "set", "state": "panelOpen", "value": true},
+                    {"do": "set", "state": "panelTab", "value": "problems"}
+                  ]
+                }
+              }
+            ]
+          },
+          "origin": "recorded",
+          "plan": {
+            "phase": "S1",
+            "status": "planned",
+            "pulse": "fixtures/seed/manifest.json synthetic: true",
+            "note": "Synthetic marker: title bar, status bar and here."
+          }
+        },
+        {
+          "id": "start.columns",
+          "type": "Columns",
+          "props": {"template": ["1fr", "1fr"], "gap": 18},
+          "children": [
+            {
+              "type": "Stack",
+              "props": {"gap": 14},
+              "children": [
+                {
+                  "type": "Card",
+                  "props": {"icon": "folder", "title": "Open recent"},
+                  "slots": {
+                    "body": [
+                      {
+                        "type": "Repeat",
+                        "props": {"over": "start.recent", "as": "r"},
+                        "template": [
+                          {
+                            "type": "Row",
+                            "props": {"style": "xrow", "wrap": true},
+                            "children": [
+                              {"type": "Icon", "props": {"name": "{@r.icon}", "tone": "mut"}},
+                              {
+                                "type": "Button",
+                                "props": {"label": "{@r.name}", "variant": "link"},
+                                "on": {
+                                  "click": [
+                                    {
+                                      "do": "set",
+                                      "state": "activity",
+                                      "value": "explorer",
+                                      "when": {"path": "@r.name", "eq": "SEED"}
+                                    },
+                                    {
+                                      "do": "set",
+                                      "state": "sidebar",
+                                      "value": true,
+                                      "when": {"path": "@r.name", "eq": "SEED"}
+                                    },
+                                    {"do": "open", "doc": "C-017", "when": {"path": "@r.name", "eq": "SEED"}},
+                                    {
+                                      "do": "set",
+                                      "state": "selection",
+                                      "value": "C-017",
+                                      "when": {"path": "@r.name", "eq": "SEED"}
+                                    },
+                                    {
+                                      "do": "toast",
+                                      "text": "{@r.name} is {@r.kind} on disk. Switching studies and repositories is not modelled.",
+                                      "when": {"path": "@r.name", "ne": "SEED"}
+                                    }
+                                  ]
+                                }
+                              },
+                              {"type": "Text", "props": {"text": "{@r.detail}", "style": "small", "tone": "mut"}},
+                              {"type": "Spacer"},
+                              {"type": "OriginBadge", "props": {"origin": "{@r.origin}", "source": "{@r.source}"}}
+                            ]
+                          }
+                        ],
+                        "origin": "simulated"
+                      },
+                      {
+                        "type": "Text",
+                        "props": {"text": "{start.recentNote}", "style": "small", "tone": "mut"},
+                        "origin": "simulated"
+                      },
+                      {
+                        "type": "Row",
+                        "props": {"style": "tools", "wrap": true},
+                        "children": [
+                          {
+                            "id": "start.open-record",
+                            "type": "Button",
+                            "props": {"label": "Go to record…", "variant": "soft"},
+                            "on": {
+                              "click": [
+                                {"do": "set", "state": "paletteMode", "value": ""},
+                                {"do": "set", "state": "query", "value": ""},
+                                {"do": "dialog", "id": "palette"}
+                              ]
+                            }
+                          },
+                          {
+                            "id": "start.open-records",
+                            "type": "Button",
+                            "props": {"label": "Browse repository records", "variant": "soft"},
+                            "on": {
+                              "click": [
+                                {"do": "set", "state": "activity", "value": "records"},
+                                {"do": "set", "state": "sidebar", "value": true}
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "origin": "simulated",
+                  "plan": {
+                    "phase": "S1",
+                    "status": "planned",
+                    "pulse": "src/solution/startup.rs Registration; ui/src/solution/bookmarks.rs",
+                    "note": "Recent list of the start page. PULSE keeps registrations and bookmarks, not a recent list."
+                  }
+                },
+                {
+                  "type": "Card",
+                  "props": {"icon": "play", "title": "Get started"},
+                  "slots": {
+                    "body": [
+                      {
+                        "type": "Row",
+                        "props": {"style": "xrow"},
+                        "children": [
+                          {"type": "Kbd", "props": {"keys": "Ctrl+P"}},
+                          {
+                            "id": "start.k-goto",
+                            "type": "Button",
+                            "props": {"label": "Go to a record, document or sample", "variant": "link"},
+                            "on": {
+                              "click": [
+                                {"do": "set", "state": "paletteMode", "value": ""},
+                                {"do": "set", "state": "query", "value": ""},
+                                {"do": "dialog", "id": "palette"}
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "Row",
+                        "props": {"style": "xrow"},
+                        "children": [
+                          {"type": "Kbd", "props": {"keys": "Ctrl+Shift+P"}},
+                          {
+                            "id": "start.k-cmd",
+                            "type": "Button",
+                            "props": {"label": "Run a command", "variant": "link"},
+                            "on": {
+                              "click": [
+                                {"do": "set", "state": "paletteMode", "value": ">"},
+                                {"do": "set", "state": "query", "value": ""},
+                                {"do": "dialog", "id": "palette"}
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "Row",
+                        "props": {"style": "xrow"},
+                        "children": [
+                          {"type": "Kbd", "props": {"keys": "F12"}},
+                          {"type": "Text", "props": {"text": "Go to definition of the selected object", "style": "p"}}
+                        ]
+                      },
+                      {
+                        "type": "Row",
+                        "props": {"style": "xrow"},
+                        "children": [
+                          {"type": "Kbd", "props": {"keys": "Shift+F12"}},
+                          {"type": "Text", "props": {"text": "Find all references", "style": "p"}}
+                        ]
+                      },
+                      {
+                        "type": "Row",
+                        "props": {"style": "xrow"},
+                        "children": [
+                          {"type": "Kbd", "props": {"keys": "Ctrl+."}},
+                          {"type": "Text", "props": {"text": "Quick fixes for the selected problem", "style": "p"}}
+                        ]
+                      },
+                      {
+                        "type": "Row",
+                        "props": {"style": "xrow"},
+                        "children": [
+                          {"type": "Kbd", "props": {"keys": "Ctrl+J"}},
+                          {"type": "Text", "props": {"text": "Show or hide the bottom panel", "style": "p"}}
+                        ]
+                      },
+                      {
+                        "type": "Row",
+                        "props": {"style": "xrow"},
+                        "children": [
+                          {"type": "Kbd", "props": {"keys": "F4"}},
+                          {"type": "Text", "props": {"text": "Show or hide Properties", "style": "p"}}
+                        ]
+                      },
+                      {
+                        "id": "start.help",
+                        "type": "Button",
+                        "props": {"label": "All shortcuts and the meaning of the origin badges", "variant": "link"},
+                        "on": {"click": [{"do": "dialog", "id": "help"}]}
+                      }
+                    ]
+                  },
+                  "origin": "static"
+                }
+              ]
+            },
+            {
+              "type": "Stack",
+              "props": {"gap": 14},
+              "children": [
+                {
+                  "type": "Card",
+                  "props": {"icon": "clock", "title": "Since your last visit", "count": "{changes.items|count}"},
+                  "slots": {
+                    "body": [
+                      {
+                        "type": "Text",
+                        "props": {
+                          "text": "Since {changes.since.basis}: {changes.since.label}",
+                          "style": "small",
+                          "tone": "mut"
+                        },
+                        "origin": "simulated"
+                      },
+                      {
+                        "type": "OriginBadge",
+                        "props": {"origin": "{changes.since.origin}", "source": "{changes.since.note}"}
+                      },
+                      {"type": "Label", "props": {"text": "Changes"}},
+                      {
+                        "id": "start.changes",
+                        "type": "Repeat",
+                        "props": {"over": "changes.items", "as": "c", "where": {"path": "@c.kind", "eq": "change"}},
+                        "template": [
+                          {
+                            "type": "Row",
+                            "props": {"style": "xrow", "wrap": true},
+                            "children": [
+                              {"type": "Icon", "props": {"name": "{@c.icon}", "tone": "mut"}},
+                              {
+                                "type": "Button",
+                                "props": {"label": "{@c.text}", "variant": "link"},
+                                "on": {
+                                  "click": [
+                                    {"do": "open", "doc": "@c.doc"},
+                                    {"do": "set", "state": "selection", "value": "@c.selection"},
+                                    {
+                                      "do": "set",
+                                      "state": "point",
+                                      "value": "@c.point",
+                                      "when": {"path": "@c.point", "truthy": true}
+                                    },
+                                    {
+                                      "do": "set",
+                                      "state": "problem",
+                                      "value": "@c.problem",
+                                      "when": {"path": "@c.problem", "truthy": true}
+                                    },
+                                    {
+                                      "do": "set",
+                                      "state": "review",
+                                      "value": "@c.review",
+                                      "when": {"path": "@c.review", "truthy": true}
+                                    }
+                                  ]
+                                }
+                              },
+                              {"type": "Text", "props": {"text": "{@c.detail}", "style": "small", "tone": "mut"}},
+                              {"type": "Spacer"},
+                              {"type": "OriginBadge", "props": {"origin": "{@c.origin}", "source": "{@c.source}"}}
+                            ]
+                          }
+                        ],
+                        "origin": "declared"
+                      },
+                      {"type": "Label", "props": {"text": "New problems"}},
+                      {
+                        "id": "start.problems",
+                        "type": "Repeat",
+                        "props": {"over": "changes.items", "as": "c", "where": {"path": "@c.kind", "eq": "problem"}},
+                        "template": [
+                          {
+                            "type": "Row",
+                            "props": {"style": "xrow", "wrap": true},
+                            "children": [
+                              {"type": "Icon", "props": {"name": "{@c.icon}", "tone": "mut"}},
+                              {
+                                "type": "Button",
+                                "props": {"label": "{@c.text}", "variant": "link"},
+                                "on": {
+                                  "click": [
+                                    {"do": "open", "doc": "@c.doc"},
+                                    {"do": "set", "state": "selection", "value": "@c.selection"},
+                                    {
+                                      "do": "set",
+                                      "state": "point",
+                                      "value": "@c.point",
+                                      "when": {"path": "@c.point", "truthy": true}
+                                    },
+                                    {
+                                      "do": "set",
+                                      "state": "problem",
+                                      "value": "@c.problem",
+                                      "when": {"path": "@c.problem", "truthy": true}
+                                    },
+                                    {
+                                      "do": "set",
+                                      "state": "review",
+                                      "value": "@c.review",
+                                      "when": {"path": "@c.review", "truthy": true}
+                                    }
+                                  ]
+                                }
+                              },
+                              {"type": "Text", "props": {"text": "{@c.detail}", "style": "small", "tone": "mut"}},
+                              {"type": "Spacer"},
+                              {"type": "OriginBadge", "props": {"origin": "{@c.origin}", "source": "{@c.source}"}}
+                            ]
+                          }
+                        ],
+                        "origin": "declared"
+                      },
+                      {"type": "Label", "props": {"text": "Decisions"}},
+                      {
+                        "id": "start.decisions",
+                        "type": "Repeat",
+                        "props": {"over": "changes.items", "as": "c", "where": {"path": "@c.kind", "eq": "decision"}},
+                        "template": [
+                          {
+                            "type": "Row",
+                            "props": {"style": "xrow", "wrap": true},
+                            "children": [
+                              {"type": "Icon", "props": {"name": "{@c.icon}", "tone": "mut"}},
+                              {
+                                "type": "Button",
+                                "props": {"label": "{@c.text}", "variant": "link"},
+                                "on": {
+                                  "click": [
+                                    {"do": "open", "doc": "@c.doc"},
+                                    {"do": "set", "state": "selection", "value": "@c.selection"},
+                                    {
+                                      "do": "set",
+                                      "state": "point",
+                                      "value": "@c.point",
+                                      "when": {"path": "@c.point", "truthy": true}
+                                    },
+                                    {
+                                      "do": "set",
+                                      "state": "problem",
+                                      "value": "@c.problem",
+                                      "when": {"path": "@c.problem", "truthy": true}
+                                    },
+                                    {
+                                      "do": "set",
+                                      "state": "review",
+                                      "value": "@c.review",
+                                      "when": {"path": "@c.review", "truthy": true}
+                                    }
+                                  ]
+                                }
+                              },
+                              {"type": "Text", "props": {"text": "{@c.detail}", "style": "small", "tone": "mut"}},
+                              {"type": "Spacer"},
+                              {"type": "OriginBadge", "props": {"origin": "{@c.origin}", "source": "{@c.source}"}}
+                            ]
+                          }
+                        ],
+                        "origin": "declared"
+                      },
+                      {
+                        "type": "Row",
+                        "props": {"style": "tools", "wrap": true},
+                        "children": [
+                          {
+                            "id": "start.mark",
+                            "type": "Button",
+                            "props": {"label": "Mark as reviewed (at {changes.reviewedAt})", "variant": "primary"},
+                            "on": {
+                              "click": [
+                                {"do": "set", "state": "reviewedAt", "value": "{changes.reviewedAt}"},
+                                {
+                                  "do": "simulate",
+                                  "effect": "Record a confirmed visit at {changes.reviewedAt} (visit snapshot, ui/src/solution/visits.rs)",
+                                  "text": "Marked as reviewed"
+                                },
+                                {
+                                  "do": "toast",
+                                  "text": "Marked as reviewed at {changes.reviewedAt}. The mockup records no visit."
+                                }
+                              ]
+                            },
+                            "origin": "recorded",
+                            "plan": {
+                              "phase": "S4",
+                              "status": "planned",
+                              "pulse": "ui/src/solution/visits.rs Visit::from_snapshot"
+                            }
+                          },
+                          {
+                            "type": "Text",
+                            "props": {"text": "Last reviewed at {$reviewedAt}", "style": "small", "tone": "mut"},
+                            "origin": "simulated"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "origin": "declared",
+                  "plan": {
+                    "phase": "S4",
+                    "status": "planned",
+                    "pulse": "src/since.rs; src/solution/startup.rs; ui/src/solution/visits.rs",
+                    "note": "Changes, new problems and decisions since the confirmed visit. Mark as reviewed confirms the visit."
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "S4",
+        "status": "planned",
+        "pulse": "ui/src/solution/startup.rs; ui/src/solution/visits.rs",
+        "note": "Visual Studio style start page: recent items on the left, what changed and how to start on the right."
+      }
+    }
+  }
+}

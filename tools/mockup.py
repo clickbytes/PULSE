@@ -1,16 +1,24 @@
-"""Check, build and screenshot the PULSE mockup model (design/mockup).
+"""Check, build and screenshot the PULSE mockup models (design/mockup).
 
-The model is a set of JSON files (see design/mockup/README.md). This tool:
+A model is a folder under design/mockup that holds a mockup.json: today `model`
+(v1, the copy of the SEED prototype) and `workbench` (v2, the IDE-style
+workbench). The files of a model are JSON (see design/mockup/README.md); a model
+may share files of another one with a ../ path. This tool:
 
     check [--model DIR] [--summary] [--json]
         Validate every file against schema.json and catalog.json, resolve paths,
         templates, ids and origins, and print the translation backlog (--summary).
+        Without --model every model is checked.
     build [--model DIR] [--out FILE] [--verify]
-        Run check, then write one self-contained HTML (viewer + model).
-        --verify exits 1 when the committed file differs from a fresh build.
-    shots [NAME...] [--out DIR] [--errors]
+        Run check, then write one self-contained HTML per model: mockup.html for
+        the folder `model`, <folder>.html for the others. --verify exits 1 when a
+        committed file differs from a fresh build. --out needs --model.
+    shots [NAME...] [--model DIR] [--scenario NAME|all] [--out DIR] [--errors]
         Build into the temp folder and screenshot each named start state
-        (mockup.json "shots") headless, next to tools/prototype_shots.py.
+        (mockup.json "shots") headless, next to tools/prototype_shots.py. Files
+        are named mockup_<name>.png for `model` and <folder>_<name>.png for the
+        others. --scenario writes one picture per step of a scenario
+        (<folder>_<scenario>_<n>.png) instead; "all" takes every scenario.
 
 Standard library only. Browsers run headless (--headless=new) and one at a time.
 """
@@ -21,6 +29,7 @@ import argparse
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -35,6 +44,7 @@ CATALOG_FILE = MOCKUP / "catalog.json"
 SCHEMA_FILE = MOCKUP / "schema.json"
 VIEWER = MOCKUP / "viewer"
 DEFAULT_OUT = MOCKUP / "mockup.html"
+V1_FOLDER = "model"  # the folder of mockup v1; its page and pictures keep the plain "mockup" name
 
 # Names that are not data roots in a data file (README: "Data").
 DATA_META = {"$schema", "id", "doc", "origin", "source"}
@@ -478,7 +488,45 @@ def load_json(path: Path, rep: Report, label: str):
     return None
 
 
-def file_role(rel: str) -> str | None:
+def model_dirs(base: Path | None = None) -> list[Path]:
+    """Every model: a folder under design/mockup with a mockup.json. v1 comes first."""
+    base = Path(base) if base is not None else MOCKUP
+    found = sorted(p.parent for p in base.glob("*/mockup.json"))
+    return sorted(found, key=lambda d: (d.name != V1_FOLDER, d.name))
+
+
+def page_stem(folder: str) -> str:
+    """Name of the page and the pictures of a model folder: mockup for v1, else the folder."""
+    return "mockup" if folder == V1_FOLDER else folder
+
+
+def default_out(model_dir: Path) -> Path:
+    """mockup.html for v1, <folder>.html next to it for the other models."""
+    return Path(model_dir).parent / f"{page_stem(Path(model_dir).name)}.html"
+
+
+def canonical(rel: str, own: str = "", siblings: frozenset | set = frozenset()) -> str | None:
+    """The path of a listed file as the model conventions see it: what follows the last
+    `model/` or `<model>/` folder, so ../model/data/x.json and data/x.json both start with
+    data/. None when the path leaves the mockup folder or is empty."""
+    parts = [p for p in posixpath.normpath(rel.replace("\\", "/")).split("/") if p not in ("", ".")]
+    names = {V1_FOLDER, own, *siblings} - {""}
+    dirs = parts[:-1]
+    cut = max((i for i, p in enumerate(dirs) if p in names), default=-1)
+    if cut >= 0:
+        parts = parts[cut + 1:]
+    elif parts and parts[0] == "..":
+        while parts and parts[0] == "..":
+            parts.pop(0)
+        if len(parts) > 1:
+            parts.pop(0)  # the sibling folder the path goes through
+    if not parts or ".." in parts:
+        return None
+    return "/".join(parts)
+
+
+def file_role(rel: str, own: str = "", siblings: frozenset | set = frozenset()) -> str | None:
+    rel = canonical(rel, own, siblings) or ""
     if rel == "mockup.json":
         return "mockupFile"
     if rel == "tokens.json":
@@ -512,6 +560,16 @@ class Model:
         self.data_roots: dict[str, str] = {}
         self.templates: dict[str, dict] = {}  # "file.name" -> {"node", "file", "rel"}
         self.params: dict[str, list[str]] = {}
+        parent = self.dir.parent
+        self.siblings = frozenset(d.name for d in parent.iterdir() if (d / "mockup.json").is_file()) if parent.is_dir() else frozenset()
+        self.canon: dict[str, str] = {}  # listed path -> path after the last model/ or <model>/ folder
+        self.single: dict[str, str] = {}  # tokens.json, icons.json, state.json -> the listed path
+
+    def role(self, rel: str) -> str | None:
+        return file_role(rel, self.dir.name, self.siblings)
+
+    def canon_of(self, rel: str) -> str:
+        return self.canon.get(rel) or rel
 
     # -- loading ------------------------------------------------------------
     def load(self) -> bool:
@@ -530,29 +588,44 @@ class Model:
         self.files["mockup.json"] = mock
         self._validate("mockup.json", mock)
         listed = mock.get("files", []) if isinstance(mock, dict) else []
+        seen_paths: dict[Path, str] = {}
         for rel in listed:
             if not isinstance(rel, str):
                 continue
             self.order.append(rel)
-            role = file_role(rel)
-            if role is None:
+            canon = canonical(rel, self.dir.name, self.siblings)
+            role = self.role(rel)
+            if canon is None or role is None or role == "mockupFile":
                 rep.error(f"{rel}: not a known model file (use tokens, icons, state, data/, screens/ or documents/)")
                 continue
+            self.canon[rel] = canon
+            where = (self.dir / rel).resolve()
+            if not where.is_relative_to(self.dir.parent.resolve()):
+                rep.error(f"{rel}: the path leaves the mockup folder")
+                continue
+            if where in seen_paths:
+                rep.error(f"{rel}: the same file as {seen_paths[where]}, listed twice")
+                continue
+            seen_paths[where] = rel
+            if canon in ("tokens.json", "icons.json", "state.json"):
+                if canon in self.single:
+                    rep.error(f"{rel}: a model has one {canon}, and {self.single[canon]} is listed as well")
+                    continue
+                self.single[canon] = rel
             data = load_json(self.dir / rel, rep, rel)
             if data is None:
                 continue
             self.files[rel] = data
             self._validate(rel, data)
-        known = set(listed) | {"mockup.json"}
+        known = set(seen_paths) | {(self.dir / "mockup.json").resolve()}
         for p in sorted(self.dir.rglob("*.json")):
-            rel = p.relative_to(self.dir).as_posix()
-            if rel not in known:
-                rep.warn(f"{rel}: not listed in mockup.json files, so it is ignored")
+            if p.resolve() not in known:
+                rep.warn(f"{p.relative_to(self.dir).as_posix()}: not listed in mockup.json files, so it is ignored")
         self._tables()
         return True
 
     def _validate(self, rel: str, data) -> None:
-        role = file_role(rel)
+        role = self.role(rel)
         if role is None or not isinstance(data, dict):
             if not isinstance(data, dict):
                 self.rep.error(f"{rel}: top level must be an object")
@@ -568,7 +641,7 @@ class Model:
     # -- lookup tables --------------------------------------------------------
     def _tables(self) -> None:
         rep = self.rep
-        st = self.files.get("state.json")
+        st = self.files.get(self.single.get("state.json", ""))
         if isinstance(st, dict) and isinstance(st.get("variables"), dict):
             self.state = st["variables"]
             for name, var in self.state.items():
@@ -576,15 +649,15 @@ class Model:
                     d = var["default"]
                     if var.get("type") != "list" and not any(_same(d, x) for x in var["values"]):
                         rep.error(f"state.json: variable {name!r} default {d!r} is not in its values")
-        tok = self.files.get("tokens.json")
+        tok = self.files.get(self.single.get("tokens.json", ""))
         if isinstance(tok, dict):
             self.tokens = tok
-        ic = self.files.get("icons.json")
+        ic = self.files.get(self.single.get("icons.json", ""))
         if isinstance(ic, dict) and isinstance(ic.get("icons"), dict):
             self.icons = set(ic["icons"])
         for rel in self.order:
             data = self.files.get(rel)
-            role = file_role(rel)
+            role = self.role(rel)
             if not isinstance(data, dict):
                 continue
             if role == "dataFile":
@@ -890,7 +963,8 @@ class Checker:
                     if isinstance(a.get(k), str):
                         self.text_ok(a[k], c, node, extra)
             elif do == "focus" and isinstance(a.get("id"), str):
-                self.focus_ids.append((a["id"], c.rel, c.ptr))
+                if not c.rel.startswith(".."):  # a file shared from another model may name ids only that model has
+                    self.focus_ids.append((a["id"], c.rel, c.ptr))
 
     # -- props ---------------------------------------------------------------
     def tone_ok(self, kind: str, v: str, c: Ctx, node) -> None:
@@ -1246,17 +1320,71 @@ class Checker:
         for i, k in enumerate(m.mockup.get("keys", []) if isinstance(m.mockup.get("keys"), list) else []):
             if isinstance(k, dict) and isinstance(k.get("do"), list):
                 self.actions_ok(k["do"], c.copy(ptr=f"/keys/{i}"), None)
+        self.open_config()
         shots = m.mockup.get("shots")
         if isinstance(shots, dict):
             for name, over in shots.items():
-                if not isinstance(over, dict):
+                if isinstance(over, dict):
+                    self.state_overrides(over, f"shot {name!r}")
+        scenarios = m.mockup.get("scenarios")
+        if isinstance(scenarios, dict):
+            for name, sc in scenarios.items():
+                steps = sc.get("steps") if isinstance(sc, dict) else None
+                if not isinstance(steps, list):
                     continue
-                for var, val in over.items():
-                    spec = self.state_var(var)
-                    if spec is None:
-                        rep.error(f"mockup.json: shot {name!r} sets {var!r}, which is not a state variable")
-                    elif "values" in spec and spec.get("type") != "list" and not any(_same(val, x) for x in spec["values"]):
-                        rep.error(f"mockup.json: shot {name!r} sets {var}={val!r}, not in {spec['values']}")
+                if not steps:
+                    rep.error(f"mockup.json: scenario {name!r} has no steps")
+                for i, step in enumerate(steps, 1):
+                    if isinstance(step, dict) and isinstance(step.get("state"), dict):
+                        self.state_overrides(step["state"], f"scenario {name!r} step {i}")
+
+    def state_overrides(self, over: dict, label: str) -> None:
+        """Check the state a shot or a scenario step applies: names are state variables, values are allowed ones."""
+        rep = self.m.rep
+        tabs = (self.m.mockup.get("open") or {}).get("tabs") if isinstance(self.m.mockup.get("open"), dict) else None
+        cur = (self.m.mockup.get("open") or {}).get("current") if isinstance(self.m.mockup.get("open"), dict) else None
+        cur_values = (self.state_var(cur) or {}).get("values") if isinstance(cur, str) else None
+        for var, val in over.items():
+            spec = self.state_var(var)
+            if spec is None:
+                rep.error(f"mockup.json: {label} sets {var!r}, which is not a state variable")
+            elif "values" in spec and spec.get("type") != "list" and not any(_same(val, x) for x in spec["values"]):
+                rep.error(f"mockup.json: {label} sets {var}={val!r}, not in {spec['values']}")
+            elif var == tabs and isinstance(val, list) and cur_values is not None:
+                for item in val:
+                    if not any(_same(item, x) for x in cur_values):
+                        rep.error(f"mockup.json: {label} sets {var} with {item!r}, which is not an allowed value of {cur}: {cur_values}")
+
+    def open_config(self) -> None:
+        """The manifest 'open' block: state names and the documents it mentions must exist."""
+        cfg = self.m.mockup.get("open")
+        if not isinstance(cfg, dict):
+            return
+        rep = self.m.rep
+        for key in ("tabs", "current"):
+            name = cfg.get(key)
+            if name is None:
+                rep.error(f"mockup.json: open needs '{key}'")
+            elif not isinstance(name, str) or self.state_var(name) is None:
+                rep.error(f"mockup.json: open.{key} {name!r} is not a state variable")
+        cur = cfg.get("current")
+        values = (self.state_var(cur) or {}).get("values") if isinstance(cur, str) else None
+        if isinstance(cfg.get("tabs"), str) and self.state_var(cfg["tabs"]) is not None \
+                and self.state_var(cfg["tabs"]).get("type") != "list":
+            rep.error(f"mockup.json: open.tabs {cfg['tabs']!r} must be a list variable")
+        if values is not None:
+            for k in cfg.get("pinned") or []:
+                if not any(_same(k, x) for x in values):
+                    rep.error(f"mockup.json: open.pinned {k!r} is not an allowed value of {cur}: {values}")
+            for src, dst in (cfg.get("redirect") or {}).items():
+                if not any(_same(dst, x) for x in values):
+                    rep.error(f"mockup.json: open.redirect sends {src!r} to {dst!r}, which is not an allowed value of {cur}: {values}")
+        view = cfg.get("view")
+        vv = (self.state_var("view") or {}).get("values")
+        if isinstance(view, int) and vv is not None and view not in vv:
+            rep.error(f"mockup.json: open.view {view} is not in state.view.values {vv}")
+        elif isinstance(view, int) and self.state_var("view") is None:
+            rep.error("mockup.json: open.view is set but the model has no state variable 'view'")
 
     def source_hash(self) -> None:
         src = self.m.mockup.get("source")
@@ -1287,7 +1415,7 @@ class Checker:
             seen.add(t)
             stack.extend(self.edges.get(t, ()))
         for full, t in self.m.templates.items():
-            if full not in seen:
+            if full not in seen and not t["rel"].startswith(".."):
                 self.rep.warn(f"{t['rel']}: template {full} is not reached from {root}")
 
 
@@ -1322,20 +1450,37 @@ def print_summary(s: dict) -> None:
         print(f"  {p['phase']:<6} {p['type']:<12} {p['id']}{extra}")
 
 
+def selected_models(args) -> list[Path]:
+    """The models a command works on: the one named by --model, else every model."""
+    if getattr(args, "model", None):
+        return [Path(args.model)]
+    found = model_dirs()
+    if not found:
+        raise SystemExit(f"no model found: no mockup.json under {MOCKUP}")
+    return found
+
+
 def cmd_check(args) -> int:
-    rep = check_model(Path(args.model))
+    dirs = selected_models(args)
+    many = len(dirs) > 1
+    reports = [(d, check_model(d)) for d in dirs]
     if args.json:
-        print(json.dumps({"errors": rep.errors, "warnings": rep.warnings, "summary": rep.summary},
-                         indent=2, ensure_ascii=False))
-    else:
+        one = lambda r: {"errors": r.errors, "warnings": r.warnings, "summary": r.summary}
+        out = {d.name: one(r) for d, r in reports} if many else one(reports[0][1])
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        return 1 if any(r.errors for _, r in reports) else 0
+    for d, rep in reports:
+        tag = f"[{d.name}] " if many else ""
         for w in rep.warnings:
-            print(f"warning: {w}")
+            print(f"warning: {tag}{w}")
         for e in rep.errors:
-            print(f"error: {e}")
+            print(f"error: {tag}{e}")
         if args.summary and rep.summary:
+            if many:
+                print(f"== {d.name} ==")
             print_summary(rep.summary)
-        print(f"{len(rep.errors)} error(s), {len(rep.warnings)} warning(s)")
-    return 1 if rep.errors else 0
+        print(f"{tag}{len(rep.errors)} error(s), {len(rep.warnings)} warning(s)")
+    return 1 if any(r.errors for _, r in reports) else 0
 
 
 # ---------------------------------------------------------------------------
@@ -1354,12 +1499,23 @@ def _json_for_script(obj) -> str:
 
 
 def render_html(model_dir: Path) -> str:
-    """The self-contained page for a model folder (no check here; build does it)."""
+    """The self-contained page for a model folder (no check here; build does it).
+
+    The bundle is keyed by the paths as listed in mockup.json (so ../model/tokens.json
+    stays distinct from a tokens.json of this model); "@canon" maps each key to its path
+    after the last model/ or <model>/ folder, which is how the viewer finds tokens, icons,
+    state, data, screens and documents."""
     model_dir = Path(model_dir)
     mock = json.loads((model_dir / "mockup.json").read_text(encoding="utf-8"))
+    siblings = frozenset(d.name for d in model_dir.parent.iterdir() if (d / "mockup.json").is_file())
     bundle = {"mockup.json": mock}
+    canon = {}
     for rel in mock.get("files", []):
+        if rel in bundle:
+            raise SystemExit(f"{rel} is listed twice in {model_dir.name}/mockup.json")
         bundle[rel] = json.loads((model_dir / rel).read_text(encoding="utf-8"))
+        canon[rel] = canonical(rel, model_dir.name, siblings) or rel
+    bundle["@canon"] = canon
     template = _read_text(VIEWER / "template.html")
     css = _read_text(VIEWER / "viewer.css")
     js = _read_text(VIEWER / "viewer.js")
@@ -1376,32 +1532,42 @@ def render_html(model_dir: Path) -> str:
 
 
 def cmd_build(args) -> int:
-    model_dir = Path(args.model)
-    rep = check_model(model_dir)
-    for w in rep.warnings:
-        print(f"warning: {w}")
-    if rep.errors:
-        for e in rep.errors:
-            print(f"error: {e}", file=sys.stderr)
-        print(f"build stopped: {len(rep.errors)} error(s) in the model", file=sys.stderr)
-        return 1
-    html = render_html(model_dir)
-    out = Path(args.out) if args.out else DEFAULT_OUT
-    if args.verify:
-        try:
-            have = _read_text(out)
-        except OSError:
-            print(f"{out} is missing; run: py -3 tools/mockup.py build", file=sys.stderr)
-            return 1
-        if have != html:
-            print(f"{out} is out of date; run: py -3 tools/mockup.py build", file=sys.stderr)
-            return 1
-        print(f"{out} is up to date")
-        return 0
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(html.encode("utf-8"))
-    print(f"{out} ({len(html.encode('utf-8')):,} bytes)")
-    return 0
+    dirs = selected_models(args)
+    out_arg = getattr(args, "out", None)
+    if out_arg and len(dirs) > 1:
+        print("--out names one file, so it needs --model", file=sys.stderr)
+        return 2
+    status = 0
+    for model_dir in dirs:
+        rep = check_model(model_dir)
+        tag = f"[{model_dir.name}] " if len(dirs) > 1 else ""
+        for w in rep.warnings:
+            print(f"warning: {tag}{w}")
+        if rep.errors:
+            for e in rep.errors:
+                print(f"error: {tag}{e}", file=sys.stderr)
+            print(f"build stopped: {len(rep.errors)} error(s) in the model {model_dir.name}", file=sys.stderr)
+            status = 1
+            continue
+        html = render_html(model_dir)
+        out = Path(out_arg) if out_arg else default_out(model_dir)
+        if args.verify:
+            try:
+                have = _read_text(out)
+            except OSError:
+                print(f"{out} is missing; run: py -3 tools/mockup.py build", file=sys.stderr)
+                status = 1
+                continue
+            if have != html:
+                print(f"{out} is out of date; run: py -3 tools/mockup.py build", file=sys.stderr)
+                status = 1
+                continue
+            print(f"{out} is up to date")
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(html.encode("utf-8"))
+        print(f"{out} ({len(html.encode('utf-8')):,} bytes)")
+    return status
 
 
 # ---------------------------------------------------------------------------
@@ -1452,42 +1618,81 @@ def dump_errors(ps, browser: str, url: str, size: str, work: Path, tag: str) -> 
     return found
 
 
+def shot_jobs(mockup: dict, names: list[str], scenarios: list[str], stem: str) -> tuple[list[tuple[str, str, str]], list[str]]:
+    """What to render for one model: (label, url fragment, picture name) per picture.
+
+    Named shots come from "shots", scenario steps from "scenarios" (the viewer opens step n of
+    a scenario with #scenario=NAME&step=n). Returns the jobs and the requested names this
+    model does not have."""
+    shots, scs = mockup.get("shots") or {}, mockup.get("scenarios") or {}
+    jobs, missing = [], []
+    if scenarios:
+        want = list(scs) if "all" in scenarios else scenarios
+        for name in want:
+            if name not in scs:
+                missing.append(name)
+                continue
+            for n in range(1, len(scs[name].get("steps", [])) + 1):
+                jobs.append((f"{name} step {n}", f"scenario={name}&step={n}", f"{stem}_{name}_{n}.png"))
+    if names or not scenarios:
+        for name in names or list(shots):
+            if name not in shots:
+                missing.append(name)
+                continue
+            jobs.append((name, f"shot={name}", f"{stem}_{name}.png"))
+    return jobs, missing
+
+
 def cmd_shots(args) -> int:
-    model_dir = Path(args.model)
-    rep = check_model(model_dir)
-    if rep.errors:
-        for e in rep.errors:
-            print(f"error: {e}", file=sys.stderr)
-        print("shots stopped: fix the model first", file=sys.stderr)
-        return 1
-    ps = _prototype_shots()
-    names_all = list(rep.model.mockup.get("shots", {}))
-    unknown = [n for n in args.names if n not in names_all]
+    dirs = selected_models(args)
+    many = len(dirs) > 1
+    checked = []
+    for d in dirs:
+        rep = check_model(d)
+        if rep.errors:
+            for e in rep.errors:
+                print(f"error: [{d.name}] {e}", file=sys.stderr)
+            print(f"shots stopped: fix the model {d.name} first", file=sys.stderr)
+            return 1
+        checked.append((d, rep.model.mockup))
+    scenarios = list(args.scenario or [])
+    plan, unknown = [], set(args.names) | set(n for n in scenarios if n != "all")
+    for d, mock in checked:
+        jobs, _ = shot_jobs(mock, args.names, scenarios, page_stem(d.name))
+        have = set(mock.get("shots") or {}) | set(mock.get("scenarios") or {})
+        unknown -= have
+        plan.append((d, mock, jobs))
     if unknown:
-        print(f"unknown shot {', '.join(unknown)}; choose from {', '.join(names_all)}", file=sys.stderr)
+        known = sorted({n for _, m in checked for n in list(m.get("shots") or {}) + list(m.get("scenarios") or {})})
+        print(f"unknown shot or scenario {', '.join(sorted(unknown))}; choose from {', '.join(known)}", file=sys.stderr)
         return 2
-    vp = rep.model.mockup["viewport"]
-    size = args.size or f"{vp['width']}x{vp['height']}"
+    ps = _prototype_shots()
     browser = ps.find_browser(args.browser)
     out = Path(args.out) if args.out else Path(tempfile.gettempdir()) / "pulse-mockup-shots"
     out.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="pulse-mockup-"))
     failed: list[str] = []
     try:
-        page = work / "mockup.html"
-        page.write_bytes(render_html(model_dir).encode("utf-8"))
-        for name in args.names or names_all:
-            url = page.as_uri() + "#shot=" + name
-            if args.errors:
-                problems = dump_errors(ps, browser, url, size, work, name)
-                print(f"{name}: " + ("; ".join(problems) if problems else "no error boxes"))
+        for d, mock, jobs in plan:
+            if not jobs:
                 continue
-            png = (out / f"mockup_{name}.png").resolve()
-            if shoot_url(ps, browser, url, png, size, work):
-                print(png)
-            else:
-                failed.append(name)
-                print(f"{name}: no picture after {ps.TRIES} tries", file=sys.stderr)
+            vp = mock["viewport"]
+            size = args.size or f"{vp['width']}x{vp['height']}"
+            page = work / f"{d.name}.html"
+            page.write_bytes(render_html(d).encode("utf-8"))
+            for label, fragment, picture in jobs:
+                url = page.as_uri() + "#" + fragment
+                shown = f"{d.name}/{label}" if many else label
+                if args.errors:
+                    problems = dump_errors(ps, browser, url, size, work, f"{d.name}-{picture[:-4]}")
+                    print(f"{shown}: " + ("; ".join(problems) if problems else "no error boxes"))
+                    continue
+                png = (out / picture).resolve()
+                if shoot_url(ps, browser, url, png, size, work):
+                    print(png)
+                else:
+                    failed.append(shown)
+                    print(f"{shown}: no picture after {ps.TRIES} tries", file=sys.stderr)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return 1 if failed else 0
@@ -1496,19 +1701,21 @@ def cmd_shots(args) -> int:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("check", help="validate the model")
-    p.add_argument("--model", default=str(DEFAULT_MODEL))
+    model_help = "a model folder (default: every folder under design/mockup with a mockup.json)"
+    p = sub.add_parser("check", help="validate the models")
+    p.add_argument("--model", help=model_help)
     p.add_argument("--summary", action="store_true", help="counts and the planned-node backlog")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(fn=cmd_check)
-    p = sub.add_parser("build", help="write the self-contained HTML")
-    p.add_argument("--model", default=str(DEFAULT_MODEL))
-    p.add_argument("--out")
-    p.add_argument("--verify", action="store_true", help="fail when the committed file is stale")
+    p = sub.add_parser("build", help="write the self-contained HTML of each model")
+    p.add_argument("--model", help=model_help)
+    p.add_argument("--out", help="output file; needs --model")
+    p.add_argument("--verify", action="store_true", help="fail when a committed file is stale")
     p.set_defaults(fn=cmd_build)
-    p = sub.add_parser("shots", help="headless screenshots of the named start states")
+    p = sub.add_parser("shots", help="headless screenshots of the named start states and scenario steps")
     p.add_argument("names", nargs="*", metavar="NAME")
-    p.add_argument("--model", default=str(DEFAULT_MODEL))
+    p.add_argument("--model", help=model_help)
+    p.add_argument("--scenario", action="append", metavar="NAME", help="one picture per step of this scenario (repeatable; 'all' for every scenario)")
     p.add_argument("--out")
     p.add_argument("--size")
     p.add_argument("--browser")
