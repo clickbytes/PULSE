@@ -1,0 +1,223 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "dev",
+  "title": "Dev view (view 3)",
+  "doc": "View 3, the #dev card: project, files, editor, terminal. Simulated end to end.",
+  "source": "PULSE_SEED.html #dev, initDev(), drawFiles(), run(), showLog()",
+  "origin": "simulated",
+  "plan": {
+    "phase": "out",
+    "status": "out",
+    "note": "No code editor, terminal or agent hand-off in PULSE; the classic window's ui/src/devtool.rs is a theme tool, not this."
+  },
+  "templates": {
+    "view": {
+      "id": "dev.view",
+      "type": "Stack",
+      "children": [
+        {"type": "Use", "props": {"template": "shell.title"}},
+        {
+          "id": "dev.card",
+          "type": "Card",
+          "props": {"pad": 0},
+          "slots": {
+            "body": [
+              {
+                "type": "Row",
+                "props": {"style": "top"},
+                "children": [
+                  {
+                    "id": "dev.repo",
+                    "type": "Select",
+                    "props": {"value": "$target", "optionsFrom": "labs[$lab].projects", "optionLabel": "n", "optionValue": "i"},
+                    "on": {"change": [{"do": "go", "view": 3}]},
+                    "a11y": {"role": "combobox", "name": "Project"}
+                  },
+                  {"type": "Text", "props": {"text": "/", "style": "mut"}},
+                  {"type": "Text", "props": {"text": "{labs[$lab].projects[$target].q}", "style": "clip"}},
+                  {"type": "Spacer"},
+                  {
+                    "id": "dev.changes",
+                    "type": "Button",
+                    "props": {"label": "Changes", "variant": "soft"},
+                    "on": {"click": [{"do": "dialog", "id": "changes"}]}
+                  },
+                  {
+                    "id": "dev.attach",
+                    "type": "Button",
+                    "props": {"label": "Ask agent ↗", "variant": "primary"},
+                    "on": {"click": [{"do": "dialog", "id": "attach"}]}
+                  }
+                ]
+              },
+              {
+                "id": "dev.studio",
+                "type": "Columns",
+                "props": {"template": ["218px", "minmax(0,1fr)"], "gap": 0},
+                "children": [
+                  {
+                    "id": "dev.aside",
+                    "type": "Stack",
+                    "props": {"style": "aside"},
+                    "children": [
+                      {"type": "Label", "props": {"text": "Workspace"}},
+                      {
+                        "type": "Stack",
+                        "props": {"style": "files"},
+                        "children": [
+                          {
+                            "id": "dev.files",
+                            "type": "Repeat",
+                            "props": {"over": "devFiles", "as": "f"},
+                            "template": [
+                              {
+                                "type": "Button",
+                                "props": {
+                                  "label": "{@f.name}",
+                                  "icon": "{@f.icon}",
+                                  "active": {"path": "$devFile", "eq": "@f.i"}
+                                },
+                                "on": {"click": [{"do": "set", "state": "devFile", "value": "@f.i"}]}
+                              }
+                            ],
+                            "origin": "simulated",
+                            "plan": {"phase": "out", "status": "out", "note": "No editor in PULSE."}
+                          }
+                        ]
+                      },
+                      {"type": "Label", "props": {"text": "Agent tasks"}},
+                      {
+                        "type": "Stack",
+                        "props": {"style": "related"},
+                        "children": [
+                          {
+                            "id": "dev.related",
+                            "type": "Repeat",
+                            "props": {"over": "labs[$lab].projects[$target].tasks", "as": "t"},
+                            "template": [
+                              {
+                                "type": "Button",
+                                "props": {"label": "{@t.t}", "variant": "menu"},
+                                "on": {"click": [{"do": "dialog", "id": "job", "args": {"i": "@t.j"}}]}
+                              },
+                              {"type": "Pill", "props": {"text": "{@t.label}", "tone": "{@t.s}"}}
+                            ]
+                          },
+                          {
+                            "type": "Text",
+                            "props": {"text": "No tasks", "style": "small"},
+                            "when": {"not": {"path": "labs[$lab].projects[$target].tasks", "truthy": true}},
+                            "note": "Shown when the project has no tasks."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "dev.main",
+                    "type": "Stack",
+                    "children": [
+                      {
+                        "type": "Row",
+                        "props": {"style": "buffers"},
+                        "children": [
+                          {
+                            "id": "dev.buffers",
+                            "type": "Repeat",
+                            "props": {"over": "devFiles", "as": "f"},
+                            "template": [
+                              {
+                                "type": "Button",
+                                "props": {
+                                  "label": "{@f.name}",
+                                  "icon": "{@f.icon}",
+                                  "active": {"path": "$devFile", "eq": "@f.i"}
+                                },
+                                "on": {"click": [{"do": "set", "state": "devFile", "value": "@f.i"}]}
+                              }
+                            ],
+                            "origin": "simulated",
+                            "plan": {"phase": "out", "status": "out", "note": "No editor in PULSE."}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "dev.editor",
+                        "type": "CodeEditor",
+                        "props": {"text": "{labs[$lab].projects[$target].docs[$devFile]}", "label": "Code editor"},
+                        "note": "Editable in the prototype; changes mark the file with a bullet and feed the Changes dialog."
+                      },
+                      {
+                        "type": "Row",
+                        "props": {"style": "strip"},
+                        "children": [
+                          {
+                            "type": "Text",
+                            "props": {"text": "{labs[$lab].projects[$target].n} / {devFiles[$devFile].name}", "style": "grow"}
+                          },
+                          {"type": "Text", "props": {"text": "Session only"}},
+                          {"type": "Text", "props": {"text": "UTF-8"}}
+                        ]
+                      },
+                      {
+                        "type": "Row",
+                        "props": {"style": "strip"},
+                        "children": [
+                          {"type": "Text", "props": {"text": "Terminal · simulation", "style": "bold"}},
+                          {"type": "Spacer"},
+                          {
+                            "id": "dev.test",
+                            "type": "Button",
+                            "props": {"label": "▷ cargo test"},
+                            "on": {
+                              "click": [
+                                {
+                                  "do": "simulate",
+                                  "effect": "Run cargo test in the simulated terminal; prints an illustrative result",
+                                  "text": "cargo test"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "id": "dev.clear",
+                            "type": "Button",
+                            "props": {"label": "Clear"},
+                            "on": {"click": [{"do": "simulate", "effect": "Clear the terminal log", "text": "Clear"}]}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "dev.terminal",
+                        "type": "Terminal",
+                        "props": {
+                          "log": "{labs[$lab].projects[$target].log}",
+                          "placeholder": "help, ls, cat, git status, cargo test",
+                          "value": "$command"
+                        },
+                        "on": {
+                          "enter": [
+                            {
+                              "do": "simulate",
+                              "effect": "Run the typed command: help, ls, cat, git status, cargo test, clear",
+                              "text": "Terminal command"
+                            }
+                          ]
+                        },
+                        "a11y": {"role": "textbox", "name": "Terminal command"}
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "origin": "simulated",
+          "plan": {"phase": "out", "status": "out", "note": "No editor, terminal or agent hand-off in PULSE."}
+        }
+      ],
+      "origin": "simulated",
+      "note": "View 3: the Dev card under the title. Reachable only while the Dev workspace extension is on."
+    }
+  }
+}

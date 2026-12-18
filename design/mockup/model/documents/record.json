@@ -1,0 +1,1521 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "record",
+  "title": "SEED desk documents: claim, hypothesis, finding, conflict, run, experiment, project",
+  "doc": "detailX(k) for every record kind. Body and Inspector take the record key as @k.",
+  "source": "PULSE_SEED.html detailX(), propagation(), summaryX() side, brief()",
+  "origin": "declared",
+  "plan": {
+    "phase": "S2",
+    "status": "planned",
+    "pulse": "ui/src/solution/board/experiments.rs; ui/src/solution/board/document.rs; ui/src/solution/lineage/history.rs",
+    "note": "Documents of S2. Declared runs and findings carry the badge declared, not executed."
+  },
+  "params": {
+    "body": [
+      "k"
+    ],
+    "inspector": [
+      "k"
+    ],
+    "project": [
+      "k"
+    ],
+    "claim": [
+      "k"
+    ],
+    "provenance": [
+      "k"
+    ],
+    "propagation": [
+      "k"
+    ]
+  },
+  "templates": {
+    "body": {
+      "id": "record.body",
+      "type": "Stack",
+      "props": {
+        "style": "inside"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "style": "stripx"
+          },
+          "children": [
+            {
+              "type": "Token",
+              "props": {
+                "text": "{@k}",
+                "color": "{seed.records[@k].color}"
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{seed.records[@k].kind}",
+                "style": "grow"
+              }
+            },
+            {
+              "type": "Token",
+              "props": {
+                "text": "{seed.records[@k].state}"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{seed.records[@k].title}",
+            "style": "h2"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{seed.records[@k].desc}",
+            "style": "p"
+          }
+        },
+        {
+          "id": "record.kind",
+          "type": "Switch",
+          "props": {
+            "on": "seed.records[@k].kind"
+          },
+          "cases": {
+            "Project": [
+              {
+                "type": "Use",
+                "props": {
+                  "template": "record.project",
+                  "args": {
+                    "k": "@k"
+                  }
+                }
+              }
+            ],
+            "Claim": [
+              {
+                "type": "Use",
+                "props": {
+                  "template": "record.claim",
+                  "args": {
+                    "k": "@k"
+                  }
+                }
+              }
+            ],
+            "Hypothesis": [
+              {
+                "type": "Use",
+                "props": {
+                  "template": "record.claim",
+                  "args": {
+                    "k": "@k"
+                  }
+                }
+              }
+            ],
+            "Run": [
+              {
+                "type": "Use",
+                "props": {
+                  "template": "record.provenance",
+                  "args": {
+                    "k": "@k"
+                  }
+                }
+              }
+            ],
+            "Finding": [
+              {
+                "type": "Use",
+                "props": {
+                  "template": "record.provenance",
+                  "args": {
+                    "k": "@k"
+                  }
+                }
+              }
+            ],
+            "Conflict": [
+              {
+                "type": "Use",
+                "props": {
+                  "template": "record.provenance",
+                  "args": {
+                    "k": "@k"
+                  }
+                }
+              }
+            ],
+            "Experiment": [
+              {
+                "type": "Use",
+                "props": {
+                  "template": "record.provenance",
+                  "args": {
+                    "k": "@k"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "Use",
+          "props": {
+            "template": "record.propagation",
+            "args": {
+              "k": "@k"
+            }
+          },
+          "when": {
+            "path": "seed.records[@k].kind",
+            "in": [
+              "Finding",
+              "Conflict"
+            ]
+          }
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "ui/src/solution/board/experiments.rs; ui/src/solution/lineage/history.rs",
+        "note": "Detail of a claim, run, finding, conflict, experiment or project."
+      }
+    },
+    "inspector": {
+      "id": "record.inspector",
+      "type": "Stack",
+      "props": {
+        "style": "inside"
+      },
+      "children": [
+        {
+          "type": "Label",
+          "props": {
+            "text": "Research actions"
+          }
+        },
+        {
+          "id": "record.ask",
+          "type": "Button",
+          "props": {
+            "label": "Queue verification",
+            "variant": "primary",
+            "full": true
+          },
+          "on": {
+            "click": [
+              {
+                "do": "dialog",
+                "id": "ask",
+                "args": {
+                  "k": "@k",
+                  "context": "{seed.records[@k].desc}",
+                  "text": "Verify independently {@k} — {seed.records[@k].desc}"
+                }
+              }
+            ]
+          },
+          "plan": {
+            "phase": "S2",
+            "status": "partial",
+            "pulse": "src/verification.rs Task; ui/src/solution/checks.rs",
+            "note": "Leads to a local verification task."
+          },
+          "origin": "recorded"
+        },
+        {
+          "id": "record.challenge",
+          "type": "Button",
+          "props": {
+            "label": "Find counterexample",
+            "variant": "outline",
+            "full": true
+          },
+          "on": {
+            "click": [
+              {
+                "do": "dialog",
+                "id": "ask",
+                "args": {
+                  "k": "@k",
+                  "context": "{seed.records[@k].desc}",
+                  "text": "Find a counterexample to @k — {seed.records[@k].desc}"
+                }
+              }
+            ]
+          },
+          "origin": "absent",
+          "plan": {
+            "phase": "out",
+            "status": "out",
+            "note": "Find counterexample has no action in PULSE."
+          }
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Related objects"
+          }
+        },
+        {
+          "type": "Use",
+          "props": {
+            "template": "graph.relations",
+            "args": {
+              "k": "@k"
+            }
+          }
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Linked tasks"
+          }
+        },
+        {
+          "id": "record.linked",
+          "type": "Repeat",
+          "props": {
+            "over": "labs[0].jobs",
+            "as": "j",
+            "where": {
+              "path": "same[@j.object][@k]",
+              "truthy": true
+            }
+          },
+          "template": [
+            {
+              "type": "Button",
+              "props": {
+                "label": "{@j.t}",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "dialog",
+                    "id": "job",
+                    "args": {
+                      "i": "@j.i"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "origin": "simulated",
+          "plan": {
+            "phase": "out",
+            "status": "out",
+            "note": "Agent tasks: O7."
+          },
+          "note": "Jobs created from a record (j.object). None exist at the start."
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S1",
+        "status": "planned",
+        "pulse": "ui/src/inspector.rs inspector_body; Provenance column",
+        "note": "Inspector of a record: actions and direct relations."
+      }
+    },
+    "project": {
+      "id": "record.project",
+      "type": "Stack",
+      "children": [
+        {
+          "type": "Label",
+          "props": {
+            "text": "Research question"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{labs[0].projects[seed.records[@k].project].question}",
+            "style": "p"
+          }
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Verification plan"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{labs[0].projects[seed.records[@k].project].rule}",
+            "style": "p"
+          }
+        },
+        {
+          "type": "Row",
+          "children": [
+            {
+              "id": "record.project.graph",
+              "type": "Button",
+              "props": {
+                "label": "Project graph",
+                "variant": "soft"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "mode",
+                    "value": "Projects"
+                  },
+                  {
+                    "do": "set",
+                    "state": "edge",
+                    "value": -1
+                  },
+                  {
+                    "do": "set",
+                    "state": "isolated",
+                    "value": false
+                  },
+                  {
+                    "do": "set",
+                    "state": "zoom",
+                    "value": 1
+                  },
+                  {
+                    "do": "set",
+                    "state": "dx",
+                    "value": 0
+                  },
+                  {
+                    "do": "set",
+                    "state": "dy",
+                    "value": 0
+                  },
+                  {
+                    "do": "set",
+                    "state": "focusId",
+                    "value": "SEED"
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Graph"
+                  }
+                ]
+              },
+              "origin": "absent",
+              "plan": {
+                "phase": "out",
+                "status": "out",
+                "note": "Projects mode has no data."
+              }
+            },
+            {
+              "id": "record.project.new",
+              "type": "Button",
+              "props": {
+                "label": "New task",
+                "variant": "outline"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "target",
+                    "value": "{seed.records[@k].project}"
+                  },
+                  {
+                    "do": "go",
+                    "view": 1
+                  },
+                  {
+                    "do": "focus",
+                    "id": "queue.task"
+                  }
+                ]
+              },
+              "origin": "simulated",
+              "plan": {
+                "phase": "out",
+                "status": "out",
+                "note": "Tasks for agents: O7."
+              }
+            },
+            {
+              "id": "record.project.dev",
+              "type": "Button",
+              "props": {
+                "label": "Dev"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "target",
+                    "value": "{seed.records[@k].project}"
+                  },
+                  {
+                    "do": "dialog",
+                    "id": "disabled",
+                    "when": {
+                      "path": "$modules[2]",
+                      "eq": false
+                    }
+                  },
+                  {
+                    "do": "go",
+                    "view": 3,
+                    "when": {
+                      "path": "$modules[2]",
+                      "truthy": true
+                    }
+                  }
+                ]
+              },
+              "origin": "simulated",
+              "plan": {
+                "phase": "out",
+                "status": "out",
+                "note": "No Dev in PULSE."
+              }
+            }
+          ]
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Related agents"
+          }
+        },
+        {
+          "id": "record.project.agents",
+          "type": "Repeat",
+          "props": {
+            "over": "labs[0].projects[seed.records[@k].project].tasks",
+            "as": "t"
+          },
+          "template": [
+            {
+              "type": "Row",
+              "props": {
+                "style": "xrow"
+              },
+              "children": [
+                {
+                  "type": "Button",
+                  "props": {
+                    "label": "{@t.t}"
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "dialog",
+                        "id": "job",
+                        "args": {
+                          "i": "@t.j"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "Spacer"
+                },
+                {
+                  "type": "Pill",
+                  "props": {
+                    "text": "{@t.label}",
+                    "tone": "{@t.s}"
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": "simulated",
+          "plan": {
+            "phase": "out",
+            "status": "out",
+            "note": "Agents: O7."
+          }
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "LINKZ probes"
+          }
+        },
+        {
+          "id": "record.project.probes",
+          "type": "Repeat",
+          "props": {
+            "over": "labs[0].projects[seed.records[@k].project].probes",
+            "as": "q"
+          },
+          "template": [
+            {
+              "type": "Row",
+              "props": {
+                "style": "xrow"
+              },
+              "children": [
+                {
+                  "type": "Button",
+                  "props": {
+                    "label": "{@q.route}"
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "dialog",
+                        "id": "probe",
+                        "args": {
+                          "i": "@q.k"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "Spacer"
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{@q.state}"
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": "simulated",
+          "plan": {
+            "phase": "out",
+            "status": "out",
+            "note": "LINKZ: M4."
+          }
+        },
+        {
+          "id": "record.project.shade",
+          "type": "Shade",
+          "when": {
+            "path": "@k",
+            "eq": "SEED"
+          },
+          "children": [
+            {
+              "id": "record.project.claim",
+              "type": "Button",
+              "props": {
+                "label": "C-017 · Single-parameter fit",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "C-017"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{seed.records['C-017'].desc}",
+                "style": "p"
+              }
+            },
+            {
+              "id": "record.project.evidence",
+              "type": "Button",
+              "props": {
+                "label": "Explore evidence →",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Graph"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "S4",
+        "status": "planned",
+        "pulse": "src/solution/relations.rs; docs/examples/experiments/research.solution.json",
+        "note": "Project detail is the research node's overview; question and plan come from the node's lineage (Q-grid, grid-comparison@1) where declared."
+      }
+    },
+    "claim": {
+      "id": "record.claim",
+      "type": "Stack",
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "when": {
+            "path": "@k",
+            "eq": "H-03"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "Tested by"
+              }
+            },
+            {
+              "type": "Spacer"
+            },
+            {
+              "id": "record.claim.tested-by",
+              "type": "Button",
+              "props": {
+                "label": "C-017",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "C-017"
+                  }
+                ]
+              }
+            }
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/lineage/history.rs:213-218",
+            "note": "Target H-03 is unavailable: the history declares the relation but has no hypothesis record."
+          }
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Evidence balance"
+          }
+        },
+        {
+          "id": "record.claim.shade-f-042",
+          "type": "Shade",
+          "children": [
+            {
+              "type": "Row",
+              "children": [
+                {
+                  "type": "Token",
+                  "props": {
+                    "text": "F-042",
+                    "color": "{seed.records['F-042'].color}"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{seed.records['F-042'].state}"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{seed.records['F-042'].desc}",
+                "style": "p"
+              }
+            },
+            {
+              "id": "record.claim.inspect-f-042",
+              "type": "Button",
+              "props": {
+                "label": "Inspect finding →",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "F-042"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "record.claim.shade-f-057",
+          "type": "Shade",
+          "children": [
+            {
+              "type": "Row",
+              "children": [
+                {
+                  "type": "Token",
+                  "props": {
+                    "text": "F-057",
+                    "color": "{seed.records['F-057'].color}"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{seed.records['F-057'].state}"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{seed.records['F-057'].desc}",
+                "style": "p"
+              }
+            },
+            {
+              "id": "record.claim.inspect-f-057",
+              "type": "Button",
+              "props": {
+                "label": "Inspect finding →",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "F-057"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Both scans share inputs. They do not constitute independent confirmations.",
+            "style": "p"
+          },
+          "origin": "computed",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/board/document.rs:35-42",
+            "note": "Existing text: Shared measurement · not independent evidence; 9 shared rows are computed, shared_inputs declared."
+          }
+        },
+        {
+          "type": "Row",
+          "children": [
+            {
+              "id": "record.claim.graph",
+              "type": "Button",
+              "props": {
+                "label": "Evidence graph",
+                "variant": "soft"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "mode",
+                    "value": "Evidence"
+                  },
+                  {
+                    "do": "set",
+                    "state": "edge",
+                    "value": -1
+                  },
+                  {
+                    "do": "set",
+                    "state": "isolated",
+                    "value": false
+                  },
+                  {
+                    "do": "set",
+                    "state": "zoom",
+                    "value": 1
+                  },
+                  {
+                    "do": "set",
+                    "state": "dx",
+                    "value": 0
+                  },
+                  {
+                    "do": "set",
+                    "state": "dy",
+                    "value": 0
+                  },
+                  {
+                    "do": "set",
+                    "state": "focusId",
+                    "value": "C-017"
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Graph"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "record.claim.impact",
+              "type": "Button",
+              "props": {
+                "label": "Analyze impact"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "mode",
+                    "value": "Impact"
+                  },
+                  {
+                    "do": "set",
+                    "state": "edge",
+                    "value": -1
+                  },
+                  {
+                    "do": "set",
+                    "state": "isolated",
+                    "value": false
+                  },
+                  {
+                    "do": "set",
+                    "state": "zoom",
+                    "value": 1
+                  },
+                  {
+                    "do": "set",
+                    "state": "dx",
+                    "value": 0
+                  },
+                  {
+                    "do": "set",
+                    "state": "dy",
+                    "value": 0
+                  },
+                  {
+                    "do": "set",
+                    "state": "focusId",
+                    "value": "C-017"
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Graph"
+                  }
+                ]
+              },
+              "origin": "computed",
+              "plan": {
+                "phase": "S3",
+                "status": "planned"
+              }
+            },
+            {
+              "id": "record.claim.history",
+              "type": "Button",
+              "props": {
+                "label": "History · 8 revisions",
+                "variant": "outline"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Timeline"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "ui/src/solution/board/experiments.rs claim header",
+        "note": "Claim C-017@2 with its evidence balance; the cards come from relations declared in history.json, ratings recorded in the review journal count separately."
+      }
+    },
+    "provenance": {
+      "id": "record.provenance",
+      "type": "Stack",
+      "children": [
+        {
+          "type": "Label",
+          "props": {
+            "text": "Provenance"
+          }
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "Protocol"
+              }
+            },
+            {
+              "type": "Spacer"
+            },
+            {
+              "id": "record.prov.protocol",
+              "type": "Button",
+              "props": {
+                "label": "EXP-03 · Grid refinement",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "EXP-03"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "Reference"
+              }
+            },
+            {
+              "type": "Spacer"
+            },
+            {
+              "id": "record.prov.reference",
+              "type": "Button",
+              "props": {
+                "label": "α(s) / α₀ = exp(a·s)",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Formula"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "Dataset"
+              }
+            },
+            {
+              "type": "Spacer"
+            },
+            {
+              "id": "record.prov.dataset",
+              "type": "Button",
+              "props": {
+                "label": "D-031 · seed_scan.csv",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Data"
+                  }
+                ]
+              }
+            }
+          ],
+          "origin": "recorded"
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "when": {
+            "path": "@k",
+            "eq": "EXP-03"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "Coarse"
+              }
+            },
+            {
+              "type": "Spacer"
+            },
+            {
+              "id": "record.prov.coarse",
+              "type": "Button",
+              "props": {
+                "label": "R-031",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "R-031"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "when": {
+            "path": "@k",
+            "eq": "EXP-03"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "Refined"
+              }
+            },
+            {
+              "type": "Spacer"
+            },
+            {
+              "id": "record.prov.refined",
+              "type": "Button",
+              "props": {
+                "label": "R-041",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "R-041"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "when": {
+            "path": "@k",
+            "ne": "EXP-03"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "Run"
+              }
+            },
+            {
+              "type": "Spacer"
+            },
+            {
+              "id": "record.prov.run",
+              "type": "Button",
+              "props": {
+                "label": "{seed.records[@k].run}",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "{seed.records[@k].run}"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "when": {
+            "path": "@k",
+            "ne": "EXP-03"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "Finding"
+              }
+            },
+            {
+              "type": "Spacer"
+            },
+            {
+              "id": "record.prov.finding",
+              "type": "Button",
+              "props": {
+                "label": "{seed.records[@k].finding}",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "{seed.records[@k].finding}"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Reproduction"
+          }
+        },
+        {
+          "id": "record.prov.repro",
+          "type": "Shade",
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "{seed.records[@k].repro}"
+              }
+            }
+          ],
+          "origin": "computed",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/board/experiments.rs",
+            "note": "Built from the Method (exp-v1) and the view, not stored as prose."
+          }
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Limitations"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Synthetic samples. No measurement uncertainty or independent data source. The threshold is illustrative.",
+            "style": "p"
+          },
+          "origin": "declared",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "note": "Limitations come from the declaration, or read \"not declared\"."
+          }
+        },
+        {
+          "type": "Row",
+          "children": [
+            {
+              "id": "record.prov.locate-coarse",
+              "type": "Button",
+              "props": {
+                "label": "View in dataset ↗",
+                "variant": "soft"
+              },
+              "when": {
+                "path": "seed.records[@k].locate",
+                "eq": 0
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "point",
+                    "value": 0
+                  },
+                  {
+                    "do": "set",
+                    "state": "wide",
+                    "value": false
+                  },
+                  {
+                    "do": "set",
+                    "state": "series",
+                    "value": "Coarse"
+                  },
+                  {
+                    "do": "set",
+                    "state": "chartType",
+                    "value": "Residual"
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Data"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "record.prov.locate-fine",
+              "type": "Button",
+              "props": {
+                "label": "View in dataset ↗",
+                "variant": "soft"
+              },
+              "when": {
+                "path": "seed.records[@k].locate",
+                "eq": 13
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "point",
+                    "value": 13
+                  },
+                  {
+                    "do": "set",
+                    "state": "wide",
+                    "value": false
+                  },
+                  {
+                    "do": "set",
+                    "state": "series",
+                    "value": "Both"
+                  },
+                  {
+                    "do": "set",
+                    "state": "chartType",
+                    "value": "Residual"
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Data"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "record.prov.graph",
+              "type": "Button",
+              "props": {
+                "label": "Evidence graph"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "mode",
+                    "value": "Evidence"
+                  },
+                  {
+                    "do": "set",
+                    "state": "edge",
+                    "value": -1
+                  },
+                  {
+                    "do": "set",
+                    "state": "isolated",
+                    "value": false
+                  },
+                  {
+                    "do": "set",
+                    "state": "zoom",
+                    "value": 1
+                  },
+                  {
+                    "do": "set",
+                    "state": "dx",
+                    "value": 0
+                  },
+                  {
+                    "do": "set",
+                    "state": "dy",
+                    "value": 0
+                  },
+                  {
+                    "do": "set",
+                    "state": "focusId",
+                    "value": "C-017"
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Graph"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "ui/src/solution/board/experiments.rs; ui/src/solution/board/document.rs",
+        "note": "Provenance: protocol, dataset D-031@1 with its hash, view, reuse of RUN-031. The runs are declared, not executed."
+      }
+    },
+    "propagation": {
+      "id": "record.propagation",
+      "type": "Stack",
+      "children": [
+        {
+          "type": "Label",
+          "props": {
+            "text": "Propagation"
+          }
+        },
+        {
+          "id": "record.propagation.rows",
+          "type": "Repeat",
+          "props": {
+            "over": "labs[0].edges",
+            "as": "e",
+            "where": {
+              "path": "@e.a",
+              "eq": 4
+            }
+          },
+          "template": [
+            {
+              "type": "Row",
+              "props": {
+                "style": "xrow"
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{labs[0].projects[@e.b].n} · {@e.label}"
+                  }
+                },
+                {
+                  "type": "Spacer"
+                },
+                {
+                  "type": "Button",
+                  "props": {
+                    "label": "Disabled",
+                    "variant": "mut"
+                  },
+                  "when": {
+                    "not": {
+                      "path": "@e.on",
+                      "truthy": true
+                    }
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "dialog",
+                        "id": "probe",
+                        "args": {
+                          "i": "@e.i"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "Button",
+                  "props": {
+                    "label": "Propose →",
+                    "variant": "soft"
+                  },
+                  "when": {
+                    "path": "@e.on",
+                    "truthy": true
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "simulate",
+                        "effect": "Propose this record to the receiving project through the probe; it appears in that project's inbox",
+                        "text": "Propose"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": "simulated"
+        },
+        {
+          "id": "record.propagation.add",
+          "type": "Button",
+          "props": {
+            "label": "+ Probe"
+          },
+          "on": {
+            "click": [
+              {
+                "do": "dialog",
+                "id": "connect"
+              }
+            ]
+          },
+          "origin": "simulated"
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "out",
+        "status": "out",
+        "note": "Propagation through LINKZ probes: M4. The state 'Sent to inbox' appears after a simulated delivery and is not modelled."
+      }
+    }
+  }
+}

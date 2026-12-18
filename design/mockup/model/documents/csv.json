@@ -1,0 +1,94 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "csv",
+  "title": "SEED desk document: CSV viewer (Import)",
+  "doc": "Preview of a pasted or chosen numeric CSV (sample rows x,y). Opened by the csv dialog.",
+  "source": "PULSE_SEED.html importX(), parseX()",
+  "origin": "absent",
+  "plan": {
+    "phase": "out",
+    "status": "out",
+    "note": "Local CSV preview outside a study; PULSE reads data only through a solution."
+  },
+  "templates": {
+    "body": {
+      "id": "csv.body",
+      "type": "Stack",
+      "props": {"style": "inside"},
+      "children": [
+        {"type": "Text", "props": {"text": "Local CSV", "style": "h2"}},
+        {"type": "Text", "props": {"text": "{csvDemo.rows|count} rows · connected in file order", "style": "p"}},
+        {
+          "type": "Row",
+          "children": [
+            {"type": "Text", "props": {"text": "x"}},
+            {
+              "id": "csv.x",
+              "type": "Select",
+              "props": {
+                "label": "x",
+                "value": "$csvX",
+                "optionsFrom": "csvDemo.columns",
+                "optionLabel": "name",
+                "optionValue": "i"
+              },
+              "a11y": {"role": "combobox", "name": "x"}
+            },
+            {"type": "Text", "props": {"text": "y"}},
+            {
+              "id": "csv.y",
+              "type": "Select",
+              "props": {
+                "label": "y",
+                "value": "$csvY",
+                "optionsFrom": "csvDemo.columns",
+                "optionLabel": "name",
+                "optionValue": "i"
+              },
+              "a11y": {"role": "combobox", "name": "y"}
+            }
+          ]
+        },
+        {
+          "id": "csv.plot",
+          "type": "Plot",
+          "props": {
+            "rows": "csvDemo.rows",
+            "x": "x",
+            "series": [{"name": "y", "field": "y", "color": "series-1"}],
+            "selected": "$csvRow",
+            "pointAction": [{"do": "set", "state": "csvRow", "value": "@i"}]
+          },
+          "note": "Columns follow the x and y selects; the model draws the first two columns."
+        },
+        {
+          "id": "csv.replace",
+          "type": "Button",
+          "props": {"label": "Replace data", "variant": "outline"},
+          "on": {"click": [{"do": "dialog", "id": "csv"}]}
+        }
+      ],
+      "origin": "absent",
+      "plan": {
+        "phase": "out",
+        "status": "out",
+        "note": "Local CSV import outside a study; PULSE reads data only through a solution."
+      }
+    },
+    "inspector": {
+      "id": "csv.inspector",
+      "type": "Stack",
+      "props": {"style": "inside"},
+      "children": [
+        {"type": "Label", "props": {"text": "Row {csvDemo.rows[$csvRow].n}"}},
+        {"type": "KeyValue", "props": {"key": "x", "value": "{csvDemo.rows[$csvRow].x}"}},
+        {"type": "KeyValue", "props": {"key": "y", "value": "{csvDemo.rows[$csvRow].y}"}},
+        {
+          "type": "Text",
+          "props": {"text": "This local preview is separate from the SEED dataset. No external transfer.", "style": "p"}
+        }
+      ],
+      "origin": "absent"
+    }
+  }
+}

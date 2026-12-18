@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "queue",
+  "title": "Queue view (view 1)",
+  "doc": "View 1.",
+  "source": "PULSE_SEED.html .v1 (grid hidden, title and queue card shown)",
+  "origin": "simulated",
+  "plan": {
+    "phase": "out",
+    "status": "out",
+    "note": "No executor adapter (O7): nothing in PULSE queues a task for an agent. The real counterpart is a local verification task (src/verification.rs Task and Attempt; ui/src/solution/checks.rs)."
+  },
+  "templates": {
+    "view": {
+      "id": "queue.view",
+      "type": "Stack",
+      "children": [
+        {"type": "Use", "props": {"template": "shell.title"}},
+        {"type": "Use", "props": {"template": "research.queue-card"}}
+      ],
+      "origin": "simulated",
+      "note": "View 1: the queue card alone under the title (.v1 .grid{display:none}). Rows may use 62vh."
+    }
+  }
+}

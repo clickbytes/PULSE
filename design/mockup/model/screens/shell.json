@@ -1,0 +1,270 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "shell",
+  "title": "Window frame: header, rail, explorer, view tabs, status bar, dialog, toast",
+  "doc": "Worked example of the model conventions. The frame is the same for every view; views and documents live in their own files and are drawn through Use.",
+  "source": "PULSE_SEED.html <header>, #shell, shell(), nav(), <footer>, <dialog id=modal>, #toast",
+  "origin": "static",
+  "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/panels.rs top_bar, rail, status_bar; ui/src/explorer.rs", "note": "The classic window draws this frame already (D1-D9 in docs/THEME-COMPARE.md); the research view does not (S1)."},
+  "templates": {
+    "app": {
+      "id": "app",
+      "type": "App",
+      "props": {"title": "PULSE · SEED Research Debugger"},
+      "slots": {
+        "header": [{"type": "Use", "props": {"template": "shell.header"}}],
+        "body": [{"type": "Use", "props": {"template": "shell.body"}}],
+        "footer": [{"type": "Use", "props": {"template": "shell.footer"}}],
+        "overlays": [
+          {"type": "Use", "props": {"template": "shell.dialog"}},
+          {"id": "toast", "type": "Toast", "when": {"path": "$toast", "truthy": true}, "props": {"text": "{$toast}"}, "plan": {"phase": "S1", "status": "planned", "note": "The window has no toast yet; Ctrl+C copy and saves would use it."}}
+        ]
+      }
+    },
+
+    "header": {
+      "id": "header",
+      "type": "Header",
+      "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/panels.rs top_bar"},
+      "children": [
+        {"id": "header.logo", "type": "Logo", "props": {"text": "PULSE"}, "plan": {"phase": "done", "status": "built", "pulse": "ui/src/panels.rs logo"}},
+        {"id": "header.labs", "type": "Button", "props": {"label": "Clickbytes HQ / All labs ▾", "variant": "ghost", "hint": "Switch lab"},
+         "on": {"click": [{"do": "dialog", "id": "labs"}]},
+         "origin": "simulated",
+         "plan": {"phase": "wave3", "status": "planned", "pulse": "src/projects.rs labs (D40)", "note": "U07/S5 lab switcher; organisation name is the prototype's."}},
+        {"type": "Spacer"},
+        {"id": "header.search", "type": "SearchBar", "props": {"placeholder": "Search research or run command", "hint": "Ctrl K"},
+         "on": {"click": [{"do": "set", "state": "query", "value": ""}, {"do": "dialog", "id": "palette"}]},
+         "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/suggest.rs (classic Ctrl+K); ui/src/solution/navigation.rs search_keys (research view)"}},
+        {"type": "Spacer"},
+        {"id": "header.demo", "type": "Badge", "props": {"text": "Demo"}, "origin": "simulated", "plan": {"phase": "out", "status": "out", "note": "PULSE shows real data; no demo badge."}},
+        {"id": "header.voice", "type": "Button", "props": {"label": "Voice {$sound|on_off}", "icon": "voice", "variant": "ghost", "hint": "Toggle spoken completion alerts"},
+         "on": {"click": [{"do": "simulate", "effect": "Toggle voice alerts", "text": "Voice alerts"}]},
+         "origin": "simulated",
+         "plan": {"phase": "out", "status": "out", "note": "No voice in PULSE (A12 duplicate alert check is open)."}},
+        {"id": "header.help", "type": "Button", "props": {"label": "?", "variant": "icon", "hint": "How to use"},
+         "on": {"click": [{"do": "dialog", "id": "help"}]},
+         "plan": {"phase": "done", "status": "built", "pulse": "ui/src/panels.rs F1 help overlay"}}
+      ]
+    },
+
+    "body": {
+      "id": "body",
+      "type": "Body",
+      "children": [
+        {"type": "Use", "props": {"template": "shell.rail"}},
+        {"type": "Use", "props": {"template": "shell.explorer"}, "when": {"path": "$layout[0]", "truthy": true}},
+        {"id": "main", "type": "Main", "children": [
+          {"type": "Use", "props": {"template": "shell.viewtabs"}},
+          {"id": "main.view", "type": "Switch", "props": {"on": "$view"},
+           "cases": {
+             "0": [{"type": "Use", "props": {"template": "research.view"}}],
+             "1": [{"type": "Use", "props": {"template": "queue.view"}}],
+             "2": [{"type": "Use", "props": {"template": "linkz.view"}}],
+             "3": [{"type": "Use", "props": {"template": "dev.view"}}],
+             "4": [{"type": "Use", "props": {"template": "desk.view"}}]
+           }}
+        ]}
+      ]
+    },
+
+    "rail": {
+      "id": "rail",
+      "type": "Rail",
+      "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/panels.rs rail", "note": "The classic rail has Research, Projects, LINKZ (disabled until M4), History, Explorer, All keys. S1 adds Research solution <-> Records."},
+      "children": [
+        {"id": "rail.explorer", "type": "RailItem", "props": {"icon": "flask", "label": "Research explorer",
+          "chosen": {"all": [{"path": "$view", "eq": 0}, {"path": "$panel", "eq": 0}, {"path": "$layout[0]", "truthy": true}]}},
+         "on": {"click": [{"do": "set", "state": "panel", "value": 0}, {"do": "toggle", "state": "layout[0]"}]}},
+        {"id": "rail.linkz", "type": "RailItem", "props": {"icon": "branch", "label": "LINKZ", "chosen": {"path": "$view", "eq": 2}},
+         "on": {"click": [{"do": "go", "view": 2}]}, "origin": "simulated",
+         "plan": {"phase": "out", "status": "out", "note": "LINKZ arrives with milestone M4."}},
+        {"id": "rail.queue", "type": "RailItem", "props": {"icon": "clock", "label": "Agent queue", "chosen": {"path": "$view", "eq": 1}},
+         "on": {"click": [{"do": "go", "view": 1}]}, "origin": "simulated",
+         "plan": {"phase": "out", "status": "out", "note": "No executor adapter (O7). The real counterpart is local verification (Checks)."}},
+        {"id": "rail.extensions", "type": "RailItem", "props": {"icon": "grid", "label": "Extensions & skills",
+          "chosen": {"all": [{"path": "$panel", "eq": 1}, {"path": "$layout[0]", "truthy": true}]}},
+         "on": {"click": [{"do": "set", "state": "panel", "value": 1}, {"do": "set", "state": "layout[0]", "value": true}]}, "origin": "simulated",
+         "plan": {"phase": "out", "status": "out", "note": "No extension system in PULSE."}},
+        {"id": "rail.dev", "type": "RailItem", "props": {"icon": "code", "label": "Dev", "chosen": {"path": "$view", "eq": 3}},
+         "on": {"click": [{"do": "go", "view": 3}]}, "origin": "simulated",
+         "plan": {"phase": "out", "status": "out", "note": "No editor or terminal in PULSE."}},
+        {"type": "Spacer"},
+        {"id": "rail.widgets", "type": "RailItem", "props": {"icon": "panel", "label": "Widgets"},
+         "on": {"click": [{"do": "dialog", "id": "widgets"}]},
+         "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/solution/controls.rs Visible widgets"}},
+        {"id": "rail.settings", "type": "RailItem", "props": {"icon": "gear", "label": "Workspace settings"},
+         "on": {"click": [{"do": "dialog", "id": "settings"}]},
+         "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/solution/controls.rs Setup"}}
+      ]
+    },
+
+    "explorer": {
+      "id": "explorer",
+      "type": "Switch",
+      "props": {"on": "$panel"},
+      "cases": {
+        "0": [{"type": "Use", "props": {"template": "shell.research-explorer"}}],
+        "1": [{"type": "Use", "props": {"template": "shell.extensions-explorer"}}]
+      }
+    },
+
+    "research-explorer": {
+      "id": "explorer.research",
+      "type": "Explorer",
+      "props": {"caption": "Research explorer"},
+      "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/explorer.rs (classic); ui/src/solution/board.rs browser (research view)"},
+      "children": [
+        {"id": "explorer.lab", "type": "TreeItem", "props": {"icon": "folder", "label": "{labs[$lab].area} / {labs[$lab].name}"},
+         "on": {"click": [{"do": "dialog", "id": "labs"}]}, "origin": "simulated",
+         "plan": {"phase": "wave3", "status": "planned", "note": "Lab = solution group in PULSE (manifest labId)."}},
+        {"id": "explorer.overview", "type": "TreeItem", "props": {"icon": "flask", "label": "Lab overview", "selected": {"path": "$view", "eq": 0}},
+         "on": {"click": [{"do": "go", "view": 0}]},
+         "plan": {"phase": "S4", "status": "planned"}},
+        {"id": "explorer.projects", "type": "Section", "props": {"caption": "Projects · {labs[$lab].projects|count}", "folded": "$folded[0]"},
+         "origin": "simulated",
+         "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/explorer.rs PROJECTS band; research nodes in ui/src/solution/board.rs browser"},
+         "children": [
+           {"type": "Repeat", "props": {"over": "labs[$lab].projects", "as": "p"},
+            "template": [
+              {"type": "TreeItem", "props": {"icon": "cube", "label": "{@p.n}", "level": 1},
+               "slots": {"trail": [{"type": "Dot", "props": {"tone": "{@p.dot}"}}]},
+               "on": {"click": [{"do": "dialog", "id": "project", "args": {"i": "@p_i"}, "when": {"path": "@p.n", "ne": "SEED"}},
+                                 {"do": "open", "doc": "SEED", "when": {"path": "@p.n", "eq": "SEED"}}]}}
+            ]},
+           {"id": "explorer.add-project", "type": "TreeItem", "props": {"icon": "plus", "label": "Add project", "level": 1, "muted": true},
+            "on": {"click": [{"do": "dialog", "id": "add"}]},
+            "plan": {"phase": "done", "status": "built", "pulse": "ui/src/explorer.rs Add project"}}
+         ]},
+        {"id": "explorer.seed", "type": "Section", "when": {"path": "$lab", "eq": 0}, "props": {"caption": "SEED · Research", "folded": "$folded[8]"},
+         "plan": {"phase": "S1", "status": "planned", "note": "Documents of the selected research node, opened as desk tabs."},
+         "children": [
+           {"id": "explorer.seed.graph", "type": "TreeItem", "props": {"icon": "branch", "label": "Relation graph", "level": 1}, "on": {"click": [{"do": "open", "doc": "Graph"}]}},
+           {"id": "explorer.seed.claim", "type": "TreeItem", "props": {"icon": "target", "label": "C-017 · Claim", "level": 1}, "on": {"click": [{"do": "open", "doc": "C-017"}]}},
+           {"id": "explorer.seed.finding", "type": "TreeItem", "props": {"icon": "check", "label": "F-042 · Finding", "level": 1}, "on": {"click": [{"do": "open", "doc": "F-042"}]}, "origin": "declared"},
+           {"id": "explorer.seed.conflict", "type": "TreeItem", "props": {"icon": "alert", "label": "F-057 · Conflict", "level": 1}, "on": {"click": [{"do": "open", "doc": "F-057"}]}, "origin": "declared"},
+           {"id": "explorer.seed.history", "type": "TreeItem", "props": {"icon": "clock", "label": "Claim history", "level": 1}, "on": {"click": [{"do": "open", "doc": "Timeline"}]}, "origin": "declared"},
+           {"id": "explorer.seed.data", "type": "TreeItem", "props": {"icon": "grid", "label": "Data explorer", "level": 1}, "on": {"click": [{"do": "open", "doc": "Data"}]}, "origin": "recorded"},
+           {"id": "explorer.seed.formula", "type": "TreeItem", "props": {"icon": "code", "label": "Formula", "level": 1}, "on": {"click": [{"do": "open", "doc": "Formula"}]}, "origin": "recorded"},
+           {"id": "explorer.seed.csv", "type": "TreeItem", "props": {"icon": "file", "label": "Open CSV", "level": 1}, "on": {"click": [{"do": "dialog", "id": "csv"}]}, "origin": "absent",
+            "plan": {"phase": "out", "status": "out", "note": "Local CSV preview outside a study; PULSE reads data only through a solution."}}
+         ]},
+        {"id": "explorer.knowledge", "type": "Section", "props": {"caption": "Knowledge", "folded": "$folded[1]"}, "origin": "simulated",
+         "children": [
+           {"id": "explorer.findings", "type": "TreeItem", "props": {"icon": "file", "label": "Findings", "level": 1},
+            "slots": {"trail": [{"type": "Count", "props": {"value": "{labs[$lab].jobs|count:s=done}"}}]},
+            "on": {"click": [{"do": "go", "view": 2}, {"do": "set", "state": "tab", "value": 1}]},
+            "plan": {"phase": "S4", "status": "planned", "pulse": "src/verification.rs ProposedFinding", "note": "Real findings are local verification proposals, not agent results."}},
+           {"id": "explorer.probes", "type": "TreeItem", "props": {"icon": "target", "label": "LINKZ probes", "level": 1},
+            "slots": {"trail": [{"type": "Count", "props": {"value": "{labs[$lab].edges|count:on=true}"}}]},
+            "on": {"click": [{"do": "go", "view": 2}]},
+            "plan": {"phase": "out", "status": "out", "note": "M4."}}
+         ]},
+        {"id": "explorer.workspace", "type": "Section", "props": {"caption": "Workspace", "folded": "$folded[2]"},
+         "children": [
+           {"id": "explorer.extensions", "type": "TreeItem", "props": {"icon": "grid", "label": "Extensions & skills", "level": 1}, "on": {"click": [{"do": "set", "state": "panel", "value": 1}]}, "origin": "simulated", "plan": {"phase": "out", "status": "out"}},
+           {"id": "explorer.widgets", "type": "TreeItem", "props": {"icon": "panel", "label": "Widgets", "level": 1}, "on": {"click": [{"do": "dialog", "id": "widgets"}]}, "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/solution/controls.rs Visible widgets"}}
+         ]}
+      ]
+    },
+
+    "extensions-explorer": {
+      "id": "explorer.extensions-panel",
+      "type": "Explorer",
+      "props": {"caption": "Extensions & skills"},
+      "origin": "simulated",
+      "plan": {"phase": "out", "status": "out", "note": "No extension or skill system in PULSE."},
+      "children": [
+        {"id": "explorer.back", "type": "TreeItem", "props": {"icon": "flask", "label": "Research explorer"}, "on": {"click": [{"do": "set", "state": "panel", "value": 0}]}},
+        {"id": "explorer.lab-extensions", "type": "Section", "props": {"caption": "Lab extensions", "folded": "$folded[3]"},
+         "children": [
+           {"type": "Repeat", "props": {"over": "extensions", "as": "x"},
+            "template": [
+              {"type": "TreeItem", "props": {"icon": "grid", "label": "{@x.name}"},
+               "slots": {"trail": [{"type": "Text", "props": {"text": "{$modules[@x_i]|on_off}", "style": "small"}}]},
+               "on": {"click": [{"do": "toggle", "state": "modules[@x_i]"}]}}
+            ]}
+         ]},
+        {"id": "explorer.skills", "type": "Section", "props": {"caption": "Research skills", "folded": "$folded[4]"},
+         "children": [
+           {"type": "Repeat", "props": {"over": "skills", "as": "s"},
+            "template": [
+              {"type": "TreeItem", "props": {"icon": "target", "label": "{@s.name}", "level": 1},
+               "on": {"click": [{"do": "dialog", "id": "skill", "args": {"i": "@s_i"}}]}}
+            ]}
+         ]}
+      ]
+    },
+
+    "viewtabs": {
+      "id": "viewtabs",
+      "type": "ViewTabs",
+      "plan": {"phase": "S1", "status": "planned", "note": "PULSE: Records and Research are the two real views; Queue, LINKZ and Dev are simulated."},
+      "children": [
+        {"id": "viewtabs.research", "type": "Tab", "props": {"icon": "grid", "label": "Research", "active": {"path": "$view", "eq": 0}}, "on": {"click": [{"do": "go", "view": 0}]}},
+        {"id": "viewtabs.queue", "type": "Tab", "props": {"icon": "clock", "label": "Queue", "count": "{labs[$lab].jobs|count:s!=done}", "active": {"path": "$view", "eq": 1}}, "on": {"click": [{"do": "go", "view": 1}]}, "origin": "simulated", "plan": {"phase": "out", "status": "out", "note": "O7."}},
+        {"id": "viewtabs.linkz", "type": "Tab", "props": {"icon": "branch", "label": "LINKZ", "count": "{labs[$lab].counts.review}", "countTone": "hot", "active": {"path": "$view", "eq": 2}}, "on": {"click": [{"do": "go", "view": 2}]}, "origin": "simulated", "plan": {"phase": "out", "status": "out", "note": "M4."}},
+        {"id": "viewtabs.dev", "type": "Tab", "props": {"icon": "code", "label": "Dev", "active": {"path": "$view", "eq": 3}}, "on": {"click": [{"do": "go", "view": 3}]}, "origin": "simulated", "plan": {"phase": "out", "status": "out"}},
+        {"id": "viewtabs.seed", "type": "Tab", "when": {"path": "$lab", "eq": 0}, "props": {"icon": "flask", "label": "SEED", "active": {"path": "$view", "eq": 4}}, "on": {"click": [{"do": "go", "view": 4}]}, "plan": {"phase": "S1", "status": "planned", "note": "The research view of the SEED study."}}
+      ]
+    },
+
+    "title": {
+      "id": "title",
+      "type": "PageTitle",
+      "props": {"caption": "{labs[$lab].area} / Research lab", "title": "{labs[$lab].name}"},
+      "origin": "simulated",
+      "plan": {"phase": "S4", "status": "planned", "note": "Research overview title: lab and solution names from the manifest."},
+      "slots": {
+        "stats": [
+          {"type": "Stat", "when": {"path": "$layout[3]", "truthy": true}, "props": {"tone": "green", "value": "{labs[$lab].jobs|count:s=running}", "label": "running"}},
+          {"type": "Stat", "when": {"path": "$layout[3]", "truthy": true}, "props": {"tone": "amber", "value": "{labs[$lab].counts.review}", "label": "to review"}}
+        ],
+        "actions": [
+          {"id": "title.add-project", "type": "Button", "props": {"label": "+ Project", "variant": "outline"}, "on": {"click": [{"do": "dialog", "id": "add"}]}},
+          {"id": "title.new-task", "type": "Button", "props": {"label": "+ New task", "variant": "primary"}, "on": {"click": [{"do": "go", "view": 1}, {"do": "focus", "id": "queue.task"}]}, "plan": {"phase": "out", "status": "out", "note": "Tasks for agents need an executor adapter (O7)."}}
+        ]
+      }
+    },
+
+    "footer": {
+      "id": "footer",
+      "type": "StatusBar",
+      "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/panels.rs status_bar", "note": "S5 gives the classic bar the accent colour."},
+      "children": [
+        {"id": "footer.context", "type": "Text", "props": {"text": "{labs[$lab].area}  /  {labs[$lab].name}"}, "origin": "simulated"},
+        {"id": "footer.mode", "type": "Text", "props": {"text": " · Offline simulation", "style": "tiny"}, "origin": "simulated", "plan": {"phase": "out", "status": "out", "note": "PULSE shows the revision and source count instead."}},
+        {"type": "Spacer"},
+        {"id": "footer.reset", "type": "Button", "props": {"label": "Reset", "variant": "mut"}, "on": {"click": [{"do": "dialog", "id": "reset"}]}, "origin": "simulated", "plan": {"phase": "out", "status": "out"}},
+        {"id": "footer.widgets", "type": "Button", "props": {"label": "Widgets", "variant": "ghost"}, "on": {"click": [{"do": "dialog", "id": "widgets"}]}}
+      ]
+    },
+
+    "dialog": {
+      "id": "dialog",
+      "type": "Switch",
+      "props": {"on": "$dialog"},
+      "note": "Each case is a Dialog drawn by dialogs.<id>; the frame (title bar, close) is part of the Dialog component.",
+      "cases": {
+        "palette": [{"type": "Use", "props": {"template": "dialogs.palette"}}],
+        "labs": [{"type": "Use", "props": {"template": "dialogs.labs"}}],
+        "settings": [{"type": "Use", "props": {"template": "dialogs.settings"}}],
+        "widgets": [{"type": "Use", "props": {"template": "dialogs.widgets"}}],
+        "help": [{"type": "Use", "props": {"template": "dialogs.help"}}],
+        "project": [{"type": "Use", "props": {"template": "dialogs.project"}}],
+        "probe": [{"type": "Use", "props": {"template": "dialogs.probe"}}],
+        "job": [{"type": "Use", "props": {"template": "dialogs.job"}}],
+        "add": [{"type": "Use", "props": {"template": "dialogs.add"}}],
+        "connect": [{"type": "Use", "props": {"template": "dialogs.connect"}}],
+        "skill": [{"type": "Use", "props": {"template": "dialogs.skill"}}],
+        "attach": [{"type": "Use", "props": {"template": "dialogs.attach"}}],
+        "changes": [{"type": "Use", "props": {"template": "dialogs.changes"}}],
+        "reset": [{"type": "Use", "props": {"template": "dialogs.reset"}}],
+        "editplan": [{"type": "Use", "props": {"template": "dialogs.editplan"}}],
+        "disabled": [{"type": "Use", "props": {"template": "dialogs.disabled"}}],
+        "ask": [{"type": "Use", "props": {"template": "dialogs.ask"}}],
+        "csv": [{"type": "Use", "props": {"template": "dialogs.csv"}}]
+      }
+    }
+  }
+}

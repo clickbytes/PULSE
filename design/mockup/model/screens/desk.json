@@ -1,0 +1,649 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "desk",
+  "title": "SEED desk (view 4)",
+  "doc": "Crumb, document tabs and the Split with the current document and its Inspector.",
+  "source": "PULSE_SEED.html #desk, paint(), nameX(), enterX(), rx('open'|'close'|'wide')",
+  "origin": "recorded",
+  "plan": {
+    "phase": "S1",
+    "status": "planned",
+    "pulse": "ui/src/solution/board.rs; ui/src/solution/navigation.rs; src/command.rs Navigate",
+    "note": "Research view in the shared frame: document tabs, document, Inspector."
+  },
+  "templates": {
+    "view": {
+      "id": "desk.view",
+      "type": "Stack",
+      "children": [
+        {
+          "id": "desk.crumb",
+          "type": "Breadcrumb",
+          "children": [
+            {
+              "id": "desk.crumb.lab",
+              "type": "Button",
+              "props": {
+                "label": "{labs[0].area}",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "go",
+                    "view": 0
+                  }
+                ]
+              },
+              "origin": "simulated"
+            },
+            {
+              "id": "desk.crumb.seed",
+              "type": "Button",
+              "props": {
+                "label": "SEED",
+                "variant": "link"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "SEED"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{docNames[$doc]}",
+                "style": "bold"
+              },
+              "origin": "recorded"
+            }
+          ],
+          "slots": {
+            "right": [
+              {
+                "id": "desk.synthetic",
+                "type": "Text",
+                "props": {
+                  "text": "Synthetic data",
+                  "style": "small",
+                  "tone": "amber"
+                },
+                "origin": "recorded",
+                "plan": {
+                  "phase": "S1",
+                  "status": "planned",
+                  "pulse": "fixtures/seed/manifest.json synthetic: true",
+                  "note": "The manifest says synthetic; the badge stays."
+                }
+              },
+              {
+                "id": "desk.inspector-hide",
+                "type": "Button",
+                "props": {
+                  "label": "Hide inspector",
+                  "variant": "outline"
+                },
+                "when": {
+                  "not": {
+                    "path": "$wide",
+                    "truthy": true
+                  }
+                },
+                "on": {
+                  "click": [
+                    {
+                      "do": "toggle",
+                      "state": "wide"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "desk.inspector-show",
+                "type": "Button",
+                "props": {
+                  "label": "Show inspector",
+                  "variant": "outline"
+                },
+                "when": {
+                  "path": "$wide",
+                  "truthy": true
+                },
+                "on": {
+                  "click": [
+                    {
+                      "do": "toggle",
+                      "state": "wide"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "plan": {
+            "phase": "S1",
+            "status": "partial",
+            "pulse": "ui/src/panels.rs breadcrumbs",
+            "note": "Classic breadcrumbs lack Back and Forward; the research view has them (ui/src/solution/board.rs)."
+          }
+        },
+        {
+          "id": "desk.tabs",
+          "type": "DocTabs",
+          "children": [
+            {
+              "id": "desk.tabs.items",
+              "type": "Repeat",
+              "props": {
+                "over": "$docs",
+                "as": "d"
+              },
+              "template": [
+                {
+                  "type": "Tab",
+                  "props": {
+                    "icon": "branch",
+                    "label": "{docNames[@d]}",
+                    "active": {
+                      "path": "same[@d][$doc]",
+                      "truthy": true
+                    }
+                  },
+                  "when": {
+                    "path": "@d",
+                    "eq": "Graph"
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "open",
+                        "doc": "@d"
+                      }
+                    ]
+                  },
+                  "note": "Graph is pinned: no close button."
+                },
+                {
+                  "type": "Tab",
+                  "props": {
+                    "label": "{docNames[@d]}",
+                    "active": {
+                      "path": "same[@d][$doc]",
+                      "truthy": true
+                    },
+                    "closable": true,
+                    "closeLabel": "Close tab"
+                  },
+                  "when": {
+                    "path": "@d",
+                    "ne": "Graph"
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "open",
+                        "doc": "@d"
+                      }
+                    ]
+                  },
+                  "slots": {
+                    "close": [
+                      {
+                        "type": "Button",
+                        "props": {
+                          "label": "×",
+                          "variant": "icon",
+                          "hint": "Close tab"
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "close",
+                              "doc": "@d"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "origin": "recorded"
+            }
+          ],
+          "origin": "recorded",
+          "plan": {
+            "phase": "S0",
+            "status": "partial",
+            "pulse": "ui/src/solution/board.rs nav.tabs (selectable_label); src/command.rs Navigate",
+            "note": "Document tabs exist as in-memory navigation; S0 types the key (DocKey), S1 draws pinned and closable tabs."
+          },
+          "note": "Opening a document that is not open adds a tab after the others; closing the current tab selects the previous one, or Graph."
+        },
+        {
+          "id": "desk.split",
+          "type": "Split",
+          "props": {
+            "inspectorWidth": 350,
+            "hideInspector": {
+              "path": "$wide",
+              "truthy": true
+            }
+          },
+          "slots": {
+            "main": [
+              {
+                "id": "desk.main",
+                "type": "Switch",
+                "props": {
+                  "on": "$doc"
+                },
+                "cases": {
+                  "Graph": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "graph.body"
+                      }
+                    }
+                  ],
+                  "Timeline": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "history.body"
+                      }
+                    }
+                  ],
+                  "Data": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "data.body"
+                      }
+                    }
+                  ],
+                  "Formula": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "formula.body"
+                      }
+                    }
+                  ],
+                  "Import": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "csv.body"
+                      }
+                    }
+                  ],
+                  "C-017": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "C-017"
+                        }
+                      }
+                    }
+                  ],
+                  "F-042": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "F-042"
+                        }
+                      }
+                    }
+                  ],
+                  "F-057": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "F-057"
+                        }
+                      }
+                    }
+                  ],
+                  "R-031": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "R-031"
+                        }
+                      }
+                    }
+                  ],
+                  "R-041": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "R-041"
+                        }
+                      }
+                    }
+                  ],
+                  "D-031": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "data.body"
+                      }
+                    }
+                  ],
+                  "EXP-03": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "EXP-03"
+                        }
+                      }
+                    }
+                  ],
+                  "H-03": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "H-03"
+                        }
+                      }
+                    }
+                  ],
+                  "M-01": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "formula.body"
+                      }
+                    }
+                  ],
+                  "SEED": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "SEED"
+                        }
+                      }
+                    }
+                  ],
+                  "SEED-G": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "SEED-G"
+                        }
+                      }
+                    }
+                  ],
+                  "AVED": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "AVED"
+                        }
+                      }
+                    }
+                  ],
+                  "MATTER": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "MATTER"
+                        }
+                      }
+                    }
+                  ],
+                  "BABE": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.body",
+                        "args": {
+                          "k": "BABE"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "inspector": [
+              {
+                "id": "desk.inspector",
+                "type": "Switch",
+                "props": {
+                  "on": "$doc"
+                },
+                "cases": {
+                  "Graph": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "graph.inspector"
+                      }
+                    }
+                  ],
+                  "Timeline": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "history.inspector"
+                      }
+                    }
+                  ],
+                  "Data": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "data.inspector"
+                      }
+                    }
+                  ],
+                  "Formula": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "formula.inspector"
+                      }
+                    }
+                  ],
+                  "Import": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "csv.inspector"
+                      }
+                    }
+                  ],
+                  "C-017": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "C-017"
+                        }
+                      }
+                    }
+                  ],
+                  "F-042": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "F-042"
+                        }
+                      }
+                    }
+                  ],
+                  "F-057": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "F-057"
+                        }
+                      }
+                    }
+                  ],
+                  "R-031": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "R-031"
+                        }
+                      }
+                    }
+                  ],
+                  "R-041": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "R-041"
+                        }
+                      }
+                    }
+                  ],
+                  "D-031": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "data.inspector"
+                      }
+                    }
+                  ],
+                  "EXP-03": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "EXP-03"
+                        }
+                      }
+                    }
+                  ],
+                  "H-03": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "H-03"
+                        }
+                      }
+                    }
+                  ],
+                  "M-01": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "formula.inspector"
+                      }
+                    }
+                  ],
+                  "SEED": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "SEED"
+                        }
+                      }
+                    }
+                  ],
+                  "SEED-G": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "SEED-G"
+                        }
+                      }
+                    }
+                  ],
+                  "AVED": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "AVED"
+                        }
+                      }
+                    }
+                  ],
+                  "MATTER": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "MATTER"
+                        }
+                      }
+                    }
+                  ],
+                  "BABE": [
+                    {
+                      "type": "Use",
+                      "props": {
+                        "template": "record.inspector",
+                        "args": {
+                          "k": "BABE"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "plan": {
+            "phase": "S1",
+            "status": "partial",
+            "pulse": "ui/src/solution/board.rs three panes; ui/src/inspector.rs",
+            "note": "Document and Inspector side by side; Hide inspector is a toggle of the desk."
+          }
+        }
+      ],
+      "origin": "recorded",
+      "note": "View 4, the SEED desk. D-031 opens Data; M-01, s, a and α open Formula (the open action maps them); the record keys use record.body. Cases of the desk switches are the values of state.doc."
+    }
+  }
+}
