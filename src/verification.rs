@@ -601,7 +601,7 @@ fn required(value: &str, label: &str) -> Result<()> {
 
 fn read_tasks(connection: &Connection) -> Result<Vec<Task>> {
     let mut statement = connection
-        .prepare("SELECT id, state FROM verification_tasks ORDER BY id")
+        .prepare_cached("SELECT id, state FROM verification_tasks ORDER BY id")
         .map_err(storage)?;
     let rows = statement
         .query_map([], |row| {
@@ -617,11 +617,9 @@ fn read_tasks(connection: &Connection) -> Result<Vec<Task>> {
 
 fn read_task(connection: &Connection, id: &str) -> Result<Option<Task>> {
     connection
-        .query_row(
-            "SELECT state FROM verification_tasks WHERE id = ?1",
-            [id],
-            |row| row.get::<_, String>(0),
-        )
+        .prepare_cached("SELECT state FROM verification_tasks WHERE id = ?1")
+        .map_err(storage)?
+        .query_row([id], |row| row.get::<_, String>(0))
         .optional()
         .map_err(storage)?
         .map(|state| decode_task(id, &state))

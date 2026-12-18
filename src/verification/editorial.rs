@@ -105,12 +105,17 @@ impl AcceptedFindingRef {
     ) -> Result<Task> {
         self.in_store(store_id)?;
         let task = scoped_task(connection, scope, &self.task)?;
-        if *self != Self::from_task(store_id, &task, &self.attempt)? {
+        self.check_attempt(&task, store_id)?;
+        Ok(task)
+    }
+
+    fn check_attempt(&self, task: &Task, store_id: &str) -> Result<()> {
+        if *self != Self::from_task(store_id, task, &self.attempt)? {
             return Err(Error(
                 "editorial accepted finding reference differs from the stored attempt".into(),
             ));
         }
-        Ok(task)
+        Ok(())
     }
 }
 

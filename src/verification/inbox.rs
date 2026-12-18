@@ -85,7 +85,7 @@ impl VerificationStore {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .map_err(storage)
             .map_err(source(InboxSource::Store))?;
-        let tasks = read_tasks(&tx)
+        let tasks: Vec<Task> = read_tasks(&tx)
             .map_err(source(InboxSource::Tasks))?
             .into_iter()
             .filter(|task| {
@@ -106,8 +106,8 @@ impl VerificationStore {
                 BTreeMap::new(),
             )
         };
-        let projection =
-            Self::read_editorial(&tx, &scope, u64::MAX).map_err(source(InboxSource::Editorial))?;
+        let projection = Self::read_editorial(&tx, &scope, u64::MAX, &tasks)
+            .map_err(source(InboxSource::Editorial))?;
         let store_id = projection.store_id.clone();
         tx.commit()
             .map_err(storage)

@@ -10,13 +10,13 @@ use pulse::{
 use rusqlite::Connection;
 
 fn workspace() -> Workspace {
+    load_workspace(include_str!("../docs/examples/experiments/research.solution.json").into())
+}
+
+fn load_workspace(raw: String) -> Workspace {
     let map: Mapping =
         serde_json::from_str(include_str!("../docs/examples/experiments/local.json")).unwrap();
-    Workspace::load(
-        include_str!("../docs/examples/experiments/research.solution.json").into(),
-        &map,
-    )
-    .unwrap()
+    Workspace::load(raw, &map).unwrap()
 }
 
 fn queue(store: &mut VerificationStore, workspace: &Workspace) -> (String, String) {
@@ -132,6 +132,16 @@ fn inbox_snapshot_matches_transfer_and_response_gates() {
         Some(editorial.store_id.as_str())
     );
     assert_eq!(initial.editorial.unwrap().events, [editorial]);
+    let other = load_workspace(
+        include_str!("../docs/examples/experiments/research.solution.json")
+            .replace("rule-comparison", "other-solution"),
+    );
+    let empty = reader.inbox_snapshot(&other).unwrap();
+    assert_eq!(empty.scope.solution, "other-solution");
+    assert_eq!(empty.store_id, initial.store_id);
+    assert!(empty.tasks.is_empty());
+    assert!(empty.exchange.records.is_empty());
+    assert!(empty.editorial.unwrap().events.is_empty());
     let O::Approved { approval } = store
         .execute_handoff(
             "approve",

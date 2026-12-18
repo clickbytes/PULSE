@@ -157,14 +157,32 @@ fn by_id(connection: &Connection, store_id: &str, id: &str) -> Result<Stored> {
     command(connection, command_id)?.ok_or_else(|| Error("editorial event unavailable".into()))
 }
 
-fn check_link(connection: &Connection, event: &EditorialEvent, identity: &str) -> Result<Task> {
+fn check_link<'a>(
+    connection: &Connection,
+    event: &EditorialEvent,
+    identity: &str,
+    validated_tasks: &'a [Task],
+) -> Result<std::borrow::Cow<'a, Task>> {
     let EditorialChange::Link { finding, claim, .. } = &event.change else {
         return Err(Error("editorial chain root must link a finding".into()));
     };
     if event.link != event.id || occurrence(finding)? != identity {
         return Err(Error("editorial link identity mismatch".into()));
     }
-    let task = finding.load(connection, &event.scope, &event.store_id)?;
+    // The inbox passes its already validated tasks from this read transaction,
+    // still ordered by the primary key. Use the original scoped loader on a miss.
+    let task = match validated_tasks.binary_search_by(|task| task.id.cmp(&finding.task)) {
+        Ok(index) => {
+            let task = &validated_tasks[index];
+            finding.in_store(&event.store_id)?;
+            check_task_scope(task, &event.scope)?;
+            finding.check_attempt(task, &event.store_id)?;
+            std::borrow::Cow::Borrowed(task)
+        }
+        Err(_) => {
+            std::borrow::Cow::Owned(finding.load(connection, &event.scope, &event.store_id)?)
+        }
+    };
     if !claim.matches_target(&task.target) {
         return Err(Error(
             "editorial claim pin differs from the accepted finding's frozen target".into(),
@@ -195,7 +213,7 @@ fn parse_action(
             if let Some(prior) = latest(tx, scope, &occurrence)? {
                 let prior = prior.event(scope, store_id)?;
                 let root = by_id(tx, store_id, &prior.link)?.event(scope, store_id)?;
-                check_link(tx, &root, &occurrence)?;
+                check_link(tx, &root, &occurrence, &[])?;
                 if !matches!(prior.change, EditorialChange::Withdraw { .. }) {
                     return Err(Error("finding already has an active editorial link".into()));
                 }
@@ -221,7 +239,7 @@ fn parse_action(
         return Err(Error("stale or closed editorial head".into()));
     }
     let root = by_id(tx, store_id, &event.link)?.event(scope, store_id)?;
-    let task = check_link(tx, &root, &supplied.occurrence)?;
+    let task = check_link(tx, &root, &supplied.occurrence, &[])?;
     let change = match action {
         EditorialAction::Correct { role, .. } => {
             let claim = EditorialClaim::matching(&task, workspace)?;
@@ -299,10 +317,10 @@ impl super::super::VerificationStore {
                 return Err(Error("conflicting editorial command ID".into()));
             }
             let root = by_id(&tx, &store_id, &event.link)?.event(scope, &store_id)?;
-            check_link(&tx, &root, &prior.occurrence)?;
+            check_link(&tx, &root, &prior.occurrence, &[])?;
             return Ok(event);
         }
-        let history = walk_history(&tx, scope, &store_id, u64::MAX, |_| {})?;
+        let history = walk_history(&tx, scope, &store_id, u64::MAX, &[], |_| {})?;
         let id = event_id(&store_id, command_id);
         let chain = parse_action(&tx, scope, &store_id, workspace, action, &id)?;
         let sequence = i64::try_from(history.recorded_through)
@@ -348,13 +366,14 @@ impl super::super::VerificationStore {
         through: u64,
     ) -> Result<EditorialProjection> {
         let tx = self.connection.unchecked_transaction().map_err(storage)?;
-        Self::read_editorial(&tx, scope, through)
+        Self::read_editorial(&tx, scope, through, &[])
     }
 
     pub(in crate::verification) fn read_editorial(
         connection: &Connection,
         scope: &EditorialScope,
         through: u64,
+        validated_tasks: &[Task],
     ) -> Result<EditorialProjection> {
         scope.validate()?;
         let mut projection = EditorialProjection {
@@ -368,9 +387,14 @@ impl super::super::VerificationStore {
         let Some(identity) = available_store_id(connection)? else {
             return Ok(projection);
         };
-        let state = walk_history(connection, scope, &identity, through, |event| {
-            projection.events.push(event)
-        })?;
+        let state = walk_history(
+            connection,
+            scope,
+            &identity,
+            through,
+            validated_tasks,
+            |event| projection.events.push(event),
+        )?;
         projection.store_id = Some(identity);
         projection.recorded_through = state.recorded_through;
         projection.active = state.active.into_values().collect();
@@ -393,10 +417,11 @@ fn walk_history(
     scope: &EditorialScope,
     identity: &str,
     through: u64,
+    validated_tasks: &[Task],
     mut completed: impl FnMut(EditorialEvent),
 ) -> Result<LedgerState> {
     let mut statement = connection
-        .prepare(
+        .prepare_cached(
             "SELECT command_id, sequence, occurrence, request, body, checksum FROM editorial_events
              WHERE lab = ?1 AND solution = ?2 AND sequence <= ?3 ORDER BY sequence",
         )
@@ -420,7 +445,13 @@ fn walk_history(
                 "editorial history has a recording sequence gap".into(),
             ));
         }
-        project(connection, &mut state.active, stored.occurrence, &event)?;
+        project(
+            connection,
+            &mut state.active,
+            stored.occurrence,
+            &event,
+            validated_tasks,
+        )?;
         state.recorded_through = event.sequence;
         completed(event);
     }
@@ -432,6 +463,7 @@ fn project(
     active: &mut BTreeMap<String, EditorialLink>,
     occurrence: String,
     event: &EditorialEvent,
+    validated_tasks: &[Task],
 ) -> Result<()> {
     let stale =
         || Error("editorial history contains a stale or conflicting link transition".into());
@@ -441,7 +473,7 @@ fn project(
             claim,
             role,
         } => {
-            check_link(connection, event, &occurrence)?;
+            check_link(connection, event, &occurrence, validated_tasks)?;
             if active.contains_key(&occurrence) {
                 return Err(stale());
             }
