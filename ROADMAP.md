@@ -30,6 +30,15 @@ The [implementation guide and demo](docs/RESEARCH-SOLUTION-PL.md) cover the port
 
 These are partial implementation results. The milestone gates above still require the user-facing and cross-platform evidence described in the [acceptance matrix](docs/TRACEABILITY.md).
 
+## Status on 2026-12-18
+
+- **Merged to `main`.** The stacked chain (PRs #1 to #7) and the research solution work were merged in PR #12 (owner decision O1).
+- **M0 and M1:** met.
+- **M2:** met in tests. A person's walkthrough (O2) is still open.
+- **M3 and M4:** local slices exist. These are a SQLite verification store, explicit assessments, an inbox and bounded local handoffs. M3 has no executor adapter. M4 has no live provider. Both wait for D12.
+- **M5 and M6:** not started. Windows is the only desktop where the window has been run. Linux has run only under Xvfb and in containers.
+- **Current work plan:** the waves in [OPEN-ITEMS.md](docs/OPEN-ITEMS.md).
+
 ## Status on 2026-12-15 (after iteration 3)
 
 - **M0 met.** Both synthetic datasets and three real repositories are evaluated in Rust and compared with independent Python oracles; acceptance A01 to A05 pass (`docs/ACCEPTANCE.md`).

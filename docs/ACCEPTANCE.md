@@ -2,7 +2,15 @@
 
 All results below are targets for the future native product. The HTML and historical tests provide examples. They do not establish native conformance.
 
-**Status on 2026-12-15 (iteration 3):** A01 to A05 have Rust tests in `tests/rules.rs` (`a01_both_bundles_match_the_oracle`, `a02_shuffling_rows_100_times_changes_nothing_but_the_revision`, `a02_invalid_input_never_passes`, `a03_a_new_revision_moves_the_anomaly_and_the_original_still_resolves`, `a04_a_filtered_out_sample_is_absent_never_replaced`, `a05_equal_local_ids_in_two_projects_do_not_collide_and_paths_do_not_matter`), all passing in CI on Windows and Linux. A06 to A16 are not implemented.
+**Status on 2026-12-15 (iteration 3):** A01 to A05 have Rust tests in `tests/rules.rs` (`a01_both_bundles_match_the_oracle`, `a02_shuffling_rows_100_times_changes_nothing_but_the_revision`, `a02_invalid_input_never_passes`, `a03_a_new_revision_moves_the_anomaly_and_the_original_still_resolves`, `a04_a_filtered_out_sample_is_absent_never_replaced`, `a05_equal_local_ids_in_two_projects_do_not_collide_and_paths_do_not_matter`), all passing in CI on Windows and Linux. A06 to A16 were not implemented then.
+
+**Status on 2026-12-18 (merged to `main` in PR #12):**
+- **Per-gate evidence:** [TRACEABILITY.md](TRACEABILITY.md) and the table "Acceptance evidence and remaining gates" in [RESEARCH-NEXT.md](RESEARCH-NEXT.md). The table there is the current one.
+- **Local slices tested on Windows:**
+  - A06 to A08: time cuts, graph and table at 50,000 pairs;
+  - A09 to A11: the SQLite verification store, editorial recovery and local handoffs;
+  - A13 and A14: offline CLI, an isolated window, combined recovery.
+- **Still open:** every part of the original exercises that needs a person, physical display scaling, a Linux desktop or a live provider: A12, A13 in a native all-disabled run, A15 and A16 on the owner's material.
 
 | ID | Exercise | Required result |
 |---|---|---|

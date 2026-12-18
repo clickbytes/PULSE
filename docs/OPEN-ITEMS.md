@@ -1,4 +1,69 @@
-# Open items register (iteration 3, closing)
+# Open items register
+
+## Current open items (2026-12-18, after the merge to `main` in PR #12)
+
+This section is the live list. The iteration-3 register below is kept as history. Its "open" rows are carried into this section. Each item has an owner: the owner of the project, a person's trial, or a wave of the work plan.
+
+The work plan has four waves. Two Sonnet agents do the work. The lead (Opus) reviews and merges each wave to `main` with a merge commit. Each wave needs a full local test run on Windows and the Linux suite in Docker. GitHub Actions comes back once it is unlocked (O15).
+
+### Waiting for the owner or a person
+
+| Item | What | Where |
+|---|---|---|
+| O2 / IT2-X6 | A person walks the window by keyboard and pointer | OWNER-DECISIONS.md |
+| O3 to O11, O15 to O18 | Owner decisions: CI billing, saving drafts into a project, start view, chip text | OWNER-DECISIONS.md |
+| D10, D11, D12 | Corpus for the field exercise; data envelope and shared clock (A06); providers (M3 to M6) | DECISIONS.md |
+| Field exercise | Two publications, A-02 and signed checks, timed against the current workflow | RESEARCH-FIELD-PL.md |
+| A15, A16 | Physical scaling at 125 to 200% on Windows and Linux; the full journey on the owner's material | TRACEABILITY.md |
+
+### Wave 1: debt and P0 (branch `iter/wave-1-debt-p0`)
+
+| ID | What | Agent |
+|---|---|---|
+| U01, U02 | Action target: focus, row selection and active record tab kept apart. Preview vs Open in tab. | A |
+| U05, U06 | Readable full text, visible focus apart from selection, Esc returns focus, narrow and wide proportions | A |
+| LOOK-QUEUE-NAME | The Queue tab's accessible name reads "Queue 11" | A |
+| GRAPH-ZOOM, GRAPH-EDGES | Zoom does not re-centre; edges can pass under node labels | A |
+| IT2-N5-N6 | GUI wording for a rewritten history vs a different repository | A |
+| CI-LINUX-FLAKES, LOOK3-BUSY | Log slow frames around control commands; trace attack test 29; choose between moving SetRevision's read to the worker and retrying | B |
+| IT3-S8, IT4-N2-N4, IT2-N4 | Missing tests: drop `Git` before removing a folder; `since` windows; clones sharing a cursor | B |
+| DRAFT-PERSIST | A claim draft survives restart, kept in the window's state file, never in a research repository | B |
+| FOCUS-SOLUTION | Focus after Back from an experiment, scroll offset per view, pager focus at high scaling (RESEARCH-NEXT section 2) | B |
+| SELF-BASIS | An assessment resting on itself, an earlier revision and a cycle across repositories (RESEARCH-GAPS) | B |
+| UI3-K6, LOCAL-WIN-RUNS, CLOSE-SLOW | Ten off-screen real-window runs on an idle machine, exit codes recorded. On 2026-12-18, one off-screen run under load took more than 10 s to exit after CloseMainWindow. Its control channel had stopped at once and it exited with 0. The idle window closes in 240 to 370 ms. The next run was OK. | lead |
+| SNAP-SUGGEST-FLAKE | Watch: keep the `.diff.png` and the log if it recurs | lead |
+| SOLUTION-ACCESS-FLAKE | `keyboard_review_at_requested_window_sizes_and_scales` failed once in the parallel Linux run of PR #12 ("Run check was not rendered after the local worker completed", at 1366×768 and 1.5×). It passed 3 of 3 alone. Its wait for the worker is too short under load. | B |
+| EXPLORER-SH3-9-LINUX | `the_records_section_says_it_is_reading_until_the_tree_arrives` failed 3 of 3 on Linux: the test assumed that the first frame has no tree. Fixed on PR #12: the test now checks both rules on every frame. | lead, closed |
+| DESKTOP-WINDOWS | Real-window runs showed windows on the owner's desktop and took their keys (Ctrl+Shift+O switched one to the solution view) and a console Ctrl+C. Fixed on PR #12: `PULSE_WINDOW_OFFSCREEN=1`, the default of `tools/windows_window.ps1` outside CI, with an off-screen check. The rule is in AGENTS.md. | lead, closed |
+
+### Wave 2: classic window P1
+
+| ID | What | Agent |
+|---|---|---|
+| U03 | Compare two revisions of one record side by side; record tabs pin a revision | A |
+| U04 | Back and Forward in the classic window; pinned tabs come back after restart; never substitute HEAD | A |
+| U09 / S6 | Ctrl+K over record bodies; the Queue filter gets its own field and Clear | A |
+| U07 / S5 | Start dialog actions kept apart; labs and a lab switcher | A |
+| U11 | Graph: edge description, an equivalent table, filters, hidden counts, cancel, keyboard cursor | B |
+| U08 | Project Overview (Queue stays the default view, O17) | B |
+| U10 | Record details by kind | B |
+| U12 | Data: line and residual plots beside the table in the solution view; Restore source series | B |
+
+### Wave 3: research view gaps
+
+| ID | What | Agent |
+|---|---|---|
+| GAP-4 | One reconciled start-of-day list: challenges, addressed items, missing sources, pending responses | A |
+| A07-A08-UI | Graph, table and Inspector on one combined adversarial corpus | A |
+| GAP-3 | Question → protocol → runs → findings as a typed path | B |
+| JOURNAL-CUT | Label dependencies "at the cut"; a separate list of current obligations; count assessments apart from input edges | B |
+| A13-NATIVE | The native window with git, network, Dev and voice disabled, each unavailable operation named | B |
+
+### Deferred by decision (no work due)
+
+IT2-N9 (D26), IT2-N11 (D27, O9), IT2-N12 (D42), IT1-R4 (D41), IT4-N2-N4 summary semantics (D28), D10.
+
+## Iteration 3 register (history)
 
 Scope: every finding in `REVIEW-IT1.md` to `REVIEW-IT5.md`, `REVIEW-UI1.md` to `REVIEW-UI3.md`, plus the open items in `ITERATIONS.md`, `DECISIONS.md`, `PLAN-IT2.md` and `WORKSPACE-ORACLE.md`. Status column checked at `ad09e2e` (branch `iter/it3-closing`, HEAD when the register was last checked); the register was first written at `4aa7e70` and last updated at `eae082b`. Findings with a named test or code fix that the lead recorded as fixed are closed and not listed.
 
