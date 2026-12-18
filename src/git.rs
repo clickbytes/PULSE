@@ -85,7 +85,8 @@ impl Git {
             shared: Shared::default(),
             changes: Arc::default(),
         };
-        git.run(&["rev-parse", "--git-dir"])
+        let args = ["rev-parse", "--git-dir"];
+        Self::text_output(&args, git.raw(&args)?)
             .map_err(|e| Error(format!("{}: not a git repository ({e})", git.dir.display())))?;
         Ok(git)
     }
@@ -105,7 +106,7 @@ impl Git {
 
     /// `raw` with extra environment variables for the child process.
     fn raw_with(&self, args: &[&str], env: &[(&str, &str)]) -> Result<Output> {
-        Ok(Command::new("git")
+        Command::new("git")
             .args([
                 "-c",
                 "safe.directory=*",
@@ -119,11 +120,18 @@ impl Git {
             .env("GIT_NO_LAZY_FETCH", "1")
             .args(args)
             .envs(env.iter().copied())
-            .output()?)
+            .output()
+            .map_err(|e| match e.kind() {
+                std::io::ErrorKind::NotFound => Error(format!("Git executable unavailable: {e}")),
+                _ => e.into(),
+            })
     }
 
     fn run(&self, args: &[&str]) -> Result<String> {
-        let out = self.raw(args)?;
+        Self::text_output(args, self.raw(args)?)
+    }
+
+    fn text_output(args: &[&str], out: Output) -> Result<String> {
         if !out.status.success() {
             let stderr = String::from_utf8_lossy(&out.stderr);
             let msg: Vec<&str> = stderr
