@@ -67,7 +67,16 @@ impl Board<'_> {
                     &exp.manifest.hash,
                     &exp.dataset.hash,
                 ),
-                |ui| experiment(ui, l, exp, revision, &mut cursor),
+                |ui| {
+                    let pick = self.lineage.draw(ui, l, &exp.id);
+                    let edited = experiment(ui, l, exp, revision, &mut cursor);
+                    if let Some(sample) = pick {
+                        cursor = sample;
+                        true
+                    } else {
+                        edited
+                    }
+                },
             );
             changed |= edit.inner;
         } else {

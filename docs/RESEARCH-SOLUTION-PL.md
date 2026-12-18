@@ -119,3 +119,13 @@ Po akceptacji wyniku otwórz **Checks → Local handoffs** i wczytaj historię z
 4. Historia jest lokalna. Jej numeracja jest osobna dla każdego rozwiązania w bazie. Importowany dziennik ocen ma własną numerację. [Opis komend](EDITORIAL-CLI.md) zawiera też przykład wycofania po utracie dostępu do plików.
 
 Zadania, próby i propozycje przekazania mają osobne strony po 40 pozycji. Zmiana ścieżki bazy usuwa z okna wczytane zadania, notatki i wersje robocze. Po podmianie pliku pod tą samą ścieżką ponownie wczytaj dane.
+
+## Jak porównać zakres eksperymentu
+
+```powershell
+cargo run -p pulse-ui -- docs/examples/experiments/annotated.solution.json --map docs/examples/experiments/local.json
+```
+
+Wybierz **Pokaż protokół i pokrycie**. W przykładzie SEED obie siatki pochodzą z jednego pliku. Widok `coarse` obejmuje 9 z 17 punktów. Widok `fine` uwzględnia dodatkowych 8 punktów i wykrywa przekroczenie. Przycisk **Sprawdź · fine · S013** otwiera tę próbkę na wykresie. Opis pytania i protokołu pochodzi z przykładowego manifestu. [Raport](EXPERIMENT-LINEAGE.md) wylicza liczebności na podstawie zachowanych danych.
+
+Wpisz `S013` w wyszukiwarce, aby znaleźć widoki zawierające ten identyfikator. Sprawdź badanie i nazwę zbioru przed wybraniem wyniku. W danych SYNAPSE `S013` dotyczy czasu odpowiedzi i ma inne znaczenie niż w SEED.

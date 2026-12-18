@@ -73,3 +73,5 @@ cargo run -p pulse -- solution lineage grid-review.json --replay --experiment se
 ```
 
 The [fresh process test](../tests/solution_lineage_cli.rs) compares the complete live and retained reports, then reconstructs the overlap and SYNAPSE summary with no mapping. An unretained receipt may require `--map` for the pinned inputs. A missing view, unavailable bundle or wrong mode is an error.
+
+In the [experiment window](../ui/src/solution/lineage.rs) choose **Show protocol and coverage**. The report is computed on demand in the workspace reader. Inspect an exceedance to navigate directly to its view and stable sample. Reloading the solution discards the report. The [window test](../ui/src/solution/lineage/tests.rs) checks the two grid spacings, the shared count, the exact S013 destination and the change to a separate workload dataset.

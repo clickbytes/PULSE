@@ -5,6 +5,7 @@ mod comparison;
 mod controls;
 mod editorial;
 mod exchange;
+mod lineage;
 mod lists;
 mod navigation;
 mod pins;
@@ -47,6 +48,7 @@ pub(crate) struct Preferences {
 #[derive(Default)]
 pub(crate) struct Studio {
     comparison: Option<Box<comparison::ComparisonPanel>>,
+    lineage: lineage::Panel,
     lists: lists::Lists,
     desk: exchange::Desk,
     editorial: editorial::Editor,
@@ -120,6 +122,7 @@ enum Comparison {
     Confirmed(Result<Changes>),
 }
 enum Outcome {
+    Lineage(Box<lineage::Report>),
     Editorial(editorial::Response),
     Exchange(String, pulse::verification::handoff::Exchange),
     Checks(String, Vec<pulse::verification::Task>, Option<String>),
@@ -287,6 +290,7 @@ impl Studio {
         };
         self.pending = None;
         match result {
+            Ok(Outcome::Lineage(report)) => self.lineaged(report),
             Ok(Outcome::Editorial(response)) => self.editorial_loaded(response),
             Ok(Outcome::Exchange(path, history)) => self.exchanged(path, history),
             Ok(Outcome::Checks(path, tasks, id)) => self.loaded_store(path, tasks, id),
@@ -355,6 +359,7 @@ impl Studio {
         self.comparison = None;
         self.editorial = Default::default();
         self.lists = Default::default();
+        self.lineage = Default::default();
         self.reviews.invalidate();
         self.routes = Default::default();
         self.confirm = false;

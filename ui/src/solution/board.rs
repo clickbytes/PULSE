@@ -11,6 +11,7 @@ struct Board<'a> {
     w: &'a SolutionView,
     graph: &'a relations::RelationshipIndex,
     routes: &'a mut routes::Routes,
+    lineage: &'a mut lineage::Panel,
     l: Lang,
     nav: &'a Navigation,
     out: Option<Navigate>,
@@ -28,6 +29,7 @@ impl Studio {
             self.board_contents(ui, l, w);
         });
         self.routes.start(ui, w, &self.reviews);
+        self.project_lineage(w);
     }
 
     fn board_contents(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
@@ -37,6 +39,7 @@ impl Studio {
         let mut b = Board {
             graph: self.reviews.graph(w),
             routes: &mut self.routes,
+            lineage: &mut self.lineage,
             w,
             l,
             nav: &self.nav,
