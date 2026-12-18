@@ -137,6 +137,20 @@ fn graph_and_table_share_bounded_category_pages() {
     h.run();
     h.get_by_label("C-0013 · Opóźnienia · papers").click();
     h.run();
+    h.get_by_label("1–40 / 41 mentions");
+    h.get_by_label("C-0100 · Opóźnienia · papers");
+    assert!(h
+        .query_all_by_label("C-0140 · Opóźnienia · papers")
+        .next()
+        .is_none());
+    h.get_by_label("Next mentions").click_accesskit();
+    h.run();
+    h.get_by_label("41–41 / 41 mentions");
+    h.get_by_label("C-0140 · Opóźnienia · papers");
+    assert!(h
+        .query_all_by_label("C-0100 · Opóźnienia · papers")
+        .next()
+        .is_none());
     h.get_by_label("Relationships · 42").click();
     h.run();
     h.get_by_label("To · Mention · 41").click();

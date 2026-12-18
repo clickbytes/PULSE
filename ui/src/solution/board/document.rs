@@ -66,7 +66,21 @@ impl Board<'_> {
         }
         if !d.links.is_empty() {
             card(ui, l.t("Mentions", "Wzmianki"), |ui| {
-                for (alias, mention) in &d.links {
+                let range = widgets::page_with_labels(
+                    ui,
+                    ("mention-page", &d.node, &d.repo, &d.path),
+                    d.links.len(),
+                    l.t("Previous mentions", "Poprzednie wzmianki"),
+                    l.t("Next mentions", "Następne wzmianki"),
+                );
+                ui.weak(format!(
+                    "{}–{} / {} {}",
+                    range.start + 1,
+                    range.end,
+                    d.links.len(),
+                    l.t("mentions", "wzmianek"),
+                ));
+                for (alias, mention) in d.links.iter().skip(range.start).take(range.len()) {
                     match mention {
                         Mention::Missing => {
                             ui.weak(format!("{alias} · {}", l.t("Unavailable", "Niedostępne")));

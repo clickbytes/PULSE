@@ -119,6 +119,22 @@ pub(super) fn page(
     key: impl std::hash::Hash + std::fmt::Debug,
     len: usize,
 ) -> std::ops::Range<usize> {
+    page_with_labels(
+        ui,
+        key,
+        len,
+        l.t("Previous", "Poprzednia"),
+        l.t("Next", "Następna"),
+    )
+}
+
+pub(super) fn page_with_labels(
+    ui: &mut Ui,
+    key: impl std::hash::Hash + std::fmt::Debug,
+    len: usize,
+    previous: &str,
+    next: &str,
+) -> std::ops::Range<usize> {
     if len <= PAGE_SIZE {
         return 0..len;
     }
@@ -130,14 +146,14 @@ pub(super) fn page(
         .min(pages - 1);
     ui.horizontal_wrapped(|ui| {
         if ui
-            .add_enabled(at > 0, egui::Button::new(l.t("Previous", "Poprzednia")))
+            .add_enabled(at > 0, egui::Button::new(previous))
             .clicked()
         {
             at -= 1;
         }
         ui.label(format!("{} / {pages}", at + 1));
         if ui
-            .add_enabled(at + 1 < pages, egui::Button::new(l.t("Next", "Następna")))
+            .add_enabled(at + 1 < pages, egui::Button::new(next))
             .clicked()
         {
             at += 1;
