@@ -43,3 +43,10 @@ The original matrix above describes the starting point. At `0611a42`, the serial
 
 - A14. The [recovery report](SOLUTION-RECOVERY.md) includes process termination before and after the publication marker, and damaged retained inputs with a matching live folder.
 - A16. [Full local journey](../ui/tests/solution_journey.rs) drives public window actions from a claim and its shared measurement to an explicit response. A fresh process navigates from the recorded handoff to both the recipient and the exact sample. [Historical attempts](../tests/verification_handoff.rs) stay distinct from retries. The local operator supplies names and a database path. No network identity or external agent execution is implied.
+
+## Experiment and revision checkpoint, 18 December 2026
+
+- A03–A05. [Experiment receipts](EXPERIMENT-REPLAY.md) distinguish an absent sample from a changed rule or input. [Signed checks](EXPERIMENT-CHECKS.md) exercise a magnitude rule and an upper limit. [Document comparison](DOCUMENT-COMPARISON.md) reports changes only at an exact key and separates incompatible units. These checks cover two synthetic methods.
+- A07–A08. [Path discovery](RELATIONSHIP-PATHS.md) distinguishes a complete no-path result from an incomplete search. The CLI reports both traversal direction and recorded origin. Shared measurements and alias ambiguity cannot imply independent corroboration.
+- A09–A12. [Experiment handoffs](EXPERIMENT-HANDOFF.md) require an accepted observation, explicit proposal, approval and delivery. A local operator opens the original view and sample through the decision trail. The synthetic window test has a logical viewport of 640 × 560.
+- A13. [Offline CLI evidence](OFFLINE-RESEARCH.md) is scoped to the exercised commands and platform.

@@ -10,13 +10,15 @@ use widgets::{action, card, identifier, metric, series, Lang};
 struct Board<'a> {
     w: &'a SolutionView,
     graph: &'a relations::RelationshipIndex,
+    routes: &'a mut routes::Routes,
     l: Lang,
     nav: &'a Navigation,
     out: Option<Navigate>,
     scope: BTreeSet<String>,
 }
 impl Studio {
-    pub(super) fn board(&mut self, ui: &mut Ui, l: Lang, w: &SolutionView) {
+    pub(super) fn board(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
+        self.routes.poll(ui);
         let scope = ui.make_persistent_id((
             "solution-board",
             &w.manifest.lab_id,
@@ -25,6 +27,7 @@ impl Studio {
         ui.scope_builder(egui::UiBuilder::new().scope_id(scope), |ui| {
             self.board_contents(ui, l, w);
         });
+        self.routes.start(ui, w, &self.reviews);
     }
 
     fn board_contents(&mut self, ui: &mut Ui, l: Lang, w: &SolutionView) {
@@ -33,6 +36,7 @@ impl Studio {
             ui.data_mut(|d| d.remove_temp::<bool>(history_focus).unwrap_or_default());
         let mut b = Board {
             graph: self.reviews.graph(w),
+            routes: &mut self.routes,
             w,
             l,
             nav: &self.nav,
@@ -103,6 +107,7 @@ impl Studio {
                 .as_deref()
                 .unwrap_or(&b.nav.current.node);
             scroll(ui, key, &mut |ui| {
+                b.path_report(ui);
                 if let Some(cmd) = self.reviews.display(ui, l, w) {
                     b.out = Some(cmd)
                 }

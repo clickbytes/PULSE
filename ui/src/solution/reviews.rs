@@ -7,12 +7,12 @@ use pulse::solution::relations::{Endpoint, EntityKind};
 use pulse::solution::timeline::{ReviewChange, ReviewEvent, ReviewJournal};
 use widgets::{field, identifier, Lang};
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Reviews {
     path: String,
     cut: String,
     latest: bool,
-    loaded: Option<Box<ReviewPage>>,
+    loaded: Option<Arc<ReviewPage>>,
 }
 pub(super) struct ReviewPage {
     graph: evidence::ReviewGraph,
@@ -93,6 +93,7 @@ impl Studio {
                     .clicked()
             {
                 self.reviews.invalidate();
+                self.routes = Default::default();
             }
             if ui
                 .button(l.t("Show later corrections", "Pokaż późniejsze korekty"))
@@ -105,6 +106,7 @@ impl Studio {
                 };
                 let latest = self.reviews.latest;
                 self.reviews.loaded = None;
+                self.routes = Default::default();
                 self.run(move || {
                     let cut = cut
                         .trim()
@@ -121,7 +123,8 @@ impl Studio {
         });
     }
     pub(super) fn reviewed(&mut self, page: Box<ReviewPage>) {
-        self.reviews.loaded = Some(page);
+        self.routes = Default::default();
+        self.reviews.loaded = Some(Arc::from(page));
         self.settings = false;
         self.checks.shown = false;
     }

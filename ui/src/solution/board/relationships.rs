@@ -1,5 +1,6 @@
 //! A bounded view of the same directed edge sets returned by the CLI.
 mod graph;
+mod path;
 
 use super::*;
 use pulse::solution::relations::*;
@@ -61,6 +62,7 @@ impl Board<'_> {
                         },
                     );
                 }
+                self.routes.selector(ui, l, endpoint);
                 let id = ui.make_persistent_id("category");
                 let mut filter = ui.data(|d| d.get_temp::<Category>(id));
                 if !counts.categories.iter().any(|g| Some(g.category) == filter) {

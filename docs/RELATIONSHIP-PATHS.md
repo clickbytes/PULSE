@@ -33,3 +33,9 @@ cargo run -p pulse -- solution path docs/examples/solution/research.solution.jso
 ```
 
 This finds two steps through the shared series. A plain key selects a document. Prefix a key with `document:`, `study:` or `measurement:` to select the type explicitly. For example, start at `study:lab-01/sol-01/latency` with `--kind contains`. Use `--direction outgoing` (default), `incoming` or `both`. A comma-separated `--kind` list replaces the defaults. Names are `measurement`, `mention`, `evidence`, `contains`, `ambiguous` and `circular`. Set budgets with `--max-nodes`, `--max-edges` and `--max-depth`. Add both `--journal FILE` and `--at SEQUENCE` to search an editorial cut. Always inspect the unavailable inputs and problems alongside the returned path.
+
+## Window
+
+Expand a document, measurement or study relationship panel and choose **Start path here**. Choose the direction and relationship types in the search panel. Open another endpoint and use **Find path here**. Each step retains its own direction, source and destination. The inspector explains the original relationship, even when walking backwards. The UI offers ordinary evidence, measurements, mentions and optional membership. For a deliberate inspection of circular or ambiguous links use the CLI filters above.
+
+The search runs on a worker over the loaded read-only index. Clear the path to discard a pending result. Loading a new solution or changing the attached journal discards the previous path. [Window coverage](../ui/src/solution/reviews/tests.rs) checks direction, the two hops through shared measurements and invalidation on refresh.

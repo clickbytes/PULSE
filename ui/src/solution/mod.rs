@@ -8,6 +8,7 @@ mod lists;
 mod navigation;
 mod pins;
 mod reviews;
+mod routes;
 mod visits;
 mod widgets;
 use crate::theme;
@@ -47,6 +48,7 @@ pub(crate) struct Studio {
     desk: exchange::Desk,
     checks: checks::Checks,
     reviews: reviews::Reviews,
+    routes: routes::Routes,
     pub inspect: Option<(String, String, String)>,
     pub active: bool,
     pub prefs: Preferences,
@@ -347,6 +349,7 @@ impl Studio {
         self.comparison = None;
         self.lists = Default::default();
         self.reviews.invalidate();
+        self.routes = Default::default();
         self.confirm = false;
         (self.basis, self.changes) = match comparison {
             Comparison::Previous(c) => (Basis::Previous, c),

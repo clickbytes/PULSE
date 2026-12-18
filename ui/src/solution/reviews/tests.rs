@@ -162,3 +162,72 @@ fn circular_assessment_and_late_dependency_are_disclosed_at_separate_cuts() {
     h.get_by_label("Immediately before change #2 · 1");
     h.get_by_label("At journal end #3 · 1");
 }
+
+#[test]
+fn shared_measurement_route_respects_direction_and_expires_on_refresh() {
+    const A: &str = "lab-01/latency/papers/claims/C-0013.md";
+    const B: &str = "lab-01/replication/model/study/claims/C-0013.md";
+    let w = demo();
+    let label = |key: &str| {
+        let e = w
+            .relationships
+            .endpoints(EntityKind::Document, key)
+            .next()
+            .unwrap();
+        format!(
+            "Relationships · {}",
+            w.relationships.neighbors(e, None, 0, 0).unwrap().total
+        )
+    };
+    let (a, b) = (label(A), label(B));
+    let mut app = PulseApp::new(None);
+    let s = &mut app.model.solution;
+    s.active = true;
+    s.install(w, false);
+    s.nav
+        .apply(s.workspace.as_ref().unwrap(), Navigate::Document(A.into()))
+        .unwrap();
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(850., 1050.))
+        .with_max_steps(45)
+        .with_accessibility_check(true)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    h.run();
+    let press = |h: &mut Harness<'_, PulseApp>, key: &str| {
+        h.get_by_label(key).focus();
+        h.run();
+        h.key_press(egui::Key::Enter);
+        h.run();
+    };
+    press(&mut h, &a);
+    press(&mut h, "Start path here");
+    let s = &mut h.state_mut().model.solution;
+    s.nav
+        .apply(s.workspace.as_ref().unwrap(), Navigate::Document(B.into()))
+        .unwrap();
+    h.run();
+    press(&mut h, &b);
+    let search = |h: &mut Harness<'_, PulseApp>| {
+        press(h, "Find path here");
+        for _ in 0..200 {
+            h.step();
+            if h.state().model.solution.routes.result.is_some() {
+                h.run();
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("no search response")
+    };
+    search(&mut h);
+    h.get_by_label("No path in the filtered index");
+    press(&mut h, "Both directions");
+    assert!(h.state().model.solution.routes.result.is_none());
+    search(&mut h);
+    h.get_by_label("Path found · 2");
+    h.get_by_label("1. To · Measurement");
+    h.get_by_label("2. From · Measurement");
+    let s = &mut h.state_mut().model.solution;
+    s.install(demo(), false);
+    assert!(s.routes.from.is_none() && s.routes.result.is_none());
+}
