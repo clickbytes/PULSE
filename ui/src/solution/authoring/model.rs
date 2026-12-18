@@ -1,9 +1,12 @@
 //! Validated edits to the portable solution draft. Local mappings are separate.
 use pulse::{
     git::{Error, Result},
-    solution::{Binding, Kind, Manifest, Node, Repository},
+    solution::{
+        experiment::{lineage::LineageNote, ExperimentRef},
+        Binding, Kind, Manifest, Node, Repository, Role,
+    },
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[cfg(test)]
 mod tests;
@@ -155,6 +158,83 @@ impl Model {
             Ok(())
         })
     }
+
+    pub(super) fn add_experiment(&mut self, mut reference: ExperimentRef) -> Result<()> {
+        if reference.history.is_some() {
+            return Err(Error(
+                "experiment history requires the advanced JSON editor".into(),
+            ));
+        }
+        reference.lineage = authored_notes(reference.lineage);
+        self.edit(|manifest| {
+            manifest.experiments.push(reference);
+            Ok(())
+        })
+    }
+
+    pub(super) fn edit_experiment_notes(
+        &mut self,
+        id: &str,
+        note: Option<LineageNote>,
+    ) -> Result<()> {
+        self.edit(|manifest| {
+            let experiment = manifest
+                .experiments
+                .iter_mut()
+                .find(|reference| reference.id == id)
+                .ok_or_else(|| Error(format!("unknown experiment {id}")))?;
+            experiment.lineage = authored_notes(note);
+            Ok(())
+        })
+    }
+}
+
+fn authored_notes(note: Option<LineageNote>) -> Option<LineageNote> {
+    note.filter(|note| note.question.is_some() || note.protocol.is_some())
+}
+
+fn data_bindings<'a>(manifest: &'a Manifest, study: &str) -> impl Iterator<Item = &'a Binding> {
+    manifest
+        .nodes
+        .iter()
+        .find(|node| node.id == study && node.kind == Kind::Research)
+        .into_iter()
+        .flat_map(|node| &node.bindings)
+        .filter(|binding| binding.role == Role::Data)
+}
+
+pub(super) fn data_repositories<'a>(
+    manifest: &'a Manifest,
+    study: &str,
+) -> BTreeMap<&'a str, Vec<&'a str>> {
+    let mut repositories: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    for binding in data_bindings(manifest, study) {
+        repositories
+            .entry(binding.repo.as_str())
+            .or_default()
+            .push(binding.root.as_str());
+    }
+    repositories
+}
+
+/// Data roots that cover every supplied artifact in one binding.
+pub(crate) fn experiment_roots<'a>(
+    manifest: &'a Manifest,
+    study: &str,
+    repo: &str,
+    contract: &str,
+    dataset: &str,
+    history: Option<&str>,
+) -> Vec<&'a str> {
+    data_bindings(manifest, study)
+        .filter(|binding| {
+            binding.repo == repo
+                && binding.relative(contract).is_some()
+                && binding.relative(dataset).is_some()
+                && history.is_none_or(|path| binding.relative(path).is_some())
+        })
+        .map(|binding| binding.root.as_str())
+        .collect()
 }
 
 fn node_mut<'a>(manifest: &'a mut Manifest, id: &str) -> Result<&'a mut Node> {

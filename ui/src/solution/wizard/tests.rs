@@ -34,7 +34,12 @@ fn blank(size: egui::Vec2) -> Window {
 fn fill(h: &mut Window, label: &str, value: &str) {
     use egui_kittest::kittest::NodeT;
     h.query_all_by_label(label)
-        .find(|n| n.accesskit_node().role() == egui::accesskit::Role::TextInput)
+        .find(|n| {
+            matches!(
+                n.accesskit_node().role(),
+                egui::accesskit::Role::TextInput | egui::accesskit::Role::MultilineTextInput
+            )
+        })
         .unwrap_or_else(|| panic!("missing {label}"))
         .focus();
     h.run();
@@ -227,4 +232,53 @@ fn raw_editor_preview_does_not_mount_an_unrelated_same_alias() {
     let w = s.workspace.as_ref().unwrap();
     assert_eq!(w.manifest.solution_id, "unrelated");
     assert!(w.view.documents.is_empty() && w.mapping.is_empty());
+}
+
+#[test]
+fn keyboard_declares_an_experiment_then_opens_the_authored_question() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("repo");
+    let nested = source.join("tests/synapse");
+    std::fs::create_dir_all(&nested).unwrap();
+    for file in ["manifest.json", "synapse.csv"] {
+        std::fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../fixtures/synapse")
+                .join(file),
+            nested.join(file),
+        )
+        .unwrap();
+    }
+    let file = dir.path().join("research.solution.json");
+    let mut h = blank(VIEW);
+    press(&mut h, "Single research");
+    press(&mut h, "Add binding");
+    fill(&mut h, "Repository root", "tests");
+    press(&mut h, "Apply change");
+    press(&mut h, "Experiments");
+    press(&mut h, "Add experiment");
+    fill(&mut h, "Experiment ID", "trial");
+    fill(&mut h, "Contract JSON path", "tests/synapse/manifest.json");
+    fill(&mut h, "Dataset CSV path", "tests/synapse/synapse.csv");
+    press(&mut h, "Authored question");
+    fill(&mut h, "Question ID", "Q-speed");
+    fill(&mut h, "Question text", "Which item is over budget?");
+    press(&mut h, "Apply change");
+    press(&mut h, "Review structure");
+    press(&mut h, "Experiment declarations");
+    h.get_by_label("Experiment · Research · study · trial");
+    h.get_by_label("Matching Data roots · 1");
+    fill(&mut h, "Local path · main", source.to_str().unwrap());
+    fill(&mut h, "New file path", file.to_str().unwrap());
+    press(&mut h, "Create file");
+    press(&mut h, "Open created solution");
+    let w = h.state().model.solution.workspace.as_ref().unwrap();
+    let result = &w.view.experiments["trial"];
+    assert_eq!(result.evaluation.samples["S002"].value, 4.);
+    assert!(result.history.is_none());
+    press(&mut h, "Show protocol and coverage");
+    h.get_by_label("Q-speed · Which item is over budget?");
+    let raw = std::fs::read_to_string(file).unwrap();
+    assert_eq!(Manifest::parse(&raw).unwrap().experiments.len(), 1);
+    assert!(!raw.contains(source.to_str().unwrap()));
 }

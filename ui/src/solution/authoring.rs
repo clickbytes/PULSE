@@ -3,6 +3,7 @@ use fields::{button, caption, choose, uses};
 use widgets::{card, page, reveal_focus, Lang};
 
 mod editor;
+mod experiments;
 mod fields;
 mod model;
 
@@ -12,6 +13,11 @@ use editor::{Action, Change, Edit};
 enum Section {
     Repositories,
     Studies,
+    Experiments,
+}
+
+pub(super) fn experiment_review(ui: &mut Ui, l: Lang, manifest: &Manifest) {
+    experiments::review(ui, l, manifest);
 }
 
 pub(super) struct Form {
@@ -23,6 +29,7 @@ pub(super) struct Form {
     focus_editor: bool,
     edit_revision: usize,
     return_focus: Option<Section>,
+    return_experiment: String,
     structure_problem: Option<String>,
 }
 
@@ -43,6 +50,7 @@ impl Form {
             focus_editor: false,
             edit_revision: 0,
             return_focus: None,
+            return_experiment: String::new(),
         }
     }
 
@@ -70,15 +78,12 @@ impl Form {
                 .map(|r| (r.id.clone(), caption(&r.name, &r.id)))
                 .collect::<Vec<_>>();
             if let Some(edit) = &mut self.edit {
-                let section = if matches!(
-                    edit,
+                let section = match edit {
                     Edit::NewRepository { .. }
-                        | Edit::RenameRepository { .. }
-                        | Edit::RemoveRepository { .. }
-                ) {
-                    Section::Repositories
-                } else {
-                    Section::Studies
+                    | Edit::RenameRepository { .. }
+                    | Edit::RemoveRepository { .. } => Section::Repositories,
+                    Edit::Experiment(_) => Section::Experiments,
+                    _ => Section::Studies,
                 };
                 let mut action = None;
                 ui.push_id(("draft-change", self.edit_revision), |ui| {
@@ -100,6 +105,9 @@ impl Form {
                     Action::Apply => edit.apply(&mut self.model),
                     Action::RemoveBinding => edit.remove(&mut self.model),
                     Action::Discard => {
+                        if let Edit::Experiment(draft) = edit {
+                            self.return_experiment = draft.existing_target();
+                        }
                         self.edit = None;
                         self.problem = None;
                         self.return_focus = Some(section);
@@ -119,6 +127,7 @@ impl Form {
                                     .map_or_else(String::new, |repo| repo.id.clone());
                             }
                             Change::Node(id) => self.node = id,
+                            Change::Experiment(id) => self.return_experiment = id,
                             Change::Binding => {}
                         }
                         self.edit = None;
@@ -291,6 +300,15 @@ impl Form {
                 if let Some(binding_edit) = show_bindings(ui, l, node, repos) {
                     edit = Some(binding_edit);
                 }
+            }
+            let restore_experiment = (self.return_focus == Some(Section::Experiments)).then(|| {
+                self.return_focus = None;
+                std::mem::take(&mut self.return_experiment)
+            });
+            if let Some(experiment) =
+                experiments::study(ui, l, manifest, node, restore_experiment.as_deref())
+            {
+                edit = Some(experiment);
             }
             if !node.children.is_empty() {
                 ui.label(format!(

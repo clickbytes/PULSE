@@ -17,6 +17,10 @@ fn window(polish: bool) -> Window {
     }"#,
     )
     .unwrap();
+    window_for(manifest, polish)
+}
+
+fn window_for(manifest: Manifest, polish: bool) -> Window {
     Harness::builder()
         .with_size(egui::vec2(440., 800.))
         .with_context_setup(theme::apply)
@@ -40,8 +44,13 @@ fn press(h: &mut Window, caption: &str) {
 fn text(h: &mut Window, label: &str, value: &str) {
     let node = h
         .query_all_by_label(label)
-        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::TextInput)
-        .expect("labelled authoring field");
+        .find(|node| {
+            matches!(
+                node.accesskit_node().role(),
+                egui::accesskit::Role::TextInput | egui::accesskit::Role::MultilineTextInput
+            )
+        })
+        .unwrap_or_else(|| panic!("missing labelled authoring field {label}"));
     node.focus();
     h.run();
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -182,4 +191,117 @@ fn repository_removal_confirms_exact_unused_id_and_can_be_cancelled() {
         .collect();
     assert_eq!(ids, ["main", "sibling"]);
     assert!(!h.state().pending_edits());
+}
+
+#[test]
+fn narrow_keyboard_declares_an_experiment_with_identified_notes() {
+    let manifest = Manifest::parse(r#"{
+        "formatVersion":1,"framework":"research-boilerplate",
+        "labId":"lab","solutionId":"program","entry":"core",
+        "repositories":[{"id":"main","name":"Methods"},{"id":"metrics","name":"Measurements"},{"id":"reports","name":"Other data"}],
+        "nodes":[{"id":"core","name":"Original study","kind":"research",
+                  "bindings":[{"repo":"main","role":"main","root":"."},
+                              {"repo":"metrics","role":"data","root":"bench"},
+                              {"repo":"reports","role":"data","root":"."}]}]
+    }"#).unwrap();
+    let mut h = window_for(manifest, false);
+    press(&mut h, "Experiments");
+    press(&mut h, "Add experiment");
+    assert!(h
+        .query_all_by_label("Experiment ID")
+        .any(|n| n.is_focused()));
+    text(&mut h, "Experiment ID", "latency-trial");
+    press(&mut h, "Data repository · Choose");
+    assert!(h.query_by_label("Methods · main").is_none());
+    press(&mut h, "Measurements · metrics");
+    text(&mut h, "Contract JSON path", "bench/run/contract.json");
+    text(&mut h, "Dataset CSV path", "outside/rows.csv");
+    press(&mut h, "Apply change");
+    assert!(h.state().pending_edits());
+    assert!(h.state().manifest().experiments.is_empty());
+    text(&mut h, "Dataset CSV path", "bench/run/rows.csv");
+    h.get_by_label("Matching Data roots · 1");
+    press(&mut h, "Authored question");
+    text(&mut h, "Question ID", "Q-budget");
+    text(
+        &mut h,
+        "Question text",
+        "Is response time within the declared budget?",
+    );
+    press(&mut h, "Authored protocol");
+    text(&mut h, "Protocol ID", "latency");
+    text(&mut h, "Protocol revision", "2");
+    text(
+        &mut h,
+        "Protocol description",
+        "Compare each workload to its signed budget.",
+    );
+    press(&mut h, "Apply change");
+    assert!(h.get_by_label("Edit notes · latency-trial").is_focused());
+    let reference = &h.state().manifest().experiments[0];
+    assert_eq!((&*reference.node, &*reference.repo), ("core", "metrics"));
+    assert_eq!(reference.dataset, "bench/run/rows.csv");
+    assert!(reference.history.is_none());
+    let lineage = reference.lineage.as_ref().unwrap();
+    assert_eq!(lineage.question.as_ref().unwrap().id, "Q-budget");
+    assert_eq!(lineage.protocol.as_ref().unwrap().revision, 2);
+}
+
+#[test]
+fn polish_note_edit_preserves_exact_source_history_and_other_settings() {
+    let raw = include_str!("../../../../docs/examples/experiments/history.solution.json");
+    let mut h = window_for(Manifest::parse(raw).unwrap(), true);
+    let mut expected = serde_json::to_value(h.state().manifest()).unwrap();
+    press(&mut h, "Eksperymenty");
+    h.get_by_label("SEED · seed · seed-grid");
+    h.get_by_label("SYNAPSE · synapse · synapse-budget");
+    assert!(h.query_by_label("Dodaj eksperyment").is_none());
+
+    press(&mut h, "SEED · seed");
+    press(&mut h, "Eksperymenty");
+    press(&mut h, "Edytuj notatki · seed-grid");
+    assert!(h.get_by_label("Pytanie badawcze").is_focused());
+    assert!(h.query_by_label("Ścieżka kontraktu JSON").is_none());
+    h.get_by_label("Zadeklarowana historia · history.json");
+    text(
+        &mut h,
+        "Treść pytania",
+        "Czy dokładniejsze próbkowanie zmienia ocenę?",
+    );
+    press(&mut h, "Zastosuj zmianę");
+    assert!(h.get_by_label("Edytuj notatki · seed-grid").is_focused());
+    expected["experiments"][0]["lineage"]["question"]["text"] =
+        "Czy dokładniejsze próbkowanie zmienia ocenę?".into();
+    assert_eq!(
+        serde_json::to_value(h.state().manifest()).unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn structure_review_switches_exact_qualified_declarations_without_local_inputs() {
+    let raw = include_str!("../../../../docs/examples/experiments/history.solution.json");
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(440., 800.))
+        .with_context_setup(theme::apply)
+        .with_accessibility_check(true)
+        .build_ui_state(
+            |ui, manifest| experiment_review(ui, Lang(false), manifest),
+            Manifest::parse(raw).unwrap(),
+        );
+    h.get_by_label("Experiment declarations").click_accesskit();
+    h.run();
+    h.get_by_label("Dataset CSV · seed.csv");
+    h.get_by_label("Declared history · history.json");
+    h.get_by_label("Experiment · SEED · seed · seed-grid")
+        .click_accesskit();
+    h.run();
+    h.get_by_label("SYNAPSE · synapse · synapse-budget")
+        .click_accesskit();
+    h.run();
+    h.get_by_label("Experiment · SYNAPSE · synapse · synapse-budget");
+    assert!(h
+        .query_by_label("Declared history · history.json")
+        .is_none());
+    h.get_by_label("Matching Data roots · 1");
 }

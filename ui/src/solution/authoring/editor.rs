@@ -37,6 +37,7 @@ pub(super) enum Edit {
         index: Option<usize>,
         value: Binding,
     },
+    Experiment(Box<experiments::Draft>),
 }
 
 pub(super) enum Change {
@@ -44,6 +45,7 @@ pub(super) enum Change {
     RepositoryRemoved,
     Node(String),
     Binding,
+    Experiment(String),
 }
 
 pub(super) enum Action {
@@ -182,6 +184,7 @@ impl Edit {
                 uses(ui, l, manifest, &value.repo);
                 remove = index.is_some();
             }
+            Self::Experiment(draft) => draft.show(ui, l, manifest, focus_editor),
         }
         error(ui, l, problem);
         ui.horizontal_wrapped(|ui| {
@@ -247,6 +250,10 @@ impl Edit {
                     name.clone(),
                 )?;
                 Change::Node(id.clone())
+            }
+            Self::Experiment(draft) => {
+                draft.apply(model)?;
+                Change::Experiment(draft.return_target())
             }
             Self::Binding {
                 study,

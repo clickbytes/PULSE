@@ -1,10 +1,33 @@
 use super::*;
-use pulse::solution::Role;
+use pulse::{
+    rules::Method,
+    solution::{
+        experiment::lineage::{AuthoredProtocol, AuthoredQuestion},
+        Local, Mapping, Provider, Workspace,
+    },
+};
 use serde_json::{json, Value};
+use std::{fs, path::Path};
 
 const SINGLE: &str = include_str!("../../../../../docs/examples/solution/single.solution.json");
 const ANNOTATED: &str =
     include_str!("../../../../../docs/examples/experiments/annotated.solution.json");
+const HISTORY: &str =
+    include_str!("../../../../../docs/examples/experiments/history.solution.json");
+
+fn notes() -> LineageNote {
+    LineageNote {
+        question: Some(AuthoredQuestion {
+            id: "Q-budget".into(),
+            text: "Which workload exceeds its assigned budget?".into(),
+        }),
+        protocol: Some(AuthoredProtocol {
+            id: "P-budget".into(),
+            revision: 1,
+            description: "Compare signed latency differences.".into(),
+        }),
+    }
+}
 
 fn binding(repo: &str, role: Role, root: &str) -> Binding {
     Binding {
@@ -203,4 +226,193 @@ fn declared_experiments_and_lineage_are_preserved_and_protect_data_bindings() {
     assert_eq!(after["widgets"], before["widgets"]);
     assert_eq!(after["groupBy"], before["groupBy"]);
     assert_eq!(node(&model, "lab").children, ["seed", "synapse", "copy"]);
+}
+
+#[test]
+fn nested_budget_declaration_checks_portable_identity_before_reading_sources() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut model = Model::new(Manifest::parse(SINGLE).unwrap());
+    model.add_repository(repository("bundle")).unwrap();
+    model.add_repository(repository("code")).unwrap();
+    model
+        .add_binding("notes", binding("code", Role::Code, "."))
+        .unwrap();
+    model
+        .add_binding("notes", binding("bundle", Role::Data, "cases"))
+        .unwrap();
+    model
+        .add_binding("notes", binding("bundle", Role::Data, "cases/budget"))
+        .unwrap();
+    model
+        .add_binding("notes", binding("bundle", Role::Data, "elsewhere"))
+        .unwrap();
+    let reference = ExperimentRef {
+        id: "latency-check".into(),
+        node: "notes".into(),
+        repo: "bundle".into(),
+        manifest: "cases/budget/manifest.json".into(),
+        dataset: "cases/budget/synapse.csv".into(),
+        lineage: Some(notes()),
+        history: None,
+    };
+    assert_eq!(
+        data_repositories(model.manifest(), "notes"),
+        BTreeMap::from([("bundle", vec!["cases", "cases/budget", "elsewhere"])])
+    );
+    assert!(data_repositories(model.manifest(), "missing").is_empty());
+    assert_eq!(
+        experiment_roots(
+            model.manifest(),
+            "notes",
+            "bundle",
+            &reference.manifest,
+            &reference.dataset,
+            None
+        ),
+        ["cases", "cases/budget"]
+    );
+    let before = state(&model);
+    for (repo, dataset) in [
+        ("notebook", reference.dataset.as_str()),
+        ("code", reference.dataset.as_str()),
+        ("bundle", "/absolute.csv"),
+        ("bundle", "cases/budget/../synapse.csv"),
+        ("bundle", "elsewhere/other.csv"),
+    ] {
+        let invalid = ExperimentRef {
+            repo: repo.into(),
+            dataset: dataset.into(),
+            ..reference.clone()
+        };
+        assert!(model.add_experiment(invalid).is_err());
+        assert_eq!(state(&model), before);
+    }
+    model.add_experiment(reference.clone()).unwrap();
+    model
+        .add_study(
+            None,
+            "second".into(),
+            "Second".into(),
+            binding("notebook", Role::Main, "."),
+        )
+        .unwrap();
+    model
+        .add_binding("second", binding("bundle", Role::Data, "cases"))
+        .unwrap();
+    let before = state(&model);
+    assert!(model
+        .add_experiment(ExperimentRef {
+            node: "second".into(),
+            ..reference.clone()
+        })
+        .is_err());
+    assert!(model
+        .add_experiment(ExperimentRef {
+            id: "group-owned".into(),
+            node: "program".into(),
+            ..reference
+        })
+        .is_err());
+    let mut invalid_note = notes();
+    invalid_note.protocol.as_mut().unwrap().revision = -1;
+    assert!(model
+        .edit_experiment_notes("latency-check", Some(invalid_note))
+        .is_err());
+    assert!(model.edit_experiment_notes("unknown", None).is_err());
+    assert_eq!(state(&model), before);
+    let raw = before.to_string();
+    let mapped = Mapping::from([(
+        "bundle".into(),
+        Local {
+            provider: Provider::Folder,
+            path: temp.path().into(),
+        },
+    )]);
+    let live = || Workspace::load(raw.clone(), &mapped).unwrap();
+    assert!(live()
+        .view
+        .experiment_problems
+        .contains_key("latency-check"));
+    let directory = temp.path().join("cases/budget");
+    fs::create_dir_all(&directory).unwrap();
+    let contract = include_bytes!("../../../../../fixtures/synapse/manifest.json");
+    let data = include_bytes!("../../../../../fixtures/synapse/synapse.csv");
+    fs::write(directory.join("manifest.json"), contract).unwrap();
+    fs::write(directory.join("synapse.csv"), "incorrect bytes").unwrap();
+    assert!(live().view.experiment_problems["latency-check"].contains("SHA-256"));
+    fs::write(directory.join("synapse.csv"), data).unwrap();
+    assert_eq!(
+        live().view.experiments["latency-check"].evaluation.method,
+        Method::BudgetV1
+    );
+    let mut changed: Value = serde_json::from_slice(contract).unwrap();
+    changed["dataset"]["file"] = json!("another.csv");
+    fs::write(directory.join("manifest.json"), changed.to_string()).unwrap();
+    assert!(live().view.experiment_problems["latency-check"]
+        .contains("differs from the declared artifact"));
+    model.validate().unwrap();
+}
+
+#[test]
+fn archived_history_and_other_experiment_fields_survive_an_exact_note_edit() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut model = Model::new(Manifest::parse(HISTORY).unwrap());
+    let original = state(&model);
+    let history = model.manifest().experiments[0].clone();
+    let path = temp.path().join("seed");
+    fs::create_dir(&path).unwrap();
+    let copy = |name| {
+        fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../fixtures/seed")
+                .join(name),
+            path.join(name),
+        )
+        .unwrap()
+    };
+    for file in ["manifest.json", "seed.csv", "history.json"] {
+        copy(file);
+    }
+    let mapping = Mapping::from([(
+        "seed-data".into(),
+        Local {
+            provider: Provider::Folder,
+            path,
+        },
+    )]);
+    let old = Workspace::load(HISTORY.into(), &mapping).unwrap();
+    let receipt = temp.path().join("prior.json");
+    old.save(&receipt, true).unwrap();
+
+    assert!(model
+        .add_experiment(ExperimentRef {
+            id: "copy".into(),
+            ..history.clone()
+        })
+        .is_err());
+    assert_eq!(state(&model), original);
+    model
+        .edit_experiment_notes("seed-grid", Some(notes()))
+        .unwrap();
+    let after = state(&model);
+    let mut expected = original.clone();
+    expected["experiments"][0]["lineage"] = serde_json::to_value(notes()).unwrap();
+    assert_eq!(after, expected);
+    let reopened = Workspace::reopen(&receipt, &Mapping::new()).unwrap();
+    assert_eq!(serde_json::to_value(&reopened.manifest).unwrap(), original);
+    assert!(reopened.view.experiments["seed-grid"].history.is_some());
+    model
+        .edit_experiment_notes(
+            "seed-grid",
+            Some(LineageNote {
+                question: None,
+                protocol: None,
+            }),
+        )
+        .unwrap();
+    assert!(state(&model)["experiments"][0].get("lineage").is_none());
+    assert_eq!(
+        state(&model)["experiments"][0]["history"],
+        original["experiments"][0]["history"]
+    );
 }

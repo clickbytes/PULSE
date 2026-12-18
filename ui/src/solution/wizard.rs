@@ -251,6 +251,7 @@ fn structure(ui: &mut Ui, l: Lang, m: &Manifest, raw: &str) {
                     ui.weak(format!("→ {}", n.children.join(", ")));
                 }
             }
+            authoring::experiment_review(ui, l, m);
             if widgets::disclosure(
                 ui,
                 "wizard-json",
