@@ -101,6 +101,25 @@ fn explicit_inbox_opens_only_the_chosen_handoff_and_claim() {
     let s = &h.state().model.solution;
     assert!(!s.checks.shown && !s.inbox.shown);
     assert_eq!(s.nav.current.sample.as_deref(), Some("A-02"));
+    let position = s.nav.current.clone();
+    // Only the explicit snapshot is required for returning to this decision.
+    drop(store);
+    let detached = tmp.path().join("detached.db");
+    std::fs::rename(&path, &detached).unwrap();
+    press(&mut h, "Inbox links for claim");
+    h.get_by_label("Editorial links for claim · 1");
+    press(&mut h, "Recorded challenge · #1 · attempt:q");
+    h.get_by_label("Reviewer · Investigate latency scope.");
+    press(&mut h, "Back to links");
+    h.get_by_label("Recorded through · #1");
+    click(&mut h, "Research");
+    assert_eq!(h.state().model.solution.nav.current, position);
+    press(&mut h, "Inbox links for sample");
+    h.get_by_label("Editorial links for sample · 1");
+    press(&mut h, "Back to inbox");
+    h.get_by_label("Decisions · 1");
+    assert!(!path.exists());
+    std::fs::rename(&detached, &path).unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), before);
 }
 
@@ -294,6 +313,30 @@ fn challenge_shows_one_dataset_with_two_coverages_and_no_substitute_after_loss()
         .unwrap();
     assert_eq!(focus.visible_sample(), Some("S013"));
     assert_eq!(focus.view, "fine");
+    press(&mut h, "Inbox links for sample");
+    h.get_by_label("Editorial links for sample · 1");
+    h.get_by_label("seed-grid · fine · S013");
+    press(&mut h, "Recorded challenge · #1 · attempt:q");
+    press(&mut h, "Open inbox sample");
+    press(&mut h, "coarse · 9");
+    h.get_by_label("Inbox links for claim");
+    assert!(h.query_by_label("Inbox links for sample").is_none());
+    press(&mut h, "Inbox links for claim");
+    h.get_by_label("Editorial links for claim · 1");
+    click(&mut h, "Research");
+    let other = FrozenSample::from_experiment(&w, "synapse-budget", "all", "S013").unwrap();
+    h.state_mut()
+        .model
+        .solution
+        .nav
+        .apply(&w, pins::source(&other))
+        .unwrap();
+    h.run();
+    press(&mut h, "Inbox links for sample");
+    h.get_by_label("Editorial links for sample · 0");
+    assert!(h
+        .query_by_label("Recorded challenge · #1 · attempt:q")
+        .is_none());
     map.remove("seed-data");
     let unavailable = Workspace::load(raw.into(), &map).unwrap();
     let s = &mut h.state_mut().model.solution;

@@ -11,6 +11,9 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+mod editorial;
+pub use editorial::EditorialSelection;
+
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub enum InboxKey {
     Check(String),
@@ -145,6 +148,7 @@ pub struct Inbox {
     pub groups: Vec<InboxGroup>,
     pub counts: InboxCounts,
     index: BTreeMap<InboxKey, (usize, usize, RecordIndex)>,
+    editorial_context: editorial::Context,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -176,6 +180,7 @@ impl Inbox {
             groups: Vec::new(),
             counts: InboxCounts::default(),
             index: BTreeMap::new(),
+            editorial_context: editorial::Context::capture(w, snapshot),
         };
         for study in project
             .studies

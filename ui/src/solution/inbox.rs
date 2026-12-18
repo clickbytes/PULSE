@@ -6,7 +6,10 @@ use pulse::verification::{
 };
 use widgets::{reveal_focus, Lang};
 mod challenges;
+mod context;
+mod context_view;
 pub(super) use challenges::ReviewPoint;
+pub(super) use context_view::{actions, Selection};
 mod detail;
 mod list;
 mod wording;
@@ -23,6 +26,7 @@ pub(super) struct Panel {
     loaded: Option<Arc<Mounted>>,
     selected: Option<InboxKey>,
     draft_requested: bool,
+    matches: Option<context::Matches>,
     challenges: challenges::Controls,
     comparison: Option<Box<ComparedClaim>>,
 }
@@ -81,6 +85,7 @@ impl Panel {
     pub fn open(&mut self) {
         self.cancel_attachment();
         self.shown = true;
+        self.matches = None;
         self.selected = None;
         self.focus = None;
     }
@@ -246,7 +251,12 @@ impl Studio {
             return;
         }
         if let Some(key) = self.inbox.selected.clone() {
-            if reveal_focus(ui.button(l.t("Back to inbox", "Wróć do spraw"))).clicked() {
+            let back = if self.inbox.matches.is_some() {
+                l.t("Back to links", "Wróć do powiązań")
+            } else {
+                l.t("Back to inbox", "Wróć do spraw")
+            };
+            if reveal_focus(ui.button(back)).clicked() {
                 self.inbox.cancel_attachment();
                 self.inbox.selected = None;
                 return;
@@ -271,6 +281,8 @@ impl Studio {
                 Some(detail::Command::Source(next)) => self.open_inbox_sample(w, next),
                 None => {}
             }
+        } else if self.inbox.matches.is_some() {
+            self.inbox.contextual_list(ui, l, &page);
         } else if !self.challenge_controls(ui, l, &page, w) {
             self.inbox.selected = list::show(ui, l, w, &self.nav.current.node, &page.inbox);
         }

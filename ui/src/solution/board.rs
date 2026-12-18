@@ -16,6 +16,8 @@ struct Board<'a> {
     l: Lang,
     nav: &'a Navigation,
     out: Option<Navigate>,
+    has_editorial: bool,
+    links: Option<(inbox::Selection, Option<String>)>,
     scope: BTreeSet<String>,
     browser_focus: Option<BrowserTarget>,
     browser_origin: Option<BrowserTarget>,
@@ -65,6 +67,8 @@ impl Studio {
             w,
             l,
             nav: &self.nav,
+            has_editorial: self.inbox.has_editorial(),
+            links: None,
             out: super::navigation::history_shortcut(ui),
             scope: w.manifest.scope(&self.nav.current.node),
             browser_focus,
@@ -260,7 +264,11 @@ impl Studio {
         if state.search_field.is_some() {
             state.focus = b.browser_focus.take().map(Focus::Browser);
         }
-        if let Some(cmd) = b.out {
+        if let Some((selection, experiment)) = b.links {
+            if let Err(e) = self.inspect_links(w, l, selection, experiment.as_deref()) {
+                self.error(e)
+            }
+        } else if let Some(cmd) = b.out {
             let history_step = match cmd {
                 Navigate::Back => Some(HistoryStep::Back { restore_drawer }),
                 Navigate::Forward => Some(HistoryStep::Forward),

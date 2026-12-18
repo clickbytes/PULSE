@@ -4,8 +4,9 @@ use pulse::{
         editorial::{EditorialAction, EditorialScope},
         handoff::{study, HandoffAction, HandoffOutcome, RecipientDecision},
         inbox::{
-            CheckPhase, HandoffPhase, Inbox, InboxHandoffPhase, InboxItem, InboxKey, InboxReason,
-            InboxRecord, InboxRow, InboxSnapshot, InboxStatus, SourceAvailability,
+            CheckPhase, EditorialSelection, HandoffPhase, Inbox, InboxHandoffPhase, InboxItem,
+            InboxKey, InboxReason, InboxRecord, InboxRow, InboxSnapshot, InboxStatus,
+            SourceAvailability,
         },
         Action, Decision, FrozenSample, Outcome, VerificationStore,
     },
@@ -261,6 +262,13 @@ fn current_phases_are_deduplicated_and_challenge_keeps_historical_accepted_attem
         inbox.record(&snapshot, &editorial_key),
         Some(InboxRecord::Editorial(_))
     ));
+    let target = FrozenSample::from_experiment(&w, "seed-grid", "fine", "S013").unwrap();
+    assert_eq!(
+        inbox
+            .editorial_for(&snapshot, &w, EditorialSelection::Sample(&target))
+            .unwrap(),
+        std::slice::from_ref(&editorial_key)
+    );
     assert!(matches!(
         inbox.record(&snapshot, &transfer_key),
         Some(InboxRecord::Handoff(_))
@@ -306,6 +314,15 @@ fn current_phases_are_deduplicated_and_challenge_keeps_historical_accepted_attem
         .unwrap();
     let (corrected, latest) = view(&store, &w);
     assert!(inbox.record(&corrected, &editorial_key).is_none());
+    assert!(inbox
+        .editorial_for(&corrected, &w, EditorialSelection::Experiment("seed-grid"))
+        .is_err());
+    assert_eq!(
+        latest
+            .editorial_for(&corrected, &w, EditorialSelection::Experiment("seed-grid"))
+            .unwrap(),
+        std::slice::from_ref(&editorial_key)
+    );
     assert!(matches!(
         latest.row(&editorial_key).unwrap().item,
         InboxItem::Editorial {
@@ -326,8 +343,12 @@ fn current_phases_are_deduplicated_and_challenge_keeps_historical_accepted_attem
             },
         )
         .unwrap();
-    let (_, latest) = view(&store, &w);
+    let (withdrawn, latest) = view(&store, &w);
     assert!(latest.row(&editorial_key).is_none());
+    assert!(latest
+        .editorial_for(&withdrawn, &w, EditorialSelection::Experiment("seed-grid"))
+        .unwrap()
+        .is_empty());
 }
 
 #[test]
@@ -421,6 +442,13 @@ fn legacy_read_shows_unavailable_observation_without_creating_new_schema() {
     assert_eq!(inbox.counts.blocked, 1);
     assert_eq!(inbox.counts.decisions, 0);
     assert!(!inbox.editorial_available);
+    assert!(inbox
+        .editorial_for(
+            &snapshot,
+            &w,
+            EditorialSelection::Document("lab-01/latency/papers/claims/C-0013.md"),
+        )
+        .is_err());
     assert!(!inbox.exchange_available);
     assert!(inbox.store_id.is_none());
     assert!(matches!(

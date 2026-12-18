@@ -196,7 +196,7 @@ fn page_labels(l: Lang, status: InboxStatus) -> (&'static str, &'static str) {
     }
 }
 
-fn display_row(ui: &mut Ui, l: Lang, row: &InboxRow) -> bool {
+pub(super) fn display_row(ui: &mut Ui, l: Lang, row: &InboxRow) -> bool {
     let (kind, id) = match &row.key {
         InboxKey::Check(id) => ("check", id),
         InboxKey::Handoff(id) => ("handoff", id),

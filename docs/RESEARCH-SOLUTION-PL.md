@@ -213,3 +213,9 @@ Wybierz **Pokaż zadeklarowaną historię**. Plik przykładowy opisuje osiem eta
 4. Po osobnej weryfikacji i akceptacji wyniku otwórz **Sprawy badawcze** i wybierz zaakceptowany wynik. **Dołącz próbkę do szkicu tezy** przenosi dokładne źródło. Treść, zakres i kryterium tezy wpisujesz samodzielnie. Inna próbka w szkicu blokuje podmianę.
 
 [Formularz eksperymentu](EXPERIMENT-AUTHORING.md) · [Historia i dane](EXPERIMENT-HISTORY.md) · [Pochodzenie szkicu](DRAFT-ORIGINS.md)
+
+## Które decyzje dotyczą tej próbki?
+
+Wczytaj **Sprawy badawcze** w **Weryfikacji**, a następnie otwórz dokument tezy albo wynik eksperymentu w **Badaniach**. **Powiązania tezy w sprawach** obejmują aktywne decyzje o zgodnych źródłach. Dla widocznej próbki możesz zawęzić wynik przez **Powiązania próbki w sprawach**. Lista pokazuje bazę i numer ostatniego wczytanego wpisu. Wybierz decyzję i użyj **Wróć do powiązań** lub wróć bezpośrednio do badania.
+
+S013 z widoku `fine` nie występuje w `coarse`. Po zmianie widoku pozostają dostępne decyzje dotyczące tezy. Brak dokładnych dopasowań nie wyklucza decyzji dotyczących wcześniejszych wersji. Szukaj ich na pełnej liście spraw. Ponowne wczytanie spraw pobiera zmiany innych osób. [Reguły dopasowania](EDITORIAL-CONTEXT.md)

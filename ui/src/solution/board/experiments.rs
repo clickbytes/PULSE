@@ -68,6 +68,15 @@ impl Board<'_> {
                     &exp.dataset.hash,
                 ),
                 |ui| {
+                    if self.has_editorial {
+                        self.links = inbox::actions(
+                            ui,
+                            l,
+                            true,
+                            !switched && current.is_some_and(|e| e.visible_sample().is_some()),
+                        )
+                        .map(|kind| (kind, Some(exp.id.clone())));
+                    }
                     let pick = self.lineage.draw(ui, l, &exp.id);
                     let history =
                         lineage::history(ui, l, exp, revision, self.history_focus.as_ref());

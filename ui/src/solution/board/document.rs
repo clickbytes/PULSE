@@ -6,6 +6,11 @@ impl Board<'_> {
         let l = self.l;
         crate::widgets::record_title(ui, d.fields.get("title").unwrap_or(&d.id));
         ui.weak(format!("{} / {}", d.repo, d.path));
+        if self.has_editorial {
+            self.links =
+                inbox::actions(ui, l, d.kind == "claims", self.nav.current.sample.is_some())
+                    .map(|kind| (kind, None));
+        }
         if let Some(key) = self.nav.current.document.as_deref() {
             self.relationships(ui, relations::EntityKind::Document, key);
         }
