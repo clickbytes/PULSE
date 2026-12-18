@@ -1,0 +1,1158 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "dialogs",
+  "title": "Dialogs",
+  "doc": "Each template is a Dialog; shell.dialog chooses by $dialog. Arguments through $dialogArgs (i, k, context, text).",
+  "source": "PULSE_SEED.html <dialog id=modal>, show(), act(): palette, labs, settings, widgets, help, project, probe, job, add, connect, skill, attach, changes, reset, editplan, disabled, ask, csv",
+  "origin": "simulated",
+  "plan": {
+    "phase": "S1",
+    "status": "partial",
+    "pulse": "ui/src/panels.rs; ui/src/solution/controls.rs",
+    "note": "One template per dialog; the open dialog's arguments are in $dialogArgs."
+  },
+  "params": {"project": ["i"], "probe": ["i"], "job": ["i"], "skill": ["i"], "editplan": ["i"], "ask": ["k", "context", "text"]},
+  "templates": {
+    "palette": {
+      "id": "dialog.palette",
+      "type": "Dialog",
+      "props": {"title": "Command palette"},
+      "children": [
+        {
+          "id": "palette.query",
+          "type": "TextInput",
+          "props": {"placeholder": "Search projects, tasks and commands", "value": "$query"},
+          "on": {"enter": [{"do": "simulate", "effect": "Run the first match of the filtered list", "text": "Command"}]},
+          "a11y": {"role": "textbox", "name": "Command palette"},
+          "note": "Typing filters every entry below by its label, ignoring case; Enter runs the first match; 'No results' appears when nothing matches. The viewer lists all entries."
+        },
+        {
+          "id": "palette.list",
+          "type": "Stack",
+          "props": {"scroll": true},
+          "children": [
+            {
+              "id": "palette.records",
+              "type": "Repeat",
+              "props": {"over": "seed.recordList", "as": "r"},
+              "when": {"path": "$lab", "eq": 0},
+              "template": [
+                {
+                  "type": "Button",
+                  "props": {"label": "{@r.label}", "variant": "menu"},
+                  "on": {"click": [{"do": "hide"}, {"do": "open", "doc": "@r.key"}]}
+                }
+              ],
+              "origin": "recorded",
+              "plan": {
+                "phase": "S1",
+                "status": "planned",
+                "pulse": "ui/src/solution/navigation.rs search_keys",
+                "note": "Records of the SEED study are found by id and title."
+              }
+            },
+            {
+              "id": "palette.overview",
+              "type": "Button",
+              "props": {"label": "Research overview", "variant": "menu"},
+              "on": {"click": [{"do": "hide"}, {"do": "go", "view": 0}]}
+            },
+            {
+              "id": "palette.new",
+              "type": "Button",
+              "props": {"label": "New task", "variant": "menu"},
+              "on": {"click": [{"do": "hide"}, {"do": "go", "view": 1}, {"do": "focus", "id": "queue.task"}]},
+              "plan": {
+                "phase": "out",
+                "status": "out",
+                "note": "Tasks for agents need an executor adapter (O7). The real counterpart is a local verification task (src/verification.rs Task; ui/src/solution/checks.rs)."
+              }
+            },
+            {
+              "id": "palette.queue",
+              "type": "Button",
+              "props": {"label": "Agent queue", "variant": "menu"},
+              "on": {"click": [{"do": "hide"}, {"do": "go", "view": 1}]},
+              "plan": {
+                "phase": "out",
+                "status": "out",
+                "note": "Tasks for agents need an executor adapter (O7). The real counterpart is a local verification task (src/verification.rs Task; ui/src/solution/checks.rs)."
+              }
+            },
+            {
+              "id": "palette.findings",
+              "type": "Button",
+              "props": {"label": "Findings", "variant": "menu"},
+              "on": {"click": [{"do": "hide"}, {"do": "go", "view": 2}, {"do": "set", "state": "tab", "value": 1}]}
+            },
+            {
+              "id": "palette.linkz",
+              "type": "Button",
+              "props": {"label": "LINKZ probes", "variant": "menu"},
+              "on": {"click": [{"do": "hide"}, {"do": "go", "view": 2}]},
+              "plan": {"phase": "out", "status": "out", "note": "LINKZ: M4."}
+            },
+            {
+              "id": "palette.probe",
+              "type": "Button",
+              "props": {"label": "Add probe", "variant": "menu"},
+              "on": {"click": [{"do": "dialog", "id": "connect"}]},
+              "plan": {"phase": "out", "status": "out", "note": "LINKZ: M4."}
+            },
+            {
+              "id": "palette.dev",
+              "type": "Button",
+              "props": {"label": "Dev workspace", "variant": "menu"},
+              "on": {
+                "click": [
+                  {"do": "hide"},
+                  {"do": "dialog", "id": "disabled", "when": {"path": "$modules[2]", "eq": false}},
+                  {"do": "go", "view": 3, "when": {"path": "$modules[2]", "truthy": true}}
+                ]
+              },
+              "plan": {"phase": "out", "status": "out", "note": "No Dev in PULSE."}
+            },
+            {
+              "id": "palette.widgets",
+              "type": "Button",
+              "props": {"label": "Widgets", "variant": "menu"},
+              "on": {"click": [{"do": "dialog", "id": "widgets"}]}
+            },
+            {
+              "id": "palette.extensions",
+              "type": "Button",
+              "props": {"label": "Extensions & skills", "variant": "menu"},
+              "on": {
+                "click": [
+                  {"do": "hide"},
+                  {"do": "set", "state": "panel", "value": 1},
+                  {"do": "set", "state": "layout[0]", "value": true}
+                ]
+              },
+              "plan": {"phase": "out", "status": "out", "note": "No extensions in PULSE."}
+            },
+            {
+              "id": "palette.projects",
+              "type": "Repeat",
+              "props": {"over": "labs[$lab].projects", "as": "p"},
+              "template": [
+                {
+                  "type": "Button",
+                  "props": {"label": "{@p.n}", "variant": "menu"},
+                  "on": {
+                    "click": [
+                      {"do": "dialog", "id": "project", "args": {"i": "@p.i"}, "when": {"path": "@p.n", "ne": "SEED"}},
+                      {"do": "hide", "when": {"path": "@p.n", "eq": "SEED"}},
+                      {"do": "open", "doc": "SEED", "when": {"path": "@p.n", "eq": "SEED"}}
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "palette.skills",
+              "type": "Repeat",
+              "props": {"over": "skills", "as": "s"},
+              "template": [
+                {
+                  "type": "Button",
+                  "props": {"label": "Skill · {@s.name}", "variant": "menu"},
+                  "on": {"click": [{"do": "dialog", "id": "skill", "args": {"i": "@s_i"}}]}
+                }
+              ],
+              "plan": {"phase": "out", "status": "out", "note": "No skills in PULSE."}
+            },
+            {
+              "id": "palette.jobs",
+              "type": "Repeat",
+              "props": {"over": "labs[$lab].jobs", "as": "j"},
+              "template": [
+                {
+                  "type": "Button",
+                  "props": {"label": "{@j.t}", "variant": "menu"},
+                  "on": {"click": [{"do": "dialog", "id": "job", "args": {"i": "@j.i"}}]}
+                }
+              ],
+              "plan": {
+                "phase": "out",
+                "status": "out",
+                "note": "Tasks for agents need an executor adapter (O7). The real counterpart is a local verification task (src/verification.rs Task; ui/src/solution/checks.rs)."
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "S1",
+        "status": "partial",
+        "pulse": "ui/src/suggest.rs (classic Ctrl+K); ui/src/solution/navigation.rs search_keys",
+        "note": "The classic window and the research view each have a command search."
+      }
+    },
+    "labs": {
+      "id": "dialog.labs",
+      "type": "Dialog",
+      "props": {"title": "Clickbytes HQ"},
+      "children": [
+        {
+          "id": "labs.rows",
+          "type": "Repeat",
+          "props": {"over": "labs", "as": "l"},
+          "template": [
+            {
+              "type": "Row",
+              "props": {"style": "row", "wrap": true},
+              "children": [
+                {
+                  "type": "Button",
+                  "props": {"label": "{@l.name}", "variant": "blue"},
+                  "on": {
+                    "click": [
+                      {"do": "set", "state": "lab", "value": "@l_i"},
+                      {"do": "set", "state": "list", "value": false},
+                      {"do": "set", "state": "tab", "value": 0},
+                      {"do": "hide"},
+                      {"do": "go", "view": 0}
+                    ]
+                  }
+                },
+                {"type": "Spacer"},
+                {
+                  "type": "Text",
+                  "props": {"text": "{@l.projects|count} projects · {@l.counts.review} to review", "style": "small"}
+                }
+              ]
+            }
+          ],
+          "plan": {
+            "phase": "wave3",
+            "status": "planned",
+            "pulse": "src/projects.rs labs (D40)",
+            "note": "Lab switcher (U07, S5). A lab is a solution group (labId)."
+          }
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "wave3",
+        "status": "planned",
+        "pulse": "src/projects.rs labs (D40)",
+        "note": "Lab = solution group in PULSE; the organisation name is the prototype's."
+      }
+    },
+    "settings": {
+      "id": "dialog.settings",
+      "type": "Dialog",
+      "props": {"title": "Workspace settings"},
+      "children": [
+        {
+          "id": "settings.widgets",
+          "type": "Button",
+          "props": {"label": "Widgets", "variant": "soft"},
+          "on": {"click": [{"do": "dialog", "id": "widgets"}]}
+        },
+        {
+          "id": "settings.extensions",
+          "type": "Button",
+          "props": {"label": "Extensions & skills"},
+          "on": {
+            "click": [
+              {"do": "hide"},
+              {"do": "set", "state": "panel", "value": 1},
+              {"do": "set", "state": "layout[0]", "value": true}
+            ]
+          },
+          "plan": {"phase": "out", "status": "out", "note": "No extensions in PULSE."}
+        },
+        {
+          "id": "settings.help",
+          "type": "Button",
+          "props": {"label": "Help"},
+          "on": {"click": [{"do": "dialog", "id": "help"}]}
+        },
+        {
+          "id": "settings.reset",
+          "type": "Button",
+          "props": {"label": "Reset demo"},
+          "on": {"click": [{"do": "dialog", "id": "reset"}]},
+          "plan": {
+            "phase": "out",
+            "status": "out",
+            "note": "The demo reset has no counterpart: PULSE keeps no simulated state."
+          }
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "S1",
+        "status": "partial",
+        "pulse": "ui/src/solution/controls.rs Setup",
+        "note": "Setup of the research toolbar."
+      }
+    },
+    "widgets": {
+      "id": "dialog.widgets",
+      "type": "Dialog",
+      "props": {"title": "Research widgets"},
+      "children": [
+        {
+          "id": "widgets.rows",
+          "type": "Repeat",
+          "props": {"over": "widgets", "as": "w"},
+          "template": [
+            {
+              "type": "Row",
+              "props": {"style": "row", "wrap": true},
+              "children": [
+                {"type": "Text", "props": {"text": "{@w.name}", "style": "grow"}},
+                {
+                  "type": "Button",
+                  "props": {"label": "Visible ✓", "variant": "soft"},
+                  "when": {"path": "$layout[@w_i]", "truthy": true},
+                  "on": {"click": [{"do": "toggle", "state": "layout[@w_i]"}]}
+                },
+                {
+                  "type": "Button",
+                  "props": {"label": "Hidden", "variant": "outline"},
+                  "when": {"not": {"path": "$layout[@w_i]", "truthy": true}},
+                  "on": {"click": [{"do": "toggle", "state": "layout[@w_i]"}]}
+                }
+              ]
+            }
+          ],
+          "plan": {
+            "phase": "S1",
+            "status": "partial",
+            "pulse": "ui/src/solution/controls.rs Visible widgets",
+            "note": "PULSE offers measurements, changes and dependencies; the prototype offers explorer, inbox, queue and counters."
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Applies to the research overview for this session. Ctrl+B toggles the explorer. Ctrl+J toggles the queue.",
+            "style": "explain"
+          }
+        },
+        {
+          "id": "widgets.done",
+          "type": "Button",
+          "props": {"label": "Done", "variant": "primary"},
+          "on": {"click": [{"do": "hide"}]}
+        }
+      ],
+      "origin": "simulated",
+      "plan": {"phase": "S1", "status": "partial", "pulse": "ui/src/solution/controls.rs Visible widgets"}
+    },
+    "help": {
+      "id": "dialog.help",
+      "type": "Dialog",
+      "props": {"title": "Research cockpit"},
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "SEED contains a synthetic case study. Select a graph node or edge to inspect it. Use Open in the inspector for details. Drag the canvas to pan. Compare F-042 with F-057 in Data explorer. All sessions reset on reload.",
+            "style": "p"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Open a project to inspect its tasks. Click a link to see which project will receive a review request when a run ends.",
+            "style": "p"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Each project runs one simulated task at a time. Use ✓ to finish early. Queue review uses the agent selected in the queue. No finding is accepted automatically.",
+            "style": "p"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "The map shows four core projects. List and Probes include additions. Reloading clears all changes. No files are written and no code runs.",
+            "style": "p"
+          }
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "done",
+        "status": "built",
+        "pulse": "ui/src/panels.rs F1 help overlay",
+        "note": "The help text is the prototype's; PULSE has its own overlay (F1)."
+      }
+    },
+    "project": {
+      "id": "dialog.project",
+      "type": "Dialog",
+      "props": {"title": "{labs[$lab].projects[$dialogArgs.i].n}"},
+      "children": [
+        {"type": "Label", "props": {"text": "Research question"}},
+        {"type": "Text", "props": {"text": "{labs[$lab].projects[$dialogArgs.i].question}", "style": "p"}},
+        {"type": "Label", "props": {"text": "Verification plan"}},
+        {"type": "Text", "props": {"text": "{labs[$lab].projects[$dialogArgs.i].rule}", "style": "explain"}},
+        {
+          "type": "Row",
+          "props": {"style": "tools", "wrap": true},
+          "children": [
+            {
+              "id": "project.verify",
+              "type": "Button",
+              "props": {"label": "Queue verification ↗", "variant": "soft"},
+              "on": {
+                "click": [
+                  {
+                    "do": "simulate",
+                    "effect": "Queue a verification task from the question and the plan",
+                    "text": "Queue verification"
+                  },
+                  {"do": "hide"},
+                  {"do": "go", "view": 1}
+                ]
+              },
+              "plan": {
+                "phase": "S2",
+                "status": "partial",
+                "pulse": "src/verification.rs Task; ui/src/solution/checks.rs",
+                "note": "Queue verification leads to a local verification task."
+              }
+            },
+            {
+              "id": "project.edit",
+              "type": "Button",
+              "props": {"label": "Edit plan", "variant": "outline"},
+              "on": {"click": [{"do": "dialog", "id": "editplan", "args": {"i": "$dialogArgs.i"}}]},
+              "plan": {
+                "phase": "out",
+                "status": "out",
+                "note": "Editing a plan has no counterpart; plans come from the lineage."
+              }
+            }
+          ]
+        },
+        {"type": "Label", "props": {"text": "Linked probes"}},
+        {
+          "id": "project.probes",
+          "type": "Repeat",
+          "props": {"over": "labs[$lab].projects[$dialogArgs.i].probes", "as": "q"},
+          "template": [
+            {
+              "type": "Button",
+              "props": {"label": "{@q.text}", "variant": "blue"},
+              "on": {"click": [{"do": "dialog", "id": "probe", "args": {"i": "@q.k"}}]}
+            }
+          ],
+          "plan": {"phase": "out", "status": "out", "note": "LINKZ: M4."}
+        },
+        {"type": "Label", "props": {"text": "Tasks"}},
+        {
+          "id": "project.tasks",
+          "type": "Repeat",
+          "props": {"over": "labs[$lab].projects[$dialogArgs.i].tasks", "as": "t"},
+          "template": [
+            {
+              "type": "Row",
+              "props": {"style": "row", "wrap": true},
+              "children": [
+                {
+                  "type": "Button",
+                  "props": {"label": "{@t.t}", "variant": "menu"},
+                  "on": {"click": [{"do": "dialog", "id": "job", "args": {"i": "@t.j"}}]}
+                },
+                {"type": "Pill", "props": {"text": "{@t.label}", "tone": "{@t.s}"}}
+              ]
+            }
+          ],
+          "plan": {
+            "phase": "out",
+            "status": "out",
+            "note": "Tasks for agents need an executor adapter (O7). The real counterpart is a local verification task (src/verification.rs Task; ui/src/solution/checks.rs)."
+          }
+        },
+        {
+          "type": "Row",
+          "props": {"style": "tools", "wrap": true},
+          "children": [
+            {
+              "id": "project.new",
+              "type": "Button",
+              "props": {"label": "+ New task", "variant": "primary"},
+              "on": {
+                "click": [
+                  {"do": "hide"},
+                  {"do": "set", "state": "target", "value": "$dialogArgs.i"},
+                  {"do": "go", "view": 1},
+                  {"do": "focus", "id": "queue.task"}
+                ]
+              },
+              "plan": {
+                "phase": "out",
+                "status": "out",
+                "note": "Tasks for agents need an executor adapter (O7). The real counterpart is a local verification task (src/verification.rs Task; ui/src/solution/checks.rs)."
+              }
+            },
+            {
+              "id": "project.dev",
+              "type": "Button",
+              "props": {"label": "Dev", "icon": "code", "variant": "outline"},
+              "on": {
+                "click": [
+                  {"do": "hide"},
+                  {"do": "set", "state": "target", "value": "$dialogArgs.i"},
+                  {"do": "dialog", "id": "disabled", "when": {"path": "$modules[2]", "eq": false}},
+                  {"do": "go", "view": 3, "when": {"path": "$modules[2]", "truthy": true}}
+                ]
+              },
+              "plan": {"phase": "out", "status": "out", "note": "No Dev in PULSE."}
+            }
+          ]
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "S4",
+        "status": "partial",
+        "pulse": "ui/src/solution/board.rs browser (research nodes); docs/examples/experiments/research.solution.json",
+        "note": "A research node's summary: question, plan, checks. The prototype adds agents and probes."
+      },
+      "note": "Opened from a project card, an explorer row, the palette or a task row. SEED itself opens the SEED desk instead."
+    },
+    "probe": {
+      "id": "dialog.probe",
+      "type": "Dialog",
+      "props": {"title": "{labs[$lab].edges[$dialogArgs.i].label} · LINKZ"},
+      "children": [
+        {"type": "Text", "props": {"text": "{labs[$lab].edges[$dialogArgs.i].route}", "style": "h3"}},
+        {
+          "type": "Text",
+          "props": {
+            "text": "{labs[$lab].edges[$dialogArgs.i].state} · Each completed run in {labs[$lab].edges[$dialogArgs.i].from} creates a review request for {labs[$lab].edges[$dialogArgs.i].to} while this probe is enabled. The topic guides the reviewer. No automatic changes are made.",
+            "style": "explain"
+          }
+        },
+        {
+          "id": "probe.signals",
+          "type": "Repeat",
+          "props": {"over": "labs[$lab].edges[$dialogArgs.i].signals", "as": "s"},
+          "template": [
+            {
+              "type": "Row",
+              "props": {"style": "row", "wrap": true},
+              "children": [
+                {
+                  "type": "Button",
+                  "props": {"label": "{@s.t}", "variant": "blue"},
+                  "on": {"click": [{"do": "dialog", "id": "job", "args": {"i": "@s.job"}}]}
+                },
+                {"type": "Spacer"},
+                {"type": "Text", "props": {"text": "{@s.state}"}}
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {"style": "tools", "wrap": true},
+          "children": [
+            {
+              "id": "probe.toggle",
+              "type": "Button",
+              "props": {"label": "{labs[$lab].edges[$dialogArgs.i].toggle}", "variant": "primary"},
+              "on": {"click": [{"do": "simulate", "effect": "Switch the probe on or off", "text": "Probe toggled"}]}
+            }
+          ]
+        }
+      ],
+      "origin": "simulated",
+      "plan": {"phase": "out", "status": "out", "note": "LINKZ probes arrive with milestone M4."}
+    },
+    "job": {
+      "id": "dialog.job",
+      "type": "Dialog",
+      "props": {"title": "{labs[$lab].jobs[$dialogArgs.i].project} · {labs[$lab].jobs[$dialogArgs.i].agent}"},
+      "children": [
+        {
+          "id": "job.object",
+          "type": "Button",
+          "props": {"label": "Open {labs[$lab].jobs[$dialogArgs.i].object}", "variant": "soft"},
+          "when": {"path": "labs[$lab].jobs[$dialogArgs.i].object", "truthy": true},
+          "on": {"click": [{"do": "hide"}, {"do": "open", "doc": "{labs[$lab].jobs[$dialogArgs.i].object}"}]},
+          "note": "Shown for a job created from a SEED record; none exist at the start."
+        },
+        {
+          "id": "job.dev",
+          "type": "Button",
+          "props": {"label": "Open in Dev", "icon": "code", "variant": "soft"},
+          "on": {
+            "click": [
+              {"do": "set", "state": "target", "value": "{labs[$lab].jobs[$dialogArgs.i].p}"},
+              {"do": "dialog", "id": "disabled", "when": {"path": "$modules[2]", "eq": false}},
+              {"do": "go", "view": 3, "when": {"path": "$modules[2]", "truthy": true}}
+            ]
+          },
+          "plan": {"phase": "out", "status": "out", "note": "No Dev in PULSE."}
+        },
+        {
+          "id": "job.snapshot",
+          "type": "Details",
+          "props": {"summary": "Attached snapshot"},
+          "when": {"path": "labs[$lab].jobs[$dialogArgs.i].snapshot", "truthy": true},
+          "children": [{"type": "Pre", "props": {"text": "{labs[$lab].jobs[$dialogArgs.i].snapshot}"}}],
+          "note": "The file snapshot sent with a task from Dev; none exist at the start."
+        },
+        {"type": "Text", "props": {"text": "{labs[$lab].jobs[$dialogArgs.i].t}", "style": "p"}},
+        {
+          "type": "Pill",
+          "props": {"text": "{labs[$lab].jobs[$dialogArgs.i].label}", "tone": "{labs[$lab].jobs[$dialogArgs.i].s}"}
+        },
+        {"type": "Text", "props": {"text": "{labs[$lab].jobs[$dialogArgs.i].detail}", "style": "explain"}},
+        {
+          "id": "job.source",
+          "type": "Button",
+          "props": {"label": "View source run", "variant": "blue"},
+          "when": {"path": "labs[$lab].jobs[$dialogArgs.i].source", "truthy": true},
+          "on": {"click": [{"do": "dialog", "id": "job", "args": {"i": "{labs[$lab].jobs[$dialogArgs.i].source}"}}]},
+          "note": "A task queued from another task's review; none exist at the start."
+        },
+        {
+          "id": "job.decision",
+          "type": "Stack",
+          "when": {"path": "labs[$lab].jobs[$dialogArgs.i].s", "eq": "waiting"},
+          "children": [
+            {"type": "Text", "props": {"text": "Extend the sample by 500 trials?", "style": "p"}},
+            {
+              "id": "job.approve",
+              "type": "Button",
+              "props": {"label": "Approve", "variant": "primary"},
+              "on": {
+                "click": [
+                  {"do": "simulate", "effect": "Approve: the job runs again with 500 more trials", "text": "Approve"},
+                  {"do": "hide"}
+                ]
+              }
+            },
+            {
+              "id": "job.keep",
+              "type": "Button",
+              "props": {"label": "Keep baseline", "variant": "outline"},
+              "on": {
+                "click": [
+                  {"do": "simulate", "effect": "Keep the baseline: the job runs again", "text": "Keep baseline"},
+                  {"do": "hide"}
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "job.finish",
+          "type": "Button",
+          "props": {"label": "Simulate completion", "variant": "soft"},
+          "when": {"path": "labs[$lab].jobs[$dialogArgs.i].s", "eq": "running"},
+          "on": {
+            "click": [
+              {
+                "do": "simulate",
+                "effect": "Finish the job early; linked probes queue review requests",
+                "text": "Simulate completion"
+              },
+              {"do": "hide"}
+            ]
+          }
+        },
+        {
+          "id": "job.done",
+          "type": "Stack",
+          "when": {"path": "labs[$lab].jobs[$dialogArgs.i].s", "eq": "done"},
+          "children": [
+            {"type": "Text", "props": {"text": "Unverified · Demo data", "style": "p"}},
+            {
+              "id": "job.replicate",
+              "type": "Button",
+              "props": {"label": "Queue replication", "variant": "soft"},
+              "on": {
+                "click": [
+                  {
+                    "do": "simulate",
+                    "effect": "Queue a replication task for this result",
+                    "text": "Queue replication"
+                  },
+                  {"do": "hide"}
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "out",
+        "status": "out",
+        "note": "Tasks for agents need an executor adapter (O7). The real counterpart is a local verification task (src/verification.rs Task; ui/src/solution/checks.rs)."
+      }
+    },
+    "add": {
+      "id": "dialog.add",
+      "type": "Dialog",
+      "props": {"title": "Add research project"},
+      "children": [
+        {
+          "type": "Field",
+          "props": {"label": "Project name"},
+          "children": [
+            {
+              "id": "add.name",
+              "type": "TextInput",
+              "props": {"value": "$formName", "maxLength": 36},
+              "a11y": {"role": "textbox", "name": "Project name"}
+            }
+          ]
+        },
+        {
+          "type": "Field",
+          "props": {"label": "Research question"},
+          "children": [
+            {
+              "id": "add.question",
+              "type": "TextInput",
+              "props": {"value": "$formQuestion", "maxLength": 130},
+              "a11y": {"role": "textbox", "name": "Research question"}
+            }
+          ]
+        },
+        {
+          "type": "Text",
+          "props": {"text": "New projects appear in List and can be connected in Probes.", "style": "explain"}
+        },
+        {
+          "type": "Text",
+          "props": {"text": "{$formError}", "style": "amber"},
+          "when": {"path": "$formError", "truthy": true},
+          "note": "'Enter a name.' for an empty name, 'Name already used.' for a repeated name."
+        },
+        {
+          "id": "add.submit",
+          "type": "Button",
+          "props": {"label": "Add", "variant": "primary"},
+          "on": {
+            "click": [
+              {"do": "simulate", "effect": "Add the project to the lab and show it in List", "text": "Add project"},
+              {"do": "hide"},
+              {"do": "go", "view": 0}
+            ]
+          }
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "done",
+        "status": "built",
+        "pulse": "ui/src/explorer.rs Add project",
+        "note": "The classic Explorer has Add project; the prototype's project is simulated."
+      }
+    },
+    "connect": {
+      "id": "dialog.connect",
+      "type": "Dialog",
+      "props": {"title": "New LINKZ probe"},
+      "children": [
+        {
+          "type": "Field",
+          "props": {"label": "Review topic"},
+          "children": [
+            {
+              "id": "connect.topic",
+              "type": "TextInput",
+              "props": {"value": "$formName", "maxLength": 36},
+              "a11y": {"role": "textbox", "name": "Review topic"}
+            }
+          ]
+        },
+        {
+          "type": "Field",
+          "props": {"label": "From"},
+          "children": [
+            {
+              "id": "connect.from",
+              "type": "Select",
+              "props": {"value": "$formFrom", "optionsFrom": "labs[$lab].projects", "optionLabel": "n", "optionValue": "i"},
+              "a11y": {"role": "combobox", "name": "From"}
+            }
+          ]
+        },
+        {
+          "type": "Field",
+          "props": {"label": "To"},
+          "children": [
+            {
+              "id": "connect.to",
+              "type": "Select",
+              "props": {"value": "$formTo", "optionsFrom": "labs[$lab].projects", "optionLabel": "n", "optionValue": "i"},
+              "a11y": {"role": "combobox", "name": "To"}
+            }
+          ]
+        },
+        {
+          "type": "Text",
+          "props": {"text": "{$formError}", "style": "amber"},
+          "when": {"path": "$formError", "truthy": true},
+          "note": "'Choose two different projects without an existing probe in this direction.'"
+        },
+        {
+          "id": "connect.submit",
+          "type": "Button",
+          "props": {"label": "Add", "variant": "primary"},
+          "on": {
+            "click": [
+              {
+                "do": "simulate",
+                "effect": "Add the probe between the two projects and enable it",
+                "text": "Probe enabled"
+              },
+              {"do": "hide"},
+              {"do": "go", "view": 2}
+            ]
+          }
+        }
+      ],
+      "origin": "simulated",
+      "plan": {"phase": "out", "status": "out", "note": "LINKZ probes arrive with milestone M4."}
+    },
+    "skill": {
+      "id": "dialog.skill",
+      "type": "Dialog",
+      "props": {"title": "{skills[$dialogArgs.i].name}"},
+      "children": [
+        {
+          "type": "Field",
+          "props": {"label": "Project"},
+          "children": [
+            {
+              "id": "skill.project",
+              "type": "Select",
+              "props": {"value": "$target", "optionsFrom": "labs[$lab].projects", "optionLabel": "n", "optionValue": "i"},
+              "a11y": {"role": "combobox", "name": "Project"}
+            }
+          ]
+        },
+        {
+          "id": "skill.text",
+          "type": "TextArea",
+          "props": {"value": "skills[$dialogArgs.i].text", "rows": 6, "label": "Instructions"},
+          "a11y": {"role": "textbox", "name": "Instructions"}
+        },
+        {
+          "type": "Row",
+          "props": {"style": "tools", "wrap": true},
+          "children": [
+            {
+              "id": "skill.agent",
+              "type": "Select",
+              "props": {"value": "$agent", "optionsFrom": "agents", "optionLabel": "name", "optionValue": "name"},
+              "a11y": {"role": "combobox", "name": "Agent"}
+            },
+            {
+              "id": "skill.queue",
+              "type": "Button",
+              "props": {"label": "Queue task", "variant": "primary"},
+              "on": {
+                "click": [
+                  {
+                    "do": "simulate",
+                    "effect": "Queue the skill's instructions as a task for the chosen agent",
+                    "text": "Task added"
+                  },
+                  {"do": "hide"},
+                  {"do": "go", "view": 1}
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "out",
+        "status": "out",
+        "note": "PULSE has no skills; the closest is a local verification task with a prompt."
+      }
+    },
+    "attach": {
+      "id": "dialog.attach",
+      "type": "Dialog",
+      "props": {"title": "New task · {labs[$lab].projects[$target].n}"},
+      "children": [
+        {"type": "Text", "props": {"text": "Attach current snapshot of {devFiles[$devFile].name}", "style": "p"}},
+        {
+          "id": "attach.text",
+          "type": "TextArea",
+          "props": {"value": "drafts.attach", "maxLength": 240, "rows": 5, "label": "Task"},
+          "a11y": {"role": "textbox", "name": "Task"}
+        },
+        {
+          "type": "Row",
+          "props": {"style": "tools", "wrap": true},
+          "children": [
+            {
+              "id": "attach.agent",
+              "type": "Select",
+              "props": {"value": "$agent", "optionsFrom": "agents", "optionLabel": "name", "optionValue": "name"},
+              "a11y": {"role": "combobox", "name": "Agent"}
+            },
+            {
+              "id": "attach.queue",
+              "type": "Button",
+              "props": {"label": "Queue task ↗", "variant": "primary"},
+              "on": {
+                "click": [
+                  {
+                    "do": "simulate",
+                    "effect": "Queue the task with a snapshot of the open file",
+                    "text": "Task added"
+                  },
+                  {"do": "hide"}
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "simulated",
+      "plan": {"phase": "out", "status": "out", "note": "No editor or agent hand-off in PULSE."}
+    },
+    "changes": {
+      "id": "dialog.changes",
+      "type": "Dialog",
+      "props": {"title": "Session changes"},
+      "children": [
+        {
+          "type": "Text",
+          "props": {"text": "No changes yet.", "style": "p"},
+          "note": "With edits, each changed file lists its original and current text in Pre blocks."
+        }
+      ],
+      "origin": "simulated",
+      "plan": {"phase": "out", "status": "out", "note": "No editor in PULSE."}
+    },
+    "reset": {
+      "id": "dialog.reset",
+      "type": "Dialog",
+      "props": {"title": "Reset both labs?"},
+      "children": [
+        {
+          "type": "Text",
+          "props": {"text": "All demo tasks, projects and scratchpad changes will be cleared.", "style": "p"}
+        },
+        {
+          "type": "Row",
+          "props": {"style": "tools", "wrap": true},
+          "children": [
+            {
+              "id": "reset.confirm",
+              "type": "Button",
+              "props": {"label": "Reset demo", "variant": "primary"},
+              "on": {
+                "click": [
+                  {"do": "simulate", "effect": "Reload the page: the prototype forgets every change", "text": "Reset"},
+                  {"do": "hide"}
+                ]
+              }
+            },
+            {"id": "reset.cancel", "type": "Button", "props": {"label": "Cancel"}, "on": {"click": [{"do": "hide"}]}}
+          ]
+        }
+      ],
+      "origin": "simulated",
+      "plan": {"phase": "out", "status": "out", "note": "PULSE keeps no simulated state to reset."}
+    },
+    "editplan": {
+      "id": "dialog.editplan",
+      "type": "Dialog",
+      "props": {"title": "Research plan · {labs[$lab].projects[$dialogArgs.i].n}"},
+      "children": [
+        {
+          "type": "Field",
+          "props": {"label": "Question"},
+          "children": [
+            {
+              "id": "editplan.question",
+              "type": "TextArea",
+              "props": {"value": "labs[$lab].projects[$dialogArgs.i].question", "rows": 4},
+              "a11y": {"role": "textbox", "name": "Question"}
+            }
+          ]
+        },
+        {
+          "type": "Field",
+          "props": {"label": "Verification"},
+          "children": [
+            {
+              "id": "editplan.rule",
+              "type": "TextArea",
+              "props": {"value": "labs[$lab].projects[$dialogArgs.i].rule", "rows": 4},
+              "a11y": {"role": "textbox", "name": "Verification"}
+            }
+          ]
+        },
+        {
+          "id": "editplan.save",
+          "type": "Button",
+          "props": {"label": "Save plan", "variant": "primary"},
+          "on": {
+            "click": [
+              {
+                "do": "simulate",
+                "effect": "Save the question and plan; an empty field falls back to the default",
+                "text": "Plan saved"
+              },
+              {"do": "dialog", "id": "project", "args": {"i": "$dialogArgs.i"}}
+            ]
+          }
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "out",
+        "status": "out",
+        "note": "Plans are not editable in PULSE; the question and protocol come from the lineage."
+      }
+    },
+    "disabled": {
+      "id": "dialog.disabled",
+      "type": "Dialog",
+      "props": {"title": "Extension disabled"},
+      "children": [
+        {
+          "id": "disabled.manage",
+          "type": "Button",
+          "props": {"label": "Manage extensions", "variant": "soft"},
+          "on": {
+            "click": [
+              {"do": "hide"},
+              {"do": "set", "state": "panel", "value": 1},
+              {"do": "set", "state": "layout[0]", "value": true}
+            ]
+          }
+        }
+      ],
+      "origin": "simulated",
+      "plan": {"phase": "out", "status": "out", "note": "PULSE has no extensions."}
+    },
+    "ask": {
+      "id": "dialog.ask",
+      "type": "Dialog",
+      "props": {"title": "SEED · {$dialogArgs.k}"},
+      "children": [
+        {"type": "Text", "props": {"text": "{$dialogArgs.context}", "style": "p"}},
+        {
+          "id": "ask.text",
+          "type": "TextArea",
+          "props": {"value": "$dialogArgs.text", "rows": 5, "label": "Task"},
+          "a11y": {"role": "textbox", "name": "Task"}
+        },
+        {
+          "type": "Row",
+          "props": {"style": "tools", "wrap": true},
+          "children": [
+            {
+              "id": "ask.agent",
+              "type": "Select",
+              "props": {"value": "$agent", "optionsFrom": "agents", "optionLabel": "name", "optionValue": "name"},
+              "a11y": {"role": "combobox", "name": "Agent"}
+            },
+            {
+              "id": "ask.queue",
+              "type": "Button",
+              "props": {"label": "Queue task ↗", "variant": "primary"},
+              "on": {
+                "click": [
+                  {
+                    "do": "simulate",
+                    "effect": "Queue the task for the chosen agent, linked to this record",
+                    "text": "Task added"
+                  },
+                  {"do": "hide"},
+                  {"do": "go", "view": 1}
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "S2",
+        "status": "partial",
+        "pulse": "src/verification.rs Task; ui/src/solution/checks.rs",
+        "note": "Queue verification leads to a local verification task; the agent choice does not exist."
+      },
+      "note": "Opened with k, context and text. The prototype's agent select defaults to Codex here; the model reuses $agent."
+    },
+    "csv": {
+      "id": "dialog.csv",
+      "type": "Dialog",
+      "props": {"title": "Open numeric CSV"},
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "Choose a file or paste comma- or semicolon-separated values with a header. Up to 1,000 rows. Decimal point, no quoted fields.",
+            "style": "explain"
+          }
+        },
+        {
+          "id": "csv.file",
+          "type": "Button",
+          "props": {"label": "Choose CSV file", "variant": "outline"},
+          "on": {
+            "click": [
+              {
+                "do": "simulate",
+                "effect": "Read a local .csv file of at most 1.5 MB into the text area",
+                "text": "Choose file"
+              }
+            ]
+          }
+        },
+        {
+          "id": "csv.text",
+          "type": "TextArea",
+          "props": {"placeholder": "x,y\n0,2\n1,5", "value": "$csvText", "rows": 5, "label": "CSV text"},
+          "a11y": {"role": "textbox", "name": "CSV text"}
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Use 2–24 numeric columns, a header, and 1–1,000 data rows. Use a decimal point.",
+            "style": "amber"
+          },
+          "when": {"not": {"path": "$csvText", "truthy": true}},
+          "note": "Error line, shown after Plot data on invalid input; the prototype leaves it empty until then."
+        },
+        {
+          "id": "csv.plot-data",
+          "type": "Button",
+          "props": {"label": "Plot data", "variant": "primary"},
+          "on": {
+            "click": [
+              {"do": "simulate", "effect": "Parse the CSV and plot it in the CSV viewer", "text": "Plot CSV"},
+              {"do": "hide"},
+              {"do": "open", "doc": "Import"}
+            ]
+          }
+        }
+      ],
+      "origin": "absent",
+      "plan": {
+        "phase": "out",
+        "status": "out",
+        "note": "Local CSV preview outside a study; PULSE reads data only through a solution."
+      }
+    }
+  }
+}

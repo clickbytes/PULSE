@@ -1,0 +1,26 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "linkz",
+  "title": "LINKZ view (view 2)",
+  "doc": "View 2.",
+  "source": "PULSE_SEED.html .v2 (map section hidden, inbox feed and queue card shown)",
+  "origin": "simulated",
+  "plan": {"phase": "out", "status": "out", "note": "LINKZ arrives with milestone M4."},
+  "templates": {
+    "view": {
+      "id": "linkz.view",
+      "type": "Stack",
+      "children": [
+        {"type": "Use", "props": {"template": "shell.title"}},
+        {
+          "type": "Stack",
+          "props": {"style": "grid"},
+          "children": [{"type": "Use", "props": {"template": "research.feed-card"}}]
+        },
+        {"type": "Use", "props": {"template": "research.queue-card"}}
+      ],
+      "origin": "simulated",
+      "note": "View 2: review inbox full width, then the queue card on the Probes tab (tab is 2 when entering). The map section is hidden (.v2 .grid>section)."
+    }
+  }
+}

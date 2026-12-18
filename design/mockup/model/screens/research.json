@@ -1,0 +1,620 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "research",
+  "title": "Research overview (view 0) and the cards shared with Queue and LINKZ",
+  "doc": "View 0. Also holds map-card, feed-card and queue-card, which the Queue and LINKZ views reuse.",
+  "source": "PULSE_SEED.html #maptop, #map, #legend, #activity, #feed, #tabs, #quick, #rows, render(), node(), status(), bar(); CSS .v0 .noFeed .noQueue",
+  "origin": "simulated",
+  "plan": {
+    "phase": "S4",
+    "status": "planned",
+    "pulse": "ui/src/solution/board.rs; ui/src/solution/inbox/list.rs; ui/src/solution/checks.rs",
+    "note": "Research overview (S4): map of research nodes, review inbox and local checks. Agents, agent queue and probes stay out."
+  },
+  "templates": {
+    "view": {
+      "id": "research.view",
+      "type": "Stack",
+      "children": [
+        {"type": "Use", "props": {"template": "shell.title"}},
+        {
+          "id": "research.grid",
+          "type": "Columns",
+          "props": {"template": ["minmax(0,1fr)", "clamp(285px,23vw,380px)"], "gap": 1},
+          "children": [
+            {"type": "Use", "props": {"template": "research.map-card"}},
+            {
+              "type": "Use",
+              "props": {"template": "research.feed-card"},
+              "when": {"path": "$layout[1]", "truthy": true}
+            }
+          ],
+          "note": "Review inbox hidden (layout[1] off): the grid has one column (.v0 #shell.noFeed .grid)."
+        },
+        {
+          "type": "Use",
+          "props": {"template": "research.queue-card"},
+          "when": {"path": "$layout[2]", "truthy": true},
+          "note": "Agent queue hidden by Ctrl+J (.v0 #shell.noQueue .queue); the map then grows to fill the window."
+        }
+      ],
+      "origin": "simulated",
+      "note": "View 0. Title, map and review inbox side by side, queue card below. Layout toggles: layout[1] inbox, layout[2] queue, layout[3] counters (in the title)."
+    },
+    "map-card": {
+      "id": "research.map",
+      "type": "Card",
+      "props": {"icon": "branch", "title": "Research map", "pad": 0},
+      "slots": {
+        "actions": [
+          {
+            "id": "research.map.mode",
+            "type": "Segmented",
+            "props": {"value": "$list", "options": [{"label": "Map", "value": false}, {"label": "List", "value": true}]},
+            "a11y": {"role": "radiogroup", "name": "Research map layout"}
+          }
+        ],
+        "body": [
+          {
+            "id": "research.projects",
+            "type": "ProjectMap",
+            "props": {"projects": "labs[$lab].projects", "probes": "labs[$lab].edges", "list": "$list"},
+            "on": {
+              "select": [
+                {
+                  "do": "dialog",
+                  "id": "project",
+                  "args": {"i": "@i"},
+                  "when": {"path": "labs[$lab].projects[@i].n", "ne": "SEED"}
+                },
+                {"do": "open", "doc": "SEED", "when": {"path": "labs[$lab].projects[@i].n", "eq": "SEED"}}
+              ],
+              "change": [{"do": "dialog", "id": "probe", "args": {"i": "@i"}}],
+              "click": [{"do": "go", "view": 2}]
+            },
+            "plan": {
+              "phase": "S4",
+              "status": "planned",
+              "pulse": "ui/src/solution/board.rs browser; src/solution/relations.rs",
+              "note": "Cards stand for research nodes (seed, synapse) with real coverage (9 of 17) and exceedances. Agent, progress and probe chips have no counterpart."
+            },
+            "note": "Events (@i is the position of the project or probe): select = a project card, change = a probe chip, click = the LINKZ label. Click a project card: SEED opens the SEED desk, every other project opens the project dialog. Click a probe chip: the probe dialog. Click LINKZ in the middle: go to view 2. Map shows the first 4 projects and 4 probes; List shows all projects."
+          },
+          {
+            "id": "research.legend",
+            "type": "Row",
+            "props": {"style": "legend"},
+            "children": [
+              {
+                "type": "Row",
+                "props": {"gap": 6},
+                "children": [
+                  {"type": "Dot", "props": {"tone": "blue"}},
+                  {"type": "Text", "props": {"text": "{labs[$lab].counts.probesOn} active probes"}}
+                ]
+              },
+              {
+                "type": "Row",
+                "props": {"gap": 6},
+                "children": [
+                  {"type": "Dot", "props": {"tone": "mut"}},
+                  {"type": "Text", "props": {"text": "{labs[$lab].counts.probesOff} off"}}
+                ]
+              },
+              {"type": "Spacer"},
+              {
+                "id": "research.list-more",
+                "type": "Button",
+                "props": {"label": "+{labs[$lab].more} in list", "variant": "blue"},
+                "when": {"all": [{"path": "labs[$lab].more", "gt": 0}, {"not": {"path": "$list", "truthy": true}}]},
+                "on": {"click": [{"do": "set", "state": "list", "value": true}]}
+              },
+              {
+                "type": "Text",
+                "props": {"text": "LINKZ · Lab only"},
+                "when": {"not": {"all": [{"path": "labs[$lab].more", "gt": 0}, {"not": {"path": "$list", "truthy": true}}]}}
+              }
+            ],
+            "plan": {"phase": "out", "status": "out", "note": "LINKZ has no counterpart (M4)."}
+          }
+        ]
+      },
+      "plan": {
+        "phase": "S4",
+        "status": "planned",
+        "pulse": "ui/src/solution/board.rs",
+        "note": "Research overview: the map of research nodes."
+      }
+    },
+    "feed-card": {
+      "id": "research.feed",
+      "type": "Card",
+      "props": {"icon": "inbox", "title": "Review inbox", "count": "{labs[$lab].counts.review}", "pad": 0},
+      "slots": {
+        "body": [
+          {
+            "type": "Stack",
+            "props": {"style": "feedlist", "scroll": true},
+            "children": [
+              {
+                "id": "research.decisions",
+                "type": "Repeat",
+                "props": {"over": "labs[$lab].jobs", "as": "j", "where": {"path": "@j.s", "eq": "waiting"}},
+                "template": [
+                  {
+                    "type": "Notice",
+                    "props": {
+                      "tone": "warn",
+                      "icon": "alert",
+                      "caption": "Decision · {@j.project}",
+                      "title": "Extend the sample size?",
+                      "text": "{@j.agent} requests 500 more trials to check whether the trend holds."
+                    },
+                    "slots": {
+                      "actions": [
+                        {
+                          "type": "Button",
+                          "props": {"label": "Approve", "variant": "primary"},
+                          "on": {
+                            "click": [
+                              {
+                                "do": "simulate",
+                                "effect": "Approve: the job runs again with 500 more trials; a log line is added",
+                                "text": "Approve"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "Button",
+                          "props": {"label": "Keep baseline", "variant": "outline"},
+                          "on": {
+                            "click": [
+                              {
+                                "do": "simulate",
+                                "effect": "Keep the baseline: the job runs again; a log line is added",
+                                "text": "Keep baseline"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "origin": "simulated",
+                "plan": {
+                  "phase": "S4",
+                  "status": "partial",
+                  "pulse": "ui/src/solution/inbox/list.rs; src/verification/inbox.rs InboxSnapshot",
+                  "note": "The inbox group Decisions exists, with real approvals of handoffs. An agent asking for more trials does not exist."
+                },
+                "note": "One notice per job that waits for input. Buttons are simulated."
+              },
+              {
+                "id": "research.signals",
+                "type": "Repeat",
+                "props": {"over": "labs[$lab].signals", "as": "s"},
+                "template": [
+                  {
+                    "type": "Notice",
+                    "props": {
+                      "tone": "info",
+                      "icon": "target",
+                      "caption": "{@s.route}",
+                      "title": "{@s.label} · Review requested",
+                      "text": "{@s.result}"
+                    },
+                    "slots": {
+                      "actions": [
+                        {
+                          "type": "Button",
+                          "props": {"label": "Queue review ↗", "variant": "soft"},
+                          "on": {
+                            "click": [
+                              {
+                                "do": "simulate",
+                                "effect": "Queue a review task in the receiving project",
+                                "text": "Queue review"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "Button",
+                          "props": {"label": "Dismiss", "variant": "mut"},
+                          "on": {"click": [{"do": "simulate", "effect": "Dismiss the review request", "text": "Dismiss"}]}
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "origin": "simulated",
+                "plan": {"phase": "out", "status": "out", "note": "LINKZ review requests: M4."},
+                "note": "One notice per pending LINKZ signal."
+              },
+              {
+                "type": "Empty",
+                "props": {"text": "All caught up"},
+                "when": {"path": "labs[$lab].counts.review", "eq": 0},
+                "origin": "simulated",
+                "plan": {"phase": "S4", "status": "partial", "pulse": "ui/src/solution/inbox/list.rs"}
+              },
+              {
+                "id": "research.activity",
+                "type": "Repeat",
+                "props": {"over": "labs[$lab].log", "as": "t", "limit": 6},
+                "template": [{"type": "Notice", "props": {"tone": "ok", "caption": "Activity", "text": "{@t}"}}],
+                "origin": "simulated",
+                "plan": {"phase": "out", "status": "out", "note": "Activity lines come from simulated runs."},
+                "note": "Newest first, at most 6. Empty until a simulated run ends."
+              },
+              {
+                "id": "research.completed",
+                "type": "Notice",
+                "props": {
+                  "tone": "ok",
+                  "icon": "check",
+                  "caption": "Completed · {labs[$lab].projects[3].n}",
+                  "text": "{labs[$lab].jobs[3].t}"
+                },
+                "origin": "simulated",
+                "plan": {
+                  "phase": "out",
+                  "status": "out",
+                  "note": "A finished agent task; PULSE records local checks instead."
+                },
+                "note": "Always shown: the project at index 3 and its job."
+              }
+            ]
+          }
+        ]
+      },
+      "origin": "simulated",
+      "plan": {
+        "phase": "S4",
+        "status": "partial",
+        "pulse": "ui/src/solution/inbox/list.rs; src/verification/inbox.rs",
+        "note": "Review inbox with groups Decisions, Pending work, Blocked and Recorded, loaded on request (Load research inbox)."
+      }
+    },
+    "queue-card": {
+      "id": "research.queue",
+      "type": "Card",
+      "props": {"pad": 0},
+      "slots": {
+        "body": [
+          {
+            "type": "Row",
+            "props": {"style": "top"},
+            "children": [
+              {
+                "id": "research.tab.queue",
+                "type": "Tab",
+                "props": {"label": "Agent queue", "count": "{labs[$lab].counts.open}", "active": {"path": "$tab", "eq": 0}},
+                "on": {
+                  "click": [
+                    {"do": "go", "view": 1, "when": {"path": "$view", "eq": 2}},
+                    {"do": "set", "state": "tab", "value": 0, "when": {"path": "$view", "ne": 2}}
+                  ]
+                },
+                "plan": {
+                  "phase": "out",
+                  "status": "out",
+                  "note": "No executor adapter (O7): nothing in PULSE queues a task for an agent. The real counterpart is a local verification task (src/verification.rs Task and Attempt; ui/src/solution/checks.rs)."
+                }
+              },
+              {
+                "id": "research.tab.findings",
+                "type": "Tab",
+                "props": {"label": "Findings", "count": "{labs[$lab].counts.done}", "active": {"path": "$tab", "eq": 1}},
+                "on": {"click": [{"do": "set", "state": "tab", "value": 1}]},
+                "plan": {
+                  "phase": "S4",
+                  "status": "planned",
+                  "pulse": "src/verification.rs ProposedFinding",
+                  "note": "Findings become proposed findings of local checks."
+                },
+                "note": "Complete jobs with their result and 'Unverified'."
+              },
+              {
+                "id": "research.tab.probes",
+                "type": "Tab",
+                "props": {"label": "Probes", "count": "{labs[$lab].counts.probes}", "active": {"path": "$tab", "eq": 2}},
+                "on": {
+                  "click": [
+                    {"do": "go", "view": 2, "when": {"path": "$view", "ne": 2}},
+                    {"do": "set", "state": "tab", "value": 2, "when": {"path": "$view", "eq": 2}}
+                  ]
+                },
+                "plan": {"phase": "out", "status": "out", "note": "LINKZ probes: M4."}
+              },
+              {"type": "Spacer"},
+              {
+                "id": "research.probe-add",
+                "type": "Button",
+                "props": {"label": "+ Probe", "variant": "soft"},
+                "when": {"path": "$tab", "eq": 2},
+                "on": {"click": [{"do": "dialog", "id": "connect"}]},
+                "plan": {"phase": "out", "status": "out", "note": "LINKZ: M4."}
+              },
+              {
+                "id": "research.dev",
+                "type": "Button",
+                "props": {"label": "Dev", "icon": "code", "variant": "icon", "hint": "Open Dev"},
+                "when": {"path": "$tab", "ne": 2},
+                "on": {
+                  "click": [
+                    {"do": "dialog", "id": "disabled", "when": {"path": "$modules[2]", "eq": false}},
+                    {"do": "go", "view": 3, "when": {"path": "$modules[2]", "truthy": true}}
+                  ]
+                },
+                "plan": {"phase": "out", "status": "out", "note": "No editor or terminal in PULSE."}
+              }
+            ]
+          },
+          {
+            "id": "queue.form",
+            "type": "Row",
+            "props": {"style": "cmd"},
+            "when": {"path": "$tab", "eq": 0},
+            "children": [
+              {
+                "id": "queue.task",
+                "type": "TextInput",
+                "props": {
+                  "placeholder": "Describe an investigation for an agent…",
+                  "value": "$task",
+                  "maxLength": 210,
+                  "prompt": "❯"
+                },
+                "on": {"enter": [{"do": "simulate", "effect": "Queue the task and clear the field", "text": "Task added"}]},
+                "a11y": {"role": "textbox", "name": "Task"}
+              },
+              {
+                "id": "queue.target",
+                "type": "Select",
+                "props": {"value": "$target", "optionsFrom": "labs[$lab].projects", "optionLabel": "n", "optionValue": "i"},
+                "a11y": {"role": "combobox", "name": "Project"}
+              },
+              {
+                "id": "queue.agent",
+                "type": "Select",
+                "props": {"value": "$agent", "optionsFrom": "agents", "optionLabel": "name", "optionValue": "name"},
+                "a11y": {"role": "combobox", "name": "Agent"}
+              },
+              {
+                "id": "queue.submit",
+                "type": "Button",
+                "props": {"label": "Queue task ↗", "variant": "primary"},
+                "on": {
+                  "click": [
+                    {
+                      "do": "simulate",
+                      "effect": "Queue a task for the chosen agent; it starts when the project is free",
+                      "text": "Task added"
+                    }
+                  ]
+                }
+              }
+            ],
+            "origin": "simulated",
+            "plan": {
+              "phase": "out",
+              "status": "out",
+              "note": "No executor adapter (O7): nothing in PULSE queues a task for an agent. The real counterpart is a local verification task (src/verification.rs Task and Attempt; ui/src/solution/checks.rs)."
+            }
+          },
+          {
+            "type": "Stack",
+            "props": {"style": "list", "scroll": true, "maxHeight": 340},
+            "children": [
+              {
+                "id": "queue.rows",
+                "type": "Repeat",
+                "props": {"over": "labs[$lab].jobs", "as": "j", "sortBy": "qrank"},
+                "when": {"path": "$tab", "eq": 0},
+                "template": [
+                  {
+                    "type": "Row",
+                    "props": {"style": "job"},
+                    "children": [
+                      {
+                        "type": "Button",
+                        "props": {"label": "{@j.project}"},
+                        "on": {
+                          "click": [
+                            {
+                              "do": "open",
+                              "doc": "SEED",
+                              "when": {"all": [{"path": "@j.p", "eq": 4}, {"path": "$lab", "eq": 0}]}
+                            },
+                            {
+                              "do": "dialog",
+                              "id": "project",
+                              "args": {"i": "@j.p"},
+                              "when": {"path": "@j.p", "ne": 4}
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Button",
+                        "props": {"label": "{@j.t}", "variant": "link", "hint": "{@j.t}"},
+                        "on": {"click": [{"do": "dialog", "id": "job", "args": {"i": "@j.i"}}]}
+                      },
+                      {"type": "Text", "props": {"text": "{@j.agent}", "style": "agent mut"}},
+                      {
+                        "type": "Progress",
+                        "props": {"value": "{@j.pct}", "tone": "green"},
+                        "when": {"path": "@j.s", "eq": "running"}
+                      },
+                      {
+                        "type": "Pill",
+                        "props": {"text": "{@j.label}", "tone": "{@j.s}"},
+                        "when": {"path": "@j.s", "ne": "running"}
+                      },
+                      {
+                        "type": "Row",
+                        "props": {"style": "tools"},
+                        "children": [
+                          {
+                            "type": "Button",
+                            "props": {"icon": "pause", "variant": "icon", "hint": "Pause"},
+                            "when": {"path": "@j.s", "eq": "running"},
+                            "on": {"click": [{"do": "simulate", "effect": "Pause the running job", "text": "Pause"}]}
+                          },
+                          {
+                            "type": "Button",
+                            "props": {"icon": "check", "variant": "icon", "hint": "Simulate completion"},
+                            "when": {"path": "@j.s", "eq": "running"},
+                            "on": {
+                              "click": [
+                                {
+                                  "do": "simulate",
+                                  "effect": "Finish the job early; the project's linked probes queue review requests",
+                                  "text": "Simulate completion"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "Button",
+                            "props": {"icon": "play", "variant": "icon", "hint": "Resume"},
+                            "when": {"path": "@j.s", "eq": "paused"},
+                            "on": {"click": [{"do": "simulate", "effect": "Resume the paused job", "text": "Resume"}]}
+                          },
+                          {
+                            "type": "Button",
+                            "props": {"label": "Decide", "variant": "soft"},
+                            "when": {"path": "@j.s", "eq": "waiting"},
+                            "on": {"click": [{"do": "dialog", "id": "job", "args": {"i": "@j.i"}}]}
+                          },
+                          {
+                            "type": "Button",
+                            "props": {"icon": "chev", "variant": "icon", "hint": "Details"},
+                            "on": {"click": [{"do": "dialog", "id": "job", "args": {"i": "@j.i"}}]}
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "plan": {
+                  "phase": "out",
+                  "status": "out",
+                  "note": "No executor adapter (O7): nothing in PULSE queues a task for an agent. The real counterpart is a local verification task (src/verification.rs Task and Attempt; ui/src/solution/checks.rs)."
+                },
+                "note": "Newest first, finished jobs last (qrank). Pause, Resume and Simulate completion change simulated data."
+              },
+              {
+                "id": "queue.findings",
+                "type": "Repeat",
+                "props": {"over": "labs[$lab].jobs", "as": "j", "where": {"path": "@j.s", "eq": "done"}, "sortBy": "qrank"},
+                "when": {"path": "$tab", "eq": 1},
+                "template": [
+                  {
+                    "type": "Row",
+                    "props": {"style": "job"},
+                    "children": [
+                      {
+                        "type": "Button",
+                        "props": {"label": "{@j.project}"},
+                        "on": {
+                          "click": [
+                            {
+                              "do": "open",
+                              "doc": "SEED",
+                              "when": {"all": [{"path": "@j.p", "eq": 4}, {"path": "$lab", "eq": 0}]}
+                            },
+                            {
+                              "do": "dialog",
+                              "id": "project",
+                              "args": {"i": "@j.p"},
+                              "when": {"path": "@j.p", "ne": 4}
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Button",
+                        "props": {"label": "{@j.result}", "variant": "link", "hint": "{@j.t}"},
+                        "on": {"click": [{"do": "dialog", "id": "job", "args": {"i": "@j.i"}}]}
+                      },
+                      {"type": "Text", "props": {"text": "{@j.agent}", "style": "agent mut"}},
+                      {"type": "Text", "props": {"text": "Unverified", "style": "mut"}},
+                      {
+                        "type": "Row",
+                        "props": {"style": "tools"},
+                        "children": [
+                          {
+                            "type": "Button",
+                            "props": {"icon": "chev", "variant": "icon", "hint": "Details"},
+                            "on": {"click": [{"do": "dialog", "id": "job", "args": {"i": "@j.i"}}]}
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "plan": {
+                  "phase": "S4",
+                  "status": "planned",
+                  "pulse": "src/verification.rs ProposedFinding",
+                  "note": "A finished job's result stands for a proposed finding; none is accepted automatically."
+                }
+              },
+              {
+                "id": "queue.probes",
+                "type": "Repeat",
+                "props": {"over": "labs[$lab].edges", "as": "e"},
+                "when": {"path": "$tab", "eq": 2},
+                "template": [
+                  {
+                    "type": "Row",
+                    "props": {"style": "job"},
+                    "children": [
+                      {
+                        "type": "Button",
+                        "props": {"label": "{@e.label}", "variant": "blue"},
+                        "on": {"click": [{"do": "dialog", "id": "probe", "args": {"i": "@e.i"}}]}
+                      },
+                      {
+                        "type": "Button",
+                        "props": {"label": "{@e.route}", "variant": "link"},
+                        "on": {"click": [{"do": "dialog", "id": "probe", "args": {"i": "@e.i"}}]}
+                      },
+                      {"type": "Text", "props": {"text": "LINKZ", "style": "agent mut"}},
+                      {"type": "Pill", "props": {"text": "{@e.probeLabel}", "tone": "{@e.probeStatus}"}},
+                      {
+                        "type": "Row",
+                        "props": {"style": "tools"},
+                        "children": [
+                          {
+                            "type": "Button",
+                            "props": {"label": "{@e.rowToggle}", "variant": "soft"},
+                            "on": {
+                              "click": [{"do": "simulate", "effect": "Switch the probe on or off", "text": "Probe toggled"}]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "plan": {"phase": "out", "status": "out", "note": "LINKZ probes: M4."}
+              }
+            ]
+          }
+        ]
+      },
+      "origin": "simulated",
+      "plan": {
+        "phase": "S4",
+        "status": "partial",
+        "pulse": "src/verification.rs Task and Attempt; ui/src/solution/checks.rs",
+        "note": "Bottom tabs: Local checks and Findings replace Agent queue and Probes."
+      }
+    }
+  }
+}

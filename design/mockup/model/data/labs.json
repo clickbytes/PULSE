@@ -1,0 +1,723 @@
+{
+  "$schema": "../../schema.json#/$defs/dataFile",
+  "id": "labs",
+  "origin": "simulated",
+  "doc": "Prototype data of the two labs, computed for the initial state (the prototype's make(...) plus the seedLab additions: project SEED and two edges). Derived fields (dot, status, counts, route, qrank, tasks, probes) are stored, not computed, so the viewer needs no expressions. Every item has an index field i; use @x.i, not the repeat index, in actions. Job rows sort by qrank (not done first, then newest first). 'real' tells what stands for the item in PULSE.",
+  "source": "PULSE_SEED.html make(), labs, seedLab, skills, widgets, fileNames, palette",
+  "labs": [
+    {
+      "name": "Theory of Objectivity",
+      "area": "Physics",
+      "projects": [
+        {
+          "n": "SEED-G",
+          "q": "Scan sensitivity to seed parameter s",
+          "i": 0,
+          "dot": "green",
+          "markIndex": 0,
+          "status": "running",
+          "statusLabel": "Running",
+          "task": "Scan sensitivity to seed parameter s",
+          "hasJob": true,
+          "agent": "Codex",
+          "pct": 61,
+          "question": "How sensitive are the model outputs to a small change in s?",
+          "rule": "Repeat the scan at half the step size and compare the slopes.",
+          "tasks": [{"j": 0, "t": "Scan sensitivity to seed parameter s", "s": "running", "label": "Running"}],
+          "probes": [
+            {"k": 0, "text": "SEED-G → AVED · Seed shift", "route": "SEED-G → AVED", "label": "Seed shift", "on": true, "state": "Active"},
+            {"k": 1, "text": "SEED-G → MATTER · Stability", "route": "SEED-G → MATTER", "label": "Stability", "on": true, "state": "Active"},
+            {"k": 4, "text": "SEED → SEED-G · Parameter fit", "route": "SEED → SEED-G", "label": "Parameter fit", "on": true, "state": "Active"}
+          ],
+          "docs": [
+            "// SEED-G · reproducible trial\nfn sample(s: f64) -> f64 {\n    s.exp()\n}\n\nfn main() {\n    for i in -5..=5 {\n        let s = i as f64 / 100.;\n        println!(\"{s},{}\", sample(s));\n    }\n}\n\n#[test]\nfn baseline() {\n    assert_eq!(sample(0.), 1.);\n}",
+            "# SEED-G\n\n- Record input parameters and random seeds.\n- Separate observations from hypotheses.\n- Ask before sharing findings outside this lab.",
+            "# Claude\n\nFollow AGENTS.md. Report independent replication results.",
+            "# Research notes\n\nScan sensitivity to seed parameter s\n"
+          ],
+          "log": "PULSE / SEED-G · simulated shell · type help\n",
+          "real": {"origin": "absent", "note": "Invented by the prototype; PULSE has no project of this name."}
+        },
+        {
+          "n": "AVED",
+          "q": "Test the observer-frame assumption",
+          "i": 1,
+          "dot": "amber",
+          "markIndex": 1,
+          "status": "waiting",
+          "statusLabel": "Needs input",
+          "task": "Test the observer-frame assumption",
+          "hasJob": true,
+          "agent": "Claude",
+          "pct": 35,
+          "question": "Does changing observer frame alter the predicted observable?",
+          "rule": "Transform both outputs to the same frame and compare residuals.",
+          "tasks": [{"j": 1, "t": "Test the observer-frame assumption", "s": "waiting", "label": "Needs input"}],
+          "probes": [
+            {"k": 0, "text": "SEED-G → AVED · Seed shift", "route": "SEED-G → AVED", "label": "Seed shift", "on": true, "state": "Active"},
+            {"k": 2, "text": "AVED → BABE · Frame (off)", "route": "AVED → BABE", "label": "Frame", "on": false, "state": "Off"}
+          ],
+          "docs": [
+            "// AVED · reproducible trial\nfn sample(s: f64) -> f64 {\n    s.exp()\n}\n\nfn main() {\n    for i in -5..=5 {\n        let s = i as f64 / 100.;\n        println!(\"{s},{}\", sample(s));\n    }\n}\n\n#[test]\nfn baseline() {\n    assert_eq!(sample(0.), 1.);\n}",
+            "# AVED\n\n- Record input parameters and random seeds.\n- Separate observations from hypotheses.\n- Ask before sharing findings outside this lab.",
+            "# Claude\n\nFollow AGENTS.md. Report independent replication results.",
+            "# Research notes\n\nTest the observer-frame assumption\n"
+          ],
+          "log": "PULSE / AVED · simulated shell · type help\n",
+          "real": {"origin": "absent", "note": "Invented by the prototype; PULSE has no project of this name."}
+        },
+        {
+          "n": "MATTER",
+          "q": "Compare stability across isotopes",
+          "i": 2,
+          "dot": "mut",
+          "markIndex": 2,
+          "status": "queued",
+          "statusLabel": "Queued",
+          "task": "Compare stability across isotopes",
+          "hasJob": true,
+          "agent": "Qwen",
+          "pct": 0,
+          "question": "Do the two isotope bins still differ after matching the sampling interval?",
+          "rule": "Repeat both runs with the same bin edges and report uncertainty.",
+          "tasks": [{"j": 2, "t": "Compare stability across isotopes", "s": "queued", "label": "Queued"}],
+          "probes": [
+            {"k": 1, "text": "SEED-G → MATTER · Stability", "route": "SEED-G → MATTER", "label": "Stability", "on": true, "state": "Active"},
+            {"k": 3, "text": "BABE → MATTER · Isotopes", "route": "BABE → MATTER", "label": "Isotopes", "on": true, "state": "Active"},
+            {"k": 5, "text": "SEED → MATTER · Stability bounds (off)", "route": "SEED → MATTER", "label": "Stability bounds", "on": false, "state": "Off"}
+          ],
+          "docs": [
+            "// MATTER · reproducible trial\nfn sample(s: f64) -> f64 {\n    s.exp()\n}\n\nfn main() {\n    for i in -5..=5 {\n        let s = i as f64 / 100.;\n        println!(\"{s},{}\", sample(s));\n    }\n}\n\n#[test]\nfn baseline() {\n    assert_eq!(sample(0.), 1.);\n}",
+            "# MATTER\n\n- Record input parameters and random seeds.\n- Separate observations from hypotheses.\n- Ask before sharing findings outside this lab.",
+            "# Claude\n\nFollow AGENTS.md. Report independent replication results.",
+            "# Research notes\n\nCompare stability across isotopes\n"
+          ],
+          "log": "PULSE / MATTER · simulated shell · type help\n",
+          "real": {"origin": "absent", "note": "Invented by the prototype; PULSE has no project of this name."}
+        },
+        {
+          "n": "BABE",
+          "q": "Recheck the baseline abundance curve",
+          "i": 3,
+          "dot": "mut",
+          "markIndex": 3,
+          "status": "done",
+          "statusLabel": "Complete",
+          "task": "Recheck the baseline abundance curve",
+          "hasJob": true,
+          "agent": "Codex",
+          "pct": 100,
+          "question": "Can the baseline abundance curve be reproduced from the same inputs?",
+          "rule": "Fix the seed and compare each bin with the recorded baseline.",
+          "tasks": [{"j": 3, "t": "Recheck the baseline abundance curve", "s": "done", "label": "Complete"}],
+          "probes": [
+            {"k": 2, "text": "AVED → BABE · Frame (off)", "route": "AVED → BABE", "label": "Frame", "on": false, "state": "Off"},
+            {"k": 3, "text": "BABE → MATTER · Isotopes", "route": "BABE → MATTER", "label": "Isotopes", "on": true, "state": "Active"}
+          ],
+          "docs": [
+            "// BABE · reproducible trial\nfn sample(s: f64) -> f64 {\n    s.exp()\n}\n\nfn main() {\n    for i in -5..=5 {\n        let s = i as f64 / 100.;\n        println!(\"{s},{}\", sample(s));\n    }\n}\n\n#[test]\nfn baseline() {\n    assert_eq!(sample(0.), 1.);\n}",
+            "# BABE\n\n- Record input parameters and random seeds.\n- Separate observations from hypotheses.\n- Ask before sharing findings outside this lab.",
+            "# Claude\n\nFollow AGENTS.md. Report independent replication results.",
+            "# Research notes\n\nRecheck the baseline abundance curve\n"
+          ],
+          "log": "PULSE / BABE · simulated shell · type help\n",
+          "real": {"origin": "absent", "note": "Invented by the prototype; PULSE has no project of this name."}
+        },
+        {
+          "n": "SEED",
+          "q": "Can one parameter describe the scan?",
+          "i": 4,
+          "dot": "mut",
+          "markIndex": 0,
+          "status": "idle",
+          "statusLabel": "Idle",
+          "task": "Can one parameter describe the scan?",
+          "hasJob": false,
+          "agent": "",
+          "pct": 0,
+          "question": "Can one parameter describe the scan?",
+          "rule": "Repeat independently using identical inputs and compare the measured values.",
+          "tasks": [],
+          "probes": [
+            {"k": 4, "text": "SEED → SEED-G · Parameter fit", "route": "SEED → SEED-G", "label": "Parameter fit", "on": true, "state": "Active"},
+            {"k": 5, "text": "SEED → MATTER · Stability bounds (off)", "route": "SEED → MATTER", "label": "Stability bounds", "on": false, "state": "Off"}
+          ],
+          "docs": [
+            "// SEED · reproducible trial\nfn sample(s: f64) -> f64 {\n    s.exp()\n}\n\nfn main() {\n    for i in -5..=5 {\n        let s = i as f64 / 100.;\n        println!(\"{s},{}\", sample(s));\n    }\n}\n\n#[test]\nfn baseline() {\n    assert_eq!(sample(0.), 1.);\n}",
+            "# SEED\n\n- Record input parameters and random seeds.\n- Separate observations from hypotheses.\n- Ask before sharing findings outside this lab.",
+            "# Claude\n\nFollow AGENTS.md. Report independent replication results.",
+            "# Research notes\n\nCan one parameter describe the scan?\n"
+          ],
+          "log": "PULSE / SEED · simulated shell · type help\n",
+          "real": {
+            "origin": "recorded",
+            "id": "seed",
+            "source": "docs/examples/experiments/research.solution.json",
+            "note": "Research node seed, experiment seed-grid (fixtures/seed)."
+          }
+        }
+      ],
+      "edges": [
+        {
+          "a": 0,
+          "b": 1,
+          "label": "Seed shift",
+          "on": true,
+          "i": 0,
+          "from": "SEED-G",
+          "to": "AVED",
+          "route": "SEED-G → AVED",
+          "state": "Listening",
+          "tip": "SEED-G → AVED · Listening",
+          "toggle": "Disable probe",
+          "rowToggle": "Disable",
+          "probeStatus": "running",
+          "probeLabel": "Running",
+          "signals": [],
+          "real": {"origin": "absent", "note": "LINKZ probes arrive with milestone M4. Nothing in PULSE routes a finished run to another project."}
+        },
+        {
+          "a": 0,
+          "b": 2,
+          "label": "Stability",
+          "on": true,
+          "i": 1,
+          "from": "SEED-G",
+          "to": "MATTER",
+          "route": "SEED-G → MATTER",
+          "state": "Listening",
+          "tip": "SEED-G → MATTER · Listening",
+          "toggle": "Disable probe",
+          "rowToggle": "Disable",
+          "probeStatus": "running",
+          "probeLabel": "Running",
+          "signals": [],
+          "real": {"origin": "absent", "note": "LINKZ probes arrive with milestone M4. Nothing in PULSE routes a finished run to another project."}
+        },
+        {
+          "a": 1,
+          "b": 3,
+          "label": "Frame",
+          "on": false,
+          "i": 2,
+          "from": "AVED",
+          "to": "BABE",
+          "route": "AVED → BABE",
+          "state": "Disabled",
+          "tip": "AVED → BABE · Off",
+          "toggle": "Enable probe",
+          "rowToggle": "Enable",
+          "probeStatus": "paused",
+          "probeLabel": "Paused",
+          "signals": [],
+          "real": {"origin": "absent", "note": "LINKZ probes arrive with milestone M4. Nothing in PULSE routes a finished run to another project."}
+        },
+        {
+          "a": 3,
+          "b": 2,
+          "label": "Isotopes",
+          "on": true,
+          "i": 3,
+          "from": "BABE",
+          "to": "MATTER",
+          "route": "BABE → MATTER",
+          "state": "Listening",
+          "tip": "BABE → MATTER · Listening",
+          "toggle": "Disable probe",
+          "rowToggle": "Disable",
+          "probeStatus": "running",
+          "probeLabel": "Running",
+          "signals": [{"job": 3, "t": "Recheck the baseline abundance curve", "state": "Pending"}],
+          "real": {"origin": "absent", "note": "LINKZ probes arrive with milestone M4. Nothing in PULSE routes a finished run to another project."}
+        },
+        {
+          "a": 4,
+          "b": 0,
+          "label": "Parameter fit",
+          "on": true,
+          "i": 4,
+          "from": "SEED",
+          "to": "SEED-G",
+          "route": "SEED → SEED-G",
+          "state": "Listening",
+          "tip": "SEED → SEED-G · Listening",
+          "toggle": "Disable probe",
+          "rowToggle": "Disable",
+          "probeStatus": "running",
+          "probeLabel": "Running",
+          "signals": [],
+          "real": {"origin": "absent", "note": "LINKZ probes arrive with milestone M4. Nothing in PULSE routes a finished run to another project."}
+        },
+        {
+          "a": 4,
+          "b": 2,
+          "label": "Stability bounds",
+          "on": false,
+          "i": 5,
+          "from": "SEED",
+          "to": "MATTER",
+          "route": "SEED → MATTER",
+          "state": "Disabled",
+          "tip": "SEED → MATTER · Off",
+          "toggle": "Enable probe",
+          "rowToggle": "Enable",
+          "probeStatus": "paused",
+          "probeLabel": "Paused",
+          "signals": [],
+          "real": {"origin": "absent", "note": "LINKZ probes arrive with milestone M4. Nothing in PULSE routes a finished run to another project."}
+        }
+      ],
+      "jobs": [
+        {
+          "t": "Scan sensitivity to seed parameter s",
+          "p": 0,
+          "agent": "Codex",
+          "s": "running",
+          "pct": 61,
+          "result": "",
+          "i": 0,
+          "project": "SEED-G",
+          "label": "Running",
+          "detail": "61% · Simulated run",
+          "qrank": 3,
+          "real": {
+            "origin": "absent",
+            "source": "docs/OWNER-DECISIONS.md O7; src/verification.rs Task and Attempt; ui/src/solution/checks.rs",
+            "note": "No executor adapter, so no agent task exists in PULSE. Closest: a local verification task."
+          }
+        },
+        {
+          "t": "Test the observer-frame assumption",
+          "p": 1,
+          "agent": "Claude",
+          "s": "waiting",
+          "pct": 35,
+          "result": "",
+          "i": 1,
+          "project": "AVED",
+          "label": "Needs input",
+          "detail": "35% · Simulated run",
+          "qrank": 2,
+          "real": {
+            "origin": "absent",
+            "source": "docs/OWNER-DECISIONS.md O7; src/verification.rs Task and Attempt; ui/src/solution/checks.rs",
+            "note": "No agent requests in PULSE. Closest: an inbox decision (src/verification/inbox.rs InboxSnapshot, ui/src/solution/inbox/list.rs group Decisions), which asks the owner to approve a handoff, not to extend a sample."
+          }
+        },
+        {
+          "t": "Compare stability across isotopes",
+          "p": 2,
+          "agent": "Qwen",
+          "s": "queued",
+          "pct": 0,
+          "result": "",
+          "i": 2,
+          "project": "MATTER",
+          "label": "Queued",
+          "detail": "0% · Simulated run",
+          "qrank": 1,
+          "real": {
+            "origin": "absent",
+            "source": "docs/OWNER-DECISIONS.md O7; src/verification.rs Task and Attempt; ui/src/solution/checks.rs",
+            "note": "No executor adapter, so no agent task exists in PULSE. Closest: a local verification task."
+          }
+        },
+        {
+          "t": "Recheck the baseline abundance curve",
+          "p": 3,
+          "agent": "Codex",
+          "s": "done",
+          "pct": 100,
+          "result": "Two isotope bins differ from baseline. Check the sampling interval before interpreting the difference.",
+          "i": 3,
+          "project": "BABE",
+          "label": "Complete",
+          "detail": "Two isotope bins differ from baseline. Check the sampling interval before interpreting the difference.",
+          "qrank": 100,
+          "real": {
+            "origin": "absent",
+            "source": "docs/OWNER-DECISIONS.md O7; src/verification.rs Task and Attempt; ui/src/solution/checks.rs",
+            "note": "No executor adapter, so no agent task exists in PULSE. Closest: a local verification task."
+          }
+        }
+      ],
+      "signals": [
+        {
+          "edge": 3,
+          "job": 3,
+          "i": 0,
+          "route": "BABE → MATTER",
+          "label": "Isotopes",
+          "result": "Two isotope bins differ from baseline. Check the sampling interval before interpreting the difference.",
+          "real": {"origin": "absent", "note": "A review request created by LINKZ; PULSE has none (M4)."}
+        }
+      ],
+      "counts": {"waiting": 1, "running": 1, "queued": 1, "done": 1, "pending": 1, "review": 2, "open": 3, "probes": 6, "probesOn": 4, "probesOff": 2},
+      "more": 1,
+      "log": [],
+      "real": {
+        "origin": "recorded",
+        "id": "demo",
+        "source": "docs/examples/experiments/research.solution.json",
+        "note": "Solution group (labId) \"demo\" holds the research nodes seed and synapse. fixtures/seed/manifest.json scope.lab says \"physics\", which matches the area. The prototype's second lab is the SYNAPSE node's own lab (\"systems\" in fixtures/synapse/manifest.json)."
+      }
+    },
+    {
+      "name": "Compute Architecture",
+      "area": "Systems",
+      "projects": [
+        {
+          "n": "SYNAPSE",
+          "q": "Profile data movement per operation",
+          "i": 0,
+          "dot": "green",
+          "markIndex": 0,
+          "status": "running",
+          "statusLabel": "Running",
+          "task": "Profile data movement per operation",
+          "hasJob": true,
+          "agent": "Codex",
+          "pct": 61,
+          "question": "How much data moves per operation?",
+          "rule": "Repeat independently using identical inputs and compare the measured values.",
+          "tasks": [{"j": 0, "t": "Profile data movement per operation", "s": "running", "label": "Running"}],
+          "probes": [
+            {"k": 0, "text": "SYNAPSE → NOVA · Latency", "route": "SYNAPSE → NOVA", "label": "Latency", "on": true, "state": "Active"},
+            {"k": 1, "text": "SYNAPSE → NOVA-RAM · Traffic", "route": "SYNAPSE → NOVA-RAM", "label": "Traffic", "on": true, "state": "Active"}
+          ],
+          "docs": [
+            "// SYNAPSE · reproducible trial\nfn sample(s: f64) -> f64 {\n    s.exp()\n}\n\nfn main() {\n    for i in -5..=5 {\n        let s = i as f64 / 100.;\n        println!(\"{s},{}\", sample(s));\n    }\n}\n\n#[test]\nfn baseline() {\n    assert_eq!(sample(0.), 1.);\n}",
+            "# SYNAPSE\n\n- Record input parameters and random seeds.\n- Separate observations from hypotheses.\n- Ask before sharing findings outside this lab.",
+            "# Claude\n\nFollow AGENTS.md. Report independent replication results.",
+            "# Research notes\n\nProfile data movement per operation\n"
+          ],
+          "log": "PULSE / SYNAPSE · simulated shell · type help\n",
+          "real": {
+            "origin": "recorded",
+            "id": "synapse",
+            "source": "docs/examples/experiments/research.solution.json",
+            "note": "Research node synapse. fixtures/synapse: rule budget-v1 in ms, 3 rows, S002 exceeds; it reuses the aliases C-017, D-031 and S013."
+          }
+        },
+        {
+          "n": "NOVA",
+          "q": "Compare scheduling policies",
+          "i": 1,
+          "dot": "amber",
+          "markIndex": 1,
+          "status": "waiting",
+          "statusLabel": "Needs input",
+          "task": "Compare scheduling policies",
+          "hasJob": true,
+          "agent": "Claude",
+          "pct": 35,
+          "question": "Which scheduler reduces idle time for the same workload?",
+          "rule": "Repeat independently using identical inputs and compare the measured values.",
+          "tasks": [{"j": 1, "t": "Compare scheduling policies", "s": "waiting", "label": "Needs input"}],
+          "probes": [
+            {"k": 0, "text": "SYNAPSE → NOVA · Latency", "route": "SYNAPSE → NOVA", "label": "Latency", "on": true, "state": "Active"},
+            {"k": 2, "text": "NOVA → NERVE · Cache (off)", "route": "NOVA → NERVE", "label": "Cache", "on": false, "state": "Off"}
+          ],
+          "docs": [
+            "// NOVA · reproducible trial\nfn sample(s: f64) -> f64 {\n    s.exp()\n}\n\nfn main() {\n    for i in -5..=5 {\n        let s = i as f64 / 100.;\n        println!(\"{s},{}\", sample(s));\n    }\n}\n\n#[test]\nfn baseline() {\n    assert_eq!(sample(0.), 1.);\n}",
+            "# NOVA\n\n- Record input parameters and random seeds.\n- Separate observations from hypotheses.\n- Ask before sharing findings outside this lab.",
+            "# Claude\n\nFollow AGENTS.md. Report independent replication results.",
+            "# Research notes\n\nCompare scheduling policies\n"
+          ],
+          "log": "PULSE / NOVA · simulated shell · type help\n",
+          "real": {"origin": "absent", "note": "Invented by the prototype; PULSE has no project of this name."}
+        },
+        {
+          "n": "NOVA-RAM",
+          "q": "Measure memory traffic",
+          "i": 2,
+          "dot": "mut",
+          "markIndex": 2,
+          "status": "queued",
+          "statusLabel": "Queued",
+          "task": "Measure memory traffic",
+          "hasJob": true,
+          "agent": "Qwen",
+          "pct": 0,
+          "question": "How does working set size affect memory traffic?",
+          "rule": "Repeat independently using identical inputs and compare the measured values.",
+          "tasks": [{"j": 2, "t": "Measure memory traffic", "s": "queued", "label": "Queued"}],
+          "probes": [
+            {"k": 1, "text": "SYNAPSE → NOVA-RAM · Traffic", "route": "SYNAPSE → NOVA-RAM", "label": "Traffic", "on": true, "state": "Active"},
+            {"k": 3, "text": "NERVE → NOVA-RAM · Trace", "route": "NERVE → NOVA-RAM", "label": "Trace", "on": true, "state": "Active"}
+          ],
+          "docs": [
+            "// NOVA-RAM · reproducible trial\nfn sample(s: f64) -> f64 {\n    s.exp()\n}\n\nfn main() {\n    for i in -5..=5 {\n        let s = i as f64 / 100.;\n        println!(\"{s},{}\", sample(s));\n    }\n}\n\n#[test]\nfn baseline() {\n    assert_eq!(sample(0.), 1.);\n}",
+            "# NOVA-RAM\n\n- Record input parameters and random seeds.\n- Separate observations from hypotheses.\n- Ask before sharing findings outside this lab.",
+            "# Claude\n\nFollow AGENTS.md. Report independent replication results.",
+            "# Research notes\n\nMeasure memory traffic\n"
+          ],
+          "log": "PULSE / NOVA-RAM · simulated shell · type help\n",
+          "real": {"origin": "absent", "note": "Invented by the prototype; PULSE has no project of this name."}
+        },
+        {
+          "n": "NERVE",
+          "q": "Check the reference workload",
+          "i": 3,
+          "dot": "mut",
+          "markIndex": 3,
+          "status": "done",
+          "statusLabel": "Complete",
+          "task": "Check the reference workload",
+          "hasJob": true,
+          "agent": "Codex",
+          "pct": 100,
+          "question": "Does excluding warm-up change the comparison?",
+          "rule": "Repeat independently using identical inputs and compare the measured values.",
+          "tasks": [{"j": 3, "t": "Check the reference workload", "s": "done", "label": "Complete"}],
+          "probes": [
+            {"k": 2, "text": "NOVA → NERVE · Cache (off)", "route": "NOVA → NERVE", "label": "Cache", "on": false, "state": "Off"},
+            {"k": 3, "text": "NERVE → NOVA-RAM · Trace", "route": "NERVE → NOVA-RAM", "label": "Trace", "on": true, "state": "Active"}
+          ],
+          "docs": [
+            "// NERVE · reproducible trial\nfn sample(s: f64) -> f64 {\n    s.exp()\n}\n\nfn main() {\n    for i in -5..=5 {\n        let s = i as f64 / 100.;\n        println!(\"{s},{}\", sample(s));\n    }\n}\n\n#[test]\nfn baseline() {\n    assert_eq!(sample(0.), 1.);\n}",
+            "# NERVE\n\n- Record input parameters and random seeds.\n- Separate observations from hypotheses.\n- Ask before sharing findings outside this lab.",
+            "# Claude\n\nFollow AGENTS.md. Report independent replication results.",
+            "# Research notes\n\nCheck the reference workload\n"
+          ],
+          "log": "PULSE / NERVE · simulated shell · type help\n",
+          "real": {"origin": "absent", "note": "Invented by the prototype; PULSE has no project of this name."}
+        }
+      ],
+      "edges": [
+        {
+          "a": 0,
+          "b": 1,
+          "label": "Latency",
+          "on": true,
+          "i": 0,
+          "from": "SYNAPSE",
+          "to": "NOVA",
+          "route": "SYNAPSE → NOVA",
+          "state": "Listening",
+          "tip": "SYNAPSE → NOVA · Listening",
+          "toggle": "Disable probe",
+          "rowToggle": "Disable",
+          "probeStatus": "running",
+          "probeLabel": "Running",
+          "signals": [],
+          "real": {"origin": "absent", "note": "LINKZ probes arrive with milestone M4. Nothing in PULSE routes a finished run to another project."}
+        },
+        {
+          "a": 0,
+          "b": 2,
+          "label": "Traffic",
+          "on": true,
+          "i": 1,
+          "from": "SYNAPSE",
+          "to": "NOVA-RAM",
+          "route": "SYNAPSE → NOVA-RAM",
+          "state": "Listening",
+          "tip": "SYNAPSE → NOVA-RAM · Listening",
+          "toggle": "Disable probe",
+          "rowToggle": "Disable",
+          "probeStatus": "running",
+          "probeLabel": "Running",
+          "signals": [],
+          "real": {"origin": "absent", "note": "LINKZ probes arrive with milestone M4. Nothing in PULSE routes a finished run to another project."}
+        },
+        {
+          "a": 1,
+          "b": 3,
+          "label": "Cache",
+          "on": false,
+          "i": 2,
+          "from": "NOVA",
+          "to": "NERVE",
+          "route": "NOVA → NERVE",
+          "state": "Disabled",
+          "tip": "NOVA → NERVE · Off",
+          "toggle": "Enable probe",
+          "rowToggle": "Enable",
+          "probeStatus": "paused",
+          "probeLabel": "Paused",
+          "signals": [],
+          "real": {"origin": "absent", "note": "LINKZ probes arrive with milestone M4. Nothing in PULSE routes a finished run to another project."}
+        },
+        {
+          "a": 3,
+          "b": 2,
+          "label": "Trace",
+          "on": true,
+          "i": 3,
+          "from": "NERVE",
+          "to": "NOVA-RAM",
+          "route": "NERVE → NOVA-RAM",
+          "state": "Listening",
+          "tip": "NERVE → NOVA-RAM · Listening",
+          "toggle": "Disable probe",
+          "rowToggle": "Disable",
+          "probeStatus": "running",
+          "probeLabel": "Running",
+          "signals": [{"job": 3, "t": "Check the reference workload", "state": "Pending"}],
+          "real": {"origin": "absent", "note": "LINKZ probes arrive with milestone M4. Nothing in PULSE routes a finished run to another project."}
+        }
+      ],
+      "jobs": [
+        {
+          "t": "Profile data movement per operation",
+          "p": 0,
+          "agent": "Codex",
+          "s": "running",
+          "pct": 61,
+          "result": "",
+          "i": 0,
+          "project": "SYNAPSE",
+          "label": "Running",
+          "detail": "61% · Simulated run",
+          "qrank": 3,
+          "real": {
+            "origin": "absent",
+            "source": "docs/OWNER-DECISIONS.md O7; src/verification.rs Task and Attempt; ui/src/solution/checks.rs",
+            "note": "No executor adapter, so no agent task exists in PULSE. Closest: a local verification task."
+          }
+        },
+        {
+          "t": "Compare scheduling policies",
+          "p": 1,
+          "agent": "Claude",
+          "s": "waiting",
+          "pct": 35,
+          "result": "",
+          "i": 1,
+          "project": "NOVA",
+          "label": "Needs input",
+          "detail": "35% · Simulated run",
+          "qrank": 2,
+          "real": {
+            "origin": "absent",
+            "source": "docs/OWNER-DECISIONS.md O7; src/verification.rs Task and Attempt; ui/src/solution/checks.rs",
+            "note": "No agent requests in PULSE. Closest: an inbox decision (src/verification/inbox.rs InboxSnapshot, ui/src/solution/inbox/list.rs group Decisions), which asks the owner to approve a handoff, not to extend a sample."
+          }
+        },
+        {
+          "t": "Measure memory traffic",
+          "p": 2,
+          "agent": "Qwen",
+          "s": "queued",
+          "pct": 0,
+          "result": "",
+          "i": 2,
+          "project": "NOVA-RAM",
+          "label": "Queued",
+          "detail": "0% · Simulated run",
+          "qrank": 1,
+          "real": {
+            "origin": "absent",
+            "source": "docs/OWNER-DECISIONS.md O7; src/verification.rs Task and Attempt; ui/src/solution/checks.rs",
+            "note": "No executor adapter, so no agent task exists in PULSE. Closest: a local verification task."
+          }
+        },
+        {
+          "t": "Check the reference workload",
+          "p": 3,
+          "agent": "Codex",
+          "s": "done",
+          "pct": 100,
+          "result": "The reference trace includes warm-up iterations. Recheck the comparison without them.",
+          "i": 3,
+          "project": "NERVE",
+          "label": "Complete",
+          "detail": "The reference trace includes warm-up iterations. Recheck the comparison without them.",
+          "qrank": 100,
+          "real": {
+            "origin": "absent",
+            "source": "docs/OWNER-DECISIONS.md O7; src/verification.rs Task and Attempt; ui/src/solution/checks.rs",
+            "note": "No executor adapter, so no agent task exists in PULSE. Closest: a local verification task."
+          }
+        }
+      ],
+      "signals": [
+        {
+          "edge": 3,
+          "job": 3,
+          "i": 0,
+          "route": "NERVE → NOVA-RAM",
+          "label": "Trace",
+          "result": "The reference trace includes warm-up iterations. Recheck the comparison without them.",
+          "real": {"origin": "absent", "note": "A review request created by LINKZ; PULSE has none (M4)."}
+        }
+      ],
+      "counts": {"waiting": 1, "running": 1, "queued": 1, "done": 1, "pending": 1, "review": 2, "open": 3, "probes": 4, "probesOn": 3, "probesOff": 1},
+      "more": 0,
+      "log": [],
+      "real": {
+        "origin": "recorded",
+        "id": "systems",
+        "source": "fixtures/synapse/manifest.json",
+        "note": "scope.lab of the SYNAPSE fixture. In PULSE the node synapse sits in the same group \"demo\" as seed; the prototype splits them into two labs."
+      }
+    }
+  ],
+  "extensions": [
+    {"name": "Research skills", "real": {"origin": "absent", "note": "PULSE has no extension system."}},
+    {"name": "Voice alerts", "real": {"origin": "absent", "note": "PULSE has no extension system."}},
+    {"name": "Dev workspace", "real": {"origin": "absent", "note": "PULSE has no extension system."}}
+  ],
+  "skills": [
+    {
+      "name": "Replicate",
+      "text": "Repeat the selected experiment independently. Record the seed, input data and uncertainty.",
+      "real": {"origin": "absent", "note": "PULSE has no skills; the closest is a local verification task with a prompt."}
+    },
+    {
+      "name": "Find counterexamples",
+      "text": "Identify the strongest counterexample to the working hypothesis. Propose a falsification test.",
+      "real": {"origin": "absent", "note": "PULSE has no skills; the closest is a local verification task with a prompt."}
+    },
+    {
+      "name": "Compare evidence",
+      "text": "Compare the incoming finding with local evidence. List conflicts and missing controls.",
+      "real": {"origin": "absent", "note": "PULSE has no skills; the closest is a local verification task with a prompt."}
+    }
+  ],
+  "agents": [
+    {"name": "Codex", "real": {"origin": "absent", "note": "No executor adapter (O7). Local verification tasks run no agent."}},
+    {"name": "Claude", "real": {"origin": "absent", "note": "No executor adapter (O7). Local verification tasks run no agent."}},
+    {"name": "Qwen", "real": {"origin": "absent", "note": "No executor adapter (O7). Local verification tasks run no agent."}}
+  ],
+  "devFiles": [
+    {"i": 0, "name": "src/main.rs", "icon": "code", "real": {"origin": "absent", "note": "No editor or terminal in PULSE."}},
+    {"i": 1, "name": "AGENTS.md", "icon": "file", "real": {"origin": "absent", "note": "No editor or terminal in PULSE."}},
+    {"i": 2, "name": "CLAUDE.md", "icon": "file", "real": {"origin": "absent", "note": "No editor or terminal in PULSE."}},
+    {"i": 3, "name": "notes.md", "icon": "file", "real": {"origin": "absent", "note": "No editor or terminal in PULSE."}}
+  ],
+  "widgets": [
+    {
+      "i": 0,
+      "name": "Research explorer",
+      "real": {"origin": "recorded", "source": "ui/src/solution/controls.rs", "note": "Visible widgets of the research toolbar; the names differ."}
+    },
+    {
+      "i": 1,
+      "name": "Review inbox",
+      "real": {"origin": "recorded", "source": "ui/src/solution/controls.rs", "note": "Visible widgets of the research toolbar; the names differ."}
+    },
+    {
+      "i": 2,
+      "name": "Agent queue",
+      "real": {"origin": "recorded", "source": "ui/src/solution/controls.rs", "note": "Visible widgets of the research toolbar; the names differ."}
+    },
+    {
+      "i": 3,
+      "name": "Run counters",
+      "real": {"origin": "recorded", "source": "ui/src/solution/controls.rs", "note": "Visible widgets of the research toolbar; the names differ."}
+    }
+  ],
+  "marks": [
+    {"i": 0, "accent": "#2d62db", "wash": "#e8efff", "icon": "cube"},
+    {"i": 1, "accent": "#8345cc", "wash": "#f3eaff", "icon": "branch"},
+    {"i": 2, "accent": "#007c76", "wash": "#def6f1", "icon": "flask"},
+    {"i": 3, "accent": "#c36a20", "wash": "#fff1df", "icon": "grid"}
+  ],
+  "drafts": {
+    "attach": "Review assumptions and suggest a regression test.",
+    "csv": "x,y\n0,2\n1,5",
+    "note": "Text the prototype puts into a dialog's text area when the dialog opens."
+  }
+}

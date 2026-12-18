@@ -1,0 +1,395 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "history",
+  "title": "SEED desk document: claim history (Timeline)",
+  "doc": "Revision list with slider, and the snapshot with a research diff.",
+  "source": "PULSE_SEED.html historyX(), revs",
+  "origin": "declared",
+  "plan": {
+    "phase": "S2",
+    "status": "planned",
+    "pulse": "ui/src/solution/lineage/history.rs",
+    "note": "Claim history of S2: the 8 declared milestones."
+  },
+  "templates": {
+    "body": {
+      "id": "history.body",
+      "type": "Stack",
+      "props": {
+        "style": "inside"
+      },
+      "children": [
+        {
+          "type": "Label",
+          "props": {
+            "text": "C-017   /   Research history"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Single-parameter fit",
+            "style": "h2"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Select a revision to compare its scope and evidence with the previous version.",
+            "style": "p"
+          }
+        },
+        {
+          "id": "history.timeline",
+          "type": "Timeline",
+          "children": [
+            {
+              "id": "history.items",
+              "type": "Repeat",
+              "props": {
+                "over": "seed.revisions",
+                "as": "r"
+              },
+              "template": [
+                {
+                  "type": "TimelineItem",
+                  "props": {
+                    "token": "{@r.rid}",
+                    "title": "{@r.state}",
+                    "text": "{@r.why}",
+                    "selected": {
+                      "path": "same[@r.i][$version]",
+                      "truthy": true
+                    }
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "set",
+                        "state": "version",
+                        "value": "@r.i"
+                      },
+                      {
+                        "do": "set",
+                        "state": "wide",
+                        "value": false
+                      },
+                      {
+                        "do": "open",
+                        "doc": "Timeline"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/lineage/history.rs",
+            "note": "Eight milestones in file order, no dates. Declared, not executed."
+          },
+          "note": "Selected revision is $version."
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "stripx"
+          },
+          "children": [
+            {
+              "id": "history.prev",
+              "type": "Button",
+              "props": {
+                "label": "←"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "version",
+                    "value": "{seed.revisions[$version].prev}"
+                  },
+                  {
+                    "do": "set",
+                    "state": "wide",
+                    "value": false
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Timeline"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "history.slider",
+              "type": "Slider",
+              "props": {
+                "label": "Revision",
+                "value": "$version",
+                "min": 0,
+                "max": 7,
+                "step": 1
+              },
+              "on": {
+                "change": [
+                  {
+                    "do": "set",
+                    "state": "wide",
+                    "value": false
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Timeline"
+                  }
+                ]
+              },
+              "a11y": {
+                "role": "slider",
+                "name": "Revision"
+              }
+            },
+            {
+              "id": "history.next",
+              "type": "Button",
+              "props": {
+                "label": "→"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "version",
+                    "value": "{seed.revisions[$version].next}"
+                  },
+                  {
+                    "do": "set",
+                    "state": "wide",
+                    "value": false
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Timeline"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "ui/src/solution/lineage/history.rs; ui/src/solution/board/experiments.rs",
+        "note": "History of claim C-017: milestones R-003 to R-041 from fixtures/seed/history.json."
+      }
+    },
+    "inspector": {
+      "id": "history.inspector",
+      "type": "Stack",
+      "props": {
+        "style": "inside"
+      },
+      "children": [
+        {
+          "type": "Label",
+          "props": {
+            "text": "{seed.revisions[$version].snapshot}"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{seed.revisions[$version].state}",
+            "style": "h2"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{seed.revisions[$version].why}",
+            "style": "p"
+          }
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Research diff"
+          }
+        },
+        {
+          "type": "Diff",
+          "props": {
+            "kind": "minus",
+            "text": "{seed.revisions[$version].minus}"
+          },
+          "when": {
+            "path": "seed.revisions[$version].hasMinus",
+            "truthy": true
+          }
+        },
+        {
+          "type": "Diff",
+          "props": {
+            "kind": "plus",
+            "text": "{seed.revisions[$version].plus}"
+          },
+          "when": {
+            "not": {
+              "path": "seed.revisions[$version].same",
+              "truthy": true
+            }
+          }
+        },
+        {
+          "type": "Diff",
+          "props": {
+            "kind": "equal",
+            "text": "{seed.revisions[$version].plus}"
+          },
+          "when": {
+            "path": "seed.revisions[$version].same",
+            "truthy": true
+          }
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Status"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{seed.revisions[$version].statusLine}"
+          }
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Evidence in this workspace"
+          }
+        },
+        {
+          "id": "history.evidence",
+          "type": "Row",
+          "props": {
+            "gap": 8,
+            "wrap": true
+          },
+          "children": [
+            {
+              "id": "history.evidence.finding",
+              "type": "Button",
+              "props": {
+                "label": "F-042",
+                "variant": "link"
+              },
+              "when": {
+                "path": "seed.revisions[$version].evidence",
+                "truthy": true
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "F-042"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "No linked dataset for this revision.",
+                "style": "small"
+              },
+              "when": {
+                "not": {
+                  "path": "seed.revisions[$version].evidence",
+                  "truthy": true
+                }
+              }
+            },
+            {
+              "id": "history.evidence.conflict",
+              "type": "Button",
+              "props": {
+                "label": "F-057",
+                "variant": "link"
+              },
+              "when": {
+                "path": "seed.revisions[$version].conflict",
+                "truthy": true
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "F-057"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "history.claim",
+          "type": "Button",
+          "props": {
+            "label": "Current claim ↗",
+            "variant": "outline",
+            "full": true
+          },
+          "on": {
+            "click": [
+              {
+                "do": "open",
+                "doc": "C-017"
+              }
+            ]
+          }
+        },
+        {
+          "id": "history.review",
+          "type": "Button",
+          "props": {
+            "label": "{seed.revisions[$version].reviewLabel}",
+            "variant": "primary",
+            "full": true
+          },
+          "on": {
+            "click": [
+              {
+                "do": "dialog",
+                "id": "ask",
+                "args": {
+                  "k": "C-017",
+                  "context": "{seed.revisions[$version].context}",
+                  "text": "Verify independently C-017 — {seed.revisions[$version].context}"
+                }
+              }
+            ]
+          },
+          "plan": {
+            "phase": "S2",
+            "status": "partial",
+            "pulse": "src/verification.rs Task; ui/src/solution/checks.rs",
+            "note": "A local check, not an agent task."
+          }
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "ui/src/solution/lineage/history.rs",
+        "note": "Diff exists only between scope revisions @1 (R-014) and @2 (R-023) of ClaimScopeRevision; other milestones read \"no statement recorded for this milestone\"."
+      }
+    }
+  }
+}
