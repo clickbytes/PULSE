@@ -168,7 +168,7 @@ Te różnice wyznaczają reguły okna. Okno, które ich nie pokazuje, sugeruje p
 
 ## 9. Propozycje do decyzji właściciela
 
-Każda z tych propozycji zapadnie dopiero po obejrzeniu makiety v2 (`design/mockup/workbench.html`). W `docs/OWNER-DECISIONS.md` są to otwarte pytania O22–O24.
+Każda z tych propozycji zapadnie dopiero po obejrzeniu makiety v2 (`design/mockup/workbench.html`). W `docs/OWNER-DECISIONS.md` są to otwarte pytania O22–O24. Badanie pracy naukowca w laboratorium ([research/lab-scientist/REPORT-PL.md](research/lab-scientist/REPORT-PL.md)) zostało przełożone na szczegółowy projekt w [WORKBENCH-LAB-PL.md](WORKBENCH-LAB-PL.md); stamtąd pochodzą pytania O25–O28.
 
 | # | Propozycja | Rekomendacja | Co zmienia |
 |---|---|---|---|
