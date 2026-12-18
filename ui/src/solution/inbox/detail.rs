@@ -5,7 +5,7 @@ pub(super) enum Command {
     Draft,
     Source(Navigate),
     Compare(String),
-    Inspect(String),
+    Inspect(wording::Selection),
 }
 pub(super) fn show(
     ui: &mut Ui,
@@ -61,8 +61,8 @@ pub(super) fn show(
     ) {
         return Some(Command::Source(next));
     }
-    if context.inspect(ui, l, task) {
-        return Some(Command::Inspect(task.id.clone()));
+    if let Some(selection) = context.inspect(ui, l, task, attempt) {
+        return Some(Command::Inspect(selection));
     }
     if page.inbox.store_id.is_none() {
         ui.weak(l.t(

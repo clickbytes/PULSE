@@ -6,6 +6,7 @@ use pulse::verification::{
 };
 use widgets::{reveal_focus, Lang};
 mod challenges;
+mod chooser;
 mod context;
 mod context_view;
 pub(super) use challenges::{ChallengeSummary, ReviewPoint};
@@ -27,6 +28,7 @@ pub(super) struct Panel {
     loaded: Option<Arc<Mounted>>,
     selected: Option<InboxKey>,
     draft_requested: bool,
+    chooser: chooser::Chooser,
     matches: Option<context::Matches>,
     challenges: challenges::Controls,
     comparison: Option<Box<ComparedClaim>>,
@@ -59,13 +61,8 @@ impl Destination {
 impl Panel {
     pub fn review_counts(&self) -> Option<[usize; 3]> {
         let mounted = self.loaded.as_ref()?;
-        let mut totals = [0; 3];
-        for g in &mounted.inbox.groups {
-            totals[0] += g.counts.decisions;
-            totals[1] += g.counts.work;
-            totals[2] += g.counts.blocked;
-        }
-        Some(totals)
+        let counts = &mounted.inbox.counts;
+        Some([counts.decisions, counts.work, counts.blocked])
     }
 
     pub fn detail_open(&self) -> bool {
@@ -252,6 +249,9 @@ impl Studio {
             self.load_inbox(w, None);
             return;
         }
+        if self.inbox.detail_open() || self.inbox.challenges.shown() {
+            self.choose_inbox_archive(ui, l);
+        }
         if let Some(key) = self.inbox.selected.clone() {
             let back = if self.inbox.matches.is_some() {
                 l.t("Back to links", "Wróć do powiązań")
@@ -272,7 +272,7 @@ impl Studio {
                     reviews: &self.reviews,
                     comparison: self.inbox.comparison.as_deref(),
                     inspected: self.inbox.inspected.as_deref(),
-                    file: self.save_path.trim(),
+                    file: self.inbox.chooser.path(&self.save_path),
                     ready: self.pending.is_none(),
                 },
                 w,

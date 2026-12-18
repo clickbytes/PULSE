@@ -1,3 +1,4 @@
+mod attribution;
 use super::*;
 use crate::{solution::testkit::*, PulseApp};
 use egui_kittest::{kittest::Queryable, Harness};
@@ -671,4 +672,45 @@ fn draft_route_is_cancelled_after_leaving_the_finding_and_disabled_for_changed_i
     press(&mut h, item);
     h.get_by_label("Exact source unavailable in this view");
     assert!(h.query_by_label(action).is_none());
+}
+
+#[test]
+fn archive_override_is_local_to_this_loaded_inbox_and_never_opens_a_workspace() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("checks.db");
+    let exact = dir.path().join("exact.json");
+    let missing = dir.path().join("absent.json");
+    let setup = dir.path().join("save-target.json");
+    let w = workspace();
+    w.save(&exact, true).unwrap();
+    let mut store = VerificationStore::open(&db).unwrap();
+    seed_accepted_sample(&mut store, &w);
+    let unchanged = std::fs::read(&db).unwrap();
+    let mut h = window(&db, w);
+    let s = &mut h.state_mut().model.solution;
+    s.save_path = setup.display().to_string();
+    s.prefs.snapshots = vec![missing.display().to_string(), exact.display().to_string()];
+    let mounted = s.workspace.clone().unwrap();
+    let item = "Accepted finding · task:q · attempt:q";
+    press(&mut h, item);
+    press(&mut h, "Choose archive");
+    press(&mut h, "Use archive · #1");
+    assert!(!missing.exists());
+    assert!(h.state().model.solution.pending.is_none());
+    press(&mut h, "Use archive · #2");
+    assert!(h.query_by_label("Retained evidence").is_none());
+    press(&mut h, "Inspect retained inputs");
+    h.get_by_label("Observation reconstructed from this snapshot");
+    let s = &h.state().model.solution;
+    assert_eq!(s.save_path, setup.display().to_string());
+    assert!(Arc::ptr_eq(&mounted, s.workspace.as_ref().unwrap()));
+    press(&mut h, "Use Setup path");
+    assert!(h.query_by_label("Retained evidence").is_none());
+    press(&mut h, "Use archive · #2");
+    press(&mut h, "Reload inbox");
+    press(&mut h, item);
+    let s = &h.state().model.solution;
+    assert_eq!(s.inbox.chooser.path(&s.save_path), s.save_path);
+    assert!(!setup.exists());
+    assert_eq!(std::fs::read(db).unwrap(), unchanged);
 }

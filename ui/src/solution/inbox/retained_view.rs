@@ -19,9 +19,13 @@ pub(super) fn show(ui: &mut Ui, l: Lang, report: &Report) {
             ui.strong(l.t("Retained evidence", "Zachowane dowody"));
             identifier(
                 ui,
-                l.t("Selected snapshot", "Wybrany zapis"),
+                l.t("Inspected snapshot", "Sprawdzony zapis"),
                 &report.session,
             );
+            ui.weak(l.t(
+                "Inspect again to check the archive bytes currently on disk.",
+                "Sprawdź ponownie, aby odczytać bieżące bajty archiwum z dysku.",
+            ));
             identifier(
                 ui,
                 l.t("Manifest digest", "Skrót manifestu"),
@@ -128,15 +132,29 @@ fn source(ui: &mut Ui, l: Lang, input: &InputReport) {
 }
 
 fn result(ui: &mut Ui, l: Lang, observation: &Observation, comparison: &str) {
+    fields(ui, l, observation, comparison, false);
+}
+
+pub(super) fn recorded(ui: &mut Ui, l: Lang, observation: &Observation) {
+    ui.strong(l.t("Recorded observation", "Zapisana obserwacja"));
+    let comparison = observation
+        .method
+        .map_or("upper", |method| method.comparison());
+    fields(ui, l, observation, comparison, true);
+}
+
+fn fields(ui: &mut Ui, l: Lang, observation: &Observation, comparison: &str, recorded: bool) {
     let comparison = match comparison {
         "absolute" => l.t("Absolute magnitude", "Wartość bezwzględna"),
         "upper" => l.t("Signed upper limit", "Górna granica wartości ze znakiem"),
         other => other,
     };
-    ui.label(format!(
-        "{} · {comparison}",
+    let policy = if recorded {
+        l.t("Recorded comparison policy", "Zapisana reguła porównania")
+    } else {
         l.t("Comparison policy", "Reguła porównania")
-    ));
+    };
+    ui.label(format!("{policy} · {comparison}"));
     if let Some(method) = observation.method {
         ui.monospace(method.id());
     }
@@ -144,21 +162,34 @@ fn result(ui: &mut Ui, l: Lang, observation: &Observation, comparison: &str) {
         || l.t("unavailable", "niedostępna").to_owned(),
         |value| format!("{value:+?} {}", observation.unit),
     );
-    ui.label(format!(
-        "{} · {value}",
+    let signed = if recorded {
+        l.t("Recorded signed value", "Zapisana wartość ze znakiem")
+    } else {
         l.t("Signed value", "Wartość ze znakiem")
-    ));
+    };
+    ui.label(format!("{signed} · {value}"));
+    let threshold = if recorded {
+        l.t("Recorded threshold", "Zapisany próg")
+    } else {
+        l.t("Threshold", "Próg")
+    };
     ui.label(format!(
         "{} · {:?} {}",
-        l.t("Threshold", "Próg"),
-        observation.threshold,
-        observation.unit,
+        threshold, observation.threshold, observation.unit,
     ));
-    ui.strong(match observation.result {
+    let band = match observation.result {
         CheckResult::AboveThreshold => l.t("Above the threshold", "Powyżej progu"),
         CheckResult::AtOrBelowThreshold => l.t("At or below the threshold", "Na progu lub poniżej"),
         CheckResult::Unavailable => l.t("Sample result unavailable", "Wynik próbki niedostępny"),
-    });
+    };
+    if recorded {
+        ui.label(format!(
+            "{} · {band}",
+            l.t("Recorded result", "Zapisany wynik")
+        ));
+    } else {
+        ui.strong(band);
+    }
 }
 
 #[cfg(test)]

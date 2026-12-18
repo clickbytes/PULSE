@@ -15,3 +15,9 @@ The core regression uses disposable source copies and verifies independent paper
 Choose an archive in Setup, then open a captured check, handoff, editorial decision or a challenge from the loaded Inbox. **Inspect retained inputs** uses the exact frozen check target. **Compare claim wording** looks up a peer statement independently and can still show changed text when the pair no longer matches. Neither action grants access to the missing source on the live board. Inspect again to recheck the archived files.
 
 [Window tests](../ui/src/solution/inbox/tests.rs) compare wording and inspect a changed paper, recover A-02 at +18.4 ms from an exact archive, remove its measurement blob and check the remaining paper and stale response guards. A second case reconstructs SEED's absolute-threshold result from a retained source after the live mapping is removed. [Keyboard checks](../ui/src/solution/inbox/retained_view.rs) exercise both digests at 410 logical pixels.
+
+## Which attempt is being inspected?
+
+**Choose archive** in Inbox accepts a typed path or a recent entry on this device. The override belongs to the currently loaded Inbox. It leaves the Setup destination, active sources and saved preferences alone. Reloading the Inbox drops the override. Selecting a path opens no repository or receipt. **Inspect retained inputs** reads the file again and shows the inspected session. Run it again after replacing files under the same name.
+
+Only an attempt with a recorded observation and finding offers reconstruction. The report binds to the task, attempt, finding, input fingerprint and loaded store snapshot. The recorded result remains visible separately when archive reconstruction fails. [Retry test](../ui/src/solution/inbox/tests/attribution.rs) · [Window archive chooser](../ui/src/solution/inbox/tests.rs)

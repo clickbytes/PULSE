@@ -198,7 +198,7 @@ enum Action {
     Save,
     Source(Navigate),
     Compare(String),
-    Inspect(String),
+    Inspect(wording::Selection),
     Row(InboxKey),
 }
 
@@ -256,7 +256,9 @@ impl Row {
             if let Some(next) = detail::evidence(ui, l, task, &finding.attempt, exact) {
                 return Some(Action::Source(next));
             }
-            if context.inspect(ui,l,task){return Some(Action::Inspect(task.id.clone()));}
+            if let Some(selection) = context.inspect(ui, l, task, &finding.attempt) {
+                return Some(Action::Inspect(selection));
+            }
             let key = InboxKey::Editorial(head.link.clone());
             let button = l.t("Show active decision", "Pokaż aktywną decyzję");
             if page.inbox.row(&key).is_some() && reveal_focus(ui.button(button)).clicked() {
@@ -285,6 +287,10 @@ fn coverage(ui: &mut Ui, l: Lang, w: &SolutionView, id: &str) {
 }
 
 impl Controls {
+    pub(super) fn shown(&self) -> bool {
+        self.shown
+    }
+
     fn show(
         &mut self,
         ui: &mut Ui,
@@ -433,7 +439,7 @@ impl Studio {
                         reviews: &self.reviews,
                         comparison: self.inbox.comparison.as_deref(),
                         inspected: self.inbox.inspected.as_deref(),
-                        file: self.save_path.trim(),
+                        file: self.inbox.chooser.path(&self.save_path),
                         ready: self.pending.is_none(),
                     },
                 )
@@ -452,7 +458,7 @@ impl Studio {
                     Ok(Outcome::ReviewPoint(Box::new(ReviewPoint { page, cut })))
                 });
             }
-            Some(Action::Inspect(task)) => self.inspect_retained(page, task),
+            Some(Action::Inspect(selection)) => self.inspect_retained(page, selection),
             Some(Action::Compare(link)) => self.compare_claim(w, page, link),
             Some(Action::Source(next)) => self.open_inbox_sample(w, next),
             Some(Action::Row(key)) => self.inbox.selected = Some(key),
