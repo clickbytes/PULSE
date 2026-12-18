@@ -247,3 +247,40 @@ fn same_target_and_attempt_with_a_different_assessment_cannot_supply_history_det
     assert!(h.query_by_label("Reviewer · Unrelated approval").is_none());
     h.get_by_label("Confirm withdrawal");
 }
+
+#[test]
+fn compact_statement_is_unicode_safe_keyboard_reversible_and_scoped_by_row() {
+    let text = format!("{} · end", "ź🧪".repeat(135));
+    let full = text.clone();
+    let mut h = Harness::builder()
+        .with_size(VIEW)
+        .with_max_steps(60)
+        .with_accessibility_check(true)
+        .build_ui(move |ui| {
+            theme::apply(ui.ctx());
+            for id in ["first", "second"] {
+                ui.push_id(id, |ui| {
+                    widgets::excerpt(
+                        ui,
+                        &text,
+                        &format!("Expand {id}"),
+                        &format!("Collapse {id}"),
+                    )
+                });
+            }
+        });
+    assert!(h.query_by_label(&full).is_none());
+    let short = format!("{}…", "ź🧪".repeat(120));
+    assert_eq!(h.query_all_by_label(&short).count(), 2);
+    h.get_by_label("Expand first").focus();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    h.get_by_label(&full);
+    h.get_by_label("Expand second");
+    h.get_by_label("Collapse first").focus();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert!(h.query_by_label(&full).is_none());
+}

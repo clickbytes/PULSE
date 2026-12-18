@@ -16,6 +16,7 @@ const USAGE: &str = "pulse <command> [options]
   verify inbox DB --manifest FILE --map FILE [--study ID] [--status work|decision|blocked|recorded] [--offset N] [--limit N]
   verify migrate DB
   verify candidate DB --task TASK --attempt ATTEMPT
+  verify challenges DB --lab LAB --solution SOLUTION [--since FILE [--offset N] [--limit N]]
   verify history DB --lab LAB --solution SOLUTION [--through N]
   verify editorial DB --id COMMAND --action JSON (--manifest FILE --map FILE | --lab LAB --solution SOLUTION)
   verify handoff DB --manifest FILE --map FILE --id COMMAND --action JSON

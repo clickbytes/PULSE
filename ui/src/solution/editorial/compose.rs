@@ -42,7 +42,7 @@ pub(super) fn choices(
                     link.finding.attempt
                 ));
                 ui.label(format!("{} · {}", link.editor, link.reason));
-                claim(ui, l, &link.claim);
+                render_claim(ui, l, &link.claim, Some(link.sequence));
                 let current = ledger.exact(inputs.tasks, &link.finding).is_some_and(|t| {
                     t.target.hash() == link.finding.input_hash && inputs.matches.exact(w, &t.target)
                 });

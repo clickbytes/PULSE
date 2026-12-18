@@ -1,4 +1,5 @@
 //! An editor supplies the role and reason. Only the store resolves the accepted input.
+mod challenges;
 use super::*;
 use pulse::verification::editorial::{EditorialAction, EditorialScope};
 
@@ -48,6 +49,14 @@ pub(super) fn run(action: &str, path: &Path, mut args: BTreeMap<&str, &str>) -> 
             solution: take(map, "--solution")?,
         })
     };
+    if action == "challenges" {
+        let scope = scope(&mut args)?;
+        let since = args.remove("--since");
+        let offset = args.remove("--offset");
+        let limit = args.remove("--limit");
+        finish(&args)?;
+        return challenges::run(path, &scope, since.map(Path::new), offset, limit);
+    }
     if action == "history" {
         let scope = scope(&mut args)?;
         let through = args

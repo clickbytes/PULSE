@@ -5,6 +5,8 @@ use pulse::verification::{
     paths, VerificationStore,
 };
 use widgets::{reveal_focus, Lang};
+mod challenges;
+pub(super) use challenges::ReviewPoint;
 mod detail;
 mod list;
 #[cfg(test)]
@@ -17,12 +19,14 @@ pub(super) struct Panel {
     pub focus: Option<InboxKey>,
     loaded: Option<Arc<Mounted>>,
     selected: Option<InboxKey>,
+    challenges: challenges::Controls,
 }
 struct Mounted {
     epoch: u64,
     path: String,
     inbox: Inbox,
     snapshot: InboxSnapshot,
+    report: challenges::Report,
 }
 pub(super) struct Response {
     mounted: Mounted,
@@ -86,6 +90,7 @@ impl Studio {
             return;
         }
         let old = self.inbox.loaded.clone();
+        let points = self.prefs.editorial_points.clone();
         let epoch = self.checks.database_epoch();
         let path = self.checks.path.trim().to_owned();
         let origin = self.opened_from.clone();
@@ -125,6 +130,7 @@ impl Studio {
                     epoch,
                     path,
                     inbox,
+                    report: challenges::Report::from_snapshot(&records, &points)?,
                     snapshot: records,
                 },
                 focus,
@@ -201,18 +207,21 @@ impl Studio {
             let command = detail::show(ui, l, &page, &key);
             match command {
                 Some(detail::Command::Review) => self.load_inbox(w, Some(key)),
-                Some(detail::Command::Source(next)) => match self.nav.apply(w, next) {
-                    Ok(()) => {
-                        self.inbox.close();
-                        self.checks.shown = false;
-                        self.drawer = false;
-                    }
-                    Err(err) => self.error(err),
-                },
+                Some(detail::Command::Source(next)) => self.open_inbox_sample(w, next),
                 None => {}
             }
-        } else if let Some(key) = list::show(ui, l, w, &self.nav.current.node, &page.inbox) {
-            self.inbox.selected = Some(key);
+        } else if !self.challenge_controls(ui, l, &page, w) {
+            self.inbox.selected = list::show(ui, l, w, &self.nav.current.node, &page.inbox);
+        }
+    }
+    fn open_inbox_sample(&mut self, w: &SolutionView, next: Navigate) {
+        match self.nav.apply(w, next) {
+            Ok(()) => {
+                self.inbox.close();
+                self.checks.shown = false;
+                self.drawer = false;
+            }
+            Err(err) => self.error(err),
         }
     }
 }

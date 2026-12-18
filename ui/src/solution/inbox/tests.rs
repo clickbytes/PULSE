@@ -156,3 +156,183 @@ fn a_concurrent_operator_cannot_silently_change_the_action_in_the_selected_row()
         .finding
         .is_some());
 }
+
+#[test]
+fn a_confirmed_review_compares_the_loaded_prefix_and_preserves_a_withdrawn_challenge() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("read.db");
+    let w = workspace();
+    let mut store = VerificationStore::open(&path).unwrap();
+    seed_accepted_sample(&mut store, &w);
+    let scope = EditorialScope::from_workspace(&w);
+    let finding = store
+        .editorial_candidate(&scope, "task:q", "attempt:q")
+        .unwrap();
+    let mut h = window(&path, w);
+    press(&mut h, "Review challenges");
+    press(&mut h, "Set review point");
+    assert!(h.state().model.solution.prefs.editorial_points.is_empty());
+    let w = h.state().model.solution.workspace.clone().unwrap();
+    let event = store
+        .execute_editorial(
+            "new-challenge",
+            &scope,
+            Some(&w),
+            &EditorialAction::Link {
+                finding,
+                role: EvidenceRole::Challenges,
+                editor: "Person A".into(),
+                reason: "A test does not establish a median".into(),
+                occurred_at: Some(2),
+            },
+        )
+        .unwrap();
+    press(&mut h, "Confirm review point · #0");
+    assert_eq!(
+        h.state().model.solution.prefs.editorial_points[0]
+            .known()
+            .unwrap()
+            .through(),
+        0
+    );
+    let prefs = serde_json::to_value(&h.state().model.solution.prefs).unwrap();
+    let text = prefs["editorial_points"].to_string();
+    assert!(!text.contains("read.db") && !text.contains("Person A"));
+    press(&mut h, "Review challenges · 1");
+    press(&mut h, "#1 · New challenge · A-02");
+    h.get_by_label("Person A · A test does not establish a median");
+    h.get_by_label("Show active decision");
+    store
+        .execute_editorial(
+            "withdraw",
+            &scope,
+            None,
+            &EditorialAction::Withdraw {
+                head: event.id,
+                editor: "Person B".into(),
+                reason: "Recheck interpretation".into(),
+                occurred_at: Some(1),
+            },
+        )
+        .unwrap();
+    drop(h);
+    let mut app = PulseApp::new(None);
+    let s = &mut app.model.solution;
+    s.active = true;
+    s.restore(&prefs);
+    s.install(Box::new(workspace()), false);
+    s.checks.path = path.display().to_string();
+    let mut h = Harness::builder()
+        .with_size(VIEW)
+        .with_max_steps(60)
+        .with_accessibility_check(true)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    click(&mut h, "Checks");
+    press(&mut h, "Load research inbox");
+    press(&mut h, "Review challenges · 1");
+    press(&mut h, "#2 · Raised and removed between reviews · A-02");
+    h.get_by_label("Person A · A test does not establish a median");
+    h.get_by_label("Person B · Recheck interpretation");
+    assert!(h.query_by_label("Show active decision").is_none());
+    press(&mut h, "Open inbox sample");
+    let s = &h.state().model.solution;
+    assert_eq!(s.nav.current.sample.as_deref(), Some("A-02"));
+    assert_eq!(s.prefs.editorial_points[0].known().unwrap().through(), 0);
+}
+
+#[test]
+fn challenge_shows_one_dataset_with_two_coverages_and_no_substitute_after_loss() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("experiment.db");
+    let mut store = VerificationStore::open(&path).unwrap();
+    let mut map: Mapping = serde_json::from_str(include_str!(
+        "../../../../docs/examples/experiments/local.json"
+    ))
+    .unwrap();
+    for local in map.values_mut() {
+        local.path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join(&local.path);
+    }
+    let raw = include_str!("../../../../docs/examples/experiments/annotated.solution.json");
+    let w = Workspace::load(raw.into(), &map).unwrap();
+    let scope = EditorialScope::from_workspace(&w);
+    seed_target(
+        &mut store,
+        FrozenSample::from_experiment(&w, "seed-grid", "fine", "S013").unwrap(),
+    );
+    let mut h = window(&path, w);
+    press(&mut h, "Review challenges");
+    press(&mut h, "Set review point");
+    press(&mut h, "Confirm review point · #0");
+    let finding = store
+        .editorial_candidate(&scope, "task:q", "attempt:q")
+        .unwrap();
+    let w = h.state().model.solution.workspace.clone().unwrap();
+    store
+        .execute_editorial(
+            "seed",
+            &scope,
+            Some(&w),
+            &EditorialAction::Link {
+                finding,
+                role: EvidenceRole::Challenges,
+                editor: "Reviewer".into(),
+                reason: "A counterexample in the fine grid".into(),
+                occurred_at: None,
+            },
+        )
+        .unwrap();
+    press(&mut h, "Reload inbox");
+    press(&mut h, "Review challenges · 1");
+    press(&mut h, "#1 · New challenge · S013");
+    h.get_by_label("seed-grid · C-017@2");
+    h.get_by_label("coarse · 9 / 17");
+    h.get_by_label("fine · 17 / 17");
+    press(&mut h, "Show active decision");
+    press(&mut h, "Open inbox sample");
+    let focus = h
+        .state()
+        .model
+        .solution
+        .nav
+        .current
+        .experiment
+        .as_ref()
+        .unwrap();
+    assert_eq!(focus.visible_sample(), Some("S013"));
+    assert_eq!(focus.view, "fine");
+    map.remove("seed-data");
+    let unavailable = Workspace::load(raw.into(), &map).unwrap();
+    let s = &mut h.state_mut().model.solution;
+    s.install(Box::new(unavailable), false);
+    let w = s.workspace.clone().unwrap();
+    s.load_inbox(&w, None);
+    settle(&mut h);
+    press(&mut h, "Review challenges · 1");
+    let caption = "#1 · New challenge · S013";
+    if h.query_by_label("Exact source unavailable in this view")
+        .is_none()
+    {
+        press(&mut h, caption);
+    }
+    h.get_by_label("Exact source unavailable in this view");
+    h.get_by_label("Reviewer · A counterexample in the fine grid");
+    assert!(h.query_by_label("Open inbox sample").is_none());
+    assert!(h.query_by_label("Coverage of this dataset").is_none());
+}
+
+#[test]
+fn unknown_comparison_token_is_preserved_without_replacing_other_state() {
+    let input = serde_json::json!({"editorial_points":[{"format":77,"review":"opaque"}],"pl":true,"recent":["bundle.json"]});
+    let mut s = Studio::default();
+    s.restore(&input);
+    assert!(!s.failed);
+    assert!(s.prefs.pl);
+    assert_eq!(s.prefs.recent, ["bundle.json"]);
+    assert!(s.prefs.editorial_points[0].known().is_none());
+    assert_eq!(
+        serde_json::to_value(&s.prefs).unwrap()["editorial_points"],
+        input["editorial_points"]
+    );
+}

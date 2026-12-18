@@ -75,4 +75,6 @@ Use `verify migrate DB` to upgrade an existing legacy verification database befo
 
 [Read a study inbox](INBOX-CLI.md) with `verify inbox DB --manifest FILE --map LOCAL [--study ID] [--status decision] [--offset N] [--limit N]`. Each call reads a fresh local snapshot.
 
+[Compare recorded challenges](CHALLENGE-CLI.md) with `verify challenges DB --lab LAB --solution SOLUTION [--since FILE]`. A saved point belongs to one store and one scoped history.
+
 [Preview a draft claim](CLAIM-DRAFTS.md) with `solution draft FILE --input JSON [--map LOCAL] [(--select KEY | --experiment ID --view NAME) --sample ID]`. Review the target and Markdown before appending `--out NEW.md --confirm DIGEST` using the returned `preview.confirmation`. Export creates an external file only.

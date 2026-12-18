@@ -48,7 +48,10 @@ pub fn run(args: &[String]) -> Result<Value> {
         };
         return Ok(json!({"store_id":store_id}));
     }
-    if matches!(action.as_str(), "candidate" | "history" | "editorial") {
+    if matches!(
+        action.as_str(),
+        "candidate" | "history" | "editorial" | "challenges"
+    ) {
         return editorial::run(action, path, args);
     }
     if matches!(action.as_str(), "handoff" | "receive" | "audit") {

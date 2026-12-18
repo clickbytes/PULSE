@@ -7,19 +7,11 @@ use super::*;
 use pulse::solution::startup::{Registration, StartupStatus, Summary};
 use widgets::{card, identifier, reveal_focus, Lang};
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(untagged)]
-pub(super) enum Entry {
-    Registered(Box<Registration>),
-    Unknown(serde_json::Value),
-}
+pub(super) type Entry = SavedEntry<Box<Registration>>;
 
 impl Entry {
     fn get(&self) -> Option<&Registration> {
-        match self {
-            Self::Registered(r) => Some(r),
-            Self::Unknown(_) => None,
-        }
+        self.known().map(Box::as_ref)
     }
 }
 
@@ -75,7 +67,7 @@ impl Studio {
                 .is_none_or(|old| old.path() != reg.path() && old.locator() != reg.locator())
         });
         self.startup.active = Some(reg.clone());
-        self.prefs.startup.push(Entry::Registered(reg));
+        self.prefs.startup.push(Entry::Known(reg));
         self.startup.registering = false;
         self.startup.scan.refresh(&self.prefs.startup);
     }

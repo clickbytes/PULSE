@@ -92,6 +92,36 @@ pub(super) use crate::widgets::{
     pager::{follow_selection, page_with_labels, show_item},
     reveal_focus,
 };
+
+/// One reversible disclosure per stable item, independent of row position.
+pub(super) fn disclosure(ui: &mut Ui, key: impl egui::AsIdSalt, label: &str) -> bool {
+    let id = ui.make_persistent_id(("disclosure", key));
+    let mut expanded = ui.data(|d| d.get_temp::<bool>(id).unwrap_or_default());
+    if reveal_focus(ui.selectable_label(expanded, label)).clicked() {
+        expanded = !expanded;
+        ui.data_mut(|d| d.insert_temp(id, expanded));
+    }
+    expanded
+}
+
+/// Bound repeated layout while keeping the complete source available on demand.
+pub(super) fn excerpt(ui: &mut Ui, text: &str, more: &str, less: &str) {
+    let Some((end, _)) = text.char_indices().nth(240) else {
+        ui.label(text);
+        return;
+    };
+    let id = ui.make_persistent_id("full-excerpt");
+    let expanded = ui.data(|d| d.get_temp::<bool>(id).unwrap_or_default());
+    let toggle = reveal_focus(ui.button(if expanded { less } else { more }));
+    if toggle.clicked() {
+        ui.data_mut(|d| d.insert_temp(id, !expanded));
+    }
+    if expanded != toggle.clicked() {
+        ui.label(text);
+    } else {
+        ui.label(format!("{}…", &text[..end]));
+    }
+}
 pub(super) fn identifier(ui: &mut Ui, label: &str, value: &str) {
     ui.horizontal_wrapped(|ui| {
         ui.weak(label);

@@ -298,6 +298,10 @@ pub(super) fn caption(l: Lang, role: EvidenceRole) -> &'static str {
 }
 
 pub(super) fn claim(ui: &mut Ui, l: Lang, target: &EditorialClaim) {
+    render_claim(ui, l, target, None)
+}
+
+fn render_claim(ui: &mut Ui, l: Lang, target: &EditorialClaim, compact: Option<u64>) {
     let (source, statement) = match target {
         EditorialClaim::Document {
             key,
@@ -322,7 +326,16 @@ pub(super) fn claim(ui: &mut Ui, l: Lang, target: &EditorialClaim) {
             (source, statement)
         }
     };
-    ui.label(statement);
+    if let Some(seq) = compact {
+        widgets::excerpt(
+            ui,
+            statement,
+            &format!("{} · #{seq}", l.t("Full statement", "Pełna treść")),
+            &format!("{} · #{seq}", l.t("Collapse statement", "Zwiń treść")),
+        );
+    } else {
+        ui.label(statement);
+    }
     identifier(ui, l.t("Revision", "Rewizja"), &source.revision);
     identifier(ui, l.t("Source hash", "Skrót źródła"), &source.hash);
 }

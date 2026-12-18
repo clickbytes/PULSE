@@ -9,13 +9,7 @@ use pulse::{
 };
 use widgets::{card, identifier, reveal_focus, Lang};
 
-// Keep unknown versions intact without losing valid pins or local mappings.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(untagged)]
-pub(super) enum Slot {
-    Known(SavedPin),
-    Unsupported(serde_json::Value),
-}
+pub(super) type Slot = SavedEntry<SavedPin>;
 
 #[derive(Default)]
 pub(super) struct Panel {

@@ -36,30 +36,14 @@ pub(super) fn show(ui: &mut Ui, l: Lang, page: &Mounted, key: &InboxKey) -> Opti
             (page.task(&link.finding.task)?, &link.finding.attempt)
         }
     };
-    identifier(ui, l.t("Check", "Weryfikacja"), &task.id);
-    identifier(ui, l.t("Attempt", "Próba"), attempt);
-    pins::summary(ui, l, &task.target);
-    if let Some(a) = task.attempts.iter().find(|a| a.id == *attempt) {
-        if let Some(f) = &a.finding {
-            identifier(ui, l.t("Finding", "Ustalenie"), &f.id);
-        }
-        if let Some(review) = &a.assessment {
-            ui.label(format!("{} · {}", review.reviewer, review.reason));
-        }
-    }
-    if row.source == SourceAvailability::Exact {
-        if reveal_focus(ui.button(l.t("Open inbox sample", "Otwórz próbkę ze sprawy"))).clicked()
-        {
-            return Some(Command::Source(pins::source(&task.target)));
-        }
-    } else {
-        ui.colored_label(
-            theme::AMBER(),
-            l.t(
-                "Exact source unavailable in this view",
-                "Brak zgodnej wersji źródła w widoku",
-            ),
-        );
+    if let Some(next) = evidence(
+        ui,
+        l,
+        task,
+        attempt,
+        row.source == SourceAvailability::Exact,
+    ) {
+        return Some(Command::Source(next));
     }
     if page.inbox.store_id.is_none() {
         ui.weak(l.t(
@@ -72,8 +56,43 @@ pub(super) fn show(ui: &mut Ui, l: Lang, page: &Mounted, key: &InboxKey) -> Opti
     None
 }
 
+pub(super) fn evidence(
+    ui: &mut Ui,
+    l: Lang,
+    task: &pulse::verification::Task,
+    attempt: &str,
+    exact: bool,
+) -> Option<Navigate> {
+    identifier(ui, l.t("Check", "Weryfikacja"), &task.id);
+    identifier(ui, l.t("Attempt", "Próba"), attempt);
+    pins::summary(ui, l, &task.target);
+    if let Some(a) = task.attempts.iter().find(|a| a.id == *attempt) {
+        if let Some(f) = &a.finding {
+            identifier(ui, l.t("Finding", "Ustalenie"), &f.id);
+        }
+        if let Some(review) = &a.assessment {
+            ui.label(format!("{} · {}", review.reviewer, review.reason));
+        }
+    }
+    if exact {
+        if reveal_focus(ui.button(l.t("Open inbox sample", "Otwórz próbkę ze sprawy"))).clicked()
+        {
+            return Some(pins::source(&task.target));
+        }
+    } else {
+        ui.colored_label(
+            theme::AMBER(),
+            l.t(
+                "Exact source unavailable in this view",
+                "Brak zgodnej wersji źródła w widoku",
+            ),
+        );
+    }
+    None
+}
+
 impl Mounted {
-    fn task(&self, id: &str) -> Option<&pulse::verification::Task> {
+    pub(super) fn task(&self, id: &str) -> Option<&pulse::verification::Task> {
         let tasks = &self.snapshot.tasks;
         let i = tasks
             .binary_search_by(|task| task.id.as_str().cmp(id))

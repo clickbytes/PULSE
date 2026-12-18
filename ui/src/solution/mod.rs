@@ -39,6 +39,23 @@ pub fn is_manifest(p: &Path) -> bool {
         .is_some_and(|x| x.eq_ignore_ascii_case("json"))
 }
 
+/// Decode independently so a future setting cannot erase unrelated preferences.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+enum SavedEntry<T> {
+    Known(T),
+    Unsupported(serde_json::Value),
+}
+
+impl<T> SavedEntry<T> {
+    fn known(&self) -> Option<&T> {
+        match self {
+            Self::Known(value) => Some(value),
+            Self::Unsupported(_) => None,
+        }
+    }
+}
+
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Preferences {
@@ -48,6 +65,7 @@ pub(crate) struct Preferences {
     snapshots: Vec<String>,
     bookmarks: Vec<bookmarks::Slot>,
     startup: Vec<startup::Entry>,
+    editorial_points: Vec<SavedEntry<pulse::verification::editorial::challenges::EditorialCut>>,
     hidden: Vec<Widget>,
     visits: std::collections::BTreeMap<String, Visit>,
 }
@@ -149,6 +167,7 @@ enum Comparison {
     Confirmed(Result<Changes>),
 }
 enum Outcome {
+    ReviewPoint(Box<inbox::ReviewPoint>),
     Registered(Box<pulse::solution::startup::Registration>),
     Bookmark(Box<bookmarks::Response>),
     Inbox(Box<inbox::Response>),
@@ -361,6 +380,7 @@ impl Studio {
         self.pending = None;
         match result {
             Ok(Outcome::Bookmark(response)) => self.bookmarked(*response),
+            Ok(Outcome::ReviewPoint(point)) => self.review_point_ready(*point),
             Ok(Outcome::Inbox(response)) => self.inbox_loaded(*response),
             Ok(Outcome::Lineage(report)) => self.lineaged(report),
             Ok(Outcome::Editorial(response)) => self.editorial_loaded(response),

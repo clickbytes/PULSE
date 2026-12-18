@@ -177,7 +177,7 @@ fn first_visit_missing_confirmation_and_partial_inventory_are_distinct() {
             None
         };
         let reg = Registration::approve(&src.file, &w, baseline).unwrap();
-        s.prefs.startup.push(Entry::Registered(Box::new(reg)));
+        s.prefs.startup.push(Entry::Known(Box::new(reg)));
     }
     fs::remove_file(&b.receipt).unwrap();
     fs::rename(c.note.parent().unwrap(), tmp.path().join("missing-root")).unwrap();

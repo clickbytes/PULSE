@@ -1,4 +1,5 @@
 //! Explicit local roles for an accepted observation and its own pinned claim.
+pub mod challenges;
 mod store;
 
 use super::{

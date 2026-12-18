@@ -800,3 +800,211 @@ fn editorial_candidate_refuses_an_altered_value_in_the_same_threshold_band() {
         .events
         .is_empty());
 }
+
+#[test]
+fn cli_compares_only_against_a_verified_review_point_in_the_same_store() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = measurement(dir.path());
+    let scope = EditorialScope::from_workspace(&w);
+    let path = dir.path().join("checks.db");
+    let previous = dir.path().join("previous.json");
+    let mut store = VerificationStore::open(&path).unwrap();
+    let read = |since: bool| {
+        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_pulse"));
+        cmd.args(["verify", "challenges"]).arg(&path).args([
+            "--lab",
+            &scope.lab,
+            "--solution",
+            &scope.solution,
+        ]);
+        if since {
+            cmd.arg("--since").arg(&previous);
+        }
+        cmd.output().unwrap()
+    };
+    let initial = read(false);
+    assert!(initial.status.success());
+    let initial: Value = serde_json::from_slice(&initial.stdout).unwrap();
+    assert!(initial["comparison"].is_null());
+    assert_eq!(initial["cut"]["through"], 0);
+    fs::write(&previous, serde_json::to_vec(&initial).unwrap()).unwrap();
+    let accepted = accepted(
+        &mut store,
+        FrozenSample::from_workspace(&w, CLAIM, "A-02").unwrap(),
+        "challenge-cli",
+    );
+    let e = store
+        .execute_editorial(
+            "raise",
+            &scope,
+            Some(&w),
+            &link(accepted, EvidenceRole::Challenges),
+        )
+        .unwrap();
+    let after = read(true);
+    assert!(
+        after.status.success(),
+        "{}",
+        String::from_utf8_lossy(&after.stderr)
+    );
+    let after: Value = serde_json::from_slice(&after.stdout).unwrap();
+    assert_eq!(after["comparison"]["rows"][0]["status"], "new");
+    assert_eq!(after["comparison"]["rows"][0]["current_head"]["id"], e.id);
+    assert_eq!(after["comparison"]["rows"][0]["link"], e.link);
+    assert_eq!(
+        after["comparison"]["rows"][0]["current_head"]["sequence"],
+        1
+    );
+    assert_eq!(
+        after["comparison"]["rows"][0]["current_head"]["role"],
+        "challenges"
+    );
+    assert_eq!(after["comparison"]["counts"]["new"], 1);
+    assert_eq!(after["comparison"]["page"]["limit"], 25);
+    assert!(!after
+        .to_string()
+        .contains("evidence applies to the frozen claim"));
+    assert!(!after.to_string().contains("\"editor\""));
+    assert!(after["comparison"]["rows"][0].get("claim").is_none());
+    store
+        .execute_editorial("retract", &scope, None, &withdraw(&e.id))
+        .unwrap();
+    let history = fs::read(&path).unwrap();
+    let interval: Value = serde_json::from_slice(&read(true).stdout).unwrap();
+    assert_eq!(interval["comparison"]["rows"][0]["status"], "transient");
+    fs::write(&previous, serde_json::to_vec(&after["cut"]).unwrap()).unwrap();
+    let point: Value = serde_json::from_slice(&read(true).stdout).unwrap();
+    assert_eq!(point["comparison"]["rows"][0]["status"], "removed");
+    let mut damaged = after["cut"].clone();
+    damaged["prefix_digest"] = json!("0".repeat(64));
+    fs::write(&previous, serde_json::to_vec(&damaged).unwrap()).unwrap();
+    assert!(!read(true).status.success());
+    assert_eq!(fs::read(&path).unwrap(), history);
+}
+
+#[test]
+fn cli_challenges_pages_and_rejects_nonregular_or_oversized_review_points() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = measurement(dir.path());
+    let scope = EditorialScope::from_workspace(&w);
+    let database = dir.path().join("checks.db");
+    let mut store = VerificationStore::open(&database).unwrap();
+    let invoke = |database: &Path, args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_pulse"))
+            .args(["verify", "challenges"])
+            .arg(database)
+            .args(["--lab", &scope.lab, "--solution", &scope.solution])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let json = |output: std::process::Output| {
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    let initial = json(invoke(&database, &[]));
+    let checkpoint = dir.path().join("checkpoint.json");
+    fs::write(&checkpoint, serde_json::to_vec(&initial["cut"]).unwrap()).unwrap();
+    let target = FrozenSample::from_workspace(&w, CLAIM, "A-02").unwrap();
+    let links: Vec<_> = (0..3)
+        .map(|index| {
+            let accepted = accepted(&mut store, target.clone(), &format!("accept-page-{index}"));
+            store
+                .execute_editorial(
+                    &format!("link-page-{index}"),
+                    &scope,
+                    Some(&w),
+                    &link(accepted, EvidenceRole::Challenges),
+                )
+                .unwrap()
+        })
+        .collect();
+    let withdrawn = store
+        .execute_editorial("withdraw-middle", &scope, None, &withdraw(&links[1].id))
+        .unwrap();
+    let history = fs::read(&database).unwrap();
+    let since = ["--since", checkpoint.to_str().unwrap()];
+    let page = |offset: &str| {
+        let mut args = since.to_vec();
+        args.extend(["--offset", offset, "--limit", "1"]);
+        json(invoke(&database, &args))
+    };
+    for (offset, expected, next) in [
+        ("0", &links[0], json!(1)),
+        ("1", &links[2], json!(2)),
+        ("2", &withdrawn, Value::Null),
+    ] {
+        let result = page(offset);
+        assert_eq!(result["cut"]["through"], 4);
+        let comparison = &result["comparison"];
+        assert_eq!(
+            comparison["page"],
+            json!({
+                "offset": offset.parse::<usize>().unwrap(), "limit": 1, "total": 3, "next_offset": next
+            })
+        );
+        assert_eq!(
+            comparison["counts"],
+            json!({
+                "new":2, "updated":0, "unchanged":0, "removed":0, "transient":1
+            })
+        );
+        assert_eq!(comparison["rows"][0]["current_head"]["id"], expected.id);
+        assert_eq!(comparison["rows"][0]["link"], expected.link);
+    }
+    let beyond = page("1000");
+    assert_eq!(beyond["comparison"]["rows"], json!([]));
+    assert_eq!(beyond["comparison"]["page"]["next_offset"], Value::Null);
+    let transient = page("2");
+    assert_eq!(
+        transient["comparison"]["rows"][0]["effective_role"],
+        Value::Null
+    );
+    assert_eq!(
+        transient["comparison"]["rows"][0]["became_challenge"]["id"],
+        links[1].id
+    );
+
+    fs::write(&checkpoint, serde_json::to_vec(&transient).unwrap()).unwrap();
+    let same = json(invoke(&database, &since));
+    assert_eq!(same["comparison"]["counts"]["unchanged"], 2);
+    assert_eq!(same["comparison"]["page"]["total"], 2);
+    assert_eq!(same["cut"], transient["cut"]);
+    assert!(!invoke(&database, &["--limit", "1"]).status.success());
+    for (option, value) in [
+        ("--limit", "0"),
+        ("--limit", "101"),
+        ("--offset", "-1"),
+        ("--offset", "x"),
+    ] {
+        let mut args = since.to_vec();
+        args.extend([option, value]);
+        assert!(!invoke(&database, &args).status.success());
+    }
+    let dir_error = invoke(&database, &["--since", dir.path().to_str().unwrap()]);
+    assert!(!dir_error.status.success());
+    assert!(String::from_utf8_lossy(&dir_error.stderr).contains("regular file"));
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&checkpoint)
+        .unwrap()
+        .set_len(4 * 1024 * 1024 + 1)
+        .unwrap();
+    let huge_error = invoke(&database, &since);
+    assert!(!huge_error.status.success());
+    assert!(String::from_utf8_lossy(&huge_error.stderr).contains("4 MiB"));
+
+    let separate = dir.path().join("separate.db");
+    drop(VerificationStore::open(&separate).unwrap());
+    fs::write(&checkpoint, serde_json::to_vec(&initial).unwrap()).unwrap();
+    let separate_error = invoke(&separate, &since);
+    assert!(!separate_error.status.success());
+    assert!(String::from_utf8_lossy(&separate_error.stderr).contains("another store"));
+    fs::write(&checkpoint, br#"{"cut":42,"comparison":null}"#).unwrap();
+    assert!(!invoke(&database, &since).status.success());
+    assert_eq!(fs::read(&database).unwrap(), history);
+}
