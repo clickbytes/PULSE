@@ -66,6 +66,7 @@ fn signed_fixture() -> Experiment {
             path: "values.csv".into(),
             hash: "data-digest".into(),
         },
+        history: None,
         evaluation: Evaluation {
             declared_grid: None,
             scope: Scope {
@@ -105,7 +106,7 @@ fn restored_experiment_page_follows_its_sample_once() {
         .build_ui_state(
             move |ui, (shown, cursor): &mut (bool, ExperimentFocus)| {
                 if *shown {
-                    experiment(ui, Lang(false), &fixture, "revision", cursor);
+                    experiment(ui, Lang(false), &fixture, "revision", cursor, false);
                 }
             },
             (true, cursor),
@@ -176,7 +177,7 @@ fn signed_rows_never_collapse_into_vertical_text_at_a_pane_boundary() {
             .with_context_setup(crate::theme::apply)
             .build_ui_state(
                 move |ui, cursor: &mut ExperimentFocus| {
-                    experiment(ui, Lang(false), &fixture, "revision", cursor);
+                    experiment(ui, Lang(false), &fixture, "revision", cursor, false);
                 },
                 ExperimentFocus {
                     id: "fixture".into(),

@@ -43,9 +43,12 @@ fn preview(m: &Manifest, repo: &str, path: &str) -> bool {
     path.ends_with(".md")
         || path.ends_with(".samples.json")
         || ((path.ends_with(".json") || path.ends_with(".csv"))
-            && m.experiments
-                .iter()
-                .any(|e| e.repo == repo && (e.manifest == path || e.dataset == path)))
+            && m.experiments.iter().any(|e| {
+                e.repo == repo
+                    && (e.manifest == path
+                        || e.dataset == path
+                        || e.history.as_ref().is_some_and(|h| h.path == path))
+            }))
 }
 fn wanted(m: &Manifest, id: &str, path: &str) -> bool {
     m.uses(id).any(|(_, b)| b.relative(path).is_some())

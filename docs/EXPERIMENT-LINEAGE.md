@@ -2,6 +2,8 @@
 
 The next step for [research workflow gap 3](RESEARCH-GAPS.md) is to show the question, evaluation protocol, exact inputs, and view results together. The original SEED scenario illustrates this with H-03, EXP-03, R-031, R-041, F-042 and F-057. Product identity separates an occurrence from the bytes used by it. Use the prototype to guide navigation and keep its illustrative run, finding and timeline identifiers out of the imported data. [Product](PRODUCT.md) · [Domain](DOMAIN.md) · [SEED](../prototypes/PULSE_SEED.html#desk)
 
+The separate [declared history](EXPERIMENT-HISTORY.md) example attaches the existing synthetic history file explicitly. Its milestone and run labels do not come from evaluation of the bundle. This analysis of the original contract and CSV pairs remains independent of that additional source.
+
 ## What the sources establish
 
 | Fact | SEED | SYNAPSE |
@@ -14,7 +16,7 @@ The next step for [research workflow gap 3](RESEARCH-GAPS.md) is to show the que
 
 The two SEED views use one exact dataset and overlap on nine rows. Fine contains eight additional rows (S001, S003, S005, S007, S009, S011, S013 and S015). These counts establish shared rows, coverage and scope. They leave acquisition order and separate run occurrences unspecified. SEED S013 and SYNAPSE S013 have different scoped identities despite their identical local aliases. The accurate SEED result is a nine-point coarse observation alongside a counterexample in the fine view. The coarse observation remains valid within its recorded coverage. [SEED contract and bytes](../fixtures/seed/manifest.json) · [SYNAPSE contract and bytes](../fixtures/synapse/manifest.json)
 
-Neither bundle records who ran an acquisition, why it ran, when it occurred, when it was recorded, environment or seed, source generator version, run ID, independence judgment, authored finding, or editorial decision. Git commits and filesystem metadata give source provenance and storage history. An optional protocol description can explain the declared evaluation. Data-generation method and separate attempts require explicit records.
+The original contract and CSV pairs do not record who ran an acquisition, why it ran, when it occurred, when it was recorded, environment or seed, source generator version, run ID, independence judgment, authored finding, or editorial decision. Git commits and filesystem metadata give source provenance and storage history. An optional protocol description can explain the declared evaluation. Data-generation method and separate attempts require explicit records.
 
 ## Small typed slice
 

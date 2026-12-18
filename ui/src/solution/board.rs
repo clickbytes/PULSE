@@ -20,6 +20,9 @@ struct Board<'a> {
     browser_focus: Option<BrowserTarget>,
     browser_origin: Option<BrowserTarget>,
     browser_search: Option<egui::Id>,
+    history_focus: Option<lineage::HistoryTarget>,
+    history_origin: Option<lineage::HistoryTarget>,
+    experiment_result_focus: bool,
 }
 impl Studio {
     pub(super) fn board(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
@@ -43,6 +46,11 @@ impl Studio {
         state.search_keys(ui, narrow, &mut self.drawer);
         let focus = state.focus.take();
         let restore_content = matches!(focus, Some(Focus::Content));
+        let history_focus = match &focus {
+            Some(Focus::ExperimentHistory(target)) => Some(target.clone()),
+            _ => None,
+        };
+        let experiment_result_focus = matches!(focus, Some(Focus::ExperimentResult));
         let browser_focus = match focus {
             Some(Focus::Browser(target)) => Some(target),
             Some(Focus::Content) if !narrow && self.nav.current.document.is_none() => {
@@ -62,6 +70,9 @@ impl Studio {
             browser_focus,
             browser_origin: None,
             browser_search: None,
+            history_focus,
+            history_origin: None,
+            experiment_result_focus,
         };
         let mut restore_drawer = true;
         ui.horizontal_wrapped(|ui| {
@@ -255,7 +266,13 @@ impl Studio {
                 Navigate::Forward => Some(HistoryStep::Forward),
                 _ => None,
             };
-            let origin = if narrow { b.browser_origin } else { None };
+            let origin = b.history_origin.map(Focus::ExperimentHistory).or_else(|| {
+                if narrow {
+                    b.browser_origin.map(Focus::Browser)
+                } else {
+                    None
+                }
+            });
             let previous = self.nav.current.clone();
             if let Err(e) = self.nav.apply(w, cmd) {
                 self.error(e)

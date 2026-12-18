@@ -1,6 +1,6 @@
 # Opt-in SEED experiment history
 
-The SEED history fixture already supplies eight authored milestones, two scope descriptions, two run references, and three relation declarations. A native reader can show these beside the independently evaluated bundle after an explicit association. The history is synthetic and provides no occurrence timestamps, recording sequence, individual authors, raw wider-scan input, execution receipts, or locally accepted decisions. Its milestone IDs retain their authored order and meaning. They cannot supply a historical cut in the imported review journal or local editorial ledger. [History fixture](../fixtures/seed/history.json) · [Domain](DOMAIN.md) · [Timeline UX](UX.md)
+The SEED history fixture already supplies eight authored milestones, two scope descriptions, two run references, and three relation declarations. The reader shows these beside the independently evaluated bundle after an explicit association. The history is synthetic and provides no occurrence timestamps, recording sequence, individual authors, raw wider-scan input, execution receipts, or locally accepted decisions. Its milestone IDs retain their authored order and meaning. They cannot supply a historical cut in the imported review journal or local editorial ledger. [History fixture](../fixtures/seed/history.json) · [Domain](DOMAIN.md) · [Timeline UX](UX.md)
 
 | Authored record | What the exact bundle can show |
 | --- | --- |
@@ -14,7 +14,7 @@ This treatment follows the Domain distinction between the evaluator's finite obs
 
 ## Portable binding
 
-Add one optional declaration to an existing `ExperimentRef` in a separate opt-in example solution. Keep the existing solutions, local mapping and fixtures intact. For the actual file under the existing `seed-data` root, the declaration would be:
+The [explicit example solution](examples/experiments/history.solution.json) adds an optional `history` declaration to `seed-grid`. The two original experiment solutions, local mapping and baseline files remain unchanged. The example uses these exact inputs from the `seed-data` root.
 
 ```json
 {
@@ -33,11 +33,35 @@ Use raw SHA-256 for the three declared digests. Preserve normal provider source 
 
 ## Validation and projection
 
-Use a small strict parser for this specific version. Require `synthetic: true`, supported authored milestone statuses and relation kinds, nonempty bounded text and IDs, unique milestone/run/finding IDs within their own types, unique positive claim revisions, and resolvable local references. The bound contract revision must be present in the authored revision list. Validate run milestones and named views, and validate an optional sample against that run's exact view. Validate explicit shared-input run references as prior distinct authored runs and reject cycles. A typed external identifier such as H-03 may be displayed as a declaration with no target navigation. There is no fallback to another claim, sample, experiment, alias, or newer bundle.
+Use a small strict parser for this specific version. Require `synthetic: true`, supported authored milestone statuses and relation kinds, nonempty bounded text and IDs, unique IDs across milestones, runs and findings, unique positive claim revisions, and resolvable local references. The bound contract revision must be present in the authored revision list. Validate run milestones and named views, and validate an optional sample against that run's exact view. Validate explicit shared-input run references as prior distinct authored runs and reject cycles. A typed external identifier such as H-03 may be displayed as a declaration with no target navigation. There is no fallback to another claim, sample, experiment, alias, or newer bundle.
 
-Expose an absent declaration, available validated authored history, and unavailable declared history as separate read-only states. Each display of available history retains the synthetic label. The optional history projection should have its own structured error state so malformed or missing optional history does not create an experiment finding or prevent intact deterministic inputs from being read. Repository integrity failures continue to honor normal receipt replay. Omit the declaration and serialized projection when absent so legacy manifests and receipt results keep their shape. The history does not enter the editorial ledger, verification queue or relationship index in this slice.
+The optional projection is omitted when history is undeclared. The [source reader](../src/solution/source.rs) only requests the history preview for a declared JSON path. The ordinary preview has a 4 MiB limit. The [history parser](../src/solution/experiment/history.rs) accepts at most 64 KiB with 1–128 entries per collection. [Inventory](SOLUTION-INVENTORY.md) remains independent of the history parser. More than one study can explicitly refer to the same history source. Each association checks its own bundle and pins independently.
 
-The reader already captures inventory files under bindings. Add preview recognition only for an explicitly declared JSON history path. In the example the history bytes are already inside the mapped Data root, so attachment adds one small UTF-8 preview and parse. Bound the history preview and collection sizes explicitly; the normal 4 MiB cap is an upper bound and the fixture needs far less. Keep inventory-only reads free of history decode. Avoid loading arbitrary history files or hashing the dataset twice. [Source reader](../src/solution/source.rs) · [Inventory](SOLUTION-INVENTORY.md)
+## Inspect the synthetic record
+
+Run these commands from the PULSE checkout with the local binary available.
+
+```powershell
+$solution = "docs/examples/experiments/history.solution.json"
+$map = "docs/examples/experiments/local.json"
+pulse solution history $solution --map $map --experiment seed-grid
+pulse solution history $solution --map $map --experiment seed-grid --run RUN-041
+pulse-ui $solution --map $map
+```
+
+The general CLI query gives `pin`, `history` and `recomputed`. History status is `not_declared`, `available` or `unavailable`. The latter includes a reason. The intact contract and CSV remain independently evaluable when the optional history is malformed. Losing a captured repository or the contract itself prevents this read. Selecting a run requires an available history and the exact declared run ID. A finding ID, milestone or a run of another experiment cannot select a row.
+
+With `--run RUN-041`, the result separates the authored milestone, declaration and finding relations from the recomputed view, sample and overlap with the explicitly named shared-input view. `RUN-031` has no selected sample. A null sample leaves all nine coarse points available through the view. The window shows **Show declared history** alongside the protocol. Opening a declared view does not create an attempt, assessment or evidence edge.
+
+## Replay in a new process
+
+```powershell
+$receipt = Join-Path $env:TEMP ("pulse-seed-" + [guid]::NewGuid().ToString() + ".json")
+pulse solution capture $solution --map $map --experiment seed-grid --view fine --sample S013 --state $receipt --keep
+pulse solution history $receipt --replay --experiment seed-grid --run RUN-041
+```
+
+Keep the receipt and its adjacent `.files` directory together. [CLI process tests](../tests/solution_history_cli.rs) change the live history and CSV after capture, then remove and restore one archived blob. Even a matching live history cannot supply a missing retained blob. [Core cases](../tests/solution_history.rs) cover opt-in, bad references, missing data, digest checks and view membership.
 
 ## Acceptance
 

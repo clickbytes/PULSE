@@ -73,6 +73,8 @@ For a [single document](DOCUMENT-COMPARISON.md), use `solution diff FILE --map L
 
 Use `verify migrate DB` to upgrade an existing legacy verification database before inspecting an editorial candidate. [Experiment lineage](EXPERIMENT-LINEAGE.md) uses `solution lineage FILE --map LOCAL --experiment ID [--view VIEW [--against VIEW]]`. Use a retained receipt in place of FILE with `--replay` to recalculate without a live mapping.
 
+[Declared experiment history](EXPERIMENT-HISTORY.md) uses `solution history FILE [--map LOCAL] [--replay] --experiment ID [--run RUN-ID]`. The example pins the synthetic history, contract and dataset independently.
+
 [Read a study inbox](INBOX-CLI.md) with `verify inbox DB --manifest FILE --map LOCAL [--study ID] [--status decision] [--offset N] [--limit N]`. Each call reads a fresh local snapshot.
 
 [Compare recorded challenges](CHALLENGE-CLI.md) with `verify challenges DB --lab LAB --solution SOLUTION [--since FILE]`. A saved point belongs to one store and one scoped history.

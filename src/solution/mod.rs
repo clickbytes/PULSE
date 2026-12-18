@@ -6,6 +6,7 @@ mod draft_cli;
 pub mod evidence;
 pub mod experiment;
 mod experiment_pin;
+mod history_cli;
 pub mod inventory;
 mod manifest;
 mod path_cli;
@@ -52,6 +53,7 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     let mut key = None;
     let mut sample = None;
     let mut experiment = None;
+    let mut run = None;
     let mut view = None;
     let mut against = None;
     let mut replay = false;
@@ -98,6 +100,7 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
             "--select" => key = Some(v.clone()),
             "--sample" => sample = Some(v.clone()),
             "--experiment" => experiment = Some(v.as_str()),
+            "--run" => run = Some(v.as_str()),
             "--view" => view = Some(v.as_str()),
             "--against" => against = Some(v.as_str()),
             "--offset" => offset = v.parse().map_err(|_| Error("invalid offset".into()))?,
@@ -106,7 +109,7 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
             _ => return Err(Error(format!("unknown option {k}"))),
         }
     }
-    if !matches!(action.as_str(), "capture" | "lineage")
+    if !matches!(action.as_str(), "capture" | "lineage" | "history")
         && (experiment.is_some() || view.is_some() || (action != "diff" && sample.is_some()))
     {
         return Err(Error(
@@ -117,6 +120,7 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
         "check" => &[],
         "inspect" | "reopen" => &["--map"],
         "lineage" => &["--map", "--replay", "--experiment", "--view", "--against"],
+        "history" => &["--map", "--replay", "--experiment", "--run"],
         "capture" => &[
             "--map",
             "--state",
@@ -173,7 +177,7 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     if action == "reopen" {
         return Ok(json!(Workspace::reopen(Path::new(file), &map)?));
     }
-    if action == "lineage" {
+    if matches!(action.as_str(), "lineage" | "history") {
         let id = experiment.ok_or_else(|| Error("--experiment ID required".into()))?;
         if against.is_some() && view.is_none() {
             return Err(Error("--against requires --view".into()));
@@ -183,6 +187,9 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
         } else {
             Workspace::load(fs::read_to_string(file)?, &map)?
         };
+        if action == "history" {
+            return history_cli::project(&workspace, id, run);
+        }
         return match (view, against) {
             (Some(left), Some(right)) => Ok(json!(workspace.experiment_overlap(id, left, right)?)),
             (Some(name), None) => Ok(json!(workspace.experiment_view(id, name)?)),

@@ -3,6 +3,8 @@ use super::*;
 use experiment::lineage::{ExperimentLineage, ViewOverlap, ViewSummary};
 use pulse::command::ExperimentFocus;
 use widgets::{identifier, reveal_focus, Lang};
+mod history;
+pub(super) use history::{history, HistoryTarget};
 
 #[cfg(test)]
 mod tests;
@@ -24,12 +26,12 @@ pub(super) struct Report {
 
 impl Studio {
     pub(super) fn project_lineage(&mut self, w: &Arc<SolutionView>) {
-        let Some(request) = self.lineage.request.take() else {
-            return;
-        };
         if self.pending.is_some() {
             return;
         }
+        let Some(request) = self.lineage.request.take() else {
+            return;
+        };
         let snapshot = w.clone();
         self.run(move || {
             let lineage = snapshot.experiment_lineage(&request.experiment)?;

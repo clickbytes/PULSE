@@ -69,8 +69,21 @@ impl Board<'_> {
                 ),
                 |ui| {
                     let pick = self.lineage.draw(ui, l, &exp.id);
-                    let edited = experiment(ui, l, exp, revision, &mut cursor);
-                    if let Some(sample) = pick {
+                    let history =
+                        lineage::history(ui, l, exp, revision, self.history_focus.as_ref());
+                    let edited = experiment(
+                        ui,
+                        l,
+                        exp,
+                        revision,
+                        &mut cursor,
+                        self.experiment_result_focus,
+                    );
+                    if let Some(pick) = history {
+                        self.history_origin = Some(pick.target);
+                        cursor = pick.focus;
+                        true
+                    } else if let Some(sample) = pick {
                         cursor = sample;
                         true
                     } else {
@@ -104,6 +117,7 @@ fn experiment(
     exp: &Experiment,
     revision: &str,
     cursor: &mut ExperimentFocus,
+    result_focus: bool,
 ) -> bool {
     let e = &exp.evaluation;
     let Some(first) = e.views.keys().next() else {
@@ -147,11 +161,15 @@ fn experiment(
     let original = cursor.clone();
     ui.horizontal_wrapped(|ui| {
         for (name, v) in &e.views {
-            reveal_focus(ui.selectable_value(
+            let response = reveal_focus(ui.selectable_value(
                 &mut cursor.view,
                 name.clone(),
                 format!("{name} · {}", v.ids.len()),
             ));
+            if result_focus && cursor.sample.is_none() && name == &cursor.view {
+                response.request_focus();
+                response.scroll_to_me(None);
+            }
         }
     });
     let v = &e.views[&cursor.view];
@@ -231,6 +249,10 @@ fn experiment(
         response.widget_info(|| {
             egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, p.label())
         });
+        if result_focus && selected {
+            response.request_focus();
+            response.scroll_to_me(None);
+        }
         if response.clicked() {
             focus = Some(rank)
         }

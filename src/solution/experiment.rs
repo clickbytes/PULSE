@@ -3,6 +3,7 @@ use super::{manifest::safe, source::Readout, Error, Result};
 use crate::rules::{self, Evaluation};
 use serde::{Deserialize, Serialize};
 
+pub mod history;
 pub mod lineage;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -15,6 +16,8 @@ pub struct ExperimentRef {
     pub dataset: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lineage: Option<lineage::LineageNote>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history: Option<history::HistoryBinding>,
 }
 
 #[derive(Debug, Serialize)]
@@ -31,6 +34,8 @@ pub struct Experiment {
     pub manifest: Artifact,
     pub dataset: Artifact,
     pub evaluation: Evaluation,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub history: Option<history::HistoryProjection>,
 }
 
 impl Experiment {
@@ -72,6 +77,10 @@ impl Experiment {
             }
             text(&dataset.path)
         })?;
+        let history = reference
+            .history
+            .as_ref()
+            .map(|binding| history::project(reference, binding, source, &evaluation));
         Ok(Self {
             id: reference.id.clone(),
             node: reference.node.clone(),
@@ -79,6 +88,7 @@ impl Experiment {
             manifest,
             dataset,
             evaluation,
+            history,
         })
     }
 }

@@ -205,8 +205,13 @@ impl Manifest {
             }
         }
         let mut experiments = BTreeSet::new();
+        let bundle_paths: BTreeSet<_> = self
+            .experiments
+            .iter()
+            .flat_map(|e| [(&e.repo, &e.manifest), (&e.repo, &e.dataset)])
+            .collect();
         for experiment in &self.experiments {
-            let fail = |message| Error(format!("experiments.{}: {message}", experiment.id));
+            let fail = |message: &str| Error(format!("experiments.{}: {message}", experiment.id));
             if !id(&experiment.id) || !experiments.insert(&experiment.id) {
                 return Err(fail("duplicate or invalid id"));
             }
@@ -230,6 +235,21 @@ impl Manifest {
                 return Err(fail(
                     "both artifacts must belong to one Data binding of the study",
                 ));
+            }
+            if let Some(history) = &experiment.history {
+                history.validate().map_err(|error| fail(&error.0))?;
+                if bundle_paths.contains(&(&experiment.repo, &history.path)) {
+                    return Err(fail("history path must be distinct from bundle artifacts"));
+                }
+                if !study.bindings.iter().any(|binding| {
+                    binding.repo == experiment.repo
+                        && binding.role == Role::Data
+                        && binding.relative(&experiment.manifest).is_some()
+                        && binding.relative(&experiment.dataset).is_some()
+                        && binding.relative(&history.path).is_some()
+                }) {
+                    return Err(fail("history and bundle must belong to one Data binding"));
+                }
             }
             if let Some(note) = &experiment.lineage {
                 if note.question.is_none() && note.protocol.is_none() {

@@ -27,6 +27,8 @@ impl BrowserTarget {
 pub(super) enum Focus {
     Content,
     Browser(BrowserTarget),
+    ExperimentHistory(lineage::HistoryTarget),
+    ExperimentResult,
 }
 
 #[derive(Clone, Copy)]
@@ -39,7 +41,7 @@ pub(super) enum HistoryStep {
 struct Departure {
     from: Location,
     to: Location,
-    target: BrowserTarget,
+    target: Focus,
 }
 
 #[derive(Clone, Copy)]
@@ -70,7 +72,8 @@ impl BoardState {
                 .chain(nav.forward.iter().rev())
                 .collect();
             state.departures.retain(|&index, visit| {
-                locations.get(index) == Some(&&visit.from)
+                !matches!(visit.target, Focus::ExperimentHistory(_))
+                    && locations.get(index) == Some(&&visit.from)
                     && locations.get(index + 1) == Some(&&visit.to)
             });
             state.search_return = None;
@@ -122,10 +125,13 @@ impl BoardState {
         nav: &Navigation,
         previous: Location,
         history_step: Option<HistoryStep>,
-        origin: Option<BrowserTarget>,
+        origin: Option<Focus>,
     ) -> bool {
         self.search_return = None;
         if previous == nav.current {
+            if matches!(origin, Some(Focus::ExperimentHistory(_))) {
+                self.focus = Some(Focus::ExperimentResult);
+            }
             return false;
         }
         match history_step {
@@ -140,14 +146,17 @@ impl BoardState {
                 .flatten()
                 .filter(|visit| visit.from == nav.current && visit.to == previous)
                 .map(|visit| visit.target.clone());
-                let drawer = target.is_some();
-                self.focus = Some(target.map_or(Focus::Content, Focus::Browser));
+                let drawer = matches!(target, Some(Focus::Browser(_)));
+                self.focus = Some(target.unwrap_or(Focus::Content));
                 drawer
             }
             None => {
                 let index = nav.history.len().saturating_sub(1);
                 self.departures.split_off(&index);
                 if let Some(target) = origin {
+                    if matches!(target, Focus::ExperimentHistory(_)) {
+                        self.focus = Some(Focus::ExperimentResult);
+                    }
                     self.departures.insert(
                         index,
                         Departure {
