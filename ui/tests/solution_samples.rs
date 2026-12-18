@@ -1,5 +1,8 @@
 use eframe::egui;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use pulse::solution::{Mapping, Workspace};
 use pulse_ui::PulseApp;
 use std::{
@@ -182,12 +185,12 @@ fn fifty_thousand_samples_restore_the_exact_page_and_preserve_manual_paging() {
 
         h.get_by_label("Setup").click();
         h.run();
-        let field = h.get_by_label("Snapshot file").rect();
-        h.query_all_by_role(egui::accesskit::Role::TextInput)
-            .filter(|input| input.rect().top() >= field.bottom())
-            .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
-            .unwrap()
-            .focus();
+        let field = h.get_by_label("Snapshot file");
+        assert_eq!(
+            field.accesskit_node().role(),
+            egui::accesskit::Role::TextInput
+        );
+        field.focus();
         h.run();
         h.event(egui::Event::Text(path.display().to_string()));
         h.run();
