@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const IMPORTER: &str = "research-boilerplate/1+pulse/1";
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Receipt {
     #[serde(default)]
@@ -185,7 +185,7 @@ pub struct Workspace {
     #[serde(skip)]
     pub mapping: Mapping,
 }
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 pub struct Changes {
     pub reasons: BTreeMap<String, Vec<Impact>>,
     pub repositories: Vec<String>,
@@ -288,7 +288,17 @@ impl Workspace {
         Self::build(receipt, map, None)
     }
     pub fn reopen(path: &Path, map: &Mapping) -> Result<Self> {
-        Self::build(Receipt::read(path)?, map, Some(path))
+        Self::reopen_with(path, |_| Ok(map))
+    }
+    /// Choose mappings from the same validated receipt that will supply the view.
+    /// The caller can reject an unexpected replacement before consulting any source.
+    pub fn reopen_with<'a>(
+        path: &Path,
+        choose: impl FnOnce(&Receipt) -> Result<&'a Mapping>,
+    ) -> Result<Self> {
+        let receipt = Receipt::read(path)?;
+        let map = choose(&receipt)?;
+        Self::build(receipt, map, Some(path))
     }
     fn build(mut r: Receipt, map: &Mapping, replay: Option<&Path>) -> Result<Self> {
         let m = Manifest::parse(&r.manifest)?;

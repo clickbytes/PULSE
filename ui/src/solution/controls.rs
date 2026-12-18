@@ -39,7 +39,7 @@ impl Studio {
                     )
                     .clicked()
                 {
-                    self.reload(w)
+                    self.reload()
                 }
                 if self.replay.is_some() {
                     ui.colored_label(
@@ -149,7 +149,7 @@ impl Studio {
                 .clicked()
             {
                 self.mapping.retain(|_, v| !v.path.as_os_str().is_empty());
-                self.reload(w);
+                self.reload();
             }
         });
     }
