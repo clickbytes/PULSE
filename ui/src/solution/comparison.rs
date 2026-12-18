@@ -33,16 +33,25 @@ impl Studio {
         self.comparison = None;
         self.run(move || {
             let empty = Mapping::default();
-            let prior = Workspace::reopen_with(Path::new(&file), |r| {
-                let m = Manifest::parse(&r.manifest)?;
-                if m.lab_id != current.manifest.lab_id
-                    || m.solution_id != current.manifest.solution_id
-                {
-                    return Err(Error("different solution identity".into()));
-                }
-                Ok(maps.get(&scope_key(&m, &r.manifest)).unwrap_or(&empty))
-            })?;
-            ComparisonPanel::prepare(&current, prior, file, &key, sample.as_deref())
+            let ReceiptComparison { session, diff } = current.compare_document_receipt_with(
+                Path::new(&file),
+                &key,
+                sample.as_deref(),
+                |r| {
+                    let m = Manifest::parse(&r.manifest)?;
+                    if m.lab_id != current.manifest.lab_id
+                        || m.solution_id != current.manifest.solution_id
+                    {
+                        return Err(Error("different solution identity".into()));
+                    }
+                    Ok(maps.get(&scope_key(&m, &r.manifest)).unwrap_or(&empty))
+                },
+            )?;
+            Ok(Outcome::DocumentDiff(Box::new(ComparisonPanel {
+                file,
+                session,
+                diff,
+            })))
         })
     }
 

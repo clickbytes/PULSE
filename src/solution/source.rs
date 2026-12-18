@@ -308,23 +308,55 @@ fn validate_reference(path: &str, stamp: &Stamp) -> Result<()> {
     Ok(())
 }
 
-pub fn archived(dir: &Path, v: &Version, m: &Manifest, repo: &str) -> Result<Readout> {
+fn archive_directory(dir: &Path) -> Result<()> {
     let meta = dir.symlink_metadata()?;
     if !meta.is_dir() || meta.is_symlink() {
         return Err(Error("invalid archive directory".into()));
     }
+    Ok(())
+}
+
+fn archived_blob(dir: &Path, path: &str, stamp: &Stamp, read_text: bool) -> Result<Vec<u8>> {
+    validate_reference(path, stamp)?;
+    let (actual, data) = checked_file(
+        &dir.join(&stamp.hash),
+        read_text && stamp.bytes <= PREVIEW_LIMIT,
+        None,
+    )?;
+    if actual != *stamp {
+        return Err(Error(format!("digest mismatch for {path}")));
+    }
+    Ok(data)
+}
+
+pub(super) fn archived_selected(
+    dir: &Path,
+    v: &Version,
+    wants_text: impl Fn(&str) -> bool,
+) -> Result<Readout> {
+    archive_directory(dir)?;
     let mut out = Readout::default();
     for (path, stamp) in &v.files {
-        validate_reference(path, stamp)?;
-        let read_text = preview(m, repo, path);
-        let (actual, data) = checked_file(&dir.join(&stamp.hash), read_text, None)?;
-        if actual != *stamp {
-            return Err(Error(format!("digest mismatch for {path}")));
-        }
+        let read_text = wants_text(path);
+        let data = archived_blob(dir, path, stamp, read_text)?;
         if read_text {
             out.preview(path, stamp.bytes, || Ok(data))?;
         }
-        out.files.insert(path.clone(), actual);
     }
+    Ok(out)
+}
+
+/// Read additional selected content against the stamp already verified by the inventory pass.
+pub(super) fn archived_preview(dir: &Path, path: &str, stamp: &Stamp) -> Result<Option<String>> {
+    archive_directory(dir)?;
+    let data = archived_blob(dir, path, stamp, true)?;
+    Ok((stamp.bytes <= PREVIEW_LIMIT)
+        .then(|| String::from_utf8(data).ok())
+        .flatten())
+}
+
+pub fn archived(dir: &Path, v: &Version, m: &Manifest, repo: &str) -> Result<Readout> {
+    let mut out = archived_selected(dir, v, |path| preview(m, repo, path))?;
+    out.files = v.files.clone();
     Ok(out)
 }

@@ -1,5 +1,5 @@
 use super::*;
-use std::sync::Weak;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 #[derive(Clone, Debug)]
 pub(in crate::solution) struct ExperimentHit {
@@ -16,71 +16,50 @@ struct Row {
     terms: Vec<String>,
 }
 
-#[derive(Default)]
-pub(super) struct Discovery {
-    workspace: Weak<SolutionView>,
-    rows: Vec<Row>,
-    sample_views: Option<BTreeMap<String, Vec<usize>>>,
-    last: Option<(String, String, Vec<ExperimentHit>)>,
-}
-
-impl Discovery {
-    pub(super) fn search(
-        &mut self,
-        w: &Arc<SolutionView>,
-        node: &str,
-        query: &str,
-    ) -> &[ExperimentHit] {
-        if self.workspace.as_ptr() != Arc::as_ptr(w) {
-            *self = Self {
-                workspace: Arc::downgrade(w),
-                rows: rows(w),
-                ..Self::default()
-            };
+pub(super) fn search(
+    w: &SolutionView,
+    scope: &BTreeSet<String>,
+    query: &str,
+    stop: &AtomicBool,
+) -> Option<Vec<ExperimentHit>> {
+    let query = query.trim();
+    let folded = query.to_lowercase();
+    let mut hits = Vec::new();
+    for row in rows(w, scope, stop)? {
+        if stop.load(Relaxed) {
+            return None;
         }
-        let query = query.trim();
-        if self
-            .last
-            .as_ref()
-            .is_none_or(|(n, q, _)| n != node || q != query)
+        let mut exact = false;
+        if let Some(view) = w
+            .view
+            .experiments
+            .get(&row.hit.experiment)
+            .filter(|experiment| {
+                !query.is_empty() && experiment.evaluation.samples.contains_key(query)
+            })
+            .and_then(|experiment| experiment.evaluation.views.get(&row.hit.view))
         {
-            let scope = w.manifest.scope(node);
-            let exact = !query.is_empty()
-                && w.view
-                    .experiments
-                    .values()
-                    .any(|e| scope.contains(&e.node) && e.evaluation.samples.contains_key(query));
-            let samples = if exact {
-                self.sample_views
-                    .get_or_insert_with(|| sample_index(w, &self.rows))
-                    .get(query)
-                    .map_or(&[][..], Vec::as_slice)
-            } else {
-                &[]
-            };
-            let folded = query.to_lowercase();
-            let hits = self
-                .rows
-                .iter()
-                .enumerate()
-                .filter(|(_, row)| scope.contains(&row.hit.node))
-                .filter_map(|(index, row)| {
-                    let exact_sample = samples.binary_search(&index).is_ok();
-                    (exact_sample || row.terms.iter().any(|term| term.contains(&folded))).then(
-                        || ExperimentHit {
-                            sample: exact_sample.then(|| query.into()),
-                            ..row.hit.clone()
-                        },
-                    )
-                })
-                .collect();
-            self.last = Some((node.into(), query.into(), hits));
+            for ids in view.ids.chunks(256) {
+                if stop.load(Relaxed) {
+                    return None;
+                }
+                if ids.iter().any(|id| id == query) {
+                    exact = true;
+                    break;
+                }
+            }
         }
-        &self.last.as_ref().unwrap().2
+        if exact || row.terms.iter().any(|term| term.contains(&folded)) {
+            hits.push(ExperimentHit {
+                sample: exact.then(|| query.into()),
+                ..row.hit
+            });
+        }
     }
+    Some(hits)
 }
 
-fn rows(w: &SolutionView) -> Vec<Row> {
+fn rows(w: &SolutionView, scope: &BTreeSet<String>, stop: &AtomicBool) -> Option<Vec<Row>> {
     let studies: BTreeMap<_, _> = w
         .manifest
         .nodes
@@ -89,6 +68,12 @@ fn rows(w: &SolutionView) -> Vec<Row> {
         .collect();
     let mut rows = Vec::new();
     for reference in &w.manifest.experiments {
+        if stop.load(Relaxed) {
+            return None;
+        }
+        if !scope.contains(&reference.node) {
+            continue;
+        }
         let study = studies
             .get(reference.node.as_str())
             .copied()
@@ -117,6 +102,9 @@ fn rows(w: &SolutionView) -> Vec<Row> {
         );
         terms.push(claim.to_lowercase());
         for view in e.views.keys() {
+            if stop.load(Relaxed) {
+                return None;
+            }
             let mut terms = terms.clone();
             terms.push(view.to_lowercase());
             rows.push(Row {
@@ -129,27 +117,7 @@ fn rows(w: &SolutionView) -> Vec<Row> {
             });
         }
     }
-    rows
-}
-
-fn sample_index(w: &SolutionView, rows: &[Row]) -> BTreeMap<String, Vec<usize>> {
-    let mut samples = BTreeMap::<String, Vec<usize>>::new();
-    for (index, row) in rows.iter().enumerate() {
-        if let Some(view) = w
-            .view
-            .experiments
-            .get(&row.hit.experiment)
-            .and_then(|experiment| experiment.evaluation.views.get(&row.hit.view))
-        {
-            for sample in &view.ids {
-                let views = samples.entry(sample.clone()).or_default();
-                if views.last() != Some(&index) {
-                    views.push(index);
-                }
-            }
-        }
-    }
-    samples
+    Some(rows)
 }
 
 #[cfg(test)]
@@ -173,28 +141,22 @@ mod tests {
     }
 
     #[test]
-    fn sample_index_is_lazy_and_replaced_with_its_workspace() {
-        let mut discovery = Discovery::default();
-        let original = Arc::new(workspace());
-        assert_eq!(discovery.search(&original, "lab", "C-017").len(), 3);
-        assert!(discovery.sample_views.is_none());
-        assert_eq!(discovery.search(&original, "lab", "S013").len(), 2);
-        let index = discovery.sample_views.as_ref().unwrap();
-        assert_eq!(index["S013"].len(), 2);
-        let original_index = index["S013"].as_ptr();
-        assert_eq!(discovery.search(&original, "seed", "S013").len(), 1);
-        assert_eq!(
-            discovery.sample_views.as_ref().unwrap()["S013"].as_ptr(),
-            original_index
-        );
-        assert_eq!(Arc::strong_count(&original), 1);
+    fn exact_sample_search_preserves_scope_case_and_unavailable_experiments() {
+        let w = workspace();
+        let stop = AtomicBool::new(false);
+        let all = w.manifest.scope("lab");
+        let seed = w.manifest.scope("seed");
+        assert_eq!(search(&w, &all, "C-017", &stop).unwrap().len(), 3);
+        assert_eq!(search(&w, &all, " S013 ", &stop).unwrap().len(), 2);
+        assert_eq!(search(&w, &seed, "S013", &stop).unwrap().len(), 1);
+        assert!(search(&w, &seed, "s013", &stop).unwrap().is_empty());
 
         let mut replacement = workspace();
         replacement.view.experiments.remove("seed-grid");
-        let replacement = Arc::new(replacement);
-        assert!(discovery.search(&replacement, "seed", "S013").is_empty());
-        assert!(discovery.sample_views.is_none());
-        let hits = discovery.search(&replacement, "seed", "seed-grid");
+        assert!(search(&replacement, &seed, "S013", &stop)
+            .unwrap()
+            .is_empty());
+        let hits = search(&replacement, &seed, "seed-grid", &stop).unwrap();
         assert_eq!(hits.len(), 1);
         assert!(hits[0].view.is_empty());
         assert!(hits[0].claim.is_none());

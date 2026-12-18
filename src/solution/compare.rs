@@ -1,6 +1,9 @@
 //! Read-only comparison of one exact document key in two resolved workspaces.
+mod retained;
+
 use super::{
-    manifest::safe, BTreeMap, BTreeSet, Document, Error, Provider, Result, Role, Workspace,
+    manifest::safe, BTreeMap, BTreeSet, Document, Error, Manifest, Mapping, Projection, Provider,
+    Receipt, Result, Role, Workspace,
 };
 use serde::Serialize;
 
@@ -19,6 +22,12 @@ pub struct DocumentComparison {
     pub markdown: Option<MarkdownDiff>,
     pub fields: Option<FieldDiff>,
     pub sample_comparison: SampleComparison,
+}
+
+#[derive(Debug)]
+pub struct ReceiptComparison {
+    pub session: String,
+    pub diff: DocumentComparison,
 }
 
 #[derive(Debug, Serialize)]
@@ -155,63 +164,121 @@ impl Workspace {
         key: &str,
         sample: Option<&str>,
     ) -> Result<DocumentComparison> {
-        if self.manifest.lab_id != before.manifest.lab_id
-            || self.manifest.solution_id != before.manifest.solution_id
-        {
-            return Err(Error("different solution identity".into()));
-        }
-        let pieces: Vec<_> = key.splitn(4, '/').collect();
-        let [lab, node, repo, path] = pieces.as_slice() else {
-            return Err(Error(
-                "expected an exact scoped Markdown document key".into(),
-            ));
+        compare_document(self.into(), before.into(), key, sample)
+    }
+
+    /// Validate one saved receipt and compare the selected document without
+    /// mounting its entire retained Folder workspace.
+    pub fn compare_document_receipt_with<'a>(
+        &self,
+        path: &std::path::Path,
+        key: &str,
+        sample: Option<&str>,
+        choose: impl FnOnce(&Receipt) -> Result<&'a Mapping>,
+    ) -> Result<ReceiptComparison> {
+        let receipt = Receipt::read(path)?;
+        let map = choose(&receipt)?;
+        let session = receipt.session.clone();
+        let diff = if retained::supported(&receipt) {
+            let manifest = Manifest::parse(&receipt.manifest)?;
+            let view = retained::project(path, &manifest, &receipt, key)?;
+            compare_document(
+                self.into(),
+                ComparisonView {
+                    manifest: &manifest,
+                    receipt: &receipt,
+                    view: &view,
+                },
+                key,
+                sample,
+            )?
+        } else {
+            let prior = Workspace::build(receipt, map, Some(path))?;
+            self.compare_document(&prior, key, sample)?
         };
-        if *lab != self.manifest.lab_id
-            || node.is_empty()
-            || repo.is_empty()
-            || !safe(node)
-            || !safe(repo)
-            || !safe(path)
-            || !path.ends_with(".md")
-        {
-            return Err(Error(
-                "expected an exact scoped Markdown document key".into(),
-            ));
-        }
-        if sample.is_some_and(|id| id.trim().is_empty()) {
-            return Err(Error("sample key must not be empty".into()));
-        }
-        let (before_side, before_doc) = document(before, key, node, repo, path, sample);
-        let (after_side, after_doc) = document(self, key, node, repo, path, sample);
-        let differences = match (before_doc, after_doc) {
-            (Some(before), Some(after)) => (
-                Some(markdown(&before.raw, &after.raw)),
-                Some(fields(&before.fields, &after.fields)),
-            ),
-            (Some(before), None) if matches!(after_side.state, DocumentState::Absent { .. }) => (
-                Some(markdown(&before.raw, "")),
-                Some(fields(&before.fields, &BTreeMap::new())),
-            ),
-            (None, Some(after)) if matches!(before_side.state, DocumentState::Absent { .. }) => (
-                Some(markdown("", &after.raw)),
-                Some(fields(&BTreeMap::new(), &after.fields)),
-            ),
-            _ => (None, None),
-        };
-        let sample_comparison = compare_sample(sample, &before_side.state, &after_side.state);
-        Ok(DocumentComparison {
-            key: key.into(),
-            sample: sample.map(str::to_owned),
-            before: before_side,
-            after: after_side,
-            markdown: differences.0,
-            fields: differences.1,
-            sample_comparison,
-        })
+        Ok(ReceiptComparison { session, diff })
     }
 }
 
-fn location(workspace: &Workspace, repo: &str, path: &str) -> SourceLocation {
+#[derive(Clone, Copy)]
+struct ComparisonView<'a> {
+    manifest: &'a Manifest,
+    receipt: &'a Receipt,
+    view: &'a Projection,
+}
+
+impl<'a> From<&'a Workspace> for ComparisonView<'a> {
+    fn from(workspace: &'a Workspace) -> Self {
+        Self {
+            manifest: &workspace.manifest,
+            receipt: &workspace.receipt,
+            view: &workspace.view,
+        }
+    }
+}
+
+fn compare_document(
+    after: ComparisonView<'_>,
+    before: ComparisonView<'_>,
+    key: &str,
+    sample: Option<&str>,
+) -> Result<DocumentComparison> {
+    if after.manifest.lab_id != before.manifest.lab_id
+        || after.manifest.solution_id != before.manifest.solution_id
+    {
+        return Err(Error("different solution identity".into()));
+    }
+    let pieces: Vec<_> = key.splitn(4, '/').collect();
+    let [lab, node, repo, path] = pieces.as_slice() else {
+        return Err(Error(
+            "expected an exact scoped Markdown document key".into(),
+        ));
+    };
+    if *lab != after.manifest.lab_id
+        || node.is_empty()
+        || repo.is_empty()
+        || !safe(node)
+        || !safe(repo)
+        || !safe(path)
+        || !path.ends_with(".md")
+    {
+        return Err(Error(
+            "expected an exact scoped Markdown document key".into(),
+        ));
+    }
+    if sample.is_some_and(|id| id.trim().is_empty()) {
+        return Err(Error("sample key must not be empty".into()));
+    }
+    let (before_side, before_doc) = document(before, key, node, repo, path, sample);
+    let (after_side, after_doc) = document(after, key, node, repo, path, sample);
+    let differences = match (before_doc, after_doc) {
+        (Some(before), Some(after)) => (
+            Some(markdown(&before.raw, &after.raw)),
+            Some(fields(&before.fields, &after.fields)),
+        ),
+        (Some(before), None) if matches!(after_side.state, DocumentState::Absent { .. }) => (
+            Some(markdown(&before.raw, "")),
+            Some(fields(&before.fields, &BTreeMap::new())),
+        ),
+        (None, Some(after)) if matches!(before_side.state, DocumentState::Absent { .. }) => (
+            Some(markdown("", &after.raw)),
+            Some(fields(&BTreeMap::new(), &after.fields)),
+        ),
+        _ => (None, None),
+    };
+    let sample_comparison = compare_sample(sample, &before_side.state, &after_side.state);
+    Ok(DocumentComparison {
+        key: key.into(),
+        sample: sample.map(str::to_owned),
+        before: before_side,
+        after: after_side,
+        markdown: differences.0,
+        fields: differences.1,
+        sample_comparison,
+    })
+}
+
+fn location(workspace: ComparisonView<'_>, repo: &str, path: &str) -> SourceLocation {
     let version = workspace.receipt.versions.get(repo);
     let file = version.and_then(|version| version.files.get(path));
     SourceLocation {
@@ -225,7 +292,7 @@ fn location(workspace: &Workspace, repo: &str, path: &str) -> SourceLocation {
 }
 
 fn document<'a>(
-    workspace: &'a Workspace,
+    workspace: ComparisonView<'a>,
     key: &str,
     node: &str,
     repo: &str,
@@ -276,7 +343,7 @@ fn document<'a>(
 }
 
 fn measurement(
-    workspace: &Workspace,
+    workspace: ComparisonView<'_>,
     document: &Document,
     sample: Option<&str>,
 ) -> MeasurementState {

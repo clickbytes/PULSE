@@ -247,24 +247,21 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
         "diff" => {
             let key = key.ok_or_else(|| Error("--select document key required".into()))?;
             let empty = Mapping::default();
-            let before = Workspace::reopen_with(state()?, |r| {
-                let m = Manifest::parse(&r.manifest)?;
-                if m.lab_id != w.manifest.lab_id || m.solution_id != w.manifest.solution_id {
-                    return Err(Error("different solution identity".into()));
-                }
-                Ok(prior_map
-                    .as_ref()
-                    .unwrap_or(if r.manifest_hash == w.receipt.manifest_hash {
-                        &map
-                    } else {
-                        &empty
-                    }))
-            })?;
-            Ok(json!(w.compare_document(
-                &before,
-                &key,
-                sample.as_deref()
-            )?))
+            let comparison =
+                w.compare_document_receipt_with(state()?, &key, sample.as_deref(), |r| {
+                    let m = Manifest::parse(&r.manifest)?;
+                    if m.lab_id != w.manifest.lab_id || m.solution_id != w.manifest.solution_id {
+                        return Err(Error("different solution identity".into()));
+                    }
+                    Ok(prior_map.as_ref().unwrap_or(
+                        if r.manifest_hash == w.receipt.manifest_hash {
+                            &map
+                        } else {
+                            &empty
+                        },
+                    ))
+                })?;
+            Ok(json!(comparison.diff))
         }
         "compare" => Ok(json!(w.changes(&Receipt::read(state()?)?)?)),
         _ => Err(Error(format!("unknown solution command {action}"))),

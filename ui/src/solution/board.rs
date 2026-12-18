@@ -246,6 +246,9 @@ impl Studio {
             });
         }
         state.search_field = b.browser_search;
+        if state.search_field.is_some() {
+            state.focus = b.browser_focus.take().map(Focus::Browser);
+        }
         if let Some(cmd) = b.out {
             let history_step = match cmd {
                 Navigate::Back => Some(HistoryStep::Back { restore_drawer }),
@@ -353,14 +356,33 @@ impl Board<'_> {
             Self::restore_browser_focus(search.clone());
             self.browser_focus = None;
         }
-        widgets::reveal_focus(ui.checkbox(all, l.t("Whole solution", "Całe rozwiązanie")));
+        let scope_changed =
+            widgets::reveal_focus(ui.checkbox(all, l.t("Whole solution", "Całe rozwiązanie")))
+                .changed();
+        if search.changed() || scope_changed {
+            self.browser_focus = None;
+        }
         let scope = if *all {
             &self.w.manifest.entry
         } else {
             &self.nav.current.node
         };
+        let hits = match lists.search(ui.ctx(), w, scope, q) {
+            lists::Status::Ready(hits) => hits,
+            lists::Status::Searching => {
+                ui.label(l.t("Searching research…", "Wyszukiwanie w badaniach…"));
+                return;
+            }
+            lists::Status::Unavailable => {
+                ui.label(l.t("Search unavailable", "Wyszukiwanie niedostępne"));
+                if self.browser_focus.take().is_some() {
+                    Self::restore_browser_focus(search);
+                }
+                return;
+            }
+        };
         if !self.w.manifest.experiments.is_empty() {
-            let hits = lists.experiments(w, scope, q);
+            let hits = &hits.experiments;
             ui.weak(format!(
                 "{} · {}",
                 l.t("Experiment results", "Wyniki eksperymentów"),
@@ -385,7 +407,7 @@ impl Board<'_> {
                 self.experiment_hit(ui, hit);
             }
         }
-        let hits = lists.search(self.w, scope, q);
+        let hits = &hits.documents;
         ui.weak(format!(
             "{} · {}",
             l.t("Documents", "Dokumenty"),

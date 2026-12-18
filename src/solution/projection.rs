@@ -164,8 +164,8 @@ impl Projection {
                     if self.series.contains_key(&key) {
                         continue;
                     }
-                    match serde_json::from_str::<Series>(text) {
-                        Ok(s) if !s.unit.trim().is_empty() && !s.samples.is_empty() => {
+                    match decode_series(text) {
+                        Some(s) => {
                             self.series_stats.insert(key.clone(), SeriesStats::new(&s));
                             self.series.insert(key, s);
                         }
@@ -178,29 +178,9 @@ impl Projection {
                     continue;
                 }
                 let key = format!("{}/{}/{repo}/{path}", m.lab_id, n.id);
-                let mut doc = Document {
-                    node: n.id.clone(),
-                    repo: repo.into(),
-                    path: path.clone(),
-                    id: rel.into(),
-                    kind: "markdown".into(),
-                    fields: BTreeMap::new(),
-                    raw: text.clone(),
-                    links: BTreeMap::new(),
-                    measurement: None,
-                };
-                if let Some((kind, filename)) = rel.split_once('/') {
-                    let alias = filename.strip_suffix(".md").unwrap_or(filename);
-                    if record::KINDS.contains(&kind) && record::is_id(alias) {
-                        match record::parse(kind, alias, text) {
-                            Ok(r) => {
-                                doc.fields = r.fields;
-                                doc.id = r.id;
-                                doc.kind = r.dir;
-                            }
-                            Err(e) => self.problems.push(format!("{key}: {e}")),
-                        }
-                    }
+                let (doc, problem) = decode_document(&n.id, repo, path, rel, text.clone());
+                if let Some(problem) = problem {
+                    self.problems.push(format!("{key}: {problem}"));
                 }
                 self.documents.insert(key, doc);
             }
@@ -241,13 +221,7 @@ impl Projection {
                 }
             }
             if let Some(key) = d.fields.get("measurement") {
-                if self.series.contains_key(key)
-                    && key.split_once('/').is_some_and(|(repo, path)| {
-                        m.uses(repo).any(|(n, b)| {
-                            n.id == d.node && b.role == Role::Data && b.relative(path).is_some()
-                        })
-                    })
-                {
+                if self.series.contains_key(key) && measurement_bound(m, &d.node, key) {
                     d.measurement = Some(key.clone());
                     self.consumers
                         .entry(key.clone())
@@ -273,17 +247,127 @@ impl Projection {
             .map_or(&[], Vec::as_slice)
     }
     pub fn search(&self, scope: &BTreeSet<String>, query: &str) -> Vec<String> {
-        let q = query.to_lowercase();
-        self.documents
-            .iter()
-            .filter(|(k, d)| {
-                scope.contains(&d.node)
-                    && (q.is_empty()
-                        || k.to_lowercase().contains(&q)
-                        || d.raw.to_lowercase().contains(&q))
-            })
-            .map(|(k, _)| k.clone())
-            .collect()
+        self.search_while(scope, query, || true).unwrap()
+    }
+
+    /// Cancel between documents and discard any partial results.
+    pub fn search_while(
+        &self,
+        scope: &BTreeSet<String>,
+        query: &str,
+        mut keep_going: impl FnMut() -> bool,
+    ) -> Option<Vec<String>> {
+        let folded = query.to_lowercase();
+        let mut results = Vec::new();
+        for (key, doc) in &self.documents {
+            if !keep_going() {
+                return None;
+            }
+            if scope.contains(&doc.node)
+                && (folded.is_empty()
+                    || key.to_lowercase().contains(&folded)
+                    || doc.raw.to_lowercase().contains(&folded))
+            {
+                results.push(key.clone());
+            }
+        }
+        Some(results)
+    }
+}
+
+pub(super) fn decode_document(
+    node: &str,
+    repo: &str,
+    path: &str,
+    relative: &str,
+    text: String,
+) -> (Document, Option<String>) {
+    let parsed = relative.split_once('/').and_then(|(kind, filename)| {
+        let alias = filename.strip_suffix(".md").unwrap_or(filename);
+        (record::KINDS.contains(&kind) && record::is_id(alias))
+            .then(|| record::parse(kind, alias, &text))
+    });
+    let mut doc = Document {
+        node: node.into(),
+        repo: repo.into(),
+        path: path.into(),
+        id: relative.into(),
+        kind: "markdown".into(),
+        fields: BTreeMap::new(),
+        raw: text,
+        links: BTreeMap::new(),
+        measurement: None,
+    };
+    let mut problem = None;
+    match parsed {
+        Some(Ok(record)) => {
+            doc.fields = record.fields;
+            doc.id = record.id;
+            doc.kind = record.dir;
+        }
+        Some(Err(error)) => problem = Some(error),
+        None => {}
+    }
+    (doc, problem)
+}
+
+pub(super) fn decode_series(text: &str) -> Option<Series> {
+    serde_json::from_str::<Series>(text)
+        .ok()
+        .filter(|s| !s.unit.trim().is_empty() && !s.samples.is_empty())
+}
+
+pub(super) fn measurement_bound(m: &Manifest, node: &str, key: &str) -> bool {
+    key.split_once('/').is_some_and(|(repo, path)| {
+        m.uses(repo)
+            .any(|(n, b)| n.id == node && b.role == Role::Data && b.relative(path).is_some())
+    })
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+
+    #[test]
+    fn search_keeps_raw_query_whitespace_and_unicode_and_can_discard_partial_results() {
+        let mut projection = Projection::default();
+        for (key, node, text) in [
+            ("a.md", "main", "Pomiary Średniej wartości"),
+            ("b.md", "main", "Średniej wartości"),
+            ("c.md", "other", "Pomiary Średniej wartości"),
+        ] {
+            projection.documents.insert(
+                key.into(),
+                Document {
+                    node: node.into(),
+                    repo: "claims".into(),
+                    path: key.into(),
+                    id: key.into(),
+                    kind: "claim".into(),
+                    fields: Default::default(),
+                    raw: text.into(),
+                    links: Default::default(),
+                    measurement: None,
+                },
+            );
+        }
+        let scope = BTreeSet::from(["main".to_string()]);
+        let q = " ŚREDNIEJ";
+        assert_eq!(projection.search(&scope, q), ["a.md"]);
+        assert_eq!(projection.search(&scope, q.trim()), ["a.md", "b.md"]);
+        assert_eq!(
+            projection.search_while(&scope, q, || true),
+            Some(vec!["a.md".into()])
+        );
+        let mut checks = 0;
+        assert_eq!(
+            projection.search_while(&scope, q, || {
+                checks += 1;
+                checks == 1
+            }),
+            None
+        );
+        assert_eq!(checks, 2);
     }
 }
 

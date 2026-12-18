@@ -133,7 +133,11 @@ pub(super) fn document_key(key: &str) -> Option<(&str, &str, &str, &str)> {
     Some((lab, node, repo, path))
 }
 
-fn check_selection(r: &Receipt, manifest: &Manifest, view: &mut Projection) -> Result<()> {
+pub(super) fn check_selection(
+    r: &Receipt,
+    manifest: &Manifest,
+    view: &mut Projection,
+) -> Result<()> {
     let Some(key) = &r.selected else {
         return Ok(());
     };

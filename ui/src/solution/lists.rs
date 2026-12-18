@@ -3,13 +3,14 @@ use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 mod discovery;
+mod search;
 pub(super) use discovery::ExperimentHit;
+pub(super) use search::Status;
 
 #[derive(Default)]
 pub(super) struct Lists {
     dashboard: Option<(String, Rows)>,
-    search: Option<(String, String, Vec<String>)>,
-    experiments: discovery::Discovery,
+    search: search::Search,
 }
 #[derive(Default)]
 pub(super) struct Rows {
@@ -28,25 +29,14 @@ impl Lists {
         }
         &self.dashboard.as_ref().unwrap().1
     }
-    pub fn search(&mut self, w: &SolutionView, node: &str, query: &str) -> &[String] {
-        if self
-            .search
-            .as_ref()
-            .is_none_or(|(id, q, _)| id != node || q != query)
-        {
-            let hits = w.view.search(&w.manifest.scope(node), query);
-            self.search = Some((node.into(), query.into(), hits));
-        }
-        &self.search.as_ref().unwrap().2
-    }
-
-    pub fn experiments(
+    pub fn search(
         &mut self,
+        ctx: &egui::Context,
         w: &Arc<SolutionView>,
         node: &str,
         query: &str,
-    ) -> &[ExperimentHit] {
-        self.experiments.search(w, node, query)
+    ) -> Status<'_> {
+        self.search.poll(ctx, w, node, query)
     }
 }
 impl Rows {
@@ -89,7 +79,7 @@ impl Rows {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn demo() -> Box<SolutionView> {
+    pub(super) fn demo() -> Box<SolutionView> {
         let mut local: Mapping =
             serde_json::from_str(include_str!("../../../docs/examples/solution/local.json"))
                 .unwrap();
@@ -112,13 +102,19 @@ mod tests {
         studio.install(demo(), false);
         let w = studio.workspace.clone().unwrap();
         let lists = &mut studio.lists;
+        let ctx = egui::Context::default();
         for node in ["program", "latency", "replication", "program"] {
             let scope = w.manifest.scope(node);
             for query in ["", "opÓź", "C-0013", ""] {
-                let hits = lists.search(&w, node, query);
-                assert_eq!(hits, w.view.search(&scope, query));
-                let ptr = hits.as_ptr();
-                assert_eq!(ptr, lists.search(&w, node, query).as_ptr());
+                let Status::Ready(hits) = lists.search(&ctx, &w, node, query) else {
+                    panic!("small query should complete inline");
+                };
+                assert_eq!(hits.documents, w.view.search(&scope, query));
+                let ptr = hits.documents.as_ptr();
+                let Status::Ready(cached) = lists.search(&ctx, &w, node, query) else {
+                    panic!("unchanged query should keep its results");
+                };
+                assert_eq!(ptr, cached.documents.as_ptr());
             }
             let rows = lists.dashboard(&w, node, &scope);
             assert_eq!(rows.uses, w.view.search(&scope, "").len());
@@ -141,6 +137,6 @@ mod tests {
             }
         }
         studio.install(demo(), false);
-        assert!(studio.lists.dashboard.is_none() && studio.lists.search.is_none());
+        assert!(studio.lists.dashboard.is_none());
     }
 }
