@@ -6,7 +6,10 @@
 #   pwsh -File tools/windows_window.ps1
 # Environment: OUT (default <checkout>\window-out), TARGET_DIR (default cargo's own target folder),
 # PULSE_UI_FEATURES (wgpu: build with --features wgpu and run the window with PULSE_RENDERER=wgpu;
-# empty: the default glow window; any other value stops the run).
+# empty: the default glow window; any other value stops the run),
+# PULSE_WINDOW_OFFSCREEN (1: the window opens outside every screen, without focus or a taskbar
+# button, so a run on a person's desktop never shows a window or takes their keys; 0: a normal
+# window. Default: 1, except in CI, where GitHub sets CI=true and the default stays 0).
 # The window is stopped by its process id: CloseMainWindow, then Stop-Process after 10 s. Its exit
 # code goes to OUT\window-exit.txt (the K6 evidence).
 $ErrorActionPreference = 'Stop'
@@ -39,6 +42,10 @@ try {
     cargo build -q -p pulse-ui --release @featureArgs
     if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
     Write-Host "renderer: $(if ($env:PULSE_RENDERER) { $env:PULSE_RENDERER } else { 'glow (default)' })"
+    if ($null -eq $env:PULSE_WINDOW_OFFSCREEN) {
+        $env:PULSE_WINDOW_OFFSCREEN = if ($env:CI -eq 'true') { '0' } else { '1' }
+    }
+    Write-Host "window: $(if ($env:PULSE_WINDOW_OFFSCREEN -eq '1') { 'off-screen, no focus' } else { 'on screen' })"
     $exe = Join-Path $targetDir 'release\pulse-ui.exe'
 
     $repo = Join-Path $work 'half-life-3'
@@ -80,6 +87,30 @@ try {
     }
     $portNo = (Get-Content $port -Raw).Trim()
     Write-Host "window pid $($win.Id) port $portNo"
+    if ($env:PULSE_WINDOW_OFFSCREEN -eq '1') {
+        # Evidence that the person's desktop was left alone: the window lies outside the virtual
+        # screen and is not the foreground window. Checked again after the walkthrough.
+        Add-Type -Namespace PulseCheck -Name User32 -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
+public struct RECT { public int Left, Top, Right, Bottom; }
+'@
+        function Test-Offscreen([string]$when) {
+            $win.Refresh()
+            $h = $win.MainWindowHandle
+            if ($h -eq [IntPtr]::Zero) { throw "off-screen check ($when): the window has no main window handle" }
+            $r = New-Object PulseCheck.User32+RECT
+            $null = [PulseCheck.User32]::GetWindowRect($h, [ref]$r)
+            $vx = [PulseCheck.User32]::GetSystemMetrics(76); $vy = [PulseCheck.User32]::GetSystemMetrics(77)
+            $vw = [PulseCheck.User32]::GetSystemMetrics(78); $vh = [PulseCheck.User32]::GetSystemMetrics(79)
+            $overlaps = $r.Right -gt $vx -and $r.Left -lt ($vx + $vw) -and $r.Bottom -gt $vy -and $r.Top -lt ($vy + $vh)
+            $front = [PulseCheck.User32]::GetForegroundWindow() -eq $h
+            Write-Host "off-screen check ($when): rect $($r.Left),$($r.Top),$($r.Right),$($r.Bottom); screens $vx,$vy ${vw}x$vh; foreground $front"
+            if ($overlaps -or $front) { throw "off-screen check ($when): the window is visible on a screen or has the focus" }
+        }
+        Test-Offscreen 'start'
+    }
 
     $py = if (Get-Command py -ErrorAction SilentlyContinue) { @('py', '-3') } else { @('python') }
     function Invoke-Client([string]$outFile, [string[]]$clientArgs) {
@@ -99,6 +130,7 @@ try {
     Invoke-Client $null @('command', '{"command":"select","arg":"C-0013"}') | Out-Null
     Start-Sleep -Seconds 1
     Invoke-Client (Join-Path $out 'screenshot.txt') @('screenshot', 'windows-c0013.png') | Out-Null
+    if ($env:PULSE_WINDOW_OFFSCREEN -eq '1' -and -not $win.HasExited) { Test-Offscreen 'end' }
     $wf = Get-Count 'FAIL' $wt
     $af = Get-Count 'FAIL' $at
     Write-Host "walkthrough: $(Get-Count 'PASS' $wt) PASS, $wf FAIL"

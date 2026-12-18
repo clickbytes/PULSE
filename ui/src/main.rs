@@ -76,11 +76,27 @@ fn main() -> eframe::Result {
             refuse_start(&e.to_string());
         }
     }
+    let mut viewport = eframe::egui::ViewportBuilder::default()
+        .with_title("PULSE")
+        .with_icon(window_icon())
+        .with_inner_size(size);
+    match offscreen() {
+        Ok(true) => {
+            // For automated runs on a person's desktop (tools/windows_window.ps1): the window is
+            // placed far outside every screen, never takes focus and has no taskbar button, so it
+            // cannot be seen or receive the person's keys. It still draws every frame, so the
+            // control channel and its screenshots work as usual.
+            viewport = viewport
+                .with_position([-20000.0, -20000.0])
+                .with_active(false)
+                .with_taskbar(false);
+            ignore_console_interrupts();
+        }
+        Ok(false) => {}
+        Err(e) => refuse_start(&e),
+    }
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("PULSE")
-            .with_icon(window_icon())
-            .with_inner_size(size),
+        viewport,
         renderer,
         #[cfg(feature = "wgpu")]
         wgpu_options: wgpu_configuration(),
@@ -99,6 +115,43 @@ fn main() -> eframe::Result {
     };
     eframe::run_native("PULSE", options, Box::new(move |_cc| Ok(Box::new(timed))))
 }
+
+/// Whether `PULSE_WINDOW_OFFSCREEN` asks for the off-screen window: "1" yes, "0" or unset no.
+fn offscreen() -> Result<bool, String> {
+    match std::env::var("PULSE_WINDOW_OFFSCREEN") {
+        Err(std::env::VarError::NotPresent) => Ok(false),
+        Err(e) => Err(format!("PULSE_WINDOW_OFFSCREEN: {e}")),
+        Ok(v) => match v.as_str() {
+            "1" => Ok(true),
+            "0" | "" => Ok(false),
+            other => Err(format!(
+                "PULSE_WINDOW_OFFSCREEN must be 1 or 0, not {other:?}"
+            )),
+        },
+    }
+}
+
+/// An off-screen window is stopped by its process id (CloseMainWindow), never by Ctrl+C. A
+/// Ctrl+C sent to the console it shares with other processes must not end it in the middle of
+/// a run (seen on 2026-12-18: exit code 0xC000013A during the attack).
+#[cfg(windows)]
+fn ignore_console_interrupts() {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn SetConsoleCtrlHandler(
+            handler: Option<unsafe extern "system" fn(u32) -> i32>,
+            add: i32,
+        ) -> i32;
+    }
+    // SAFETY: a null handler with `add` = TRUE only tells Windows that this process ignores
+    // Ctrl+C; no memory is passed or kept.
+    unsafe {
+        SetConsoleCtrlHandler(None, 1);
+    }
+}
+
+#[cfg(not(windows))]
+fn ignore_console_interrupts() {}
 
 /// The window icon: the pulse mark of `panels::logo` (`theme::ACCENT_TEXT`) on a dark rounded square,
 /// drawn into 64x64 RGBA with a distance-to-segment coverage and 4x4 supersampling.
