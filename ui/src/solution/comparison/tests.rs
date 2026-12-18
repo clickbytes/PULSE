@@ -162,7 +162,12 @@ fn archive_action_requires_retention_and_does_not_borrow_local_sources() {
     workspace.save(&receipt, false).unwrap();
     studio.compare_archive(&workspace, receipt.display().to_string());
     finish(&mut studio);
-    assert!(studio.failed && studio.message.contains("requires a retained receipt"));
+    assert!(!studio.failed && studio.message.is_empty());
+    assert!(studio
+        .comparison_actions
+        .failure_reason()
+        .unwrap()
+        .contains("requires a retained receipt"));
     assert!(studio.comparison.is_none());
 
     studio.settings = true;
@@ -195,7 +200,12 @@ fn archive_action_requires_retention_and_does_not_borrow_local_sources() {
         .unwrap();
     studio.compare_archive(&workspace, wrong.display().to_string());
     finish(&mut studio);
-    assert!(studio.failed && studio.message.contains("different solution identity"));
+    assert!(!studio.failed && studio.message.is_empty());
+    assert!(studio
+        .comparison_actions
+        .failure_reason()
+        .unwrap()
+        .contains("different solution identity"));
 
     let damaged = dir.path().join("damaged.json");
     workspace.save(&damaged, true).unwrap();
@@ -211,6 +221,51 @@ fn archive_action_requires_retention_and_does_not_borrow_local_sources() {
     studio.nav.current.sample = Some("unknown".into());
     studio.compare_archive(&workspace, damaged.display().to_string());
     assert!(studio.pending.is_none());
+}
+
+#[test]
+fn archive_error_leaves_other_desks_alone_and_drops_stale_selection_or_workspace() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("missing.json").display().to_string();
+    let (mut studio, workspace) = mounted();
+    studio.compare_archive(&workspace, file.clone());
+    studio.checks.shown = true;
+    finish(&mut studio);
+    assert!(studio.checks.shown);
+    assert!(!studio.failed && studio.message.is_empty());
+    assert!(studio.comparison_actions.failure_reason().is_some());
+
+    studio.comparison_actions = Default::default();
+    studio.checks.shown = false;
+    studio.compare_archive(&workspace, file.clone());
+    studio
+        .nav
+        .apply(&workspace, Navigate::Sample("A-04".into()))
+        .unwrap();
+    finish(&mut studio);
+    assert!(studio.comparison_actions.failure_reason().is_none());
+    assert!(!studio.failed && studio.message.is_empty());
+
+    let stale = ArchiveFailure {
+        workspace: Arc::downgrade(&workspace),
+        location: studio.nav.current.clone(),
+        file,
+        reason: Error("stale archive error".into()),
+    };
+    studio.install(Box::new(crate::solution::testkit::workspace()), false);
+    let remount = studio.workspace.clone().unwrap();
+    studio
+        .nav
+        .apply(
+            &remount,
+            Navigate::DocumentSample {
+                document: CLAIM.into(),
+                sample: "A-04".into(),
+            },
+        )
+        .unwrap();
+    studio.archive_comparison_failed(stale, &egui::Context::default());
+    assert!(studio.comparison_actions.failure_reason().is_none());
 }
 
 #[test]

@@ -19,6 +19,13 @@ pub(super) struct ComparisonPanel {
     focus_close: Cell<Option<u64>>,
 }
 
+pub(super) struct ArchiveFailure {
+    workspace: std::sync::Weak<SolutionView>,
+    location: pulse::command::Location,
+    file: String,
+    reason: Error,
+}
+
 impl Studio {
     pub(super) fn compare_selected(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
         let Some(key) = self.nav.current.document.clone() else {
@@ -82,10 +89,11 @@ impl Studio {
     ) {
         let current = w.clone();
         let maps = (entry == Entry::Setup).then(|| self.prefs.maps.clone());
+        let archive_location = (entry == Entry::Research).then(|| self.nav.current.clone());
         self.comparison = None;
         self.run(move || {
             let empty = Mapping::default();
-            let ReceiptComparison { session, diff } = current.compare_document_receipt_with(
+            let result = current.compare_document_receipt_with(
                 Path::new(&file),
                 &key,
                 sample.as_deref(),
@@ -106,7 +114,19 @@ impl Studio {
                         .and_then(|maps| maps.get(&scope_key(&m, &r.manifest)))
                         .unwrap_or(&empty))
                 },
-            )?;
+            );
+            let ReceiptComparison { session, diff } = match (result, archive_location) {
+                (Ok(result), _) => result,
+                (Err(reason), Some(location)) => {
+                    return Ok(Outcome::ArchiveComparisonFailed(Box::new(ArchiveFailure {
+                        workspace: Arc::downgrade(&current),
+                        location,
+                        file,
+                        reason,
+                    })));
+                }
+                (Err(reason), None) => return Err(reason),
+            };
             Ok(Outcome::DocumentDiff(Box::new(ComparisonPanel {
                 file,
                 session,
@@ -118,6 +138,39 @@ impl Studio {
         })
     }
 
+    fn comparison_unobscured(&self) -> bool {
+        self.active && !self.startup.shown && self.wizard.is_none()
+    }
+
+    fn comparison_board_visible(&self) -> bool {
+        self.comparison_unobscured()
+            && !self.settings
+            && !self.checks.shown
+            && !self.drawer
+            && !self.drafts.shown
+            && !self.inbox.shown
+    }
+
+    pub(super) fn archive_comparison_failed(
+        &mut self,
+        failure: ArchiveFailure,
+        ctx: &egui::Context,
+    ) {
+        if self.nav.current != failure.location
+            || !self
+                .workspace
+                .as_ref()
+                .is_some_and(|workspace| Arc::as_ptr(workspace) == failure.workspace.as_ptr())
+        {
+            return;
+        }
+        let focus = self
+            .comparison_board_visible()
+            .then(|| ctx.cumulative_frame_nr());
+        self.comparison_actions
+            .failed(failure.location, failure.file, failure.reason.0, focus);
+    }
+
     pub(super) fn compared_document(&mut self, panel: Box<ComparisonPanel>, ctx: &egui::Context) {
         if !self
             .workspace
@@ -126,23 +179,14 @@ impl Studio {
         {
             return;
         }
-        let unobscured = self.active && !self.startup.shown && self.wizard.is_none();
         let matches = panel.matches(&self.nav.current);
-        if matches && unobscured && panel.entry == Entry::Setup && self.settings {
+        if matches && self.comparison_unobscured() && panel.entry == Entry::Setup && self.settings {
             self.settings = false;
             self.inbox.close();
             self.drafts.shown = false;
             self.checks.shown = false;
             self.drawer = false;
-        } else if matches
-            && unobscured
-            && panel.entry == Entry::Research
-            && !self.settings
-            && !self.checks.shown
-            && !self.drawer
-            && !self.drafts.shown
-            && !self.inbox.shown
-        {
+        } else if matches && panel.entry == Entry::Research && self.comparison_board_visible() {
             panel.focus_close.set(Some(ctx.cumulative_frame_nr()));
         } else {
             self.message = format!(
@@ -197,7 +241,8 @@ impl ComparisonPanel {
                         close = button.clicked();
                         ui.label(&d.key);
                     });
-                    ui.weak(&self.file);
+                    ui.weak(l.t("Compared archive", "Porównane archiwum"));
+                    ui.add(egui::Label::new(&self.file).wrap());
                     identifier(
                         ui,
                         l.t("Compared snapshot session", "Sesja porównywanego zapisu"),

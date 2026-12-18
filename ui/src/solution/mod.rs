@@ -188,6 +188,7 @@ enum Outcome {
     Saved(String),
     CreatedManifest(wizard::Created),
     DocumentDiff(Box<comparison::ComparisonPanel>),
+    ArchiveComparisonFailed(Box<comparison::ArchiveFailure>),
     Compared(Changes),
     Captured(
         String,
@@ -434,6 +435,9 @@ impl Studio {
                 self.message = s;
             }
             Ok(Outcome::DocumentDiff(d)) => self.compared_document(d, ctx),
+            Ok(Outcome::ArchiveComparisonFailed(failure)) => {
+                self.archive_comparison_failed(*failure, ctx)
+            }
             Ok(Outcome::Compared(c)) => {
                 self.basis = Basis::Manual;
                 self.changes = Some(c);

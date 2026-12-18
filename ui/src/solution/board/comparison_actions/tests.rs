@@ -49,6 +49,7 @@ fn keyboard_compares_the_active_sample_and_returns_to_its_opener() {
     assert!(h.state().model.solution.pending.is_none());
     press(&mut h, "Run comparison");
     h.get_by_label("Document comparison");
+    h.get_by_label("Compared archive");
     h.get_by_label("A-02 · Same measurement and unit");
     h.get_by_label("18.4 ms");
     h.get_by_label("24.7 ms");
@@ -84,6 +85,46 @@ fn keyboard_compares_the_active_sample_and_returns_to_its_opener() {
     assert_eq!(s.nav.current.sample.as_deref(), Some("A-02"));
     assert!(Arc::ptr_eq(s.workspace.as_ref().unwrap(), &mounted));
     assert!(!setup.exists());
+}
+
+#[test]
+fn keyboard_archive_failure_is_inline_and_returns_focus_to_the_same_opener() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("unretained.json");
+    let workspace = workspace();
+    workspace.save(&file, false).unwrap();
+    let mut app = PulseApp::new(None);
+    let s = &mut app.model.solution;
+    s.active = true;
+    s.install(Box::new(workspace), false);
+    s.save_path = file.display().to_string();
+    let mounted = s.workspace.clone().unwrap();
+    s.nav
+        .apply(
+            &mounted,
+            Navigate::DocumentSample {
+                document: KEY.into(),
+                sample: "A-02".into(),
+            },
+        )
+        .unwrap();
+    let mut h = Harness::builder()
+        .with_size(VIEW)
+        .with_accessibility_check(true)
+        .with_max_steps(80)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    press(&mut h, "Compare document");
+    press(&mut h, "Run comparison");
+    h.get_by_label("Archive comparison failed");
+    h.get_by_label("Attempted archive");
+    h.get_by_label(file.to_str().unwrap());
+    h.get_by_label("document archive comparison requires a retained receipt");
+    assert!(h.get_by_label("Compare document").is_focused());
+    let s = &mut h.state_mut().model.solution;
+    assert!(!s.failed && s.message.is_empty());
+    s.save_path = temp.path().join("different.json").display().to_string();
+    h.run();
+    assert!(h.query_by_label("Archive comparison failed").is_none());
 }
 
 #[cfg(feature = "snapshots")]

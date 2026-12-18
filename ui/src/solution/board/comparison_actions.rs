@@ -9,6 +9,13 @@ pub(in crate::solution) struct Actions {
     picker: ReceiptPicker,
     expanded: bool,
     return_focus: bool,
+    failure: Option<Failure>,
+}
+
+struct Failure {
+    file: String,
+    reason: String,
+    focus_frame: Option<u64>,
 }
 
 pub(super) enum Action {
@@ -17,6 +24,35 @@ pub(super) enum Action {
 }
 
 impl Actions {
+    fn select(&mut self, location: &Location) {
+        if self.location.as_ref() != Some(location) {
+            *self = Self {
+                location: Some(location.clone()),
+                ..Default::default()
+            };
+        }
+    }
+
+    pub(in crate::solution) fn failed(
+        &mut self,
+        location: Location,
+        file: String,
+        reason: String,
+        focus_frame: Option<u64>,
+    ) {
+        self.select(&location);
+        self.failure = Some(Failure {
+            file,
+            reason,
+            focus_frame,
+        });
+    }
+
+    #[cfg(test)]
+    pub(in crate::solution) fn failure_reason(&self) -> Option<&str> {
+        self.failure.as_ref().map(|failure| failure.reason.as_str())
+    }
+
     pub(super) fn show(
         &mut self,
         ui: &mut Ui,
@@ -26,18 +62,32 @@ impl Actions {
         settings: &Preferences,
         setup: &str,
     ) -> Option<Action> {
-        if self.location.as_ref() != Some(location) {
-            *self = Self {
-                location: Some(location.clone()),
-                ..Default::default()
-            };
-        }
+        self.select(location);
         let opener = reveal_focus(
             ui.selectable_label(self.expanded, l.t("Compare document", "Porównaj dokument")),
         );
-        if std::mem::take(&mut self.return_focus) {
+        let failure = self
+            .failure
+            .as_mut()
+            .filter(|failure| failure.file == self.picker.path(setup));
+        let focus_error = failure.as_ref().and_then(|failure| failure.focus_frame)
+            == Some(ui.ctx().cumulative_frame_nr());
+        if std::mem::take(&mut self.return_focus) || focus_error {
             opener.request_focus();
             opener.scroll_to_me(None);
+        }
+        if let Some(failure) = failure {
+            failure.focus_frame = None;
+            ui.colored_label(
+                theme::AMBER(),
+                l.t(
+                    "Archive comparison failed",
+                    "Nie udało się porównać archiwum",
+                ),
+            );
+            ui.weak(l.t("Attempted archive", "Sprawdzane archiwum"));
+            ui.add(egui::Label::new(&failure.file).wrap());
+            ui.weak(&failure.reason);
         }
         if opener.clicked() {
             self.expanded = !self.expanded;
@@ -68,7 +118,11 @@ impl Actions {
         .clicked()
         {
             self.expanded = false;
+            self.failure = None;
             return Some(Action::Compare(file.to_owned()));
+        }
+        if changed {
+            self.failure = None;
         }
         changed.then_some(Action::Changed)
     }
