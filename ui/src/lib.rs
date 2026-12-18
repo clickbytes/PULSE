@@ -134,6 +134,8 @@ impl PulseApp {
         app.model.store = store;
         if let Some(path) = solution {
             app.model.solution.open(path);
+        } else if repo_path.is_none() {
+            app.model.solution.start_if_registered();
         }
         if had_saved && (same_repo || solution.is_some()) {
             app.model.ui = UiState {

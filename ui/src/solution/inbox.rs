@@ -29,6 +29,17 @@ pub(super) struct Response {
     focus: Option<InboxKey>,
 }
 impl Panel {
+    pub fn review_counts(&self) -> Option<[usize; 3]> {
+        let mounted = self.loaded.as_ref()?;
+        let mut totals = [0; 3];
+        for g in &mounted.inbox.groups {
+            totals[0] += g.counts.decisions;
+            totals[1] += g.counts.work;
+            totals[2] += g.counts.blocked;
+        }
+        Some(totals)
+    }
+
     pub fn detail_open(&self) -> bool {
         self.selected.is_some()
     }

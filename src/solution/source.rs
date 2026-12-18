@@ -68,7 +68,13 @@ impl Readout {
         Ok(())
     }
 }
-fn git(m: &Manifest, id: &str, local: &Local, pin: Option<&Version>) -> Result<(Version, Readout)> {
+fn git(
+    m: &Manifest,
+    id: &str,
+    local: &Local,
+    pin: Option<&Version>,
+    preview_text: bool,
+) -> Result<(String, Readout)> {
     let g = Git::open(&local.path)?;
     if !g.is_toplevel() {
         return Err(Error("choose repository root".into()));
@@ -85,7 +91,7 @@ fn git(m: &Manifest, id: &str, local: &Local, pin: Option<&Version>) -> Result<(
     let sha = g.commit(rev)?;
     let algo = if sha.len() == 40 { "sha1" } else { "sha256" };
     let entries = g.recursive_inventory(&sha)?;
-    let mut batch = g.batch()?;
+    let mut batch = preview_text.then(|| g.batch()).transpose()?;
     let mut out = Readout::default();
     for row in entries.split_terminator('\0') {
         let (head, path) = row
@@ -112,18 +118,11 @@ fn git(m: &Manifest, id: &str, local: &Local, pin: Option<&Version>) -> Result<(
                 bytes,
             },
         );
-        if preview(m, id, path) {
+        if let Some(batch) = batch.as_mut().filter(|_| preview(m, id, path)) {
             out.preview(path, bytes, || batch.read_blob(object))?;
         }
     }
-    Ok((
-        Version {
-            provider: Provider::Git,
-            revision: format!("{algo}:{sha}"),
-            files: out.files.clone(),
-        },
-        out,
-    ))
+    Ok((format!("{algo}:{sha}"), out))
 }
 
 fn checked_file(
@@ -221,30 +220,57 @@ fn scan(m: &Manifest, id: &str, base: &Path, preview_text: bool) -> Result<Reado
     Ok(out)
 }
 
+fn read_source(
+    m: &Manifest,
+    id: &str,
+    local: &Local,
+    pin: Option<&Version>,
+    preview_text: bool,
+) -> Result<(String, Readout)> {
+    if pin.is_some_and(|v| v.provider != local.provider) {
+        return Err(Error("provider mismatch".into()));
+    }
+    if local.provider == Provider::Git {
+        return git(m, id, local, pin, preview_text);
+    }
+    let out = scan(m, id, &local.path, preview_text)?;
+    if scan(m, id, &local.path, false)?.files != out.files {
+        return Err(Error("folder changed while reading".into()));
+    }
+    let revision = format!("sha256:{}", digest(&serde_json::to_vec(&out.files)?));
+    Ok((revision, out))
+}
+
 pub fn read(
     m: &Manifest,
     id: &str,
     local: &Local,
     pin: Option<&Version>,
 ) -> Result<(Version, Readout)> {
-    if pin.is_some_and(|v| v.provider != local.provider) {
-        return Err(Error("provider mismatch".into()));
-    }
-    if local.provider == Provider::Git {
-        return git(m, id, local, pin);
-    }
-    let out = scan(m, id, &local.path, true)?;
-    if scan(m, id, &local.path, false)?.files != out.files {
-        return Err(Error("folder changed while reading".into()));
-    }
-    let revision = format!("sha256:{}", digest(&serde_json::to_vec(&out.files)?));
+    let (revision, out) = read_source(m, id, local, pin, true)?;
     Ok((
         Version {
-            provider: Provider::Folder,
+            provider: local.provider,
             revision,
             files: out.files.clone(),
         },
         out,
+    ))
+}
+
+pub(super) fn inventory(
+    manifest: &Manifest,
+    repository: &str,
+    local: &Local,
+) -> Result<(Version, Vec<String>)> {
+    let (revision, out) = read_source(manifest, repository, local, None, false)?;
+    Ok((
+        Version {
+            provider: local.provider,
+            revision,
+            files: out.files,
+        },
+        out.problems,
     ))
 }
 

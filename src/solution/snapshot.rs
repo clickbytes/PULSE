@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const IMPORTER: &str = "research-boilerplate/1+pulse/1";
+pub(super) const CAPTURE_UNAVAILABLE: &str = "unavailable at capture";
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Receipt {
@@ -359,8 +360,7 @@ impl Workspace {
                 }
                 Err(e) => {
                     if replay.is_none() {
-                        r.missing
-                            .insert(id.clone(), "unavailable at capture".into());
+                        r.missing.insert(id.clone(), CAPTURE_UNAVAILABLE.into());
                     }
                     view.unavailable.insert(id.clone(), e.0);
                 }
@@ -400,74 +400,88 @@ impl Workspace {
         Ok(())
     }
     pub fn changes(&self, old: &Receipt) -> Result<Changes> {
-        let prior = Manifest::parse(&old.manifest)?;
-        let m = &self.manifest;
-        if prior.lab_id != m.lab_id || prior.solution_id != m.solution_id {
-            return Err(Error("different solution identity".into()));
-        }
-        let repositories: Vec<_> = prior
-            .repositories
-            .iter()
-            .chain(&m.repositories)
-            .map(|r| r.id.clone())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .filter(|id| {
-                old.versions.get(id) != self.receipt.versions.get(id)
-                    || old.missing.get(id) != self.receipt.missing.get(id)
-            })
-            .collect();
-        let mut files: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for id in &repositories {
-            let before = old.versions.get(id);
-            let after = self.receipt.versions.get(id);
-            files.insert(id.clone(), changed_files(before, after));
-        }
-        let before = bindings(&prior);
-        let after = bindings(m);
-        let studies: BTreeSet<_> = before.keys().chain(after.keys()).copied().collect();
-        let mut evidence: BTreeMap<String, Vec<Impact>> = BTreeMap::new();
-        for id in studies {
-            let previous = before.get(id);
-            let current = after.get(id);
-            let mut reasons = BTreeSet::new();
-            if previous != current {
-                reasons.insert(Impact::BindingsChanged);
-            }
-            let scopes: BTreeSet<_> = previous
-                .into_iter()
-                .chain(current)
-                .flatten()
-                .filter(|(repo, _, _)| files.contains_key(*repo))
-                .map(|&(repo, _, root)| (repo, root))
-                .collect();
-            for (repo, root) in scopes {
-                let available = self.receipt.versions.contains_key(repo);
-                if old.versions.contains_key(repo) != available {
-                    reasons.insert(Impact::Availability {
-                        repo: repo.into(),
-                        available,
-                    });
-                    continue;
-                }
-                for path in files_under(&files[repo], root) {
-                    reasons.insert(Impact::Input {
-                        repo: repo.into(),
-                        path: path.clone(),
-                    });
-                }
-            }
-            if !reasons.is_empty() {
-                evidence.insert(id.into(), reasons.into_iter().collect());
-            }
-        }
-        let affected = evidence.keys().cloned().collect();
-        Ok(Changes {
-            reasons: evidence,
-            files,
-            repositories,
-            affected,
-            manifest_changed: old.manifest_hash != self.receipt.manifest_hash,
-        })
+        compare_inventories(
+            &self.manifest,
+            &self.receipt.manifest_hash,
+            &self.receipt.versions,
+            &self.receipt.missing,
+            old,
+        )
     }
+}
+
+pub(super) fn compare_inventories(
+    m: &Manifest,
+    manifest_hash: &str,
+    versions: &BTreeMap<String, Version>,
+    missing: &BTreeMap<String, String>,
+    old: &Receipt,
+) -> Result<Changes> {
+    let prior = Manifest::parse(&old.manifest)?;
+    if prior.lab_id != m.lab_id || prior.solution_id != m.solution_id {
+        return Err(Error("different solution identity".into()));
+    }
+    let repositories: Vec<_> = prior
+        .repositories
+        .iter()
+        .chain(&m.repositories)
+        .map(|r| r.id.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .filter(|id| {
+            old.versions.get(id) != versions.get(id) || old.missing.get(id) != missing.get(id)
+        })
+        .collect();
+    let mut files: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for id in &repositories {
+        let before = old.versions.get(id);
+        let after = versions.get(id);
+        files.insert(id.clone(), changed_files(before, after));
+    }
+    let before = bindings(&prior);
+    let after = bindings(m);
+    let studies: BTreeSet<_> = before.keys().chain(after.keys()).copied().collect();
+    let mut evidence: BTreeMap<String, Vec<Impact>> = BTreeMap::new();
+    for id in studies {
+        let previous = before.get(id);
+        let current = after.get(id);
+        let mut reasons = BTreeSet::new();
+        if previous != current {
+            reasons.insert(Impact::BindingsChanged);
+        }
+        let scopes: BTreeSet<_> = previous
+            .into_iter()
+            .chain(current)
+            .flatten()
+            .filter(|(repo, _, _)| files.contains_key(*repo))
+            .map(|&(repo, _, root)| (repo, root))
+            .collect();
+        for (repo, root) in scopes {
+            let available = versions.contains_key(repo);
+            if old.versions.contains_key(repo) != available {
+                reasons.insert(Impact::Availability {
+                    repo: repo.into(),
+                    available,
+                });
+                continue;
+            }
+            for path in files_under(&files[repo], root) {
+                reasons.insert(Impact::Input {
+                    repo: repo.into(),
+                    path: path.clone(),
+                });
+            }
+        }
+        if !reasons.is_empty() {
+            evidence.insert(id.into(), reasons.into_iter().collect());
+        }
+    }
+    let affected = evidence.keys().cloned().collect();
+    Ok(Changes {
+        reasons: evidence,
+        files,
+        repositories,
+        affected,
+        manifest_changed: old.manifest_hash != manifest_hash,
+    })
 }

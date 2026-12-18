@@ -11,6 +11,10 @@ impl Studio {
             if ui.button("PL / EN").clicked() {
                 self.prefs.pl = !self.prefs.pl
             }
+            if self.startup.shown {
+                return;
+            }
+            self.review_button(ui, l);
             if let Some(w) = w {
                 if let Some((path, revision, id)) = self.inspector_target(w) {
                     if ui
@@ -120,6 +124,9 @@ impl Studio {
                 self.review_form(ui, l);
             }
             self.history_form(ui, l);
+            if let Some(w) = w {
+                self.registration_form(ui, l, w);
+            }
             self.bookmark_list(ui, l);
             self.creator(ui, l);
             self.widget_options(ui, l);
@@ -167,7 +174,7 @@ impl Studio {
                 .clicked()
             {
                 self.mapping.retain(|_, v| !v.path.as_os_str().is_empty());
-                self.reload();
+                self.reload_sources(true);
             }
         });
     }
@@ -179,7 +186,12 @@ impl Studio {
                     self.load(true)
                 }
                 if let Some(w) = self.workspace.clone() {
-                    if let Some(v) = self.prefs.visits.get(&identity(&w.manifest)) {
+                    if let Some(v) = self
+                        .prefs
+                        .visits
+                        .get(&self.opened_from.visit_key(&w.manifest))
+                        .filter(|_| self.startup.active.is_none())
+                    {
                         ui.weak(format!(
                             "{} · {}",
                             l.t("Confirmed visit", "Potwierdzona wizyta"),
@@ -241,12 +253,24 @@ impl Studio {
                         let keep = self.keep;
                         let selection = self.nav.current.clone();
                         let confirm = eligible && std::mem::take(&mut self.confirm);
+                        let registration = self.startup.active.clone().filter(|_| confirm);
+                        let origin = self.opened_from.clone();
                         self.run(move || {
+                            if let Some(reg) = &registration {
+                                if !origin.manifest_path().is_some_and(|p| reg.matches(p, &w)) {
+                                    return Err(Error(
+                                        "startup location changed, reopen before confirming".into(),
+                                    ));
+                                }
+                            }
                             pins::save(&w, Path::new(&file), keep, selection)?;
-                            let visit = confirm
+                            let visit = (confirm && registration.is_none())
                                 .then(|| Visit::from_snapshot(file.clone(), &w))
                                 .transpose()?;
-                            Ok(Outcome::Captured(file, visit))
+                            let updated = registration
+                                .map(|r| r.with_baseline(&w, Path::new(&file)).map(Box::new))
+                                .transpose()?;
+                            Ok(Outcome::Captured(file, visit, updated))
                         })
                     }
                 }
@@ -299,6 +323,7 @@ impl Studio {
                                 self.workspace = None;
                                 self.opened_from = OpenedFrom::Memory;
                                 self.bookmarks.active = None;
+                                self.startup.installed();
                                 self.replay = None;
                                 if !self.folder.trim().is_empty() {
                                     self.mapping.insert(

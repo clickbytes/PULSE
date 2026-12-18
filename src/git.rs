@@ -117,9 +117,11 @@ impl Git {
                 "-C",
             ])
             .arg(&self.dir)
-            .env("GIT_NO_LAZY_FETCH", "1")
             .args(args)
             .envs(env.iter().copied())
+            // A partial clone may need metadata that was never downloaded.
+            .env("GIT_NO_LAZY_FETCH", "1")
+            .env("GIT_ALLOW_PROTOCOL", "")
             .output()
             .map_err(|e| match e.kind() {
                 std::io::ErrorKind::NotFound => Error(format!("Git executable unavailable: {e}")),
@@ -515,6 +517,7 @@ impl Git {
             .arg(&self.dir)
             .args(["cat-file", "--batch"])
             .env("GIT_NO_LAZY_FETCH", "1")
+            .env("GIT_ALLOW_PROTOCOL", "")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

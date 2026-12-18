@@ -83,7 +83,9 @@ pub(super) fn seed_named_target(store: &mut VerificationStore, suffix: &str, tar
 pub(super) fn settle(h: &mut Harness<'_, PulseApp>) {
     for _ in 0..400 {
         h.step();
-        if h.state().model.solution.pending.is_none() {
+        if h.state().model.solution.pending.is_none()
+            && !h.state().model.solution.startup.checking()
+        {
             h.run();
             let studio = &h.state().model.solution;
             assert!(!studio.failed, "{}", studio.message);

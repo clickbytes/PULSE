@@ -14,6 +14,7 @@ mod navigation;
 mod pins;
 mod reviews;
 mod routes;
+mod startup;
 #[cfg(test)]
 mod testkit;
 mod visits;
@@ -46,6 +47,7 @@ pub(crate) struct Preferences {
     recent: Vec<String>,
     snapshots: Vec<String>,
     bookmarks: Vec<bookmarks::Slot>,
+    startup: Vec<startup::Entry>,
     hidden: Vec<Widget>,
     visits: std::collections::BTreeMap<String, Visit>,
 }
@@ -58,6 +60,7 @@ pub(crate) struct Studio {
     desk: exchange::Desk,
     drafts: drafts::Desk,
     bookmarks: bookmarks::Panel,
+    startup: startup::Panel,
     editorial: editorial::Editor,
     checks: checks::Checks,
     reviews: reviews::Reviews,
@@ -97,7 +100,20 @@ enum OpenedFrom {
     Receipt(PathBuf),
 }
 
+fn at_path(key: String, path: &Path) -> String {
+    format!("{key}/file/{}", digest(path.as_os_str().as_encoded_bytes()))
+}
+
 impl OpenedFrom {
+    fn visit_key(&self, m: &Manifest) -> String {
+        let key = identity(m);
+        if let Some(path) = self.manifest_path() {
+            at_path(key, path)
+        } else {
+            key
+        }
+    }
+
     fn manifest_path(&self) -> Option<&Path> {
         match self {
             Self::Manifest { path, .. } => Some(path),
@@ -125,10 +141,15 @@ enum Read {
     Invalid(String, String),
 }
 enum Comparison {
+    Registered(
+        Box<pulse::solution::startup::Registration>,
+        Result<Option<Changes>>,
+    ),
     Previous(Option<Changes>),
     Confirmed(Result<Changes>),
 }
 enum Outcome {
+    Registered(Box<pulse::solution::startup::Registration>),
     Bookmark(Box<bookmarks::Response>),
     Inbox(Box<inbox::Response>),
     Lineage(Box<lineage::Report>),
@@ -141,7 +162,11 @@ enum Outcome {
     Saved(String),
     DocumentDiff(Box<comparison::ComparisonPanel>),
     Compared(Changes),
-    Captured(String, Option<Visit>),
+    Captured(
+        String,
+        Option<Visit>,
+        Option<Box<pulse::solution::startup::Registration>>,
+    ),
 }
 impl Studio {
     pub fn open_mapped(&mut self, p: &Path, map: &Path) {
@@ -189,18 +214,24 @@ impl Studio {
     }
     fn read_workspace(&mut self, read: impl FnOnce() -> Result<Read> + Send + 'static) {
         let visits = self.prefs.visits.clone();
+        let registrations = self.prefs.startup.clone();
+        let previous_origin = self.opened_from.clone();
         let previous = self.workspace.clone();
         self.run(move || match read()? {
             Read::Invalid(raw, error) => Ok(Outcome::Invalid(raw, error)),
             Read::Loaded(w, origin) => {
+                if let Some(comparison) = startup::comparison(&registrations, &origin, &w) {
+                    return Ok(Outcome::Prepared(w, origin, comparison));
+                }
                 let visit = visits
-                    .get(&identity(&w.manifest))
+                    .get(&origin.visit_key(&w.manifest))
                     .filter(|_| !origin.replay());
                 let comparison = match visit {
                     Some(v) => Comparison::Confirmed(v.compare(&w)),
                     None => Comparison::Previous(
                         previous
                             .as_ref()
+                            .filter(|_| previous_origin.manifest_path() == origin.manifest_path())
                             .and_then(|old| w.changes(&old.receipt).ok()),
                     ),
                 };
@@ -215,8 +246,20 @@ impl Studio {
             self.file.clone()
         };
         let maps = self.prefs.maps.clone();
+        let registered = self.prefs.startup.clone();
         self.read_workspace(move || {
             let path = std::path::absolute(file.trim())?;
+            if !replay {
+                if let Some(w) = startup::open_known(&registered, &path) {
+                    return Ok(Read::Loaded(
+                        Box::new(w?),
+                        OpenedFrom::Manifest {
+                            path,
+                            mapping: None,
+                        },
+                    ));
+                }
+            }
             let empty = Mapping::default();
             let w = if replay {
                 Workspace::reopen_with(&path, |receipt| {
@@ -231,7 +274,7 @@ impl Studio {
                     Ok(m) => m,
                     Err(e) => return Ok(Read::Invalid(raw, e.0)),
                 };
-                let key = scope_key(&manifest, &raw);
+                let key = at_path(scope_key(&manifest, &raw), &path);
                 Workspace::load(raw, maps.get(&key).unwrap_or(&empty))?
             };
             let origin = if replay {
@@ -255,6 +298,10 @@ impl Studio {
         })
     }
     fn reload(&mut self) {
+        self.reload_sources(false)
+    }
+
+    fn reload_sources(&mut self, apply: bool) {
         if let Some(pin) = self.bookmarks.active.clone() {
             self.open_bookmark(pin, bookmarks::Mode::Refresh);
             return;
@@ -263,7 +310,17 @@ impl Studio {
             return;
         };
         let origin = self.opened_from.clone();
-        let map = self.mapping.clone();
+        if !apply {
+            if let Some(reg) = self.startup.active.clone() {
+                self.open_registered(*reg, false);
+                return;
+            }
+        }
+        let map = if apply {
+            self.mapping.clone()
+        } else {
+            current.mapping.clone()
+        };
         let confirmed = self.prefs.maps.clone();
         self.read_workspace(move || {
             let workspace = match &origin {
@@ -280,7 +337,7 @@ impl Studio {
                     } else {
                         let manifest = Manifest::parse(&raw)?;
                         confirmed
-                            .get(&scope_key(&manifest, &raw))
+                            .get(&at_path(scope_key(&manifest, &raw), path))
                             .cloned()
                             .unwrap_or_default()
                     };
@@ -320,9 +377,23 @@ impl Studio {
                 self.message = s;
                 self.failed = false;
             }
-            Ok(Outcome::Captured(s, visit)) => {
-                if let (Some(v), Some(w)) = (visit, self.workspace.as_ref()) {
-                    self.prefs.visits.insert(identity(&w.manifest), v);
+            Ok(Outcome::Registered(reg)) => {
+                self.registered(reg);
+                self.basis = Basis::Previous;
+                self.changes = None;
+                self.message = widgets::Lang(self.prefs.pl)
+                    .t("Included in startup review", "Dodano do przeglądu")
+                    .into();
+            }
+            Ok(Outcome::Captured(s, visit, registration)) => {
+                if let Some(reg) = registration {
+                    self.registered(reg);
+                    self.basis = Basis::Confirmed;
+                    self.changes = Some(Changes::default());
+                } else if let (Some(v), Some(w)) = (visit, self.workspace.as_ref()) {
+                    self.prefs
+                        .visits
+                        .insert(self.opened_from.visit_key(&w.manifest), v);
                     self.basis = Basis::Confirmed;
                     self.changes = Some(Changes::default());
                 }
@@ -377,6 +448,11 @@ impl Studio {
         self.bookmarks.active = None;
         let replay = origin.replay();
         let was_live = self.replay.is_none();
+        let same_origin = self.opened_from.manifest_path() == origin.manifest_path();
+        self.startup.installed();
+        if let Some(path) = origin.manifest_path() {
+            self.file = path.display().to_string();
+        }
         self.replay = match &origin {
             OpenedFrom::Receipt(path) => Some(path.display().to_string()),
             _ => None,
@@ -392,6 +468,17 @@ impl Studio {
         self.routes = Default::default();
         self.confirm = false;
         (self.basis, self.changes) = match comparison {
+            Comparison::Registered(reg, result) => {
+                self.startup.active = Some(reg);
+                match result {
+                    Ok(Some(changes)) => (Basis::Confirmed, Some(changes)),
+                    Ok(None) => (Basis::Previous, None),
+                    Err(e) => {
+                        self.error(e);
+                        (Basis::Unavailable, None)
+                    }
+                }
+            }
             Comparison::Previous(c) => (Basis::Previous, c),
             Comparison::Confirmed(Ok(c)) => (Basis::Confirmed, Some(c)),
             Comparison::Confirmed(Err(e)) => {
@@ -401,6 +488,7 @@ impl Studio {
         };
         if let Some(old) = self.workspace.as_ref().filter(|old| {
             was_live
+                && same_origin
                 && !replay
                 && old.manifest.solution_id == w.manifest.solution_id
                 && old.manifest.lab_id == w.manifest.lab_id
@@ -447,6 +535,10 @@ impl Studio {
             }
         }
         self.mapping = w.mapping.clone();
+        if let Some(path) = self.opened_from.manifest_path() {
+            let key = at_path(scope_key(&w.manifest, &w.receipt.manifest), path);
+            self.prefs.maps.insert(key, self.mapping.clone());
+        }
         self.prefs.maps.insert(
             scope_key(&w.manifest, &w.receipt.manifest),
             self.mapping.clone(),
@@ -464,7 +556,10 @@ impl Studio {
         self.poll(ui.ctx());
         let lang = widgets::Lang(self.prefs.pl);
         let w = self.workspace.clone();
-        if ui.input(|i| i.key_pressed(egui::Key::F5)) && self.pending.is_none() {
+        if !self.startup.shown
+            && ui.input(|i| i.key_pressed(egui::Key::F5))
+            && self.pending.is_none()
+        {
             self.reload()
         }
         egui::CentralPanel::default()
@@ -489,7 +584,15 @@ impl Studio {
                     );
                 }
                 ui.separator();
-                if self.settings || w.is_none() {
+                if self.startup.shown {
+                    egui::ScrollArea::vertical()
+                        .id_salt("startup-review")
+                        .show(ui, |ui| {
+                            ui.add_enabled_ui(self.pending.is_none(), |ui| {
+                                self.review_list(ui, lang)
+                            });
+                        });
+                } else if self.settings || w.is_none() {
                     egui::ScrollArea::vertical()
                         .id_salt("setup")
                         .show(ui, |ui| self.setup(ui, lang, w.as_deref()));
