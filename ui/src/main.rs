@@ -80,20 +80,17 @@ fn main() -> eframe::Result {
         .with_title("PULSE")
         .with_icon(window_icon())
         .with_inner_size(size);
-    match offscreen() {
-        Ok(true) => {
-            // For automated runs on a person's desktop (tools/windows_window.ps1): the window is
-            // placed far outside every screen, never takes focus and has no taskbar button, so it
-            // cannot be seen or receive the person's keys. It still draws every frame, so the
-            // control channel and its screenshots work as usual.
-            viewport = viewport
-                .with_position([-20000.0, -20000.0])
-                .with_active(false)
-                .with_taskbar(false);
-            ignore_console_interrupts();
-        }
-        Ok(false) => {}
-        Err(e) => refuse_start(&e),
+    let off = offscreen().unwrap_or_else(|e| refuse_start(&e));
+    if off {
+        // For automated runs on a person's desktop (tools/windows_window.ps1): the window is
+        // placed far outside every screen, never takes focus and has no taskbar button, so it
+        // cannot be seen or receive the person's keys. It still draws every frame, so the
+        // control channel and its screenshots work as usual.
+        viewport = viewport
+            .with_position([-20000.0, -20000.0])
+            .with_active(false)
+            .with_taskbar(false);
+        ignore_console_interrupts();
     }
     let options = eframe::NativeOptions {
         viewport,
@@ -112,9 +109,62 @@ fn main() -> eframe::Result {
         app,
         watch,
         close_noted: false,
+        offscreen: off,
     };
     eframe::run_native("PULSE", options, Box::new(move |_cc| Ok(Box::new(timed))))
 }
+
+/// An off-screen window must never take the person's keys. Showing it without activation is not
+/// enough: Windows activates the next window in z-order when the person closes or minimizes the
+/// active one, and Alt+Tab lists every window without `WS_EX_TOOLWINDOW`, taskbar button or not
+/// (seen on 2026-12-18: run 6 of ten found the off-screen window in the foreground at start).
+/// `WS_EX_NOACTIVATE` keeps the system from activating the window and `WS_EX_TOOLWINDOW` keeps it
+/// out of Alt+Tab. Both are added to every top-level window of the UI thread (the PULSE window and
+/// winit's hidden message window) at each frame, because winit rewrites the extended style
+/// whenever one of its own window flags changes, the first time when it shows the window after the
+/// first frame (winit 0.30 `WindowFlags::apply_diff`). That show does not activate the window
+/// (`with_active(false)` makes it `SW_SHOWNOACTIVATE`). The control channel does not need the
+/// focus, since it hands its input to egui directly.
+#[cfg(all(windows, target_pointer_width = "64"))]
+fn keep_out_of_focus() {
+    type Hwnd = *mut std::ffi::c_void;
+    #[link(name = "user32")]
+    extern "system" {
+        fn EnumThreadWindows(
+            thread: u32,
+            each: extern "system" fn(Hwnd, isize) -> i32,
+            l: isize,
+        ) -> i32;
+        fn GetWindowLongPtrW(window: Hwnd, index: i32) -> isize;
+        fn SetWindowLongPtrW(window: Hwnd, index: i32, value: isize) -> isize;
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentThreadId() -> u32;
+    }
+    const GWL_EXSTYLE: i32 = -20;
+    const WS_EX_TOOLWINDOW: isize = 0x0000_0080;
+    const WS_EX_NOACTIVATE: isize = 0x0800_0000;
+    extern "system" fn each(window: Hwnd, _: isize) -> i32 {
+        // SAFETY: `window` is a handle Windows passes to the enumeration; reading and writing its
+        // extended style passes no memory.
+        unsafe {
+            let ex = GetWindowLongPtrW(window, GWL_EXSTYLE);
+            let want = ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+            if want != ex {
+                SetWindowLongPtrW(window, GWL_EXSTYLE, want);
+            }
+        }
+        1
+    }
+    // SAFETY: enumerates this thread's windows with a callback that only changes their styles.
+    unsafe {
+        EnumThreadWindows(GetCurrentThreadId(), each, 0);
+    }
+}
+
+#[cfg(not(all(windows, target_pointer_width = "64")))]
+fn keep_out_of_focus() {}
 
 /// Whether `PULSE_WINDOW_OFFSCREEN` asks for the off-screen window: "1" yes, "0" or unset no.
 fn offscreen() -> Result<bool, String> {
@@ -314,10 +364,15 @@ struct Timed {
     app: PulseApp,
     watch: std::sync::Arc<FrameWatch>,
     close_noted: bool,
+    /// `PULSE_WINDOW_OFFSCREEN=1`: keep the window from ever being activated (`keep_out_of_focus`).
+    offscreen: bool,
 }
 
 impl eframe::App for Timed {
     fn ui(&mut self, ui: &mut eframe::egui::Ui, frame: &mut eframe::Frame) {
+        if self.offscreen {
+            keep_out_of_focus();
+        }
         let started = self.watch.begin();
         self.app.ui(ui, frame);
         let took = self.watch.end(started);

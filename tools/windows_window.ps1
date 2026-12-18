@@ -129,16 +129,20 @@ public static System.Collections.Generic.List<IntPtr> VisibleOf(uint pid, bool d
             $shown = [PulseCheck.User32]::VisibleOf([uint32]$win.Id, $true)
             $hidden = [PulseCheck.User32]::VisibleOf([uint32]$win.Id, $false).Count
             if ($shown.Count -eq 0) { throw "off-screen check ($when): the process has no visible window" }
-            $rects = @(); $overlaps = $false
+            $rects = @(); $overlaps = $false; $activatable = $false
             foreach ($h in $shown) {
                 $r = New-Object PulseCheck.User32+RECT
                 $null = [PulseCheck.User32]::GetWindowRect($h, [ref]$r)
                 $rects += "$($r.Left),$($r.Top),$($r.Right),$($r.Bottom)"
                 if ($r.Right -gt $vx -and $r.Left -lt ($vx + $vw) -and $r.Bottom -gt $vy -and $r.Top -lt ($vy + $vh)) { $overlaps = $true }
+                # WS_EX_NOACTIVATE and WS_EX_TOOLWINDOW (ui/src/main.rs keep_out_of_focus): Windows
+                # never activates the window, and Alt+Tab does not list it.
+                $ex = [PulseCheck.User32]::GetWindowLong($h, -20)
+                if (($ex -band 0x08000000) -eq 0 -or ($ex -band 0x80) -eq 0) { $activatable = $true }
             }
             $front = [PulseCheck.User32]::OwnerOf([PulseCheck.User32]::GetForegroundWindow()) -eq [uint32]$win.Id
-            Write-Host "off-screen check ($when): $($shown.Count) drawn window(s), rect $($rects -join ' '); $hidden never drawn (layered, click-through); screens $vx,$vy ${vw}x$vh; foreground $front"
-            if ($overlaps -or $front) { throw "off-screen check ($when): a window of the process is visible on a screen or has the focus" }
+            Write-Host "off-screen check ($when): $($shown.Count) drawn window(s), rect $($rects -join ' '); $hidden never drawn (layered, click-through); screens $vx,$vy ${vw}x$vh; foreground $front; no-activate $(-not $activatable)"
+            if ($overlaps -or $front -or $activatable) { throw "off-screen check ($when): a window of the process is visible on a screen, has the focus or can be activated" }
         }
         Test-Offscreen 'start'
     }
