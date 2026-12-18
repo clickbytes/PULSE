@@ -10,6 +10,16 @@ use crate::theme::{
     TEXT_3,
 };
 
+pub(crate) mod pager;
+
+/// Reveal a control once when keyboard or accessibility focus enters it.
+pub(crate) fn reveal_focus(response: egui::Response) -> egui::Response {
+    if response.gained_focus() {
+        response.scroll_to_me(None);
+    }
+    response
+}
+
 const CHEVRON: f32 = 12.0;
 const ICON: f32 = 16.0;
 const ICON_GAP: f32 = 8.0;
@@ -428,8 +438,7 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
     }
     let label = row.label.to_string();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
-    let _ = RichText::new("");
-    resp
+    reveal_focus(resp)
 }
 
 /// A full-width primary button; compact_primary_button uses the same styling at content width.
@@ -505,7 +514,7 @@ pub(crate) fn copy_identifier(
     label: impl Into<egui::WidgetText>,
     value: &str,
 ) -> egui::Response {
-    let response = ui.link(label).on_hover_text(value);
+    let response = reveal_focus(ui.link(label).on_hover_text(value));
     if response.clicked() {
         ui.ctx().copy_text(value.to_owned());
     }

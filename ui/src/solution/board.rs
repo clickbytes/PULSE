@@ -4,6 +4,7 @@ mod experiments;
 mod provenance;
 mod relationships;
 use super::*;
+use navigation::{BoardState, BrowserTarget, Focus, HistoryStep};
 use std::collections::BTreeSet;
 use widgets::{action, card, identifier, metric, series, Lang};
 
@@ -16,6 +17,9 @@ struct Board<'a> {
     nav: &'a Navigation,
     out: Option<Navigate>,
     scope: BTreeSet<String>,
+    browser_focus: Option<BrowserTarget>,
+    browser_origin: Option<BrowserTarget>,
+    browser_search: Option<egui::Id>,
 }
 impl Studio {
     pub(super) fn board(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
@@ -33,9 +37,19 @@ impl Studio {
     }
 
     fn board_contents(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
-        let history_focus = ui.make_persistent_id("solution-history-focus");
-        let restore_focus =
-            ui.data_mut(|d| d.remove_temp::<bool>(history_focus).unwrap_or_default());
+        let state_id = ui.make_persistent_id("solution-navigation");
+        let mut state = BoardState::take(ui, w, &self.nav, state_id);
+        let narrow = ui.available_width() < crate::NARROW_WIDTH;
+        state.search_keys(ui, narrow, &mut self.drawer);
+        let focus = state.focus.take();
+        let restore_content = matches!(focus, Some(Focus::Content));
+        let browser_focus = match focus {
+            Some(Focus::Browser(target)) => Some(target),
+            Some(Focus::Content) if !narrow && self.nav.current.document.is_none() => {
+                Some(BrowserTarget::location(&self.nav.current))
+            }
+            _ => None,
+        };
         let mut b = Board {
             graph: self.reviews.graph(w),
             routes: &mut self.routes,
@@ -45,8 +59,11 @@ impl Studio {
             nav: &self.nav,
             out: super::navigation::history_shortcut(ui),
             scope: w.manifest.scope(&self.nav.current.node),
+            browser_focus,
+            browser_origin: None,
+            browser_search: None,
         };
-        let narrow = ui.available_width() < crate::NARROW_WIDTH;
+        let mut restore_drawer = true;
         ui.horizontal_wrapped(|ui| {
             let back = ui
                 .add_enabled(
@@ -55,7 +72,8 @@ impl Studio {
                 )
                 .on_hover_text("Alt+←");
             if back.clicked() {
-                b.out = Some(Navigate::Back)
+                b.out = Some(Navigate::Back);
+                restore_drawer = !back.clicked_by(egui::PointerButton::Primary);
             }
             if ui
                 .add_enabled(
@@ -67,8 +85,15 @@ impl Studio {
             {
                 b.out = Some(Navigate::Forward)
             }
-            if narrow && ui.button(l.t("Browse", "Przeglądaj")).clicked() {
-                self.drawer = !self.drawer
+            if narrow {
+                let browse = widgets::reveal_focus(ui.button(l.t("Browse", "Przeglądaj")))
+                    .on_hover_text(l.t("Search research · Ctrl+K", "Szukaj w badaniach · Ctrl+K"));
+                if restore_content && self.nav.current.document.is_none() {
+                    browse.request_focus();
+                }
+                if browse.clicked() {
+                    state.toggle_drawer(&mut self.drawer);
+                }
             }
             ui.strong(b.title(&self.nav.current.node));
             for key in &self.nav.tabs {
@@ -80,7 +105,7 @@ impl Studio {
                             ui.selectable_label(active, b.label(d))
                         })
                         .inner;
-                    if active && restore_focus {
+                    if active && restore_content {
                         response.request_focus();
                     }
                     if response.clicked() {
@@ -96,20 +121,18 @@ impl Studio {
                 }
             }
         });
-        let scroll = |ui: &mut Ui, id: &str, f: &mut dyn FnMut(&mut Ui)| {
-            egui::ScrollArea::vertical()
-                .id_salt(id)
-                .auto_shrink([false, false])
-                .show(ui, f);
-        };
         let mut content = |ui: &mut Ui, b: &mut Board<'_>, lists: &mut lists::Lists| {
-            let key = b
-                .nav
-                .current
-                .document
-                .as_deref()
-                .unwrap_or(&b.nav.current.node);
-            scroll(ui, key, &mut |ui| {
+            let current = &b.nav.current;
+            let key = (
+                "content",
+                &current.node,
+                &current.document,
+                current
+                    .experiment
+                    .as_ref()
+                    .map(|experiment| (&experiment.id, &experiment.view)),
+            );
+            scroll(ui, key, |ui| {
                 b.path_report(ui);
                 if let Some(cmd) = self.reviews.display(ui, l, w) {
                     b.out = Some(cmd)
@@ -189,7 +212,7 @@ impl Studio {
         };
         if narrow {
             if self.drawer {
-                scroll(ui, "drawer", &mut |ui| {
+                scroll(ui, "drawer", |ui| {
                     b.browser(ui, w, &mut self.query, &mut self.global, &mut self.lists)
                 });
             } else {
@@ -210,7 +233,7 @@ impl Studio {
                     );
                 };
                 pane(side, &mut |ui| {
-                    scroll(ui, "browser", &mut |ui| {
+                    scroll(ui, "browser", |ui| {
                         b.browser(ui, w, &mut self.query, &mut self.global, &mut self.lists)
                     })
                 });
@@ -218,23 +241,36 @@ impl Studio {
                     content(ui, &mut b, &mut self.lists)
                 });
                 pane(side, &mut |ui| {
-                    scroll(ui, "provenance", &mut |ui| b.provenance(ui))
+                    scroll(ui, "provenance", |ui| b.provenance(ui))
                 });
             });
         }
+        state.search_field = b.browser_search;
         if let Some(cmd) = b.out {
-            self.drawer = false;
-            let moved_in_history = matches!(cmd, Navigate::Back | Navigate::Forward);
-            let previous = moved_in_history.then(|| self.nav.current.clone());
+            let history_step = match cmd {
+                Navigate::Back => Some(HistoryStep::Back { restore_drawer }),
+                Navigate::Forward => Some(HistoryStep::Forward),
+                _ => None,
+            };
+            let origin = if narrow { b.browser_origin } else { None };
+            let previous = self.nav.current.clone();
             if let Err(e) = self.nav.apply(w, cmd) {
                 self.error(e)
-            } else if previous.is_some_and(|location| location != self.nav.current) {
-                ui.data_mut(|d| d.insert_temp(history_focus, true));
+            } else if previous != self.nav.current || history_step.is_none() {
+                self.drawer = state.moved(&self.nav, previous, history_step, origin) && narrow;
                 ui.ctx().request_repaint();
             }
         }
+        ui.data_mut(|data| data.insert_temp(state_id, state));
     }
 }
+fn scroll(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, draw: impl FnOnce(&mut Ui)) {
+    egui::ScrollArea::vertical()
+        .id_salt(id)
+        .auto_shrink([false, false])
+        .show(ui, draw);
+}
+
 impl Board<'_> {
     fn title(&self, id: &str) -> String {
         self.w
@@ -248,16 +284,26 @@ impl Board<'_> {
         format!("{} · {} · {}", d.id, self.title(&d.node), d.repo)
     }
     fn row(&mut self, ui: &mut Ui, key: &str) {
+        self.document_row(ui, key, false);
+    }
+
+    fn document_row(&mut self, ui: &mut Ui, key: &str, browser: bool) {
         let d = &self.w.view.documents[key];
         let label = self.label(d);
         ui.push_id(key, |ui| {
-            action(
-                ui,
-                self.nav.current.document.as_deref() == Some(key),
-                &label,
-                Navigate::Document(key.to_owned()),
-                &mut self.out,
-            );
+            let selected = self.nav.current.document.as_deref() == Some(key);
+            let command = Navigate::Document(key.to_owned());
+            if browser {
+                self.browser_action(
+                    ui,
+                    selected,
+                    &label,
+                    command,
+                    BrowserTarget::Document(key.into()),
+                );
+            } else {
+                action(ui, selected, &label, command, &mut self.out);
+            }
             if let Some(title) = d.fields.get("title") {
                 ui.weak(title);
             }
@@ -281,12 +327,12 @@ impl Board<'_> {
                 };
                 ui.horizontal_wrapped(|ui| {
                     ui.add_space(level.min(5) as f32 * 9.);
-                    action(
+                    self.browser_action(
                         ui,
                         self.nav.current.node == n.id && self.nav.current.document.is_none(),
                         &n.name,
                         Navigate::Node(n.id.clone()),
-                        &mut self.out,
+                        BrowserTarget::Study(n.id.clone()),
                     );
                 });
                 if seen.insert(id) {
@@ -294,18 +340,20 @@ impl Board<'_> {
                 }
             }
         });
-        let search = ui.add(
+        let search = widgets::reveal_focus(ui.add(
             egui::TextEdit::singleline(q)
                 .hint_text(l.t("Search…", "Szukaj…"))
                 .desired_width(f32::INFINITY),
-        );
-        if !self.w.manifest.experiments.is_empty() {
-            search.on_hover_text(l.t(
-                "Search experiment, claim, study, view, or exact sample ID",
-                "Szukaj eksperymentu, twierdzenia, badania, widoku lub dokładnego ID próbki",
-            ));
+        )).accessible_name(l.t("Search research", "Szukaj w badaniach")).on_hover_text(l.t(
+            "Ctrl+K · Search documents, experiments, claims, studies, views, or exact sample IDs",
+            "Ctrl+K · Szukaj dokumentów, eksperymentów, twierdzeń, badań, widoków lub dokładnego ID próbki",
+        ));
+        self.browser_search = Some(search.id);
+        if self.browser_focus == Some(BrowserTarget::Search) {
+            Self::restore_browser_focus(search.clone());
+            self.browser_focus = None;
         }
-        ui.checkbox(all, l.t("Whole solution", "Całe rozwiązanie"));
+        widgets::reveal_focus(ui.checkbox(all, l.t("Whole solution", "Całe rozwiązanie")));
         let scope = if *all {
             &self.w.manifest.entry
         } else {
@@ -318,9 +366,17 @@ impl Board<'_> {
                 l.t("Experiment results", "Wyniki eksperymentów"),
                 hits.len()
             ));
+            let page = ("experiment-results", scope, q.trim());
+            if let Some(BrowserTarget::Experiment(id, view, sample)) = &self.browser_focus {
+                if let Some(rank) = hits.iter().position(|hit| {
+                    &hit.experiment == id && &hit.view == view && &hit.sample == sample
+                }) {
+                    widgets::show_item(ui, page, rank);
+                }
+            }
             let range = widgets::page_with_labels(
                 ui,
-                ("experiment-results", scope, q.trim()),
+                page,
                 hits.len(),
                 l.t("Previous experiments", "Poprzednie eksperymenty"),
                 l.t("Next experiments", "Następne eksperymenty"),
@@ -335,9 +391,18 @@ impl Board<'_> {
             l.t("Documents", "Dokumenty"),
             hits.len()
         ));
-        let range = widgets::page(ui, l, (&scope, q.as_str()), hits.len());
+        let page = (&scope, q.as_str());
+        if let Some(BrowserTarget::Document(key)) = &self.browser_focus {
+            if let Some(rank) = hits.iter().position(|hit| hit == key) {
+                widgets::show_item(ui, page, rank);
+            }
+        }
+        let range = widgets::page(ui, l, page, hits.len());
         for k in &hits[range] {
-            self.row(ui, k)
+            self.document_row(ui, k, true);
+        }
+        if self.browser_focus.take().is_some() {
+            Self::restore_browser_focus(search);
         }
     }
 
@@ -363,7 +428,7 @@ impl Board<'_> {
             focus.id == hit.experiment && focus.view == hit.view && focus.sample == hit.sample
         });
         ui.push_id((&hit.experiment, &hit.view, &hit.sample), |ui| {
-            action(
+            self.browser_action(
                 ui,
                 selected,
                 &label,
@@ -376,9 +441,37 @@ impl Board<'_> {
                         rank: None,
                     },
                 },
-                &mut self.out,
+                BrowserTarget::Experiment(
+                    hit.experiment.clone(),
+                    hit.view.clone(),
+                    hit.sample.clone(),
+                ),
             );
             ui.weak(detail);
         });
+    }
+
+    fn browser_action(
+        &mut self,
+        ui: &mut Ui,
+        selected: bool,
+        label: &str,
+        command: Navigate,
+        target: BrowserTarget,
+    ) {
+        let response = widgets::reveal_focus(ui.selectable_label(selected, label));
+        if self.browser_focus.as_ref() == Some(&target) {
+            Self::restore_browser_focus(response.clone());
+            self.browser_focus = None;
+        }
+        if response.clicked() {
+            self.out = Some(command);
+            self.browser_origin = Some(target);
+        }
+    }
+
+    fn restore_browser_focus(response: egui::Response) {
+        response.request_focus();
+        response.scroll_to_me(None);
     }
 }

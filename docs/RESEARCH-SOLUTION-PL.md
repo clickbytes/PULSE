@@ -139,3 +139,7 @@ W panelu **Weryfikacja** podaj istniejący plik SQLite i wybierz **Wczytaj spraw
 - **Zablokowane** pokazują brakujący warunek. **Zapisany kontekst** obejmuje wcześniejsze decyzje i aktywne oceny.
 
 Wybierz pozycję i sprawdź jej źródło. **Otwórz w weryfikacji** ponownie odczytuje bazę i przechodzi do właściwego formularza tylko wtedy, gdy zgadza się wpis i jego stan. **Wróć do spraw** zachowuje filtry. Po zmianie rekordu ponownie wczytaj listę. Zatwierdzona wizyta dotyczy zmian plików. Nie wyznacza czasu przeczytania decyzji w lokalnej bazie. Dostępny jest również [odczyt z CLI](INBOX-CLI.md).
+
+## Klawiatura
+
+W widoku badań **Ctrl+K** przenosi fokus do wyszukiwarki. **Esc** wraca do poprzedniego miejsca i zachowuje zapytanie. W wąskim oknie po otwarciu wyniku **Alt+←** wraca do jego wiersza w przeglądarce, a **Alt+→** przywraca treść. Kliknięcie **Wstecz** myszą pozostawia treść na ekranie. Pole edycji zachowuje własną obsługę klawiszy.

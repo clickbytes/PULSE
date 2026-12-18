@@ -82,13 +82,10 @@ pub(super) fn field(ui: &mut Ui, title: &str, text: &mut String) {
     );
 }
 
-/// Keep keyboard focus visible inside the enclosing scroll area.
-pub(super) fn reveal_focus(response: egui::Response) -> egui::Response {
-    if response.gained_focus() {
-        response.scroll_to_me(None);
-    }
-    response
-}
+pub(super) use crate::widgets::{
+    pager::{follow_selection, page_with_labels, show_item},
+    reveal_focus,
+};
 pub(super) fn identifier(ui: &mut Ui, label: &str, value: &str) {
     ui.horizontal_wrapped(|ui| {
         ui.weak(label);
@@ -114,14 +111,6 @@ pub(super) fn metric(ui: &mut Ui, label: &str, value: String) {
         ui.label(theme::heading(value, theme::size::TITLE() + 3.));
     });
 }
-/// Each collection keeps its own cursor in the current document's egui scope.
-const PAGE_SIZE: usize = 40;
-
-pub(super) fn show_item(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, rank: usize) {
-    let id = ui.make_persistent_id(key);
-    ui.data_mut(|d| d.insert_temp(id, rank / PAGE_SIZE));
-}
-
 pub(super) fn page(
     ui: &mut Ui,
     l: Lang,
@@ -137,41 +126,6 @@ pub(super) fn page(
     )
 }
 
-pub(super) fn page_with_labels(
-    ui: &mut Ui,
-    key: impl std::hash::Hash + std::fmt::Debug,
-    len: usize,
-    previous: &str,
-    next: &str,
-) -> std::ops::Range<usize> {
-    if len <= PAGE_SIZE {
-        return 0..len;
-    }
-    let id = ui.make_persistent_id(key);
-    let pages = len.div_ceil(PAGE_SIZE);
-    let mut at = ui
-        .data(|d| d.get_temp::<usize>(id))
-        .unwrap_or_default()
-        .min(pages - 1);
-    ui.horizontal_wrapped(|ui| {
-        if ui
-            .add_enabled(at > 0, egui::Button::new(previous))
-            .clicked()
-        {
-            at -= 1;
-        }
-        ui.label(format!("{} / {pages}", at + 1));
-        if ui
-            .add_enabled(at + 1 < pages, egui::Button::new(next))
-            .clicked()
-        {
-            at += 1;
-        }
-    });
-    ui.data_mut(|d| d.insert_temp(id, at));
-    let start = at * PAGE_SIZE;
-    start..start.saturating_add(PAGE_SIZE).min(len)
-}
 pub(super) fn summary(ui: &mut Ui, l: Lang, s: &Series, stats: &SeriesStats) {
     let total = stats.count(false);
     let values = total - stats.count(true);

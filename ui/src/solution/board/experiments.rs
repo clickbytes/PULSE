@@ -162,7 +162,7 @@ fn experiment(
             .as_ref()
             .and_then(|id| v.ids.iter().position(|k| k == id));
     }
-    follow_selection(ui, &cursor.view, cursor.rank);
+    widgets::follow_selection(ui, "experiment-sample-anchor", page_key, cursor.rank);
     let coverage = &v.coverage;
     ui.horizontal_wrapped(|ui| {
         ui.label(format!(
@@ -248,20 +248,6 @@ fn experiment(
         }
     }
     original != *cursor
-}
-
-fn follow_selection(ui: &Ui, view: &str, rank: Option<usize>) {
-    let anchor = ui.make_persistent_id(("experiment-sample-anchor", view));
-    let frame = ui.ctx().cumulative_frame_nr();
-    let follow = ui.data_mut(|data| {
-        let previous = data.get_temp::<(u64, Option<usize>)>(anchor);
-        data.insert_temp(anchor, (frame, rank));
-        previous
-            .is_none_or(|(last, prior_rank)| frame.saturating_sub(last) > 1 || prior_rank != rank)
-    });
-    if let Some(rank) = rank.filter(|_| follow) {
-        widgets::show_item(ui, ("view-rows", view), rank);
-    }
 }
 
 fn sample_text(

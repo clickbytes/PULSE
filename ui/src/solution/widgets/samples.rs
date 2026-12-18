@@ -2,13 +2,6 @@ use super::*;
 
 type Sample<'a> = (&'a str, Option<f64>);
 
-#[derive(Clone, Copy)]
-struct PageAnchor {
-    frame: u64,
-    rank: Option<usize>,
-    missing_only: bool,
-}
-
 pub(in crate::solution) fn series(
     ui: &mut Ui,
     l: Lang,
@@ -44,8 +37,9 @@ pub(in crate::solution) fn series(
             let count = stats.count(missing_only);
             follow_selection(
                 ui,
+                "sample-page-anchor",
+                ("samples", missing_only),
                 current.and_then(|id| stats.rank(id, missing_only)),
-                missing_only,
             );
             if count == 0 {
                 ui.weak(l.t(
@@ -82,30 +76,6 @@ pub(in crate::solution) fn series(
             l.t("Selected sample", "Wybrana próbka")
         ));
     }
-}
-
-fn follow_selection(ui: &mut Ui, rank: Option<usize>, missing_only: bool) {
-    let id = ui.make_persistent_id("sample-page-anchor");
-    let cursor = ui.make_persistent_id(("samples", missing_only));
-    let frame = ui.ctx().cumulative_frame_nr();
-    ui.data_mut(|data| {
-        let recenter = data.get_temp::<PageAnchor>(id).is_none_or(|old| {
-            old.rank != rank
-                || old.missing_only != missing_only
-                || frame.saturating_sub(old.frame) > 1
-        });
-        if let Some(rank) = rank.filter(|_| recenter) {
-            data.insert_temp(cursor, rank / PAGE_SIZE);
-        }
-        data.insert_temp(
-            id,
-            PageAnchor {
-                rank,
-                frame,
-                missing_only,
-            },
-        );
-    });
 }
 
 fn value_text(l: Lang, value: Option<f64>, unit: &str) -> String {
