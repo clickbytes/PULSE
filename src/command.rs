@@ -55,6 +55,15 @@ pub struct Navigation {
     pub forward: Vec<Location>,
     samples: std::collections::BTreeMap<String, String>,
 }
+
+/// Keep modest scratch capacity and some room for retained entries without
+/// carrying oversized buffers past an explicit discard or invalidation.
+fn reclaim_history_buffer(stack: &mut Vec<Location>) {
+    let spare = stack.len().saturating_mul(2);
+    if stack.capacity() > spare.max(64) {
+        stack.shrink_to(spare);
+    }
+}
 #[derive(Debug)]
 pub enum Navigate {
     Node(String),
@@ -90,6 +99,8 @@ impl Navigation {
         new: &crate::view::SolutionView,
     ) -> Vec<String> {
         let mut missing = std::collections::BTreeSet::new();
+        let history_len = self.history.len();
+        let forward_len = self.forward.len();
         let known_node = |id: &str| new.manifest.nodes.iter().any(|node| node.id == id);
         let valid_sample = |key: &str, sample: &str| {
             Self::measurement(old, key) == Self::measurement(new, key)
@@ -152,6 +163,13 @@ impl Navigation {
         }
         while self.forward.last() == Some(&self.current) {
             self.forward.pop();
+        }
+        if !missing.is_empty()
+            || self.history.len() < history_len
+            || self.forward.len() < forward_len
+        {
+            reclaim_history_buffer(&mut self.history);
+            reclaim_history_buffer(&mut self.forward);
         }
         missing.into_iter().collect()
     }
@@ -256,6 +274,7 @@ impl Navigation {
             }
             if !back && !forward {
                 self.forward.clear();
+                reclaim_history_buffer(&mut self.forward);
             }
         }
         Ok(())
