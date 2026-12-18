@@ -57,6 +57,9 @@ pub enum Origin {
         ambiguous: bool,
     },
     MeasurementLineage,
+    Journal {
+        entry: std::sync::Arc<super::evidence::RecordedAssessment>,
+    },
     Assessed {
         id: String,
         role: EvidenceRole,
@@ -96,6 +99,7 @@ impl Relationship {
                 ambiguous: true, ..
             } => RelationKind::AmbiguousMention,
             Origin::MeasurementLineage => RelationKind::MeasurementLineage,
+            Origin::Journal { ref entry } => RelationKind::Evidence(entry.role),
             Origin::Assessed { role, .. } => RelationKind::Evidence(role),
         }
     }
@@ -274,6 +278,13 @@ impl RelationshipIndex {
         workspace: &Workspace,
         assessed: impl IntoIterator<Item = AssessedLink>,
     ) -> Result<Self> {
+        Self::project(workspace, assessed.into_iter().map(Relationship::from))
+    }
+
+    pub(super) fn project(
+        workspace: &Workspace,
+        assessed: impl IntoIterator<Item = Relationship>,
+    ) -> Result<Self> {
         let studies: BTreeMap<_, _> = workspace
             .manifest
             .nodes
@@ -373,7 +384,7 @@ impl RelationshipIndex {
                 });
             }
         }
-        edges.extend(assessed.into_iter().map(Relationship::from));
+        edges.extend(assessed);
         let mut index = Self::new(nodes, edges)?;
         for ((study, alias), sources) in ambiguous_sources {
             let targets: Vec<_> = workspace

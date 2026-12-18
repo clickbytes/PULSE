@@ -100,7 +100,7 @@ impl Studio {
             });
             if let Some(w) = w {
                 self.mapping_form(ui, l, w);
-                self.review_form(ui, l, w);
+                self.review_form(ui, l);
             }
             self.history_form(ui, l);
             self.creator(ui, l);
@@ -298,12 +298,14 @@ impl Studio {
                 "Edit the preview. Save creates a new file at the path above.",
                 "Edytuj podgląd. Zapis utworzy nowy plik pod ścieżką podaną u góry.",
             ));
+            let editor = ui.label("Manifest JSON");
             ui.add(
                 egui::TextEdit::multiline(&mut self.editor)
                     .code_editor()
                     .desired_rows(10)
                     .desired_width(f32::INFINITY),
-            );
+            )
+            .labelled_by(editor.id);
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .button(l.t("Preview without saving", "Podgląd bez zapisu"))

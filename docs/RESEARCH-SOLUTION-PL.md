@@ -69,3 +69,22 @@ PULSE zapisuje i sprawdza kopie plików przed opublikowaniem pliku zapisu. Tworz
 Format v1 jest implementacją w PULSE. Nie był uzgadniany z zewnętrznym wydaniem research-boilerplate. Wykorzystuje istniejące serde, serde_json i sha2 oraz generator ID używany przez UI. Nie wymaga usług ani wtyczek. Obowiązuje limit 4 MiB na podgląd pojedynczego dokumentu lub serii. Większe pliki pozostają w spisie. Duże katalogi wymagają pełnego odczytu i weryfikacji, więc warto zawężać `root`.
 
 PL/EN dotyczy widoku rozwiązań. Teksty badań, surowe pola, część diagnostyki i klasyczne okno zachowują język źródłowy. Kolejność iteracji i decyzji wynika z tekstowego pola `date`, najlepiej w ISO 8601. Dowody i korekty historyczne w klasycznym inspektorze zachowują dotychczasową semantykę. W widoku rozwiązania kanał sterowania pozwala wykonać zrzut ekranu. Polecenia sterujące pojedynczym repozytorium pozostają nieaktywne do powrotu do klasycznego okna. Ręczny odbiór obejmuje drugie stanowisko, zmianę mapowania, duże DPI i przejście myszą oraz klawiaturą według [planu](PLAN-RESEARCH-SOLUTION-PL.md).
+
+## Historia oceny i graf
+
+Przykład tworzy syntetyczny dziennik powiązany z dokładnymi wersjami plików w tym katalogu. Z katalogu PULSE uruchom polecenia w PowerShell. Jeśli plik już istnieje, wybierz nową nazwę w obu miejscach. Generator zapisuje tylko nowy plik JSON w `target`.
+
+```powershell
+cargo run --example review_journal -- demo-review.json
+$m = "docs/examples/solution/research.solution.json"
+$j = "target/demo-review.json"
+$d = "lab-01/latency/papers/claims/C-0013.md"
+cargo run -p pulse -- solution reviews $m --journal $j --at 2
+cargo run -p pulse -- solution neighbors $m --map docs/examples/solution/local.json --select $d --journal $j --at 3
+```
+
+W oknie otwórz **Konfiguracja → Dziennik ocen**. Wskaż `target/demo-review.json`, wpisz numer 2 i wybierz **Pokaż późniejsze korekty**. Otwórz C-0013 z repozytorium papers i rozwiń relacje. Dla wpisu 2 pomiar wspiera ocenę, a druga analiza odwołuje się do tej oceny i pomiaru. Dla wpisu 3 opóźniona korekta podważa uogólnienie. Wpis 4 wycofuje korektę. Pierwsza ocena nie odzyskuje automatycznie ważności. Historia wskazuje replikację do ponownego sprawdzenia. Jej ocena pozostaje bez zmian.
+
+Numer wpisu wyznacza stan wiedzy według kolejności zapisu. Czas wystąpienia obserwacji może być wcześniejszy. Opcja **Pokaż najnowsze oceny na grafie** nakłada ostatni stan z pliku na widok źródeł. Aby odtworzyć inną wersję źródeł, otwórz właściwy zapis, potem dołącz dziennik. Odświeżenie źródeł odłącza go. Przy braku choć jednej wymaganej wersji aplikacja pokazuje listę braków i pomija całą ocenę w grafie.
+
+Każde różne wejście wspólnej oceny ma osobną krawędź do dokumentu. Inspektor pokazuje całą podstawę, identyfikator wpisu, autora, recenzenta i uzasadnienie. Liczba relacji nie określa siły dowodów. Dziennik jest lokalnym plikiem dostarczonym przez użytkownika. Skrót pozwala rozpoznać treść, lecz nie potwierdza tożsamości autora.

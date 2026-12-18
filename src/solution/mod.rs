@@ -1,5 +1,6 @@
 //! Portable solution contract. Local paths belong exclusively to the user's mapping.
 mod archive;
+pub mod evidence;
 mod manifest;
 mod projection;
 pub mod relations;
@@ -73,6 +74,11 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
             _ => return Err(Error(format!("unknown option {k}"))),
         }
     }
+    if action == "neighbors" && (journal.is_some() != at.is_some() || through != u64::MAX) {
+        return Err(Error(
+            "neighbors expects --journal FILE and --at SEQUENCE together, without --through".into(),
+        ));
+    }
     let state = || state.ok_or_else(|| Error("--state FILE required".into()));
     if action == "reopen" {
         return Ok(json!(Workspace::reopen(Path::new(file), &map)?));
@@ -94,13 +100,21 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     match action.as_str() {
         "neighbors" => {
             let key = key.ok_or_else(|| Error("--select document key required".into()))?;
+            let mut review = None;
+            if let (Some(path), Some(cut)) = (journal, at) {
+                let bytes = fs::read(path)?;
+                let journal: timeline::ReviewJournal = serde_json::from_slice(&bytes)?;
+                let graph = journal.graph(&w, cut)?;
+                review = Some(json!({"journal_sha256":digest(&bytes),"at":cut,"graph":graph}));
+                w.relationships = graph.index;
+            }
             let endpoint = w
                 .relationships
                 .endpoints(relations::EntityKind::Document, &key)
                 .next()
                 .ok_or_else(|| Error("document unavailable".into()))?;
             Ok(
-                json!({"endpoint":endpoint,"neighbors":w.relationships.neighbors(endpoint,None,offset,limit),"unavailable":w.view.unavailable,"problems":w.view.problems}),
+                json!({"review":review,"endpoint":endpoint,"neighbors":w.relationships.neighbors(endpoint,None,offset,limit),"unavailable":w.view.unavailable,"problems":w.view.problems}),
             )
         }
         "inspect" => Ok(json!(w)),

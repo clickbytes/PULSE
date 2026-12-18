@@ -13,7 +13,8 @@ toml = "0.8"
 # Preserve numeric observations across receipt and decision replay.
 serde_json = { version = "1", features = ["float_roundtrip"] }
 # Typed view structs (src/view.rs) are serialisable so the window can save its state.
-serde = { version = "1", features = ["derive"] }
+# Serialize shared journal entries without duplicating joint evidence in the graph index.
+serde = { version = "1", features = ["derive", "rc"] }
 
 # Stage verified solution receipts beside their destination before no-clobber publication.
 tempfile = "3"

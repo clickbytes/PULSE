@@ -8,6 +8,7 @@ use widgets::{action, card, identifier, metric, series, Lang};
 
 struct Board<'a> {
     w: &'a SolutionView,
+    graph: &'a relations::RelationshipIndex,
     l: Lang,
     nav: &'a Navigation,
     out: Option<Navigate>,
@@ -30,6 +31,7 @@ impl Studio {
         let restore_focus =
             ui.data_mut(|d| d.remove_temp::<bool>(history_focus).unwrap_or_default());
         let mut b = Board {
+            graph: self.reviews.graph(w),
             w,
             l,
             nav: &self.nav,

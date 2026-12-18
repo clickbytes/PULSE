@@ -70,7 +70,7 @@ pub(crate) struct Studio {
 enum Outcome {
     Exchange(String, pulse::verification::handoff::Exchange),
     Checks(String, Vec<pulse::verification::Task>),
-    Reviews(reviews::ReviewPage),
+    Reviews(Box<reviews::ReviewPage>),
     Loaded(Box<SolutionView>, bool),
     Reviewed(Box<SolutionView>, Result<Changes>),
     Invalid(String, String),
@@ -242,6 +242,7 @@ impl Studio {
     }
     fn install(&mut self, w: Box<SolutionView>, replay: bool) {
         self.lists = Default::default();
+        self.reviews.invalidate();
         self.basis = Basis::Previous;
         self.confirm = false;
         let was_live = self.replay.is_none();

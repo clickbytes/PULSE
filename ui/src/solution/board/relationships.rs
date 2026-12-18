@@ -26,7 +26,7 @@ fn caption(l: Lang, c: Category) -> String {
 
 impl Board<'_> {
     pub(super) fn relationships(&mut self, ui: &mut Ui, kind: EntityKind, key: &str) {
-        let graph = &self.w.relationships;
+        let graph = self.graph;
         let Some(endpoint) = graph.endpoints(kind, key).next() else {
             return;
         };
@@ -44,10 +44,17 @@ impl Board<'_> {
                 if !self.w.view.unavailable.is_empty() || !self.w.view.problems.is_empty() {
                     ui.colored_label(
                         theme::AMBER(),
-                        l.t(
-                            "Partial index · see provenance",
-                            "Niepełny indeks · sprawdź pochodzenie",
-                        ),
+                        if self.w.view.unavailable.is_empty() {
+                            l.t(
+                                "Source warnings · see provenance",
+                                "Ostrzeżenia dotyczące źródeł · sprawdź pochodzenie",
+                            )
+                        } else {
+                            l.t(
+                                "Partial index · see provenance",
+                                "Niepełny indeks · sprawdź pochodzenie",
+                            )
+                        },
                     );
                 }
                 let id = ui.make_persistent_id("category");
@@ -186,6 +193,13 @@ impl Board<'_> {
                 reviewer.as_deref().unwrap_or("—")
             ));
         }
+        if let Origin::Journal { entry } = &edge.origin {
+            ui.label(&entry.reason);
+            ui.weak(format!(
+                "#{} · {} → {}",
+                entry.sequence, entry.author, entry.reviewer
+            ));
+        }
         inspect.clicked()
     }
 
@@ -296,6 +310,19 @@ impl Board<'_> {
                             "Pomiar wskazany jako wejście w dokumencie",
                         ));
                     }
+                    Origin::Journal { entry } => {
+                        identifier(ui, l.t("Recorded assessment", "Zapisana ocena"), &entry.id);
+                        ui.label(&entry.reason);
+                        ui.weak(format!(
+                            "#{} · {} → {} · Unix UTC {}",
+                            entry.sequence, entry.author, entry.reviewer, entry.occurred_at
+                        ));
+                        ui.label(l.t("Joint basis", "Wspólna podstawa oceny"));
+                        let range = widgets::page(ui, l, ("basis", &entry.id), entry.basis.len());
+                        for input in &entry.basis[range] {
+                            identifier(ui, &self.endpoint_name(input), &input.revision);
+                        }
+                    }
                     Origin::Assessed {
                         id,
                         author,
@@ -330,6 +357,7 @@ fn neighbor(edge: &Relationship, direction: Direction) -> &Endpoint {
 
 fn edge_key(edge: &Relationship) -> impl egui::AsIdSalt + '_ {
     let distinct = match &edge.origin {
+        Origin::Journal { entry } => &entry.id,
         Origin::Assessed { id, .. } => id.as_str(),
         Origin::Mention { alias, .. } => alias.as_str(),
         _ => "",

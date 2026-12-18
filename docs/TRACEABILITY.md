@@ -29,3 +29,14 @@ I1 baseline for build `b807a99` and the replay test added during this iteration.
 - Windows, `rtk python -B tools/verify.py`, pass for baseline examples and local documentation links. The verifier reports seven previously changed handoff inventory entries.
 
 For each new validation, record the build, platform, input digest, command or interaction, expected state, observed state and any limitations. Prioritize I5–I8 for corrections, graph reconciliation and exact sample recovery. I9’s durable local verification is the dependency for I10’s reviewed cross-project proposals and the complete A16 exercise. Track work in the [delivery log](RESEARCH-ITERATION.md).
+
+## Windows integration checkpoint, 18 December 2026
+
+The original matrix above describes the starting point. At `0611a42`, the serial workspace suite passed 430 tests with three ignored. Later changes have targeted checks below. Tests use synthetic inputs in local temporary directories.
+
+| Gate | Additional evidence | Limits |
+|---|---|---|
+| A06–A07 | [Time cuts](../tests/solution_timeline.rs), [joint inputs](../tests/solution_evidence.rs), [UI overlay](../ui/src/solution/reviews/tests.rs), [graph interaction](../ui/tests/solution_graph.rs). [Walkthrough](RESEARCH-SOLUTION-PL.md) generated journal SHA-256 `1cb4e22b816e41f90d04aa9977f8cbc1f8817811c278c7c48238553e258cfae0` on this checkout. At cuts 2, 3 and 4 the example claim had 6, 6 and 5 relationships. Both subsequent changes identified the exact dependent revision in the model repository. | Explicit local journal. Changing the editorial cut does not restore source bytes. |
+| A08 | [Typed categories](../tests/solution_relations.rs) and [scale report](RESEARCH-SCALE.md) cover adversarial counts and shared candidate buckets. | The 50k test exercises the index. The headless GUI uses smaller sets. |
+| A09–A12 | [Crash report](VERIFICATION-RECOVERY.md), [check controls](../ui/src/solution/checks/tests.rs) and [local transfer](../ui/src/solution/exchange/tests.rs) cover SQLite replay, explicit assessment and recipient decisions. | The local operator can represent both sides. No live CLI provider or voice session was exercised. |
+| A15 | [Keyboard matrix](../ui/tests/solution_access.rs) and the narrow transfer test use logical egui viewports. | Native physical scaling and Linux remain open. |
