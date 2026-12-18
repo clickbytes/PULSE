@@ -1,4 +1,5 @@
 //! Solution shell. Views emit navigation commands and never perform source I/O.
+mod authoring;
 mod board;
 mod bookmarks;
 mod checks;
@@ -19,6 +20,7 @@ mod startup;
 mod testkit;
 mod visits;
 mod widgets;
+mod wizard;
 use crate::theme;
 use eframe::egui::{self, Ui};
 use pulse::git::{Error, Result};
@@ -90,6 +92,7 @@ pub(crate) struct Studio {
     save_path: String,
     folder: String,
     editor: String,
+    wizard: Option<wizard::Wizard>,
     settings: bool,
     keep: bool,
     confirm: bool,
@@ -179,6 +182,7 @@ enum Outcome {
     Prepared(Box<SolutionView>, OpenedFrom, Comparison),
     Invalid(String, String),
     Saved(String),
+    CreatedManifest(wizard::Created),
     DocumentDiff(Box<comparison::ComparisonPanel>),
     Compared(Changes),
     Captured(
@@ -387,6 +391,7 @@ impl Studio {
             Ok(Outcome::Exchange(path, history)) => self.exchanged(path, history),
             Ok(Outcome::Checks(path, tasks, id)) => self.loaded_store(path, tasks, id),
             Ok(Outcome::Reviews(page)) => self.reviewed(page),
+            Ok(Outcome::CreatedManifest(path)) => self.manifest_created(path),
             Err(e) => self.error(e),
             Ok(Outcome::Invalid(raw, e)) => {
                 self.error(e);
@@ -467,6 +472,7 @@ impl Studio {
     ) {
         self.bookmarks.active = None;
         let replay = origin.replay();
+        self.wizard = None;
         let was_live = self.replay.is_none();
         let same_origin = self.opened_from.manifest_path() == origin.manifest_path();
         self.startup.installed();
@@ -576,7 +582,8 @@ impl Studio {
         self.poll(ui.ctx());
         let lang = widgets::Lang(self.prefs.pl);
         let w = self.workspace.clone();
-        if !self.startup.shown
+        if self.wizard.is_none()
+            && !self.startup.shown
             && ui.input(|i| i.key_pressed(egui::Key::F5))
             && self.pending.is_none()
         {
@@ -586,7 +593,11 @@ impl Studio {
             .frame(egui::Frame::new().fill(theme::CHROME()).inner_margin(14))
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(8., 7.);
-                self.toolbar(ui, lang, w.as_deref());
+                if self.wizard.is_some() {
+                    self.wizard_toolbar(ui, lang);
+                } else {
+                    self.toolbar(ui, lang, w.as_deref());
+                }
                 if self.pending.is_some() {
                     ui.horizontal(|ui| {
                         ui.spinner();
@@ -604,7 +615,9 @@ impl Studio {
                     );
                 }
                 ui.separator();
-                if self.startup.shown {
+                if self.wizard.is_some() {
+                    self.draw_wizard(ui, lang);
+                } else if self.startup.shown {
                     egui::ScrollArea::vertical()
                         .id_salt("startup-review")
                         .show(ui, |ui| {

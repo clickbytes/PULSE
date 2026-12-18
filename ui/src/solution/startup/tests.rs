@@ -199,8 +199,7 @@ fn first_visit_missing_confirmation_and_partial_inventory_are_distinct() {
         .all(Vec::is_empty));
 }
 
-#[path = "../../../../tests/support/startup_alias.rs"]
-mod startup_alias;
+use crate::solution::testkit::startup_alias;
 
 #[test]
 fn refresh_of_registered_alias_rechecks_the_approved_origin_before_loading() {

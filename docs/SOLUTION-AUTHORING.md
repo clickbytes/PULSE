@@ -1,12 +1,13 @@
 # Structured solution authoring
 
-The current wizard creates a single research study or a group containing one
-study, with one Main repository at its root. It can open a folder as an
-unsaved solution, preview hand-edited JSON, and create a new manifest file.
-Mapped paths and providers live separately in Setup. A second study or
-secondary binding currently requires JSON editing. The next slice can use
-the same solution template and manifest model to expose those existing
-operations as form fields. [Product](PRODUCT.md) · [Wizard](../ui/src/solution/controls.rs) ·
+In Setup, choose **Single research**, **Group**, or **Edit structure** on
+an existing raw description. The form supports stable display-name edits,
+new repositories, shared sources, sibling studies and grouping. Use
+**Review structure** to inspect the portable draft and optionally assign
+local sources, **Use in JSON editor** to continue editing advanced fields,
+or **Discard form edits** to return to the prior view. [Form](../ui/src/solution/authoring.rs) ·
+[Preview and creation](../ui/src/solution/wizard.rs) · [Visual checks](WIZARD-VISUAL.md) ·
+[Product](PRODUCT.md) · [Wizard](../ui/src/solution/controls.rs) ·
 [Manifest contract](../src/solution/manifest.rs)
 
 ## Draft controls
@@ -31,6 +32,16 @@ selected study and row so a keyboard user can distinguish a rejected root
 from an unmapped source. Keep repository paths and providers in the local
 mapping editor. A filesystem path is never a repository identity or
 portable root.
+
+The typed draft applies each completed form edit to a candidate manifest
+and keeps it only after validation. Grouping can wrap the current entry
+or insert a group on one exact parent-child edge while preserving other
+parents of a shared child. Binding removal is explicit and fails if it
+would remove the sole Main binding or invalidate a declared experiment.
+An unused repository can be removed explicitly. Its staged local mapping
+is discarded, so adding the same ID again starts unmapped. Bound repository
+deletion, study deletion and arbitrary tree rewiring remain advanced JSON
+operations. [Draft model](../ui/src/solution/authoring/model.rs)
 
 ## Use the existing validation
 
@@ -75,15 +86,13 @@ can still be valid. Folder reads scope real files to declared bindings.
 Git reads committed objects at the selected repository root. Applying
 changed mappings is an explicit action.
 
-The existing raw preview uses the current editable mapping and opens the
-result with a memory origin. Ordinary file-backed open and refresh now
-select saved mappings by exact manifest bytes and file origin. The current
-Create action writes the validated JSON to a new file, but does not adopt
-the memory mapping as an approval for that file. Keep this explicit.
-If the form adds a combined **Create and open with these mappings**
-action, bind the reviewed map only to the exact successfully written bytes
-and destination. On cancellation or creation failure, preserve the draft
-and leave the current workspace, startup approval and prior visit intact.
+The raw editor can preview a changed description with no source mappings.
+For byte-identical input it can use the current editable mapping.
+**Create file** saves only the validated portable description at a new path.
+**Open created solution** checks the canonical destination and those exact
+bytes before reading the reviewed mappings. An unrelated copy receives no
+implicit mappings. Canceling a new template restores the suspended workspace
+and its active pin. A failed create leaves the draft available.
 Exporting a mapping file would be a separate explicit operation.
 [Wizard and Apply mappings](../ui/src/solution/controls.rs) ·
 [Open and refresh](../ui/src/solution/mod.rs) · [Create-new helper](../src/solution/mod.rs)

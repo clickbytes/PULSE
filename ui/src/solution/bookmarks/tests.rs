@@ -188,6 +188,14 @@ fn pin_overrides_receipt_experiment_and_filtered_focus_is_unavailable() {
     settle(&mut h);
     assert!(h.state().model.solution.bookmarks.active.is_none());
     assert!(h.state().model.solution.workspace.is_none());
+    click(&mut h, "Discard form edits");
+    let restored = &h.state().model.solution;
+    assert!(restored.bookmarks.active.is_some());
+    assert!(restored.workspace.is_some());
+    assert_eq!(restored.nav.current, selection);
+    h.key_press(egui::Key::F5);
+    settle(&mut h);
+    assert_eq!(h.state().model.solution.nav.current, selection);
 }
 
 #[test]

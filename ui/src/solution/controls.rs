@@ -140,32 +140,14 @@ impl Studio {
             ));
             for r in &w.manifest.repositories {
                 ui.push_id(&r.id, |ui| {
-                    ui.strong(format!("{} · {}", r.name, r.id));
-                    for (n, b) in w.manifest.uses(&r.id) {
-                        ui.weak(format!("{}  ·  {}  /  {}", n.name, l.role(b.role), b.root));
-                    }
-                    if let Some(reason) = w.view.unavailable.get(&r.id) {
-                        ui.colored_label(theme::AMBER(), reason);
-                    }
-                    let mut local = self.mapping.get(&r.id).cloned().unwrap_or(Local {
-                        provider: Provider::Folder,
-                        path: Default::default(),
-                    });
-                    let mut path = local.path.display().to_string();
-                    ui.horizontal_wrapped(|ui| {
-                        ui.selectable_value(&mut local.provider, Provider::Git, "Git");
-                        ui.selectable_value(
-                            &mut local.provider,
-                            Provider::Folder,
-                            l.t("Folder", "Katalog"),
-                        );
-                        ui.add(
-                            egui::TextEdit::singleline(&mut path)
-                                .hint_text(l.t("Local path", "Ścieżka lokalna")),
-                        );
-                    });
-                    local.path = path.into();
-                    self.mapping.insert(r.id.clone(), local);
+                    wizard::source_row(
+                        ui,
+                        l,
+                        &w.manifest,
+                        r,
+                        &mut self.mapping,
+                        w.view.unavailable.get(&r.id),
+                    );
                     ui.separator();
                 });
             }
@@ -316,25 +298,7 @@ impl Studio {
                 ] {
                     if ui.button(title).clicked() {
                         match template(group) {
-                            Ok(raw) => {
-                                self.editor = raw;
-                                self.file.clear();
-                                self.mapping.clear();
-                                self.workspace = None;
-                                self.opened_from = OpenedFrom::Memory;
-                                self.bookmarks.active = None;
-                                self.startup.installed();
-                                self.replay = None;
-                                if !self.folder.trim().is_empty() {
-                                    self.mapping.insert(
-                                        "main".into(),
-                                        Local {
-                                            path: self.folder.trim().into(),
-                                            provider: Provider::Folder,
-                                        },
-                                    );
-                                }
-                            }
+                            Ok(raw) => self.new_template(&raw),
                             Err(e) => self.error(e),
                         }
                     }
@@ -344,6 +308,14 @@ impl Studio {
                 "Edit the preview. Save creates a new file at the path above.",
                 "Edytuj podgląd. Zapis utworzy nowy plik pod ścieżką podaną u góry.",
             ));
+            if widgets::reveal_focus(ui.add_enabled(
+                !self.editor.is_empty(),
+                egui::Button::new(l.t("Edit structure", "Edytuj strukturę")),
+            ))
+            .clicked()
+            {
+                self.start_wizard();
+            }
             let editor = ui.label("Manifest JSON");
             ui.add(
                 egui::TextEdit::multiline(&mut self.editor)
@@ -357,7 +329,7 @@ impl Studio {
                     .button(l.t("Preview without saving", "Podgląd bez zapisu"))
                     .clicked()
                 {
-                    self.refresh(self.editor.clone())
+                    self.preview_editor()
                 }
                 if ui.button(l.t("Create file", "Utwórz plik")).clicked() {
                     let file = self.file.clone();

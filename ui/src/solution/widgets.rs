@@ -191,3 +191,18 @@ pub(super) fn summary(ui: &mut Ui, l: Lang, s: &Series, stats: &SeriesStats) {
             .fill(theme::ACCENT()),
     );
 }
+
+/// Keep traversal order stable when a pair of forms no longer fits side by side.
+pub(super) fn paired(ui: &mut Ui, mut column: impl FnMut(&mut Ui, usize)) {
+    if ui.available_width() >= 960.0 {
+        ui.columns(2, |cols| {
+            for (index, col) in cols.iter_mut().enumerate() {
+                col.push_id(("paired", index), |ui| column(ui, index));
+            }
+        });
+    } else {
+        for index in 0..2 {
+            ui.push_id(("paired", index), |ui| column(ui, index));
+        }
+    }
+}

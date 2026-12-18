@@ -1,3 +1,5 @@
+#[path = "../../../tests/support/startup_alias.rs"]
+pub(super) mod startup_alias;
 use super::*;
 use crate::PulseApp;
 use egui_kittest::{kittest::Queryable, Harness};
