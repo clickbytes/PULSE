@@ -5,6 +5,7 @@ pub mod evidence;
 pub mod experiment;
 mod experiment_pin;
 mod manifest;
+mod path_cli;
 mod projection;
 pub mod relations;
 mod snapshot;
@@ -46,6 +47,7 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     let mut view = None;
     let mut offset = 0;
     let mut limit = 10;
+    let mut path_query = path_cli::Query::default();
     let mut keep = false;
     let mut journal = None;
     let mut at = None;
@@ -85,6 +87,7 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
             "--view" => view = Some(v.as_str()),
             "--offset" => offset = v.parse().map_err(|_| Error("invalid offset".into()))?,
             "--limit" => limit = v.parse().map_err(|_| Error("invalid limit".into()))?,
+            _ if action == "path" => path_query.parse(k, v)?,
             _ => return Err(Error(format!("unknown option {k}"))),
         }
     }
@@ -106,6 +109,18 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
             "--sample",
             "--view",
             "--experiment",
+        ],
+        "path" => &[
+            "--map",
+            "--journal",
+            "--at",
+            "--select",
+            "--to",
+            "--direction",
+            "--kind",
+            "--max-depth",
+            "--max-edges",
+            "--max-nodes",
         ],
         "neighbors" => &[
             "--map",
@@ -131,10 +146,12 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
             "experiment capture requires --experiment, --view and --sample without --select".into(),
         ));
     }
-    if action == "neighbors" && (journal.is_some() != at.is_some() || through != u64::MAX) {
-        return Err(Error(
-            "neighbors expects --journal FILE and --at SEQUENCE together, without --through".into(),
-        ));
+    if matches!(action.as_str(), "neighbors" | "path")
+        && (journal.is_some() != at.is_some() || through != u64::MAX)
+    {
+        return Err(Error(format!(
+            "{action} expects --journal FILE and --at SEQUENCE together, without --through"
+        )));
     }
     let state = || state.ok_or_else(|| Error("--state FILE required".into()));
     if action == "reopen" {
@@ -158,7 +175,7 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     }
     let mut w = Workspace::load(raw, &map)?;
     match action.as_str() {
-        "neighbors" => {
+        "neighbors" | "path" => {
             let key = key.ok_or_else(|| Error("--select document key required".into()))?;
             let mut review = None;
             if let (Some(path), Some(cut)) = (journal, at) {
@@ -167,6 +184,12 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
                 let graph = journal.graph(&w, cut)?;
                 review = Some(json!({"journal_sha256":digest(&bytes),"at":cut,"graph":graph}));
                 w.relationships = graph.index;
+            }
+            if action == "path" {
+                let report = path_query.run(&w.relationships, &key)?;
+                return Ok(
+                    json!({"review":review,"path":report,"unavailable":w.view.unavailable,"problems":w.view.problems}),
+                );
             }
             let endpoint = w
                 .relationships
