@@ -73,3 +73,9 @@ The original matrix above describes the starting point. At `0611a42`, the serial
 
 - I2/I3. [Structured authoring](SOLUTION-AUTHORING.md) covers a portable group with two studies and shared inputs. [The visual harness](WIZARD-VISUAL.md) checks two viewport sizes and languages. Replacing a newly created file or redirecting its directory prevents opening it with staged mappings.
 - I5. [Exact wording comparison](CLAIM-COMPARISON.md) shows a retained comparison peer. An explicit prior publication relationship remains unproven. [Direct citations](CHALLENGE-CONTEXT.md) connect the two workflows through an exact document revision. A journal correction removes the citation at its own cut. No automatic editorial propagation is performed.
+
+## From experiment design to a new claim, 18 December 2026
+
+- I2/I3/I7. The [experiment form](EXPERIMENT-AUTHORING.md) binds both inputs to one Data root. Its [saved-file walkthrough](../ui/src/solution/wizard/tests.rs) evaluates S002 independently of the authored question.
+- I5/I7/I8. [SEED history](EXPERIMENT-HISTORY.md) integrates an explicit synthetic history with rule evaluation. [Reader tests](../tests/solution_history.rs) and [separate processes](../tests/solution_history_cli.rs) distinguish source declarations, missing archives and recomputed observations.
+- I3/I9. The [inbox](RESEARCH-INBOX.md) can supply an accepted sample to a [draft](CLAIM-DRAFTS.md). [File-backed origin isolation](DRAFT-ORIGINS.md) and exact frozen inputs limit accidental reuse. Editorial conclusions and local database identifiers stay outside the generated claim.

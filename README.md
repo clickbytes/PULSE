@@ -16,6 +16,8 @@ Build with a Rust toolchain. Git sources need `git` on PATH. The [folder-only wo
 |---|---|
 | [Research solution demo](docs/RESEARCH-SOLUTION-PL.md) with two studies and shared measurements | `cargo run -p pulse-ui -- docs/examples/solution/research.solution.json --map docs/examples/solution/local.json` |
 | [SEED and SYNAPSE](docs/EXPERIMENT-LINEAGE.md) with annotated protocols | `cargo run -p pulse-ui -- docs/examples/experiments/annotated.solution.json --map docs/examples/experiments/local.json` |
+| [Declare an experiment](docs/EXPERIMENT-AUTHORING.md) in a [new study](docs/RESEARCH-SOLUTION-PL.md) | Open Setup → Single research → Add binding → Data, then Experiments → Add experiment |
+| [Read SEED's synthetic history](docs/EXPERIMENT-HISTORY.md) and inspect RUN-041 | `cargo run -p pulse-ui -- docs/examples/experiments/history.solution.json --map docs/examples/experiments/local.json` |
 | Compare the two views of the same SEED dataset | `cargo run -p pulse -- solution lineage docs/examples/experiments/annotated.solution.json --map docs/examples/experiments/local.json --experiment seed-grid --view coarse --against fine` |
 | The window on a research repository | `cargo run -p pulse-ui --release -- D:\Git\origins\half-life-3` |
 | The window with the DevTool theme editor (debug build only; Ctrl+K, type `devtool`) | `cargo run -p pulse-ui -- D:\Git\origins\half-life-3` |

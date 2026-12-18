@@ -190,3 +190,26 @@ Punkt przeglądu dotyczy kolejności zapisu decyzji w jednej bazie. Potwierdzeni
 W **Konfiguracji** wpisz ścieżkę pliku zapisu z zachowanymi kopiami. Wróć do zakwestionowania lub aktywnej decyzji w sprawach i wybierz **Porównaj treść tezy**. Zobaczysz utrwaloną treść oraz wersję z wybranego zapisu. PULSE pokazuje sekcję `## Scope` tylko wtedy, gdy jest jednoznaczna i pochodzi ze zgodnych bajtów. Sam wybór pliku nie ustala kolejności wersji. [Porównanie](CLAIM-COMPARISON.md)
 
 Po wczytaniu dziennika ocen w **Konfiguracji** przy tezie dokumentowej rozwiń **Zależne oceny w dzienniku do wpisu**. Numer dotyczy dziennika. Każda pozycja cytuje dokładną wersję tej tezy. Otwarcie dokumentu z innego badania zmienia zakres spraw. Wybierz wtedy widok całego rozwiązania, żeby zobaczyć także poprzednie badanie. Zależne oceny wymagają osobnego przeglądu. Dla tezy eksperymentu nie ma jeszcze odpowiedniego typu odwołania w dzienniku. [Zasady dopasowania](CHALLENGE-CONTEXT.md)
+
+## Jak prześledzić historię SEED
+
+```powershell
+cargo run -p pulse-ui -- docs/examples/experiments/history.solution.json --map docs/examples/experiments/local.json
+```
+
+Wybierz **Pokaż zadeklarowaną historię**. Plik przykładowy opisuje osiem etapów, w tym zawężenie zakresu w R-023. Przy R-019 odnotowano brak surowych danych. Pierwsza rewizja ma tylko opis zakresu. PULSE nie odtwarza z niego treści tezy.
+
+- Przy RUN-031 otwórz widok `coarse`. Obejmuje 9 z 17 punktów. Żaden z tych dziewięciu wyników nie przekracza progu.
+- Przy RUN-041 wybierz **Otwórz próbkę · fine · S013**. Odchylenie wynosi +0,34% przy progu ±0,2%. Widok `fine` obejmuje te same dziewięć punktów i osiem dodatkowych.
+- Użyj **Wstecz**, aby wrócić do wpisu. W **Źródłach historii** sprawdzisz przypisanie plików. Identyfikatory przebiegów i ustaleń pochodzą z syntetycznego opisu. Aplikacja nie zakłada na ich podstawie, kto i kiedy wykonał pomiar.
+
+[Przykład CLI, reguły wiązania i odtwarzanie po zmianie danych](EXPERIMENT-HISTORY.md)
+
+## Od własnego eksperymentu do szkicu tezy
+
+1. W **Konfiguracji** wybierz **Jedno badanie**. Dodaj powiązanie **Dane** dla `main` z zakresem `fixtures/synapse`. Ten sam katalog główny repozytorium może obsługiwać kilka ról.
+2. Wybierz **Eksperymenty → Dodaj eksperyment**. Wpisz `trial`, `fixtures/synapse/manifest.json` i `fixtures/synapse/synapse.csv`. Obie ścieżki liczymy od katalogu głównego repozytorium. Zaznacz **Pytanie badawcze**, podaj `Q-speed` i „Który pomiar przekracza budżet?”.
+3. Zastosuj zmianę i wybierz **Sprawdź strukturę**. Przypisz do `main` lokalny katalog PULSE jako folder. Wskaż nowy plik poza repozytorium i wybierz **Utwórz plik → Otwórz utworzone rozwiązanie**. Lokalne przypisanie zostaje poza manifestem. W widoku `all` próbka S002 przekracza budżet o 4 ms.
+4. Po osobnej weryfikacji i akceptacji wyniku otwórz **Sprawy badawcze** i wybierz zaakceptowany wynik. **Dołącz próbkę do szkicu tezy** przenosi dokładne źródło. Treść, zakres i kryterium tezy wpisujesz samodzielnie. Inna próbka w szkicu blokuje podmianę.
+
+[Formularz eksperymentu](EXPERIMENT-AUTHORING.md) · [Historia i dane](EXPERIMENT-HISTORY.md) · [Pochodzenie szkicu](DRAFT-ORIGINS.md)
