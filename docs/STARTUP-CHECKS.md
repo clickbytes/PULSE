@@ -78,5 +78,5 @@ The [startup challenge test](../ui/src/solution/startup/tests.rs) uses a tempora
 database and two registered origins with identical solution IDs. A challenge
 raised and withdrawn after review point #0 stays absent from the mounted count
 until Inbox reload, when it appears as one transient chain through #2. The
-direct route opens that chain with no pending decision. Switching origins or
+direct route shows that chain with no pending decision. Switching origins or
 restarting removes the loaded summary. The focused Windows test passed.

@@ -219,3 +219,23 @@ Wybierz **Pokaż zadeklarowaną historię**. Plik przykładowy opisuje osiem eta
 Wczytaj **Sprawy badawcze** w **Weryfikacji**, a następnie otwórz dokument tezy albo wynik eksperymentu w **Badaniach**. **Powiązania tezy w sprawach** obejmują aktywne decyzje o zgodnych źródłach. Dla widocznej próbki możesz zawęzić wynik przez **Powiązania próbki w sprawach**. Lista pokazuje bazę i numer ostatniego wczytanego wpisu. Wybierz decyzję i użyj **Wróć do powiązań** lub wróć bezpośrednio do badania.
 
 S013 z widoku `fine` nie występuje w `coarse`. Po zmianie widoku pozostają dostępne decyzje dotyczące tezy. Brak dokładnych dopasowań nie wyklucza decyzji dotyczących wcześniejszych wersji. Szukaj ich na pełnej liście spraw. Ponowne wczytanie spraw pobiera zmiany innych osób. [Reguły dopasowania](EDITORIAL-CONTEXT.md)
+
+## Własny pulpit i ustawienia lokalne
+
+W kreatorze wybierz **Edytuj pulpit**. Przesuwaj widżety w górę lub w dół, ukryj zbędne sekcje i zastosuj zmianę. Przywracany widżet trafia na koniec listy. W przeglądzie struktury rozwiń **Pulpit rozwiązania**, żeby sprawdzić kolejność przed zapisaniem nowego pliku. **Użyj domyślnego pulpitu** przywraca zestaw domyślny. [Zasady układu](DASHBOARD-AUTHORING.md)
+
+**Konfiguracja → Widoczne widżety** zmienia preferencje dla wszystkich rozwiązań na tym urządzeniu. Jeśli ukrywają cały pulpit, można przywrócić widoczność jego sekcji. Dotyczy to również tych samych widżetów w pozostałych rozwiązaniach. Wybór eksperymentu może wyświetlić pomiary na początku, a porównanie może przenieść zmiany przed pozostałe sekcje.
+
+## Jak wrócić do pierwotnego pomiaru
+
+W **Konfiguracji** wpisz ścieżkę do zapisu z zachowanymi kopiami. We wczytanych sprawach otwórz ustalenie i wybierz **Sprawdź dane z archiwum**. Sprawdź oddzielnie wersję dokumentu i pomiaru albo kontraktu i CSV. Odtworzenie wymaga obu zgodnych źródeł i dokładnie tej samej próbki. Po zmianie zawartości archiwum uruchom sprawdzenie ponownie.
+
+W terminalu możesz wskazać bazę i identyfikatory zapisanej próby. Przykładowe nazwy zastąp własnymi. Bieżące repozytorium nie jest potrzebne.
+
+```powershell
+cargo run -p pulse -- verify evidence checks.db --task task:q --attempt attempt:q --receipt original.json
+```
+
+Porównaj `recorded` z `retained.observation`. Brak tej drugiej wartości może oznaczać utratę kopii pomiaru. Sprawdź wtedy status i przyczynę w `retained.data`. [Odtwarzanie danych](RETAINED-EVIDENCE.md) · [Składnia poleceń](CLI.md)
+
+W **Przeglądzie przy starcie** lokalne sprawy są dostępne po ręcznym wczytaniu bazy dla otwartego rozwiązania. Punkt przeglądu decyzji ma własny numer wpisu. Potwierdzenie wizyty w repozytorium dotyczy zmian plików. Zakwestionowanie wycofane między przeglądami pozostaje widoczne jako zmiana przejściowa.
