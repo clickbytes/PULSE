@@ -10,7 +10,7 @@
 # PULSE_WINDOW_OFFSCREEN (1: the window opens outside every screen, without focus or a taskbar
 # button, so a run on a person's desktop never shows a window or takes their keys; 0: a normal
 # window. Default: 1, except in CI, where GitHub sets CI=true and the default stays 0).
-# The window is stopped by its process id: CloseMainWindow, then Stop-Process after 10 s. Its exit
+# The window is stopped by its process id: WM_CLOSE to its drawn window, then Stop-Process after 10 s. Its exit
 # code goes to OUT\window-exit.txt (the K6 evidence).
 $ErrorActionPreference = 'Stop'
 $src = Split-Path -Parent $PSScriptRoot
@@ -67,12 +67,44 @@ try {
     $shot = Join-Path $shots 'windows-c0013.png'
     Remove-Item -ErrorAction SilentlyContinue $shot
 
+    # The windows of the process: for the off-screen check and to close the PULSE window itself.
+    Add-Type -Namespace PulseCheck -Name User32 -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+public delegate bool EnumProc(IntPtr h, IntPtr l);
+[DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+public struct RECT { public int Left, Top, Right, Bottom; }
+[DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+[DllImport("user32.dll")] public static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
+public static uint OwnerOf(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
+// A layered, click-through window whose layer was never set is not drawn at all. winit keeps such
+// a window ("Winit Thread Event Target") visible only to receive messages.
+public static bool NeverDrawn(IntPtr h) {
+    int ex = GetWindowLong(h, -20);
+    uint key, flags; byte alpha;
+    return (ex & 0x80000) != 0 && (ex & 0x20) != 0 && !GetLayeredWindowAttributes(h, out key, out alpha, out flags);
+}
+public static System.Collections.Generic.List<IntPtr> VisibleOf(uint pid, bool drawn) {
+    var list = new System.Collections.Generic.List<IntPtr>();
+    EnumWindows(delegate (IntPtr h, IntPtr l) {
+        if (OwnerOf(h) == pid && IsWindowVisible(h) && NeverDrawn(h) != drawn) { list.Add(h); }
+        return true;
+    }, IntPtr.Zero);
+    return list;
+}
+'@
     # Start-Process joins an array with spaces and adds no quotes, so each argument is quoted here
     # (a path with a space stays one argument; a Windows path cannot contain a double quote).
     $winArgs = @($repo, '--size', '1440x900', '--control', '0', '--control-token-file', $token,
         '--control-write-root', $shots, '--state', (Join-Path $work 'state.json')) |
         ForEach-Object { '"' + $_ + '"' }
-    $win = Start-Process -FilePath $exe -ArgumentList $winArgs -PassThru `
+    # -NoNewWindow: the debug window is a console program, and without it Start-Process opens a
+    # visible console window for it on the desktop (and CloseMainWindow could pick that console).
+    $win = Start-Process -FilePath $exe -ArgumentList $winArgs -PassThru -NoNewWindow `
         -RedirectStandardError (Join-Path $out 'window-stderr.txt') `
         -RedirectStandardOutput (Join-Path $out 'window-stdout.txt')
     # Windows PowerShell 5.1 gives no ExitCode for a redirected process unless its handle is cached now.
@@ -88,26 +120,25 @@ try {
     $portNo = (Get-Content $port -Raw).Trim()
     Write-Host "window pid $($win.Id) port $portNo"
     if ($env:PULSE_WINDOW_OFFSCREEN -eq '1') {
-        # Evidence that the person's desktop was left alone: the window lies outside the virtual
-        # screen and is not the foreground window. Checked again after the walkthrough.
-        Add-Type -Namespace PulseCheck -Name User32 -MemberDefinition @'
-[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-[DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
-public struct RECT { public int Left, Top, Right, Bottom; }
-'@
+        # Evidence that the person's desktop was left alone: every visible top-level window of the
+        # process lies outside the virtual screen, and none of them is the foreground window.
+        # Checked again after the walkthrough.
         function Test-Offscreen([string]$when) {
-            $win.Refresh()
-            $h = $win.MainWindowHandle
-            if ($h -eq [IntPtr]::Zero) { throw "off-screen check ($when): the window has no main window handle" }
-            $r = New-Object PulseCheck.User32+RECT
-            $null = [PulseCheck.User32]::GetWindowRect($h, [ref]$r)
             $vx = [PulseCheck.User32]::GetSystemMetrics(76); $vy = [PulseCheck.User32]::GetSystemMetrics(77)
             $vw = [PulseCheck.User32]::GetSystemMetrics(78); $vh = [PulseCheck.User32]::GetSystemMetrics(79)
-            $overlaps = $r.Right -gt $vx -and $r.Left -lt ($vx + $vw) -and $r.Bottom -gt $vy -and $r.Top -lt ($vy + $vh)
-            $front = [PulseCheck.User32]::GetForegroundWindow() -eq $h
-            Write-Host "off-screen check ($when): rect $($r.Left),$($r.Top),$($r.Right),$($r.Bottom); screens $vx,$vy ${vw}x$vh; foreground $front"
-            if ($overlaps -or $front) { throw "off-screen check ($when): the window is visible on a screen or has the focus" }
+            $shown = [PulseCheck.User32]::VisibleOf([uint32]$win.Id, $true)
+            $hidden = [PulseCheck.User32]::VisibleOf([uint32]$win.Id, $false).Count
+            if ($shown.Count -eq 0) { throw "off-screen check ($when): the process has no visible window" }
+            $rects = @(); $overlaps = $false
+            foreach ($h in $shown) {
+                $r = New-Object PulseCheck.User32+RECT
+                $null = [PulseCheck.User32]::GetWindowRect($h, [ref]$r)
+                $rects += "$($r.Left),$($r.Top),$($r.Right),$($r.Bottom)"
+                if ($r.Right -gt $vx -and $r.Left -lt ($vx + $vw) -and $r.Bottom -gt $vy -and $r.Top -lt ($vy + $vh)) { $overlaps = $true }
+            }
+            $front = [PulseCheck.User32]::OwnerOf([PulseCheck.User32]::GetForegroundWindow()) -eq [uint32]$win.Id
+            Write-Host "off-screen check ($when): $($shown.Count) drawn window(s), rect $($rects -join ' '); $hidden never drawn (layered, click-through); screens $vx,$vy ${vw}x$vh; foreground $front"
+            if ($overlaps -or $front) { throw "off-screen check ($when): a window of the process is visible on a screen or has the focus" }
         }
         Test-Offscreen 'start'
     }
@@ -149,9 +180,17 @@ public struct RECT { public int Left, Top, Right, Bottom; }
             # The window must stay up until this script stops it; an earlier exit fails the run.
             $how = 'had already exited'; $status = 1
         } else {
-            [void]$win.CloseMainWindow()
+            # WM_CLOSE goes to the window that is drawn. CloseMainWindow picks the first visible window
+            # with no owner, which can be winit's never-drawn helper window instead.
+            $drawn = [PulseCheck.User32]::VisibleOf([uint32]$win.Id, $true)
+            if ($drawn.Count -gt 0) {
+                foreach ($h in $drawn) { [void][PulseCheck.User32]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
+                $asked = 'WM_CLOSE to its window'
+            } else {
+                [void]$win.CloseMainWindow(); $asked = 'CloseMainWindow'
+            }
             if ($win.WaitForExit(10000)) {
-                $how = 'closed by CloseMainWindow'
+                $how = "closed by $asked"
             } else {
                 # Already gone is fine: the window can exit in the gap after WaitForExit.
                 Stop-Process -Id $win.Id -Force -ErrorAction SilentlyContinue
