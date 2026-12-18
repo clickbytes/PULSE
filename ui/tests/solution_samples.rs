@@ -279,3 +279,70 @@ fn signed_preview_keeps_the_selected_measurement_across_filter_and_mode_changes(
     h.get_by_label("A-04  ·  -1 ms");
     assert!(h.query_all_by_label(status).next().is_none());
 }
+
+#[cfg(feature = "snapshots")]
+#[test]
+#[ignore = "opt-in signed measurement PNGs using local wgpu"]
+fn render_signed_preview() {
+    let dir = tempfile::Builder::new()
+        .prefix("signed-visual-")
+        .tempdir()
+        .unwrap()
+        .keep();
+    println!("signed preview renders: {}", dir.display());
+    let fixture = Fixture::new(
+        br#"{"unit":"ms","threshold":-2,"samples":{"A-01":-9,"A-02":-2,"A-03":null,"A-04":-1,"A-05":0,"A-06":7}}"#,
+    );
+    for width in [440, 640] {
+        let mut h = fixture.open(width as f32);
+        h.get_by_label("Browse").click();
+        h.run();
+        h.get_by_label(PAPER).click();
+        h.run();
+        h.get_by_label("Samples · absolute magnitude").click();
+        h.run();
+        h.get_by_label("Show signed limit").click_accesskit();
+        h.run();
+        h.get_by_label("A-04  ·  -1 ms · above signed threshold")
+            .focus();
+        h.run();
+        h.key_press(egui::Key::Enter);
+        h.run();
+        h.get_by_label("Selected sample signed check · above signed threshold");
+        let chart = h.get_by_label("Signed value by sample (ms)").rect();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width as f32, 950.));
+        assert!(screen.contains_rect(chart), "{chart:?}");
+        h.render()
+            .unwrap()
+            .save(dir.join(format!("signed-{width}.png")))
+            .unwrap();
+    }
+}
+
+#[test]
+fn signed_table_wraps_a_long_sample_key_inside_a_narrow_card() {
+    let id = "observation-".repeat(12);
+    let series = serde_json::json!({"unit":"ms","threshold":-2,"samples":{(id.clone()):-1}});
+    let fixture = Fixture::new(&serde_json::to_vec(&series).unwrap());
+    let mut h = fixture.open(440.);
+    h.get_by_label("Browse").click();
+    h.run();
+    h.get_by_label(PAPER).click();
+    h.run();
+    h.get_by_label("Samples · absolute magnitude").click();
+    h.run();
+    h.get_by_label("Show signed limit").click_accesskit();
+    h.run();
+    let value = "-1 ms · above signed threshold";
+    let row = format!("{id}  ·  {value}");
+    let key_rect = h.get_by_label(&row).rect();
+    let text_rect = h.get_by_label(value).rect();
+    assert!(
+        key_rect.right() <= text_rect.left(),
+        "{key_rect:?} {text_rect:?}"
+    );
+    assert!(text_rect.right() <= 440., "{text_rect:?}");
+    h.get_by_label(&row).click_accesskit();
+    h.run();
+    h.get_by_label(&format!("Selected sample  ·  {id}  ·  -1 ms"));
+}

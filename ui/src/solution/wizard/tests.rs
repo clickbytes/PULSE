@@ -286,6 +286,64 @@ fn keyboard_declares_an_experiment_then_opens_the_authored_question() {
 }
 
 #[test]
+fn polish_walkthrough_authors_synapse_from_the_fixture_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("research.solution.json");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../fixtures/synapse")
+        .canonicalize()
+        .unwrap();
+    let mut h = blank(VIEW);
+
+    press(&mut h, "PL / EN");
+    press(&mut h, "Jedno badanie");
+    press(&mut h, "Dodaj powiązanie");
+    press(&mut h, "Dane");
+    fill(&mut h, "Zakres w repozytorium", ".");
+    press(&mut h, "Zastosuj zmianę");
+
+    press(&mut h, "Eksperymenty");
+    press(&mut h, "Dodaj eksperyment");
+    fill(&mut h, "ID eksperymentu", "trial");
+    fill(&mut h, "Ścieżka kontraktu JSON", "manifest.json");
+    fill(&mut h, "Ścieżka zbioru danych CSV", "synapse.csv");
+    press(&mut h, "Pytanie badawcze");
+    fill(&mut h, "ID pytania", "Q-speed");
+    fill(&mut h, "Treść pytania", "Który pomiar przekracza budżet?");
+    press(&mut h, "Zastosuj zmianę");
+    press(&mut h, "Sprawdź strukturę");
+
+    press(&mut h, "Katalog · main");
+    fill(&mut h, "Ścieżka lokalna · main", source.to_str().unwrap());
+    fill(&mut h, "Ścieżka nowego pliku", file.to_str().unwrap());
+    press(&mut h, "Utwórz plik");
+
+    let raw = std::fs::read_to_string(&file).unwrap();
+    let manifest = Manifest::parse(&raw).unwrap();
+    let reference = &manifest.experiments[0];
+    assert_eq!((&*reference.id, &*reference.repo), ("trial", "main"));
+    assert_eq!(
+        (&*reference.manifest, &*reference.dataset),
+        ("manifest.json", "synapse.csv")
+    );
+    assert!(manifest
+        .uses("main")
+        .any(|(_, binding)| binding.role == Role::Data && binding.root == "."));
+    assert!(!raw.contains("fixtures") && !raw.contains("provider"));
+
+    press(&mut h, "Otwórz utworzone rozwiązanie");
+    press(&mut h, "Pierwsze przekroczenie");
+    h.get_by_label("systems/synapse/D-031@1#S002");
+    h.get_by_label("Przekroczenie · +4 ms");
+    let w = h.state().model.solution.workspace.as_ref().unwrap();
+    assert_eq!(w.mapping["main"].provider, Provider::Folder);
+    assert_eq!(w.mapping["main"].path.canonicalize().unwrap(), source);
+    let trial = &w.view.experiments["trial"];
+    assert_eq!(trial.evaluation.samples["S002"].value, 4.);
+    assert!(trial.evaluation.samples["S002"].exceeds);
+}
+
+#[test]
 fn keyboard_portable_dashboard_keeps_order_across_local_visibility_and_save_open() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("layout.solution.json");

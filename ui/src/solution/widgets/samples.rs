@@ -145,9 +145,12 @@ fn table(
     out: &mut Option<Navigate>,
     signed: bool,
 ) {
+    let width = (ui.available_width() - ui.spacing().item_spacing.x).max(1.);
+    // Reserve room for the check explanation while allowing long IDs to wrap.
+    let id_width = if signed { width * 0.3 } else { width * 0.5 };
     egui::Grid::new("sample-table")
         .num_columns(2)
-        .max_col_width((ui.available_width() - ui.spacing().item_spacing.x) / 2.)
+        .max_col_width(width - id_width)
         .striped(true)
         .show(ui, |ui| {
             ui.strong(l.t("Sample", "Próbka"));
@@ -163,6 +166,7 @@ fn table(
                 let row = ui.make_persistent_id(("sample-row", id));
                 let response = reveal_focus(
                     ui.scope_builder(egui::UiBuilder::new().scope_id(row), |ui| {
+                        ui.set_max_width(id_width);
                         ui.add(egui::Button::selectable(selected, id).wrap())
                     })
                     .inner,
@@ -210,7 +214,7 @@ fn plot(
     let (label, range, threshold, threshold_label) = if scale.signed {
         (
             l.t("Signed value by sample", "Wartość ze znakiem według próbki"),
-            format!("-{limit}–{limit}"),
+            format!("[{}, {limit}]", if limit == 0. { 0. } else { -limit }),
             s.threshold,
             l.t(
                 "Dashed line · signed threshold",
