@@ -35,14 +35,18 @@ fn wait_for(h: &mut Window, caption: &str) {
     panic!("Timed out waiting for {caption}");
 }
 
-#[test]
-fn keyboard_follows_both_ambiguous_peers_to_one_shared_sample() {
+const QUERY: &str = "lab-01/latency/papers/questions/Q-0001.md";
+
+fn open_question(unmapped: Option<&str>) -> (tempfile::TempDir, Window) {
     let temp = tempfile::tempdir().unwrap();
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let manifest = repo.join("docs/examples/peers/research.solution.json");
     let map_file = temp.path().join("local.json");
     let mut mapping: Mapping =
         serde_json::from_str(include_str!("../../docs/examples/solution/local.json")).unwrap();
+    if let Some(id) = unmapped {
+        mapping.remove(id).unwrap();
+    }
     for source in mapping.values_mut() {
         source.path = repo.join(&source.path);
     }
@@ -54,16 +58,31 @@ fn keyboard_follows_both_ambiguous_peers_to_one_shared_sample() {
         .with_size(egui::vec2(1440., 960.))
         .with_accessibility_check(true)
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
-    wait_for(&mut h, "3 / 3 sources");
+    wait_for(
+        &mut h,
+        if unmapped.is_some() {
+            "2 / 3 sources"
+        } else {
+            "3 / 3 sources"
+        },
+    );
 
-    let query = "lab-01/latency/papers/questions/Q-0001.md";
+    if unmapped.is_some() {
+        press(&mut h, "Research");
+    }
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run();
     assert!(h.get_by_label("Search research").is_focused());
-    h.event(egui::Event::Text(query.into()));
+    h.event(egui::Event::Text(QUERY.into()));
     h.run();
     wait_for(&mut h, QUESTION);
     press(&mut h, QUESTION);
+    (temp, h)
+}
+
+#[test]
+fn keyboard_follows_both_ambiguous_peers_to_one_shared_sample() {
+    let (_temp, mut h) = open_question(None);
     assert!(h
         .query_all_by_label("Jak szybko odpowiada model?")
         .next()
@@ -120,6 +139,25 @@ fn keyboard_follows_both_ambiguous_peers_to_one_shared_sample() {
     }
     assert_eq!(
         h.get_by_label("Search research").value().as_deref(),
-        Some(query)
+        Some(QUERY)
     );
+}
+
+#[test]
+fn missing_record_source_qualifies_the_surviving_mention_but_missing_data_does_not() {
+    let warning = "Other matches may exist · unavailable record source · model";
+    let (_temp, mut h) = open_question(Some("model"));
+    h.get_by_label(warning);
+    assert!(h.query_by_label(MODEL).is_none());
+    press(&mut h, PAPER);
+    h.get_by_label("papers / claims/C-0013.md");
+    back(&mut h);
+    h.get_by_label(warning);
+    press(&mut h, "PL / EN");
+    h.get_by_label("Możliwe są inne dopasowania · niedostępne źródło rekordów · model");
+    let (_data_temp, h) = open_question(Some("measurements"));
+    h.get_by_label("C-0013 · 2 candidates in Relationships");
+    assert!(h
+        .query_by_label_contains("Other matches may exist")
+        .is_none());
 }

@@ -3,6 +3,8 @@ mod tiles;
 use super::*;
 use pulse::solution::SeriesStats;
 pub(super) use tiles::tiles;
+mod mentions;
+pub(super) use mentions::mentions;
 mod receipt_picker;
 pub(super) mod residuals;
 mod samples;
