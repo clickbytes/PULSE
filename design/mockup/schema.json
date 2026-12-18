@@ -628,6 +628,32 @@
             },
             "additionalProperties": false
           }
+        },
+        "origins": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How origin badges read in this model. words: the text shown for each origin (the technical name stays in the tooltip). quiet: origins that draw no badge unless the origin overlay (Alt+O) is on, so only exceptions catch the eye. Without this field every badge shows its technical name.",
+          "properties": {
+            "words": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "quiet": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "recorded",
+                  "computed",
+                  "declared",
+                  "simulated",
+                  "absent",
+                  "static"
+                ]
+              }
+            }
+          }
         }
       }
     },

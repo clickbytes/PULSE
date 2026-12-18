@@ -13,7 +13,7 @@ may share files of another one with a ../ path. This tool:
         Run check, then write one self-contained HTML per model: mockup.html for
         the folder `model`, <folder>.html for the others. --verify exits 1 when a
         committed file differs from a fresh build. --out needs --model.
-    shots [NAME...] [--model DIR] [--scenario NAME|all] [--out DIR] [--errors]
+    shots [NAME...] [--model DIR] [--scenario NAME|all] [--overlay] [--out DIR] [--errors]
         Build into the temp folder and screenshot each named start state
         (mockup.json "shots") headless, next to tools/prototype_shots.py. Files
         are named mockup_<name>.png for `model` and <folder>_<name>.png for the
@@ -1314,6 +1314,21 @@ class Checker:
             if fid not in self.ids:
                 rep.warn(f"{rel}#{ptr}: action focus names id {fid!r}, which no node has")
 
+    ORIGIN_NAMES = ("recorded", "computed", "declared", "simulated", "absent", "static")
+
+    def origins_config(self) -> None:
+        """Manifest 'origins': words (badge text) must name real origins and be non-empty text."""
+        o = self.m.mockup.get("origins")
+        if not isinstance(o, dict):
+            return
+        words = o.get("words")
+        if isinstance(words, dict):
+            for k, v in words.items():
+                if k not in self.ORIGIN_NAMES:
+                    self.rep.error(f"mockup.json#/origins/words: '{k}' is not an origin ({', '.join(self.ORIGIN_NAMES)})")
+                elif not isinstance(v, str) or not v.strip():
+                    self.rep.error(f"mockup.json#/origins/words/{k}: the badge text must not be empty")
+
     def keys_and_shots(self) -> None:
         m, rep = self.m, self.rep
         c = Ctx("mockup.json", "", "/keys", set(), None, None)
@@ -1321,6 +1336,7 @@ class Checker:
             if isinstance(k, dict) and isinstance(k.get("do"), list):
                 self.actions_ok(k["do"], c.copy(ptr=f"/keys/{i}"), None)
         self.open_config()
+        self.origins_config()
         shots = m.mockup.get("shots")
         if isinstance(shots, dict):
             for name, over in shots.items():
@@ -1618,12 +1634,12 @@ def dump_errors(ps, browser: str, url: str, size: str, work: Path, tag: str) -> 
     return found
 
 
-def shot_jobs(mockup: dict, names: list[str], scenarios: list[str], stem: str) -> tuple[list[tuple[str, str, str]], list[str]]:
+def shot_jobs(mockup: dict, names: list[str], scenarios: list[str], stem: str, overlay: bool = False) -> tuple[list[tuple[str, str, str]], list[str]]:
     """What to render for one model: (label, url fragment, picture name) per picture.
 
     Named shots come from "shots", scenario steps from "scenarios" (the viewer opens step n of
     a scenario with #scenario=NAME&step=n). Returns the jobs and the requested names this
-    model does not have."""
+    model does not have. overlay switches the origin overlay (Alt+O) on and adds _ov to the picture names."""
     shots, scs = mockup.get("shots") or {}, mockup.get("scenarios") or {}
     jobs, missing = [], []
     if scenarios:
@@ -1640,6 +1656,8 @@ def shot_jobs(mockup: dict, names: list[str], scenarios: list[str], stem: str) -
                 missing.append(name)
                 continue
             jobs.append((name, f"shot={name}", f"{stem}_{name}.png"))
+    if overlay:
+        jobs = [(label + " (overlay)", frag + "&overlay=1", name[:-4] + "_ov.png") for label, frag, name in jobs]
     return jobs, missing
 
 
@@ -1658,7 +1676,7 @@ def cmd_shots(args) -> int:
     scenarios = list(args.scenario or [])
     plan, unknown = [], set(args.names) | set(n for n in scenarios if n != "all")
     for d, mock in checked:
-        jobs, _ = shot_jobs(mock, args.names, scenarios, page_stem(d.name))
+        jobs, _ = shot_jobs(mock, args.names, scenarios, page_stem(d.name), bool(getattr(args, "overlay", False)))
         have = set(mock.get("shots") or {}) | set(mock.get("scenarios") or {})
         unknown -= have
         plan.append((d, mock, jobs))
@@ -1715,6 +1733,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("shots", help="headless screenshots of the named start states and scenario steps")
     p.add_argument("names", nargs="*", metavar="NAME")
     p.add_argument("--model", help=model_help)
+    p.add_argument("--overlay", action="store_true", help="switch the origin overlay (Alt+O) on; pictures get the suffix _ov")
     p.add_argument("--scenario", action="append", metavar="NAME", help="one picture per step of this scenario (repeatable; 'all' for every scenario)")
     p.add_argument("--out")
     p.add_argument("--size")

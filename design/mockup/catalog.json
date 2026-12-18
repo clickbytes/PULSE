@@ -275,7 +275,7 @@
     },
     "Row": {
       "kind": "layout",
-      "doc": "Horizontal list of children.",
+      "doc": "Horizontal list of children. style \"inline\" makes the row one paragraph instead: the children (Text, Term, OriginBadge) flow inline with normal text wrapping and a single space between them, and gap, wrap, align and pad are ignored.",
       "props": {
         "gap": "int",
         "wrap": "bool",
@@ -957,8 +957,10 @@
     },
     "ActivityBar": {
       "kind": "frame",
-      "doc": "Vertical icon bar, 48 px, chooses the side bar view; items at the bottom go to the 'bottom' slot.",
-      "props": {},
+      "doc": "Vertical icon bar, 48 px, chooses the side bar view; items at the bottom go to the 'bottom' slot. With labels the bar is 64 px and every icon carries its name in small text below it, for readers who do not know the icons.",
+      "props": {
+        "labels": "bool"
+      },
       "children": true,
       "slots": [
         "bottom"
@@ -1183,7 +1185,8 @@
         "active": "cond",
         "count2": "text",
         "count2Tone": "tone",
-        "count2Hint": "text"
+        "count2Hint": "text",
+        "countHint": "text"
       },
       "actions": true,
       "egui": {
@@ -1291,7 +1294,9 @@
         "right": "text",
         "color": "color",
         "selected": "cond",
-        "level": "int"
+        "level": "int",
+        "origin": "text",
+        "source": "text"
       },
       "actions": true,
       "egui": {
@@ -1315,19 +1320,32 @@
     },
     "TrustItem": {
       "kind": "content",
-      "doc": "One line of the 'Before you trust this' checklist (docs/WORKBENCH-LAB-PL.md §3): state glyph (recorded ✓, computed ✓, declared ◌, notrecorded ○ 'not recorded', na – 'not applicable', warn ◆), label, value, origin badge with source, optional note. A missing value is calm (grey), never red.",
+      "doc": "One line of the 'Before you trust this' checklist (docs/WORKBENCH-LAB-PL.md §3): state glyph (recorded ✓, computed ✓, declared ◌, notrecorded ○ 'not recorded', na – 'not applicable', warn ◆), label, value, origin badge with source, optional note. A missing value is calm (grey), never red. stateLabel replaces the built-in word for the state (e.g. \"not written down\" for notrecorded) when the model uses its own vocabulary.",
       "props": {
         "state": "string",
         "label": "text",
         "value": "text",
         "origin": "text",
         "source": "text",
-        "note": "text"
+        "note": "text",
+        "stateLabel": "text"
       },
       "actions": true,
       "egui": {
         "now": null,
         "target": "widgets::trust_item"
+      }
+    },
+    "Term": {
+      "kind": "content",
+      "doc": "A word of the interface that has a plain meaning on hover: dotted underline, the meaning as tooltip and aria description. Used where a technical word cannot be avoided.",
+      "props": {
+        "label": "text",
+        "meaning": "text"
+      },
+      "egui": {
+        "now": null,
+        "target": "widgets::term"
       }
     }
   },

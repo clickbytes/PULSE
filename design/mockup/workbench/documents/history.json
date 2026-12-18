@@ -1,0 +1,192 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "history",
+  "title": "SEED desk document: claim history (Timeline)",
+  "doc": "Revision list with slider, and the snapshot with a research diff.",
+  "source": "PULSE_SEED.html historyX(), revs",
+  "origin": "declared",
+  "plan": {
+    "phase": "S2",
+    "status": "planned",
+    "pulse": "ui/src/solution/lineage/history.rs",
+    "note": "Claim history of S2: the 8 declared milestones."
+  },
+  "templates": {
+    "body": {
+      "id": "history.body",
+      "type": "Stack",
+      "props": {
+        "style": "inside"
+      },
+      "children": [
+        {
+          "type": "Label",
+          "props": {
+            "text": "Claim C-017 · history"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Follows exp(s) within 0.2%",
+            "style": "h2"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Pick a step to compare it with the one before.",
+            "style": "p"
+          }
+        },
+        {
+          "id": "history.timeline",
+          "type": "Timeline",
+          "children": [
+            {
+              "id": "history.items",
+              "type": "Repeat",
+              "props": {
+                "over": "seed.revisions",
+                "as": "r"
+              },
+              "template": [
+                {
+                  "type": "TimelineItem",
+                  "props": {
+                    "token": "{@r.rid}",
+                    "title": "{@r.state}",
+                    "text": "{@r.why}",
+                    "selected": {
+                      "path": "same[@r.i][$version]",
+                      "truthy": true
+                    }
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "set",
+                        "state": "version",
+                        "value": "@r.i"
+                      },
+                      {
+                        "do": "set",
+                        "state": "wide",
+                        "value": false
+                      },
+                      {
+                        "do": "open",
+                        "doc": "Timeline"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/lineage/history.rs",
+            "note": "Eight milestones in file order, no dates. Declared, not executed."
+          },
+          "note": "Selected revision is $version."
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "stripx"
+          },
+          "children": [
+            {
+              "id": "history.prev",
+              "type": "Button",
+              "props": {
+                "label": "←"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "version",
+                    "value": "{seed.revisions[$version].prev}"
+                  },
+                  {
+                    "do": "set",
+                    "state": "wide",
+                    "value": false
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Timeline"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "history.slider",
+              "type": "Slider",
+              "props": {
+                "label": "Step",
+                "value": "$version",
+                "min": 0,
+                "max": 7,
+                "step": 1
+              },
+              "on": {
+                "change": [
+                  {
+                    "do": "set",
+                    "state": "wide",
+                    "value": false
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Timeline"
+                  }
+                ]
+              },
+              "a11y": {
+                "role": "slider",
+                "name": "Step"
+              }
+            },
+            {
+              "id": "history.next",
+              "type": "Button",
+              "props": {
+                "label": "→"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "version",
+                    "value": "{seed.revisions[$version].next}"
+                  },
+                  {
+                    "do": "set",
+                    "state": "wide",
+                    "value": false
+                  },
+                  {
+                    "do": "open",
+                    "doc": "Timeline"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "ui/src/solution/lineage/history.rs; ui/src/solution/board/experiments.rs",
+        "note": "History of claim C-017: milestones R-003 to R-041 from fixtures/seed/history.json."
+      }
+    }
+  }
+}

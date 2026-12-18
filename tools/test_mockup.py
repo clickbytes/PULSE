@@ -585,6 +585,29 @@ class OpenAndScenarioTests(ModelCase):
         self.assertError(self.run_check(), "missing required key 'state'")
 
 
+class OriginsConfigTests(ModelCase):
+    """Manifest 'origins': words are badge texts per origin, quiet origins draw no badge unless the overlay is on."""
+
+    def test_valid_origins_pass(self):
+        self.files["mockup.json"]["origins"] = {"words": {"declared": "described only", "recorded": "from the files"}, "quiet": ["recorded", "computed"]}
+        self.assertEqual(self.run_check().errors, [])
+
+    def test_unknown_origin_word_fails(self):
+        self.files["mockup.json"]["origins"] = {"words": {"invented": "x"}}
+        self.assertError(self.run_check(), "'invented' is not an origin")
+
+    def test_empty_word_fails(self):
+        self.files["mockup.json"]["origins"] = {"words": {"declared": "  "}}
+        self.assertError(self.run_check(), "badge text must not be empty")
+
+    def test_quiet_must_name_real_origins(self):
+        self.files["mockup.json"]["origins"] = {"quiet": ["recorded", "bogus"]}
+        self.assertTrue(self.run_check().errors)
+
+    def test_no_origins_field_is_fine(self):
+        self.assertEqual(self.run_check().errors, [])
+
+
 class UseArgumentTests(ModelCase):
     """A Use argument that starts with $ or @ is a path: the checker reads it, the viewer passes the value."""
 
@@ -845,6 +868,13 @@ class ShotJobTests(unittest.TestCase):
         jobs, _ = mockup.shot_jobs(self.MOCK, [], ["all"], "workbench")
         self.assertEqual(len(jobs), 2)
 
+    def test_overlay_adds_the_hash_flag_and_a_suffix(self):
+        jobs, _ = mockup.shot_jobs(self.MOCK, ["a"], [], "workbench", overlay=True)
+        self.assertEqual([j[1] for j in jobs], ["shot=a&overlay=1"])
+        self.assertEqual([j[2] for j in jobs], ["workbench_a_ov.png"])
+        jobs, _ = mockup.shot_jobs(self.MOCK, [], ["walk"], "workbench", overlay=True)
+        self.assertEqual([j[2] for j in jobs], ["workbench_walk_1_ov.png", "workbench_walk_2_ov.png"])
+
     def test_unknown_names_are_reported(self):
         _, missing = mockup.shot_jobs(self.MOCK, ["zzz"], ["nope"], "mockup")
         self.assertEqual(sorted(missing), ["nope", "zzz"])
@@ -921,6 +951,75 @@ class RealModelTests(unittest.TestCase):
             self.assertIn(word, js)
         for prop in ("count2Hint", "count2Tone", "R.PanelSection", "R.TrustItem"):
             self.assertIn(prop, js)
+
+    def test_viewer_reads_origin_words_and_hides_quiet_badges_unless_the_overlay_is_on(self):
+        js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
+        css = (mockup.VIEWER / "viewer.css").read_text(encoding="utf-8")
+        self.assertIn("M.origins", js)
+        self.assertIn("ORIGIN_WORDS[origin]", js)
+        self.assertIn("ORIGIN_QUIET.has(origin)", js)
+        self.assertIn("title: origin + (source ? ' · ' + source : '')", js, "the tooltip keeps the technical name and the source")
+        self.assertIn("body:not(.ov) .wb-ob.quiet{display:none}", css, "quiet badges show only with the overlay (Alt+O) on")
+        # every place that draws an origin goes through originBadge
+        for user in ("R.OriginBadge", "R.TrustItem", "R.ProblemRow"):
+            self.assertIn(user, js)
+        self.assertEqual(js.count("class: 'wb-ob '"), 1, "badges are built only in originBadge()")
+
+    def test_viewer_draws_activity_bar_labels_and_term(self):
+        js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
+        css = (mockup.VIEWER / "viewer.css").read_text(encoding="utf-8")
+        self.assertIn("actLabels", js)
+        self.assertIn("wb-ai-l", js)
+        self.assertIn(".wb-actwrap:has(.wb-act.labels){width:64px}", css)
+        self.assertIn("-webkit-line-clamp:2", css, "labels wrap to at most two lines")
+        self.assertIn("R.Term", js)
+        self.assertIn("'aria-description': meaning", js)
+        self.assertIn("tabindex: '0'", js)
+
+    def test_viewer_truncates_long_plain_texts_with_a_full_text_tooltip(self):
+        js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
+        css = (mockup.VIEWER / "viewer.css").read_text(encoding="utf-8")
+        for cls in (".wb-ptab-t{", ".wb-si-t{"):
+            self.assertIn(cls, css)
+        self.assertIn("text-overflow:ellipsis", css)
+        for needle in ("wb-ptab-t", "wb-si-t", "'wb-pr-m', title: msg"):
+            self.assertIn(needle, js)
+
+    def test_viewer_renders_count_hint_state_label_and_result_row_origin(self):
+        js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
+        self.assertIn("p.countHint", js)
+        self.assertIn("title: hint1 || null", js, "the first count badge carries the hint as title")
+        self.assertIn("p.stateLabel", js)
+        self.assertIn("shownWord !== word ? shownWord + ' (' + word + ')'", js, "aria keeps the technical state name")
+        rr = js.split("R.ResultRow = ")[1].split("R.PaletteList")[0]
+        self.assertIn("originBadge(T(n, 'origin', c)", rr, "ResultRow draws its origin through the shared badge, so quiet origins hide")
+        self.assertEqual(js.count("class: 'wb-ob '"), 1)
+
+    def test_viewer_draws_workbench_diff_lines_in_the_ui_font_with_a_neutral_equal(self):
+        js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
+        css = (mockup.VIEWER / "viewer.css").read_text(encoding="utf-8")
+        diff = js.split("R.Diff = ")[1].split("R.Formula")[0]
+        self.assertIn("c.wb && (k === 'equal' || k === 'same')", diff, "only inside a workbench; v1 keeps the plus style")
+        self.assertIn("T(n, 'kind', c)", diff, "the kind may be a template such as {@d.kind}")
+        self.assertIn("class: 'equal'", diff)
+        self.assertIn(".wb .equal{", css)
+        wb_rule = [l for l in css.splitlines() if l.startswith(".wb :is(#desk,.wb-desk) .minus")]
+        self.assertTrue(wb_rule and "Segoe UI" in wb_rule[0] and "monospace" not in wb_rule[0], "workbench diff lines use the UI font")
+
+    def test_row_style_inline_flows_as_one_paragraph(self):
+        js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
+        css = (mockup.VIEWER / "viewer.css").read_text(encoding="utf-8")
+        row = js.split("R.Row = ")[1].split("R.Spacer")[0]
+        self.assertIn("sc.includes('inline')", row)
+        self.assertIn("createTextNode(' ')", row, "the gap is a single space")
+        self.assertIn("class: 'wb-inline'", row)
+        self.assertIn(".wb-inline{display:block", css)
+        self.assertNotIn("flex", row.split("class: 'wb-inline'")[0].split("sc.includes('inline')")[1])
+
+    def test_pane_columns_without_a_growing_pane_are_not_capped(self):
+        css = (mockup.VIEWER / "viewer.css").read_text(encoding="utf-8")
+        self.assertIn(".wb-pane{display:flex;flex-direction:column;min-height:22px;max-height:34%", css)
+        self.assertIn(":not(:has(> .wb-pane.grow)) > .wb-pane{max-height:none}", css)
 
     def test_viewer_has_the_generic_open_and_the_scenario_player(self):
         js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")

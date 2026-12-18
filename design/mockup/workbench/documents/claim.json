@@ -31,6 +31,41 @@
           },
           "children": [
             {
+              "type": "Text",
+              "props": {
+                "text": "{claimdoc.header.line}",
+                "style": "small",
+                "tone": "mut"
+              }
+            },
+            {
+              "type": "Pill",
+              "props": {
+                "text": "{claimdoc.header.status}",
+                "tone": "{claimdoc.header.tone}"
+              }
+            },
+            {
+              "type": "Pill",
+              "props": {
+                "text": "{claimdoc.header.narrowed.label}",
+                "tone": "amber"
+              },
+              "id": "claim.narrowed",
+              "note": "Declared in the history file: the range was narrowed at step R-023 after a wider test failed at step R-019. The limit (step R-009) was not changed."
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{claimdoc.header.narrowed.steps}",
+                "style": "small",
+                "tone": "mut"
+              }
+            },
+            {
+              "type": "Spacer"
+            },
+            {
               "id": "claim.chip",
               "type": "Token",
               "props": {
@@ -46,35 +81,10 @@
                   }
                 ]
               }
-            },
-            {
-              "type": "Text",
-              "props": {
-                "text": "{claimdoc.header.kind} · {claimdoc.header.rev} · {claimdoc.header.revNote}",
-                "style": "small",
-                "tone": "mut"
-              }
-            },
-            {
-              "type": "Spacer"
-            },
-            {
-              "type": "Pill",
-              "props": {
-                "text": "{claimdoc.header.status}",
-                "tone": "{claimdoc.header.tone}"
-              }
-            },
-            {
-              "type": "Text",
-              "props": {
-                "text": "derived, not set",
-                "style": "small",
-                "tone": "mut"
-              }
             }
           ],
-          "origin": "declared"
+          "origin": "declared",
+          "note": "The grey token at the end is the id. “derived, not set” was removed: the status is worked out, and the note explains it."
         },
         {
           "type": "Text",
@@ -83,6 +93,46 @@
             "style": "h2"
           },
           "origin": "recorded"
+        },
+        {
+          "type": "Row",
+          "props": {
+            "wrap": true,
+            "style": "inline"
+          },
+          "id": "claim.plain",
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "{claimdoc.statement.plain.before}",
+                "tone": "mut"
+              }
+            },
+            {
+              "type": "Term",
+              "props": {
+                "label": "{claimdoc.statement.plain.term.label}",
+                "meaning": "{claimdoc.statement.plain.term.meaning}"
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{claimdoc.statement.plain.after}",
+                "tone": "mut"
+              }
+            },
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "{claimdoc.statement.plain.origin}",
+                "source": "{claimdoc.statement.plain.source}"
+              }
+            }
+          ],
+          "origin": "simulated",
+          "note": "A reading written for the mockup to make the statement easier to read. It is not a record. The statement above is the fixture’s wording, verbatim (“absolute relative error” is the file’s phrase)."
         },
         {
           "type": "Use",
@@ -97,146 +147,6 @@
             "template": "claim.peek"
           },
           "note": "Inline under the title, like an embedded peek: it pushes the editor content down."
-        },
-        {
-          "type": "Shade",
-          "children": [
-            {
-              "type": "Label",
-              "props": {
-                "text": "Why this status"
-              }
-            },
-            {
-              "type": "Repeat",
-              "props": {
-                "over": "claimdoc.why",
-                "as": "w"
-              },
-              "template": [
-                {
-                  "type": "Row",
-                  "props": {
-                    "style": "xrow",
-                    "wrap": true
-                  },
-                  "children": [
-                    {
-                      "type": "Icon",
-                      "props": {
-                        "name": "{@w.icon}",
-                        "tone": "mut"
-                      }
-                    },
-                    {
-                      "type": "Text",
-                      "props": {
-                        "text": "{@w.text}",
-                        "style": "small"
-                      }
-                    },
-                    {
-                      "type": "Spacer"
-                    },
-                    {
-                      "type": "OriginBadge",
-                      "props": {
-                        "origin": "{@w.origin}",
-                        "source": "{@w.source}"
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          "origin": "declared"
-        },
-        {
-          "id": "claim.qualifiers",
-          "type": "Row",
-          "props": {
-            "style": "tools",
-            "wrap": true
-          },
-          "children": [
-            {
-              "type": "Label",
-              "props": {
-                "text": "Status qualifiers"
-              }
-            },
-            {
-              "type": "Repeat",
-              "props": {
-                "over": "claimdoc.qualifiers",
-                "as": "q"
-              },
-              "template": [
-                {
-                  "type": "Pill",
-                  "props": {
-                    "text": "{@q.label}",
-                    "tone": "{@q.tone}"
-                  }
-                },
-                {
-                  "type": "Text",
-                  "props": {
-                    "text": "{@q.text}",
-                    "style": "small",
-                    "tone": "mut"
-                  }
-                },
-                {
-                  "type": "OriginBadge",
-                  "props": {
-                    "origin": "{@q.origin}",
-                    "source": "{@q.source}"
-                  }
-                }
-              ],
-              "origin": "declared"
-            },
-            {
-              "id": "claim.q.stale",
-              "type": "Pill",
-              "props": {
-                "text": "{claimdoc.qualifierStale.label}",
-                "tone": "{claimdoc.qualifierStale.tone}"
-              },
-              "when": {
-                "path": "$seedCsv",
-                "eq": "reimported"
-              },
-              "origin": "simulated"
-            },
-            {
-              "type": "Text",
-              "props": {
-                "text": "{claimdoc.qualifierStale.text}",
-                "style": "small",
-                "tone": "mut"
-              },
-              "when": {
-                "path": "$seedCsv",
-                "eq": "reimported"
-              },
-              "origin": "simulated"
-            },
-            {
-              "type": "OriginBadge",
-              "props": {
-                "origin": "{claimdoc.qualifierStale.origin}",
-                "source": "{claimdoc.qualifierStale.source}"
-              },
-              "when": {
-                "path": "$seedCsv",
-                "eq": "reimported"
-              }
-            }
-          ],
-          "origin": "declared"
         },
         {
           "id": "claim.lens",
@@ -334,7 +244,7 @@
               "id": "claim.lens.seen",
               "type": "Button",
               "props": {
-                "label": "seen at {$seenAt}",
+                "label": "You last looked at step {$seenAt}",
                 "variant": "link"
               },
               "on": {
@@ -361,7 +271,148 @@
             "status": "planned",
             "pulse": "src/solution/relations.rs; src/solution/experiment/lineage.rs ViewOverlap; ui/src/solution/visits.rs",
             "note": "CodeLens: supports (with how many are independent), challenges, coverage, revisions, last visit seen."
-          }
+          },
+          "note": "One sentence under the title: each part is a link. PULSE term: CodeLens."
+        },
+        {
+          "type": "Shade",
+          "children": [
+            {
+              "type": "Label",
+              "props": {
+                "text": "WHY IT SAYS “CHALLENGED”"
+              }
+            },
+            {
+              "type": "Repeat",
+              "props": {
+                "over": "claimdoc.why",
+                "as": "w"
+              },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "style": "xrow",
+                    "wrap": true
+                  },
+                  "children": [
+                    {
+                      "type": "Icon",
+                      "props": {
+                        "name": "{@w.icon}",
+                        "tone": "mut"
+                      }
+                    },
+                    {
+                      "type": "Text",
+                      "props": {
+                        "text": "{@w.text}",
+                        "style": "small"
+                      }
+                    },
+                    {
+                      "type": "Spacer"
+                    },
+                    {
+                      "type": "OriginBadge",
+                      "props": {
+                        "origin": "{@w.origin}",
+                        "source": "{@w.source}"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "origin": "declared"
+        },
+        {
+          "id": "claim.qualifiers",
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "children": [
+            {
+              "type": "Label",
+              "props": {
+                "text": "WORTH KNOWING"
+              }
+            },
+            {
+              "type": "Repeat",
+              "props": {
+                "over": "claimdoc.qualifiers",
+                "as": "q"
+              },
+              "template": [
+                {
+                  "type": "Pill",
+                  "props": {
+                    "text": "{@q.label}",
+                    "tone": "{@q.tone}"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{@q.text}",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                },
+                {
+                  "type": "OriginBadge",
+                  "props": {
+                    "origin": "{@q.origin}",
+                    "source": "{@q.source}"
+                  }
+                }
+              ],
+              "origin": "declared"
+            },
+            {
+              "id": "claim.q.stale",
+              "type": "Pill",
+              "props": {
+                "text": "{claimdoc.qualifierStale.label}",
+                "tone": "{claimdoc.qualifierStale.tone}"
+              },
+              "when": {
+                "path": "$seedCsv",
+                "eq": "reimported"
+              },
+              "origin": "simulated"
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{claimdoc.qualifierStale.text}",
+                "style": "small",
+                "tone": "mut"
+              },
+              "when": {
+                "path": "$seedCsv",
+                "eq": "reimported"
+              },
+              "origin": "simulated"
+            },
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "{claimdoc.qualifierStale.origin}",
+                "source": "{claimdoc.qualifierStale.source}"
+              },
+              "when": {
+                "path": "$seedCsv",
+                "eq": "reimported"
+              }
+            }
+          ],
+          "origin": "declared"
         },
         {
           "type": "Row",
@@ -374,7 +425,7 @@
               "id": "claim.compare",
               "type": "Button",
               "props": {
-                "label": "Compare with @1",
+                "label": "Compare with version 1",
                 "icon": "branch",
                 "variant": "soft"
               },
@@ -409,7 +460,7 @@
               "id": "claim.impact.open",
               "type": "Button",
               "props": {
-                "label": "Preview impact of narrowing the scope",
+                "label": "What changes if I narrow the claim?",
                 "icon": "alert",
                 "variant": "soft"
               },
@@ -433,7 +484,7 @@
               "id": "claim.refs",
               "type": "Button",
               "props": {
-                "label": "Find all references (Shift+F12)",
+                "label": "Where is this used?",
                 "icon": "search",
                 "variant": "soft"
               },
@@ -461,7 +512,7 @@
               "id": "claim.peek-f057",
               "type": "Button",
               "props": {
-                "label": "Peek F-057",
+                "label": "Quick look at result F-057",
                 "icon": "expand",
                 "variant": "soft"
               },
@@ -482,14 +533,14 @@
           "type": "Card",
           "props": {
             "icon": "file",
-            "title": "Statement"
+            "title": "What it says"
           },
           "slots": {
             "body": [
               {
                 "type": "KeyValue",
                 "props": {
-                  "key": "Statement",
+                  "key": "What it says",
                   "value": "{claimdoc.statement.text}"
                 },
                 "slots": {
@@ -514,14 +565,14 @@
           "type": "Card",
           "props": {
             "icon": "target",
-            "title": "Quantifier & scope"
+            "title": "Where it applies"
           },
           "slots": {
             "body": [
               {
                 "type": "KeyValue",
                 "props": {
-                  "key": "Quantifier",
+                  "key": "Applies to",
                   "value": "{claimdoc.quantifier.text}"
                 },
                 "slots": {
@@ -539,7 +590,7 @@
               {
                 "type": "KeyValue",
                 "props": {
-                  "key": "Scope",
+                  "key": "Where it applies",
                   "value": "{claimdoc.scope.text}"
                 },
                 "slots": {
@@ -586,14 +637,14 @@
           "type": "Card",
           "props": {
             "icon": "check",
-            "title": "Criterion"
+            "title": "How it is tested"
           },
           "slots": {
             "body": [
               {
                 "type": "KeyValue",
                 "props": {
-                  "key": "Criterion",
+                  "key": "How it is tested",
                   "value": "{claimdoc.criterion.text}"
                 },
                 "slots": {
@@ -699,7 +750,7 @@
           "type": "Card",
           "props": {
             "icon": "link",
-            "title": "Evidence balance",
+            "title": "For and against",
             "count": "{claimdoc.balance|count}"
           },
           "slots": {
@@ -719,6 +770,20 @@
                     },
                     "children": [
                       {
+                        "type": "Pill",
+                        "props": {
+                          "text": "{@b.role}",
+                          "tone": "{@b.tone}"
+                        }
+                      },
+                      {
+                        "type": "Text",
+                        "props": {
+                          "text": "{@b.text}",
+                          "style": "small"
+                        }
+                      },
+                      {
                         "type": "Token",
                         "props": {
                           "text": "{@b.id}",
@@ -737,20 +802,6 @@
                               "value": "@b.id"
                             }
                           ]
-                        }
-                      },
-                      {
-                        "type": "Pill",
-                        "props": {
-                          "text": "{@b.role}",
-                          "tone": "{@b.tone}"
-                        }
-                      },
-                      {
-                        "type": "Text",
-                        "props": {
-                          "text": "{@b.text}",
-                          "style": "small"
                         }
                       },
                       {
@@ -781,8 +832,8 @@
                 "props": {
                   "tone": "warn",
                   "icon": "alert",
-                  "caption": "Not independent",
-                  "title": "Shared inputs",
+                  "caption": "Not separate confirmations",
+                  "title": "Same data",
                   "text": "{claimdoc.shared.text}"
                 },
                 "origin": "computed"
@@ -790,7 +841,7 @@
               {
                 "type": "Text",
                 "props": {
-                  "text": "No assessment of C-017@2 is recorded. The balance lists the links; a person assesses them (Review).",
+                  "text": "Nobody has judged version 2 yet. The list shows the links; a person judges them.",
                   "style": "small",
                   "tone": "mut"
                 },
@@ -800,7 +851,7 @@
                 "id": "claim.review",
                 "type": "Button",
                 "props": {
-                  "label": "Open Review",
+                  "label": "Go to what is waiting for your judgement",
                   "variant": "link"
                 },
                 "on": {
@@ -892,7 +943,8 @@
                 "icon": "{@i.icon}",
                 "label": "{@i.label}",
                 "detail": "{@i.group} · {@i.detail}",
-                "right": "{@i.origin}"
+                "origin": "{@i.origin}",
+                "source": "{@i.source}"
               },
               "on": {
                 "click": [
@@ -916,7 +968,7 @@
               "id": "claim.impact.apply",
               "type": "Button",
               "props": {
-                "label": "Apply as draft",
+                "label": "Save as a draft (nothing is final)",
                 "variant": "primary"
               },
               "on": {
@@ -961,7 +1013,7 @@
         {
           "type": "Text",
           "props": {
-            "text": "Apply as draft creates a draft only. Nothing is saved, and no evidence link is removed.",
+            "text": "This saves a draft only. No link to a result is removed.",
             "style": "small",
             "tone": "mut"
           },
@@ -980,7 +1032,7 @@
       "id": "claim.peek",
       "type": "Peek",
       "props": {
-        "title": "{objects[$peek].chip} · {objects[$peek].kind} (peek)",
+        "title": "Quick look: {objects[$peek].kind} {objects[$peek].chip}",
         "color": "{objects[$peek].color}"
       },
       "when": {
@@ -1007,7 +1059,7 @@
         {
           "type": "KeyValue",
           "props": {
-            "key": "Revision",
+            "key": "Version",
             "value": "{objects[$peek].rev}"
           }
         },
@@ -1053,8 +1105,9 @@
               "id": "claim.peek.open",
               "type": "Button",
               "props": {
-                "label": "Open (F12)",
-                "variant": "soft"
+                "label": "Open this page",
+                "variant": "soft",
+                "hint": "Open this page (F12)"
               },
               "on": {
                 "click": [
@@ -1079,7 +1132,7 @@
               "id": "claim.peek.close",
               "type": "Button",
               "props": {
-                "label": "Close (Esc)",
+                "label": "Close",
                 "variant": "outline"
               },
               "on": {
@@ -1108,7 +1161,7 @@
       "type": "HoverCard",
       "props": {
         "title": "{objects[$hover].title}",
-        "kind": "{objects[$hover].chip} · {objects[$hover].kind}",
+        "kind": "{objects[$hover].kind} {objects[$hover].chip}",
         "color": "{objects[$hover].color}"
       },
       "when": {
@@ -1119,7 +1172,7 @@
         {
           "type": "KeyValue",
           "props": {
-            "key": "Revision",
+            "key": "Version",
             "value": "{objects[$hover].rev}"
           }
         },
@@ -1157,8 +1210,9 @@
               "id": "claim.hover.open",
               "type": "Button",
               "props": {
-                "label": "Open (F12)",
-                "variant": "link"
+                "label": "Open this page",
+                "variant": "link",
+                "hint": "Open this page (F12)"
               },
               "on": {
                 "click": [
@@ -1183,8 +1237,9 @@
               "id": "claim.hover.peek",
               "type": "Button",
               "props": {
-                "label": "Peek (Alt+F12)",
-                "variant": "link"
+                "label": "Quick look",
+                "variant": "link",
+                "hint": "Quick look (Alt+F12)"
               },
               "on": {
                 "click": [
@@ -1205,7 +1260,7 @@
               "id": "claim.hover.close",
               "type": "Button",
               "props": {
-                "label": "Close (Esc)",
+                "label": "Close",
                 "variant": "link"
               },
               "on": {

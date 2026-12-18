@@ -355,3 +355,51 @@ dialog.wb-paldlg .wb-pal-list{order:3;max-height:min(420px,56vh)}
 .wb-tr-n{flex:1 0 100%;padding-left:24px;font-size:12px;line-height:1.4;color:#9096ad}
 /* a trust line never alarms: a missing value's origin badge stays grey */
 .wb-tr .wb-ob.absent{background:#2d2f3b;color:#b6baca;border-color:#41445a}
+/* plain language (docs/PLAIN-LANGUAGE-PL.md): quiet origin badges, labelled activity bar, Term, long texts */
+body:not(.ov) .wb-ob.quiet{display:none}
+.wb-ob.declared{color:#c8b7ff;border:1px solid #7d6bc0;background:#241f3a}
+.wb-ob.simulated{background:#3f3118;color:#ffcf8a;border-color:#6d5430}
+.wb-ob.absent{background:transparent;color:#9aa0b4;border:1px dotted #5f647c}
+.wb-actwrap:has(.wb-act.labels){width:64px}
+.wb-act.labels .wb-ai{width:64px;height:auto;min-height:56px;padding:6px 4px 5px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px}
+.wb-act.labels .wb-ai svg.i{width:22px;height:22px;flex:none}
+.wb-ai-l{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;font-size:11px;line-height:1.15;text-align:center;font-weight:400;overflow-wrap:anywhere}
+.wb-act.labels .wb-ai .wb-badge{top:4px;right:8px}
+.wb-term{border-bottom:1px dotted currentColor;cursor:help;position:relative}
+.wb-term:focus{outline:1px solid var(--acc);outline-offset:1px;border-radius:2px}
+.wb-term:focus::after,.wb-term:hover::after{content:attr(data-meaning);position:absolute;left:0;top:calc(100% + 4px);z-index:60;width:max-content;max-width:280px;padding:6px 9px;background:#252733;border:1px solid #4a4d62;border-radius:4px;box-shadow:0 6px 20px #000a;color:#e8e9f3;font-size:12px;font-weight:400;line-height:1.4;white-space:normal;text-align:left;text-transform:none;letter-spacing:0}
+.wb-ptab{min-width:0;max-width:220px;overflow:hidden}
+.wb-ptab-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb-ptab .wb-count{flex:none}
+.wb-si{min-width:0;max-width:100%;overflow:hidden}
+.wb-si-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb-statusbar{min-width:0}.wb-statusbar .wb-si{flex:0 1 auto}
+.wb-pr-m{flex:0 1 auto}
+.wb button{max-width:100%;min-width:0;overflow-wrap:anywhere}
+
+.wb .wb-ptab{flex:0 1 auto;min-width:0;max-width:240px;overflow:hidden}
+.wb-ptabs-l{min-width:0;flex:0 1 auto}
+.wb-ptabs>.wb-tools{flex:none}
+/* real-model pass (plain language) */
+/* a page title with stats: the stats wrap under the title instead of squeezing it into a column */
+.wb-gbody .title{flex-wrap:wrap;row-gap:6px}
+.wb-gbody .title>.grow{flex:1 1 340px;min-width:240px}
+/* pills in the dark workbench: tinted by their own text colour, never light-on-light */
+.wb .pill:not(.running):not(.done):not(.queued):not(.idle):not(.paused){background:color-mix(in srgb,currentColor 16%,#1e202a);border:1px solid color-mix(in srgb,currentColor 38%,transparent);color:#c9cde0}
+.wb-side .pill{white-space:normal;max-width:100%;line-height:1.3}
+/* check rows: the kind and the detail give way before the label does */
+.wb-ci-l{flex:0 1 auto}
+.wb-ci-k{flex:0 50 auto}
+.wb-ci-d{flex:1 50 0}
+/* problem rows: the location gives way before the message does */
+.wb-pr-m{flex:0 1 auto}
+.wb-pr-loc{flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* review diff in the workbench: normal UI font, unchanged lines neutral grey, minus red and plus green stay */
+.wb :is(#desk,.wb-desk) .minus,.wb :is(#desk,.wb-desk) .plus,.wb :is(#desk,.wb-desk) .equal,.wb .minus,.wb .plus,.wb .equal{font:13px/1.6 'Segoe UI',system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere}
+.wb .equal{padding:10px 14px;background:#2a2c3666;color:#b9bdd0;border-left:2px solid #5a5e74}
+
+/* a column of panes without a growing one (what changed, Details): panes share the height by content instead of a 34% cap each */
+.wb :has(> .wb-pane):not(:has(> .wb-pane.grow)) > .wb-pane{max-height:none}
+/* Row style "inline": one paragraph, normal wrapping; the origin badge stays on the text line */
+.wb-inline{display:block;min-width:0;line-height:1.7;overflow-wrap:anywhere}
+.wb-inline .wb-ob{vertical-align:1px}

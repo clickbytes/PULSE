@@ -28,7 +28,7 @@
             {
               "type": "Text",
               "props": {
-                "text": "Review",
+                "text": "To review",
                 "style": "small",
                 "tone": "mut"
               }
@@ -39,7 +39,7 @@
             {
               "type": "Text",
               "props": {
-                "text": "{reviews.items|count} awaiting assessment",
+                "text": "{reviews.items|count} waiting for your judgement",
                 "style": "small",
                 "tone": "mut"
               },
@@ -69,7 +69,7 @@
                 {
                   "type": "Text",
                   "props": {
-                    "text": "{reviews.items[$review].kind} · {reviews.items[$review].object}{reviews.items[$review].rev}",
+                    "text": "{reviews.items[$review].kind} · claim {reviews.items[$review].object}, {reviews.items[$review].rev}",
                     "style": "small",
                     "tone": "mut"
                   }
@@ -128,15 +128,15 @@
                         "value": "$reviewTab",
                         "options": [
                           {
-                            "label": "Diff",
+                            "label": "What changed",
                             "value": "diff"
                           },
                           {
-                            "label": "Raw data",
+                            "label": "Original data",
                             "value": "raw"
                           },
                           {
-                            "label": "Audit trail",
+                            "label": "Change log",
                             "value": "audit"
                           }
                         ]
@@ -174,7 +174,7 @@
                             "type": "Card",
                             "props": {
                               "icon": "branch",
-                              "title": "Diff"
+                              "title": "What changed"
                             },
                             "slots": {
                               "body": [
@@ -203,7 +203,7 @@
                             "type": "Card",
                             "props": {
                               "icon": "link",
-                              "title": "Evidence",
+                              "title": "For and against",
                               "count": "{reviews.items[$review].evidence|count}"
                             },
                             "slots": {
@@ -223,12 +223,6 @@
                                       },
                                       "children": [
                                         {
-                                          "type": "Token",
-                                          "props": {
-                                            "text": "{@e.id}"
-                                          }
-                                        },
-                                        {
                                           "type": "Text",
                                           "props": {
                                             "text": "{@e.role}",
@@ -241,6 +235,12 @@
                                           "props": {
                                             "text": "{@e.text}",
                                             "style": "small"
+                                          }
+                                        },
+                                        {
+                                          "type": "Token",
+                                          "props": {
+                                            "text": "{@e.id}"
                                           }
                                         },
                                         {
@@ -261,7 +261,7 @@
                                   "id": "review.open-object",
                                   "type": "Button",
                                   "props": {
-                                    "label": "Open the object",
+                                    "label": "Open the page",
                                     "variant": "link"
                                   },
                                   "on": {
@@ -284,7 +284,7 @@
                             "type": "Card",
                             "props": {
                               "icon": "grid",
-                              "title": "Raw data",
+                              "title": "Original data",
                               "count": "{reviews.items[$review].raw|count}"
                             },
                             "slots": {
@@ -346,7 +346,7 @@
                                 {
                                   "type": "Text",
                                   "props": {
-                                    "text": "Raw data is read from the files, not from a summary. A reviewer who has not looked at it should not record 'raw data' in the scope.",
+                                    "text": "These lines come straight from the files, not from a summary.",
                                     "style": "small",
                                     "tone": "mut"
                                   },
@@ -363,7 +363,7 @@
                             "type": "Card",
                             "props": {
                               "icon": "clock",
-                              "title": "Audit trail",
+                              "title": "Change log",
                               "count": "{reviews.items[$review].audit|count}"
                             },
                             "slots": {
@@ -425,7 +425,7 @@
                                 {
                                   "type": "Text",
                                   "props": {
-                                    "text": "The file records no date and no author for these lines. A corrected value would keep the original visible, with reason, author and date.",
+                                    "text": "The file gives no date and no author for these lines.",
                                     "style": "small",
                                     "tone": "mut"
                                   },
@@ -452,14 +452,14 @@
                       "type": "Card",
                       "props": {
                         "icon": "check",
-                        "title": "Assessment"
+                        "title": "Your judgement"
                       },
                       "slots": {
                         "body": [
                           {
                             "type": "Text",
                             "props": {
-                              "text": "Reviewer: you (local identity). The check result and this assessment are separate rows with separate authors.",
+                              "text": "Your name on it: you (this computer’s user)",
                               "style": "small",
                               "tone": "mut"
                             },
@@ -476,14 +476,14 @@
                               {
                                 "type": "Label",
                                 "props": {
-                                  "text": "Scope reviewed"
+                                  "text": "What did you look at?"
                                 }
                               },
                               {
                                 "id": "review.scope.raw",
                                 "type": "Button",
                                 "props": {
-                                  "label": "raw data",
+                                  "label": "the original data",
                                   "variant": "ghost",
                                   "active": {
                                     "path": "$reviewScope['raw data']",
@@ -503,7 +503,7 @@
                                 "id": "review.scope.analysis",
                                 "type": "Button",
                                 "props": {
-                                  "label": "analysis",
+                                  "label": "the calculation",
                                   "variant": "ghost",
                                   "active": {
                                     "path": "$reviewScope['analysis']",
@@ -523,7 +523,7 @@
                                 "id": "review.scope.interpretation",
                                 "type": "Button",
                                 "props": {
-                                  "label": "interpretation",
+                                  "label": "the conclusion",
                                   "variant": "ghost",
                                   "active": {
                                     "path": "$reviewScope['interpretation']",
@@ -551,7 +551,7 @@
                               {
                                 "type": "Label",
                                 "props": {
-                                  "text": "Meaning"
+                                  "text": "Your signature means:"
                                 }
                               },
                               {
@@ -561,86 +561,168 @@
                                   "value": "$reviewMeaning",
                                   "options": [
                                     {
-                                      "label": "reviewed",
+                                      "label": "I checked it",
                                       "value": "reviewed"
                                     },
                                     {
-                                      "label": "approved",
+                                      "label": "I approve it",
                                       "value": "approved"
                                     },
                                     {
-                                      "label": "authored",
+                                      "label": "I wrote it",
                                       "value": "authored"
                                     }
                                   ]
                                 },
                                 "a11y": {
                                   "role": "radiogroup",
-                                  "name": "Meaning"
+                                  "name": "Your signature means"
                                 }
                               }
                             ]
                           },
                           {
-                            "type": "Row",
+                            "id": "review.finding",
+                            "type": "Switch",
                             "props": {
-                              "style": "tools",
-                              "wrap": true
+                              "on": "reviews.items[$review].kind"
                             },
-                            "children": [
-                              {
-                                "type": "Label",
-                                "props": {
-                                  "text": "Finding of the review"
-                                }
-                              },
-                              {
-                                "id": "review.result",
-                                "type": "Segmented",
-                                "props": {
-                                  "value": "$reviewResult",
-                                  "options": [
+                            "cases": {
+                              "Result and claim": [
+                                {
+                                  "type": "Label",
+                                  "props": {
+                                    "text": "Judge this result"
+                                  }
+                                },
+                                {
+                                  "type": "Row",
+                                  "props": {
+                                    "style": "tools",
+                                    "wrap": true
+                                  },
+                                  "children": [
                                     {
-                                      "label": "no issues found",
-                                      "value": "no issues found"
+                                      "type": "Label",
+                                      "props": {
+                                        "text": "Did you find a mistake in this result?"
+                                      }
                                     },
                                     {
-                                      "label": "issues found",
-                                      "value": "issues found"
+                                      "id": "review.result.link",
+                                      "type": "Segmented",
+                                      "props": {
+                                        "value": "$reviewResult",
+                                        "options": [
+                                          {
+                                            "label": "No mistake found",
+                                            "value": "no issues found"
+                                          },
+                                          {
+                                            "label": "Found a mistake",
+                                            "value": "issues found"
+                                          }
+                                        ]
+                                      },
+                                      "a11y": {
+                                        "role": "radiogroup",
+                                        "name": "Did you find a mistake in this result?"
+                                      }
                                     }
                                   ]
+                                }
+                              ],
+                              "Old review": [
+                                {
+                                  "type": "Label",
+                                  "props": {
+                                    "text": "Judge the claim again"
+                                  }
                                 },
-                                "a11y": {
-                                  "role": "radiogroup",
-                                  "name": "Finding of the review"
+                                {
+                                  "type": "Row",
+                                  "props": {
+                                    "style": "tools",
+                                    "wrap": true
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "Label",
+                                      "props": {
+                                        "text": "Did you find a mistake in the old review?"
+                                      }
+                                    },
+                                    {
+                                      "id": "review.result.old",
+                                      "type": "Segmented",
+                                      "props": {
+                                        "value": "$reviewResult",
+                                        "options": [
+                                          {
+                                            "label": "No mistake found",
+                                            "value": "no issues found"
+                                          },
+                                          {
+                                            "label": "Found a mistake",
+                                            "value": "issues found"
+                                          }
+                                        ]
+                                      },
+                                      "a11y": {
+                                        "role": "radiogroup",
+                                        "name": "Did you find a mistake in the old review?"
+                                      }
+                                    }
+                                  ]
                                 }
-                              }
-                            ]
-                          },
-                          {
-                            "type": "Row",
-                            "props": {
-                              "style": "tools",
-                              "wrap": true
+                              ],
+                              "New version": [
+                                {
+                                  "type": "Label",
+                                  "props": {
+                                    "text": "Judge the new version"
+                                  }
+                                },
+                                {
+                                  "type": "Row",
+                                  "props": {
+                                    "style": "tools",
+                                    "wrap": true
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "Label",
+                                      "props": {
+                                        "text": "Did you find a mistake in version 2?"
+                                      }
+                                    },
+                                    {
+                                      "id": "review.result.ver",
+                                      "type": "Segmented",
+                                      "props": {
+                                        "value": "$reviewResult",
+                                        "options": [
+                                          {
+                                            "label": "No mistake found",
+                                            "value": "no issues found"
+                                          },
+                                          {
+                                            "label": "Found a mistake",
+                                            "value": "issues found"
+                                          }
+                                        ]
+                                      },
+                                      "a11y": {
+                                        "role": "radiogroup",
+                                        "name": "Did you find a mistake in version 2?"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
                             },
-                            "children": [
-                              {
-                                "type": "OriginBadge",
-                                "props": {
-                                  "origin": "{reviews.form.origin}",
-                                  "source": "{reviews.form.source}"
-                                }
-                              },
-                              {
-                                "type": "Text",
-                                "props": {
-                                  "text": "{reviews.form.note}",
-                                  "style": "small",
-                                  "tone": "mut"
-                                }
-                              }
-                            ],
-                            "origin": "absent"
+                            "origin": "computed",
+                            "note": "The words follow the kind of the item: a result, an old status or a new version. The values saved are the same (no issues found / issues found). The question and the buttons say what is judged, so “accept” never stands alone."
                           },
                           {
                             "id": "review.reason",
@@ -648,8 +730,8 @@
                             "props": {
                               "value": "$reason",
                               "rows": 3,
-                              "label": "Reason (required)",
-                              "placeholder": "Why do you accept, dismiss or find this inconclusive?"
+                              "label": "Why? (required)",
+                              "placeholder": "Write why, in a sentence or two"
                             },
                             "a11y": {
                               "role": "textbox",
@@ -657,17 +739,29 @@
                             }
                           },
                           {
-                            "id": "review.would",
+                            "type": "Text",
+                            "props": {
+                              "text": "{reviews.items[$review].caution}",
+                              "style": "small",
+                              "tone": "amber"
+                            },
+                            "id": "review.caution",
+                            "origin": "computed",
+                            "note": "Computed from the item shown (point S013 over the limit: 0.34%, limit 0.2%)."
+                          },
+                          {
+                            "id": "review.saves",
                             "type": "Row",
                             "props": {
                               "style": "tools",
-                              "wrap": true
+                              "wrap": true,
+                              "gap": 3
                             },
                             "children": [
                               {
                                 "type": "Text",
                                 "props": {
-                                  "text": "Would record:",
+                                  "text": "Clicking a button saves: you",
                                   "style": "small",
                                   "tone": "mut"
                                 }
@@ -675,18 +769,40 @@
                               {
                                 "type": "Text",
                                 "props": {
-                                  "text": "{$reviewMeaning}",
+                                  "text": "checked",
                                   "style": "small"
                                 },
                                 "when": {
                                   "path": "$reviewMeaning",
-                                  "truthy": true
+                                  "eq": "reviewed"
                                 }
                               },
                               {
                                 "type": "Text",
                                 "props": {
-                                  "text": "(meaning not chosen)",
+                                  "text": "approve",
+                                  "style": "small"
+                                },
+                                "when": {
+                                  "path": "$reviewMeaning",
+                                  "eq": "approved"
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "wrote",
+                                  "style": "small"
+                                },
+                                "when": {
+                                  "path": "$reviewMeaning",
+                                  "eq": "authored"
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "(what your signature means: not chosen)",
                                   "style": "small",
                                   "tone": "mut"
                                 },
@@ -700,7 +816,7 @@
                               {
                                 "type": "Text",
                                 "props": {
-                                  "text": "· raw data",
+                                  "text": "the original data,",
                                   "style": "small"
                                 },
                                 "when": {
@@ -711,7 +827,7 @@
                               {
                                 "type": "Text",
                                 "props": {
-                                  "text": "· analysis",
+                                  "text": "the calculation,",
                                   "style": "small"
                                 },
                                 "when": {
@@ -722,7 +838,7 @@
                               {
                                 "type": "Text",
                                 "props": {
-                                  "text": "· interpretation",
+                                  "text": "the conclusion,",
                                   "style": "small"
                                 },
                                 "when": {
@@ -733,7 +849,7 @@
                               {
                                 "type": "Text",
                                 "props": {
-                                  "text": "· no scope chosen",
+                                  "text": "(nothing chosen to look at),",
                                   "style": "small",
                                   "tone": "mut"
                                 },
@@ -759,18 +875,29 @@
                               {
                                 "type": "Text",
                                 "props": {
-                                  "text": "· {$reviewResult}",
+                                  "text": "found no mistake,",
                                   "style": "small"
                                 },
                                 "when": {
                                   "path": "$reviewResult",
-                                  "truthy": true
+                                  "eq": "no issues found"
                                 }
                               },
                               {
                                 "type": "Text",
                                 "props": {
-                                  "text": "· no finding chosen",
+                                  "text": "found a mistake,",
+                                  "style": "small"
+                                },
+                                "when": {
+                                  "path": "$reviewResult",
+                                  "eq": "issues found"
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "(finding not chosen),",
                                   "style": "small",
                                   "tone": "mut"
                                 },
@@ -780,29 +907,38 @@
                                     "truthy": true
                                   }
                                 }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "and then your choice of button.",
+                                  "style": "small"
+                                }
                               }
-                            ]
+                            ],
+                            "origin": "computed",
+                            "note": "Built from your choices above; it says what pressing the button would save."
                           },
                           {
-                            "type": "Row",
+                            "id": "review.buttons",
+                            "type": "Switch",
                             "props": {
-                              "style": "tools",
-                              "wrap": true
+                              "on": "reviews.items[$review].kind"
                             },
-                            "children": [
-                              {
-                                "id": "review.accept.sw",
-                                "type": "Switch",
-                                "props": {
-                                  "on": "$reviewMeaning"
-                                },
-                                "cases": {
-                                  "reviewed": [
+                            "cases": {
+                              "Result and claim": [
+                                {
+                                  "type": "Row",
+                                  "props": {
+                                    "style": "tools",
+                                    "wrap": true
+                                  },
+                                  "children": [
                                     {
-                                      "id": "review.accept.reviewed",
+                                      "id": "review.accept.link",
                                       "type": "Button",
                                       "props": {
-                                        "label": "Accept: record reviewed",
+                                        "label": "Count this result against the claim",
                                         "variant": "primary",
                                         "disabled": {
                                           "any": [
@@ -849,8 +985,8 @@
                                         "click": [
                                           {
                                             "do": "simulate",
-                                            "effect": "Record an assessment: decision accept, meaning reviewed, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
-                                            "text": "Accept: simulated, nothing is recorded"
+                                            "effect": "Record an assessment: decision accept, meaning {$reviewMeaning}, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
+                                            "text": "Example: “Count this result against the claim”"
                                           },
                                           {
                                             "do": "set",
@@ -874,512 +1010,550 @@
                                           },
                                           {
                                             "do": "toast",
-                                            "text": "Accept: simulated. The evidence link would be accepted as reviewed; nothing is recorded."
+                                            "text": "Example: “Count this result against the claim”"
                                           }
                                         ]
                                       }
-                                    }
-                                  ],
-                                  "approved": [
-                                    {
-                                      "id": "review.accept.approved",
-                                      "type": "Button",
-                                      "props": {
-                                        "label": "Accept: record approved",
-                                        "variant": "primary",
-                                        "disabled": {
-                                          "any": [
-                                            {
-                                              "not": {
-                                                "path": "$reason",
-                                                "truthy": true
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "any": [
-                                                  {
-                                                    "path": "$reviewScope['raw data']",
-                                                    "truthy": true
-                                                  },
-                                                  {
-                                                    "path": "$reviewScope['analysis']",
-                                                    "truthy": true
-                                                  },
-                                                  {
-                                                    "path": "$reviewScope['interpretation']",
-                                                    "truthy": true
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "path": "$reviewMeaning",
-                                                "truthy": true
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "path": "$reviewResult",
-                                                "truthy": true
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      "on": {
-                                        "click": [
-                                          {
-                                            "do": "simulate",
-                                            "effect": "Record an assessment: decision accept, meaning approved, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
-                                            "text": "Accept: simulated, nothing is recorded"
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reason",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewScope",
-                                            "value": {}
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewMeaning",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewResult",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "toast",
-                                            "text": "Accept: simulated. The evidence link would be accepted as approved; nothing is recorded."
-                                          }
-                                        ]
-                                      }
-                                    }
-                                  ],
-                                  "authored": [
-                                    {
-                                      "id": "review.accept.authored",
-                                      "type": "Button",
-                                      "props": {
-                                        "label": "Accept: record authored",
-                                        "variant": "primary",
-                                        "disabled": {
-                                          "any": [
-                                            {
-                                              "not": {
-                                                "path": "$reason",
-                                                "truthy": true
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "any": [
-                                                  {
-                                                    "path": "$reviewScope['raw data']",
-                                                    "truthy": true
-                                                  },
-                                                  {
-                                                    "path": "$reviewScope['analysis']",
-                                                    "truthy": true
-                                                  },
-                                                  {
-                                                    "path": "$reviewScope['interpretation']",
-                                                    "truthy": true
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "path": "$reviewMeaning",
-                                                "truthy": true
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "path": "$reviewResult",
-                                                "truthy": true
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      "on": {
-                                        "click": [
-                                          {
-                                            "do": "simulate",
-                                            "effect": "Record an assessment: decision accept, meaning authored, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
-                                            "text": "Accept: simulated, nothing is recorded"
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reason",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewScope",
-                                            "value": {}
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewMeaning",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewResult",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "toast",
-                                            "text": "Accept: simulated. The evidence link would be accepted as authored; nothing is recorded."
-                                          }
-                                        ]
-                                      }
-                                    }
-                                  ]
-                                },
-                                "default": [
-                                  {
-                                    "id": "review.accept",
-                                    "type": "Button",
-                                    "props": {
-                                      "label": "Accept: choose a meaning first",
-                                      "variant": "outline",
-                                      "disabled": {
-                                        "not": {
-                                          "path": "$reviewMeaning",
-                                          "truthy": true
-                                        }
-                                      }
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "id": "review.dismiss.sw",
-                                "type": "Switch",
-                                "props": {
-                                  "on": "$reviewMeaning"
-                                },
-                                "cases": {
-                                  "reviewed": [
-                                    {
-                                      "id": "review.dismiss.reviewed",
-                                      "type": "Button",
-                                      "props": {
-                                        "label": "Dismiss: record reviewed",
-                                        "variant": "outline",
-                                        "disabled": {
-                                          "any": [
-                                            {
-                                              "not": {
-                                                "path": "$reason",
-                                                "truthy": true
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "any": [
-                                                  {
-                                                    "path": "$reviewScope['raw data']",
-                                                    "truthy": true
-                                                  },
-                                                  {
-                                                    "path": "$reviewScope['analysis']",
-                                                    "truthy": true
-                                                  },
-                                                  {
-                                                    "path": "$reviewScope['interpretation']",
-                                                    "truthy": true
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "path": "$reviewMeaning",
-                                                "truthy": true
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "path": "$reviewResult",
-                                                "truthy": true
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      "on": {
-                                        "click": [
-                                          {
-                                            "do": "simulate",
-                                            "effect": "Record an assessment: decision dismiss, meaning reviewed, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
-                                            "text": "Dismiss: simulated, nothing is recorded"
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reason",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewScope",
-                                            "value": {}
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewMeaning",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewResult",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "toast",
-                                            "text": "Dismiss: simulated. The evidence link would be dismissed as reviewed; nothing is recorded."
-                                          }
-                                        ]
-                                      }
-                                    }
-                                  ],
-                                  "approved": [
-                                    {
-                                      "id": "review.dismiss.approved",
-                                      "type": "Button",
-                                      "props": {
-                                        "label": "Dismiss: record approved",
-                                        "variant": "outline",
-                                        "disabled": {
-                                          "any": [
-                                            {
-                                              "not": {
-                                                "path": "$reason",
-                                                "truthy": true
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "any": [
-                                                  {
-                                                    "path": "$reviewScope['raw data']",
-                                                    "truthy": true
-                                                  },
-                                                  {
-                                                    "path": "$reviewScope['analysis']",
-                                                    "truthy": true
-                                                  },
-                                                  {
-                                                    "path": "$reviewScope['interpretation']",
-                                                    "truthy": true
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "path": "$reviewMeaning",
-                                                "truthy": true
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "path": "$reviewResult",
-                                                "truthy": true
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      "on": {
-                                        "click": [
-                                          {
-                                            "do": "simulate",
-                                            "effect": "Record an assessment: decision dismiss, meaning approved, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
-                                            "text": "Dismiss: simulated, nothing is recorded"
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reason",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewScope",
-                                            "value": {}
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewMeaning",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewResult",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "toast",
-                                            "text": "Dismiss: simulated. The evidence link would be dismissed as approved; nothing is recorded."
-                                          }
-                                        ]
-                                      }
-                                    }
-                                  ],
-                                  "authored": [
-                                    {
-                                      "id": "review.dismiss.authored",
-                                      "type": "Button",
-                                      "props": {
-                                        "label": "Dismiss: record authored",
-                                        "variant": "outline",
-                                        "disabled": {
-                                          "any": [
-                                            {
-                                              "not": {
-                                                "path": "$reason",
-                                                "truthy": true
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "any": [
-                                                  {
-                                                    "path": "$reviewScope['raw data']",
-                                                    "truthy": true
-                                                  },
-                                                  {
-                                                    "path": "$reviewScope['analysis']",
-                                                    "truthy": true
-                                                  },
-                                                  {
-                                                    "path": "$reviewScope['interpretation']",
-                                                    "truthy": true
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "path": "$reviewMeaning",
-                                                "truthy": true
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "path": "$reviewResult",
-                                                "truthy": true
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      },
-                                      "on": {
-                                        "click": [
-                                          {
-                                            "do": "simulate",
-                                            "effect": "Record an assessment: decision dismiss, meaning authored, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
-                                            "text": "Dismiss: simulated, nothing is recorded"
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reason",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewScope",
-                                            "value": {}
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewMeaning",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "set",
-                                            "state": "reviewResult",
-                                            "value": ""
-                                          },
-                                          {
-                                            "do": "toast",
-                                            "text": "Dismiss: simulated. The evidence link would be dismissed as authored; nothing is recorded."
-                                          }
-                                        ]
-                                      }
-                                    }
-                                  ]
-                                },
-                                "default": [
-                                  {
-                                    "id": "review.dismiss",
-                                    "type": "Button",
-                                    "props": {
-                                      "label": "Dismiss: choose a meaning first",
-                                      "variant": "outline",
-                                      "disabled": {
-                                        "not": {
-                                          "path": "$reviewMeaning",
-                                          "truthy": true
-                                        }
-                                      }
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "id": "review.inconclusive",
-                                "type": "Button",
-                                "props": {
-                                  "label": "Mark inconclusive: record the role Inconclusive",
-                                  "variant": "outline",
-                                  "disabled": {
-                                    "not": {
-                                      "path": "$reason",
-                                      "truthy": true
-                                    }
-                                  }
-                                },
-                                "on": {
-                                  "click": [
-                                    {
-                                      "do": "simulate",
-                                      "effect": "Record an assessment with the evidence role Inconclusive (src/solution/relations.rs EvidenceRole). It needs a reason.",
-                                      "text": "Inconclusive: simulated, nothing is recorded"
                                     },
                                     {
-                                      "do": "set",
-                                      "state": "reason",
-                                      "value": ""
+                                      "id": "review.dismiss.link",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Do not count this result",
+                                        "variant": "outline",
+                                        "disabled": {
+                                          "any": [
+                                            {
+                                              "not": {
+                                                "path": "$reason",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "any": [
+                                                  {
+                                                    "path": "$reviewScope['raw data']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['analysis']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['interpretation']",
+                                                    "truthy": true
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewMeaning",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewResult",
+                                                "truthy": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment: decision dismiss, meaning {$reviewMeaning}, the scope and finding above, reviewer and reason (verification::Action::Assess)",
+                                            "text": "Example: “Do not count this result”"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewScope",
+                                            "value": {}
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewMeaning",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewResult",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Example: “Do not count this result”"
+                                          }
+                                        ]
+                                      }
                                     },
                                     {
-                                      "do": "toast",
-                                      "text": "Inconclusive: simulated. Nothing is recorded."
+                                      "id": "review.inconclusive.link",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Not enough to decide",
+                                        "variant": "outline",
+                                        "disabled": {
+                                          "not": {
+                                            "path": "$reason",
+                                            "truthy": true
+                                          }
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment with the evidence role Inconclusive (src/solution/relations.rs EvidenceRole). It needs a reason.",
+                                            "text": "Example: marked as not enough to decide"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Example: marked as not enough to decide"
+                                          }
+                                        ]
+                                      }
                                     }
                                   ]
                                 }
-                              }
-                            ]
+                              ],
+                              "Old review": [
+                                {
+                                  "type": "Row",
+                                  "props": {
+                                    "style": "tools",
+                                    "wrap": true
+                                  },
+                                  "children": [
+                                    {
+                                      "id": "review.accept.old",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Keep the status “Supported”",
+                                        "variant": "primary",
+                                        "disabled": {
+                                          "any": [
+                                            {
+                                              "not": {
+                                                "path": "$reason",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "any": [
+                                                  {
+                                                    "path": "$reviewScope['raw data']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['analysis']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['interpretation']",
+                                                    "truthy": true
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewMeaning",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewResult",
+                                                "truthy": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment: decision accept, meaning {$reviewMeaning}, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
+                                            "text": "Example: “Keep the status “Supported””"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewScope",
+                                            "value": {}
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewMeaning",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewResult",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Example: “Keep the status “Supported””"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "id": "review.dismiss.old",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Withdraw the status “Supported”",
+                                        "variant": "outline",
+                                        "disabled": {
+                                          "any": [
+                                            {
+                                              "not": {
+                                                "path": "$reason",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "any": [
+                                                  {
+                                                    "path": "$reviewScope['raw data']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['analysis']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['interpretation']",
+                                                    "truthy": true
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewMeaning",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewResult",
+                                                "truthy": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment: decision dismiss, meaning {$reviewMeaning}, the scope and finding above, reviewer and reason (verification::Action::Assess)",
+                                            "text": "Example: “Withdraw the status “Supported””"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewScope",
+                                            "value": {}
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewMeaning",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewResult",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Example: “Withdraw the status “Supported””"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "id": "review.inconclusive.old",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Not enough to decide",
+                                        "variant": "outline",
+                                        "disabled": {
+                                          "not": {
+                                            "path": "$reason",
+                                            "truthy": true
+                                          }
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment with the evidence role Inconclusive (src/solution/relations.rs EvidenceRole). It needs a reason.",
+                                            "text": "Example: marked as not enough to decide"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Example: marked as not enough to decide"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              ],
+                              "New version": [
+                                {
+                                  "type": "Row",
+                                  "props": {
+                                    "style": "tools",
+                                    "wrap": true
+                                  },
+                                  "children": [
+                                    {
+                                      "id": "review.accept.ver",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Accept version 2",
+                                        "variant": "primary",
+                                        "disabled": {
+                                          "any": [
+                                            {
+                                              "not": {
+                                                "path": "$reason",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "any": [
+                                                  {
+                                                    "path": "$reviewScope['raw data']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['analysis']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['interpretation']",
+                                                    "truthy": true
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewMeaning",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewResult",
+                                                "truthy": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment: decision accept, meaning {$reviewMeaning}, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
+                                            "text": "Example: “Accept version 2”"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewScope",
+                                            "value": {}
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewMeaning",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewResult",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Example: “Accept version 2”"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "id": "review.dismiss.ver",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Keep version 1 for now",
+                                        "variant": "outline",
+                                        "disabled": {
+                                          "any": [
+                                            {
+                                              "not": {
+                                                "path": "$reason",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "any": [
+                                                  {
+                                                    "path": "$reviewScope['raw data']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['analysis']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['interpretation']",
+                                                    "truthy": true
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewMeaning",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewResult",
+                                                "truthy": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment: decision dismiss, meaning {$reviewMeaning}, the scope and finding above, reviewer and reason (verification::Action::Assess)",
+                                            "text": "Example: “Keep version 1 for now”"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewScope",
+                                            "value": {}
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewMeaning",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewResult",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Example: “Keep version 1 for now”"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "id": "review.inconclusive.ver",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Not enough to decide",
+                                        "variant": "outline",
+                                        "disabled": {
+                                          "not": {
+                                            "path": "$reason",
+                                            "truthy": true
+                                          }
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment with the evidence role Inconclusive (src/solution/relations.rs EvidenceRole). It needs a reason.",
+                                            "text": "Example: marked as not enough to decide"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Example: marked as not enough to decide"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "origin": "computed"
                           },
                           {
+                            "id": "review.withdraw",
                             "type": "Text",
                             "props": {
-                              "text": "Buttons stay disabled until a reason, at least one scope, a meaning and a finding are given. The buttons say what would be recorded; the mockup records nothing and the journal of the fixtures stays empty.",
+                              "text": "You can withdraw a judgement later; nothing is erased.",
                               "style": "small",
-                              "tone": "amber"
+                              "tone": "mut"
                             },
-                            "origin": "static"
+                            "origin": "declared",
+                            "note": "True in the core: an editorial Withdraw exists (it keeps the earlier record)."
                           }
                         ]
                       },
@@ -1389,7 +1563,8 @@
                         "status": "planned",
                         "pulse": "src/verification.rs Assessment, Decision; src/solution/evidence.rs RecordedAssessment",
                         "note": "Accept or dismiss with a reason. Scope reviewed, Meaning and the finding of the review are new records (owner decision O27)."
-                      }
+                      },
+                      "note": "PULSE terms: assessment (verification::Assessment), scope reviewed, meaning, finding of the review. They do not exist in the core yet; this is a planned form. The three meanings are: reviewed, approved, authored. The mockup records nothing and the journal of the fixtures stays empty."
                     }
                   ]
                 }
