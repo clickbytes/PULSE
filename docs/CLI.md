@@ -77,6 +77,10 @@ Use `verify migrate DB` to upgrade an existing legacy verification database befo
 
 [Read a study inbox](INBOX-CLI.md) with `verify inbox DB --manifest FILE --map LOCAL [--study ID] [--status decision] [--offset N] [--limit N]`. Each call reads a fresh local snapshot.
 
+Use `verify list DB` to find the task and attempt IDs, then run `verify evidence DB --task TASK --attempt ATTEMPT --receipt FILE [--store STORE_ID]` to inspect a recorded finding without a checkout. The command uses the selected attempt's finding and frozen inputs. It never picks the latest attempt implicitly. A receipt can have been saved while another sample was selected. The receipt must contain the same solution manifest and the exact archived inputs for recomputation. [Retained evidence](RETAINED-EVIDENCE.md)
+
+The JSON response separates the recorded observation from `retained.observation`. A missing or changed archive input keeps the recorded observation visible and sets `retained.observation` to null, with diagnostics for the two inputs. The optional `--store` checks the database identity because task and attempt IDs are local to each store. A legacy store can be read with a null `store_id`, without migration. The command opens an existing database read-only and requires no local mapping. [Verification store](LOCAL-VERIFICATION.md)
+
 [Compare recorded challenges](CHALLENGE-CLI.md) with `verify challenges DB --lab LAB --solution SOLUTION [--since FILE]`. A saved point belongs to one store and one scoped history.
 
 [Preview a draft claim](CLAIM-DRAFTS.md) with `solution draft FILE --input JSON [--map LOCAL] [(--select KEY | --experiment ID --view NAME) --sample ID]`. Review the target and Markdown before appending `--out NEW.md --confirm DIGEST` using the returned `preview.confirmation`. Export creates an external file only.

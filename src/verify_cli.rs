@@ -2,6 +2,7 @@
 //! No caller-supplied target is deserialized from the command line.
 mod editorial;
 mod inbox;
+mod retained;
 use pulse::git::{Error, Result};
 use pulse::solution::{Mapping, Workspace};
 use pulse::verification::{paths, Action, Decision, FrozenSample, VerificationStore};
@@ -33,6 +34,9 @@ pub fn run(args: &[String]) -> Result<Value> {
     let path = Path::new(db);
     if action == "inbox" {
         return inbox::run(path, args);
+    }
+    if action == "evidence" {
+        return retained::run(path, args);
     }
     if action == "migrate" {
         if !args.is_empty() || !path.is_file() {

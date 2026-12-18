@@ -13,6 +13,7 @@ const USAGE: &str = "pulse <command> [options]
   solution draft <file> --input JSON [--map FILE] [(--select KEY | --experiment ID --view NAME) --sample ID] [--out NEW.md --confirm DIGEST]
   verify queue DB --receipt FILE [--map FILE] --actor NAME --id ID
   verify list DB
+  verify evidence DB --task TASK --attempt ATTEMPT --receipt FILE [--store STORE_ID]
   verify inbox DB --manifest FILE --map FILE [--study ID] [--status work|decision|blocked|recorded] [--offset N] [--limit N]
   verify migrate DB
   verify candidate DB --task TASK --attempt ATTEMPT
