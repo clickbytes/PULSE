@@ -1,0 +1,1193 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "dialogs",
+  "title": "Dialogs: palette, help, settings and the dialogs the reused v1 documents open",
+  "doc": "overlay chooses the open dialog by $dialog. The palette has four modes (records, commands, parts of the document, samples). ask becomes 'Request independent check' (a local verification task). job, probe, connect, csv and disabled exist only because the reused v1 documents can open them; each says it is a prototype remnant.",
+  "source": "docs/RESEARCH-MODEL-PL.md section 6 (principle 6) and 8; Visual Studio and VS Code command palette",
+  "origin": "static",
+  "plan": {
+    "phase": "S1",
+    "status": "partial",
+    "pulse": "ui/src/suggest.rs; ui/src/panels.rs",
+    "note": "Overlays of the workbench."
+  },
+  "templates": {
+    "palette": {
+      "id": "dlg.palette",
+      "type": "Dialog",
+      "props": {
+        "title": "Go to · Commands"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "children": [
+            {
+              "id": "dlg.palette.mode.go",
+              "type": "Button",
+              "props": {
+                "label": "Go to record",
+                "variant": "soft",
+                "active": {
+                  "path": "$paletteMode",
+                  "eq": ""
+                }
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "paletteMode",
+                    "value": ""
+                  }
+                ]
+              }
+            },
+            {
+              "id": "dlg.palette.mode.cmd",
+              "type": "Button",
+              "props": {
+                "label": "> Commands",
+                "variant": "soft",
+                "active": {
+                  "path": "$paletteMode",
+                  "eq": ">"
+                }
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "paletteMode",
+                    "value": ">"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "dlg.palette.mode.sample-parts",
+              "type": "Button",
+              "props": {
+                "label": "@ Parts of this document",
+                "variant": "soft",
+                "active": {
+                  "path": "$paletteMode",
+                  "eq": "parts"
+                }
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "paletteMode",
+                    "value": "parts"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "dlg.palette.mode.sample",
+              "type": "Button",
+              "props": {
+                "label": ": Samples",
+                "variant": "soft",
+                "active": {
+                  "path": "$paletteMode",
+                  "eq": ":"
+                }
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "paletteMode",
+                    "value": ":"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "dlg.palette.list",
+          "type": "PaletteList",
+          "props": {
+            "value": "$query",
+            "placeholder": "Type to filter. Prefix > for commands, @ for parts of this document, : for samples."
+          },
+          "on": {
+            "enter": [
+              {
+                "do": "toast",
+                "text": "Runs the first match of the filtered list (filtering is not modelled)"
+              }
+            ]
+          },
+          "children": [
+            {
+              "id": "dlg.palette.modes",
+              "type": "Switch",
+              "props": {
+                "on": "$paletteMode"
+              },
+              "cases": {
+                "": [
+                  {
+                    "type": "Repeat",
+                    "props": {
+                      "over": "commands.go",
+                      "as": "r"
+                    },
+                    "template": [
+                      {
+                        "type": "ResultRow",
+                        "props": {
+                          "icon": "{@r.icon}",
+                          "label": "{@r.label}",
+                          "detail": "{@r.detail}",
+                          "right": "{@r.origin}",
+                          "color": "{@r.color}"
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "hide"
+                            },
+                            {
+                              "do": "open",
+                              "doc": "@r.doc"
+                            },
+                            {
+                              "do": "set",
+                              "state": "selection",
+                              "value": "@r.selection"
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "origin": "recorded",
+                    "note": "Records and documents of the study (search_keys)."
+                  }
+                ],
+                ">": [
+                  {
+                    "type": "Repeat",
+                    "props": {
+                      "over": "commands.run",
+                      "as": "r"
+                    },
+                    "template": [
+                      {
+                        "type": "ResultRow",
+                        "props": {
+                          "icon": "{@r.icon}",
+                          "label": "{@r.label}",
+                          "detail": "{@r.detail}",
+                          "right": "{@r.shortcut}"
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "hide"
+                            },
+                            {
+                              "do": "set",
+                              "state": "activity",
+                              "value": "@r.cmd",
+                              "when": {
+                                "path": "@r.cmd",
+                                "in": [
+                                  "explorer",
+                                  "search",
+                                  "history",
+                                  "checks",
+                                  "review",
+                                  "records"
+                                ]
+                              }
+                            },
+                            {
+                              "do": "set",
+                              "state": "sidebar",
+                              "value": true,
+                              "when": {
+                                "path": "@r.cmd",
+                                "in": [
+                                  "explorer",
+                                  "search",
+                                  "history",
+                                  "checks",
+                                  "review",
+                                  "records"
+                                ]
+                              }
+                            },
+                            {
+                              "do": "toggle",
+                              "state": "sidebar",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "sidebar"
+                              }
+                            },
+                            {
+                              "do": "toggle",
+                              "state": "panelOpen",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "panel"
+                              }
+                            },
+                            {
+                              "do": "toggle",
+                              "state": "properties",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "properties"
+                              }
+                            },
+                            {
+                              "do": "toggle",
+                              "state": "split",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "split"
+                              }
+                            },
+                            {
+                              "do": "set",
+                              "state": "panelOpen",
+                              "value": true,
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "problems"
+                              }
+                            },
+                            {
+                              "do": "set",
+                              "state": "panelTab",
+                              "value": "problems",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "problems"
+                              }
+                            },
+                            {
+                              "do": "set",
+                              "state": "compare",
+                              "value": [
+                                "C-017@1",
+                                "C-017@2"
+                              ],
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "compare"
+                              }
+                            },
+                            {
+                              "do": "open",
+                              "doc": "Compare",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "compare"
+                              }
+                            },
+                            {
+                              "do": "open",
+                              "doc": "C-017",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "impact"
+                              }
+                            },
+                            {
+                              "do": "set",
+                              "state": "impact",
+                              "value": true,
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "impact"
+                              }
+                            },
+                            {
+                              "do": "set",
+                              "state": "reviewedAt",
+                              "value": "{changes.reviewedAt}",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "mark"
+                              }
+                            },
+                            {
+                              "do": "simulate",
+                              "effect": "Record a confirmed visit at {changes.reviewedAt} (ui/src/solution/visits.rs)",
+                              "text": "Marked as reviewed",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "mark"
+                              }
+                            },
+                            {
+                              "do": "simulate",
+                              "effect": "Queue a local verification task and recompute the checks (no agent)",
+                              "text": "Run check",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "run-check"
+                              }
+                            },
+                            {
+                              "do": "dialog",
+                              "id": "settings",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "settings"
+                              }
+                            },
+                            {
+                              "do": "dialog",
+                              "id": "help",
+                              "when": {
+                                "path": "@r.cmd",
+                                "eq": "help"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "origin": "declared",
+                    "note": "Commands show their shortcut; every one does what its label says or is marked simulated."
+                  }
+                ],
+                "parts": [
+                  {
+                    "type": "Repeat",
+                    "props": {
+                      "over": "outline[$doc]",
+                      "as": "r"
+                    },
+                    "template": [
+                      {
+                        "type": "ResultRow",
+                        "props": {
+                          "icon": "{@r.icon}",
+                          "label": "{@r.label}",
+                          "detail": "part of {docinfo[$doc].label}"
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "hide"
+                            },
+                            {
+                              "do": "toast",
+                              "text": "Reveal '{@r.label}' in the editor (scrolling is not modelled)"
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "origin": "computed"
+                  },
+                  {
+                    "type": "Empty",
+                    "props": {
+                      "text": "This document has no parts."
+                    },
+                    "when": {
+                      "not": {
+                        "path": "outline[$doc]",
+                        "truthy": true
+                      }
+                    },
+                    "origin": "computed"
+                  }
+                ],
+                ":": [
+                  {
+                    "type": "Repeat",
+                    "props": {
+                      "over": "seed.scan",
+                      "as": "s"
+                    },
+                    "template": [
+                      {
+                        "type": "ResultRow",
+                        "props": {
+                          "icon": "target",
+                          "label": "{@s.id} · s = {@s.s}",
+                          "detail": "{@s.residual}% · {@s.verdict}",
+                          "right": "{@s.grid}"
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "hide"
+                            },
+                            {
+                              "do": "open",
+                              "doc": "Data"
+                            },
+                            {
+                              "do": "set",
+                              "state": "point",
+                              "value": "@s.i"
+                            },
+                            {
+                              "do": "set",
+                              "state": "selection",
+                              "value": "@s.id"
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "origin": "recorded",
+                    "note": "Samples of D-031; the residual and the verdict are computed by exp-v1."
+                  }
+                ]
+              }
+            }
+          ],
+          "a11y": {
+            "role": "combobox",
+            "name": "Command palette"
+          },
+          "note": "The viewer lists every entry of the mode; typing does not filter. Mode @ (parts of the open document) cannot be set by an action, because a literal @ reads as a path; it is shown by the shot palette-parts."
+        }
+      ],
+      "origin": "recorded",
+      "plan": {
+        "phase": "S1",
+        "status": "partial",
+        "pulse": "ui/src/suggest.rs; ui/src/solution/navigation.rs search_keys",
+        "note": "Command palette with four modes: records and documents, > commands with shortcuts, @ parts of the open document, : samples."
+      }
+    },
+    "help": {
+      "id": "dlg.help",
+      "type": "Dialog",
+      "props": {
+        "title": "Keyboard and help"
+      },
+      "children": [
+        {
+          "type": "Label",
+          "props": {
+            "text": "Keyboard"
+          }
+        },
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "shortcuts",
+            "as": "s"
+          },
+          "template": [
+            {
+              "type": "Row",
+              "props": {
+                "style": "xrow",
+                "wrap": true
+              },
+              "children": [
+                {
+                  "type": "Kbd",
+                  "props": {
+                    "keys": "{@s.keys}"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{@s.text}",
+                    "style": "small"
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": "declared",
+          "note": "The keys of mockup.json; the last two rows are not bound in the mockup."
+        },
+        {
+          "type": "Hairline"
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "What the origin badges mean"
+          }
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "children": [
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "recorded"
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "Stored by PULSE: review journal, editorial store, local verification store, Git.",
+                "style": "small"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "children": [
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "computed"
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "PULSE derives it on every read from recorded data and a method.",
+                "style": "small"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "children": [
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "declared"
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "An author wrote it in a file; nothing executed it. A declared run reads 'declared, not executed'.",
+                "style": "small"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "children": [
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "simulated"
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "Prototype only: nothing real stands behind it.",
+                "style": "small"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "xrow"
+          },
+          "children": [
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "absent"
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "PULSE has no such thing; the mockup shows it only to talk about it.",
+                "style": "small"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Hairline"
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "A check shows coverage and one of three results: above threshold, within threshold, unavailable. Within threshold on a finite grid is not a proof of a claim.",
+            "style": "p"
+          },
+          "origin": "static"
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "done",
+        "status": "built",
+        "pulse": "ui/src/panels.rs F1 help overlay",
+        "note": "PULSE has its own overlay (F1); the keyboard map is the workbench's."
+      }
+    },
+    "settings": {
+      "id": "dlg.settings",
+      "type": "Dialog",
+      "props": {
+        "title": "Settings"
+      },
+      "children": [
+        {
+          "type": "KeyValue",
+          "props": {
+            "key": "Mode",
+            "value": "local · read only"
+          }
+        },
+        {
+          "type": "KeyValue",
+          "props": {
+            "key": "Data marker",
+            "value": "synthetic data is shown in the title bar and the status bar; it cannot be hidden"
+          }
+        },
+        {
+          "type": "KeyValue",
+          "props": {
+            "key": "Writes",
+            "value": "PULSE writes only its own stores; sources are never changed"
+          }
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "children": [
+            {
+              "id": "dlg.settings.reset",
+              "type": "Button",
+              "props": {
+                "label": "Reset layout",
+                "variant": "soft"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "sidebar",
+                    "value": true
+                  },
+                  {
+                    "do": "set",
+                    "state": "properties",
+                    "value": true
+                  },
+                  {
+                    "do": "set",
+                    "state": "panelOpen",
+                    "value": true
+                  },
+                  {
+                    "do": "set",
+                    "state": "panelMax",
+                    "value": false
+                  },
+                  {
+                    "do": "set",
+                    "state": "split",
+                    "value": false
+                  },
+                  {
+                    "do": "set",
+                    "state": "activity",
+                    "value": "explorer"
+                  },
+                  {
+                    "do": "set",
+                    "state": "panelTab",
+                    "value": "problems"
+                  },
+                  {
+                    "do": "hide"
+                  }
+                ]
+              },
+              "plan": {
+                "phase": "S1",
+                "status": "planned",
+                "pulse": "src/command.rs"
+              }
+            },
+            {
+              "id": "dlg.settings.help",
+              "type": "Button",
+              "props": {
+                "label": "Keyboard and help",
+                "variant": "soft"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "dialog",
+                    "id": "help"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "S1",
+        "status": "partial",
+        "pulse": "ui/src/solution/controls.rs Setup",
+        "note": "Setup of the research toolbar; the layout reset is the workbench's."
+      }
+    },
+    "ask": {
+      "id": "dlg.ask",
+      "type": "Dialog",
+      "props": {
+        "title": "Request independent check · {$dialogArgs.k}"
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "{$dialogArgs.context}",
+            "style": "p"
+          }
+        },
+        {
+          "id": "dlg.ask.text",
+          "type": "TextArea",
+          "props": {
+            "value": "$dialogArgs.text",
+            "rows": 4,
+            "label": "Check to request"
+          },
+          "a11y": {
+            "role": "textbox",
+            "name": "Check to request"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "A local verification task freezes the sample and its inputs, recomputes the residual with the rule exp-v1 and proposes a finding. No agent runs, and the finding is not accepted until someone assesses it with a reason.",
+            "style": "small",
+            "tone": "mut"
+          },
+          "origin": "static"
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "children": [
+            {
+              "id": "dlg.ask.queue",
+              "type": "Button",
+              "props": {
+                "label": "Create local verification task",
+                "variant": "primary"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "simulate",
+                    "effect": "Queue a local verification task for the frozen sample (verification::Action::Queue)",
+                    "text": "Task created"
+                  },
+                  {
+                    "do": "hide"
+                  },
+                  {
+                    "do": "set",
+                    "state": "panelOpen",
+                    "value": true
+                  },
+                  {
+                    "do": "set",
+                    "state": "panelTab",
+                    "value": "tasks"
+                  }
+                ]
+              },
+              "plan": {
+                "phase": "S2",
+                "status": "planned",
+                "pulse": "src/verification.rs Action::Queue"
+              }
+            },
+            {
+              "id": "dlg.ask.cancel",
+              "type": "Button",
+              "props": {
+                "label": "Cancel",
+                "variant": "outline"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "hide"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "S2",
+        "status": "partial",
+        "pulse": "src/verification.rs Task, Attempt, Action::Queue; ui/src/solution/checks.rs",
+        "note": "Opened from the quick fixes, Properties and the reused v1 documents. Creates a local verification task, never an agent task."
+      },
+      "note": "The prototype queued an agent here (Codex, Claude, Qwen). The workbench has no agent choice."
+    },
+    "job": {
+      "id": "dlg.job",
+      "type": "Dialog",
+      "props": {
+        "title": "Agent task (prototype)"
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "Agent tasks need an executor adapter (O7). The closest real thing is a local verification task (Tasks tab).",
+            "style": "p"
+          },
+          "origin": "absent"
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "This dialog is a remnant of the prototype, reached from a reused v1 document. It is not part of the workbench.",
+            "style": "small",
+            "tone": "mut"
+          },
+          "origin": "static"
+        },
+        {
+          "id": "dlg.job.close",
+          "type": "Button",
+          "props": {
+            "label": "Close",
+            "variant": "outline"
+          },
+          "on": {
+            "click": [
+              {
+                "do": "hide"
+              }
+            ]
+          }
+        }
+      ],
+      "origin": "absent",
+      "plan": {
+        "phase": "out",
+        "status": "out",
+        "note": "Agent tasks need an executor adapter (O7). The closest real thing is a local verification task (Tasks tab)."
+      }
+    },
+    "probe": {
+      "id": "dlg.probe",
+      "type": "Dialog",
+      "props": {
+        "title": "LINKZ probe (prototype)"
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "LINKZ probes arrive with milestone M4.",
+            "style": "p"
+          },
+          "origin": "absent"
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "This dialog is a remnant of the prototype, reached from a reused v1 document. It is not part of the workbench.",
+            "style": "small",
+            "tone": "mut"
+          },
+          "origin": "static"
+        },
+        {
+          "id": "dlg.probe.close",
+          "type": "Button",
+          "props": {
+            "label": "Close",
+            "variant": "outline"
+          },
+          "on": {
+            "click": [
+              {
+                "do": "hide"
+              }
+            ]
+          }
+        }
+      ],
+      "origin": "absent",
+      "plan": {
+        "phase": "out",
+        "status": "out",
+        "note": "LINKZ probes arrive with milestone M4."
+      }
+    },
+    "connect": {
+      "id": "dlg.connect",
+      "type": "Dialog",
+      "props": {
+        "title": "New LINKZ probe (prototype)"
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "LINKZ probes arrive with milestone M4.",
+            "style": "p"
+          },
+          "origin": "absent"
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "This dialog is a remnant of the prototype, reached from a reused v1 document. It is not part of the workbench.",
+            "style": "small",
+            "tone": "mut"
+          },
+          "origin": "static"
+        },
+        {
+          "id": "dlg.connect.close",
+          "type": "Button",
+          "props": {
+            "label": "Close",
+            "variant": "outline"
+          },
+          "on": {
+            "click": [
+              {
+                "do": "hide"
+              }
+            ]
+          }
+        }
+      ],
+      "origin": "absent",
+      "plan": {
+        "phase": "out",
+        "status": "out",
+        "note": "LINKZ probes arrive with milestone M4."
+      }
+    },
+    "csv": {
+      "id": "dlg.csv",
+      "type": "Dialog",
+      "props": {
+        "title": "Open numeric CSV (prototype)"
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "Local CSV preview outside a study; PULSE reads data only through a solution.",
+            "style": "p"
+          },
+          "origin": "absent"
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "This dialog is a remnant of the prototype, reached from a reused v1 document. It is not part of the workbench.",
+            "style": "small",
+            "tone": "mut"
+          },
+          "origin": "static"
+        },
+        {
+          "id": "dlg.csv.close",
+          "type": "Button",
+          "props": {
+            "label": "Close",
+            "variant": "outline"
+          },
+          "on": {
+            "click": [
+              {
+                "do": "hide"
+              }
+            ]
+          }
+        }
+      ],
+      "origin": "absent",
+      "plan": {
+        "phase": "out",
+        "status": "out",
+        "note": "Local CSV preview outside a study; PULSE reads data only through a solution."
+      }
+    },
+    "disabled": {
+      "id": "dlg.disabled",
+      "type": "Dialog",
+      "props": {
+        "title": "Extension disabled (prototype)"
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "PULSE has no extensions.",
+            "style": "p"
+          },
+          "origin": "absent"
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "This dialog is a remnant of the prototype, reached from a reused v1 document. It is not part of the workbench.",
+            "style": "small",
+            "tone": "mut"
+          },
+          "origin": "static"
+        },
+        {
+          "id": "dlg.disabled.close",
+          "type": "Button",
+          "props": {
+            "label": "Close",
+            "variant": "outline"
+          },
+          "on": {
+            "click": [
+              {
+                "do": "hide"
+              }
+            ]
+          }
+        }
+      ],
+      "origin": "absent",
+      "plan": {
+        "phase": "out",
+        "status": "out",
+        "note": "PULSE has no extensions."
+      }
+    },
+    "overlay": {
+      "id": "dlg.overlay",
+      "type": "Switch",
+      "props": {
+        "on": "$dialog"
+      },
+      "cases": {
+        "palette": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "dialogs.palette"
+            }
+          }
+        ],
+        "help": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "dialogs.help"
+            }
+          }
+        ],
+        "settings": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "dialogs.settings"
+            }
+          }
+        ],
+        "ask": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "dialogs.ask"
+            }
+          }
+        ],
+        "job": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "dialogs.job"
+            }
+          }
+        ],
+        "probe": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "dialogs.probe"
+            }
+          }
+        ],
+        "connect": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "dialogs.connect"
+            }
+          }
+        ],
+        "csv": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "dialogs.csv"
+            }
+          }
+        ],
+        "disabled": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "dialogs.disabled"
+            }
+          }
+        ]
+      },
+      "note": "Chooses the open dialog by $dialog; arguments are in $dialogArgs."
+    }
+  }
+}

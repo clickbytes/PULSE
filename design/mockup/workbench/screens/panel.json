@@ -1,0 +1,483 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "panel",
+  "title": "Bottom panel bodies: Problems, Checks, Decisions, Tasks, Output",
+  "doc": "The tab strip and the panel frame are in workbench.json; these templates draw the active tab. Problems is the research linter: grouped by the object a problem is located in, every row says where and how it is known (origin badge) and what the quick fixes would create.",
+  "source": "docs/RESEARCH-MODEL-PL.md sections 5, 6 and 8; Visual Studio Error List, Test Explorer, Output window",
+  "origin": "static",
+  "plan": {
+    "phase": "S2",
+    "status": "planned",
+    "pulse": "src/verification.rs; ui/src/solution/checks.rs",
+    "note": "New bottom panel."
+  },
+  "templates": {
+    "problems": {
+      "id": "panel.problems",
+      "type": "Stack",
+      "props": {"scroll": true},
+      "children": [
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "problemGroups",
+            "as": "g",
+            "where": {"any": [{"path": "$problemScope", "eq": "all"}, {"path": "@g.at[$doc]", "truthy": true}]}
+          },
+          "template": [
+            {
+              "type": "ProblemGroup",
+              "props": {
+                "icon": "{@g.icon}",
+                "label": "{@g.label}",
+                "detail": "{@g.detail}",
+                "count": "{@g.count}",
+                "expanded": {"not": {"path": "$folded[@g.key]", "truthy": true}}
+              },
+              "on": {"click": [{"do": "toggle", "state": "folded[@g.key]"}]}
+            },
+            {
+              "type": "Repeat",
+              "props": {
+                "over": "problems",
+                "as": "p",
+                "where": {
+                  "all": [
+                    {"path": "@p.group", "eq": "@g.key"},
+                    {"any": [{"path": "$problemScope", "eq": "all"}, {"path": "@p.at[$doc]", "truthy": true}]}
+                  ]
+                }
+              },
+              "when": {"not": {"path": "$folded[@g.key]", "truthy": true}},
+              "template": [
+                {
+                  "type": "ProblemRow",
+                  "props": {
+                    "severity": "{@p.severity}",
+                    "message": "{@p.message}",
+                    "location": "{@p.location}",
+                    "origin": "{@p.originLabel}",
+                    "selected": {"path": "$problem", "eq": "@p.id"}
+                  },
+                  "on": {
+                    "click": [{"do": "set", "state": "problem", "value": "@p.id"}],
+                    "dblclick": [
+                      {"do": "set", "state": "problem", "value": "@p.id"},
+                      {"do": "open", "doc": "@p.opens.doc"},
+                      {"do": "set", "state": "selection", "value": "@p.opens.selection"},
+                      {
+                        "do": "set",
+                        "state": "point",
+                        "value": "@p.opens.point",
+                        "when": {"path": "@p.opens.point", "truthy": true}
+                      },
+                      {
+                        "do": "set",
+                        "state": "review",
+                        "value": "@p.opens.review",
+                        "when": {"path": "@p.opens.review", "truthy": true}
+                      }
+                    ],
+                    "select": [
+                      {"do": "set", "state": "problem", "value": "@p.id"},
+                      {"do": "set", "state": "quickfix", "value": "@p.id"}
+                    ]
+                  }
+                },
+                {
+                  "type": "Row",
+                  "props": {"style": "tools", "wrap": true},
+                  "when": {"path": "$problem", "eq": "@p.id"},
+                  "children": [
+                    {
+                      "type": "Text",
+                      "props": {"text": "{@p.basis}", "style": "small", "tone": "mut"},
+                      "origin": "computed"
+                    },
+                    {"type": "Spacer"},
+                    {
+                      "type": "Button",
+                      "props": {"label": "Open location", "variant": "soft"},
+                      "on": {
+                        "click": [
+                          {"do": "open", "doc": "@p.opens.doc"},
+                          {"do": "set", "state": "selection", "value": "@p.opens.selection"},
+                          {
+                            "do": "set",
+                            "state": "point",
+                            "value": "@p.opens.point",
+                            "when": {"path": "@p.opens.point", "truthy": true}
+                          },
+                          {
+                            "do": "set",
+                            "state": "review",
+                            "value": "@p.opens.review",
+                            "when": {"path": "@p.opens.review", "truthy": true}
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "Button",
+                      "props": {"label": "Quick fixes (Ctrl+.)", "icon": "alert", "variant": "soft"},
+                      "on": {"click": [{"do": "set", "state": "quickfix", "value": "@p.id"}]}
+                    }
+                  ]
+                },
+                {
+                  "type": "QuickFix",
+                  "props": {
+                    "title": "Quick fixes for {@p.id} · each says what it creates; nothing is applied without a reason"
+                  },
+                  "when": {"path": "$quickfix", "eq": "@p.id"},
+                  "children": [
+                    {
+                      "type": "Repeat",
+                      "props": {"over": "@p.fixes", "as": "f"},
+                      "template": [
+                        {
+                          "type": "Button",
+                          "props": {"label": "{@f.label}", "variant": "menu"},
+                          "on": {
+                            "click": [
+                              {"do": "set", "state": "quickfix", "value": null},
+                              {"do": "open", "doc": "C-017", "when": {"path": "@f.act", "eq": "draft"}},
+                              {
+                                "do": "set",
+                                "state": "selection",
+                                "value": "C-017",
+                                "when": {"path": "@f.act", "eq": "draft"}
+                              },
+                              {
+                                "do": "set",
+                                "state": "impact",
+                                "value": true,
+                                "when": {"path": "@f.act", "eq": "draft"}
+                              },
+                              {
+                                "do": "dialog",
+                                "id": "ask",
+                                "args": {
+                                  "k": "{@p.record}",
+                                  "context": "{@p.message} · {@p.location}",
+                                  "text": "Verify independently {@p.record} {@p.sample} — {@p.message}"
+                                },
+                                "when": {"path": "@f.act", "eq": "task"}
+                              },
+                              {
+                                "do": "set",
+                                "state": "review",
+                                "value": "@p.review",
+                                "when": {
+                                  "any": [{"path": "@f.act", "eq": "inconclusive"}, {"path": "@f.act", "eq": "review"}]
+                                }
+                              },
+                              {
+                                "do": "open",
+                                "doc": "Review",
+                                "when": {
+                                  "any": [{"path": "@f.act", "eq": "inconclusive"}, {"path": "@f.act", "eq": "review"}]
+                                }
+                              },
+                              {
+                                "do": "set",
+                                "state": "selection",
+                                "value": "C-017",
+                                "when": {
+                                  "any": [{"path": "@f.act", "eq": "inconclusive"}, {"path": "@f.act", "eq": "review"}]
+                                }
+                              },
+                              {"do": "open", "doc": "@p.run", "when": {"path": "@f.act", "eq": "open-run"}},
+                              {
+                                "do": "set",
+                                "state": "selection",
+                                "value": "@p.run",
+                                "when": {"path": "@f.act", "eq": "open-run"}
+                              }
+                            ]
+                          }
+                        },
+                        {"type": "Text", "props": {"text": "{@f.creates}", "style": "small", "tone": "mut"}}
+                      ],
+                      "origin": "computed"
+                    },
+                    {
+                      "type": "Text",
+                      "props": {
+                        "text": "No quick fix: nothing can be changed from here. Open the object instead.",
+                        "style": "small",
+                        "tone": "mut"
+                      },
+                      "when": {"not": {"path": "@p.fixes", "truthy": true}},
+                      "origin": "static"
+                    }
+                  ],
+                  "origin": "computed",
+                  "plan": {
+                    "phase": "S3",
+                    "status": "planned",
+                    "pulse": "src/verification.rs Action::Queue, Action::Assess; src/solution/draft.rs",
+                    "note": "Lightbulb menu. A fix creates a draft, a task or an assessment draft; it never writes a decision."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Severity: error = computed above the threshold; warning = evidence is weak or stale; info = a declared or synthetic fact you should keep in view.",
+            "style": "small",
+            "tone": "mut"
+          },
+          "origin": "static"
+        }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/verification.rs CheckResult; ui/src/solution/checks.rs; src/solution/relations.rs",
+        "note": "Problems: the research linter. Every problem has a place; double click opens it."
+      },
+      "note": "Select a row, double click opens the location, the lightbulb (select) or Ctrl+. opens the quick fixes. Groups fold through $folded[key]; the Current document scope filters through @p.at[$doc]."
+    },
+    "checks": {
+      "id": "panel.checks",
+      "type": "Stack",
+      "props": {"scroll": true},
+      "children": [
+        {"type": "Text", "props": {"text": "{checks.summary.line}", "style": "p"}, "origin": "computed"},
+        {
+          "type": "Text",
+          "props": {"text": "{checks.summary.coverage}", "style": "small", "tone": "mut"},
+          "origin": "computed"
+        },
+        {
+          "type": "Repeat",
+          "props": {"over": "checks.tree", "as": "c", "where": {"path": "@c.leaf", "truthy": true}},
+          "template": [
+            {
+              "type": "CheckItem",
+              "props": {"state": "{@c.state}", "label": "{@c.flat}", "detail": "{@c.detail}", "level": 0},
+              "on": {
+                "click": [
+                  {"do": "open", "doc": "@c.opens.doc", "when": {"path": "@c.opens.doc", "truthy": true}},
+                  {
+                    "do": "set",
+                    "state": "selection",
+                    "value": "@c.opens.selection",
+                    "when": {"path": "@c.opens.selection", "truthy": true}
+                  },
+                  {
+                    "do": "set",
+                    "state": "point",
+                    "value": "@c.opens.point",
+                    "when": {"path": "@c.opens.point", "truthy": true}
+                  },
+                  {
+                    "do": "toast",
+                    "text": "Another study: switching studies is not modelled.",
+                    "when": {"not": {"path": "@c.opens.doc", "truthy": true}}
+                  }
+                ]
+              }
+            }
+          ],
+          "origin": "computed"
+        },
+        {
+          "type": "Text",
+          "props": {"text": "{checks.summary.note}", "style": "small", "tone": "mut"},
+          "origin": "computed"
+        }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/verification.rs CheckResult; ui/src/solution/checks.rs",
+        "note": "Flat results of the Checks tree. Coverage and the three results, never 'green = done'."
+      }
+    },
+    "decisions": {
+      "id": "panel.decisions",
+      "type": "Stack",
+      "props": {"scroll": true},
+      "children": [
+        {
+          "type": "Card",
+          "props": {"icon": "inbox", "title": "{handoff.title}", "count": "not ready"},
+          "slots": {
+            "body": [
+              {
+                "type": "Repeat",
+                "props": {"over": "handoff.lines", "as": "l"},
+                "template": [
+                  {
+                    "type": "Row",
+                    "props": {"style": "xrow"},
+                    "children": [
+                      {"type": "Icon", "props": {"name": "{@l.icon}", "tone": "{@l.tone}"}},
+                      {"type": "Text", "props": {"text": "{@l.text}", "style": "p"}},
+                      {"type": "Spacer"},
+                      {"type": "OriginBadge", "props": {"origin": "{@l.origin}", "source": "{@l.source}"}}
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "panel.decisions.handoff",
+                "type": "Button",
+                "props": {
+                  "label": "Build handoff package",
+                  "variant": "primary",
+                  "disabled": {"not": {"path": "handoff.ready", "truthy": true}}
+                },
+                "on": {
+                  "click": [
+                    {
+                      "do": "simulate",
+                      "effect": "Build a package of revisions with their evidence (src/verification/handoff.rs)",
+                      "text": "Package"
+                    }
+                  ]
+                },
+                "plan": {
+                  "phase": "S5",
+                  "status": "planned",
+                  "pulse": "src/verification/handoff.rs; docs/EXPERIMENT-HANDOFF.md",
+                  "note": "Enabled only without open errors, or with each error accepted with a reason."
+                }
+              }
+            ]
+          },
+          "origin": "computed"
+        },
+        {"type": "Label", "props": {"text": "Open decisions"}},
+        {
+          "type": "Repeat",
+          "props": {"over": "decisions", "as": "d"},
+          "template": [
+            {
+              "type": "ResultRow",
+              "props": {
+                "icon": "inbox",
+                "label": "{@d.title}",
+                "detail": "{@d.object} · {@d.state} · needs a {@d.needs}",
+                "right": "{@d.origin}"
+              },
+              "on": {
+                "click": [
+                  {"do": "open", "doc": "{@d.doc}"},
+                  {"do": "set", "state": "review", "value": "@d.review"},
+                  {"do": "set", "state": "selection", "value": "C-017"},
+                  {
+                    "do": "set",
+                    "state": "problem",
+                    "value": "@d.problem",
+                    "when": {"path": "@d.problem", "truthy": true}
+                  }
+                ]
+              }
+            }
+          ],
+          "origin": "computed"
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Recorded decisions: none for SEED. A decision is recorded only with a reviewer and a reason (verification::Assessment).",
+            "style": "small",
+            "tone": "mut"
+          },
+          "origin": "recorded"
+        }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S4",
+        "status": "planned",
+        "pulse": "src/verification.rs Assessment; src/solution/evidence.rs RecordedAssessment; src/verification/handoff.rs",
+        "note": "Decisions: assessments and handoff acceptance. A decision exists only when it has a reviewer and a reason."
+      }
+    },
+    "tasks": {
+      "id": "panel.tasks",
+      "type": "Stack",
+      "props": {"scroll": true},
+      "children": [
+        {
+          "type": "Row",
+          "props": {"style": "tools", "wrap": true},
+          "children": [
+            {
+              "type": "Text",
+              "props": {"text": "{tasksNote.text}", "style": "small", "tone": "mut"},
+              "origin": "recorded"
+            },
+            {"type": "OriginBadge", "props": {"origin": "{tasksNote.origin}", "source": "{tasksNote.source}"}}
+          ]
+        },
+        {
+          "type": "Repeat",
+          "props": {"over": "tasks", "as": "t"},
+          "template": [
+            {
+              "type": "Row",
+              "props": {"style": "xrow"},
+              "children": [
+                {"type": "Token", "props": {"text": "{@t.id}"}},
+                {"type": "Text", "props": {"text": "{@t.title}", "style": "p"}},
+                {"type": "Spacer"},
+                {"type": "Text", "props": {"text": "{@t.agent} · {@t.project}", "style": "small", "tone": "mut"}},
+                {"type": "Pill", "props": {"text": "{@t.label}", "tone": "{@t.tone}"}},
+                {"type": "OriginBadge", "props": {"origin": "{@t.origin}", "source": "{@t.source}"}}
+              ]
+            }
+          ],
+          "origin": "simulated"
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/verification.rs Task, Attempt; ui/src/solution/checks.rs",
+        "note": "Tasks: local verification tasks. The agent rows are prototype data (O7: no executor adapter)."
+      }
+    },
+    "output": {
+      "id": "panel.output",
+      "type": "Stack",
+      "props": {"scroll": true},
+      "children": [
+        {
+          "type": "Repeat",
+          "props": {"over": "output", "as": "l"},
+          "template": [
+            {
+              "type": "Row",
+              "props": {"style": "xrow"},
+              "children": [
+                {"type": "Text", "props": {"text": "[{@l.tag}]", "style": "small", "tone": "mut"}},
+                {"type": "Text", "props": {"text": "{@l.text}", "style": "small"}},
+                {"type": "Spacer"},
+                {"type": "OriginBadge", "props": {"origin": "{@l.origin}", "source": "{@l.source}"}}
+              ]
+            }
+          ],
+          "origin": "computed"
+        }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/verification.rs; ui/src/solution/checks.rs",
+        "note": "Output: the local check log."
+      }
+    }
+  }
+}

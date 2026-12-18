@@ -168,13 +168,13 @@ Te różnice wyznaczają reguły okna. Okno, które ich nie pokazuje, sugeruje p
 
 ## 9. Propozycje do decyzji właściciela
 
-Każda z tych propozycji zapadnie dopiero po obejrzeniu makiety v2.
+Każda z tych propozycji zapadnie dopiero po obejrzeniu makiety v2 (`design/mockup/workbench.html`). W `docs/OWNER-DECISIONS.md` są to otwarte pytania O22–O24.
 
-| Propozycja | Rekomendacja | Co zmienia |
-|---|---|---|
-| Pełna metafora IDE | Tak | Prototyp przestaje być wzorem układu, zostaje wzorem treści |
-| Jeden stół roboczy dla Records i Research | Tak | O20 („wspólna rama, dwa widoki”) staje się „jeden stół, kilka widoków bocznych” |
-| Nazwy Checks i Problems | Tak | „Tests” sugeruje rozstrzygnięcie, którego badanie nie daje |
+| # | Propozycja | Rekomendacja | Co zmienia |
+|---|---|---|---|
+| O22 | Pełna metafora IDE | Tak | Prototyp przestaje być wzorem układu, zostaje wzorem treści |
+| O23 | Jeden stół roboczy dla Records i Research | Tak | O20 („wspólna rama, dwa widoki”) staje się „jeden stół, kilka widoków bocznych” |
+| O24 | Nazwy Checks i Problems | Tak | „Tests” sugeruje rozstrzygnięcie, którego badanie nie daje |
 
 ## 10. Słowniczek terminów z IDE
 

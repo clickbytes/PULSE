@@ -1,0 +1,261 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "properties",
+  "title": "Properties: the same layout for every kind of object",
+  "doc": "Identity (chip, kind, title), revision, origin badge with its source, provenance stack, relations, and a small toolbar of actions. The data is objects[key] and stacks[key] of data/workbench.json.",
+  "source": "docs/RESEARCH-MODEL-PL.md sections 4, 6 (principle 5) and 8; Visual Studio Properties window; debugger call stack",
+  "origin": "static",
+  "plan": {
+    "phase": "S1",
+    "status": "planned",
+    "pulse": "ui/src/inspector.rs",
+    "note": "New Properties window replacing the Inspector."
+  },
+  "params": {"object": ["k"]},
+  "templates": {
+    "object": {
+      "id": "props.object",
+      "type": "Properties",
+      "props": {"title": "Properties"},
+      "children": [
+        {
+          "type": "Row",
+          "props": {"style": "stripx"},
+          "children": [
+            {"type": "Token", "props": {"text": "{objects[@k].chip}", "color": "{objects[@k].color}"}},
+            {"type": "Text", "props": {"text": "{objects[@k].kind}", "style": "small", "tone": "mut"}},
+            {"type": "Spacer"},
+            {"type": "Pill", "props": {"text": "{objects[@k].status}", "tone": "mut"}}
+          ]
+        },
+        {"type": "Text", "props": {"text": "{objects[@k].title}", "style": "bold"}},
+        {"type": "Hairline"},
+        {"type": "KeyValue", "props": {"key": "Revision", "value": "{objects[@k].rev}"}},
+        {"type": "Text", "props": {"text": "{objects[@k].revNote}", "style": "small", "tone": "mut"}},
+        {"type": "Text", "props": {"text": "{objects[@k].statusNote}", "style": "small", "tone": "mut"}},
+        {"type": "Hairline"},
+        {"type": "Label", "props": {"text": "Origin"}},
+        {
+          "type": "Row",
+          "props": {"style": "tools", "wrap": true},
+          "children": [
+            {"type": "OriginBadge", "props": {"origin": "{objects[@k].origin}", "source": "{objects[@k].source}"}},
+            {"type": "Text", "props": {"text": "{objects[@k].source}", "style": "small", "tone": "mut"}}
+          ]
+        },
+        {"type": "Hairline"},
+        {"type": "Label", "props": {"text": "Provenance stack"}},
+        {
+          "id": "props.stack",
+          "type": "ProvenanceStack",
+          "props": {"frames": "stacks[@k]", "as": "f", "selected": "$frame"},
+          "on": {
+            "click": [{"do": "set", "state": "frame", "value": "@f_i"}],
+            "dblclick": [{"do": "open", "doc": "@f.doc", "when": {"path": "@f.doc", "truthy": true}}]
+          },
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/board/provenance.rs",
+            "note": "Call stack analogue: sample <- view <- dataset@rev <- run <- protocol. Declared frames are labelled."
+          },
+          "note": "Click selects a frame; double click opens its document."
+        },
+        {"type": "Hairline"},
+        {"type": "Label", "props": {"text": "Relations"}},
+        {
+          "type": "Repeat",
+          "props": {"over": "objects[@k].relations", "as": "r"},
+          "template": [
+            {
+              "type": "Row",
+              "props": {"style": "xrow", "wrap": true},
+              "children": [
+                {"type": "Text", "props": {"text": "{@r.text}", "style": "small", "tone": "mut"}},
+                {
+                  "type": "Token",
+                  "props": {"text": "{@r.other}"},
+                  "on": {
+                    "click": [
+                      {"do": "open", "doc": "@r.doc"},
+                      {
+                        "do": "set",
+                        "state": "selection",
+                        "value": "@r.doc",
+                        "when": {"path": "objects[@r.doc]", "truthy": true}
+                      }
+                    ]
+                  }
+                },
+                {"type": "Text", "props": {"text": "{@r.note}", "style": "small", "tone": "mut"}},
+                {"type": "Spacer"},
+                {"type": "OriginBadge", "props": {"origin": "{@r.origin}", "source": "{@r.source}"}}
+              ]
+            }
+          ],
+          "origin": "declared",
+          "note": "Each relation carries its origin: declared (history.json), computed or recorded."
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "A relation is a record of who said so: declared ones were written in a file, not executed.",
+            "style": "small",
+            "tone": "mut"
+          },
+          "origin": "static"
+        }
+      ],
+      "slots": {
+        "actions": [
+          {
+            "id": "props.open",
+            "type": "Button",
+            "props": {"icon": "enter", "variant": "icon", "hint": "Go to definition (F12)"},
+            "on": {
+              "click": [{"do": "open", "doc": "{objects[@k].doc}"}, {"do": "set", "state": "selection", "value": "@k"}]
+            }
+          },
+          {
+            "id": "props.peek",
+            "type": "Button",
+            "props": {"icon": "expand", "variant": "icon", "hint": "Peek (Alt+F12)"},
+            "on": {"click": [{"do": "set", "state": "peek", "value": "@k"}]}
+          },
+          {
+            "id": "props.refs",
+            "type": "Button",
+            "props": {"icon": "search", "variant": "icon", "hint": "Find all references (Shift+F12)"},
+            "on": {
+              "click": [
+                {"do": "set", "state": "activity", "value": "search"},
+                {"do": "set", "state": "sidebar", "value": true},
+                {"do": "set", "state": "query", "value": "@k"}
+              ]
+            }
+          },
+          {
+            "id": "props.check",
+            "type": "Button",
+            "props": {"icon": "play", "variant": "icon", "hint": "Request independent check (local verification task)"},
+            "on": {
+              "click": [
+                {
+                  "do": "dialog",
+                  "id": "ask",
+                  "args": {
+                    "k": "@k",
+                    "context": "{objects[@k].title}",
+                    "text": "Verify independently {objects[@k].chip} — {objects[@k].title}"
+                  }
+                }
+              ]
+            },
+            "plan": {"phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Queue"}
+          }
+        ]
+      },
+      "origin": "declared",
+      "plan": {
+        "phase": "S1",
+        "status": "planned",
+        "pulse": "ui/src/inspector.rs inspector_body; ui/src/solution/board/provenance.rs",
+        "note": "The same layout for every kind: identity, revision, origin, provenance stack, relations; actions in a small toolbar."
+      },
+      "note": "Always the same order, whatever the object (design principle 5)."
+    },
+    "other": {
+      "id": "props.other",
+      "type": "Properties",
+      "props": {"title": "Properties"},
+      "children": [
+        {
+          "type": "Row",
+          "props": {"style": "stripx"},
+          "children": [
+            {"type": "Token", "props": {"text": "{$selection}", "color": "{seed.records[$selection].color}"}},
+            {"type": "Text", "props": {"text": "{seed.records[$selection].kind}", "style": "small", "tone": "mut"}}
+          ]
+        },
+        {"type": "Text", "props": {"text": "{seed.records[$selection].title}", "style": "bold"}},
+        {"type": "Hairline"},
+        {"type": "KeyValue", "props": {"key": "Revision", "value": "no revision modelled"}},
+        {"type": "Label", "props": {"text": "Origin"}},
+        {
+          "type": "Row",
+          "props": {"style": "tools", "wrap": true},
+          "children": [
+            {
+              "type": "OriginBadge",
+              "props": {"origin": "{seed.records[$selection].real.origin}", "source": "{seed.records[$selection].real.source}"}
+            },
+            {
+              "type": "Text",
+              "props": {"text": "{seed.records[$selection].real.note}", "style": "small", "tone": "mut"}
+            }
+          ]
+        },
+        {"type": "Hairline"},
+        {"type": "Label", "props": {"text": "Provenance stack"}},
+        {"type": "Empty", "props": {"text": "No provenance stack is modelled for this object."}},
+        {"type": "Hairline"},
+        {"type": "Label", "props": {"text": "Relations (prototype)"}},
+        {
+          "type": "Repeat",
+          "props": {"over": "seed.relations[$selection]", "as": "r"},
+          "template": [
+            {
+              "type": "Row",
+              "props": {"style": "xrow", "wrap": true},
+              "children": [
+                {"type": "Text", "props": {"text": "{@r.text}", "style": "small", "tone": "mut"}},
+                {"type": "Token", "props": {"text": "{@r.other}"}},
+                {"type": "Spacer"},
+                {
+                  "type": "OriginBadge",
+                  "props": {"origin": "simulated", "source": "design/mockup/model/data/seed.json seed.relations"}
+                }
+              ]
+            }
+          ],
+          "origin": "simulated",
+          "note": "The prototype's relations; only the declared ones of history.json are real (see the object cases)."
+        }
+      ],
+      "slots": {
+        "actions": [
+          {
+            "id": "props.other.open",
+            "type": "Button",
+            "props": {"icon": "enter", "variant": "icon", "hint": "Go to definition (F12)"},
+            "on": {"click": [{"do": "open", "doc": "{$selection}"}]}
+          }
+        ]
+      },
+      "origin": "simulated",
+      "plan": {
+        "phase": "S1",
+        "status": "planned",
+        "pulse": "ui/src/inspector.rs",
+        "note": "Default case: objects without a modelled provenance stack."
+      }
+    },
+    "view": {
+      "id": "props.view",
+      "type": "Switch",
+      "props": {"on": "$selection"},
+      "cases": {
+        "C-017": [{"type": "Use", "props": {"template": "properties.object", "args": {"k": "C-017"}}}],
+        "F-042": [{"type": "Use", "props": {"template": "properties.object", "args": {"k": "F-042"}}}],
+        "F-057": [{"type": "Use", "props": {"template": "properties.object", "args": {"k": "F-057"}}}],
+        "R-031": [{"type": "Use", "props": {"template": "properties.object", "args": {"k": "R-031"}}}],
+        "R-041": [{"type": "Use", "props": {"template": "properties.object", "args": {"k": "R-041"}}}],
+        "D-031": [{"type": "Use", "props": {"template": "properties.object", "args": {"k": "D-031"}}}],
+        "S013": [{"type": "Use", "props": {"template": "properties.object", "args": {"k": "S013"}}}],
+        "H-03": [{"type": "Use", "props": {"template": "properties.object", "args": {"k": "H-03"}}}]
+      },
+      "default": [{"type": "Use", "props": {"template": "properties.other"}}],
+      "note": "One layout for every kind; the selected object chooses the data. Other objects fall to props.other."
+    }
+  }
+}

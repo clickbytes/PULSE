@@ -1,0 +1,1234 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "sidebar",
+  "title": "Side bar views: Explorer, Search, History, Checks, Review, Records",
+  "doc": "One template per activity bar item, each a SideBar with ViewPanes (design section 8). Tree groups fold through $folded[key]; a folded group hides its rows. Items carry their origin in the data.",
+  "source": "docs/RESEARCH-MODEL-PL.md sections 4 and 8; Visual Studio Solution Explorer, Test Explorer, Source Control",
+  "origin": "static",
+  "plan": {
+    "phase": "S1",
+    "status": "planned",
+    "pulse": "ui/src/explorer.rs; ui/src/solution/board.rs",
+    "note": "New workbench side bar."
+  },
+  "params": {"refs": ["k"]},
+  "templates": {
+    "explorer": {
+      "id": "sidebar.explorer",
+      "type": "SideBar",
+      "props": {"title": "Explorer · {workspace.name}"},
+      "children": [
+        {
+          "id": "sidebar.explorer.tree",
+          "type": "ViewPane",
+          "props": {
+            "title": "{workspace.name} · {workspace.solution}",
+            "count": "{problems|count:severity=error}",
+            "folded": "$folded['sb.tree']",
+            "grow": true
+          },
+          "children": [
+            {
+              "id": "sidebar.explorer.questions",
+              "type": "TreeItem",
+              "props": {
+                "icon": "search",
+                "label": "Questions & hypotheses",
+                "level": 0,
+                "twisty": true,
+                "expanded": {"not": {"path": "$folded['x.q']", "truthy": true}}
+              },
+              "on": {"click": [{"do": "toggle", "state": "folded['x.q']"}]},
+              "origin": "declared"
+            },
+            {
+              "id": "sidebar.explorer.qgrid",
+              "type": "TreeItem",
+              "props": {"icon": "search", "label": "Q-grid", "level": 1, "description": "declared"},
+              "on": {
+                "click": [
+                  {
+                    "do": "toast",
+                    "text": "Q-grid: 'Does evaluating the intermediate grid points change the conclusion about the residual limit?' (declared in annotated.solution.json). No editor document for questions in this mockup."
+                  }
+                ]
+              },
+              "origin": "declared",
+              "plan": {
+                "phase": "S2",
+                "status": "planned",
+                "pulse": "docs/examples/experiments/annotated.solution.json lineage.question"
+              },
+              "when": {"not": {"path": "$folded['x.q']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.h03",
+              "type": "TreeItem",
+              "props": {
+                "icon": "branch",
+                "label": "H-03",
+                "level": 1,
+                "selected": {"path": "$selection", "eq": "H-03"},
+                "description": "target unavailable",
+                "color": "kind-hypothesis"
+              },
+              "on": {"click": [{"do": "open", "doc": "H-03"}, {"do": "set", "state": "selection", "value": "H-03"}]},
+              "origin": "declared",
+              "when": {"not": {"path": "$folded['x.q']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.claims",
+              "type": "TreeItem",
+              "props": {
+                "icon": "target",
+                "label": "Claims",
+                "level": 0,
+                "twisty": true,
+                "expanded": {"not": {"path": "$folded['x.claims']", "truthy": true}}
+              },
+              "on": {"click": [{"do": "toggle", "state": "folded['x.claims']"}]},
+              "slots": {"trail": [{"type": "Count", "props": {"value": "{problems|count:record=C-017}", "tone": "hot"}}]},
+              "origin": "recorded"
+            },
+            {
+              "id": "sidebar.explorer.c017",
+              "type": "TreeItem",
+              "props": {
+                "icon": "target",
+                "label": "C-017 @2",
+                "level": 1,
+                "selected": {"path": "$selection", "eq": "C-017"},
+                "description": "Contested",
+                "decoration": "{docinfo['C-017'].problem}",
+                "color": "kind-claim"
+              },
+              "on": {"click": [{"do": "open", "doc": "C-017"}, {"do": "set", "state": "selection", "value": "C-017"}]},
+              "origin": "recorded",
+              "when": {"not": {"path": "$folded['x.claims']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.c0042",
+              "type": "TreeItem",
+              "props": {"icon": "target", "label": "C-0042 · draft", "level": 1, "muted": true, "description": "claim draft"},
+              "on": {
+                "click": [
+                  {
+                    "do": "toast",
+                    "text": "C-0042 is a claim draft (docs/examples/experiments/claim-draft.json). Drafts are not opened in this mockup."
+                  }
+                ]
+              },
+              "origin": "declared",
+              "plan": {"phase": "S3", "status": "planned", "pulse": "src/solution/draft.rs; docs/CLAIM-DRAFTS.md"},
+              "when": {"not": {"path": "$folded['x.claims']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.protocols",
+              "type": "TreeItem",
+              "props": {
+                "icon": "code",
+                "label": "Protocols",
+                "level": 0,
+                "twisty": true,
+                "expanded": {"not": {"path": "$folded['x.proto']", "truthy": true}}
+              },
+              "on": {"click": [{"do": "toggle", "state": "folded['x.proto']"}]},
+              "origin": "declared"
+            },
+            {
+              "id": "sidebar.explorer.proto1",
+              "type": "TreeItem",
+              "props": {"icon": "code", "label": "grid-comparison@1", "level": 1, "description": "declared"},
+              "on": {
+                "click": [
+                  {
+                    "do": "toast",
+                    "text": "Protocol grid-comparison@1: 'Compare the coarse and fine views of one dataset.' (annotated.solution.json)"
+                  }
+                ]
+              },
+              "origin": "declared",
+              "plan": {
+                "phase": "S2",
+                "status": "planned",
+                "pulse": "docs/examples/experiments/annotated.solution.json lineage.protocol"
+              },
+              "when": {"not": {"path": "$folded['x.proto']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.exp03",
+              "type": "TreeItem",
+              "props": {
+                "icon": "flask",
+                "label": "EXP-03 · experiment",
+                "level": 1,
+                "selected": {"path": "$selection", "eq": "EXP-03"},
+                "description": "declared",
+                "color": "kind-experiment"
+              },
+              "on": {"click": [{"do": "open", "doc": "EXP-03"}, {"do": "set", "state": "selection", "value": "EXP-03"}]},
+              "origin": "declared",
+              "when": {"not": {"path": "$folded['x.proto']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.data",
+              "type": "TreeItem",
+              "props": {
+                "icon": "grid",
+                "label": "Data",
+                "level": 0,
+                "twisty": true,
+                "expanded": {"not": {"path": "$folded['x.data']", "truthy": true}}
+              },
+              "on": {"click": [{"do": "toggle", "state": "folded['x.data']"}]},
+              "origin": "recorded"
+            },
+            {
+              "id": "sidebar.explorer.d031",
+              "type": "TreeItem",
+              "props": {
+                "icon": "grid",
+                "label": "D-031 @1 · seed.csv",
+                "level": 1,
+                "selected": {"path": "$selection", "eq": "D-031"},
+                "description": "synthetic",
+                "decoration": "{docinfo['D-031'].problem}",
+                "color": "kind-dataset"
+              },
+              "on": {"click": [{"do": "open", "doc": "D-031"}, {"do": "set", "state": "selection", "value": "D-031"}]},
+              "origin": "recorded",
+              "when": {"not": {"path": "$folded['x.data']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.view-coarse",
+              "type": "TreeItem",
+              "props": {"icon": "grid", "label": "view coarse · 9 samples", "level": 2},
+              "on": {
+                "click": [
+                  {"do": "open", "doc": "Data"},
+                  {"do": "set", "state": "selection", "value": "D-031"},
+                  {"do": "set", "state": "series", "value": "Coarse"}
+                ]
+              },
+              "origin": "recorded",
+              "when": {"not": {"path": "$folded['x.data']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.view-fine",
+              "type": "TreeItem",
+              "props": {"icon": "grid", "label": "view fine · 17 samples", "level": 2, "decoration": "hot"},
+              "on": {
+                "click": [
+                  {"do": "open", "doc": "Data"},
+                  {"do": "set", "state": "selection", "value": "D-031"},
+                  {"do": "set", "state": "series", "value": "Refined"}
+                ]
+              },
+              "origin": "recorded",
+              "when": {"not": {"path": "$folded['x.data']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.runs",
+              "type": "TreeItem",
+              "props": {
+                "icon": "play",
+                "label": "Runs (declared)",
+                "level": 0,
+                "twisty": true,
+                "expanded": {"not": {"path": "$folded['x.runs']", "truthy": true}}
+              },
+              "on": {"click": [{"do": "toggle", "state": "folded['x.runs']"}]},
+              "origin": "declared"
+            },
+            {
+              "id": "sidebar.explorer.run31",
+              "type": "TreeItem",
+              "props": {
+                "icon": "play",
+                "label": "RUN-031 · coarse",
+                "level": 1,
+                "selected": {"path": "$selection", "eq": "R-031"},
+                "description": "declared",
+                "decoration": "{docinfo['R-031'].problem}",
+                "color": "kind-run"
+              },
+              "on": {"click": [{"do": "open", "doc": "R-031"}, {"do": "set", "state": "selection", "value": "R-031"}]},
+              "origin": "declared",
+              "when": {"not": {"path": "$folded['x.runs']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.run41",
+              "type": "TreeItem",
+              "props": {
+                "icon": "play",
+                "label": "RUN-041 · fine",
+                "level": 1,
+                "selected": {"path": "$selection", "eq": "R-041"},
+                "description": "declared",
+                "decoration": "{docinfo['R-041'].problem}",
+                "color": "kind-run"
+              },
+              "on": {"click": [{"do": "open", "doc": "R-041"}, {"do": "set", "state": "selection", "value": "R-041"}]},
+              "origin": "declared",
+              "when": {"not": {"path": "$folded['x.runs']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.findings",
+              "type": "TreeItem",
+              "props": {
+                "icon": "check",
+                "label": "Findings",
+                "level": 0,
+                "twisty": true,
+                "expanded": {"not": {"path": "$folded['x.findings']", "truthy": true}}
+              },
+              "on": {"click": [{"do": "toggle", "state": "folded['x.findings']"}]},
+              "origin": "declared"
+            },
+            {
+              "id": "sidebar.explorer.f042",
+              "type": "TreeItem",
+              "props": {
+                "icon": "check",
+                "label": "F-042",
+                "level": 1,
+                "selected": {"path": "$selection", "eq": "F-042"},
+                "description": "supports",
+                "decoration": "{docinfo['F-042'].problem}",
+                "color": "kind-finding"
+              },
+              "on": {"click": [{"do": "open", "doc": "F-042"}, {"do": "set", "state": "selection", "value": "F-042"}]},
+              "origin": "declared",
+              "when": {"not": {"path": "$folded['x.findings']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.f057",
+              "type": "TreeItem",
+              "props": {
+                "icon": "alert",
+                "label": "F-057",
+                "level": 1,
+                "selected": {"path": "$selection", "eq": "F-057"},
+                "description": "challenges",
+                "decoration": "{docinfo['F-057'].problem}",
+                "color": "kind-conflict"
+              },
+              "on": {"click": [{"do": "open", "doc": "F-057"}, {"do": "set", "state": "selection", "value": "F-057"}]},
+              "origin": "declared",
+              "when": {"not": {"path": "$folded['x.findings']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.documents",
+              "type": "TreeItem",
+              "props": {
+                "icon": "file",
+                "label": "Documents",
+                "level": 0,
+                "twisty": true,
+                "expanded": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+              },
+              "on": {"click": [{"do": "toggle", "state": "folded['x.docs']"}]},
+              "origin": "declared"
+            },
+            {
+              "id": "sidebar.explorer.d-graph",
+              "type": "TreeItem",
+              "props": {"icon": "branch", "label": "Relation graph", "level": 1},
+              "on": {"click": [{"do": "open", "doc": "Graph"}, {"do": "set", "state": "selection", "value": "C-017"}]},
+              "origin": "declared",
+              "when": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.d-timeline",
+              "type": "TreeItem",
+              "props": {"icon": "clock", "label": "Claim history", "level": 1},
+              "on": {"click": [{"do": "open", "doc": "Timeline"}, {"do": "set", "state": "selection", "value": "C-017"}]},
+              "origin": "declared",
+              "when": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.d-compare",
+              "type": "TreeItem",
+              "props": {
+                "icon": "panel",
+                "label": "Compare C-017 @1 ↔ @2",
+                "level": 1,
+                "decoration": "{docinfo['Compare'].problem}"
+              },
+              "on": {
+                "click": [
+                  {"do": "set", "state": "compare", "value": ["C-017@1", "C-017@2"]},
+                  {"do": "open", "doc": "Compare"},
+                  {"do": "set", "state": "selection", "value": "C-017"}
+                ]
+              },
+              "origin": "declared",
+              "when": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.d-review",
+              "type": "TreeItem",
+              "props": {"icon": "inbox", "label": "Review", "level": 1},
+              "on": {"click": [{"do": "open", "doc": "Review"}, {"do": "set", "state": "selection", "value": "C-017"}]},
+              "slots": {"trail": [{"type": "Count", "props": {"value": "{reviews.items|count}", "tone": "amber"}}]},
+              "origin": "computed",
+              "when": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.d-formula",
+              "type": "TreeItem",
+              "props": {
+                "icon": "code",
+                "label": "M-01 · formula (illustrative)",
+                "level": 1,
+                "muted": true,
+                "description": "no model object"
+              },
+              "on": {"click": [{"do": "open", "doc": "Formula"}, {"do": "set", "state": "selection", "value": "M-01"}]},
+              "origin": "absent",
+              "plan": {
+                "phase": "out",
+                "status": "out",
+                "note": "The model M-01 and the slope preview are prototype-only; PULSE has only the fixed rule exp-v1."
+              },
+              "when": {"not": {"path": "$folded['x.docs']", "truthy": true}}
+            },
+            {
+              "id": "sidebar.explorer.synapse",
+              "type": "TreeItem",
+              "props": {
+                "icon": "cube",
+                "label": "SYNAPSE",
+                "level": 0,
+                "description": "budget-v1 · 1 above",
+                "decoration": "hot"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "toast",
+                    "text": "SYNAPSE is another study of the solution rule-comparison. Switching studies is not modelled; its checks are in the Checks view."
+                  }
+                ]
+              },
+              "origin": "computed",
+              "plan": {"phase": "S1", "status": "planned", "pulse": "src/solution/manifest.rs nodes; fixtures/synapse"}
+            }
+          ],
+          "slots": {
+            "actions": [
+              {
+                "id": "sidebar.explorer.reload",
+                "type": "Button",
+                "props": {"icon": "arrow", "variant": "icon", "hint": "Reload sources (nothing is written)"},
+                "on": {
+                  "click": [
+                    {
+                      "do": "simulate",
+                      "effect": "Re-read manifest.json, history.json and seed.csv",
+                      "text": "Reload sources"
+                    }
+                  ]
+                },
+                "plan": {"phase": "done", "status": "built", "pulse": "ui/src/solution/controls.rs reload"}
+              }
+            ]
+          },
+          "origin": "declared",
+          "plan": {
+            "phase": "S1",
+            "status": "partial",
+            "pulse": "ui/src/solution/board.rs browser; ui/src/explorer.rs",
+            "note": "Solution Explorer analogue. Items carry decorations from problems; declared runs say so."
+          }
+        },
+        {
+          "id": "sidebar.explorer.outline",
+          "type": "ViewPane",
+          "props": {"title": "Outline", "count": "{outline[$doc]|count}", "folded": "$folded['sb.outline']"},
+          "children": [
+            {
+              "type": "Repeat",
+              "props": {"over": "outline[$doc]", "as": "o"},
+              "template": [
+                {
+                  "type": "TreeItem",
+                  "props": {"icon": "{@o.icon}", "label": "{@o.label}", "level": 0},
+                  "on": {
+                    "click": [
+                      {
+                        "do": "toast",
+                        "text": "Reveal '{@o.label}' in the editor (scrolling to a part is not modelled)"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "origin": "computed",
+              "note": "Parts of the open document; modelled by hand per document."
+            },
+            {
+              "type": "Empty",
+              "props": {"text": "No parts for this document."},
+              "when": {"not": {"path": "outline[$doc]", "truthy": true}},
+              "origin": "computed"
+            }
+          ],
+          "origin": "computed",
+          "plan": {
+            "phase": "S1",
+            "status": "planned",
+            "pulse": "ui/src/solution/board/document.rs",
+            "note": "Outline analogue: the parts of the open document."
+          }
+        },
+        {
+          "id": "sidebar.explorer.timeline",
+          "type": "ViewPane",
+          "props": {"title": "Timeline", "count": "{timeline|count}", "folded": "$folded['sb.timeline']"},
+          "children": [
+            {
+              "type": "Timeline",
+              "children": [
+                {
+                  "type": "Repeat",
+                  "props": {"over": "timeline", "as": "t"},
+                  "template": [
+                    {
+                      "type": "TimelineItem",
+                      "props": {
+                        "token": "{@t.rid}",
+                        "title": "{@t.state}",
+                        "text": "{@t.text}",
+                        "selected": {"path": "$version", "eq": "@t.i"}
+                      },
+                      "on": {
+                        "click": [
+                          {"do": "set", "state": "version", "value": "@t.i"},
+                          {"do": "open", "doc": "Timeline"},
+                          {"do": "set", "state": "selection", "value": "C-017"}
+                        ]
+                      }
+                    }
+                  ],
+                  "origin": "declared"
+                }
+              ],
+              "origin": "declared"
+            },
+            {
+              "type": "Text",
+              "props": {"text": "Declared milestones, no dates in the file.", "style": "small", "tone": "mut"},
+              "origin": "static"
+            }
+          ],
+          "slots": {
+            "actions": [
+              {
+                "id": "sidebar.timeline.asof",
+                "type": "Button",
+                "props": {
+                  "icon": "clock",
+                  "variant": "icon",
+                  "hint": "View as of the selected milestone (only the status bar marker is modelled)"
+                },
+                "on": {
+                  "click": [
+                    {"do": "set", "state": "asOf", "value": "{timeline[$version].rid}"},
+                    {
+                      "do": "toast",
+                      "text": "As of {timeline[$version].rid}: the status bar shows the cut. The mockup does not hide later records."
+                    }
+                  ]
+                },
+                "plan": {"phase": "S4", "status": "planned", "pulse": "src/retro.rs; journal sequence cut"}
+              }
+            ]
+          },
+          "origin": "declared",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/lineage/history.rs",
+            "note": "Timeline analogue of the claim: milestones of history.json, declared."
+          }
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S1",
+        "status": "partial",
+        "pulse": "ui/src/explorer.rs; ui/src/solution/board.rs",
+        "note": "Explorer with OUTLINE and TIMELINE panes (design section 8)."
+      }
+    },
+    "refs": {
+      "id": "sidebar.refs",
+      "type": "Stack",
+      "props": {"gap": 2},
+      "children": [
+        {
+          "type": "Text",
+          "props": {"text": "References to {$query} · {refs[@k].count}", "style": "small", "tone": "mut"}
+        },
+        {
+          "type": "Repeat",
+          "props": {"over": "refs[@k].groups", "as": "g"},
+          "template": [
+            {"type": "Label", "props": {"text": "{@g.label}"}},
+            {
+              "type": "Repeat",
+              "props": {"over": "@g.items", "as": "r"},
+              "template": [
+                {
+                  "type": "ResultRow",
+                  "props": {
+                    "icon": "{@r.icon}",
+                    "label": "{@r.label}",
+                    "detail": "{@r.detail}",
+                    "right": "{@r.origin}",
+                    "color": "{@r.color}",
+                    "level": 1
+                  },
+                  "on": {
+                    "click": [
+                      {"do": "open", "doc": "@r.doc"},
+                      {"do": "set", "state": "selection", "value": "@r.selection"},
+                      {
+                        "do": "set",
+                        "state": "point",
+                        "value": "@r.point",
+                        "when": {"path": "@r.point", "truthy": true}
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "Results of another study that share an alias are listed apart and are not references.",
+            "style": "small",
+            "tone": "mut"
+          },
+          "origin": "static"
+        }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "src/solution/relations.rs; ui/src/solution/navigation.rs search_keys",
+        "note": "Find all references: relations, problems, checks and revisions that name the object."
+      }
+    },
+    "search": {
+      "id": "sidebar.search",
+      "type": "SideBar",
+      "props": {"title": "Search"},
+      "children": [
+        {
+          "id": "sidebar.search.pane",
+          "type": "ViewPane",
+          "props": {"title": "References", "folded": "$folded['sb.search']", "grow": true},
+          "children": [
+            {
+              "id": "sidebar.search.query",
+              "type": "TextInput",
+              "props": {"placeholder": "Search records, samples, text. Shift+F12 searches the selection.", "value": "$query"},
+              "a11y": {"role": "textbox", "name": "Search"}
+            },
+            {
+              "id": "sidebar.search.results",
+              "type": "Switch",
+              "props": {"on": "$query"},
+              "cases": {
+                "C-017": [{"type": "Use", "props": {"template": "sidebar.refs", "args": {"k": "C-017"}}}],
+                "S013": [{"type": "Use", "props": {"template": "sidebar.refs", "args": {"k": "S013"}}}]
+              },
+              "default": [
+                {
+                  "type": "Empty",
+                  "props": {
+                    "text": "Type an id, or press Shift+F12 on a selected object. In this mockup only C-017 and S013 have result lists."
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": "computed"
+        }
+      ],
+      "origin": "computed",
+      "plan": {"phase": "S3", "status": "planned", "pulse": "ui/src/solution/navigation.rs search_keys"}
+    },
+    "history": {
+      "id": "sidebar.history",
+      "type": "SideBar",
+      "props": {"title": "History"},
+      "children": [
+        {
+          "id": "sidebar.history.changes",
+          "type": "ViewPane",
+          "props": {
+            "title": "Changes since your last visit",
+            "count": "{changes.items|count}",
+            "folded": "$folded['sb.changes']"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {"text": "Since {changes.since.basis}: {changes.since.label}", "style": "small", "tone": "mut"},
+              "origin": "simulated"
+            },
+            {
+              "type": "OriginBadge",
+              "props": {"origin": "{changes.since.origin}", "source": "{changes.since.note}"},
+              "origin": "simulated"
+            },
+            {
+              "type": "Repeat",
+              "props": {"over": "changes.items", "as": "c"},
+              "template": [
+                {
+                  "type": "ResultRow",
+                  "props": {"icon": "{@c.icon}", "label": "{@c.text}", "detail": "{@c.detail}", "right": "{@c.origin}"},
+                  "on": {
+                    "click": [
+                      {"do": "open", "doc": "@c.doc"},
+                      {"do": "set", "state": "selection", "value": "@c.selection"},
+                      {
+                        "do": "set",
+                        "state": "point",
+                        "value": "@c.point",
+                        "when": {"path": "@c.point", "truthy": true}
+                      },
+                      {
+                        "do": "set",
+                        "state": "problem",
+                        "value": "@c.problem",
+                        "when": {"path": "@c.problem", "truthy": true}
+                      },
+                      {
+                        "do": "set",
+                        "state": "review",
+                        "value": "@c.review",
+                        "when": {"path": "@c.review", "truthy": true}
+                      }
+                    ]
+                  }
+                }
+              ],
+              "origin": "declared",
+              "note": "Each item carries its own origin: declared, computed."
+            },
+            {
+              "type": "Row",
+              "props": {"style": "tools", "wrap": true},
+              "children": [
+                {
+                  "id": "sidebar.history.mark",
+                  "type": "Button",
+                  "props": {"label": "Mark as reviewed (at {changes.reviewedAt})", "variant": "primary"},
+                  "on": {
+                    "click": [
+                      {"do": "set", "state": "reviewedAt", "value": "{changes.reviewedAt}"},
+                      {
+                        "do": "simulate",
+                        "effect": "Record a confirmed visit at {changes.reviewedAt} (visit snapshot, ui/src/solution/visits.rs)",
+                        "text": "Marked as reviewed"
+                      },
+                      {
+                        "do": "toast",
+                        "text": "Marked as reviewed at {changes.reviewedAt}. The mockup records no visit."
+                      }
+                    ]
+                  },
+                  "origin": "recorded",
+                  "plan": {"phase": "S4", "status": "planned", "pulse": "ui/src/solution/visits.rs Visit::from_snapshot"}
+                },
+                {
+                  "type": "Text",
+                  "props": {"text": "Last reviewed at {$reviewedAt}", "style": "small", "tone": "mut"},
+                  "origin": "simulated"
+                }
+              ]
+            }
+          ],
+          "origin": "declared"
+        },
+        {
+          "id": "sidebar.history.revisions",
+          "type": "ViewPane",
+          "props": {"title": "C-017 · revisions", "count": "2", "folded": "$folded['sb.revisions']"},
+          "children": [
+            {
+              "type": "Row",
+              "props": {"style": "xrow"},
+              "children": [
+                {"type": "Token", "props": {"text": "@2", "color": "kind-claim"}},
+                {
+                  "type": "Text",
+                  "props": {"text": "entire restricted interval · from R-023 · current", "style": "small"},
+                  "origin": "declared"
+                },
+                {"type": "Spacer"},
+                {
+                  "id": "sidebar.history.compare",
+                  "type": "Button",
+                  "props": {"label": "Compare with @1", "variant": "soft"},
+                  "on": {
+                    "click": [
+                      {"do": "set", "state": "compare", "value": ["C-017@1", "C-017@2"]},
+                      {"do": "open", "doc": "Compare"},
+                      {"do": "set", "state": "selection", "value": "C-017"}
+                    ]
+                  },
+                  "origin": "declared",
+                  "plan": {
+                    "phase": "S3",
+                    "status": "planned",
+                    "pulse": "src/solution/compare.rs; ui/src/solution/comparison.rs"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {"style": "xrow"},
+              "children": [
+                {"type": "Token", "props": {"text": "@1", "color": "kind-claim"}},
+                {
+                  "type": "Text",
+                  "props": {"text": "sampled points · from R-014", "style": "small"},
+                  "origin": "declared"
+                }
+              ]
+            },
+            {
+              "id": "sidebar.history.timeline",
+              "type": "Button",
+              "props": {"label": "Open claim history (8 milestones)", "variant": "link"},
+              "on": {"click": [{"do": "open", "doc": "Timeline"}, {"do": "set", "state": "selection", "value": "C-017"}]},
+              "origin": "declared"
+            }
+          ],
+          "origin": "declared",
+          "note": "Revisions @1 and @2 come from revision_history of history.json."
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S4",
+        "status": "planned",
+        "pulse": "src/since.rs; src/solution/startup.rs; ui/src/solution/visits.rs",
+        "note": "Source Control analogue: changes since the last visit; Mark as reviewed confirms the visit."
+      }
+    },
+    "checks": {
+      "id": "sidebar.checks",
+      "type": "SideBar",
+      "props": {"title": "Checks"},
+      "children": [
+        {
+          "id": "sidebar.checks.tree",
+          "type": "ViewPane",
+          "props": {"title": "Results", "count": "{checks.summary.total}", "folded": "$folded['sb.checks']", "grow": true},
+          "children": [
+            {"type": "Text", "props": {"text": "{checks.summary.line}", "style": "p"}, "origin": "computed"},
+            {
+              "type": "Text",
+              "props": {"text": "{checks.summary.coverage}", "style": "small", "tone": "mut"},
+              "origin": "computed"
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "Within threshold on a finite grid is not a proof of the claim. Declared runs were not executed by PULSE.",
+                "style": "small",
+                "tone": "amber"
+              },
+              "origin": "static"
+            },
+            {
+              "type": "Repeat",
+              "props": {
+                "over": "checks.tree",
+                "as": "c",
+                "where": {
+                  "all": [
+                    {"not": {"path": "$folded[@c.parent]", "truthy": true}},
+                    {"not": {"path": "$folded[@c.anc]", "truthy": true}}
+                  ]
+                }
+              },
+              "template": [
+                {
+                  "type": "Switch",
+                  "props": {"on": "@c.level"},
+                  "cases": {
+                    "0": [
+                      {
+                        "type": "CheckItem",
+                        "props": {
+                          "state": "{@c.state}",
+                          "label": "{@c.label}",
+                          "detail": "{@c.detail}",
+                          "level": 0,
+                          "expanded": {"not": {"path": "$folded[@c.key]", "truthy": true}}
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "toggle",
+                              "state": "folded[@c.key]",
+                              "when": {"not": {"path": "@c.leaf", "truthy": true}}
+                            },
+                            {
+                              "do": "open",
+                              "doc": "@c.opens.doc",
+                              "when": {"all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.doc", "truthy": true}]}
+                            },
+                            {
+                              "do": "set",
+                              "state": "selection",
+                              "value": "@c.opens.selection",
+                              "when": {
+                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.selection", "truthy": true}]
+                              }
+                            },
+                            {
+                              "do": "set",
+                              "state": "point",
+                              "value": "@c.opens.point",
+                              "when": {
+                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.point", "truthy": true}]
+                              }
+                            },
+                            {
+                              "do": "toast",
+                              "text": "Another study: switching studies is not modelled.",
+                              "when": {
+                                "all": [
+                                  {"path": "@c.leaf", "truthy": true},
+                                  {"not": {"path": "@c.opens.doc", "truthy": true}}
+                                ]
+                              }
+                            }
+                          ],
+                          "select": [
+                            {
+                              "do": "simulate",
+                              "effect": "Re-run this check from its frozen inputs (local verification, no agent)",
+                              "text": "Re-run",
+                              "when": {"path": "@c.rerun", "truthy": true}
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "1": [
+                      {
+                        "type": "CheckItem",
+                        "props": {
+                          "state": "{@c.state}",
+                          "label": "{@c.label}",
+                          "detail": "{@c.detail}",
+                          "level": 1,
+                          "expanded": {"not": {"path": "$folded[@c.key]", "truthy": true}}
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "toggle",
+                              "state": "folded[@c.key]",
+                              "when": {"not": {"path": "@c.leaf", "truthy": true}}
+                            },
+                            {
+                              "do": "open",
+                              "doc": "@c.opens.doc",
+                              "when": {"all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.doc", "truthy": true}]}
+                            },
+                            {
+                              "do": "set",
+                              "state": "selection",
+                              "value": "@c.opens.selection",
+                              "when": {
+                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.selection", "truthy": true}]
+                              }
+                            },
+                            {
+                              "do": "set",
+                              "state": "point",
+                              "value": "@c.opens.point",
+                              "when": {
+                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.point", "truthy": true}]
+                              }
+                            },
+                            {
+                              "do": "toast",
+                              "text": "Another study: switching studies is not modelled.",
+                              "when": {
+                                "all": [
+                                  {"path": "@c.leaf", "truthy": true},
+                                  {"not": {"path": "@c.opens.doc", "truthy": true}}
+                                ]
+                              }
+                            }
+                          ],
+                          "select": [
+                            {
+                              "do": "simulate",
+                              "effect": "Re-run this check from its frozen inputs (local verification, no agent)",
+                              "text": "Re-run",
+                              "when": {"path": "@c.rerun", "truthy": true}
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "2": [
+                      {
+                        "type": "CheckItem",
+                        "props": {
+                          "state": "{@c.state}",
+                          "label": "{@c.label}",
+                          "detail": "{@c.detail}",
+                          "level": 2,
+                          "expanded": {"not": {"path": "$folded[@c.key]", "truthy": true}}
+                        },
+                        "on": {
+                          "click": [
+                            {
+                              "do": "toggle",
+                              "state": "folded[@c.key]",
+                              "when": {"not": {"path": "@c.leaf", "truthy": true}}
+                            },
+                            {
+                              "do": "open",
+                              "doc": "@c.opens.doc",
+                              "when": {"all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.doc", "truthy": true}]}
+                            },
+                            {
+                              "do": "set",
+                              "state": "selection",
+                              "value": "@c.opens.selection",
+                              "when": {
+                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.selection", "truthy": true}]
+                              }
+                            },
+                            {
+                              "do": "set",
+                              "state": "point",
+                              "value": "@c.opens.point",
+                              "when": {
+                                "all": [{"path": "@c.leaf", "truthy": true}, {"path": "@c.opens.point", "truthy": true}]
+                              }
+                            },
+                            {
+                              "do": "toast",
+                              "text": "Another study: switching studies is not modelled.",
+                              "when": {
+                                "all": [
+                                  {"path": "@c.leaf", "truthy": true},
+                                  {"not": {"path": "@c.opens.doc", "truthy": true}}
+                                ]
+                              }
+                            }
+                          ],
+                          "select": [
+                            {
+                              "do": "simulate",
+                              "effect": "Re-run this check from its frozen inputs (local verification, no agent)",
+                              "text": "Re-run",
+                              "when": {"path": "@c.rerun", "truthy": true}
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "origin": "computed",
+              "note": "Rows are hidden while a parent is folded ($folded[key]); leaves open the document and sample."
+            }
+          ],
+          "origin": "computed"
+        }
+      ],
+      "slots": {
+        "actions": [
+          {
+            "id": "sidebar.checks.run",
+            "type": "Button",
+            "props": {"icon": "play", "variant": "icon", "hint": "Run check (local, no agent)"},
+            "on": {
+              "click": [
+                {
+                  "do": "simulate",
+                  "effect": "Queue a local verification task for the selected views and recompute the check",
+                  "text": "Run check"
+                }
+              ]
+            },
+            "plan": {"phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Queue, Action::Run"}
+          },
+          {
+            "id": "sidebar.checks.rerun",
+            "type": "Button",
+            "props": {"icon": "arrow", "variant": "icon", "hint": "Re-run above threshold"},
+            "on": {
+              "click": [
+                {
+                  "do": "simulate",
+                  "effect": "Re-run the checks that are above threshold from their frozen inputs",
+                  "text": "Re-run above threshold"
+                }
+              ]
+            },
+            "plan": {"phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Retry"}
+          }
+        ]
+      },
+      "origin": "computed",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/verification.rs CheckResult; ui/src/solution/checks.rs",
+        "note": "Test Explorer analogue. Three results (above threshold, within threshold, unavailable) plus declared and not run."
+      }
+    },
+    "review": {
+      "id": "sidebar.review",
+      "type": "SideBar",
+      "props": {"title": "Review"},
+      "children": [
+        {
+          "id": "sidebar.review.list",
+          "type": "ViewPane",
+          "props": {
+            "title": "Awaiting assessment",
+            "count": "{reviews.items|count}",
+            "folded": "$folded['sb.review']",
+            "grow": true
+          },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": {"over": "reviews.items", "as": "r"},
+              "template": [
+                {
+                  "type": "ResultRow",
+                  "props": {
+                    "icon": "{@r.icon}",
+                    "label": "{@r.title}",
+                    "detail": "{@r.kind} · {@r.object}{@r.rev} · {@r.state}",
+                    "right": "{@r.origin}",
+                    "selected": {"path": "$review", "eq": "@r_i"}
+                  },
+                  "on": {
+                    "click": [
+                      {"do": "set", "state": "review", "value": "@r_i"},
+                      {"do": "open", "doc": "Review"},
+                      {"do": "set", "state": "selection", "value": "C-017"}
+                    ]
+                  }
+                }
+              ],
+              "origin": "computed"
+            },
+            {
+              "type": "Text",
+              "props": {"text": "{reviews.note}", "style": "small", "tone": "mut"},
+              "origin": "computed"
+            },
+            {
+              "type": "Empty",
+              "props": {"text": "Nothing awaits an assessment."},
+              "when": {"not": {"path": "reviews.items", "truthy": true}},
+              "origin": "computed"
+            }
+          ],
+          "origin": "computed"
+        }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S4",
+        "status": "planned",
+        "pulse": "src/verification/inbox.rs; src/solution/evidence.rs; ui/src/solution/reviews.rs",
+        "note": "Pull request analogue: revisions and proposed findings awaiting an assessment."
+      }
+    },
+    "records": {
+      "id": "sidebar.records",
+      "type": "SideBar",
+      "props": {"title": "Records · {records.repo}"},
+      "children": [
+        {
+          "id": "sidebar.records.tree",
+          "type": "ViewPane",
+          "props": {"title": "{records.kind}", "folded": "$folded['sb.records']", "grow": true},
+          "children": [
+            {
+              "type": "Text",
+              "props": {"text": "{records.note}", "style": "small", "tone": "mut"},
+              "origin": "recorded"
+            },
+            {
+              "type": "Repeat",
+              "props": {"over": "records.groups", "as": "g"},
+              "template": [
+                {
+                  "type": "TreeItem",
+                  "props": {
+                    "icon": "{@g.icon}",
+                    "label": "{@g.label}",
+                    "level": 0,
+                    "twisty": true,
+                    "expanded": {"not": {"path": "$folded[@g.key]", "truthy": true}}
+                  },
+                  "on": {"click": [{"do": "toggle", "state": "folded[@g.key]"}]},
+                  "slots": {"trail": [{"type": "Count", "props": {"value": "{@g.count}"}}]}
+                },
+                {
+                  "type": "Repeat",
+                  "props": {"over": "@g.items", "as": "i"},
+                  "when": {"not": {"path": "$folded[@g.key]", "truthy": true}},
+                  "template": [
+                    {
+                      "type": "TreeItem",
+                      "props": {"icon": "file", "label": "{@i.id}", "level": 1, "description": "{@i.title}{@i.note}"},
+                      "on": {
+                        "click": [
+                          {
+                            "do": "toast",
+                            "text": "Classic record {@i.id}: the Records editor is not modelled in this mockup."
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ],
+              "origin": "recorded",
+              "note": "Every group states its own source in the data (records.groups[].source)."
+            }
+          ],
+          "origin": "recorded"
+        }
+      ],
+      "origin": "recorded",
+      "plan": {
+        "phase": "S1",
+        "status": "partial",
+        "pulse": "ui/src/explorer.rs (classic window); src/record.rs",
+        "note": "The classic repository as a side bar view of the same window (proposal: one workbench, several views)."
+      }
+    }
+  }
+}

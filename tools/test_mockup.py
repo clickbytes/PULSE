@@ -251,7 +251,9 @@ def base_files(sha: str) -> dict:
     }
 
 
-class CheckRuleTests(unittest.TestCase):
+class ModelCase(unittest.TestCase):
+    """A tiny model in a temp folder, edited through self.files, with the check helpers."""
+
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
@@ -278,6 +280,8 @@ class CheckRuleTests(unittest.TestCase):
     def assertError(self, rep, fragment: str) -> None:
         self.assertTrue(any(fragment in e for e in rep.errors), f"no error with {fragment!r} in: {rep.errors}")
 
+
+class CheckRuleTests(ModelCase):
     def test_passing_model(self):
         rep = self.run_check()
         self.assertEqual(rep.errors, [], rep.errors)
@@ -506,6 +510,346 @@ class CheckRuleTests(unittest.TestCase):
         self.assertTrue(any("interactive node outside a Repeat has no id" in w for w in rep.warnings), rep.warnings)
 
 
+class OpenAndScenarioTests(ModelCase):
+    """The manifest's 'open' block and 'scenarios' (the workbench's document tabs and walkthroughs)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        v = self.files["state.json"]["variables"]
+        v["docs"] = {"type": "list", "default": ["Graph"], "doc": "open tabs"}
+        v["peek"] = {"type": "nullable-string", "default": None, "doc": "p"}
+        self.files["mockup.json"]["open"] = {"tabs": "docs", "current": "doc", "pinned": ["Graph"], "view": 1,
+                                             "redirect": {"D-031": "C-017", "s": "Graph"}}
+
+    def test_valid_open_block_passes(self):
+        self.assertEqual(self.run_check().errors, [])
+
+    def test_open_names_must_be_state_variables(self):
+        self.files["mockup.json"]["open"]["tabs"] = "tabs"
+        self.files["mockup.json"]["open"]["current"] = "nowhere"
+        rep = self.run_check()
+        self.assertError(rep, "open.tabs 'tabs' is not a state variable")
+        self.assertError(rep, "open.current 'nowhere' is not a state variable")
+
+    def test_open_tabs_must_be_a_list_variable(self):
+        self.files["mockup.json"]["open"]["tabs"] = "name"
+        self.assertError(self.run_check(), "open.tabs 'name' must be a list variable")
+
+    def test_open_pinned_and_redirect_must_be_allowed_values(self):
+        self.files["mockup.json"]["open"]["pinned"] = ["Graph", "Nope"]
+        self.files["mockup.json"]["open"]["redirect"] = {"s": "Elsewhere"}
+        rep = self.run_check()
+        self.assertError(rep, "open.pinned 'Nope' is not an allowed value of doc")
+        self.assertError(rep, "open.redirect sends 's' to 'Elsewhere'")
+
+    def test_open_redirect_keys_need_not_be_values(self):
+        self.files["mockup.json"]["open"]["redirect"] = {"anything": "Graph"}
+        self.assertEqual(self.run_check().errors, [])
+
+    def test_open_view_must_be_a_view_value(self):
+        self.files["mockup.json"]["open"]["view"] = 9
+        self.assertError(self.run_check(), "open.view 9 is not in state.view.values")
+
+    def test_open_view_may_be_null(self):
+        self.files["mockup.json"]["open"]["view"] = None
+        self.assertEqual(self.run_check().errors, [])
+
+    def test_open_needs_tabs_and_current(self):
+        del self.files["mockup.json"]["open"]["current"]
+        self.assertError(self.run_check(), "open needs 'current'")
+
+    def test_scenario_state_is_checked(self):
+        self.files["mockup.json"]["scenarios"] = {"walk": {"title": "Walk", "steps": [
+            {"caption": "one", "state": {"doc": "C-017"}},
+            {"caption": "two", "state": {"nothing": 1}},
+            {"caption": "three", "state": {"view": 9}},
+            {"caption": "four", "state": {"docs": ["Graph", "Typo"]}}]}}
+        rep = self.run_check()
+        self.assertError(rep, "scenario 'walk' step 2 sets 'nothing', which is not a state variable")
+        self.assertError(rep, "scenario 'walk' step 3 sets view=9")
+        self.assertError(rep, "scenario 'walk' step 4 sets docs with 'Typo'")
+        self.assertEqual(len([e for e in rep.errors if "scenario" in e]), 3)
+
+    def test_valid_scenario_passes_and_empty_one_fails(self):
+        self.files["mockup.json"]["scenarios"] = {"ok": {"title": "t", "steps": [{"caption": "c", "state": {"doc": "C-017", "peek": "C-017"}}]}}
+        self.assertEqual(self.run_check().errors, [])
+        self.files["mockup.json"]["scenarios"]["empty"] = {"title": "t", "steps": []}
+        self.assertError(self.run_check(), "scenario 'empty' has no steps")
+
+    def test_shot_tabs_entries_are_checked_too(self):
+        self.files["mockup.json"]["shots"]["c"] = {"docs": ["Graph", "Typo"]}
+        self.assertError(self.run_check(), "shot 'c' sets docs with 'Typo'")
+
+    def test_scenario_schema_shape(self):
+        self.files["mockup.json"]["scenarios"] = {"bad": {"title": "t", "steps": [{"caption": "c"}]}}
+        self.assertError(self.run_check(), "missing required key 'state'")
+
+
+class UseArgumentTests(ModelCase):
+    """A Use argument that starts with $ or @ is a path: the checker reads it, the viewer passes the value."""
+
+    def use(self) -> dict:
+        return self.app()["children"][2]
+
+    def test_state_path_argument_passes(self):
+        self.use()["props"]["args"] = {"x": "$doc"}
+        self.assertEqual(self.run_check().errors, [])
+
+    def test_unknown_state_path_argument_fails(self):
+        self.use()["props"]["args"] = {"x": "$nothing"}
+        self.assertError(self.run_check(), "state variable $nothing")
+
+    def test_scope_path_argument_must_be_in_scope(self):
+        self.use()["props"]["args"] = {"x": "@it.n"}
+        self.assertError(self.run_check(), "@it, which is not in scope")
+        self.use()["props"]["args"] = {"x": "1"}
+        rep_node = self.app()["children"][1]
+        rep_node["template"].append({"type": "Use", "props": {"template": "s.card", "args": {"x": "@it.n"}}})
+        self.assertEqual(self.run_check().errors, [])
+
+    def test_data_path_argument_reads_data_so_needs_an_origin(self):
+        self.use()["props"]["args"] = {"x": "items[0].n"}
+        self.assertEqual(self.run_check().errors, [])  # plain text, not a path
+        self.use()["props"]["args"] = {"x": "{items[0].n}"}
+        self.assertError(self.run_check(), "reads data but has origin static")
+
+    def test_viewer_passes_the_resolved_value(self):
+        js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
+        self.assertIn("args[k] = argv(v, c.scope)", js)
+        self.assertIn("if (v[0] === '$' || v[0] === '@') return readPath(v, scope);", js)
+
+
+# ---------------------------------------------------------------------------
+# Several models
+# ---------------------------------------------------------------------------
+
+
+def write_tree(root: Path, second: dict | None = None, share: bool = True) -> Path:
+    """root/proto.html and root/design/mockup/{model,other}: `other` shares the tokens, icons,
+    data and v1 screens of `model` through ../model/ paths and adds its own state and screen."""
+    (root / "proto.html").write_text(PROTO_TEXT, encoding="utf-8")
+    sha = hashlib.sha256(PROTO_TEXT.encode("utf-8")).hexdigest()
+    base = root / "design" / "mockup"
+    files = base_files(sha)
+    files["mockup.json"]["files"].append("screens/dialogs.json")
+    for rel, data in files.items():
+        p = base / "model" / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(data), encoding="utf-8")
+    other = {
+        "mockup.json": {
+            "version": 1, "title": "other", "source": {"file": "proto.html", "sha256": sha},
+            "files": ["../model/tokens.json", "../model/icons.json", "state.json", "../model/data/d.json",
+                      "../model/screens/s.json", "../model/screens/dialogs.json", "screens/t.json"],
+            "root": "t.app", "viewport": {"width": 100, "height": 80},
+            "shots": {"a": {"doc": "C-017"}, "b": {}},
+            "scenarios": {"walk": {"title": "Walk", "steps": [{"caption": "one", "state": {}}, {"caption": "two", "state": {"doc": "C-017"}}]}},
+        },
+        "state.json": {"variables": {
+            "doc": {"type": "string", "default": "Graph", "values": ["Graph", "C-017"], "doc": "d"},
+            "dialog": {"type": "nullable-string", "default": None, "doc": "d"},
+            "view": {"type": "int", "default": 0, "values": [0, 1], "doc": "v"},
+            "name": {"type": "string", "default": "", "doc": "n"},
+            "layout": {"type": "list", "default": [True, False], "doc": "l"},
+        }},
+        "screens/t.json": {
+            "id": "t", "title": "t", "origin": "static", "plan": {"status": "built", "phase": "done"},
+            "templates": {"app": {"id": "t.app", "type": "Stack", "children": [
+                {"type": "Use", "props": {"template": "s.card", "args": {"x": "$doc"}}},
+                {"id": "t.open", "type": "Button", "props": {"label": "Go"}, "on": {"click": [{"do": "dialog", "id": "box", "args": {"k": "v"}}]}}]}},
+        },
+    }
+    other.update(second or {})
+    for rel, data in other.items():
+        p = base / "other" / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+    return base
+
+
+class PathClassTests(unittest.TestCase):
+    def test_canonical_strips_up_to_the_last_model_folder(self):
+        c = mockup.canonical
+        self.assertEqual(c("../model/tokens.json"), "tokens.json")
+        self.assertEqual(c("../model/data/labs.json"), "data/labs.json")
+        self.assertEqual(c("data/x.json"), "data/x.json")
+        self.assertEqual(c("../workbench/screens/x.json", "model"), "screens/x.json")
+        self.assertEqual(c("../workbench/screens/x.json", "model", {"workbench"}), "screens/x.json")
+        self.assertEqual(c("./screens/../screens/x.json"), "screens/x.json")
+        self.assertEqual(c("../other/documents/y.json", "workbench", {"other", "model"}), "documents/y.json")
+
+    def test_canonical_refuses_paths_that_leave_the_folder(self):
+        self.assertIsNone(mockup.canonical(".."))
+        self.assertIsNone(mockup.canonical(""))
+
+    def test_file_role_uses_the_canonical_path(self):
+        r = mockup.file_role
+        self.assertEqual(r("../model/tokens.json"), "tokensFile")
+        self.assertEqual(r("../model/icons.json"), "iconsFile")
+        self.assertEqual(r("state.json"), "stateFile")
+        self.assertEqual(r("../model/data/seed.json"), "dataFile")
+        self.assertEqual(r("../model/screens/shell.json"), "screenFile")
+        self.assertEqual(r("../model/documents/graph.json"), "screenFile")
+        self.assertEqual(r("../workbench/documents/claim.json", "model", {"workbench"}), "screenFile")
+        self.assertIsNone(r("notes/readme.json"))
+        self.assertIsNone(r("../model/nothing.json"))
+
+    def test_page_names(self):
+        self.assertEqual(mockup.page_stem("model"), "mockup")
+        self.assertEqual(mockup.page_stem("workbench"), "workbench")
+        self.assertEqual(mockup.default_out(Path("x/design/mockup/model")), Path("x/design/mockup/mockup.html"))
+        self.assertEqual(mockup.default_out(Path("x/design/mockup/workbench")), Path("x/design/mockup/workbench.html"))
+
+
+class MultiModelTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+
+    def check(self, base: Path, name: str = "other"):
+        return mockup.check_model(base / name, root=self.root)
+
+    def test_model_discovery_finds_folders_with_a_manifest_and_puts_v1_first(self):
+        base = write_tree(self.root)
+        (base / "notes").mkdir()
+        (base / "notes" / "x.json").write_text("{}", encoding="utf-8")
+        self.assertEqual([d.name for d in mockup.model_dirs(base)], ["model", "other"])
+
+    def test_a_model_may_share_files_of_another_through_dotdot_paths(self):
+        base = write_tree(self.root)
+        rep = self.check(base)
+        self.assertEqual(rep.errors, [], rep.errors)
+        self.assertEqual(rep.warnings, [], rep.warnings)
+        self.assertEqual(self.check(base, "model").errors, [])
+
+    def test_shared_files_do_not_trigger_unreached_template_warnings(self):
+        base = write_tree(self.root)
+        # s.app of the shared screen is never reached from t.app; it belongs to another model
+        self.assertEqual(self.check(base).warnings, [])
+
+    def test_template_namespaces_must_not_clash_between_files(self):
+        base = write_tree(self.root, {"screens/u.json": {
+            "id": "s", "title": "u", "origin": "static", "plan": {"status": "built", "phase": "done"},
+            "templates": {"card": {"type": "Text", "props": {"text": "x"}}}}})
+        files = json.loads((base / "other" / "mockup.json").read_text(encoding="utf-8"))
+        files["files"].append("screens/u.json")
+        (base / "other" / "mockup.json").write_text(json.dumps(files), encoding="utf-8")
+        self.assertTrue(any("template s.card is also defined" in e for e in self.check(base).errors))
+
+    def test_data_roots_must_not_clash_between_shared_and_own_files(self):
+        base = write_tree(self.root, {"data/e.json": {"id": "e", "origin": "simulated", "items": []}})
+        files = json.loads((base / "other" / "mockup.json").read_text(encoding="utf-8"))
+        files["files"].append("data/e.json")
+        (base / "other" / "mockup.json").write_text(json.dumps(files), encoding="utf-8")
+        self.assertTrue(any("data root 'items' is also defined" in e for e in self.check(base).errors))
+
+    def test_a_file_listed_twice_and_two_state_files_are_errors(self):
+        base = write_tree(self.root)
+        m = json.loads((base / "other" / "mockup.json").read_text(encoding="utf-8"))
+        m["files"] += ["../model/./tokens.json", "../model/state.json"]
+        (base / "other" / "mockup.json").write_text(json.dumps(m), encoding="utf-8")
+        errs = self.check(base).errors
+        self.assertTrue(any("the same file as ../model/tokens.json, listed twice" in e for e in errs), errs)
+        self.assertTrue(any("a model has one state.json" in e for e in errs), errs)
+
+    def test_a_path_that_leaves_the_mockup_folder_is_an_error(self):
+        base = write_tree(self.root)
+        m = json.loads((base / "other" / "mockup.json").read_text(encoding="utf-8"))
+        m["files"].append("../../model/screens/outside.json")
+        (base / "other" / "mockup.json").write_text(json.dumps(m), encoding="utf-8")
+        self.assertTrue(any("outside.json" in e for e in self.check(base).errors))
+
+    def test_an_unlisted_own_file_warns_but_a_listed_shared_file_does_not(self):
+        base = write_tree(self.root)
+        (base / "other" / "extra.json").write_text("{}", encoding="utf-8")
+        warns = self.check(base).warnings
+        self.assertEqual(len(warns), 1, warns)
+        self.assertIn("extra.json", warns[0])
+
+    def test_bundle_keys_are_the_listed_paths_and_unique_with_a_canonical_map(self):
+        base = write_tree(self.root)
+        page = mockup.render_html(base / "other")
+        blob = page.split('id="model" type="application/json">', 1)[1].split("</script>", 1)[0]
+        bundle = json.loads(blob.replace("<\\/", "</").replace("<\\!--", "<!--"))
+        self.assertIn("../model/tokens.json", bundle)
+        self.assertIn("state.json", bundle)
+        self.assertEqual(bundle["@canon"]["../model/tokens.json"], "tokens.json")
+        self.assertEqual(bundle["@canon"]["../model/screens/s.json"], "screens/s.json")
+        self.assertEqual(bundle["@canon"]["screens/t.json"], "screens/t.json")
+        self.assertEqual(len(bundle), len(set(bundle)))
+
+    def test_use_argument_paths_resolve_in_a_shared_template(self):
+        base = write_tree(self.root, {"screens/t.json": {
+            "id": "t", "title": "t", "origin": "static", "plan": {"status": "built", "phase": "done"},
+            "templates": {"app": {"id": "t.app", "type": "Use", "props": {"template": "s.card", "args": {"x": "$nothing"}}}}}})
+        self.assertTrue(any("state variable $nothing" in e for e in self.check(base).errors))
+
+    def test_build_writes_one_page_per_model_and_verifies_them(self):
+        base = write_tree(self.root)
+        saved = (mockup.MOCKUP, mockup.ROOT)
+        mockup.MOCKUP, mockup.ROOT = base, self.root
+        try:
+            import contextlib
+            import io
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(mockup.cmd_build(Namespace(model=None, out=None, verify=False)), 0)
+                self.assertTrue((base / "mockup.html").is_file())
+                self.assertTrue((base / "other.html").is_file())
+                self.assertEqual(mockup.cmd_build(Namespace(model=None, out=None, verify=True)), 0)
+                (base / "other.html").write_text("stale", encoding="utf-8")
+                self.assertEqual(mockup.cmd_build(Namespace(model=None, out=None, verify=True)), 1, "one stale page fails the run")
+                self.assertEqual(mockup.cmd_build(Namespace(model=str(base / "model"), out=None, verify=True)), 0)
+                self.assertEqual(mockup.cmd_build(Namespace(model=None, out=str(base / "x.html"), verify=False)), 2, "--out needs --model")
+        finally:
+            mockup.MOCKUP, mockup.ROOT = saved
+
+    def test_check_without_model_runs_every_model(self):
+        base = write_tree(self.root)
+        (base / "other" / "screens" / "t.json").write_text("{", encoding="utf-8")
+        saved = (mockup.MOCKUP, mockup.ROOT)
+        mockup.MOCKUP, mockup.ROOT = base, self.root
+        try:
+            import contextlib
+            import io
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = mockup.cmd_check(Namespace(model=None, summary=False, json=False))
+            self.assertEqual(code, 1)
+            self.assertIn("[model] 0 error(s)", out.getvalue())
+            self.assertIn("error: [other] screens/t.json: not valid JSON", out.getvalue())
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = mockup.cmd_check(Namespace(model=str(base / "model"), summary=False, json=True))
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(out.getvalue())["errors"], [], "one model prints the plain report")
+        finally:
+            mockup.MOCKUP, mockup.ROOT = saved
+
+
+class ShotJobTests(unittest.TestCase):
+    MOCK = {"shots": {"a": {}, "b": {}}, "scenarios": {"walk": {"title": "w", "steps": [{"caption": "1", "state": {}}, {"caption": "2", "state": {}}]}}}
+
+    def test_named_shots_keep_v1_names_and_other_models_use_their_folder(self):
+        jobs, missing = mockup.shot_jobs(self.MOCK, [], [], "mockup")
+        self.assertEqual([j[2] for j in jobs], ["mockup_a.png", "mockup_b.png"])
+        self.assertEqual([j[1] for j in jobs], ["shot=a", "shot=b"])
+        self.assertEqual(missing, [])
+        jobs, _ = mockup.shot_jobs(self.MOCK, ["b"], [], "workbench")
+        self.assertEqual([j[2] for j in jobs], ["workbench_b.png"])
+
+    def test_scenario_steps_make_one_picture_each(self):
+        jobs, _ = mockup.shot_jobs(self.MOCK, [], ["walk"], "workbench")
+        self.assertEqual([j[2] for j in jobs], ["workbench_walk_1.png", "workbench_walk_2.png"])
+        self.assertEqual([j[1] for j in jobs], ["scenario=walk&step=1", "scenario=walk&step=2"])
+        jobs, _ = mockup.shot_jobs(self.MOCK, [], ["all"], "workbench")
+        self.assertEqual(len(jobs), 2)
+
+    def test_unknown_names_are_reported(self):
+        _, missing = mockup.shot_jobs(self.MOCK, ["zzz"], ["nope"], "mockup")
+        self.assertEqual(sorted(missing), ["nope", "zzz"])
+
+
 class CliTests(unittest.TestCase):
     def test_build_is_deterministic_and_verifiable(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -550,14 +894,30 @@ class CliTests(unittest.TestCase):
 
 
 class RealModelTests(unittest.TestCase):
-    """The committed model must pass (skipped while it is being written)."""
+    """The committed models must pass (skipped while a model's files are still being written)."""
 
-    def test_real_model_has_no_errors(self):
-        rep = mockup.check_model(mockup.DEFAULT_MODEL)
-        missing = [e for e in rep.errors if "file is missing" in e]
-        if missing:
-            self.skipTest("model files are still missing: " + ", ".join(m.split(":")[0] for m in missing))
-        self.assertEqual(rep.errors, [])
+    def test_real_models_have_no_errors(self):
+        dirs = mockup.model_dirs()
+        self.assertIn("model", [d.name for d in dirs])
+        for d in dirs:
+            with self.subTest(model=d.name):
+                rep = mockup.check_model(d)
+                missing = [e for e in rep.errors if "file is missing" in e]
+                if missing:
+                    self.skipTest(f"{d.name}: model files are still missing: " + ", ".join(m.split(":")[0] for m in missing))
+                self.assertEqual(rep.errors, [])
+
+    def test_every_catalog_type_has_a_viewer_renderer(self):
+        catalog = json.loads(mockup.CATALOG_FILE.read_text(encoding="utf-8"))
+        js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
+        missing = [t for t in catalog["components"] if f"R.{t} =" not in js]
+        self.assertEqual(missing, [], "types without a renderer in viewer.js")
+
+    def test_viewer_has_the_generic_open_and_the_scenario_player(self):
+        js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
+        for needle in ("M.open", "playStep(", "#scenario=", "Scenario player", "'@canon'"):
+            self.assertIn(needle, js)
+        self.assertNotIn("ST.docs", js, "document tabs are named by the manifest's open block, not hard-coded")
 
 
 if __name__ == "__main__":

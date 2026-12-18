@@ -1,0 +1,3071 @@
+{
+  "$schema": "../../schema.json#/$defs/dataFile",
+  "id": "workbench-data",
+  "origin": "declared",
+  "doc": "Data of the workbench mockup (v2) on top of the SEED data of ../model/data. Every item carries its own origin (recorded, computed, declared, simulated or absent) and a source file; the file-level origin is only the default. Roots: docinfo (editor tab info by document key), workspace, problems and problemGroups, checks, changes, reviews, decisions, tasks, output, commands, outline, timeline, stacks, objects, impact, refs, records, claimdoc, revs, start, shortcuts. Nothing in this file is executed by PULSE: a declared run reads 'declared, not executed', and values computed from the fixtures (residuals, coverage) are marked computed. Fixtures are synthetic.",
+  "source": "fixtures/seed (manifest.json, history.json, expected.json, seed.csv); fixtures/synapse; fixtures/real/expected*.json; docs/examples/experiments/*.json",
+  "docinfo": {
+    "Start": {
+      "label": "Start",
+      "icon": "flask",
+      "color": "mut",
+      "crumb": "Start page",
+      "rev": "SEED",
+      "selects": "SEED",
+      "problem": ""
+    },
+    "Graph": {
+      "label": "Relation graph",
+      "icon": "branch",
+      "color": "mut",
+      "crumb": "Relation graph",
+      "rev": "SEED",
+      "selects": "C-017",
+      "problem": ""
+    },
+    "Timeline": {
+      "label": "Claim history",
+      "icon": "clock",
+      "color": "mut",
+      "crumb": "Claims › C-017 › History",
+      "rev": "C-017@2",
+      "selects": "C-017",
+      "problem": ""
+    },
+    "Data": {
+      "label": "Data · D-031",
+      "icon": "grid",
+      "color": "kind-dataset",
+      "crumb": "Data › D-031@1 › seed.csv",
+      "rev": "D-031@1",
+      "selects": "D-031",
+      "problem": "hot"
+    },
+    "Formula": {
+      "label": "Formula",
+      "icon": "code",
+      "color": "kind-model",
+      "crumb": "Model › M-01 (illustrative)",
+      "rev": "M-01 · illustrative",
+      "selects": "M-01",
+      "problem": ""
+    },
+    "Import": {
+      "label": "CSV viewer",
+      "icon": "file",
+      "color": "mut",
+      "crumb": "Local CSV (prototype only)",
+      "rev": "no revision",
+      "selects": "D-031",
+      "problem": ""
+    },
+    "C-017": {
+      "label": "C-017",
+      "icon": "target",
+      "color": "kind-claim",
+      "crumb": "Claims › C-017 @2",
+      "rev": "C-017@2",
+      "selects": "C-017",
+      "problem": "hot"
+    },
+    "F-042": {
+      "label": "F-042",
+      "icon": "check",
+      "color": "kind-finding",
+      "crumb": "Findings › F-042",
+      "rev": "F-042 · declared",
+      "selects": "F-042",
+      "problem": "amber"
+    },
+    "F-057": {
+      "label": "F-057",
+      "icon": "alert",
+      "color": "kind-conflict",
+      "crumb": "Findings › F-057",
+      "rev": "F-057 · declared",
+      "selects": "F-057",
+      "problem": "amber"
+    },
+    "R-031": {
+      "label": "RUN-031",
+      "icon": "play",
+      "color": "kind-run",
+      "crumb": "Runs › RUN-031 (declared, not executed)",
+      "rev": "RUN-031 · declared",
+      "selects": "R-031",
+      "problem": "amber"
+    },
+    "R-041": {
+      "label": "RUN-041",
+      "icon": "play",
+      "color": "kind-run",
+      "crumb": "Runs › RUN-041 (declared, not executed)",
+      "rev": "RUN-041 · declared",
+      "selects": "R-041",
+      "problem": "amber"
+    },
+    "D-031": {
+      "label": "D-031",
+      "icon": "grid",
+      "color": "kind-dataset",
+      "crumb": "Data › D-031@1",
+      "rev": "D-031@1",
+      "selects": "D-031",
+      "problem": "hot"
+    },
+    "EXP-03": {
+      "label": "EXP-03",
+      "icon": "flask",
+      "color": "kind-experiment",
+      "crumb": "Protocols › EXP-03",
+      "rev": "EXP-03 · declared",
+      "selects": "EXP-03",
+      "problem": ""
+    },
+    "H-03": {
+      "label": "H-03",
+      "icon": "branch",
+      "color": "kind-hypothesis",
+      "crumb": "Questions › H-03",
+      "rev": "H-03 · target unavailable",
+      "selects": "H-03",
+      "problem": ""
+    },
+    "M-01": {
+      "label": "M-01",
+      "icon": "code",
+      "color": "kind-model",
+      "crumb": "Model › M-01 (illustrative)",
+      "rev": "M-01 · illustrative",
+      "selects": "M-01",
+      "problem": ""
+    },
+    "SEED": {
+      "label": "SEED",
+      "icon": "cube",
+      "color": "kind-project",
+      "crumb": "SEED",
+      "rev": "SEED",
+      "selects": "SEED",
+      "problem": ""
+    },
+    "SEED-G": {
+      "label": "SEED-G",
+      "icon": "cube",
+      "color": "kind-project",
+      "crumb": "Other projects (prototype) › SEED-G",
+      "rev": "prototype only",
+      "selects": "SEED-G",
+      "problem": ""
+    },
+    "AVED": {
+      "label": "AVED",
+      "icon": "cube",
+      "color": "kind-project",
+      "crumb": "Other projects (prototype) › AVED",
+      "rev": "prototype only",
+      "selects": "AVED",
+      "problem": ""
+    },
+    "MATTER": {
+      "label": "MATTER",
+      "icon": "cube",
+      "color": "kind-project",
+      "crumb": "Other projects (prototype) › MATTER",
+      "rev": "prototype only",
+      "selects": "MATTER",
+      "problem": ""
+    },
+    "BABE": {
+      "label": "BABE",
+      "icon": "cube",
+      "color": "kind-project",
+      "crumb": "Other projects (prototype) › BABE",
+      "rev": "prototype only",
+      "selects": "BABE",
+      "problem": ""
+    },
+    "Compare": {
+      "label": "C-017 @1 ↔ @2",
+      "icon": "panel",
+      "color": "kind-claim",
+      "crumb": "Claims › C-017 › Compare @1 ↔ @2",
+      "rev": "C-017@1 ↔ @2",
+      "selects": "C-017",
+      "problem": "amber"
+    },
+    "Review": {
+      "label": "Review",
+      "icon": "inbox",
+      "color": "mut",
+      "crumb": "Review › awaiting assessment",
+      "rev": "C-017@2 · awaiting assessment",
+      "selects": "C-017",
+      "problem": "amber"
+    }
+  },
+  "docinfoNote": {
+    "origin": "static",
+    "note": "docinfo holds interface labels per document key. The decoration (problem) is the worst severity among problems located in that document: hot = an error, amber = a warning. RUN-031 and RUN-041 show their real ids; the reused v1 record template still shows the prototype ids R-031 and R-041."
+  },
+  "workspace": {
+    "name": "SEED",
+    "lab": "demo",
+    "solution": "rule-comparison",
+    "sources": "2 / 2 sources",
+    "mode": "local · read only",
+    "synthetic": true,
+    "origin": "recorded",
+    "source": "docs/examples/experiments/research.solution.json",
+    "note": "Solution rule-comparison (lab demo) has two repositories, seed-data and synapse-data, so the window says '2 / 2 sources' (ui/src/solution/controls.rs counts repositories). Both are synthetic fixtures."
+  },
+  "problems": [
+    {
+      "id": "P1",
+      "severity": "error",
+      "message": "S013 +0.34% exceeds 0.2%",
+      "location": "C-017@2 · fine · S013",
+      "record": "C-017",
+      "rev": "@2",
+      "view": "fine",
+      "sample": "S013",
+      "run": "R-041",
+      "group": "pb.c017",
+      "origin": "computed",
+      "originLabel": "computed",
+      "source": "fixtures/seed/seed.csv by rule exp-v1 (fixtures/seed/manifest.json); fixtures/seed/expected.json fine.sample S013 = 0.34",
+      "basis": "RUN-041 (declared, not executed)",
+      "at": {
+        "C-017": true,
+        "Data": true,
+        "D-031": true,
+        "F-057": true,
+        "R-041": true
+      },
+      "opens": {
+        "doc": "Data",
+        "selection": "S013",
+        "point": 13
+      },
+      "fixes": [
+        {
+          "label": "Draft narrower scope (new revision draft)",
+          "creates": "Creates a draft revision of C-017 with a narrower scope. Nothing is saved without a reason; the impact preview opens first.",
+          "act": "draft",
+          "requires": "reason"
+        },
+        {
+          "label": "Request independent check (local verification task)",
+          "creates": "Creates a local verification task for the frozen sample. No agent runs; the check is recomputed by the rule exp-v1.",
+          "act": "task",
+          "requires": ""
+        },
+        {
+          "label": "Mark inconclusive (reason required)",
+          "creates": "Prepares an assessment with the role Inconclusive for the review journal. It is recorded only after you give a reason.",
+          "act": "inconclusive",
+          "requires": "reason"
+        },
+        {
+          "label": "Open the run that produced it",
+          "creates": "Opens the declared run. Creates nothing.",
+          "act": "open-run",
+          "requires": ""
+        }
+      ],
+      "review": 0
+    },
+    {
+      "id": "P2",
+      "severity": "warning",
+      "message": "RUN-031 and RUN-041 share 9 inputs: not independent evidence",
+      "location": "C-017@2 · RUN-031 · RUN-041",
+      "record": "C-017",
+      "rev": "@2",
+      "view": "",
+      "sample": "",
+      "run": "R-041",
+      "group": "pb.runs",
+      "origin": "computed",
+      "originLabel": "computed · declared",
+      "source": "fixtures/seed/history.json runs[1].shared_inputs (declared); fixtures/seed/manifest.json views.coarse is a subset of views.fine (computed: 9 shared samples)",
+      "basis": "shared_inputs RUN-031 (declared) and 9 samples common to both views (computed)",
+      "at": {
+        "C-017": true,
+        "R-031": true,
+        "R-041": true,
+        "F-042": true,
+        "F-057": true,
+        "Graph": true
+      },
+      "opens": {
+        "doc": "R-041",
+        "selection": "R-041"
+      },
+      "fixes": [
+        {
+          "label": "Request independent check (local verification task)",
+          "creates": "Creates a local verification task for the frozen sample. No agent runs; the check is recomputed by the rule exp-v1.",
+          "act": "task",
+          "requires": ""
+        },
+        {
+          "label": "Open the run that produced it",
+          "creates": "Opens the declared run. Creates nothing.",
+          "act": "open-run",
+          "requires": ""
+        }
+      ],
+      "review": 0
+    },
+    {
+      "id": "P3",
+      "severity": "warning",
+      "message": "Scope is the entire interval, but checks cover only finite grids (9 and 17 points)",
+      "location": "C-017@2 · scope · coarse",
+      "record": "C-017",
+      "rev": "@2",
+      "view": "coarse",
+      "sample": "",
+      "run": "R-031",
+      "group": "pb.c017",
+      "origin": "computed",
+      "originLabel": "computed",
+      "source": "fixtures/seed/history.json revision_history[1].scope 'entire restricted interval' (declared); fixtures/seed/manifest.json views and grid (recorded); fixtures/seed/expected.json counts (computed)",
+      "basis": "A finite grid cannot prove the universal statement; the coarse view covers 9 of 17 samples.",
+      "at": {
+        "C-017": true,
+        "F-042": true,
+        "R-031": true,
+        "Compare": true
+      },
+      "opens": {
+        "doc": "C-017",
+        "selection": "C-017"
+      },
+      "fixes": [
+        {
+          "label": "Draft narrower scope (new revision draft)",
+          "creates": "Creates a draft revision of C-017 with a narrower scope. Nothing is saved without a reason; the impact preview opens first.",
+          "act": "draft",
+          "requires": "reason"
+        },
+        {
+          "label": "Mark inconclusive (reason required)",
+          "creates": "Prepares an assessment with the role Inconclusive for the review journal. It is recorded only after you give a reason.",
+          "act": "inconclusive",
+          "requires": "reason"
+        }
+      ],
+      "review": 2
+    },
+    {
+      "id": "P4",
+      "severity": "info",
+      "message": "RUN-031 and RUN-041 are declared, not executed",
+      "location": "RUN-031 · RUN-041",
+      "record": "R-031",
+      "rev": "",
+      "view": "",
+      "sample": "",
+      "run": "R-031",
+      "group": "pb.runs",
+      "origin": "declared",
+      "originLabel": "declared",
+      "source": "fixtures/seed/history.json runs[0], runs[1]",
+      "basis": "PULSE has a description of the runs in a file, not a record that anyone executed them.",
+      "at": {
+        "R-031": true,
+        "R-041": true,
+        "F-042": true,
+        "F-057": true,
+        "C-017": true
+      },
+      "opens": {
+        "doc": "R-031",
+        "selection": "R-031"
+      },
+      "fixes": [
+        {
+          "label": "Open the run that produced it",
+          "creates": "Opens the declared run. Creates nothing.",
+          "act": "open-run",
+          "requires": ""
+        }
+      ]
+    },
+    {
+      "id": "P5",
+      "severity": "info",
+      "message": "H-03: target unavailable (no hypothesis record behind it)",
+      "location": "H-03 · C-017@2 tests H-03",
+      "record": "H-03",
+      "rev": "",
+      "view": "",
+      "sample": "",
+      "run": "",
+      "group": "pb.h03",
+      "origin": "declared",
+      "originLabel": "declared",
+      "source": "fixtures/seed/history.json relations[2] 'one observable only'",
+      "basis": "H-03 exists only as the target of a declared relation.",
+      "at": {
+        "H-03": true,
+        "C-017": true
+      },
+      "opens": {
+        "doc": "H-03",
+        "selection": "H-03"
+      },
+      "fixes": []
+    },
+    {
+      "id": "P6",
+      "severity": "info",
+      "message": "Dataset D-031@1 is synthetic data, not a measurement",
+      "location": "D-031@1 · seed.csv",
+      "record": "D-031",
+      "rev": "@1",
+      "view": "",
+      "sample": "",
+      "run": "",
+      "group": "pb.d031",
+      "origin": "recorded",
+      "originLabel": "recorded",
+      "source": "fixtures/seed/manifest.json synthetic: true",
+      "basis": "The manifest marks the whole study as synthetic; the title bar and the status bar repeat it.",
+      "at": {
+        "D-031": true,
+        "Data": true,
+        "C-017": true
+      },
+      "opens": {
+        "doc": "D-031",
+        "selection": "D-031"
+      },
+      "fixes": []
+    },
+    {
+      "id": "P7",
+      "severity": "warning",
+      "message": "Status Supported at R-031 rests on F-042; F-057 challenges it since R-041",
+      "location": "C-017@2 · status R-031 → R-041",
+      "record": "C-017",
+      "rev": "@2",
+      "view": "",
+      "sample": "",
+      "run": "R-031",
+      "group": "pb.c017",
+      "origin": "declared",
+      "originLabel": "declared",
+      "source": "fixtures/seed/history.json milestones R-031 'Supported', R-041 'Contested'; relations[0], relations[1]",
+      "basis": "No assessment of @2 is recorded in the review journal, so the Supported status is a declared milestone, not a recorded decision.",
+      "at": {
+        "C-017": true,
+        "Timeline": true,
+        "Review": true,
+        "F-042": true,
+        "F-057": true
+      },
+      "opens": {
+        "doc": "Review",
+        "selection": "C-017",
+        "review": 1
+      },
+      "fixes": [
+        {
+          "label": "Open Review for this revision",
+          "creates": "Opens the review item. An assessment needs a reason.",
+          "act": "review",
+          "requires": "reason"
+        }
+      ],
+      "review": 1
+    }
+  ],
+  "problemGroups": [
+    {
+      "key": "pb.c017",
+      "icon": "target",
+      "label": "C-017 @2",
+      "detail": "Claim",
+      "count": "3",
+      "at": {
+        "C-017": true,
+        "Data": true,
+        "D-031": true,
+        "F-042": true,
+        "F-057": true,
+        "R-031": true,
+        "R-041": true,
+        "Timeline": true,
+        "Compare": true,
+        "Review": true
+      },
+      "origin": "computed",
+      "source": "problems P1, P3, P7"
+    },
+    {
+      "key": "pb.runs",
+      "icon": "play",
+      "label": "RUN-031 · RUN-041",
+      "detail": "Runs (declared)",
+      "count": "2",
+      "at": {
+        "C-017": true,
+        "R-031": true,
+        "R-041": true,
+        "F-042": true,
+        "F-057": true,
+        "Graph": true
+      },
+      "origin": "computed",
+      "source": "problems P2, P4"
+    },
+    {
+      "key": "pb.h03",
+      "icon": "branch",
+      "label": "H-03",
+      "detail": "Hypothesis target",
+      "count": "1",
+      "at": {
+        "H-03": true,
+        "C-017": true
+      },
+      "origin": "declared",
+      "source": "problem P5"
+    },
+    {
+      "key": "pb.d031",
+      "icon": "grid",
+      "label": "D-031 @1",
+      "detail": "Dataset",
+      "count": "1",
+      "at": {
+        "D-031": true,
+        "Data": true,
+        "C-017": true
+      },
+      "origin": "recorded",
+      "source": "problem P6"
+    }
+  ],
+  "checks": {
+    "summary": {
+      "total": 4,
+      "within": 1,
+      "above": 2,
+      "unavailable": 1,
+      "declared": 2,
+      "notrun": 1,
+      "line": "1 within threshold · 2 above threshold · 1 unavailable · 2 declared · 1 not run",
+      "coverage": "C-017@2: coarse covers 9 of 17 samples (grid points only), fine covers 17 of 17; both are finite grids.",
+      "origin": "computed",
+      "source": "fixtures/seed/expected.json; fixtures/synapse/expected.json",
+      "note": "total counts the checks that have a result (within, above, unavailable). Declared runs and checks not run are counted apart: they are not results. Within threshold on a finite grid does not prove a claim."
+    },
+    "tree": [
+      {
+        "key": "ck.seed",
+        "parent": "",
+        "anc": "",
+        "level": 0,
+        "state": "above",
+        "label": "SEED · exp-v1",
+        "detail": "2 claim revisions, 1 above threshold",
+        "origin": "computed",
+        "source": "fixtures/seed/expected.json",
+        "leaf": false,
+        "flat": "SEED · exp-v1",
+        "rerun": false
+      },
+      {
+        "key": "ck.c017",
+        "parent": "ck.seed",
+        "anc": "",
+        "level": 1,
+        "state": "above",
+        "label": "C-017@2 · absolute ≤ 0.2%",
+        "detail": "1 of 2 views within",
+        "origin": "computed",
+        "source": "fixtures/seed/manifest.json (rule exp-v1, unit percent, threshold 0.2, absolute); fixtures/seed/expected.json",
+        "leaf": false,
+        "flat": "C-017@2 · absolute ≤ 0.2%",
+        "rerun": false
+      },
+      {
+        "key": "ck.coarse",
+        "parent": "ck.c017",
+        "anc": "ck.seed",
+        "level": 2,
+        "state": "within",
+        "label": "view coarse",
+        "detail": "max 0.16% · 9 of 9 within · grid points only",
+        "origin": "computed",
+        "source": "fixtures/seed/expected.json coarse.count 9, maximum_abs 0.16, no exceedance",
+        "leaf": true,
+        "flat": "SEED · C-017@2 · coarse",
+        "rerun": true,
+        "opens": {
+          "doc": "Data",
+          "selection": "D-031",
+          "series": "Coarse"
+        }
+      },
+      {
+        "key": "ck.fine",
+        "parent": "ck.c017",
+        "anc": "ck.seed",
+        "level": 2,
+        "state": "above",
+        "label": "view fine",
+        "detail": "S013 +0.34% · 16 of 17 within",
+        "origin": "computed",
+        "source": "fixtures/seed/expected.json fine.exceeds [S013], sample S013 = 0.34",
+        "leaf": true,
+        "flat": "SEED · C-017@2 · fine",
+        "rerun": true,
+        "opens": {
+          "doc": "Data",
+          "selection": "S013",
+          "series": "Refined",
+          "point": 13
+        }
+      },
+      {
+        "key": "ck.c017r1",
+        "parent": "ck.seed",
+        "anc": "",
+        "level": 1,
+        "state": "unavailable",
+        "label": "C-017@1 · sampled points",
+        "detail": "no criterion recorded for @1",
+        "origin": "computed",
+        "source": "fixtures/seed/history.json revision_history[0] records only the scope 'sampled points'; no threshold for @1",
+        "leaf": true,
+        "flat": "SEED · C-017@1 · sampled points",
+        "rerun": false,
+        "opens": {
+          "doc": "Compare",
+          "selection": "C-017"
+        }
+      },
+      {
+        "key": "ck.h03",
+        "parent": "ck.seed",
+        "anc": "",
+        "level": 1,
+        "state": "notrun",
+        "label": "C-017@2 tests H-03",
+        "detail": "not run · target unavailable",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[2] 'one observable only'; H-03 has no record",
+        "leaf": true,
+        "flat": "SEED · C-017@2 tests H-03",
+        "rerun": false,
+        "opens": {
+          "doc": "H-03",
+          "selection": "H-03"
+        }
+      },
+      {
+        "key": "ck.runs",
+        "parent": "ck.seed",
+        "anc": "",
+        "level": 1,
+        "state": "declared",
+        "label": "Declared runs",
+        "detail": "declared, not executed",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json runs",
+        "leaf": false,
+        "flat": "Declared runs",
+        "rerun": false
+      },
+      {
+        "key": "ck.run31",
+        "parent": "ck.runs",
+        "anc": "ck.seed",
+        "level": 2,
+        "state": "declared",
+        "label": "RUN-031 · coarse",
+        "detail": "declared, not executed · F-042",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json runs[0]",
+        "leaf": true,
+        "flat": "SEED · RUN-031 · coarse",
+        "rerun": false,
+        "opens": {
+          "doc": "R-031",
+          "selection": "R-031"
+        }
+      },
+      {
+        "key": "ck.run41",
+        "parent": "ck.runs",
+        "anc": "ck.seed",
+        "level": 2,
+        "state": "declared",
+        "label": "RUN-041 · fine",
+        "detail": "declared, not executed · F-057 · S013",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json runs[1]",
+        "leaf": true,
+        "flat": "SEED · RUN-041 · fine",
+        "rerun": false,
+        "opens": {
+          "doc": "R-041",
+          "selection": "R-041"
+        }
+      },
+      {
+        "key": "ck.syn",
+        "parent": "",
+        "anc": "",
+        "level": 0,
+        "state": "above",
+        "label": "SYNAPSE · budget-v1",
+        "detail": "1 claim, 1 above threshold",
+        "origin": "computed",
+        "source": "fixtures/synapse/expected.json",
+        "leaf": false,
+        "flat": "SYNAPSE · budget-v1",
+        "rerun": false
+      },
+      {
+        "key": "ck.synb",
+        "parent": "ck.syn",
+        "anc": "",
+        "level": 1,
+        "state": "above",
+        "label": "C-017@2 · budget (upper, 0 ms)",
+        "detail": "1 view above threshold",
+        "origin": "computed",
+        "source": "fixtures/synapse/manifest.json (rule budget-v1, unit ms, threshold 0, upper); fixtures/synapse/expected.json",
+        "leaf": false,
+        "flat": "C-017@2 · budget (upper, 0 ms)",
+        "rerun": false
+      },
+      {
+        "key": "ck.synall",
+        "parent": "ck.synb",
+        "anc": "ck.syn",
+        "level": 2,
+        "state": "above",
+        "label": "view all",
+        "detail": "S002 +4 ms · 2 of 3 within",
+        "origin": "computed",
+        "source": "fixtures/synapse/expected.json all.exceeds [S002], sample S002 = 4, S013 = -1",
+        "leaf": true,
+        "flat": "SYNAPSE · C-017@2 · all",
+        "rerun": true
+      }
+    ],
+    "origin": "computed",
+    "source": "fixtures/seed/expected.json; fixtures/synapse/expected.json; fixtures/seed/history.json"
+  },
+  "changes": {
+    "since": {
+      "label": "milestone R-031",
+      "basis": "the previous visit (confirmed snapshot)",
+      "origin": "simulated",
+      "note": "The fixtures hold no recorded visit. The mockup uses the declared milestone R-031 as the baseline; PULSE would compare against a confirmed snapshot (ui/src/solution/visits.rs, src/solution/startup.rs)."
+    },
+    "reviewedAt": "R-041",
+    "items": [
+      {
+        "id": "ch1",
+        "kind": "change",
+        "icon": "alert",
+        "text": "C-017 status: Supported → Contested",
+        "detail": "declared milestone R-041 · 'Additional midpoint exceeds the threshold.'",
+        "object": "C-017",
+        "doc": "C-017",
+        "selection": "C-017",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json"
+      },
+      {
+        "id": "ch2",
+        "kind": "change",
+        "icon": "play",
+        "text": "RUN-041 added: fine view, 17 samples",
+        "detail": "declared, not executed · shares 9 inputs with RUN-031",
+        "object": "R-041",
+        "doc": "R-041",
+        "selection": "R-041",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json runs[1]"
+      },
+      {
+        "id": "ch3",
+        "kind": "change",
+        "icon": "link",
+        "text": "F-057 challenges C-017@2 (S013)",
+        "detail": "declared relation · 'S013'",
+        "object": "F-057",
+        "doc": "F-057",
+        "selection": "F-057",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[1]"
+      },
+      {
+        "id": "ch4",
+        "kind": "problem",
+        "icon": "alert",
+        "text": "New problem: S013 +0.34% exceeds 0.2%",
+        "detail": "C-017@2 · fine · S013",
+        "object": "P1",
+        "doc": "Data",
+        "selection": "S013",
+        "point": 13,
+        "problem": "P1",
+        "origin": "computed",
+        "source": "fixtures/seed/seed.csv by exp-v1; fixtures/seed/expected.json"
+      },
+      {
+        "id": "ch5",
+        "kind": "problem",
+        "icon": "alert",
+        "text": "New problem: RUN-031 and RUN-041 share 9 inputs",
+        "detail": "not independent evidence",
+        "object": "P2",
+        "doc": "R-041",
+        "selection": "R-041",
+        "problem": "P2",
+        "origin": "computed",
+        "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views"
+      },
+      {
+        "id": "ch6",
+        "kind": "decision",
+        "icon": "inbox",
+        "text": "Decision needed: assess F-057 against C-017@2",
+        "detail": "no assessment recorded for @2",
+        "object": "C-017",
+        "doc": "Review",
+        "selection": "C-017",
+        "review": 0,
+        "origin": "computed",
+        "source": "fixtures/seed/history.json relations[1]; review journal is empty (src/solution/evidence.rs)"
+      }
+    ]
+  },
+  "reviews": {
+    "note": "Items awaiting an assessment. A recorded assessment is verification::Assessment (accept or dismiss, reviewer, reason) or a RecordedAssessment with an evidence role (supports, challenges, inconclusive, outside scope). The journal of the fixtures is empty, so every item below is awaiting.",
+    "items": [
+      {
+        "id": "rv1",
+        "kind": "Evidence link",
+        "icon": "link",
+        "title": "F-057 challenges C-017@2 (S013)",
+        "object": "C-017",
+        "rev": "@2",
+        "state": "awaiting assessment",
+        "doc": "F-057",
+        "why": "RUN-041 (fine view) found S013 at +0.34% against a limit of 0.2%.",
+        "diff": [
+          {
+            "kind": "equal",
+            "text": "= C-017@2: For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%."
+          },
+          {
+            "kind": "plus",
+            "text": "+ F-057 challenges C-017@2 · reason 'S013' (declared relation)"
+          },
+          {
+            "kind": "plus",
+            "text": "+ S013: s = 0.0125, observed 1.01602, exp(s) 1.01258, residual +0.34% (computed)"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "F-057",
+            "role": "challenges",
+            "text": "Fine view, 17 samples, S013 above 0.2%",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json relations[1]"
+          },
+          {
+            "id": "RUN-041",
+            "role": "produced it",
+            "text": "Declared, not executed. Shares 9 inputs with RUN-031.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json runs[1]"
+          },
+          {
+            "id": "S013",
+            "role": "value",
+            "text": "+0.34% above the 0.2% limit of exp-v1",
+            "origin": "computed",
+            "source": "fixtures/seed/expected.json"
+          }
+        ],
+        "origin": "computed",
+        "source": "fixtures/seed/history.json relations[1]; no RecordedAssessment exists"
+      },
+      {
+        "id": "rv2",
+        "kind": "Stale status",
+        "icon": "clock",
+        "title": "Supported at R-031 rests on F-042; F-057 challenges since R-041",
+        "object": "C-017",
+        "rev": "@2",
+        "state": "awaiting assessment",
+        "doc": "C-017",
+        "why": "The status Supported (milestone R-031) came before the exceedance (milestone R-041). Nobody assessed it in the journal.",
+        "diff": [
+          {
+            "kind": "minus",
+            "text": "− R-031 Supported · 'Coarse samples satisfy tolerance. Coverage is finite.' (F-042, sampled subset only)"
+          },
+          {
+            "kind": "plus",
+            "text": "+ R-041 Contested · 'Additional midpoint exceeds the threshold.' (F-057, S013)"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "F-042",
+            "role": "supports",
+            "text": "Coarse view: 9 of 9 within, max 0.16%. Sampled subset only.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json relations[0]"
+          },
+          {
+            "id": "F-057",
+            "role": "challenges",
+            "text": "Fine view: S013 +0.34%.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json relations[1]"
+          },
+          {
+            "id": "P2",
+            "role": "warning",
+            "text": "RUN-031 and RUN-041 share 9 inputs: do not add the two.",
+            "origin": "computed",
+            "source": "fixtures/seed/history.json runs[1].shared_inputs"
+          }
+        ],
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[6], milestones[7]"
+      },
+      {
+        "id": "rv3",
+        "kind": "Revision",
+        "icon": "branch",
+        "title": "C-017 @1 → @2 · scope: sampled points → entire restricted interval",
+        "object": "C-017",
+        "rev": "@2",
+        "state": "awaiting assessment",
+        "doc": "Compare",
+        "why": "Revision @2 starts at milestone R-023 'Scope restricted to the interval [-0.02, 0.02].'",
+        "diff": [
+          {
+            "kind": "minus",
+            "text": "− Scope (@1, from R-014): sampled points"
+          },
+          {
+            "kind": "plus",
+            "text": "+ Scope (@2, from R-023): entire restricted interval"
+          },
+          {
+            "kind": "equal",
+            "text": "= Reference exp(s), tolerance 0.2% (declared at R-005 and R-009; the value is not recorded for @1)"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "F-042",
+            "role": "supports",
+            "text": "Supports a sampled subset only, so it does not cover the whole interval.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json relations[0] 'sampled subset only'"
+          },
+          {
+            "id": "P3",
+            "role": "warning",
+            "text": "Finite grids cannot prove the universal statement.",
+            "origin": "computed",
+            "source": "fixtures/seed/history.json revision_history; fixtures/seed/manifest.json views"
+          }
+        ],
+        "origin": "declared",
+        "source": "fixtures/seed/history.json revision_history, milestones[5]"
+      }
+    ]
+  },
+  "decisions": [
+    {
+      "id": "DEC-1",
+      "title": "Resolve or knowingly accept error P1 (S013 +0.34%) before handoff",
+      "state": "open",
+      "object": "C-017@2",
+      "doc": "Review",
+      "review": 0,
+      "problem": "P1",
+      "needs": "reason",
+      "origin": "computed",
+      "source": "fixtures/seed/expected.json; handoff rule: no open error, or each error accepted with a reason (docs/EXPERIMENT-HANDOFF.md)"
+    },
+    {
+      "id": "DEC-2",
+      "title": "Assess F-057 against C-017@2",
+      "state": "open",
+      "object": "C-017@2",
+      "doc": "Review",
+      "review": 0,
+      "problem": "P7",
+      "needs": "reason",
+      "origin": "computed",
+      "source": "fixtures/seed/history.json relations[1]; the review journal is empty"
+    },
+    {
+      "id": "DEC-3",
+      "title": "Assess the stale status Supported at R-031",
+      "state": "open",
+      "object": "C-017@2",
+      "doc": "Review",
+      "review": 1,
+      "problem": "P7",
+      "needs": "reason",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json milestones[6], [7]"
+    }
+  ],
+  "handoff": {
+    "title": "Handoff readiness · C-017@2",
+    "lines": [
+      {
+        "icon": "alert",
+        "tone": "hot",
+        "text": "1 open error (P1). Not accepted: no reason recorded.",
+        "origin": "computed",
+        "source": "fixtures/seed/expected.json"
+      },
+      {
+        "icon": "alert",
+        "tone": "amber",
+        "text": "3 warnings stay visible in the package (P2, P3, P7).",
+        "origin": "computed",
+        "source": "problems"
+      },
+      {
+        "icon": "clock",
+        "tone": "mut",
+        "text": "Evidence in the package: F-042 and F-057, both declared; runs declared, not executed.",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json"
+      },
+      {
+        "icon": "file",
+        "tone": "mut",
+        "text": "Package of revisions with evidence: planned (S5). Not built in PULSE yet.",
+        "origin": "absent",
+        "source": "src/verification/handoff.rs; docs/EXPERIMENT-HANDOFF.md"
+      }
+    ],
+    "ready": false,
+    "origin": "computed",
+    "source": "problems; reviews"
+  },
+  "tasks": [
+    {
+      "id": "T-sim-1",
+      "title": "Scan sensitivity to seed parameter s",
+      "kind": "agent task (prototype)",
+      "agent": "Codex",
+      "project": "SEED-G",
+      "state": "running",
+      "label": "Running 61%",
+      "tone": "running",
+      "origin": "simulated",
+      "source": "design/mockup/model/data/labs.json labs[0].jobs[0]",
+      "real": {
+        "origin": "absent",
+        "source": "docs/OWNER-DECISIONS.md O7; src/verification.rs Task and Attempt",
+        "note": "No executor adapter, so no agent task exists in PULSE. Closest: a local verification task."
+      }
+    },
+    {
+      "id": "T-sim-2",
+      "title": "Test the observer-frame assumption",
+      "kind": "agent task (prototype)",
+      "agent": "Claude",
+      "project": "AVED",
+      "state": "waiting",
+      "label": "Needs input 35%",
+      "tone": "waiting",
+      "origin": "simulated",
+      "source": "design/mockup/model/data/labs.json labs[0].jobs[1]",
+      "real": {
+        "origin": "absent",
+        "source": "docs/OWNER-DECISIONS.md O7",
+        "note": "No agent requests in PULSE."
+      }
+    },
+    {
+      "id": "T-sim-3",
+      "title": "Compare stability across isotopes",
+      "kind": "agent task (prototype)",
+      "agent": "Qwen",
+      "project": "MATTER",
+      "state": "queued",
+      "label": "Queued 0%",
+      "tone": "queued",
+      "origin": "simulated",
+      "source": "design/mockup/model/data/labs.json labs[0].jobs[2]",
+      "real": {
+        "origin": "absent",
+        "source": "docs/OWNER-DECISIONS.md O7",
+        "note": "No executor adapter."
+      }
+    }
+  ],
+  "tasksNote": {
+    "text": "No local verification task is recorded for SEED. 'Request independent check' creates one (verification::Task with a frozen sample, an Attempt, an Observation). The rows below are prototype agent tasks; PULSE has no counterpart.",
+    "origin": "recorded",
+    "source": "src/verification.rs Task, Attempt, Action::Queue"
+  },
+  "output": [
+    {
+      "tag": "load",
+      "text": "read fixtures/seed/manifest.json · contract 1 · synthetic: true · rule exp-v1 · threshold 0.2 percent absolute",
+      "origin": "recorded",
+      "source": "fixtures/seed/manifest.json"
+    },
+    {
+      "tag": "load",
+      "text": "read fixtures/seed/seed.csv · 17 rows S000-S016 · sha256 4542a486… matches the manifest",
+      "origin": "recorded",
+      "source": "fixtures/seed/seed.csv; fixtures/seed/manifest.json dataset.sha256"
+    },
+    {
+      "tag": "load",
+      "text": "read fixtures/seed/history.json · 8 milestones R-003..R-041 · 2 declared runs (RUN-031, RUN-041) · 3 relations",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json"
+    },
+    {
+      "tag": "check",
+      "text": "exp-v1 · view coarse · 9 samples · maximum 0.16% · 0 above threshold",
+      "origin": "computed",
+      "source": "fixtures/seed/expected.json"
+    },
+    {
+      "tag": "check",
+      "text": "exp-v1 · view fine · 17 samples · S013 +0.34% above threshold · 16 within",
+      "origin": "computed",
+      "source": "fixtures/seed/expected.json"
+    },
+    {
+      "tag": "check",
+      "text": "budget-v1 · SYNAPSE view all · 3 samples · S002 +4 ms above threshold · 2 within",
+      "origin": "computed",
+      "source": "fixtures/synapse/expected.json"
+    },
+    {
+      "tag": "note",
+      "text": "RUN-031 and RUN-041 are declared in history.json. PULSE did not execute them and has no execution record.",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json"
+    },
+    {
+      "tag": "note",
+      "text": "These lines are recomputed from the fixtures when the window reads them; the mockup keeps no log of an earlier run.",
+      "origin": "computed",
+      "source": "design/mockup/workbench/data/workbench.json"
+    }
+  ],
+  "commands": {
+    "go": [
+      {
+        "label": "C-017 · Claim @2",
+        "detail": "Contested · Claims",
+        "icon": "target",
+        "color": "kind-claim",
+        "doc": "C-017",
+        "selection": "C-017",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json"
+      },
+      {
+        "label": "F-042 · Finding",
+        "detail": "supports C-017@2 · declared",
+        "icon": "check",
+        "color": "kind-finding",
+        "doc": "F-042",
+        "selection": "F-042",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json"
+      },
+      {
+        "label": "F-057 · Finding",
+        "detail": "challenges C-017@2 · declared",
+        "icon": "alert",
+        "color": "kind-conflict",
+        "doc": "F-057",
+        "selection": "F-057",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json"
+      },
+      {
+        "label": "RUN-031 · Run (declared)",
+        "detail": "coarse view · declared, not executed",
+        "icon": "play",
+        "color": "kind-run",
+        "doc": "R-031",
+        "selection": "R-031",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json"
+      },
+      {
+        "label": "RUN-041 · Run (declared)",
+        "detail": "fine view · declared, not executed",
+        "icon": "play",
+        "color": "kind-run",
+        "doc": "R-041",
+        "selection": "R-041",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json"
+      },
+      {
+        "label": "D-031 · Dataset @1",
+        "detail": "seed.csv · 17 rows · synthetic",
+        "icon": "grid",
+        "color": "kind-dataset",
+        "doc": "Data",
+        "selection": "D-031",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json"
+      },
+      {
+        "label": "EXP-03 · Experiment",
+        "detail": "protocol grid-comparison@1 · declared",
+        "icon": "flask",
+        "color": "kind-experiment",
+        "doc": "EXP-03",
+        "selection": "EXP-03",
+        "origin": "declared",
+        "source": "docs/examples/experiments/history.solution.json"
+      },
+      {
+        "label": "H-03 · Hypothesis target",
+        "detail": "target unavailable",
+        "icon": "branch",
+        "color": "kind-hypothesis",
+        "doc": "H-03",
+        "selection": "H-03",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json"
+      },
+      {
+        "label": "Start",
+        "detail": "Start page",
+        "icon": "flask",
+        "color": "mut",
+        "doc": "Start",
+        "selection": "SEED",
+        "origin": "static",
+        "source": "design/mockup/workbench"
+      },
+      {
+        "label": "Relation graph",
+        "detail": "Document",
+        "icon": "branch",
+        "color": "mut",
+        "doc": "Graph",
+        "selection": "C-017",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json"
+      },
+      {
+        "label": "Claim history",
+        "detail": "Document · 8 milestones",
+        "icon": "clock",
+        "color": "mut",
+        "doc": "Timeline",
+        "selection": "C-017",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json"
+      },
+      {
+        "label": "Compare C-017 @1 ↔ @2",
+        "detail": "Document",
+        "icon": "panel",
+        "color": "mut",
+        "doc": "Compare",
+        "selection": "C-017",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json"
+      },
+      {
+        "label": "Review",
+        "detail": "Document · 3 awaiting assessment",
+        "icon": "inbox",
+        "color": "mut",
+        "doc": "Review",
+        "selection": "C-017",
+        "origin": "computed",
+        "source": "fixtures/seed/history.json"
+      }
+    ],
+    "run": [
+      {
+        "label": "View: Show Explorer",
+        "shortcut": "Ctrl+Shift+E",
+        "icon": "folder",
+        "cmd": "explorer",
+        "detail": ""
+      },
+      {
+        "label": "View: Show Search",
+        "shortcut": "Ctrl+Shift+F",
+        "icon": "search",
+        "cmd": "search",
+        "detail": ""
+      },
+      {
+        "label": "View: Show History",
+        "shortcut": "Ctrl+Shift+G",
+        "icon": "branch",
+        "cmd": "history",
+        "detail": "Changes since your last visit"
+      },
+      {
+        "label": "View: Show Checks",
+        "shortcut": "",
+        "icon": "check",
+        "cmd": "checks",
+        "detail": ""
+      },
+      {
+        "label": "View: Show Review",
+        "shortcut": "",
+        "icon": "inbox",
+        "cmd": "review",
+        "detail": ""
+      },
+      {
+        "label": "View: Show Records",
+        "shortcut": "",
+        "icon": "file",
+        "cmd": "records",
+        "detail": "Classic repository records"
+      },
+      {
+        "label": "View: Toggle Side Bar",
+        "shortcut": "Ctrl+B",
+        "icon": "panel",
+        "cmd": "sidebar",
+        "detail": ""
+      },
+      {
+        "label": "View: Toggle Panel",
+        "shortcut": "Ctrl+J",
+        "icon": "panel",
+        "cmd": "panel",
+        "detail": ""
+      },
+      {
+        "label": "View: Toggle Properties",
+        "shortcut": "F4",
+        "icon": "expand",
+        "cmd": "properties",
+        "detail": ""
+      },
+      {
+        "label": "View: Split Editor",
+        "shortcut": "Ctrl+\\",
+        "icon": "panel",
+        "cmd": "split",
+        "detail": ""
+      },
+      {
+        "label": "Problems: Focus on Problems",
+        "shortcut": "Ctrl+Shift+M",
+        "icon": "alert",
+        "cmd": "problems",
+        "detail": ""
+      },
+      {
+        "label": "Claim: Compare C-017 @1 ↔ @2",
+        "shortcut": "",
+        "icon": "branch",
+        "cmd": "compare",
+        "detail": "Opens the Compare editor"
+      },
+      {
+        "label": "Claim: Preview impact of narrowing the scope",
+        "shortcut": "",
+        "icon": "alert",
+        "cmd": "impact",
+        "detail": "Creates nothing; shows what a draft would touch"
+      },
+      {
+        "label": "Review: Mark changes as reviewed (R-041)",
+        "shortcut": "",
+        "icon": "check",
+        "cmd": "mark",
+        "detail": "Records the visit; simulated in the mockup"
+      },
+      {
+        "label": "Checks: Run check",
+        "shortcut": "",
+        "icon": "play",
+        "cmd": "run-check",
+        "detail": "Local, no agent; simulated in the mockup"
+      },
+      {
+        "label": "Preferences: Open Settings",
+        "shortcut": "",
+        "icon": "gear",
+        "cmd": "settings",
+        "detail": ""
+      },
+      {
+        "label": "Help: Keyboard map",
+        "shortcut": "F1",
+        "icon": "search",
+        "cmd": "help",
+        "detail": ""
+      }
+    ]
+  },
+  "commandsNote": {
+    "origin": "static",
+    "note": "Typing in the palette does not filter in the mockup; the viewer lists every entry of the mode. Commands marked simulated change nothing."
+  },
+  "outline": {
+    "Start": [
+      {
+        "label": "Open recent",
+        "icon": "folder"
+      },
+      {
+        "label": "Since your last visit",
+        "icon": "clock"
+      },
+      {
+        "label": "Get started",
+        "icon": "play"
+      }
+    ],
+    "C-017": [
+      {
+        "label": "Statement",
+        "icon": "file"
+      },
+      {
+        "label": "Quantifier & scope",
+        "icon": "target"
+      },
+      {
+        "label": "Criterion",
+        "icon": "check"
+      },
+      {
+        "label": "Assumptions",
+        "icon": "alert"
+      },
+      {
+        "label": "Evidence balance",
+        "icon": "link"
+      },
+      {
+        "label": "Revisions",
+        "icon": "branch"
+      }
+    ],
+    "Compare": [
+      {
+        "label": "Scope",
+        "icon": "target"
+      },
+      {
+        "label": "Statement",
+        "icon": "file"
+      },
+      {
+        "label": "Criterion",
+        "icon": "check"
+      },
+      {
+        "label": "Evidence that differs",
+        "icon": "link"
+      }
+    ],
+    "Review": [
+      {
+        "label": "Awaiting assessment",
+        "icon": "inbox"
+      },
+      {
+        "label": "Diff",
+        "icon": "branch"
+      },
+      {
+        "label": "Evidence",
+        "icon": "link"
+      },
+      {
+        "label": "Assessment",
+        "icon": "check"
+      }
+    ],
+    "Timeline": [
+      {
+        "label": "Milestones R-003 … R-041",
+        "icon": "clock"
+      },
+      {
+        "label": "Snapshot of the selected revision",
+        "icon": "file"
+      }
+    ],
+    "Data": [
+      {
+        "label": "Residual plot",
+        "icon": "grid"
+      },
+      {
+        "label": "Samples S000–S016",
+        "icon": "file"
+      }
+    ],
+    "Graph": [
+      {
+        "label": "Relation graph (Evidence)",
+        "icon": "branch"
+      },
+      {
+        "label": "Summary",
+        "icon": "file"
+      }
+    ]
+  },
+  "outlineNote": {
+    "origin": "static",
+    "note": "Outline entries are modelled by hand for the documents of the mockup; the real window derives them from the open document."
+  },
+  "timeline": [
+    {
+      "i": 0,
+      "rid": "R-003",
+      "state": "Proposed",
+      "text": "One parameter may explain the scan.",
+      "rev": "",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json milestones[0]"
+    },
+    {
+      "i": 1,
+      "rid": "R-005",
+      "state": "Formalized",
+      "text": "Reference fixed at exp(s).",
+      "rev": "",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json milestones[1]"
+    },
+    {
+      "i": 2,
+      "rid": "R-009",
+      "state": "Preliminary",
+      "text": "Tolerance declared before comparison.",
+      "rev": "",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json milestones[2]"
+    },
+    {
+      "i": 3,
+      "rid": "R-014",
+      "state": "Supported",
+      "text": "Coarse scan within tolerance on sampled points.",
+      "rev": "starts @1",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json milestones[3]; revision_history[0]"
+    },
+    {
+      "i": 4,
+      "rid": "R-019",
+      "state": "Contested",
+      "text": "Wider scan reported a violation outside the later domain. Raw file unavailable.",
+      "rev": "",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json milestones[4]"
+    },
+    {
+      "i": 5,
+      "rid": "R-023",
+      "state": "Revised",
+      "text": "Scope restricted to the interval [-0.02, 0.02].",
+      "rev": "starts @2",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json milestones[5]; revision_history[1]"
+    },
+    {
+      "i": 6,
+      "rid": "R-031",
+      "state": "Supported",
+      "text": "Coarse samples satisfy tolerance. Coverage is finite.",
+      "rev": "",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json milestones[6]"
+    },
+    {
+      "i": 7,
+      "rid": "R-041",
+      "state": "Contested",
+      "text": "Additional midpoint exceeds the threshold.",
+      "rev": "",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json milestones[7]"
+    }
+  ],
+  "stacks": {
+    "S013": [
+      {
+        "kind": "Value",
+        "id": "+0.34%",
+        "label": "residual of S013 against exp(s), rule exp-v1, limit 0.2% absolute",
+        "origin": "computed",
+        "source": "fixtures/seed/expected.json fine.sample S013"
+      },
+      {
+        "kind": "Sample",
+        "id": "S013",
+        "label": "s = 0.0125 · observed 1.01602 · grid fine",
+        "origin": "recorded",
+        "source": "fixtures/seed/seed.csv",
+        "doc": "Data"
+      },
+      {
+        "kind": "View",
+        "id": "fine",
+        "label": "17 samples, S000–S016; S013 is not in coarse",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json views.fine",
+        "doc": "Data"
+      },
+      {
+        "kind": "Dataset",
+        "id": "D-031@1",
+        "label": "seed.csv · 17 rows · sha256 4542a486…",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json",
+        "doc": "Data"
+      },
+      {
+        "kind": "Run",
+        "id": "RUN-041",
+        "label": "declared, not executed · fine view · finding F-057",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json runs[1]",
+        "doc": "R-041"
+      },
+      {
+        "kind": "Protocol",
+        "id": "grid-comparison@1",
+        "label": "Compare the coarse and fine views of one dataset",
+        "origin": "declared",
+        "source": "docs/examples/experiments/annotated.solution.json",
+        "doc": "EXP-03"
+      }
+    ],
+    "C-017": [
+      {
+        "kind": "Claim",
+        "id": "C-017@2",
+        "label": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json claim",
+        "doc": "C-017"
+      },
+      {
+        "kind": "Revision",
+        "id": "@2 from R-023",
+        "label": "scope 'entire restricted interval'",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json revision_history[1]",
+        "doc": "Timeline"
+      },
+      {
+        "kind": "Revision",
+        "id": "@1 from R-014",
+        "label": "scope 'sampled points'",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json revision_history[0]",
+        "doc": "Compare"
+      },
+      {
+        "kind": "Rule",
+        "id": "exp-v1",
+        "label": "unit percent · threshold 0.2 · absolute",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json rule",
+        "doc": "Data"
+      },
+      {
+        "kind": "Dataset",
+        "id": "D-031@1",
+        "label": "seed.csv · 17 rows · sha256 4542a486…",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json",
+        "doc": "Data"
+      }
+    ],
+    "F-042": [
+      {
+        "kind": "Finding",
+        "id": "F-042",
+        "label": "supports C-017@2 · 'sampled subset only'",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[0]",
+        "doc": "F-042"
+      },
+      {
+        "kind": "Run",
+        "id": "RUN-031",
+        "label": "declared, not executed · coarse view",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json runs[0]",
+        "doc": "R-031"
+      },
+      {
+        "kind": "View",
+        "id": "coarse",
+        "label": "9 samples, every second row",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json views.coarse",
+        "doc": "Data"
+      },
+      {
+        "kind": "Dataset",
+        "id": "D-031@1",
+        "label": "seed.csv · 17 rows · sha256 4542a486…",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json",
+        "doc": "Data"
+      },
+      {
+        "kind": "Protocol",
+        "id": "grid-comparison@1",
+        "label": "Compare the coarse and fine views of one dataset",
+        "origin": "declared",
+        "source": "docs/examples/experiments/annotated.solution.json",
+        "doc": "EXP-03"
+      }
+    ],
+    "F-057": [
+      {
+        "kind": "Finding",
+        "id": "F-057",
+        "label": "challenges C-017@2 · 'S013'",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[1]",
+        "doc": "F-057"
+      },
+      {
+        "kind": "Run",
+        "id": "RUN-041",
+        "label": "declared, not executed · fine view · sample S013",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json runs[1]",
+        "doc": "R-041"
+      },
+      {
+        "kind": "View",
+        "id": "fine",
+        "label": "17 samples; shares 9 inputs with RUN-031",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json views.fine",
+        "doc": "Data"
+      },
+      {
+        "kind": "Dataset",
+        "id": "D-031@1",
+        "label": "seed.csv · 17 rows · sha256 4542a486…",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json",
+        "doc": "Data"
+      },
+      {
+        "kind": "Protocol",
+        "id": "grid-comparison@1",
+        "label": "Compare the coarse and fine views of one dataset",
+        "origin": "declared",
+        "source": "docs/examples/experiments/annotated.solution.json",
+        "doc": "EXP-03"
+      }
+    ],
+    "R-031": [
+      {
+        "kind": "Run",
+        "id": "RUN-031",
+        "label": "declared, not executed · at milestone R-031",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json runs[0]",
+        "doc": "R-031"
+      },
+      {
+        "kind": "View",
+        "id": "coarse",
+        "label": "9 samples S000, S002 … S016",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json views.coarse",
+        "doc": "Data"
+      },
+      {
+        "kind": "Dataset",
+        "id": "D-031@1",
+        "label": "seed.csv · 17 rows · sha256 4542a486…",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json",
+        "doc": "Data"
+      },
+      {
+        "kind": "Experiment",
+        "id": "EXP-03",
+        "label": "history artifact_experiment of the experiment seed-grid",
+        "origin": "declared",
+        "source": "docs/examples/experiments/history.solution.json",
+        "doc": "EXP-03"
+      },
+      {
+        "kind": "Protocol",
+        "id": "grid-comparison@1",
+        "label": "Compare the coarse and fine views of one dataset",
+        "origin": "declared",
+        "source": "docs/examples/experiments/annotated.solution.json",
+        "doc": "EXP-03"
+      }
+    ],
+    "R-041": [
+      {
+        "kind": "Run",
+        "id": "RUN-041",
+        "label": "declared, not executed · at milestone R-041 · sample S013",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json runs[1]",
+        "doc": "R-041"
+      },
+      {
+        "kind": "Shared inputs",
+        "id": "RUN-031",
+        "label": "9 samples common to both runs: not independent",
+        "origin": "computed",
+        "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views",
+        "doc": "R-031"
+      },
+      {
+        "kind": "View",
+        "id": "fine",
+        "label": "17 samples S000–S016",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json views.fine",
+        "doc": "Data"
+      },
+      {
+        "kind": "Dataset",
+        "id": "D-031@1",
+        "label": "seed.csv · 17 rows · sha256 4542a486…",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json",
+        "doc": "Data"
+      },
+      {
+        "kind": "Protocol",
+        "id": "grid-comparison@1",
+        "label": "Compare the coarse and fine views of one dataset",
+        "origin": "declared",
+        "source": "docs/examples/experiments/annotated.solution.json",
+        "doc": "EXP-03"
+      }
+    ],
+    "D-031": [
+      {
+        "kind": "Dataset",
+        "id": "D-031@1",
+        "label": "alias of seed.csv in the manifest",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json dataset",
+        "doc": "Data"
+      },
+      {
+        "kind": "File",
+        "id": "seed.csv",
+        "label": "columns id, s, observed, grid · 17 rows",
+        "origin": "recorded",
+        "source": "fixtures/seed/seed.csv"
+      },
+      {
+        "kind": "Manifest",
+        "id": "manifest.json",
+        "label": "contract 1 · synthetic: true",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json"
+      }
+    ],
+    "H-03": [
+      {
+        "kind": "Hypothesis",
+        "id": "H-03",
+        "label": "target unavailable: no hypothesis record",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[2]"
+      },
+      {
+        "kind": "Relation",
+        "id": "C-017@2 tests H-03",
+        "label": "'one observable only'",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[2]",
+        "doc": "C-017"
+      }
+    ]
+  },
+  "objects": {
+    "C-017": {
+      "chip": "C-017",
+      "color": "kind-claim",
+      "kind": "Claim",
+      "icon": "target",
+      "title": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+      "rev": "@2",
+      "revNote": "from R-023; revision @1 from R-014",
+      "status": "Contested",
+      "statusNote": "declared at milestone R-041; no recorded assessment",
+      "origin": "recorded",
+      "source": "fixtures/seed/manifest.json claim; revisions: fixtures/seed/history.json revision_history",
+      "doc": "C-017",
+      "relations": [
+        {
+          "text": "← supports",
+          "other": "F-042",
+          "note": "sampled subset only",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[0]",
+          "doc": "F-042"
+        },
+        {
+          "text": "← challenges",
+          "other": "F-057",
+          "note": "S013",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[1]",
+          "doc": "F-057"
+        },
+        {
+          "text": "tests",
+          "other": "H-03",
+          "note": "one observable only",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[2]",
+          "doc": "H-03"
+        },
+        {
+          "text": "← previous revision",
+          "other": "C-017@1",
+          "note": "scope: sampled points",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json revision_history[0]",
+          "doc": "Compare"
+        }
+      ]
+    },
+    "F-042": {
+      "chip": "F-042",
+      "color": "kind-finding",
+      "kind": "Finding",
+      "icon": "check",
+      "title": "Coarse view: 9 of 9 samples within 0.2%, maximum 0.16%",
+      "rev": "no revision",
+      "revNote": "a finding of the declared run RUN-031",
+      "status": "supports C-017@2",
+      "statusNote": "sampled subset only",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json runs[0].finding, relations[0]; numbers: fixtures/seed/expected.json coarse",
+      "doc": "F-042",
+      "relations": [
+        {
+          "text": "→ supports",
+          "other": "C-017@2",
+          "note": "sampled subset only",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[0]",
+          "doc": "C-017"
+        },
+        {
+          "text": "← yielded by",
+          "other": "RUN-031",
+          "note": "declared, not executed",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[0]",
+          "doc": "R-031"
+        },
+        {
+          "text": "shares inputs with",
+          "other": "F-057",
+          "note": "9 samples (RUN-031 ⊂ RUN-041)",
+          "origin": "computed",
+          "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views",
+          "doc": "F-057"
+        }
+      ]
+    },
+    "F-057": {
+      "chip": "F-057",
+      "color": "kind-conflict",
+      "kind": "Finding",
+      "icon": "alert",
+      "title": "Fine view: S013 +0.34% above the 0.2% limit",
+      "rev": "no revision",
+      "revNote": "a finding of the declared run RUN-041",
+      "status": "challenges C-017@2",
+      "statusNote": "S013",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json runs[1].finding, relations[1]; numbers: fixtures/seed/expected.json fine",
+      "doc": "F-057",
+      "relations": [
+        {
+          "text": "→ challenges",
+          "other": "C-017@2",
+          "note": "S013",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[1]",
+          "doc": "C-017"
+        },
+        {
+          "text": "← yielded by",
+          "other": "RUN-041",
+          "note": "declared, not executed",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[1]",
+          "doc": "R-041"
+        },
+        {
+          "text": "at sample",
+          "other": "S013",
+          "note": "+0.34%",
+          "origin": "computed",
+          "source": "fixtures/seed/expected.json",
+          "doc": "Data"
+        }
+      ]
+    },
+    "R-031": {
+      "chip": "RUN-031",
+      "color": "kind-run",
+      "kind": "Run",
+      "icon": "play",
+      "title": "Coarse view, 9 samples, at milestone R-031",
+      "rev": "no revision",
+      "revNote": "declared; the prototype calls it R-031, like the milestone",
+      "status": "declared, not executed",
+      "statusNote": "PULSE has no execution record",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json runs[0]",
+      "doc": "R-031",
+      "relations": [
+        {
+          "text": "→ yields",
+          "other": "F-042",
+          "note": "",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[0].finding",
+          "doc": "F-042"
+        },
+        {
+          "text": "reads view",
+          "other": "coarse",
+          "note": "9 of 17 samples",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.coarse",
+          "doc": "Data"
+        },
+        {
+          "text": "shares inputs with",
+          "other": "RUN-041",
+          "note": "9 samples",
+          "origin": "computed",
+          "source": "fixtures/seed/history.json runs[1].shared_inputs",
+          "doc": "R-041"
+        }
+      ]
+    },
+    "R-041": {
+      "chip": "RUN-041",
+      "color": "kind-run",
+      "kind": "Run",
+      "icon": "play",
+      "title": "Fine view, 17 samples, at milestone R-041, sample S013",
+      "rev": "no revision",
+      "revNote": "declared; the prototype calls it R-041, like the milestone",
+      "status": "declared, not executed",
+      "statusNote": "shares inputs with RUN-031",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json runs[1]",
+      "doc": "R-041",
+      "relations": [
+        {
+          "text": "→ yields",
+          "other": "F-057",
+          "note": "S013",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[1].finding",
+          "doc": "F-057"
+        },
+        {
+          "text": "reads view",
+          "other": "fine",
+          "note": "17 of 17 samples",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.fine",
+          "doc": "Data"
+        },
+        {
+          "text": "shared inputs",
+          "other": "RUN-031",
+          "note": "9 samples: not independent",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[1].shared_inputs",
+          "doc": "R-031"
+        }
+      ]
+    },
+    "D-031": {
+      "chip": "D-031",
+      "color": "kind-dataset",
+      "kind": "Dataset",
+      "icon": "grid",
+      "title": "seed.csv · 17 rows S000–S016 · synthetic",
+      "rev": "@1",
+      "revNote": "sha256 4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7",
+      "status": "synthetic data",
+      "statusNote": "the manifest marks it synthetic",
+      "origin": "recorded",
+      "source": "fixtures/seed/manifest.json dataset, synthetic",
+      "doc": "Data",
+      "relations": [
+        {
+          "text": "→ view",
+          "other": "coarse",
+          "note": "9 samples",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.coarse",
+          "doc": "Data"
+        },
+        {
+          "text": "→ view",
+          "other": "fine",
+          "note": "17 samples",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.fine",
+          "doc": "Data"
+        },
+        {
+          "text": "→ read by",
+          "other": "RUN-031",
+          "note": "declared",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[0]",
+          "doc": "R-031"
+        },
+        {
+          "text": "→ read by",
+          "other": "RUN-041",
+          "note": "declared",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[1]",
+          "doc": "R-041"
+        }
+      ]
+    },
+    "S013": {
+      "chip": "S013",
+      "color": "kind-dataset",
+      "kind": "Sample",
+      "icon": "target",
+      "title": "s = 0.0125 · observed 1.01602 · exp(s) 1.01258 · residual +0.34%",
+      "rev": "D-031@1",
+      "revNote": "in view fine, not in view coarse",
+      "status": "above threshold",
+      "statusNote": "0.34% against 0.2% absolute (rule exp-v1)",
+      "origin": "recorded",
+      "source": "fixtures/seed/seed.csv (id, s, observed, grid); residual and verdict computed: fixtures/seed/expected.json fine.sample S013",
+      "doc": "Data",
+      "relations": [
+        {
+          "text": "in view",
+          "other": "fine",
+          "note": "17 samples",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.fine",
+          "doc": "Data"
+        },
+        {
+          "text": "← challenges C-017@2",
+          "other": "F-057",
+          "note": "declared reason 'S013'",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[1]",
+          "doc": "F-057"
+        },
+        {
+          "text": "checked by",
+          "other": "exp-v1",
+          "note": "limit 0.2%, absolute",
+          "origin": "computed",
+          "source": "fixtures/seed/manifest.json",
+          "doc": "Data"
+        }
+      ]
+    },
+    "H-03": {
+      "chip": "H-03",
+      "color": "kind-hypothesis",
+      "kind": "Hypothesis target",
+      "icon": "branch",
+      "title": "Target unavailable: no hypothesis record behind this id",
+      "rev": "no revision",
+      "revNote": "only the target of a declared relation",
+      "status": "target unavailable",
+      "statusNote": "the window says so instead of inventing a record",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json relations[2]",
+      "doc": "H-03",
+      "relations": [
+        {
+          "text": "← tested by",
+          "other": "C-017@2",
+          "note": "one observable only",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[2]",
+          "doc": "C-017"
+        }
+      ]
+    }
+  },
+  "claimdoc": {
+    "header": {
+      "kind": "Claim",
+      "rev": "@2",
+      "revNote": "current · from R-023 (declared)",
+      "status": "Contested",
+      "tone": "pink"
+    },
+    "why": [
+      {
+        "icon": "branch",
+        "text": "Latest revision is @2, from milestone R-023 'Revised' (scope: entire restricted interval).",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json revision_history[1]"
+      },
+      {
+        "icon": "alert",
+        "text": "F-057 challenges @2 at S013: +0.34% against 0.2% (computed from the fine view).",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[1]; fixtures/seed/expected.json"
+      },
+      {
+        "icon": "check",
+        "text": "F-042 supports @2 for a sampled subset only. It shares 9 inputs with the run behind F-057, so the two are not summed.",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[0], runs[1].shared_inputs"
+      },
+      {
+        "icon": "inbox",
+        "text": "No assessment of @2 is recorded in the review journal. 'Contested' is the declared milestone R-041.",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[7]"
+      }
+    ],
+    "statement": {
+      "text": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+      "origin": "recorded",
+      "source": "fixtures/seed/manifest.json claim.text"
+    },
+    "quantifier": {
+      "text": "For every s in the scope (universal statement over an interval, not over the samples).",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json revision_history[1]: scope 'entire restricted interval'",
+      "note": "The manifest has no separate quantifier field; the reading follows the declared scope."
+    },
+    "scope": {
+      "text": "entire restricted interval [-0.02, 0.02]",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json revision_history[1]; grid fixtures/seed/manifest.json grid start -0.02, end 0.02"
+    },
+    "criterion": {
+      "text": "absolute relative error against exp(s) at most 0.2% (rule exp-v1, unit percent, comparison absolute)",
+      "origin": "recorded",
+      "source": "fixtures/seed/manifest.json rule, unit, threshold, comparison"
+    },
+    "assumptions": {
+      "text": "None recorded for @2.",
+      "origin": "absent",
+      "source": "fixtures/seed/manifest.json has no assumptions field",
+      "related": "Earlier milestones: R-005 'Reference fixed at exp(s).' · R-009 'Tolerance declared before comparison.' (declared)",
+      "relatedSource": "fixtures/seed/history.json milestones[1], milestones[2]"
+    },
+    "balance": [
+      {
+        "id": "F-042",
+        "role": "supports",
+        "tone": "green",
+        "icon": "check",
+        "text": "Coarse view, 9 of 9 samples within, maximum 0.16%. Sampled subset only.",
+        "run": "RUN-031 (declared, not executed)",
+        "coverage": "9 of 17 samples · grid points only",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[0]; fixtures/seed/expected.json coarse",
+        "doc": "F-042",
+        "color": "kind-finding"
+      },
+      {
+        "id": "F-057",
+        "role": "challenges",
+        "tone": "pink",
+        "icon": "alert",
+        "text": "Fine view, S013 at +0.34% against 0.2%.",
+        "run": "RUN-041 (declared, not executed)",
+        "coverage": "17 of 17 samples",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[1]; fixtures/seed/expected.json fine",
+        "doc": "F-057",
+        "color": "kind-conflict"
+      }
+    ],
+    "shared": {
+      "text": "Shared inputs: RUN-031 and RUN-041 read 9 of the same samples. They are not independent evidence, so the balance lists them and does not add them up.",
+      "origin": "computed",
+      "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views"
+    },
+    "lens": {
+      "supports": "1 support",
+      "challenges": "1 challenge",
+      "checks": "checks 1/2",
+      "revisions": "8 revisions",
+      "origin": "computed",
+      "source": "fixtures/seed/history.json; fixtures/seed/expected.json"
+    }
+  },
+  "revs": {
+    "C-017@1": {
+      "chip": "C-017@1",
+      "rev": "@1",
+      "milestone": "R-014 · Supported (declared)",
+      "milestoneText": "Coarse scan within tolerance on sampled points.",
+      "scope": "sampled points",
+      "scopeSource": "fixtures/seed/history.json revision_history[0]",
+      "statement": "No statement recorded for @1. The file records only the scope.",
+      "statementOrigin": "absent",
+      "statementSource": "fixtures/seed/history.json revision_history[0]",
+      "protoStatement": "Prototype wording (simulated): Relative deviation is at most 0.2% over all sampled s.",
+      "criterion": "Tolerance declared at R-009; its value is not recorded for @1.",
+      "criterionOrigin": "declared",
+      "criterionSource": "fixtures/seed/history.json milestones[2]",
+      "evidence": "No evidence link is recorded for @1: the relations of history.json refer to C-017@2.",
+      "evidenceOrigin": "absent",
+      "evidenceSource": "fixtures/seed/history.json relations"
+    },
+    "C-017@2": {
+      "chip": "C-017@2",
+      "rev": "@2",
+      "milestone": "R-023 · Revised (declared)",
+      "milestoneText": "Scope restricted to the interval [-0.02, 0.02].",
+      "scope": "entire restricted interval",
+      "scopeSource": "fixtures/seed/history.json revision_history[1]",
+      "statement": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+      "statementOrigin": "recorded",
+      "statementSource": "fixtures/seed/manifest.json claim.text",
+      "protoStatement": "",
+      "criterion": "absolute relative error at most 0.2% (rule exp-v1)",
+      "criterionOrigin": "recorded",
+      "criterionSource": "fixtures/seed/manifest.json rule, threshold, comparison",
+      "evidence": "F-042 supports (sampled subset only); F-057 challenges (S013).",
+      "evidenceOrigin": "declared",
+      "evidenceSource": "fixtures/seed/history.json relations[0], [1]"
+    },
+    "diff": [
+      {
+        "field": "Scope",
+        "kind": "minus",
+        "text": "− sampled points",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json revision_history[0]"
+      },
+      {
+        "field": "Scope",
+        "kind": "plus",
+        "text": "+ entire restricted interval",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json revision_history[1]"
+      },
+      {
+        "field": "Statement",
+        "kind": "minus",
+        "text": "− (no statement recorded for @1)",
+        "origin": "absent",
+        "source": "fixtures/seed/history.json revision_history[0]"
+      },
+      {
+        "field": "Statement",
+        "kind": "plus",
+        "text": "+ For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json claim.text"
+      },
+      {
+        "field": "Criterion",
+        "kind": "minus",
+        "text": "− tolerance declared at R-009, value not recorded for @1",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[2]"
+      },
+      {
+        "field": "Criterion",
+        "kind": "plus",
+        "text": "+ absolute relative error at most 0.2% (exp-v1)",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json rule"
+      },
+      {
+        "field": "Evidence",
+        "kind": "plus",
+        "text": "+ F-042 supports (sampled subset only)",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[0]"
+      },
+      {
+        "field": "Evidence",
+        "kind": "plus",
+        "text": "+ F-057 challenges (S013)",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[1]"
+      }
+    ]
+  },
+  "impact": {
+    "title": "Impact of narrowing the scope of C-017@2",
+    "intro": "A narrower scope creates a draft revision @3. Nothing is saved from here. The links below are bound to @2 and would each need a decision for @3; PULSE removes none of them on its own.",
+    "draft": "Draft scope: narrower than 'entire restricted interval' (the new interval is not chosen yet)",
+    "items": [
+      {
+        "group": "Evidence links",
+        "icon": "check",
+        "label": "F-042 supports C-017@2",
+        "detail": "'sampled subset only' · stays with @2; for @3 it needs a new link and a reason",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[0]",
+        "doc": "F-042"
+      },
+      {
+        "group": "Evidence links",
+        "icon": "alert",
+        "label": "F-057 challenges C-017@2 at S013",
+        "detail": "S013 (s = 0.0125) may fall outside a narrower scope; it would need the role 'outside scope' or a new assessment",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[1]",
+        "doc": "F-057"
+      },
+      {
+        "group": "Evidence links",
+        "icon": "branch",
+        "label": "C-017@2 tests H-03",
+        "detail": "'one observable only' · H-03 is unavailable, so its other dependents cannot be listed",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[2]",
+        "doc": "H-03"
+      },
+      {
+        "group": "Derived",
+        "icon": "clock",
+        "label": "Status of @3 would start without evidence",
+        "detail": "Status is derived from the latest revision, its links and assessments; @3 has none yet",
+        "origin": "computed",
+        "source": "docs/RESEARCH-MODEL-PL.md section 3",
+        "doc": "Timeline"
+      },
+      {
+        "group": "Derived",
+        "icon": "inbox",
+        "label": "Declared status Supported at R-031 stays with @2",
+        "detail": "It is not carried over to @3; the review journal holds no assessment to move",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[6]",
+        "doc": "Review"
+      },
+      {
+        "group": "Other projects",
+        "icon": "cube",
+        "label": "No dependent claim in another project is recorded",
+        "detail": "PULSE records no 'depends on' relation from C-017@2. The prototype draws C-017 → SEED-G review; that is simulated.",
+        "origin": "absent",
+        "source": "src/solution/relations.rs; design/mockup/model/data/seed.json graphs.Impact edge 5",
+        "doc": "Graph"
+      },
+      {
+        "group": "Other projects",
+        "icon": "cube",
+        "label": "SYNAPSE has its own C-017@2 (a different claim)",
+        "detail": "'Each workload stays within its latency budget.' Same alias, other project: not a dependent",
+        "origin": "recorded",
+        "source": "fixtures/synapse/manifest.json",
+        "doc": "Start"
+      }
+    ],
+    "origin": "declared",
+    "source": "fixtures/seed/history.json relations; fixtures/seed/manifest.json"
+  },
+  "refs": {
+    "C-017": {
+      "count": "11 references in 5 groups, and 1 result of another study with the same alias",
+      "groups": [
+        {
+          "label": "Definition",
+          "icon": "target",
+          "color": "kind-claim",
+          "items": [
+            {
+              "label": "C-017@2 · claim text",
+              "detail": "manifest claim",
+              "doc": "C-017",
+              "selection": "C-017",
+              "origin": "recorded",
+              "source": "fixtures/seed/manifest.json claim",
+              "icon": "target",
+              "color": "kind-claim"
+            }
+          ]
+        },
+        {
+          "label": "Relations",
+          "icon": "link",
+          "color": "",
+          "items": [
+            {
+              "label": "F-042 supports C-017@2",
+              "detail": "sampled subset only",
+              "doc": "F-042",
+              "selection": "F-042",
+              "origin": "declared",
+              "source": "fixtures/seed/history.json relations[0]",
+              "icon": "check",
+              "color": "kind-finding"
+            },
+            {
+              "label": "F-057 challenges C-017@2",
+              "detail": "S013",
+              "doc": "F-057",
+              "selection": "F-057",
+              "origin": "declared",
+              "source": "fixtures/seed/history.json relations[1]",
+              "icon": "alert",
+              "color": "kind-conflict"
+            },
+            {
+              "label": "C-017@2 tests H-03",
+              "detail": "one observable only",
+              "doc": "H-03",
+              "selection": "H-03",
+              "origin": "declared",
+              "source": "fixtures/seed/history.json relations[2]",
+              "icon": "branch",
+              "color": "kind-hypothesis"
+            }
+          ]
+        },
+        {
+          "label": "Problems",
+          "icon": "alert",
+          "color": "",
+          "items": [
+            {
+              "label": "P1 · S013 +0.34% exceeds 0.2%",
+              "detail": "C-017@2 · fine · S013",
+              "doc": "Data",
+              "selection": "S013",
+              "origin": "computed",
+              "source": "fixtures/seed/expected.json",
+              "icon": "alert",
+              "color": "",
+              "point": 13
+            },
+            {
+              "label": "P3 · scope is the entire interval",
+              "detail": "finite grids only",
+              "doc": "C-017",
+              "selection": "C-017",
+              "origin": "computed",
+              "source": "fixtures/seed/history.json",
+              "icon": "alert",
+              "color": ""
+            },
+            {
+              "label": "P7 · Supported at R-031 rests on F-042",
+              "detail": "stale status",
+              "doc": "Review",
+              "selection": "C-017",
+              "origin": "declared",
+              "source": "fixtures/seed/history.json",
+              "icon": "alert",
+              "color": ""
+            }
+          ]
+        },
+        {
+          "label": "Checks",
+          "icon": "check",
+          "color": "",
+          "items": [
+            {
+              "label": "view coarse · within",
+              "detail": "max 0.16%",
+              "doc": "Data",
+              "selection": "D-031",
+              "origin": "computed",
+              "source": "fixtures/seed/expected.json",
+              "icon": "check",
+              "color": ""
+            },
+            {
+              "label": "view fine · above",
+              "detail": "S013 +0.34%",
+              "doc": "Data",
+              "selection": "S013",
+              "origin": "computed",
+              "source": "fixtures/seed/expected.json",
+              "icon": "alert",
+              "color": "",
+              "point": 13
+            }
+          ]
+        },
+        {
+          "label": "Revisions",
+          "icon": "branch",
+          "color": "",
+          "items": [
+            {
+              "label": "@1 → @2",
+              "detail": "scope: sampled points → entire restricted interval",
+              "doc": "Compare",
+              "selection": "C-017",
+              "origin": "declared",
+              "source": "fixtures/seed/history.json revision_history",
+              "icon": "branch",
+              "color": ""
+            },
+            {
+              "label": "History · 8 milestones",
+              "detail": "R-003 … R-041",
+              "doc": "Timeline",
+              "selection": "C-017",
+              "origin": "declared",
+              "source": "fixtures/seed/history.json milestones",
+              "icon": "clock",
+              "color": ""
+            }
+          ]
+        },
+        {
+          "label": "Other study (not a reference)",
+          "icon": "cube",
+          "color": "",
+          "items": [
+            {
+              "label": "SYNAPSE · C-017@2",
+              "detail": "different claim, same alias: 'Each workload stays within its latency budget.'",
+              "doc": "Start",
+              "selection": "SEED",
+              "origin": "recorded",
+              "source": "fixtures/synapse/manifest.json",
+              "icon": "cube",
+              "color": ""
+            }
+          ]
+        }
+      ]
+    },
+    "S013": {
+      "count": "4 references in 4 groups, and 1 result of another study with the same id",
+      "groups": [
+        {
+          "label": "Definition",
+          "icon": "target",
+          "color": "",
+          "items": [
+            {
+              "label": "S013 · s = 0.0125",
+              "detail": "row 14 of seed.csv · view fine",
+              "doc": "Data",
+              "selection": "S013",
+              "origin": "recorded",
+              "source": "fixtures/seed/seed.csv",
+              "icon": "grid",
+              "color": "kind-dataset",
+              "point": 13
+            }
+          ]
+        },
+        {
+          "label": "Relations",
+          "icon": "link",
+          "color": "",
+          "items": [
+            {
+              "label": "F-057 challenges C-017@2",
+              "detail": "declared reason 'S013'",
+              "doc": "F-057",
+              "selection": "F-057",
+              "origin": "declared",
+              "source": "fixtures/seed/history.json relations[1]",
+              "icon": "alert",
+              "color": "kind-conflict"
+            }
+          ]
+        },
+        {
+          "label": "Problems",
+          "icon": "alert",
+          "color": "",
+          "items": [
+            {
+              "label": "P1 · S013 +0.34% exceeds 0.2%",
+              "detail": "C-017@2 · fine · S013",
+              "doc": "Data",
+              "selection": "S013",
+              "origin": "computed",
+              "source": "fixtures/seed/expected.json",
+              "icon": "alert",
+              "color": "",
+              "point": 13
+            }
+          ]
+        },
+        {
+          "label": "Checks",
+          "icon": "check",
+          "color": "",
+          "items": [
+            {
+              "label": "view fine · above",
+              "detail": "S013 +0.34% · 16 of 17 within",
+              "doc": "Data",
+              "selection": "S013",
+              "origin": "computed",
+              "source": "fixtures/seed/expected.json",
+              "icon": "alert",
+              "color": "",
+              "point": 13
+            }
+          ]
+        },
+        {
+          "label": "Other study (not a reference)",
+          "icon": "cube",
+          "color": "",
+          "items": [
+            {
+              "label": "SYNAPSE · S013",
+              "detail": "a different sample with the same id: small, 4 ms, limit 5 ms",
+              "doc": "Start",
+              "selection": "SEED",
+              "origin": "recorded",
+              "source": "fixtures/synapse/synapse.csv; fixtures/synapse/expected.json",
+              "icon": "cube",
+              "color": ""
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "refsNote": {
+    "origin": "static",
+    "note": "Only C-017 and S013 have result lists in the mockup. Shift+F12 sets the query to the selection."
+  },
+  "records": {
+    "repo": "half-life-3",
+    "kind": "classic repository (Git)",
+    "origin": "recorded",
+    "source": "fixtures/real/expected_view.json; fixtures/real/expected_inbox.json; fixtures/real/expected.json",
+    "note": "The classic repository records of the fixtures, shown in the same window as a side bar view. Only ids and titles that the fixtures list are shown; the counts of RA01 are the repository's record counts.",
+    "groups": [
+      {
+        "key": "rec.questions",
+        "label": "Questions",
+        "icon": "target",
+        "color": "",
+        "count": "5",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.questions; fixtures/real/expected_inbox.json RA13",
+        "items": [
+          {
+            "id": "Q-0001",
+            "title": "What is the hypothesis, stated so that an observation could refute it?",
+            "status": "proposed",
+            "note": ""
+          },
+          {
+            "id": "Q-0002",
+            "title": "",
+            "status": "",
+            "note": "title not in the fixtures"
+          },
+          {
+            "id": "Q-0004",
+            "title": "",
+            "status": "",
+            "note": "title not in the fixtures"
+          },
+          {
+            "id": "Q-0006",
+            "title": "",
+            "status": "",
+            "note": "title not in the fixtures"
+          },
+          {
+            "id": "Q-0009",
+            "title": "",
+            "status": "",
+            "note": "title not in the fixtures"
+          }
+        ]
+      },
+      {
+        "key": "rec.claims",
+        "label": "Claims",
+        "icon": "target",
+        "color": "kind-claim",
+        "count": "6",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.claims; fixtures/real/expected_view.json half-life-3.inspect",
+        "items": [
+          {
+            "id": "C-0012",
+            "title": "S04 Bright structure in rewetted soil crust: the crust's organic carbon is measured, the structure is not",
+            "status": "withdrawn",
+            "note": ""
+          },
+          {
+            "id": "C-0013",
+            "title": "S08 Lost City methane: its carbon is radiocarbon-dead",
+            "status": "reported",
+            "note": ""
+          }
+        ]
+      },
+      {
+        "key": "rec.decisions",
+        "label": "Decisions",
+        "icon": "inbox",
+        "color": "",
+        "count": "3",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.decisions",
+        "items": []
+      },
+      {
+        "key": "rec.tasks",
+        "label": "Tasks",
+        "icon": "check",
+        "color": "",
+        "count": "8",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.tasks; fixtures/real/expected_inbox.json RA13 (6 open)",
+        "items": [
+          {
+            "id": "T-0001",
+            "title": "",
+            "status": "open",
+            "note": "title not in the fixtures"
+          },
+          {
+            "id": "T-0004",
+            "title": "",
+            "status": "open",
+            "note": "title not in the fixtures"
+          },
+          {
+            "id": "T-0005",
+            "title": "",
+            "status": "open",
+            "note": "title not in the fixtures"
+          },
+          {
+            "id": "T-0006",
+            "title": "",
+            "status": "open",
+            "note": "title not in the fixtures"
+          },
+          {
+            "id": "T-0007",
+            "title": "",
+            "status": "open",
+            "note": "title not in the fixtures"
+          },
+          {
+            "id": "T-0008",
+            "title": "",
+            "status": "open",
+            "note": "title not in the fixtures"
+          }
+        ]
+      },
+      {
+        "key": "rec.iterations",
+        "label": "Iterations",
+        "icon": "clock",
+        "color": "",
+        "count": "3",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.iterations",
+        "items": []
+      },
+      {
+        "key": "rec.sources",
+        "label": "Sources",
+        "icon": "file",
+        "color": "",
+        "count": "17",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.sources",
+        "items": []
+      }
+    ]
+  },
+  "start": {
+    "recent": [
+      {
+        "name": "SEED",
+        "detail": "Physics · rule-comparison · synthetic",
+        "kind": "study",
+        "icon": "cube",
+        "path": "fixtures/seed",
+        "open": true,
+        "origin": "simulated",
+        "source": "docs/examples/experiments/research.solution.json"
+      },
+      {
+        "name": "SYNAPSE",
+        "detail": "Systems · rule-comparison · synthetic · 1 above threshold",
+        "kind": "study",
+        "icon": "cube",
+        "path": "fixtures/synapse",
+        "open": false,
+        "origin": "simulated",
+        "source": "docs/examples/experiments/research.solution.json"
+      },
+      {
+        "name": "half-life-3",
+        "detail": "repository · classic records",
+        "kind": "repository",
+        "icon": "folder",
+        "path": "fixtures/real/half-life-3.bundle",
+        "open": false,
+        "origin": "simulated",
+        "source": "fixtures/real/expected_view.json"
+      },
+      {
+        "name": "time-matters-paradox-studies",
+        "detail": "repository · classic records",
+        "kind": "repository",
+        "icon": "folder",
+        "path": "fixtures/real/time-matters-paradox-studies.bundle",
+        "open": false,
+        "origin": "simulated",
+        "source": "fixtures/real/expected_registry.json"
+      }
+    ],
+    "recentNote": "PULSE keeps registrations (src/solution/startup.rs) and bookmarks, not a recent list; the list is modelled for the mockup."
+  },
+  "shortcuts": [
+    {
+      "keys": "Ctrl+P",
+      "text": "Go to a record, document or sample",
+      "modelled": true
+    },
+    {
+      "keys": "Ctrl+Shift+P",
+      "text": "Commands",
+      "modelled": true
+    },
+    {
+      "keys": "Ctrl+B",
+      "text": "Show or hide the side bar",
+      "modelled": true
+    },
+    {
+      "keys": "Ctrl+J",
+      "text": "Show or hide the bottom panel",
+      "modelled": true
+    },
+    {
+      "keys": "F4",
+      "text": "Show or hide Properties",
+      "modelled": true
+    },
+    {
+      "keys": "Ctrl+Shift+M",
+      "text": "Problems",
+      "modelled": true
+    },
+    {
+      "keys": "Ctrl+Shift+E",
+      "text": "Explorer",
+      "modelled": true
+    },
+    {
+      "keys": "Ctrl+Shift+F",
+      "text": "Search",
+      "modelled": true
+    },
+    {
+      "keys": "Ctrl+Shift+G",
+      "text": "History: changes since your last visit",
+      "modelled": true
+    },
+    {
+      "keys": "Ctrl+\\",
+      "text": "Split the editor",
+      "modelled": true
+    },
+    {
+      "keys": "F12",
+      "text": "Go to definition of the selected object",
+      "modelled": true
+    },
+    {
+      "keys": "Alt+F12",
+      "text": "Peek the selected object",
+      "modelled": true
+    },
+    {
+      "keys": "Shift+F12",
+      "text": "Find all references to the selected object",
+      "modelled": true
+    },
+    {
+      "keys": "Ctrl+.",
+      "text": "Quick fixes for the selected problem",
+      "modelled": true
+    },
+    {
+      "keys": "Esc",
+      "text": "Close the dialog, peek, quick fix or hover",
+      "modelled": true
+    },
+    {
+      "keys": "Alt+Left / Alt+Right",
+      "text": "Back and forward (not modelled in the mockup)",
+      "modelled": false
+    },
+    {
+      "keys": "Ctrl+W / Ctrl+Tab",
+      "text": "Close the tab, switch tabs (not modelled in the mockup)",
+      "modelled": false
+    }
+  ]
+}
