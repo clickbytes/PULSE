@@ -1,0 +1,10 @@
+{
+  "study": "latency",
+  "id": "C-0042",
+  "title": "Czas odpowiedzi dla próbki A-02",
+  "statement": "Czas odpowiedzi dla A-02 wynosi najwyżej 20 ms.",
+  "quantifier": "Jedna wskazana próbka.",
+  "scope": "A-02 z syntetycznej serii A, w wersji wskazanej w źródle.",
+  "criterion": "Odczyt w milisekundach jest dostępny i nie przekracza 20 ms.",
+  "assumptions": "Dwa opisy tej samej serii nie dostarczają niezależnych pomiarów."
+}
