@@ -1,0 +1,29 @@
+[package]
+name = "pulse"
+version = "0.0.1"
+edition = "2021"
+description = "PULSE research studio: read-only core and CLI for ResearchGraph repositories (M0-M1)"
+publish = false
+
+[dependencies]
+# SHA-256 for artifact digests. serde_json reads provenance lists and writes machine-readable output.
+sha2 = "0.10"
+# The time-matters claim registry is TOML.
+toml = "0.8"
+# Preserve numeric observations across receipt and decision replay.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# Typed view structs (src/view.rs) are serialisable so the window can save its state.
+# Serialize shared journal entries without duplicating joint evidence in the graph index.
+serde = { version = "1", features = ["derive", "rc"] }
+
+# Stage verified solution receipts beside their destination before no-clobber publication.
+tempfile = "3"
+# Local verification needs atomic updates and durable idempotency across processes.
+# Bundled SQLite keeps the same transaction semantics without a system service.
+rusqlite = { version = "0.44", features = ["bundled"] }
+
+# The window lives in its own crate so the core never depends on a GUI (D20). `cargo test` at the
+# root still runs only the core; use `-p pulse-ui` or `--workspace` for the window.
+[workspace]
+members = [".", "ui"]
+default-members = ["."]

@@ -1,0 +1,4 @@
+{
+  "seed-data": {"provider":"folder","path":"fixtures/seed"},
+  "synapse-data": {"provider":"folder","path":"fixtures/synapse"}
+}

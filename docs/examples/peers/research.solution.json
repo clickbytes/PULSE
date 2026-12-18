@@ -1,0 +1,24 @@
+{
+  "formatVersion": 1,
+  "framework": "research-boilerplate",
+  "labId": "lab-01",
+  "solutionId": "peers",
+  "entry": "latency",
+  "repositories": [
+    { "id": "papers", "name": "Publikacje" },
+    { "id": "model", "name": "Ponowna analiza" },
+    { "id": "measurements", "name": "Pomiary" }
+  ],
+  "nodes": [
+    {
+      "id": "latency",
+      "kind": "research",
+      "name": "Opóźnienia",
+      "bindings": [
+        { "repo": "papers", "role": "main", "root": "." },
+        { "repo": "model", "role": "records", "root": "study" },
+        { "repo": "measurements", "role": "data", "root": "series/a" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "RA01": {
+    "counts": {
+      "claims": 6,
+      "decisions": 3,
+      "iterations": 3,
+      "questions": 5,
+      "sources": 17,
+      "tasks": 8
+    },
+    "ids_without_record": [],
+    "records_without_id": []
+  },
+  "RA02": {
+    "counts": {
+      "claims": 1,
+      "decisions": 2,
+      "iterations": 1,
+      "questions": 2,
+      "sources": 12,
+      "tasks": 1
+    },
+    "ids_without_record": [],
+    "records_without_id": []
+  },
+  "RA03": {
+    "first_tag_containing_claim": "v0.1.0",
+    "status_changes": [
+      {
+        "commit": "3c1912f",
+        "status": "reported"
+      },
+      {
+        "commit": "9444f6d",
+        "status": "withdrawn"
+      }
+    ],
+    "withdrawn_commit": "9444f6d"
+  },
+  "RA04": {
+    "draft": 12,
+    "edits": [
+      {
+        "claim": "C-0013",
+        "class": "draft",
+        "commit": "9444f6d",
+        "first_tag": "v0.1.0"
+      },
+      {
+        "claim": "C-0014",
+        "class": "draft",
+        "commit": "9444f6d",
+        "first_tag": "v0.1.0"
+      },
+      {
+        "claim": "C-0016",
+        "class": "draft",
+        "commit": "1372f2c",
+        "first_tag": "v0.2.0"
+      },
+      {
+        "claim": "C-0017",
+        "class": "draft",
+        "commit": "ff86ed6",
+        "first_tag": "v0.3.0"
+      },
+      {
+        "claim": "C-0018",
+        "class": "draft",
+        "commit": "ff86ed6",
+        "first_tag": "v0.3.0"
+      },
+      {
+        "claim": "C-0020",
+        "class": "draft",
+        "commit": "ff86ed6",
+        "first_tag": "v0.3.0"
+      },
+      {
+        "claim": "C-0021",
+        "class": "draft",
+        "commit": "ff86ed6",
+        "first_tag": "v0.3.0"
+      },
+      {
+        "claim": "C-0022",
+        "class": "draft",
+        "commit": "ff86ed6",
+        "first_tag": "v0.3.0"
+      },
+      {
+        "claim": "C-0023",
+        "class": "draft",
+        "commit": "13c2828",
+        "first_tag": "v0.4.0"
+      },
+      {
+        "claim": "C-0024",
+        "class": "draft",
+        "commit": "13c2828",
+        "first_tag": "v0.4.0"
+      },
+      {
+        "claim": "C-0025",
+        "class": "draft",
+        "commit": "13c2828",
+        "first_tag": "v0.4.0"
+      },
+      {
+        "claim": "C-0028",
+        "class": "draft",
+        "commit": "b072e14",
+        "first_tag": "v0.5.0"
+      }
+    ],
+    "post_release": 0,
+    "reintroduced_after_deletion": [
+      {
+        "claim": "C-0001",
+        "deleted_in": "c335e7a",
+        "re_added_in": "3c1912f"
+      },
+      {
+        "claim": "C-0002",
+        "deleted_in": "c335e7a",
+        "re_added_in": "3c1912f"
+      }
+    ]
+  },
+  "RA05": {
+    "C-0001": {
+      "deleted_in": "c335e7a",
+      "id_in_ids_txt": true,
+      "record_file_at_main": true
+    },
+    "C-0002": {
+      "deleted_in": "c335e7a",
+      "id_in_ids_txt": true,
+      "record_file_at_main": true
+    }
+  },
+  "RA06": {
+    "inputs_consumed": 10,
+    "local_tables": [
+      "clocks",
+      "history",
+      "laser",
+      "pools"
+    ],
+    "pinned_commit": "9368822",
+    "pinned_tag": "v0.6.0",
+    "pins_ok_count": 6,
+    "tags_after_pin": [
+      "v0.7.0"
+    ],
+    "unchanged_count": 6,
+    "upstream_added_files": [
+      "claims/C-0033.md",
+      "data/lenses-summary.csv",
+      "data/lenses.csv"
+    ]
+  },
+  "RA07": {
+    "claims_added": [
+      "C-0033"
+    ],
+    "commits": 13,
+    "data_files_added": [
+      "data/lenses-summary.csv",
+      "data/lenses.csv"
+    ],
+    "status_changes": [],
+    "tags_after": [
+      "v0.7.0"
+    ]
+  },
+  "RA08": {
+    "inputs": [
+      {
+        "available_in_repo": false,
+        "bytes": 2241679,
+        "path": "data/1109.4897v4.pdf",
+        "sha256": "69a5560d00e22b617838908ff85084a69a37baab69d22d8b11733d9c2ea24137",
+        "source": "https://arxiv.org/pdf/1109.4897v4",
+        "verified": false,
+        "version_or_access_date": "1109.4897v4"
+      },
+      {
+        "available_in_repo": false,
+        "bytes": 2395575,
+        "path": "data/1206.2488v1.pdf",
+        "sha256": "c2be8740726c6d8a745762baa5fc0b81c24de15c18861a5d03f793781870767d",
+        "source": "https://arxiv.org/pdf/1206.2488v1",
+        "verified": false,
+        "version_or_access_date": "1206.2488v1"
+      }
+    ],
+    "verified_count": 0
+  },
+  "_meta": {
+    "DEMO_main": "a1233e4ffbfcebc3c3e8551c81e50b0c34d5917d",
+    "HL3_main": "dfb5cec41d9df2a896a1897455ca6dd6311a4dd8",
+    "PS_main": "4fc33a7f4332376b82e36e2fd82d855c9dd0b64c"
+  }
+}

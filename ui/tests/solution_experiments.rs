@@ -1,0 +1,92 @@
+use eframe::egui;
+use egui_kittest::{kittest::Queryable, Harness};
+use pulse::solution::Mapping;
+use pulse_ui::PulseApp;
+use std::{fs, path::Path, time::Duration};
+
+fn demo(width: f32) -> (tempfile::TempDir, Harness<'static, PulseApp>) {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let demo = repo.join("docs/examples/experiments");
+    let file = tmp.path().join("map.json");
+    let mut map: Mapping =
+        serde_json::from_slice(&fs::read(demo.join("local.json")).unwrap()).unwrap();
+    for local in map.values_mut() {
+        local.path = repo.join(&local.path)
+    }
+    fs::write(&file, serde_json::to_vec(&map).unwrap()).unwrap();
+    let mut app = PulseApp::new(None);
+    app.open_solution(&demo.join("research.solution.json"), &file);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(width, 980.))
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    for _ in 0..800 {
+        h.step();
+        if h.query_all_by_label("2 / 2 sources").next().is_some() {
+            h.run();
+            return (tmp, h);
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    panic!("experiment fixture unavailable")
+}
+fn press(h: &mut Harness<'_, PulseApp>, label: &str) {
+    h.get_by_label(label).focus();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+}
+
+#[test]
+fn same_alias_distinct_rules_and_absent_coarse_selection() {
+    let (_tmp, mut h) = demo(660.);
+    h.get_by_label("physics/seed · C-017@2");
+    h.get_by_label("Grid coverage · 9 / 17");
+    h.get_by_label("Over limit · 0");
+    press(&mut h, "fine · 17");
+    h.get_by_label("Grid coverage · 17 / 17");
+    h.get_by_label("Over limit · 1");
+    press(&mut h, "First exceedance");
+    h.get_by_label("physics/seed/D-031@1#S013");
+    h.get_by_label("Over limit · +0.34 %");
+    press(&mut h, "coarse · 9");
+    h.get_by_label("Absent from this view · S013");
+    assert!(h.query_by_label("Over limit · +0.34 %").is_none());
+    press(&mut h, "SYNAPSE · synapse-budget");
+    h.get_by_label("systems/synapse · C-017@2");
+    assert!(h.query_by_label("Absent from this view · S013").is_none());
+    press(&mut h, "S013 · -1 ms");
+    h.get_by_label("systems/synapse/D-031@1#S013");
+    h.get_by_label("Within limit · -1 ms");
+    press(&mut h, "First exceedance");
+    h.get_by_label("systems/synapse/D-031@1#S002");
+    h.get_by_label("Over limit · +4 ms");
+    press(&mut h, "SEED · seed-grid");
+    h.get_by_label("Absent from this view · S013");
+    press(&mut h, "fine · 17");
+    h.get_by_label("physics/seed/D-031@1#S013");
+    h.get_by_label("Over limit · +0.34 %");
+}
+#[test]
+fn signed_plot_hit_has_the_same_row_as_the_keyboard() {
+    let (_tmp, mut h) = demo(1410.);
+    press(&mut h, "fine · 17");
+    let plot = h.get_by_label("Signed values (%)").rect();
+    let point = egui::pos2(plot.left() + plot.width() * 13.5 / 17., plot.center().y);
+    h.event(egui::Event::PointerMoved(point));
+    h.step();
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: point,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.step();
+    }
+    h.run();
+    h.get_by_label("physics/seed/D-031@1#S013");
+    press(&mut h, "S008 · 0 %");
+    h.get_by_label("physics/seed/D-031@1#S008");
+    assert!(h.query_by_label("physics/seed/D-031@1#S013").is_none());
+}

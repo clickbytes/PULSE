@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "framework": "research-boilerplate",
+  "labId": "demo",
+  "solutionId": "rule-comparison",
+  "entry": "lab",
+  "repositories": [
+    {"id":"seed-data","name":"SEED"},
+    {"id":"synapse-data","name":"SYNAPSE"}
+  ],
+  "nodes": [
+    {"id":"lab","kind":"group","name":"SEED + SYNAPSE","children":["seed","synapse"]},
+    {"id":"seed","kind":"research","name":"SEED","bindings":[
+      {"repo":"seed-data","role":"main","root":"."},
+      {"repo":"seed-data","role":"data","root":"."}
+    ]},
+    {"id":"synapse","kind":"research","name":"SYNAPSE","bindings":[
+      {"repo":"synapse-data","role":"main","root":"."},
+      {"repo":"synapse-data","role":"data","root":"."}
+    ]}
+  ],
+  "experiments": [
+    {"id":"seed-grid","node":"seed","repo":"seed-data","manifest":"manifest.json","dataset":"seed.csv",
+     "lineage":{
+       "question":{"id":"Q-grid","text":"Does evaluating the intermediate grid points change the conclusion about the residual limit?"},
+       "protocol":{"id":"grid-comparison","revision":1,"description":"Compare the coarse and fine views of one dataset. Check absolute residuals at the points included in each view."}
+     }},
+    {"id":"synapse-budget","node":"synapse","repo":"synapse-data","manifest":"manifest.json","dataset":"synapse.csv",
+     "lineage":{
+       "question":{"id":"Q-budget","text":"Which recorded workloads exceed their individual latency budgets?"},
+       "protocol":{"id":"budget-comparison","revision":1,"description":"Subtract the assigned budget from each measured latency. Inspect positive differences."}
+     }}
+  ],
+  "widgets": ["measurements","changes","dependencies"]
+}

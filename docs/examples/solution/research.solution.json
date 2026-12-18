@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "framework": "research-boilerplate",
+  "labId": "lab-01",
+  "solutionId": "sol-01",
+  "entry": "program",
+  "repositories": [
+    { "id": "papers", "name": "Publikacje" },
+    { "id": "model", "name": "Symulator" },
+    { "id": "measurements", "name": "Pomiary" }
+  ],
+  "nodes": [
+    {
+      "id": "program", "kind": "group", "name": "Czas odpowiedzi",
+      "children": ["latency", "replication"]
+    },
+    {
+      "id": "latency", "kind": "research", "name": "Opóźnienia",
+      "bindings": [
+        { "repo": "papers", "role": "main", "root": "." },
+        { "repo": "model", "role": "code", "root": "." },
+        { "repo": "measurements", "role": "data", "root": "series/a" }
+      ]
+    },
+    {
+      "id": "replication", "kind": "research", "name": "Replikacja",
+      "bindings": [
+        { "repo": "model", "role": "main", "root": "study" },
+        { "repo": "measurements", "role": "data", "root": "series/a" }
+      ]
+    }
+  ]
+}

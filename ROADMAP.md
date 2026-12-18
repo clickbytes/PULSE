@@ -12,6 +12,35 @@ Review numbers refer to past experiments or pending investigations. Milestones b
 | M5 · portability | Windows and Linux validation, second adapter and terminal client | Same object identity across clients, bounded resources, handoff across agents |
 | M6 · optional integrations | Scoped MCP, configurable skills and widgets, research-specific adapters | Optional features can be removed without losing historical access |
 
+## Research solution preview
+
+Follow the [acceptance matrix and evidence](docs/TRACEABILITY.md) and [iteration log](docs/RESEARCH-ITERATION.md) for the current work. The dated status below describes the earlier handoff.
+
+The [implementation guide and demo](docs/RESEARCH-SOLUTION-PL.md) cover the portable manifest, source snapshots and widget workspace in the [research-boilerplate plan](docs/PLAN-RESEARCH-SOLUTION-PL.md). The original dock retains a single active Git repository. The opt-in solution view aggregates read-only inputs. Next gate is a human walkthrough with two local mappings and independent replay.
+
+## Local implementation checkpoint on 2026-12-18
+
+| Area | Available now | Next evidence |
+|---|---|---|
+| M1 · replay | [Pinned selections](docs/SAVED-PINS.md), [combined recovery](docs/COMBINED-RECOVERY.md), [document comparisons](docs/DOCUMENT-COMPARISON.md) | Repeat with an owner-selected authored corpus, including relocation and backup policy. |
+| M2 · inspection | [Startup review](docs/STARTUP-REVIEW.md), [graph and table](docs/GRAPH-WINDOW-SCALE.md), [experiment lineage](docs/EXPERIMENT-LINEAGE.md), [claim draft preview](docs/CLAIM-DRAFTS.md) | Measure time, errors, focus and context recovery in a human walkthrough. Exercise physical scaling on both systems. |
+| M3 · local execution | [Frozen checks](docs/LOCAL-VERIFICATION.md), [research inbox](docs/RESEARCH-INBOX.md), [editorial recovery](docs/EDITORIAL-RECOVERY.md) | Verify how a researcher tracks a newly recorded challenge and distinguishes its exact scope from its wider impact. |
+| M4 · collaboration | [Bounded local handoff](docs/EXPERIMENT-HANDOFF.md) with explicit decisions, retry and recipient checks | Live provider authority, reconnect, notifications and identity remain separate D12 questions. |
+| M5–M6 · portability and integrations | [Isolated process exercise](docs/OFFLINE-WINDOW.md) and [navigation workload](docs/NAVIGATION-SCALE.md) on Windows | Repeat the current solution path on Linux. A second adapter, terminal client and extension boundary remain open. |
+
+These are partial implementation results. The milestone gates above still require the user-facing and cross-platform evidence described in the [acceptance matrix](docs/TRACEABILITY.md).
+
+## Status on 2026-12-15 (after iteration 3)
+
+- **M0 met.** Both synthetic datasets and three real repositories are evaluated in Rust and compared with independent Python oracles; acceptance A01 to A05 pass (`docs/ACCEPTANCE.md`).
+- **M1 met.** `capture`, `reopen`, `compare` and `visit` persist a selection and reopen it in a separate process; absent records are never filled from another revision.
+- **M2 slice met, with one gap.** The read-only window shows grouped evidence, the correction overlay and historical navigation. Every keyboard step is driven by a test, and the real window runs in CI on Linux. A person has not yet walked it by keyboard and pointer (`docs/OWNER-DECISIONS.md` O2).
+- **M3 to M6 not started.**
+
+## First targets on real repositories
+
+The proposed [real-repository plan](docs/PLAN-REAL-REPOS.md) applies M0 and M1 to three public CC0 repositories (time-matters-paradox-studies, half-life-3 and half-life-3-demo) before the GUI. The synthetic fixtures remain the contract layer.
+
 ## Open research backlog
 
 - R06 — historical knowledge vs retrospective corrections, late evidence, withdrawal and changed assumptions.

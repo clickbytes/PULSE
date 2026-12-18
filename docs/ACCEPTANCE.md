@@ -2,6 +2,8 @@
 
 All results below are targets for the future native product. The HTML and historical tests provide examples. They do not establish native conformance.
 
+**Status on 2026-12-15 (iteration 3):** A01 to A05 have Rust tests in `tests/rules.rs` (`a01_both_bundles_match_the_oracle`, `a02_shuffling_rows_100_times_changes_nothing_but_the_revision`, `a02_invalid_input_never_passes`, `a03_a_new_revision_moves_the_anomaly_and_the_original_still_resolves`, `a04_a_filtered_out_sample_is_absent_never_replaced`, `a05_equal_local_ids_in_two_projects_do_not_collide_and_paths_do_not_matter`), all passing in CI on Windows and Linux. A06 to A16 are not implemented.
+
 | ID | Exercise | Required result |
 |---|---|---|
 | A01 | Evaluate both bundles | Coarse 9 points, maximum absolute 0.16%, fine 17 points, only S013 exceeds at +0.34%. SYNAPSE S013 = −1 ms, S002 = +4 ms. |

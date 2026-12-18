@@ -1,0 +1,100 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: core
+      - name: Handoff baseline
+        run: python tools/verify.py
+      - name: Oracle reproduces the frozen answers
+        run: |
+          python tools/oracle_real.py
+          python tools/oracle_inbox.py
+          python tools/oracle_view.py
+          git diff --exit-code -- fixtures
+      - name: Fixture checksums
+        shell: bash
+        run: cd fixtures/real && sed 's/ \*/  /' SHA256SUMS | sha256sum -c --quiet
+      - name: Format, lint, test
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+  # The window (D20): built and tested headless, without the snapshot feature (no GPU on runners).
+  ui:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ui
+      - name: System libraries for winit (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+      - name: Format, lint, test pulse-ui
+        run: |
+          cargo fmt -p pulse-ui --check
+          cargo clippy -p pulse-ui --all-targets -- -D warnings
+          cargo test -p pulse-ui
+  # The real window on Linux, driven through the control channel under Xvfb with software OpenGL.
+  # The script fails on any walkthrough or attack FAIL and when no screenshot is written.
+  window-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: window
+      - name: System libraries and the virtual display
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libxkbcommon-dev libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcursor1 libxrandr2 libxi6
+      - name: Run the window and drive it
+        run: OUT="$PWD/window-out" TARGET_DIR="$PWD/target" sh tools/linux_window.sh
+      - name: Keep the screenshot and the client output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-linux
+          path: window-out
+          if-no-files-found: warn
+  # The real window on Windows, driven through the control channel; stopped by process id, and its
+  # exit code is kept in window-exit.txt.
+  window-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: window-win
+      - name: Run the window and drive it
+        shell: pwsh
+        env:
+          # The runner has no OpenGL 2 driver and no GPU: the window uses wgpu on DX12 only, and the
+          # software adapter (WARP, "Microsoft Basic Render Driver") is chosen by name.
+          PULSE_UI_FEATURES: wgpu
+          WGPU_BACKEND: dx12
+          WGPU_ADAPTER_NAME: Microsoft Basic Render Driver
+        run: |
+          $env:OUT = Join-Path $PWD 'window-out'
+          ./tools/windows_window.ps1
+      - name: Keep the screenshot, the client output and the exit code
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-windows
+          path: window-out
+          if-no-files-found: warn
