@@ -1,6 +1,7 @@
 //! Solution shell. Views emit navigation commands and never perform source I/O.
 mod board;
 mod checks;
+mod comparison;
 mod controls;
 mod exchange;
 mod lists;
@@ -41,6 +42,7 @@ pub(crate) struct Preferences {
 }
 #[derive(Default)]
 pub(crate) struct Studio {
+    comparison: Option<Box<comparison::ComparisonPanel>>,
     lists: lists::Lists,
     desk: exchange::Desk,
     checks: checks::Checks,
@@ -118,6 +120,7 @@ enum Outcome {
     Prepared(Box<SolutionView>, OpenedFrom, Comparison),
     Invalid(String, String),
     Saved(String),
+    DocumentDiff(Box<comparison::ComparisonPanel>),
     Compared(Changes),
     Captured(String, Option<Visit>),
 }
@@ -301,6 +304,7 @@ impl Studio {
                 self.prefs.snapshots.truncate(12);
                 self.message = s;
             }
+            Ok(Outcome::DocumentDiff(d)) => self.compared_document(d),
             Ok(Outcome::Compared(c)) => {
                 self.basis = Basis::Manual;
                 self.changes = Some(c);
@@ -340,6 +344,7 @@ impl Studio {
             _ => None,
         };
         self.opened_from = origin;
+        self.comparison = None;
         self.lists = Default::default();
         self.reviews.invalidate();
         self.confirm = false;

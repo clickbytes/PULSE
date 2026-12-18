@@ -102,3 +102,7 @@ Rozwiń **Wejścia eksperymentu**, żeby sprawdzić wersję źródła i skróty 
 Po wybraniu S013 w widoku `fine` przejdź do **Konfiguracji**, podaj nową nazwę pliku i zaznacz zachowanie kopii. Po ponownym otwarciu zapisu PULSE przywróci ten sam eksperyment, widok i próbkę. Gdy wybrana próbka jest poza bieżącym widokiem, zapis i zlecenie sprawdzenia są niedostępne. Odzyskaj ją przez powrót do `fine` lub przycisk **Wstecz**.
 
 W **Weryfikacji** podaj ścieżkę nowej bazy poza katalogami źródeł i imię operatora. Zleć sprawdzenie i wykonaj je. Wynik odpowiada jednej obserwacji. Znaczenie wyniku dla tezy wymaga osobnej oceny. [Odtwarzanie próbek](EXPERIMENT-REPLAY.md) i [reguły sprawdzania](EXPERIMENT-CHECKS.md) opisują też polecenia CLI.
+
+## Zmiana konkretnej próbki
+
+Otwórz dokument i wybierz próbkę. W panelu historii wskaż wcześniejszy zapis i użyj **Compare selected document**. [Raport](DOCUMENT-COMPARISON.md) pokazuje oba źródła, zmiany tekstu i metadanych oraz wartości próbki. Ten sam alias w innym repozytorium ma osobną historię. Gdy manifest się zmienił, do odczytu niezachowanych danych podaj także mapę wcześniejszych źródeł. Brak danych, pusta wartość i brak wiersza to odrębne wyniki.

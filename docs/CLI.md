@@ -64,3 +64,5 @@ pulse retro /path/to/half-life-3 C-0012 --rev 9444f6d^
 pulse registry /path/to/time-matters --history
 pulse capture /path/to/half-life-3 C-0020 --state pulse-state.json
 ```
+
+For a [single document](DOCUMENT-COMPARISON.md), use `solution diff FILE --map LOCAL --state RECEIPT --select FULL_KEY [--sample ID] [--prior-map OLD_LOCAL]`. The JSON report distinguishes missing inputs from unchanged text and checks whether the two sample values use the same measurement and unit.

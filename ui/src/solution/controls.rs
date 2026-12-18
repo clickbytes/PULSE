@@ -180,6 +180,7 @@ impl Studio {
                             ))
                         });
                     }
+                    self.compare_selected(ui, l, &w);
                     let size: u64 = w
                         .receipt
                         .versions

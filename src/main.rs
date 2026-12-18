@@ -19,8 +19,11 @@ const USAGE: &str = "pulse <command> [options]
          [--actor NAME] [--finding FINDING --reason TEXT]
   solution neighbors <file> --map FILE --select KEY [--offset N] [--limit N] [--journal FILE --at SEQUENCE]
   solution capture <file> --map FILE --state FILE --experiment ID --view NAME --sample ID [--keep]
+  solution diff <file> --map FILE --state SNAPSHOT --select KEY [--sample ID] [--prior-map FILE]
   solution reviews <file> --journal FILE --at SEQUENCE [--through SEQUENCE]
-  solution inspect|capture|reopen|compare <file> [--map FILE] [--state FILE] [--keep] [--select KEY] [--sample ID]
+  solution inspect|reopen <file> [--map FILE]
+  solution compare <file> --map FILE --state SNAPSHOT
+  solution capture <file> --map FILE --state FILE [--keep] [--select KEY] [--sample ID]
   workspace <root> [--no-status] [--inbox]        every submodule against the commit the workspace pins;
                                                   --inbox adds what waits for a decision in each
   formats  <repo> [--rev REV]                     which record formats the repository uses

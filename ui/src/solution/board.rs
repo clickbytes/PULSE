@@ -95,7 +95,7 @@ impl Studio {
                 .auto_shrink([false, false])
                 .show(ui, f);
         };
-        let content = |ui: &mut Ui, b: &mut Board<'_>, lists: &mut lists::Lists| {
+        let mut content = |ui: &mut Ui, b: &mut Board<'_>, lists: &mut lists::Lists| {
             let key = b
                 .nav
                 .current
@@ -113,6 +113,13 @@ impl Studio {
                     .as_ref()
                     .and_then(|k| w.view.documents.get(k))
                 {
+                    if self
+                        .comparison
+                        .as_ref()
+                        .is_some_and(|c| c.matches(&b.nav.current) && c.show(ui, l))
+                    {
+                        self.comparison = None;
+                    }
                     b.document(ui, d)
                 } else {
                     let m = &w.manifest;

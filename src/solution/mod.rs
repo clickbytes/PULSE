@@ -1,5 +1,6 @@
 //! Portable solution contract. Local paths belong exclusively to the user's mapping.
 mod archive;
+pub mod compare;
 pub mod evidence;
 pub mod experiment;
 mod experiment_pin;
@@ -36,6 +37,7 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     let [action, file, opts @ ..] = args else {
         return Err(Error("solution <command> <file>".into()));
     };
+    let mut prior_map: Option<Mapping> = None;
     let mut map = Mapping::default();
     let mut state = None;
     let mut key = None;
@@ -48,8 +50,12 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     let mut journal = None;
     let mut at = None;
     let mut through = u64::MAX;
+    let mut seen = BTreeSet::new();
     let mut it = opts.iter();
     while let Some(k) = it.next() {
+        if !seen.insert(k.as_str()) {
+            return Err(Error(format!("repeated {k}")));
+        }
         if k == "--keep" {
             keep = true;
             continue;
@@ -70,37 +76,52 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
                     .parse()
                     .map_err(|_| Error("invalid --through sequence".into()))?
             }
+            "--prior-map" => prior_map = Some(serde_json::from_slice(&fs::read(v)?)?),
             "--map" => map = serde_json::from_slice(&fs::read(v)?)?,
             "--state" => state = Some(Path::new(v)),
-            "--select" => {
-                if key.replace(v.clone()).is_some() {
-                    return Err(Error("repeated --select".into()));
-                }
-            }
-            "--sample" => {
-                if sample.replace(v.clone()).is_some() {
-                    return Err(Error("repeated --sample".into()));
-                }
-            }
-            "--experiment" => {
-                if experiment.replace(v.as_str()).is_some() {
-                    return Err(Error("repeated --experiment".into()));
-                }
-            }
-            "--view" => {
-                if view.replace(v.as_str()).is_some() {
-                    return Err(Error("repeated --view".into()));
-                }
-            }
+            "--select" => key = Some(v.clone()),
+            "--sample" => sample = Some(v.clone()),
+            "--experiment" => experiment = Some(v.as_str()),
+            "--view" => view = Some(v.as_str()),
             "--offset" => offset = v.parse().map_err(|_| Error("invalid offset".into()))?,
             "--limit" => limit = v.parse().map_err(|_| Error("invalid limit".into()))?,
             _ => return Err(Error(format!("unknown option {k}"))),
         }
     }
-    if action != "capture" && (experiment.is_some() || view.is_some() || sample.is_some()) {
+    if action != "capture"
+        && (experiment.is_some() || view.is_some() || (action != "diff" && sample.is_some()))
+    {
         return Err(Error(
             "--experiment, --view and --sample are capture options".into(),
         ));
+    }
+    let allowed: &[&str] = match action.as_str() {
+        "check" => &[],
+        "inspect" | "reopen" => &["--map"],
+        "capture" => &[
+            "--map",
+            "--state",
+            "--keep",
+            "--select",
+            "--sample",
+            "--view",
+            "--experiment",
+        ],
+        "neighbors" => &[
+            "--map",
+            "--journal",
+            "--at",
+            "--select",
+            "--offset",
+            "--limit",
+        ],
+        "reviews" => &["--journal", "--at", "--through"],
+        "compare" => &["--map", "--state"],
+        "diff" => &["--map", "--prior-map", "--state", "--select", "--sample"],
+        _ => return Err(Error(format!("unknown solution command {action}"))),
+    };
+    if let Some(k) = seen.into_iter().find(|k| !allowed.contains(k)) {
+        return Err(Error(format!("unexpected {k} for solution {action}")));
     }
     if action == "capture"
         && (experiment.is_some() || view.is_some())
@@ -167,6 +188,28 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
                 w.save_selection(output, keep, key, sample)?;
             }
             Ok(json!(Receipt::read(output)?))
+        }
+        "diff" => {
+            let key = key.ok_or_else(|| Error("--select document key required".into()))?;
+            let empty = Mapping::default();
+            let before = Workspace::reopen_with(state()?, |r| {
+                let m = Manifest::parse(&r.manifest)?;
+                if m.lab_id != w.manifest.lab_id || m.solution_id != w.manifest.solution_id {
+                    return Err(Error("different solution identity".into()));
+                }
+                Ok(prior_map
+                    .as_ref()
+                    .unwrap_or(if r.manifest_hash == w.receipt.manifest_hash {
+                        &map
+                    } else {
+                        &empty
+                    }))
+            })?;
+            Ok(json!(w.compare_document(
+                &before,
+                &key,
+                sample.as_deref()
+            )?))
         }
         "compare" => Ok(json!(w.changes(&Receipt::read(state()?)?)?)),
         _ => Err(Error(format!("unknown solution command {action}"))),
