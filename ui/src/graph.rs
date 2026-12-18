@@ -141,6 +141,137 @@ fn short(t: &str, n: usize) -> String {
     }
 }
 
+/// True when the segment `a`-`b` passes through `r` (Liang-Barsky clipping).
+pub(crate) fn segment_hits_rect(a: Pos2, b: Pos2, r: Rect) -> bool {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let (mut t0, mut t1) = (0.0f32, 1.0f32);
+    for (p, q) in [
+        (-dx, a.x - r.min.x),
+        (dx, r.max.x - a.x),
+        (-dy, a.y - r.min.y),
+        (dy, r.max.y - a.y),
+    ] {
+        if p == 0.0 {
+            if q < 0.0 {
+                return false;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                if t > t1 {
+                    return false;
+                }
+                t0 = t0.max(t);
+            } else {
+                if t < t0 {
+                    return false;
+                }
+                t1 = t1.min(t);
+            }
+        }
+    }
+    t0 <= t1
+}
+
+/// The points of an edge from `a` to `b` that does not cross any of `obstacles` (the label
+/// rectangles of the other nodes): a straight line when it is clear, else bent round the
+/// corners of the rectangle in its way. A rectangle that cannot be passed leaves the line as it is.
+pub(crate) fn route_edge(a: Pos2, b: Pos2, obstacles: &[Rect]) -> Vec<Pos2> {
+    const MARGIN: f32 = 6.0;
+    let mut path = vec![a, b];
+    for _ in 0..obstacles.len() * 2 + 2 {
+        let hit = (0..path.len() - 1).find_map(|i| {
+            obstacles
+                .iter()
+                .find(|r| segment_hits_rect(path[i], path[i + 1], **r))
+                .map(|r| (i, *r))
+        });
+        let Some((i, r)) = hit else { break };
+        let (from, to) = (path[i], path[i + 1]);
+        let around = r.expand(MARGIN);
+        let corners = [
+            around.left_top(),
+            around.right_top(),
+            around.left_bottom(),
+            around.right_bottom(),
+        ];
+        let clear = |p: Pos2, q: Pos2| !segment_hits_rect(p, q, r);
+        let length = |ws: &[Pos2]| {
+            let mut at = from;
+            let mut sum = 0.0;
+            for w in ws.iter().chain(std::iter::once(&to)) {
+                sum += (*w - at).length();
+                at = *w;
+            }
+            sum
+        };
+        // One corner when it is enough, else the two corners of one side, the nearer first.
+        let mut options: Vec<Vec<Pos2>> = corners
+            .iter()
+            .filter(|w| clear(from, **w) && clear(**w, to))
+            .map(|w| vec![*w])
+            .collect();
+        if options.is_empty() {
+            for pair in [
+                [around.left_top(), around.right_top()],
+                [around.left_bottom(), around.right_bottom()],
+            ] {
+                let [w1, w2] = if (pair[0] - from).length() <= (pair[1] - from).length() {
+                    pair
+                } else {
+                    [pair[1], pair[0]]
+                };
+                if clear(from, w1) && clear(w1, w2) && clear(w2, to) {
+                    options.push(vec![w1, w2]);
+                }
+            }
+        }
+        let Some(best) = options
+            .into_iter()
+            .min_by(|x, y| length(x).total_cmp(&length(y)))
+        else {
+            break;
+        };
+        for (k, w) in best.into_iter().enumerate() {
+            path.insert(i + 1 + k, w);
+        }
+    }
+    path
+}
+
+/// The point half way along a polyline, and the direction of the segment it falls on.
+fn polyline_middle(path: &[Pos2]) -> (Pos2, egui::Vec2) {
+    let total: f32 = path.windows(2).map(|w| (w[1] - w[0]).length()).sum();
+    let mut left = total / 2.0;
+    for w in path.windows(2) {
+        let len = (w[1] - w[0]).length();
+        if left <= len || len == 0.0 {
+            let t = if len == 0.0 { 0.0 } else { left / len };
+            return (w[0] + (w[1] - w[0]) * t, (w[1] - w[0]).normalized());
+        }
+        left -= len;
+    }
+    (path[0], vec2(1.0, 0.0))
+}
+
+/// The scroll offset that keeps the anchor (the centre node) where it was on the screen when the
+/// zoom changes. `anchor_old` and `anchor_new` are its positions in the old and the new content;
+/// the result is kept inside the content and keeps the anchor inside the viewport.
+pub(crate) fn offset_after_zoom(
+    old_offset: egui::Vec2,
+    anchor_old: egui::Vec2,
+    anchor_new: egui::Vec2,
+    viewport: egui::Vec2,
+    content_new: egui::Vec2,
+) -> egui::Vec2 {
+    const EDGE: f32 = 40.0;
+    let on_screen = anchor_old - old_offset;
+    let lo = vec2(EDGE.min(viewport.x / 2.0), EDGE.min(viewport.y / 2.0));
+    let on_screen = on_screen.max(lo).min(viewport - lo);
+    let max = (content_new - viewport).max(vec2(0.0, 0.0));
+    (anchor_new - on_screen).max(vec2(0.0, 0.0)).min(max)
+}
+
 /// The Relations tab.
 pub fn relations(
     ui: &mut egui::Ui,
@@ -228,172 +359,247 @@ pub fn relations(
         .min(height / size.y)
         .clamp(FIT_MIN, FIT_MAX);
     let z = zoom.unwrap_or(fit);
-    let canvas = egui::ScrollArea::both()
+    // Zooming keeps the centre node where it was on the screen (and in view): the scroll offset
+    // is worked out from the last frame's zoom and anchor.
+    let view_key = egui::Id::unique("pulse-graph-view");
+    let bbox_centre = vec2((min.x + max.x) / 2.0, (min.y + max.y) / 2.0);
+    let centre_at = at.get(&g.center).map_or(egui::Vec2::ZERO, |q| q.to_vec2());
+    let viewport = vec2(ui.available_width(), height);
+    let content = (size * z).max(viewport);
+    let anchor = content / 2.0 + (centre_at - bbox_centre) * z;
+    let last = ui.data(|d| d.get_temp::<(String, f32, egui::Vec2, egui::Vec2)>(view_key));
+    // The new offset is applied one frame later, when the area knows the size of the new content
+    // (an offset beyond the end of the old content springs back).
+    let apply_key = egui::Id::unique("pulse-graph-apply");
+    let apply = ui.data_mut(|d| d.remove_temp::<egui::Vec2>(apply_key));
+    let pending = last
+        .filter(|(id, z_old, ..)| *id == g.center && (z_old - z).abs() > f32::EPSILON)
+        .map(|(_, _, anchor_old, offset_old)| {
+            offset_after_zoom(offset_old, anchor_old, anchor, viewport, content)
+        });
+    let mut area = egui::ScrollArea::both()
         .auto_shrink([false, false])
-        .max_height(height)
-        .show(ui, |ui| {
-            let avail = ui.available_size();
-            let (rect, _) = ui.allocate_exact_size((size * z).max(avail), Sense::hover());
-            let origin = rect.center() - vec2((min.x + max.x) / 2.0, (min.y + max.y) / 2.0) * z;
-            let p = ui.painter_at(rect);
-            let pos = |id: &str| at.get(id).map(|q| origin + q.to_vec2() * z);
-            let radius = |id: &str| z * if id == g.center { R_CENTER } else { R };
-            // The canvas: a flat fill, a dot grid anchored to the canvas (only the visible dots are
-            // drawn), and a violet glow behind the centre as a fan from the centre to a clear rim.
-            p.rect_filled(rect, CornerRadius::ZERO, CANVAS());
-            let vis = rect.intersect(ui.clip_rect());
-            let mut x = rect.left() + ((vis.left() - rect.left()) / GRID).floor().max(0.0) * GRID;
-            while x <= vis.right() {
-                let mut y = rect.top() + ((vis.top() - rect.top()) / GRID).floor().max(0.0) * GRID;
-                while y <= vis.bottom() {
-                    p.circle_filled(pos2(x, y), 0.9, DOT());
-                    y += GRID;
-                }
-                x += GRID;
+        .max_height(height);
+    if let Some(off) = apply {
+        area = area.scroll_offset(off);
+    }
+    if let Some(off) = pending {
+        ui.data_mut(|d| d.insert_temp(apply_key, off));
+        ui.ctx().request_repaint();
+    }
+    let canvas_out = area.show(ui, |ui| {
+        let avail = ui.available_size();
+        let (rect, _) = ui.allocate_exact_size((size * z).max(avail), Sense::hover());
+        let origin = rect.center() - vec2((min.x + max.x) / 2.0, (min.y + max.y) / 2.0) * z;
+        let p = ui.painter_at(rect);
+        let pos = |id: &str| at.get(id).map(|q| origin + q.to_vec2() * z);
+        let radius = |id: &str| z * if id == g.center { R_CENTER } else { R };
+        // The canvas: a flat fill, a dot grid anchored to the canvas (only the visible dots are
+        // drawn), and a violet glow behind the centre as a fan from the centre to a clear rim.
+        p.rect_filled(rect, CornerRadius::ZERO, CANVAS());
+        let vis = rect.intersect(ui.clip_rect());
+        let mut x = rect.left() + ((vis.left() - rect.left()) / GRID).floor().max(0.0) * GRID;
+        while x <= vis.right() {
+            let mut y = rect.top() + ((vis.top() - rect.top()) / GRID).floor().max(0.0) * GRID;
+            while y <= vis.bottom() {
+                p.circle_filled(pos2(x, y), 0.9, DOT());
+                y += GRID;
             }
-            let glow_at = pos(&g.center).unwrap_or(rect.center());
-            let mut glow = egui::epaint::Mesh::default();
-            glow.colored_vertex(glow_at, theme::ACCENT_SOFT().gamma_multiply(0.33));
-            for i in 0..GLOW_SEGMENTS {
-                let t = i as f32 / GLOW_SEGMENTS as f32 * std::f32::consts::TAU;
-                let rim = glow_at + vec2(t.cos(), t.sin()) * GLOW_RADIUS * z;
-                glow.colored_vertex(rim, Color32::TRANSPARENT);
-            }
-            for i in 0..GLOW_SEGMENTS {
-                glow.add_triangle(0, 1 + i, 1 + (i + 1) % GLOW_SEGMENTS);
-            }
-            p.add(egui::Shape::mesh(glow));
-            // Edges first, under the nodes, with the field name on a chip at the middle.
-            for e in &g.edges {
-                let (Some(a), Some(b)) = (pos(&e.from), pos(&e.to)) else {
-                    continue;
-                };
-                // A record that names itself has no line to draw.
-                if e.from == e.to {
-                    continue;
-                }
-                let d = (b - a).normalized();
-                let (a2, b2) = (a + d * radius(&e.from), b - d * (radius(&e.to) + 2.0));
-                let centre_link = e.from == g.center || e.to == g.center;
-                let color = if centre_link {
-                    theme::TEXT_3().gamma_multiply(0.7)
-                } else {
-                    theme::LINE_STRONG()
-                };
-                p.line_segment([a2, b2], Stroke::new(1.55, color));
-                let n = vec2(-d.y, d.x) * 4.0 * z;
-                p.add(egui::Shape::convex_polygon(
-                    vec![b2, b2 - d * 8.0 * z + n, b2 - d * 8.0 * z - n],
-                    color,
-                    Stroke::NONE,
-                ));
-                // Labels only on the centre's links: the outer ones converge on shared targets and
-                // their labels would overlap. Their field is in the node's hover text.
-                if !centre_link {
-                    continue;
-                }
-                let mid = a2 + (b2 - a2) * 0.5;
-                let text = p.layout_no_wrap(
-                    e.field.clone(),
-                    crate::fonts::sized(crate::fonts::Role::Small, crate::theme::size::SMALL() * z),
-                    CHIP_TEXT(),
-                );
-                let chip = Rect::from_center_size(mid, text.size() + vec2(8.0, 2.0) * z);
-                p.rect_filled(
-                    chip,
-                    CornerRadius::same(crate::theme::radius::WIDGET()),
-                    CHIP(),
-                );
-                p.galley(chip.center() - text.size() / 2.0, text, CHIP_TEXT());
-            }
-            for n in &g.nodes {
-                let Some(c) = pos(&n.id) else { continue };
-                let color = kind_color(&n.kind);
-                let hit = Rect::from_center_size(
-                    c + vec2(0.0, 12.0) * z,
-                    vec2(COL - 30.0, ROW - 8.0) * z,
-                );
-                let r = ui
-                    .interact(hit, ui.scope_id().with(("graph", &n.id)), Sense::click())
-                    .on_hover_text({
-                        let links: Vec<String> = g
-                            .edges
-                            .iter()
-                            .filter(|e| e.from == n.id)
-                            .map(|e| format!("{} {}", e.field, e.to))
-                            .collect();
-                        format!(
-                            "{} \u{b7} {} \u{b7} {}{}",
-                            n.id,
-                            n.kind,
-                            n.title,
-                            if links.is_empty() {
-                                String::new()
-                            } else {
-                                format!("\nnames: {}", links.join(", "))
-                            }
-                        )
-                    });
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, n.id.clone()));
-                let center = n.id == g.center;
+            x += GRID;
+        }
+        let glow_at = pos(&g.center).unwrap_or(rect.center());
+        let mut glow = egui::epaint::Mesh::default();
+        glow.colored_vertex(glow_at, theme::ACCENT_SOFT().gamma_multiply(0.33));
+        for i in 0..GLOW_SEGMENTS {
+            let t = i as f32 / GLOW_SEGMENTS as f32 * std::f32::consts::TAU;
+            let rim = glow_at + vec2(t.cos(), t.sin()) * GLOW_RADIUS * z;
+            glow.colored_vertex(rim, Color32::TRANSPARENT);
+        }
+        for i in 0..GLOW_SEGMENTS {
+            glow.add_triangle(0, 1 + i, 1 + (i + 1) % GLOW_SEGMENTS);
+        }
+        p.add(egui::Shape::mesh(glow));
+        // The rectangle each node's id and title take under its disc: an edge that is not
+        // the node's own goes round it, so a label never hides another node's edge.
+        let labels: Vec<(&str, Rect)> = g
+            .nodes
+            .iter()
+            .filter_map(|n| {
+                let c = pos(&n.id)?;
                 let nr = radius(&n.id);
-                // The selected record glows softly; every disc has a faint ring in its kind colour.
-                if center {
-                    for i in 1..=6 {
-                        p.circle_filled(c, nr + i as f32 * 3.5 * z, color.gamma_multiply(0.035));
-                    }
+                let id_font =
+                    crate::fonts::sized(crate::fonts::Role::Id, crate::theme::size::BODY() * z);
+                let mut r = text_rect(&p, c + vec2(0.0, nr + 10.0 * z), &n.id, id_font);
+                if z >= TITLES_FROM {
+                    let font = crate::fonts::sized(
+                        crate::fonts::Role::Small,
+                        crate::theme::size::SMALL() * z,
+                    );
+                    let title = node_title(n);
+                    r = r.union(text_rect(&p, c + vec2(0.0, nr + 26.0 * z), &title, font));
                 }
-                p.circle_stroke(
-                    c,
-                    nr + 5.0 * z,
-                    Stroke::new(
-                        3.0 * z,
-                        color.gamma_multiply(if center { 0.18 } else { 0.08 }),
-                    ),
-                );
-                p.circle_filled(c, nr, NODE_FILL());
-                p.circle_filled(c, nr, color.gamma_multiply(0.14));
-                p.circle_stroke(
-                    c,
-                    nr,
-                    Stroke::new(if center || r.hovered() { 2.0 } else { 1.3 }, color),
-                );
-                let side = if center { 23.0 } else { 18.0 };
-                let icon = Rect::from_center_size(c, vec2(side, side) * z);
-                crate::widgets::paint_icon(ui, crate::widgets::kind_icon(&n.kind), icon, color);
-                // The id in the one id style (`widgets::id_label`): medium, TEXT; the kind colour is on the icon.
+                Some((n.id.as_str(), r))
+            })
+            .collect();
+        // Edges first, under the nodes, with the field name on a chip at the middle.
+        for e in &g.edges {
+            let (Some(a), Some(b)) = (pos(&e.from), pos(&e.to)) else {
+                continue;
+            };
+            // A record that names itself has no line to draw.
+            if e.from == e.to {
+                continue;
+            }
+            let d = (b - a).normalized();
+            let (a2, b2) = (a + d * radius(&e.from), b - d * (radius(&e.to) + 2.0));
+            let centre_link = e.from == g.center || e.to == g.center;
+            let color = if centre_link {
+                theme::TEXT_3().gamma_multiply(0.7)
+            } else {
+                theme::LINE_STRONG()
+            };
+            let obstacles: Vec<Rect> = labels
+                .iter()
+                .filter(|(id, _)| *id != e.from && *id != e.to)
+                .map(|(_, r)| *r)
+                .collect();
+            let path = route_edge(a2, b2, &obstacles);
+            p.add(egui::Shape::line(path.clone(), Stroke::new(1.55, color)));
+            // The head points along the last segment.
+            let last = path[path.len() - 1];
+            let d = (last - path[path.len() - 2]).normalized();
+            let n = vec2(-d.y, d.x) * 4.0 * z;
+            p.add(egui::Shape::convex_polygon(
+                vec![last, last - d * 8.0 * z + n, last - d * 8.0 * z - n],
+                color,
+                Stroke::NONE,
+            ));
+            // Labels only on the centre's links: the outer ones converge on shared targets and
+            // their labels would overlap. Their field is in the node's hover text.
+            if !centre_link {
+                continue;
+            }
+            let (mid, _) = polyline_middle(&path);
+            let text = p.layout_no_wrap(
+                e.field.clone(),
+                crate::fonts::sized(crate::fonts::Role::Small, crate::theme::size::SMALL() * z),
+                CHIP_TEXT(),
+            );
+            let chip = Rect::from_center_size(mid, text.size() + vec2(8.0, 2.0) * z);
+            p.rect_filled(
+                chip,
+                CornerRadius::same(crate::theme::radius::WIDGET()),
+                CHIP(),
+            );
+            p.galley(chip.center() - text.size() / 2.0, text, CHIP_TEXT());
+        }
+        for n in &g.nodes {
+            let Some(c) = pos(&n.id) else { continue };
+            let color = kind_color(&n.kind);
+            let hit =
+                Rect::from_center_size(c + vec2(0.0, 12.0) * z, vec2(COL - 30.0, ROW - 8.0) * z);
+            let r = ui
+                .interact(hit, ui.scope_id().with(("graph", &n.id)), Sense::click())
+                .on_hover_text({
+                    let links: Vec<String> = g
+                        .edges
+                        .iter()
+                        .filter(|e| e.from == n.id)
+                        .map(|e| format!("{} {}", e.field, e.to))
+                        .collect();
+                    format!(
+                        "{} \u{b7} {} \u{b7} {}{}",
+                        n.id,
+                        n.kind,
+                        n.title,
+                        if links.is_empty() {
+                            String::new()
+                        } else {
+                            format!("\nnames: {}", links.join(", "))
+                        }
+                    )
+                });
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, n.id.clone()));
+            let center = n.id == g.center;
+            let nr = radius(&n.id);
+            // The selected record glows softly; every disc has a faint ring in its kind colour.
+            if center {
+                for i in 1..=6 {
+                    p.circle_filled(c, nr + i as f32 * 3.5 * z, color.gamma_multiply(0.035));
+                }
+            }
+            p.circle_stroke(
+                c,
+                nr + 5.0 * z,
+                Stroke::new(
+                    3.0 * z,
+                    color.gamma_multiply(if center { 0.18 } else { 0.08 }),
+                ),
+            );
+            p.circle_filled(c, nr, NODE_FILL());
+            p.circle_filled(c, nr, color.gamma_multiply(0.14));
+            p.circle_stroke(
+                c,
+                nr,
+                Stroke::new(if center || r.hovered() { 2.0 } else { 1.3 }, color),
+            );
+            let side = if center { 23.0 } else { 18.0 };
+            let icon = Rect::from_center_size(c, vec2(side, side) * z);
+            crate::widgets::paint_icon(ui, crate::widgets::kind_icon(&n.kind), icon, color);
+            // The id in the one id style (`widgets::id_label`): medium, TEXT; the kind colour is on the icon.
+            backed_text(
+                &p,
+                c + vec2(0.0, nr + 10.0 * z),
+                n.id.clone(),
+                crate::fonts::sized(crate::fonts::Role::Id, crate::theme::size::BODY() * z),
+                crate::theme::TEXT(),
+            );
+            if z >= TITLES_FROM {
+                let title = node_title(n);
                 backed_text(
                     &p,
-                    c + vec2(0.0, nr + 10.0 * z),
-                    n.id.clone(),
-                    crate::fonts::sized(crate::fonts::Role::Id, crate::theme::size::BODY() * z),
-                    crate::theme::TEXT(),
+                    c + vec2(0.0, nr + 26.0 * z),
+                    title,
+                    crate::fonts::sized(crate::fonts::Role::Small, crate::theme::size::SMALL() * z),
+                    TITLE(),
                 );
-                if z >= TITLES_FROM {
-                    let title = if n.present {
-                        short(&n.title, 28)
-                    } else {
-                        "no record at this revision".into()
-                    };
-                    backed_text(
-                        &p,
-                        c + vec2(0.0, nr + 26.0 * z),
-                        title,
-                        crate::fonts::sized(
-                            crate::fonts::Role::Small,
-                            crate::theme::size::SMALL() * z,
-                        ),
-                        TITLE(),
-                    );
-                }
-                if r.clicked() && !center && n.present {
-                    out.push(Command::Select(n.id.clone()));
-                }
             }
-        })
-        .inner_rect;
+            if r.clicked() && !center && n.present {
+                out.push(Command::Select(n.id.clone()));
+            }
+        }
+    });
+    ui.data_mut(|d| {
+        d.insert_temp(
+            view_key,
+            (
+                g.center.clone(),
+                z,
+                anchor,
+                pending.unwrap_or_else(|| canvas_out.state.clamped_offset()),
+            ),
+        )
+    });
+    let canvas = canvas_out.inner_rect;
     zoom_buttons(ui, acts, canvas, z);
     legend(ui, g);
+}
+
+/// The title line under a node.
+fn node_title(n: &pulse::view::GraphNode) -> String {
+    if n.present {
+        short(&n.title, 28)
+    } else {
+        "no record at this revision".into()
+    }
+}
+
+/// The rectangle `backed_text` covers for `text` centred on `at`.
+fn text_rect(p: &egui::Painter, at: Pos2, text: &str, font: FontId) -> Rect {
+    let size = p
+        .layout_no_wrap(text.to_owned(), font, Color32::WHITE)
+        .size();
+    Rect::from_center_size(at, size).expand2(vec2(3.0, 0.0))
 }
 
 /// Text centred on `at`, on a canvas-coloured backing so that edges do not run through it.
@@ -495,5 +701,101 @@ mod header_tests {
             header_counts(&view(25, 24, 1, true, 25)),
             "\u{b7} 25 records, 24 links, 1 hop, the nearest 25 shown"
         );
+    }
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::*;
+
+    #[test]
+    fn a_clear_edge_stays_straight() {
+        let r = Rect::from_min_max(pos2(40.0, 40.0), pos2(80.0, 60.0));
+        let path = route_edge(pos2(0.0, 0.0), pos2(100.0, 0.0), &[r]);
+        assert_eq!(path, vec![pos2(0.0, 0.0), pos2(100.0, 0.0)]);
+    }
+
+    #[test]
+    fn an_edge_goes_round_the_label_of_another_node() {
+        // A label sits right on the straight line from the left node to the right node.
+        let label = Rect::from_min_max(pos2(40.0, -10.0), pos2(80.0, 10.0));
+        let (a, b) = (pos2(0.0, 0.0), pos2(120.0, 0.0));
+        assert!(segment_hits_rect(a, b, label));
+        let path = route_edge(a, b, &[label]);
+        assert!(path.len() > 2, "the edge bends");
+        assert_eq!((path[0], *path.last().unwrap()), (a, b));
+        for w in path.windows(2) {
+            assert!(
+                !segment_hits_rect(w[0], w[1], label),
+                "{:?} to {:?} crosses the label",
+                w[0],
+                w[1]
+            );
+        }
+    }
+
+    #[test]
+    fn two_labels_in_a_row_are_both_avoided() {
+        let labels = [
+            Rect::from_min_max(pos2(30.0, -10.0), pos2(60.0, 10.0)),
+            Rect::from_min_max(pos2(90.0, -10.0), pos2(120.0, 10.0)),
+        ];
+        let path = route_edge(pos2(0.0, 0.0), pos2(150.0, 0.0), &labels);
+        for w in path.windows(2) {
+            for l in &labels {
+                assert!(!segment_hits_rect(w[0], w[1], *l));
+            }
+        }
+    }
+
+    #[test]
+    fn segments_touching_a_rectangle_are_found() {
+        let r = Rect::from_min_max(pos2(0.0, 0.0), pos2(10.0, 10.0));
+        assert!(segment_hits_rect(pos2(-5.0, 5.0), pos2(15.0, 5.0), r));
+        assert!(
+            segment_hits_rect(pos2(5.0, 5.0), pos2(6.0, 6.0), r),
+            "inside"
+        );
+        assert!(!segment_hits_rect(pos2(-5.0, 11.0), pos2(15.0, 11.0), r));
+        assert!(!segment_hits_rect(pos2(-5.0, -5.0), pos2(-1.0, 20.0), r));
+    }
+
+    #[test]
+    fn zooming_keeps_the_centre_node_where_it_was_on_the_screen() {
+        let viewport = vec2(500.0, 400.0);
+        // The node was at (400, 300) in the content, scrolled by (150, 100): it showed at (250, 200).
+        let old_offset = vec2(150.0, 100.0);
+        let anchor_old = vec2(400.0, 300.0);
+        // Zoomed by 1.25: the node is now at (500, 375) in a larger content.
+        let anchor_new = anchor_old * 1.25;
+        let content_new = vec2(1200.0, 900.0);
+        let off = offset_after_zoom(old_offset, anchor_old, anchor_new, viewport, content_new);
+        assert_eq!(anchor_new - off, vec2(250.0, 200.0));
+        // Without the correction the node would have drifted.
+        assert_ne!(anchor_new - old_offset, vec2(250.0, 200.0));
+    }
+
+    #[test]
+    fn zooming_out_keeps_the_offset_inside_the_content_and_the_node_in_view() {
+        let viewport = vec2(500.0, 400.0);
+        // Zoomed out so far that the content is smaller than the viewport: no scrolling.
+        let off = offset_after_zoom(
+            vec2(600.0, 500.0),
+            vec2(900.0, 700.0),
+            vec2(250.0, 200.0),
+            viewport,
+            vec2(500.0, 400.0),
+        );
+        assert_eq!(off, vec2(0.0, 0.0));
+        // A node that was at the very edge of the screen is brought inside it.
+        let off = offset_after_zoom(
+            vec2(0.0, 0.0),
+            vec2(499.0, 10.0),
+            vec2(998.0, 20.0),
+            viewport,
+            vec2(2000.0, 1000.0),
+        );
+        let on_screen = vec2(998.0, 20.0) - off;
+        assert!(on_screen.x <= 460.0 && on_screen.y < 400.0, "{on_screen:?}");
     }
 }

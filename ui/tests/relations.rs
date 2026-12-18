@@ -284,3 +284,47 @@ fn a_truncated_relations_header_names_the_limit_of_the_view() {
     );
     assert!(h.query_by_label_contains(&expect).is_some(), "{expect}");
 }
+
+/// Zooming in keeps the centre node in the canvas (the scroll offset used to stay where it was, so
+/// the node slid away from the view).
+#[test]
+fn zooming_in_keeps_the_centre_node_in_view() {
+    let (_t, repo) = clone_bundle("half-life-3");
+    let app = PulseApp::new(Some(&repo));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+    settle(&mut h);
+    h.state_mut()
+        .model
+        .run(pulse::command::Command::Select("C-0013".into()));
+    settle(&mut h);
+    h.get_by_label("Relations").click();
+    settle(&mut h);
+    for step in 0..6 {
+        let hops = h.get_by_label("2 hops").rect();
+        let fit = h.get_by_label("Fit").rect();
+        let history = h.query_all_by_label("History").next().unwrap().rect();
+        let canvas = egui::Rect::from_min_max(
+            egui::pos2(hops.left() - 12.0, hops.bottom()),
+            egui::pos2(fit.right() + 12.0, history.top()),
+        );
+        let centre = h
+            .query_all_by_label("C-0013")
+            .map(|n| n.rect().center())
+            .find(|p| p.x >= canvas.left() && p.x <= canvas.right() && p.y >= canvas.top());
+        let centre = centre.unwrap_or_else(|| {
+            let all: Vec<_> = h.query_all_by_label("C-0013").map(|n| n.rect()).collect();
+            panic!("no centre node at zoom step {step}: {all:?} in {canvas:?}")
+        });
+        assert!(
+            canvas.contains(centre),
+            "step {step}: the centre node {centre:?} left the canvas {canvas:?}"
+        );
+        h.get_by_label("Zoom in").click();
+        settle(&mut h);
+        h.run();
+    }
+}

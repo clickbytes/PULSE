@@ -20,8 +20,7 @@ Status: written 2026-12-16 from two screenshots the owner sent:
 
 **Open:**
 - The chips keep "(on)" and "(off)" because tests and UI-WALKTHROUGH.md quote them.
-- The Queue tab's accessible name is now "Queue 11": egui does not reserve room for an empty section.
-- Graph: zooming does not re-centre the scroll position, and edges can pass under node labels (the labels are backed, the column layout is unchanged).
+- Closed on 2026-12-18 (wave 1): the Queue tab's accessible name reads "Queue, 11 records", and the active tab is marked selected. Zooming the graph keeps the centre node where it was on screen. Edges bend round the labels of other nodes.
 
 The owner's verdict: "our application lacks depth". This file compares the two by region and names the causes. It ends with an ordering plan. The tokens it cites are in [THEME.md](THEME.md) section 3, and the extract it rests on is the prototype's CSS.
 
@@ -87,7 +86,7 @@ graph LR
 | D2 | `widgets::section_band`: a full-width `#252730` band, 28 px, with a drawn chevron and a tracked caption. Used by the Explorer sections and the Queue groups ("Needs you", "Waiting") | Snapshot |
 | D3 | `widgets::tree_row`: 31 px; a kind icon (SVG from the prototype: target for claims, alert for conflicts, file for sources, and so on); the id in medium weight and bright text; the title as a muted second part in a shorter cut; a right slot for a dot or a count. The sidebar defaults to 260 px, and the saved width is clamped to at most 320 | Snapshot; the Explorer tests still click by id |
 | D4 | Header: the logo, the project as a lab-style switcher, and the filter centred, wider, with a search icon and a "Ctrl K" hint on the right. "Open…" and the revision become ghost buttons with icons. The chips drop "(off)" and show their state by fill | Snapshot; the labels the tests use are kept or the tests updated |
-| D5 | Tab titles carry an icon and, for the Queue, a count ("Queue 11"); a 1 px divider after each tab | Snapshot |
+| D5 | Tab titles carry an icon and, for the Queue, a count (drawn as "Queue 11", named "Queue, 11 records" for assistive technology); a 1 px divider after each tab | Snapshot |
 | D6 | Inspector as a card. Head row: id chip with the kind on the right. Then the title, the statement, and status with a revisions count from the History. A full-width primary "Show relations" button. "DIRECT RELATIONS" lists the declared links of 1 hop from `Session::graph`, one row each with separators | Snapshot; a test for the relations rows |
 | D7 | History as a "Timeline" card: a head row, rows with id chips and separators, and its height fitted to the content (the bottom split shrinks to it) | Snapshot |
 | D8 | Status bar: a project icon and "project / revision" on the left, the full path on hover, actions on the right | Snapshot |
