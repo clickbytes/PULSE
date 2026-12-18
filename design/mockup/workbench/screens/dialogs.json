@@ -15,100 +15,39 @@
     "palette": {
       "id": "dlg.palette",
       "type": "Dialog",
-      "props": {
-        "title": "Go to · Commands"
-      },
+      "props": {"title": "Go to · Commands"},
       "children": [
         {
           "type": "Row",
-          "props": {
-            "style": "tools",
-            "wrap": true
-          },
+          "props": {"style": "tools", "wrap": true},
           "children": [
             {
               "id": "dlg.palette.mode.go",
               "type": "Button",
-              "props": {
-                "label": "Go to record",
-                "variant": "soft",
-                "active": {
-                  "path": "$paletteMode",
-                  "eq": ""
-                }
-              },
-              "on": {
-                "click": [
-                  {
-                    "do": "set",
-                    "state": "paletteMode",
-                    "value": ""
-                  }
-                ]
-              }
+              "props": {"label": "Go to record", "variant": "soft", "active": {"path": "$paletteMode", "eq": ""}},
+              "on": {"click": [{"do": "set", "state": "paletteMode", "value": ""}]}
             },
             {
               "id": "dlg.palette.mode.cmd",
               "type": "Button",
-              "props": {
-                "label": "> Commands",
-                "variant": "soft",
-                "active": {
-                  "path": "$paletteMode",
-                  "eq": ">"
-                }
-              },
-              "on": {
-                "click": [
-                  {
-                    "do": "set",
-                    "state": "paletteMode",
-                    "value": ">"
-                  }
-                ]
-              }
+              "props": {"label": "> Commands", "variant": "soft", "active": {"path": "$paletteMode", "eq": ">"}},
+              "on": {"click": [{"do": "set", "state": "paletteMode", "value": ">"}]}
             },
             {
-              "id": "dlg.palette.mode.sample-parts",
+              "id": "dlg.palette.mode.parts",
               "type": "Button",
               "props": {
-                "label": "@ Parts of this document",
+                "label": "Parts of this document",
                 "variant": "soft",
-                "active": {
-                  "path": "$paletteMode",
-                  "eq": "parts"
-                }
+                "active": {"path": "$paletteMode", "eq": "parts"}
               },
-              "on": {
-                "click": [
-                  {
-                    "do": "set",
-                    "state": "paletteMode",
-                    "value": "parts"
-                  }
-                ]
-              }
+              "on": {"click": [{"do": "set", "state": "paletteMode", "value": "parts"}]}
             },
             {
               "id": "dlg.palette.mode.sample",
               "type": "Button",
-              "props": {
-                "label": ": Samples",
-                "variant": "soft",
-                "active": {
-                  "path": "$paletteMode",
-                  "eq": ":"
-                }
-              },
-              "on": {
-                "click": [
-                  {
-                    "do": "set",
-                    "state": "paletteMode",
-                    "value": ":"
-                  }
-                ]
-              }
+              "props": {"label": ": Samples", "variant": "soft", "active": {"path": "$paletteMode", "eq": ":"}},
+              "on": {"click": [{"do": "set", "state": "paletteMode", "value": ":"}]}
             }
           ]
         },
@@ -120,28 +59,18 @@
             "placeholder": "Type to filter. Prefix > for commands, @ for parts of this document, : for samples."
           },
           "on": {
-            "enter": [
-              {
-                "do": "toast",
-                "text": "Runs the first match of the filtered list (filtering is not modelled)"
-              }
-            ]
+            "enter": [{"do": "toast", "text": "Runs the first match of the filtered list (filtering is not modelled)"}]
           },
           "children": [
             {
               "id": "dlg.palette.modes",
               "type": "Switch",
-              "props": {
-                "on": "$paletteMode"
-              },
+              "props": {"on": "$paletteMode"},
               "cases": {
                 "": [
                   {
                     "type": "Repeat",
-                    "props": {
-                      "over": "commands.go",
-                      "as": "r"
-                    },
+                    "props": {"over": "commands.go", "as": "r"},
                     "template": [
                       {
                         "type": "ResultRow",
@@ -154,18 +83,9 @@
                         },
                         "on": {
                           "click": [
-                            {
-                              "do": "hide"
-                            },
-                            {
-                              "do": "open",
-                              "doc": "@r.doc"
-                            },
-                            {
-                              "do": "set",
-                              "state": "selection",
-                              "value": "@r.selection"
-                            }
+                            {"do": "hide"},
+                            {"do": "open", "doc": "@r.doc"},
+                            {"do": "set", "state": "selection", "value": "@r.selection"}
                           ]
                         }
                       }
@@ -177,10 +97,7 @@
                 ">": [
                   {
                     "type": "Repeat",
-                    "props": {
-                      "over": "commands.run",
-                      "as": "r"
-                    },
+                    "props": {"over": "commands.run", "as": "r"},
                     "template": [
                       {
                         "type": "ResultRow",
@@ -192,23 +109,14 @@
                         },
                         "on": {
                           "click": [
-                            {
-                              "do": "hide"
-                            },
+                            {"do": "hide"},
                             {
                               "do": "set",
                               "state": "activity",
                               "value": "@r.cmd",
                               "when": {
                                 "path": "@r.cmd",
-                                "in": [
-                                  "explorer",
-                                  "search",
-                                  "history",
-                                  "checks",
-                                  "review",
-                                  "records"
-                                ]
+                                "in": ["explorer", "search", "history", "checks", "review", "records"]
                               }
                             },
                             {
@@ -217,146 +125,59 @@
                               "value": true,
                               "when": {
                                 "path": "@r.cmd",
-                                "in": [
-                                  "explorer",
-                                  "search",
-                                  "history",
-                                  "checks",
-                                  "review",
-                                  "records"
-                                ]
+                                "in": ["explorer", "search", "history", "checks", "review", "records"]
                               }
                             },
-                            {
-                              "do": "toggle",
-                              "state": "sidebar",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "sidebar"
-                              }
-                            },
-                            {
-                              "do": "toggle",
-                              "state": "panelOpen",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "panel"
-                              }
-                            },
-                            {
-                              "do": "toggle",
-                              "state": "properties",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "properties"
-                              }
-                            },
-                            {
-                              "do": "toggle",
-                              "state": "split",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "split"
-                              }
-                            },
+                            {"do": "toggle", "state": "sidebar", "when": {"path": "@r.cmd", "eq": "sidebar"}},
+                            {"do": "toggle", "state": "panelOpen", "when": {"path": "@r.cmd", "eq": "panel"}},
+                            {"do": "toggle", "state": "properties", "when": {"path": "@r.cmd", "eq": "properties"}},
+                            {"do": "toggle", "state": "split", "when": {"path": "@r.cmd", "eq": "split"}},
                             {
                               "do": "set",
                               "state": "panelOpen",
                               "value": true,
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "problems"
-                              }
+                              "when": {"path": "@r.cmd", "eq": "problems"}
                             },
                             {
                               "do": "set",
                               "state": "panelTab",
                               "value": "problems",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "problems"
-                              }
+                              "when": {"path": "@r.cmd", "eq": "problems"}
                             },
                             {
                               "do": "set",
                               "state": "compare",
-                              "value": [
-                                "C-017@1",
-                                "C-017@2"
-                              ],
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "compare"
-                              }
+                              "value": ["C-017@1", "C-017@2"],
+                              "when": {"path": "@r.cmd", "eq": "compare"}
                             },
-                            {
-                              "do": "open",
-                              "doc": "Compare",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "compare"
-                              }
-                            },
-                            {
-                              "do": "open",
-                              "doc": "C-017",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "impact"
-                              }
-                            },
+                            {"do": "open", "doc": "Compare", "when": {"path": "@r.cmd", "eq": "compare"}},
+                            {"do": "open", "doc": "C-017", "when": {"path": "@r.cmd", "eq": "impact"}},
                             {
                               "do": "set",
                               "state": "impact",
                               "value": true,
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "impact"
-                              }
+                              "when": {"path": "@r.cmd", "eq": "impact"}
                             },
                             {
                               "do": "set",
-                              "state": "reviewedAt",
-                              "value": "{changes.reviewedAt}",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "mark"
-                              }
+                              "state": "seenAt",
+                              "value": "{changes.seenAt}",
+                              "when": {"path": "@r.cmd", "eq": "mark"}
                             },
                             {
                               "do": "simulate",
-                              "effect": "Record a confirmed visit at {changes.reviewedAt} (ui/src/solution/visits.rs)",
-                              "text": "Marked as reviewed",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "mark"
-                              }
+                              "effect": "Record a confirmed visit at {changes.seenAt} (ui/src/solution/visits.rs)",
+                              "text": "Marked as seen",
+                              "when": {"path": "@r.cmd", "eq": "mark"}
                             },
                             {
                               "do": "simulate",
                               "effect": "Queue a local verification task and recompute the checks (no agent)",
                               "text": "Run check",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "run-check"
-                              }
+                              "when": {"path": "@r.cmd", "eq": "run-check"}
                             },
-                            {
-                              "do": "dialog",
-                              "id": "settings",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "settings"
-                              }
-                            },
-                            {
-                              "do": "dialog",
-                              "id": "help",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "help"
-                              }
-                            }
+                            {"do": "dialog", "id": "settings", "when": {"path": "@r.cmd", "eq": "settings"}},
+                            {"do": "dialog", "id": "help", "when": {"path": "@r.cmd", "eq": "help"}}
                           ]
                         }
                       }
@@ -368,27 +189,15 @@
                 "parts": [
                   {
                     "type": "Repeat",
-                    "props": {
-                      "over": "outline[$doc]",
-                      "as": "r"
-                    },
+                    "props": {"over": "outline[$doc]", "as": "r"},
                     "template": [
                       {
                         "type": "ResultRow",
-                        "props": {
-                          "icon": "{@r.icon}",
-                          "label": "{@r.label}",
-                          "detail": "part of {docinfo[$doc].label}"
-                        },
+                        "props": {"icon": "{@r.icon}", "label": "{@r.label}", "detail": "part of {docinfo[$doc].label}"},
                         "on": {
                           "click": [
-                            {
-                              "do": "hide"
-                            },
-                            {
-                              "do": "toast",
-                              "text": "Reveal '{@r.label}' in the editor (scrolling is not modelled)"
-                            }
+                            {"do": "hide"},
+                            {"do": "toast", "text": "Reveal '{@r.label}' in the editor (scrolling is not modelled)"}
                           ]
                         }
                       }
@@ -397,25 +206,15 @@
                   },
                   {
                     "type": "Empty",
-                    "props": {
-                      "text": "This document has no parts."
-                    },
-                    "when": {
-                      "not": {
-                        "path": "outline[$doc]",
-                        "truthy": true
-                      }
-                    },
+                    "props": {"text": "This document has no parts."},
+                    "when": {"not": {"path": "outline[$doc]", "truthy": true}},
                     "origin": "computed"
                   }
                 ],
                 ":": [
                   {
                     "type": "Repeat",
-                    "props": {
-                      "over": "seed.scan",
-                      "as": "s"
-                    },
+                    "props": {"over": "seed.scan", "as": "s"},
                     "template": [
                       {
                         "type": "ResultRow",
@@ -427,23 +226,10 @@
                         },
                         "on": {
                           "click": [
-                            {
-                              "do": "hide"
-                            },
-                            {
-                              "do": "open",
-                              "doc": "Data"
-                            },
-                            {
-                              "do": "set",
-                              "state": "point",
-                              "value": "@s.i"
-                            },
-                            {
-                              "do": "set",
-                              "state": "selection",
-                              "value": "@s.id"
-                            }
+                            {"do": "hide"},
+                            {"do": "open", "doc": "Data"},
+                            {"do": "set", "state": "point", "value": "@s.i"},
+                            {"do": "set", "state": "selection", "value": "@s.id"}
                           ]
                         }
                       }
@@ -455,10 +241,7 @@
               }
             }
           ],
-          "a11y": {
-            "role": "combobox",
-            "name": "Command palette"
-          },
+          "a11y": {"role": "combobox", "name": "Command palette"},
           "note": "The viewer lists every entry of the mode; typing does not filter. Mode @ (parts of the open document) cannot be set by an action, because a literal @ reads as a path; it is shown by the shot palette-parts."
         }
       ],
@@ -467,76 +250,38 @@
         "phase": "S1",
         "status": "partial",
         "pulse": "ui/src/suggest.rs; ui/src/solution/navigation.rs search_keys",
-        "note": "Command palette with four modes: records and documents, > commands with shortcuts, @ parts of the open document, : samples."
+        "note": "Command palette with four modes: records and documents, > commands with shortcuts, parts of the open document (mode parts), : samples."
       }
     },
     "help": {
       "id": "dlg.help",
       "type": "Dialog",
-      "props": {
-        "title": "Keyboard and help"
-      },
+      "props": {"title": "Keyboard and help"},
       "children": [
-        {
-          "type": "Label",
-          "props": {
-            "text": "Keyboard"
-          }
-        },
+        {"type": "Label", "props": {"text": "Keyboard"}},
         {
           "type": "Repeat",
-          "props": {
-            "over": "shortcuts",
-            "as": "s"
-          },
+          "props": {"over": "shortcuts", "as": "s"},
           "template": [
             {
               "type": "Row",
-              "props": {
-                "style": "xrow",
-                "wrap": true
-              },
+              "props": {"style": "xrow", "wrap": true},
               "children": [
-                {
-                  "type": "Kbd",
-                  "props": {
-                    "keys": "{@s.keys}"
-                  }
-                },
-                {
-                  "type": "Text",
-                  "props": {
-                    "text": "{@s.text}",
-                    "style": "small"
-                  }
-                }
+                {"type": "Kbd", "props": {"keys": "{@s.keys}"}},
+                {"type": "Text", "props": {"text": "{@s.text}", "style": "small"}}
               ]
             }
           ],
           "origin": "declared",
           "note": "The keys of mockup.json; the last two rows are not bound in the mockup."
         },
-        {
-          "type": "Hairline"
-        },
-        {
-          "type": "Label",
-          "props": {
-            "text": "What the origin badges mean"
-          }
-        },
+        {"type": "Hairline"},
+        {"type": "Label", "props": {"text": "What the origin badges mean"}},
         {
           "type": "Row",
-          "props": {
-            "style": "xrow"
-          },
+          "props": {"style": "xrow"},
           "children": [
-            {
-              "type": "OriginBadge",
-              "props": {
-                "origin": "recorded"
-              }
-            },
+            {"type": "OriginBadge", "props": {"origin": "recorded"}},
             {
               "type": "Text",
               "props": {
@@ -548,37 +293,20 @@
         },
         {
           "type": "Row",
-          "props": {
-            "style": "xrow"
-          },
+          "props": {"style": "xrow"},
           "children": [
-            {
-              "type": "OriginBadge",
-              "props": {
-                "origin": "computed"
-              }
-            },
+            {"type": "OriginBadge", "props": {"origin": "computed"}},
             {
               "type": "Text",
-              "props": {
-                "text": "PULSE derives it on every read from recorded data and a method.",
-                "style": "small"
-              }
+              "props": {"text": "PULSE derives it on every read from recorded data and a method.", "style": "small"}
             }
           ]
         },
         {
           "type": "Row",
-          "props": {
-            "style": "xrow"
-          },
+          "props": {"style": "xrow"},
           "children": [
-            {
-              "type": "OriginBadge",
-              "props": {
-                "origin": "declared"
-              }
-            },
+            {"type": "OriginBadge", "props": {"origin": "declared"}},
             {
               "type": "Text",
               "props": {
@@ -590,49 +318,24 @@
         },
         {
           "type": "Row",
-          "props": {
-            "style": "xrow"
-          },
+          "props": {"style": "xrow"},
           "children": [
-            {
-              "type": "OriginBadge",
-              "props": {
-                "origin": "simulated"
-              }
-            },
-            {
-              "type": "Text",
-              "props": {
-                "text": "Prototype only: nothing real stands behind it.",
-                "style": "small"
-              }
-            }
+            {"type": "OriginBadge", "props": {"origin": "simulated"}},
+            {"type": "Text", "props": {"text": "Prototype only: nothing real stands behind it.", "style": "small"}}
           ]
         },
         {
           "type": "Row",
-          "props": {
-            "style": "xrow"
-          },
+          "props": {"style": "xrow"},
           "children": [
-            {
-              "type": "OriginBadge",
-              "props": {
-                "origin": "absent"
-              }
-            },
+            {"type": "OriginBadge", "props": {"origin": "absent"}},
             {
               "type": "Text",
-              "props": {
-                "text": "PULSE has no such thing; the mockup shows it only to talk about it.",
-                "style": "small"
-              }
+              "props": {"text": "PULSE has no such thing; the mockup shows it only to talk about it.", "style": "small"}
             }
           ]
         },
-        {
-          "type": "Hairline"
-        },
+        {"type": "Hairline"},
         {
           "type": "Text",
           "props": {
@@ -653,17 +356,9 @@
     "settings": {
       "id": "dlg.settings",
       "type": "Dialog",
-      "props": {
-        "title": "Settings"
-      },
+      "props": {"title": "Settings"},
       "children": [
-        {
-          "type": "KeyValue",
-          "props": {
-            "key": "Mode",
-            "value": "local · read only"
-          }
-        },
+        {"type": "KeyValue", "props": {"key": "Mode", "value": "local · read only"}},
         {
           "type": "KeyValue",
           "props": {
@@ -673,88 +368,35 @@
         },
         {
           "type": "KeyValue",
-          "props": {
-            "key": "Writes",
-            "value": "PULSE writes only its own stores; sources are never changed"
-          }
+          "props": {"key": "Writes", "value": "PULSE writes only its own stores; sources are never changed"}
         },
         {
           "type": "Row",
-          "props": {
-            "style": "tools",
-            "wrap": true
-          },
+          "props": {"style": "tools", "wrap": true},
           "children": [
             {
               "id": "dlg.settings.reset",
               "type": "Button",
-              "props": {
-                "label": "Reset layout",
-                "variant": "soft"
-              },
+              "props": {"label": "Reset layout", "variant": "soft"},
               "on": {
                 "click": [
-                  {
-                    "do": "set",
-                    "state": "sidebar",
-                    "value": true
-                  },
-                  {
-                    "do": "set",
-                    "state": "properties",
-                    "value": true
-                  },
-                  {
-                    "do": "set",
-                    "state": "panelOpen",
-                    "value": true
-                  },
-                  {
-                    "do": "set",
-                    "state": "panelMax",
-                    "value": false
-                  },
-                  {
-                    "do": "set",
-                    "state": "split",
-                    "value": false
-                  },
-                  {
-                    "do": "set",
-                    "state": "activity",
-                    "value": "explorer"
-                  },
-                  {
-                    "do": "set",
-                    "state": "panelTab",
-                    "value": "problems"
-                  },
-                  {
-                    "do": "hide"
-                  }
+                  {"do": "set", "state": "sidebar", "value": true},
+                  {"do": "set", "state": "properties", "value": true},
+                  {"do": "set", "state": "panelOpen", "value": true},
+                  {"do": "set", "state": "panelMax", "value": false},
+                  {"do": "set", "state": "split", "value": false},
+                  {"do": "set", "state": "activity", "value": "explorer"},
+                  {"do": "set", "state": "panelTab", "value": "problems"},
+                  {"do": "hide"}
                 ]
               },
-              "plan": {
-                "phase": "S1",
-                "status": "planned",
-                "pulse": "src/command.rs"
-              }
+              "plan": {"phase": "S1", "status": "planned", "pulse": "src/command.rs"}
             },
             {
               "id": "dlg.settings.help",
               "type": "Button",
-              "props": {
-                "label": "Keyboard and help",
-                "variant": "soft"
-              },
-              "on": {
-                "click": [
-                  {
-                    "do": "dialog",
-                    "id": "help"
-                  }
-                ]
-              }
+              "props": {"label": "Keyboard and help", "variant": "soft"},
+              "on": {"click": [{"do": "dialog", "id": "help"}]}
             }
           ]
         }
@@ -770,29 +412,14 @@
     "ask": {
       "id": "dlg.ask",
       "type": "Dialog",
-      "props": {
-        "title": "Request independent check · {$dialogArgs.k}"
-      },
+      "props": {"title": "Request independent check · {$dialogArgs.k}"},
       "children": [
-        {
-          "type": "Text",
-          "props": {
-            "text": "{$dialogArgs.context}",
-            "style": "p"
-          }
-        },
+        {"type": "Text", "props": {"text": "{$dialogArgs.context}", "style": "p"}},
         {
           "id": "dlg.ask.text",
           "type": "TextArea",
-          "props": {
-            "value": "$dialogArgs.text",
-            "rows": 4,
-            "label": "Check to request"
-          },
-          "a11y": {
-            "role": "textbox",
-            "name": "Check to request"
-          }
+          "props": {"value": "$dialogArgs.text", "rows": 4, "label": "Check to request"},
+          "a11y": {"role": "textbox", "name": "Check to request"}
         },
         {
           "type": "Text",
@@ -805,18 +432,12 @@
         },
         {
           "type": "Row",
-          "props": {
-            "style": "tools",
-            "wrap": true
-          },
+          "props": {"style": "tools", "wrap": true},
           "children": [
             {
               "id": "dlg.ask.queue",
               "type": "Button",
-              "props": {
-                "label": "Create local verification task",
-                "variant": "primary"
-              },
+              "props": {"label": "Create local verification task", "variant": "primary"},
               "on": {
                 "click": [
                   {
@@ -824,41 +445,18 @@
                     "effect": "Queue a local verification task for the frozen sample (verification::Action::Queue)",
                     "text": "Task created"
                   },
-                  {
-                    "do": "hide"
-                  },
-                  {
-                    "do": "set",
-                    "state": "panelOpen",
-                    "value": true
-                  },
-                  {
-                    "do": "set",
-                    "state": "panelTab",
-                    "value": "tasks"
-                  }
+                  {"do": "hide"},
+                  {"do": "set", "state": "panelOpen", "value": true},
+                  {"do": "set", "state": "panelTab", "value": "tasks"}
                 ]
               },
-              "plan": {
-                "phase": "S2",
-                "status": "planned",
-                "pulse": "src/verification.rs Action::Queue"
-              }
+              "plan": {"phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Queue"}
             },
             {
               "id": "dlg.ask.cancel",
               "type": "Button",
-              "props": {
-                "label": "Cancel",
-                "variant": "outline"
-              },
-              "on": {
-                "click": [
-                  {
-                    "do": "hide"
-                  }
-                ]
-              }
+              "props": {"label": "Cancel", "variant": "outline"},
+              "on": {"click": [{"do": "hide"}]}
             }
           ]
         }
@@ -875,9 +473,7 @@
     "job": {
       "id": "dlg.job",
       "type": "Dialog",
-      "props": {
-        "title": "Agent task (prototype)"
-      },
+      "props": {"title": "Agent task (prototype)"},
       "children": [
         {
           "type": "Text",
@@ -899,17 +495,8 @@
         {
           "id": "dlg.job.close",
           "type": "Button",
-          "props": {
-            "label": "Close",
-            "variant": "outline"
-          },
-          "on": {
-            "click": [
-              {
-                "do": "hide"
-              }
-            ]
-          }
+          "props": {"label": "Close", "variant": "outline"},
+          "on": {"click": [{"do": "hide"}]}
         }
       ],
       "origin": "absent",
@@ -922,16 +509,11 @@
     "probe": {
       "id": "dlg.probe",
       "type": "Dialog",
-      "props": {
-        "title": "LINKZ probe (prototype)"
-      },
+      "props": {"title": "LINKZ probe (prototype)"},
       "children": [
         {
           "type": "Text",
-          "props": {
-            "text": "LINKZ probes arrive with milestone M4.",
-            "style": "p"
-          },
+          "props": {"text": "LINKZ probes arrive with milestone M4.", "style": "p"},
           "origin": "absent"
         },
         {
@@ -946,39 +528,21 @@
         {
           "id": "dlg.probe.close",
           "type": "Button",
-          "props": {
-            "label": "Close",
-            "variant": "outline"
-          },
-          "on": {
-            "click": [
-              {
-                "do": "hide"
-              }
-            ]
-          }
+          "props": {"label": "Close", "variant": "outline"},
+          "on": {"click": [{"do": "hide"}]}
         }
       ],
       "origin": "absent",
-      "plan": {
-        "phase": "out",
-        "status": "out",
-        "note": "LINKZ probes arrive with milestone M4."
-      }
+      "plan": {"phase": "out", "status": "out", "note": "LINKZ probes arrive with milestone M4."}
     },
     "connect": {
       "id": "dlg.connect",
       "type": "Dialog",
-      "props": {
-        "title": "New LINKZ probe (prototype)"
-      },
+      "props": {"title": "New LINKZ probe (prototype)"},
       "children": [
         {
           "type": "Text",
-          "props": {
-            "text": "LINKZ probes arrive with milestone M4.",
-            "style": "p"
-          },
+          "props": {"text": "LINKZ probes arrive with milestone M4.", "style": "p"},
           "origin": "absent"
         },
         {
@@ -993,39 +557,21 @@
         {
           "id": "dlg.connect.close",
           "type": "Button",
-          "props": {
-            "label": "Close",
-            "variant": "outline"
-          },
-          "on": {
-            "click": [
-              {
-                "do": "hide"
-              }
-            ]
-          }
+          "props": {"label": "Close", "variant": "outline"},
+          "on": {"click": [{"do": "hide"}]}
         }
       ],
       "origin": "absent",
-      "plan": {
-        "phase": "out",
-        "status": "out",
-        "note": "LINKZ probes arrive with milestone M4."
-      }
+      "plan": {"phase": "out", "status": "out", "note": "LINKZ probes arrive with milestone M4."}
     },
     "csv": {
       "id": "dlg.csv",
       "type": "Dialog",
-      "props": {
-        "title": "Open numeric CSV (prototype)"
-      },
+      "props": {"title": "Open numeric CSV (prototype)"},
       "children": [
         {
           "type": "Text",
-          "props": {
-            "text": "Local CSV preview outside a study; PULSE reads data only through a solution.",
-            "style": "p"
-          },
+          "props": {"text": "Local CSV preview outside a study; PULSE reads data only through a solution.", "style": "p"},
           "origin": "absent"
         },
         {
@@ -1040,17 +586,8 @@
         {
           "id": "dlg.csv.close",
           "type": "Button",
-          "props": {
-            "label": "Close",
-            "variant": "outline"
-          },
-          "on": {
-            "click": [
-              {
-                "do": "hide"
-              }
-            ]
-          }
+          "props": {"label": "Close", "variant": "outline"},
+          "on": {"click": [{"do": "hide"}]}
         }
       ],
       "origin": "absent",
@@ -1063,18 +600,9 @@
     "disabled": {
       "id": "dlg.disabled",
       "type": "Dialog",
-      "props": {
-        "title": "Extension disabled (prototype)"
-      },
+      "props": {"title": "Extension disabled (prototype)"},
       "children": [
-        {
-          "type": "Text",
-          "props": {
-            "text": "PULSE has no extensions.",
-            "style": "p"
-          },
-          "origin": "absent"
-        },
+        {"type": "Text", "props": {"text": "PULSE has no extensions.", "style": "p"}, "origin": "absent"},
         {
           "type": "Text",
           "props": {
@@ -1087,105 +615,27 @@
         {
           "id": "dlg.disabled.close",
           "type": "Button",
-          "props": {
-            "label": "Close",
-            "variant": "outline"
-          },
-          "on": {
-            "click": [
-              {
-                "do": "hide"
-              }
-            ]
-          }
+          "props": {"label": "Close", "variant": "outline"},
+          "on": {"click": [{"do": "hide"}]}
         }
       ],
       "origin": "absent",
-      "plan": {
-        "phase": "out",
-        "status": "out",
-        "note": "PULSE has no extensions."
-      }
+      "plan": {"phase": "out", "status": "out", "note": "PULSE has no extensions."}
     },
     "overlay": {
       "id": "dlg.overlay",
       "type": "Switch",
-      "props": {
-        "on": "$dialog"
-      },
+      "props": {"on": "$dialog"},
       "cases": {
-        "palette": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "dialogs.palette"
-            }
-          }
-        ],
-        "help": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "dialogs.help"
-            }
-          }
-        ],
-        "settings": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "dialogs.settings"
-            }
-          }
-        ],
-        "ask": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "dialogs.ask"
-            }
-          }
-        ],
-        "job": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "dialogs.job"
-            }
-          }
-        ],
-        "probe": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "dialogs.probe"
-            }
-          }
-        ],
-        "connect": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "dialogs.connect"
-            }
-          }
-        ],
-        "csv": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "dialogs.csv"
-            }
-          }
-        ],
-        "disabled": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "dialogs.disabled"
-            }
-          }
-        ]
+        "palette": [{"type": "Use", "props": {"template": "dialogs.palette"}}],
+        "help": [{"type": "Use", "props": {"template": "dialogs.help"}}],
+        "settings": [{"type": "Use", "props": {"template": "dialogs.settings"}}],
+        "ask": [{"type": "Use", "props": {"template": "dialogs.ask"}}],
+        "job": [{"type": "Use", "props": {"template": "dialogs.job"}}],
+        "probe": [{"type": "Use", "props": {"template": "dialogs.probe"}}],
+        "connect": [{"type": "Use", "props": {"template": "dialogs.connect"}}],
+        "csv": [{"type": "Use", "props": {"template": "dialogs.csv"}}],
+        "disabled": [{"type": "Use", "props": {"template": "dialogs.disabled"}}]
       },
       "note": "Chooses the open dialog by $dialog; arguments are in $dialogArgs."
     }

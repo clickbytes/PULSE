@@ -23,7 +23,7 @@
           "type": "ViewPane",
           "props": {
             "title": "{workspace.name} · {workspace.solution}",
-            "count": "{problems|count:severity=error}",
+            "count": "{problems|count}",
             "folded": "$folded['sb.tree']",
             "grow": true
           },
@@ -87,7 +87,7 @@
                 "expanded": {"not": {"path": "$folded['x.claims']", "truthy": true}}
               },
               "on": {"click": [{"do": "toggle", "state": "folded['x.claims']"}]},
-              "slots": {"trail": [{"type": "Count", "props": {"value": "{problems|count:record=C-017}", "tone": "hot"}}]},
+              "slots": {"trail": [{"type": "Count", "props": {"value": "{problems|count:record=C-017}", "tone": "amber"}}]},
               "origin": "recorded"
             },
             {
@@ -216,7 +216,7 @@
             {
               "id": "sidebar.explorer.view-fine",
               "type": "TreeItem",
-              "props": {"icon": "grid", "label": "view fine · 17 samples", "level": 2, "decoration": "hot"},
+              "props": {"icon": "grid", "label": "view fine · 17 samples", "level": 2, "decoration": "amber"},
               "on": {
                 "click": [
                   {"do": "open", "doc": "Data"},
@@ -401,7 +401,7 @@
                 "label": "SYNAPSE",
                 "level": 0,
                 "description": "budget-v1 · 1 above",
-                "decoration": "hot"
+                "decoration": "amber"
               },
               "on": {
                 "click": [
@@ -439,7 +439,7 @@
             "phase": "S1",
             "status": "partial",
             "pulse": "ui/src/solution/board.rs browser; ui/src/explorer.rs",
-            "note": "Solution Explorer analogue. Items carry decorations from problems; declared runs say so."
+            "note": "Solution Explorer analogue. Items carry decorations from problems (record issues and tensions); declared runs say so."
           }
         },
         {
@@ -732,18 +732,18 @@
                 {
                   "id": "sidebar.history.mark",
                   "type": "Button",
-                  "props": {"label": "Mark as reviewed (at {changes.reviewedAt})", "variant": "primary"},
+                  "props": {"label": "Mark as seen (at {changes.seenAt})", "variant": "primary"},
                   "on": {
                     "click": [
-                      {"do": "set", "state": "reviewedAt", "value": "{changes.reviewedAt}"},
+                      {"do": "set", "state": "seenAt", "value": "{changes.seenAt}"},
                       {
                         "do": "simulate",
-                        "effect": "Record a confirmed visit at {changes.reviewedAt} (visit snapshot, ui/src/solution/visits.rs)",
-                        "text": "Marked as reviewed"
+                        "effect": "Record a confirmed visit at {changes.seenAt} (visit snapshot, ui/src/solution/visits.rs). Seeing is not an assessment.",
+                        "text": "Marked as seen"
                       },
                       {
                         "do": "toast",
-                        "text": "Marked as reviewed at {changes.reviewedAt}. The mockup records no visit."
+                        "text": "Marked as seen at {changes.seenAt}. The mockup records no visit. This is not an assessment."
                       }
                     ]
                   },
@@ -752,10 +752,19 @@
                 },
                 {
                   "type": "Text",
-                  "props": {"text": "Last reviewed at {$reviewedAt}", "style": "small", "tone": "mut"},
+                  "props": {"text": "Last seen at {$seenAt}", "style": "small", "tone": "mut"},
                   "origin": "simulated"
                 }
               ]
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "'Seen' only confirms that you looked at the changes. An assessment is a separate record with a reviewer and a reason (Review).",
+                "style": "small",
+                "tone": "mut"
+              },
+              "origin": "static"
             }
           ],
           "origin": "declared"
@@ -798,15 +807,55 @@
             },
             {
               "type": "Row",
-              "props": {"style": "xrow"},
+              "props": {"style": "xrow", "wrap": true},
+              "children": [
+                {"type": "Pill", "props": {"text": "{timing.items[0].label}", "tone": "{timing.items[0].tone}"}},
+                {"type": "Text", "props": {"text": "scope @2", "style": "small", "tone": "mut"}},
+                {"type": "Spacer"},
+                {
+                  "type": "OriginBadge",
+                  "props": {"origin": "{timing.items[0].origin}", "source": "{timing.items[0].source}"}
+                }
+              ],
+              "origin": "declared"
+            },
+            {
+              "type": "Row",
+              "props": {"style": "xrow", "wrap": true},
+              "children": [
+                {"type": "Pill", "props": {"text": "{timing.items[1].label}", "tone": "{timing.items[1].tone}"}},
+                {"type": "Text", "props": {"text": "criterion (R-009)", "style": "small", "tone": "mut"}},
+                {"type": "Spacer"},
+                {
+                  "type": "OriginBadge",
+                  "props": {"origin": "{timing.items[1].origin}", "source": "{timing.items[1].source}"}
+                }
+              ],
+              "origin": "declared"
+            },
+            {
+              "type": "Row",
+              "props": {"style": "xrow", "wrap": true},
               "children": [
                 {"type": "Token", "props": {"text": "@1", "color": "kind-claim"}},
                 {
                   "type": "Text",
                   "props": {"text": "sampled points · from R-014", "style": "small"},
                   "origin": "declared"
+                },
+                {"type": "Spacer"},
+                {"type": "Pill", "props": {"text": "{timing.items[2].label}", "tone": "{timing.items[2].tone}"}},
+                {
+                  "type": "OriginBadge",
+                  "props": {"origin": "{timing.items[2].origin}", "source": "{timing.items[2].source}"}
                 }
-              ]
+              ],
+              "origin": "declared"
+            },
+            {
+              "type": "Text",
+              "props": {"text": "{timing.rule}", "style": "small", "tone": "mut"},
+              "origin": "declared"
             },
             {
               "id": "sidebar.history.timeline",
@@ -817,7 +866,7 @@
             }
           ],
           "origin": "declared",
-          "note": "Revisions @1 and @2 come from revision_history of history.json."
+          "note": "Revisions @1 and @2 come from revision_history of history.json. before data / after data / order declared are declared labels (the order is read from the file)."
         }
       ],
       "origin": "declared",
@@ -825,7 +874,7 @@
         "phase": "S4",
         "status": "planned",
         "pulse": "src/since.rs; src/solution/startup.rs; ui/src/solution/visits.rs",
-        "note": "Source Control analogue: changes since the last visit; Mark as reviewed confirms the visit."
+        "note": "Source Control analogue: changes since the last visit; Mark as seen confirms the visit; seeing is not an assessment."
       }
     },
     "checks": {
@@ -836,18 +885,53 @@
         {
           "id": "sidebar.checks.tree",
           "type": "ViewPane",
-          "props": {"title": "Results", "count": "{checks.summary.total}", "folded": "$folded['sb.checks']", "grow": true},
+          "props": {
+            "title": "Results",
+            "count": "{checks.summary[$seedCsv].total}",
+            "folded": "$folded['sb.checks']",
+            "grow": true
+          },
           "children": [
-            {"type": "Text", "props": {"text": "{checks.summary.line}", "style": "p"}, "origin": "computed"},
+            {"type": "Text", "props": {"text": "{checks.summary[$seedCsv].line}", "style": "p"}, "origin": "computed"},
             {
               "type": "Text",
-              "props": {"text": "{checks.summary.coverage}", "style": "small", "tone": "mut"},
+              "props": {"text": "{checks.summary[$seedCsv].coverage}", "style": "small", "tone": "mut"},
               "origin": "computed"
+            },
+            {
+              "id": "sidebar.checks.hyp",
+              "type": "Notice",
+              "props": {
+                "tone": "warn",
+                "icon": "alert",
+                "caption": "Hypothetical",
+                "title": "{checks.reimport.title}",
+                "text": "{checks.reimport.text}"
+              },
+              "when": {"path": "$seedCsv", "eq": "reimported"},
+              "origin": "simulated"
+            },
+            {
+              "id": "sidebar.checks.rerun-stale-btn",
+              "type": "Button",
+              "props": {"label": "Re-run stale checks", "icon": "arrow", "variant": "primary"},
+              "when": {"path": "$seedCsv", "eq": "reimported"},
+              "on": {
+                "click": [
+                  {
+                    "do": "simulate",
+                    "effect": "Queue verification::Action::Retry for each stale check; the old results stay in Task.attempts",
+                    "text": "Re-run stale checks"
+                  },
+                  {"do": "toast", "text": "Re-run stale checks: simulated. The mockup computes no new results."}
+                ]
+              },
+              "origin": "simulated"
             },
             {
               "type": "Text",
               "props": {
-                "text": "Within threshold on a finite grid is not a proof of the claim. Declared runs were not executed by PULSE.",
+                "text": "Within threshold on a finite grid is not a proof of the claim. Declared runs were not executed by PULSE. Stale means the inputs changed since the run, not that the result is wrong.",
                 "style": "small",
                 "tone": "amber"
               },
@@ -860,8 +944,13 @@
                 "as": "c",
                 "where": {
                   "all": [
-                    {"not": {"path": "$folded[@c.parent]", "truthy": true}},
-                    {"not": {"path": "$folded[@c.anc]", "truthy": true}}
+                    {
+                      "all": [
+                        {"not": {"path": "$folded[@c.parent]", "truthy": true}},
+                        {"not": {"path": "$folded[@c.anc]", "truthy": true}}
+                      ]
+                    },
+                    {"any": [{"path": "@c.mode", "eq": "both"}, {"path": "@c.mode", "eq": "$seedCsv"}]}
                   ]
                 }
               },
@@ -877,6 +966,7 @@
                           "state": "{@c.state}",
                           "label": "{@c.label}",
                           "detail": "{@c.detail}",
+                          "kind": "{@c.kind}",
                           "level": 0,
                           "expanded": {"not": {"path": "$folded[@c.key]", "truthy": true}}
                         },
@@ -937,6 +1027,7 @@
                           "state": "{@c.state}",
                           "label": "{@c.label}",
                           "detail": "{@c.detail}",
+                          "kind": "{@c.kind}",
                           "level": 1,
                           "expanded": {"not": {"path": "$folded[@c.key]", "truthy": true}}
                         },
@@ -997,6 +1088,7 @@
                           "state": "{@c.state}",
                           "label": "{@c.label}",
                           "detail": "{@c.detail}",
+                          "kind": "{@c.kind}",
                           "level": 2,
                           "expanded": {"not": {"path": "$folded[@c.key]", "truthy": true}}
                         },
@@ -1055,6 +1147,11 @@
               ],
               "origin": "computed",
               "note": "Rows are hidden while a parent is folded ($folded[key]); leaves open the document and sample."
+            },
+            {
+              "type": "Text",
+              "props": {"text": "{checks.kindNote}", "style": "small", "tone": "mut"},
+              "origin": "declared"
             }
           ],
           "origin": "computed"
@@ -1090,6 +1187,24 @@
                 }
               ]
             },
+            "plan": {"phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Retry"}
+          },
+          {
+            "id": "sidebar.checks.rerun-stale",
+            "type": "Button",
+            "props": {"icon": "arrow", "variant": "icon", "hint": "Re-run stale checks (new attempts; old results stay)"},
+            "when": {"path": "$seedCsv", "eq": "reimported"},
+            "on": {
+              "click": [
+                {
+                  "do": "simulate",
+                  "effect": "Queue verification::Action::Retry for each stale check; the old results stay in Task.attempts",
+                  "text": "Re-run stale checks"
+                },
+                {"do": "toast", "text": "Re-run stale checks: simulated. The mockup computes no new results."}
+              ]
+            },
+            "origin": "simulated",
             "plan": {"phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Retry"}
           }
         ]

@@ -104,268 +104,1296 @@
               "origin": "declared"
             },
             {
-              "id": "review.diff",
-              "type": "Card",
+              "id": "review.columns",
+              "type": "Columns",
               "props": {
-                "icon": "branch",
-                "title": "Diff"
+                "template": [
+                  "minmax(0,1fr)",
+                  "300px"
+                ],
+                "gap": 16
               },
-              "slots": {
-                "body": [
-                  {
-                    "type": "Repeat",
-                    "props": {
-                      "over": "reviews.items[$review].diff",
-                      "as": "d"
-                    },
-                    "template": [
-                      {
-                        "type": "Diff",
-                        "props": {
-                          "kind": "{@d.kind}",
-                          "text": "{@d.text}"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              },
-              "origin": "declared"
-            },
-            {
-              "id": "review.form",
-              "type": "Card",
-              "props": {
-                "icon": "check",
-                "title": "Assessment"
-              },
-              "slots": {
-                "body": [
-                  {
-                    "type": "Text",
-                    "props": {
-                      "text": "Reviewer: you (local identity). The check result and this assessment are separate rows with separate authors.",
-                      "style": "small",
-                      "tone": "mut"
-                    },
-                    "origin": "static"
+              "note": "The assessment form sits beside the diff, raw data and audit trail, as in a pull request review.",
+              "children": [
+                {
+                  "type": "Stack",
+                  "props": {
+                    "gap": 10
                   },
-                  {
-                    "id": "review.reason",
-                    "type": "TextArea",
-                    "props": {
-                      "value": "$reason",
-                      "rows": 3,
-                      "label": "Reason (required)",
-                      "placeholder": "Why do you accept, dismiss or find this inconclusive?"
-                    },
-                    "a11y": {
-                      "role": "textbox",
-                      "name": "Reason"
-                    }
-                  },
-                  {
-                    "type": "Row",
-                    "props": {
-                      "style": "tools",
-                      "wrap": true
-                    },
-                    "children": [
-                      {
-                        "id": "review.accept",
-                        "type": "Button",
-                        "props": {
-                          "label": "Accept",
-                          "variant": "primary",
-                          "disabled": {
-                            "not": {
-                              "path": "$reason",
-                              "truthy": true
-                            }
-                          }
-                        },
-                        "on": {
-                          "click": [
-                            {
-                              "do": "simulate",
-                              "effect": "Record an assessment: decision accept, reviewer, reason (verification::Action::Assess)",
-                              "text": "Accept: simulated, nothing is recorded"
-                            },
-                            {
-                              "do": "set",
-                              "state": "reason",
-                              "value": ""
-                            },
-                            {
-                              "do": "toast",
-                              "text": "Accept: simulated, nothing is recorded"
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "id": "review.dismiss",
-                        "type": "Button",
-                        "props": {
-                          "label": "Dismiss",
-                          "variant": "outline",
-                          "disabled": {
-                            "not": {
-                              "path": "$reason",
-                              "truthy": true
-                            }
-                          }
-                        },
-                        "on": {
-                          "click": [
-                            {
-                              "do": "simulate",
-                              "effect": "Record an assessment: decision dismiss, reviewer, reason (verification::Action::Assess)",
-                              "text": "Dismiss: simulated, nothing is recorded"
-                            },
-                            {
-                              "do": "set",
-                              "state": "reason",
-                              "value": ""
-                            },
-                            {
-                              "do": "toast",
-                              "text": "Dismiss: simulated, nothing is recorded"
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "id": "review.inconclusive",
-                        "type": "Button",
-                        "props": {
-                          "label": "Mark inconclusive",
-                          "variant": "outline",
-                          "disabled": {
-                            "not": {
-                              "path": "$reason",
-                              "truthy": true
-                            }
-                          }
-                        },
-                        "on": {
-                          "click": [
-                            {
-                              "do": "simulate",
-                              "effect": "Record an assessment with the evidence role Inconclusive (src/solution/relations.rs EvidenceRole)",
-                              "text": "Inconclusive: simulated, nothing is recorded"
-                            },
-                            {
-                              "do": "set",
-                              "state": "reason",
-                              "value": ""
-                            },
-                            {
-                              "do": "toast",
-                              "text": "Inconclusive: simulated, nothing is recorded"
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "type": "Text",
-                    "props": {
-                      "text": "Accept and Dismiss stay disabled until a reason is typed. The mockup records nothing; the journal of the fixtures stays empty.",
-                      "style": "small",
-                      "tone": "amber"
-                    },
-                    "origin": "static"
-                  }
-                ]
-              },
-              "origin": "recorded",
-              "plan": {
-                "phase": "S4",
-                "status": "planned",
-                "pulse": "src/verification.rs Assessment, Decision; src/solution/evidence.rs RecordedAssessment",
-                "note": "Accept or dismiss with a reason; an evidence role Inconclusive or Outside scope is recorded the same way."
-              }
-            },
-            {
-              "id": "review.evidence",
-              "type": "Card",
-              "props": {
-                "icon": "link",
-                "title": "Evidence",
-                "count": "{reviews.items[$review].evidence|count}"
-              },
-              "slots": {
-                "body": [
-                  {
-                    "type": "Repeat",
-                    "props": {
-                      "over": "reviews.items[$review].evidence",
-                      "as": "e"
-                    },
-                    "template": [
-                      {
-                        "type": "Row",
-                        "props": {
-                          "style": "xrow",
-                          "wrap": true
-                        },
-                        "children": [
+                  "children": [
+                    {
+                      "id": "review.tabs",
+                      "type": "Segmented",
+                      "props": {
+                        "value": "$reviewTab",
+                        "options": [
                           {
-                            "type": "Token",
-                            "props": {
-                              "text": "{@e.id}"
-                            }
+                            "label": "Diff",
+                            "value": "diff"
                           },
                           {
-                            "type": "Text",
-                            "props": {
-                              "text": "{@e.role}",
-                              "style": "small",
-                              "tone": "mut"
-                            }
+                            "label": "Raw data",
+                            "value": "raw"
                           },
                           {
-                            "type": "Text",
-                            "props": {
-                              "text": "{@e.text}",
-                              "style": "small"
-                            }
-                          },
-                          {
-                            "type": "Spacer"
-                          },
-                          {
-                            "type": "OriginBadge",
-                            "props": {
-                              "origin": "{@e.origin}",
-                              "source": "{@e.source}"
-                            }
+                            "label": "Audit trail",
+                            "value": "audit"
                           }
                         ]
+                      },
+                      "a11y": {
+                        "role": "tablist",
+                        "name": "Review view"
+                      },
+                      "plan": {
+                        "phase": "S4",
+                        "status": "planned",
+                        "pulse": "ui/src/solution/reviews.rs; docs/WORKBENCH-LAB-PL.md 6.13",
+                        "note": "Diff, raw data and audit trail side by side: similar to assessing cross-outs on paper."
                       }
-                    ]
-                  },
-                  {
-                    "id": "review.open-object",
-                    "type": "Button",
-                    "props": {
-                      "label": "Open the object",
-                      "variant": "link"
                     },
-                    "on": {
-                      "click": [
-                        {
-                          "do": "open",
-                          "doc": "{reviews.items[$review].doc}"
-                        }
-                      ]
+                    {
+                      "type": "Text",
+                      "props": {
+                        "text": "{reviews.tabNote}",
+                        "style": "small",
+                        "tone": "mut"
+                      },
+                      "origin": "declared"
+                    },
+                    {
+                      "id": "review.view",
+                      "type": "Switch",
+                      "props": {
+                        "on": "$reviewTab"
+                      },
+                      "cases": {
+                        "diff": [
+                          {
+                            "id": "review.diff",
+                            "type": "Card",
+                            "props": {
+                              "icon": "branch",
+                              "title": "Diff"
+                            },
+                            "slots": {
+                              "body": [
+                                {
+                                  "type": "Repeat",
+                                  "props": {
+                                    "over": "reviews.items[$review].diff",
+                                    "as": "d"
+                                  },
+                                  "template": [
+                                    {
+                                      "type": "Diff",
+                                      "props": {
+                                        "kind": "{@d.kind}",
+                                        "text": "{@d.text}"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "origin": "declared"
+                          },
+                          {
+                            "id": "review.evidence",
+                            "type": "Card",
+                            "props": {
+                              "icon": "link",
+                              "title": "Evidence",
+                              "count": "{reviews.items[$review].evidence|count}"
+                            },
+                            "slots": {
+                              "body": [
+                                {
+                                  "type": "Repeat",
+                                  "props": {
+                                    "over": "reviews.items[$review].evidence",
+                                    "as": "e"
+                                  },
+                                  "template": [
+                                    {
+                                      "type": "Row",
+                                      "props": {
+                                        "style": "xrow",
+                                        "wrap": true
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "Token",
+                                          "props": {
+                                            "text": "{@e.id}"
+                                          }
+                                        },
+                                        {
+                                          "type": "Text",
+                                          "props": {
+                                            "text": "{@e.role}",
+                                            "style": "small",
+                                            "tone": "mut"
+                                          }
+                                        },
+                                        {
+                                          "type": "Text",
+                                          "props": {
+                                            "text": "{@e.text}",
+                                            "style": "small"
+                                          }
+                                        },
+                                        {
+                                          "type": "Spacer"
+                                        },
+                                        {
+                                          "type": "OriginBadge",
+                                          "props": {
+                                            "origin": "{@e.origin}",
+                                            "source": "{@e.source}"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "review.open-object",
+                                  "type": "Button",
+                                  "props": {
+                                    "label": "Open the object",
+                                    "variant": "link"
+                                  },
+                                  "on": {
+                                    "click": [
+                                      {
+                                        "do": "open",
+                                        "doc": "{reviews.items[$review].doc}"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            "origin": "declared"
+                          }
+                        ],
+                        "raw": [
+                          {
+                            "id": "review.raw",
+                            "type": "Card",
+                            "props": {
+                              "icon": "grid",
+                              "title": "Raw data",
+                              "count": "{reviews.items[$review].raw|count}"
+                            },
+                            "slots": {
+                              "body": [
+                                {
+                                  "type": "Repeat",
+                                  "props": {
+                                    "over": "reviews.items[$review].raw",
+                                    "as": "x"
+                                  },
+                                  "template": [
+                                    {
+                                      "type": "Row",
+                                      "props": {
+                                        "style": "xrow",
+                                        "wrap": true
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "Text",
+                                          "props": {
+                                            "text": "{@x.text}",
+                                            "style": "small"
+                                          }
+                                        },
+                                        {
+                                          "type": "Spacer"
+                                        },
+                                        {
+                                          "type": "OriginBadge",
+                                          "props": {
+                                            "origin": "{@x.origin}",
+                                            "source": "{@x.source}"
+                                          }
+                                        },
+                                        {
+                                          "type": "Button",
+                                          "props": {
+                                            "label": "Open",
+                                            "variant": "link"
+                                          },
+                                          "when": {
+                                            "path": "@x.doc",
+                                            "truthy": true
+                                          },
+                                          "on": {
+                                            "click": [
+                                              {
+                                                "do": "open",
+                                                "doc": "@x.doc"
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "Text",
+                                  "props": {
+                                    "text": "Raw data is read from the files, not from a summary. A reviewer who has not looked at it should not record 'raw data' in the scope.",
+                                    "style": "small",
+                                    "tone": "mut"
+                                  },
+                                  "origin": "static"
+                                }
+                              ]
+                            },
+                            "origin": "declared"
+                          }
+                        ],
+                        "audit": [
+                          {
+                            "id": "review.audit",
+                            "type": "Card",
+                            "props": {
+                              "icon": "clock",
+                              "title": "Audit trail",
+                              "count": "{reviews.items[$review].audit|count}"
+                            },
+                            "slots": {
+                              "body": [
+                                {
+                                  "type": "Repeat",
+                                  "props": {
+                                    "over": "reviews.items[$review].audit",
+                                    "as": "x"
+                                  },
+                                  "template": [
+                                    {
+                                      "type": "Row",
+                                      "props": {
+                                        "style": "xrow",
+                                        "wrap": true
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "Text",
+                                          "props": {
+                                            "text": "{@x.text}",
+                                            "style": "small"
+                                          }
+                                        },
+                                        {
+                                          "type": "Spacer"
+                                        },
+                                        {
+                                          "type": "OriginBadge",
+                                          "props": {
+                                            "origin": "{@x.origin}",
+                                            "source": "{@x.source}"
+                                          }
+                                        },
+                                        {
+                                          "type": "Button",
+                                          "props": {
+                                            "label": "Open",
+                                            "variant": "link"
+                                          },
+                                          "when": {
+                                            "path": "@x.doc",
+                                            "truthy": true
+                                          },
+                                          "on": {
+                                            "click": [
+                                              {
+                                                "do": "open",
+                                                "doc": "@x.doc"
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "Text",
+                                  "props": {
+                                    "text": "The file records no date and no author for these lines. A corrected value would keep the original visible, with reason, author and date.",
+                                    "style": "small",
+                                    "tone": "mut"
+                                  },
+                                  "origin": "static"
+                                }
+                              ]
+                            },
+                            "origin": "declared"
+                          }
+                        ]
+                      },
+                      "default": []
                     }
-                  }
-                ]
-              },
-              "origin": "declared"
+                  ]
+                },
+                {
+                  "type": "Stack",
+                  "props": {
+                    "gap": 10
+                  },
+                  "children": [
+                    {
+                      "id": "review.form",
+                      "type": "Card",
+                      "props": {
+                        "icon": "check",
+                        "title": "Assessment"
+                      },
+                      "slots": {
+                        "body": [
+                          {
+                            "type": "Text",
+                            "props": {
+                              "text": "Reviewer: you (local identity). The check result and this assessment are separate rows with separate authors.",
+                              "style": "small",
+                              "tone": "mut"
+                            },
+                            "origin": "static"
+                          },
+                          {
+                            "id": "review.scope",
+                            "type": "Row",
+                            "props": {
+                              "style": "tools",
+                              "wrap": true
+                            },
+                            "children": [
+                              {
+                                "type": "Label",
+                                "props": {
+                                  "text": "Scope reviewed"
+                                }
+                              },
+                              {
+                                "id": "review.scope.raw",
+                                "type": "Button",
+                                "props": {
+                                  "label": "raw data",
+                                  "variant": "ghost",
+                                  "active": {
+                                    "path": "$reviewScope['raw data']",
+                                    "truthy": true
+                                  }
+                                },
+                                "on": {
+                                  "click": [
+                                    {
+                                      "do": "toggle",
+                                      "state": "reviewScope['raw data']"
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "id": "review.scope.analysis",
+                                "type": "Button",
+                                "props": {
+                                  "label": "analysis",
+                                  "variant": "ghost",
+                                  "active": {
+                                    "path": "$reviewScope['analysis']",
+                                    "truthy": true
+                                  }
+                                },
+                                "on": {
+                                  "click": [
+                                    {
+                                      "do": "toggle",
+                                      "state": "reviewScope['analysis']"
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "id": "review.scope.interpretation",
+                                "type": "Button",
+                                "props": {
+                                  "label": "interpretation",
+                                  "variant": "ghost",
+                                  "active": {
+                                    "path": "$reviewScope['interpretation']",
+                                    "truthy": true
+                                  }
+                                },
+                                "on": {
+                                  "click": [
+                                    {
+                                      "do": "toggle",
+                                      "state": "reviewScope['interpretation']"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "Row",
+                            "props": {
+                              "style": "tools",
+                              "wrap": true
+                            },
+                            "children": [
+                              {
+                                "type": "Label",
+                                "props": {
+                                  "text": "Meaning"
+                                }
+                              },
+                              {
+                                "id": "review.meaning",
+                                "type": "Segmented",
+                                "props": {
+                                  "value": "$reviewMeaning",
+                                  "options": [
+                                    {
+                                      "label": "reviewed",
+                                      "value": "reviewed"
+                                    },
+                                    {
+                                      "label": "approved",
+                                      "value": "approved"
+                                    },
+                                    {
+                                      "label": "authored",
+                                      "value": "authored"
+                                    }
+                                  ]
+                                },
+                                "a11y": {
+                                  "role": "radiogroup",
+                                  "name": "Meaning"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "Row",
+                            "props": {
+                              "style": "tools",
+                              "wrap": true
+                            },
+                            "children": [
+                              {
+                                "type": "Label",
+                                "props": {
+                                  "text": "Finding of the review"
+                                }
+                              },
+                              {
+                                "id": "review.result",
+                                "type": "Segmented",
+                                "props": {
+                                  "value": "$reviewResult",
+                                  "options": [
+                                    {
+                                      "label": "no issues found",
+                                      "value": "no issues found"
+                                    },
+                                    {
+                                      "label": "issues found",
+                                      "value": "issues found"
+                                    }
+                                  ]
+                                },
+                                "a11y": {
+                                  "role": "radiogroup",
+                                  "name": "Finding of the review"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "Row",
+                            "props": {
+                              "style": "tools",
+                              "wrap": true
+                            },
+                            "children": [
+                              {
+                                "type": "OriginBadge",
+                                "props": {
+                                  "origin": "{reviews.form.origin}",
+                                  "source": "{reviews.form.source}"
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "{reviews.form.note}",
+                                  "style": "small",
+                                  "tone": "mut"
+                                }
+                              }
+                            ],
+                            "origin": "absent"
+                          },
+                          {
+                            "id": "review.reason",
+                            "type": "TextArea",
+                            "props": {
+                              "value": "$reason",
+                              "rows": 3,
+                              "label": "Reason (required)",
+                              "placeholder": "Why do you accept, dismiss or find this inconclusive?"
+                            },
+                            "a11y": {
+                              "role": "textbox",
+                              "name": "Reason"
+                            }
+                          },
+                          {
+                            "id": "review.would",
+                            "type": "Row",
+                            "props": {
+                              "style": "tools",
+                              "wrap": true
+                            },
+                            "children": [
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "Would record:",
+                                  "style": "small",
+                                  "tone": "mut"
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "{$reviewMeaning}",
+                                  "style": "small"
+                                },
+                                "when": {
+                                  "path": "$reviewMeaning",
+                                  "truthy": true
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "(meaning not chosen)",
+                                  "style": "small",
+                                  "tone": "mut"
+                                },
+                                "when": {
+                                  "not": {
+                                    "path": "$reviewMeaning",
+                                    "truthy": true
+                                  }
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "· raw data",
+                                  "style": "small"
+                                },
+                                "when": {
+                                  "path": "$reviewScope['raw data']",
+                                  "truthy": true
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "· analysis",
+                                  "style": "small"
+                                },
+                                "when": {
+                                  "path": "$reviewScope['analysis']",
+                                  "truthy": true
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "· interpretation",
+                                  "style": "small"
+                                },
+                                "when": {
+                                  "path": "$reviewScope['interpretation']",
+                                  "truthy": true
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "· no scope chosen",
+                                  "style": "small",
+                                  "tone": "mut"
+                                },
+                                "when": {
+                                  "not": {
+                                    "any": [
+                                      {
+                                        "path": "$reviewScope['raw data']",
+                                        "truthy": true
+                                      },
+                                      {
+                                        "path": "$reviewScope['analysis']",
+                                        "truthy": true
+                                      },
+                                      {
+                                        "path": "$reviewScope['interpretation']",
+                                        "truthy": true
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "· {$reviewResult}",
+                                  "style": "small"
+                                },
+                                "when": {
+                                  "path": "$reviewResult",
+                                  "truthy": true
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "text": "· no finding chosen",
+                                  "style": "small",
+                                  "tone": "mut"
+                                },
+                                "when": {
+                                  "not": {
+                                    "path": "$reviewResult",
+                                    "truthy": true
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "Row",
+                            "props": {
+                              "style": "tools",
+                              "wrap": true
+                            },
+                            "children": [
+                              {
+                                "id": "review.accept.sw",
+                                "type": "Switch",
+                                "props": {
+                                  "on": "$reviewMeaning"
+                                },
+                                "cases": {
+                                  "reviewed": [
+                                    {
+                                      "id": "review.accept.reviewed",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Accept: record reviewed",
+                                        "variant": "primary",
+                                        "disabled": {
+                                          "any": [
+                                            {
+                                              "not": {
+                                                "path": "$reason",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "any": [
+                                                  {
+                                                    "path": "$reviewScope['raw data']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['analysis']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['interpretation']",
+                                                    "truthy": true
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewMeaning",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewResult",
+                                                "truthy": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment: decision accept, meaning reviewed, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
+                                            "text": "Accept: simulated, nothing is recorded"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewScope",
+                                            "value": {}
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewMeaning",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewResult",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Accept: simulated. The evidence link would be accepted as reviewed; nothing is recorded."
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ],
+                                  "approved": [
+                                    {
+                                      "id": "review.accept.approved",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Accept: record approved",
+                                        "variant": "primary",
+                                        "disabled": {
+                                          "any": [
+                                            {
+                                              "not": {
+                                                "path": "$reason",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "any": [
+                                                  {
+                                                    "path": "$reviewScope['raw data']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['analysis']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['interpretation']",
+                                                    "truthy": true
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewMeaning",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewResult",
+                                                "truthy": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment: decision accept, meaning approved, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
+                                            "text": "Accept: simulated, nothing is recorded"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewScope",
+                                            "value": {}
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewMeaning",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewResult",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Accept: simulated. The evidence link would be accepted as approved; nothing is recorded."
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ],
+                                  "authored": [
+                                    {
+                                      "id": "review.accept.authored",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Accept: record authored",
+                                        "variant": "primary",
+                                        "disabled": {
+                                          "any": [
+                                            {
+                                              "not": {
+                                                "path": "$reason",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "any": [
+                                                  {
+                                                    "path": "$reviewScope['raw data']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['analysis']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['interpretation']",
+                                                    "truthy": true
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewMeaning",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewResult",
+                                                "truthy": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment: decision accept, meaning authored, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
+                                            "text": "Accept: simulated, nothing is recorded"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewScope",
+                                            "value": {}
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewMeaning",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewResult",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Accept: simulated. The evidence link would be accepted as authored; nothing is recorded."
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                },
+                                "default": [
+                                  {
+                                    "id": "review.accept",
+                                    "type": "Button",
+                                    "props": {
+                                      "label": "Accept: choose a meaning first",
+                                      "variant": "outline",
+                                      "disabled": {
+                                        "not": {
+                                          "path": "$reviewMeaning",
+                                          "truthy": true
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "review.dismiss.sw",
+                                "type": "Switch",
+                                "props": {
+                                  "on": "$reviewMeaning"
+                                },
+                                "cases": {
+                                  "reviewed": [
+                                    {
+                                      "id": "review.dismiss.reviewed",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Dismiss: record reviewed",
+                                        "variant": "outline",
+                                        "disabled": {
+                                          "any": [
+                                            {
+                                              "not": {
+                                                "path": "$reason",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "any": [
+                                                  {
+                                                    "path": "$reviewScope['raw data']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['analysis']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['interpretation']",
+                                                    "truthy": true
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewMeaning",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewResult",
+                                                "truthy": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment: decision dismiss, meaning reviewed, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
+                                            "text": "Dismiss: simulated, nothing is recorded"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewScope",
+                                            "value": {}
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewMeaning",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewResult",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Dismiss: simulated. The evidence link would be dismissed as reviewed; nothing is recorded."
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ],
+                                  "approved": [
+                                    {
+                                      "id": "review.dismiss.approved",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Dismiss: record approved",
+                                        "variant": "outline",
+                                        "disabled": {
+                                          "any": [
+                                            {
+                                              "not": {
+                                                "path": "$reason",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "any": [
+                                                  {
+                                                    "path": "$reviewScope['raw data']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['analysis']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['interpretation']",
+                                                    "truthy": true
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewMeaning",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewResult",
+                                                "truthy": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment: decision dismiss, meaning approved, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
+                                            "text": "Dismiss: simulated, nothing is recorded"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewScope",
+                                            "value": {}
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewMeaning",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewResult",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Dismiss: simulated. The evidence link would be dismissed as approved; nothing is recorded."
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ],
+                                  "authored": [
+                                    {
+                                      "id": "review.dismiss.authored",
+                                      "type": "Button",
+                                      "props": {
+                                        "label": "Dismiss: record authored",
+                                        "variant": "outline",
+                                        "disabled": {
+                                          "any": [
+                                            {
+                                              "not": {
+                                                "path": "$reason",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "any": [
+                                                  {
+                                                    "path": "$reviewScope['raw data']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['analysis']",
+                                                    "truthy": true
+                                                  },
+                                                  {
+                                                    "path": "$reviewScope['interpretation']",
+                                                    "truthy": true
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewMeaning",
+                                                "truthy": true
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "path": "$reviewResult",
+                                                "truthy": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "on": {
+                                        "click": [
+                                          {
+                                            "do": "simulate",
+                                            "effect": "Record an assessment: decision dismiss, meaning authored, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
+                                            "text": "Dismiss: simulated, nothing is recorded"
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reason",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewScope",
+                                            "value": {}
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewMeaning",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "set",
+                                            "state": "reviewResult",
+                                            "value": ""
+                                          },
+                                          {
+                                            "do": "toast",
+                                            "text": "Dismiss: simulated. The evidence link would be dismissed as authored; nothing is recorded."
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                },
+                                "default": [
+                                  {
+                                    "id": "review.dismiss",
+                                    "type": "Button",
+                                    "props": {
+                                      "label": "Dismiss: choose a meaning first",
+                                      "variant": "outline",
+                                      "disabled": {
+                                        "not": {
+                                          "path": "$reviewMeaning",
+                                          "truthy": true
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "review.inconclusive",
+                                "type": "Button",
+                                "props": {
+                                  "label": "Mark inconclusive: record the role Inconclusive",
+                                  "variant": "outline",
+                                  "disabled": {
+                                    "not": {
+                                      "path": "$reason",
+                                      "truthy": true
+                                    }
+                                  }
+                                },
+                                "on": {
+                                  "click": [
+                                    {
+                                      "do": "simulate",
+                                      "effect": "Record an assessment with the evidence role Inconclusive (src/solution/relations.rs EvidenceRole). It needs a reason.",
+                                      "text": "Inconclusive: simulated, nothing is recorded"
+                                    },
+                                    {
+                                      "do": "set",
+                                      "state": "reason",
+                                      "value": ""
+                                    },
+                                    {
+                                      "do": "toast",
+                                      "text": "Inconclusive: simulated. Nothing is recorded."
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "Text",
+                            "props": {
+                              "text": "Buttons stay disabled until a reason, at least one scope, a meaning and a finding are given. The buttons say what would be recorded; the mockup records nothing and the journal of the fixtures stays empty.",
+                              "style": "small",
+                              "tone": "amber"
+                            },
+                            "origin": "static"
+                          }
+                        ]
+                      },
+                      "origin": "declared",
+                      "plan": {
+                        "phase": "S4",
+                        "status": "planned",
+                        "pulse": "src/verification.rs Assessment, Decision; src/solution/evidence.rs RecordedAssessment",
+                        "note": "Accept or dismiss with a reason. Scope reviewed, Meaning and the finding of the review are new records (owner decision O27)."
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           ],
           "id": "review.detail",
@@ -377,7 +1405,7 @@
         "phase": "S4",
         "status": "planned",
         "pulse": "ui/src/solution/reviews.rs; src/verification/inbox.rs; src/solution/evidence.rs",
-        "note": "Review: the diff of a revision with its evidence, then an assessment with a reason."
+        "note": "Review: the diff of a revision with raw data and audit trail, then an assessment with scope, meaning, finding and reason."
       }
     }
   }

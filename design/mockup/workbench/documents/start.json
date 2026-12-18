@@ -24,11 +24,15 @@
             "stats": [
               {
                 "type": "Stat",
-                "props": {"tone": "hot", "value": "{problems|count:severity=error}", "label": "errors (✕)"}
+                "props": {"tone": "amber", "value": "{problemFamilies.record.count}", "label": "record issues"}
               },
               {
                 "type": "Stat",
-                "props": {"tone": "amber", "value": "{problems|count:severity=warning}", "label": "warnings (⚠)"}
+                "props": {"tone": "amber", "value": "{problemFamilies.tension.count}", "label": "tensions"}
+              },
+              {
+                "type": "Stat",
+                "props": {"tone": "amber", "value": "{checks.summary[$seedCsv].stale}", "label": "stale"}
               },
               {
                 "type": "Stat",
@@ -80,6 +84,60 @@
               "type": "Stack",
               "props": {"gap": 14},
               "children": [
+                {
+                  "id": "start.leftoff",
+                  "type": "Card",
+                  "props": {"icon": "clock", "title": "Where you left off"},
+                  "slots": {
+                    "body": [
+                      {
+                        "type": "Repeat",
+                        "props": {"over": "leftOff.items", "as": "l"},
+                        "template": [
+                          {
+                            "type": "Row",
+                            "props": {"style": "xrow", "wrap": true},
+                            "children": [
+                              {"type": "Icon", "props": {"name": "{@l.icon}", "tone": "mut"}},
+                              {"type": "Text", "props": {"text": "{@l.label}", "style": "small", "tone": "mut"}},
+                              {
+                                "type": "Button",
+                                "props": {"label": "{@l.text}", "variant": "link"},
+                                "when": {"path": "@l.doc", "truthy": true},
+                                "on": {
+                                  "click": [
+                                    {"do": "open", "doc": "@l.doc"},
+                                    {"do": "set", "state": "selection", "value": "@l.selection"}
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {"text": "{@l.text}", "style": "p"},
+                                "when": {"not": {"path": "@l.doc", "truthy": true}}
+                              },
+                              {"type": "Spacer"},
+                              {"type": "OriginBadge", "props": {"origin": "{@l.origin}", "source": "{@l.source}"}}
+                            ]
+                          }
+                        ],
+                        "origin": "simulated"
+                      },
+                      {
+                        "type": "Text",
+                        "props": {"text": "{leftOff.note}", "style": "small", "tone": "mut"},
+                        "origin": "simulated"
+                      }
+                    ]
+                  },
+                  "origin": "simulated",
+                  "plan": {
+                    "phase": "S1",
+                    "status": "planned",
+                    "pulse": "src/solution/startup.rs StartupStatus; ui/src/solution/visits.rs",
+                    "note": "Resumption cue: last document with position, last check, open tabs, last unfinished decision. PULSE records none of it yet."
+                  }
+                },
                 {
                   "type": "Card",
                   "props": {"icon": "folder", "title": "Open recent"},
@@ -342,7 +400,7 @@
                         ],
                         "origin": "declared"
                       },
-                      {"type": "Label", "props": {"text": "New problems"}},
+                      {"type": "Label", "props": {"text": "New problems and tensions"}},
                       {
                         "id": "start.problems",
                         "type": "Repeat",
@@ -443,18 +501,18 @@
                           {
                             "id": "start.mark",
                             "type": "Button",
-                            "props": {"label": "Mark as reviewed (at {changes.reviewedAt})", "variant": "primary"},
+                            "props": {"label": "Mark as seen (at {changes.seenAt})", "variant": "primary"},
                             "on": {
                               "click": [
-                                {"do": "set", "state": "reviewedAt", "value": "{changes.reviewedAt}"},
+                                {"do": "set", "state": "seenAt", "value": "{changes.seenAt}"},
                                 {
                                   "do": "simulate",
-                                  "effect": "Record a confirmed visit at {changes.reviewedAt} (visit snapshot, ui/src/solution/visits.rs)",
-                                  "text": "Marked as reviewed"
+                                  "effect": "Record a confirmed visit at {changes.seenAt} (visit snapshot, ui/src/solution/visits.rs). Seeing is not an assessment.",
+                                  "text": "Marked as seen"
                                 },
                                 {
                                   "do": "toast",
-                                  "text": "Marked as reviewed at {changes.reviewedAt}. The mockup records no visit."
+                                  "text": "Marked as seen at {changes.seenAt}. The mockup records no visit. This is not an assessment."
                                 }
                               ]
                             },
@@ -467,7 +525,7 @@
                           },
                           {
                             "type": "Text",
-                            "props": {"text": "Last reviewed at {$reviewedAt}", "style": "small", "tone": "mut"},
+                            "props": {"text": "Last seen at {$seenAt}", "style": "small", "tone": "mut"},
                             "origin": "simulated"
                           }
                         ]
@@ -479,7 +537,7 @@
                     "phase": "S4",
                     "status": "planned",
                     "pulse": "src/since.rs; src/solution/startup.rs; ui/src/solution/visits.rs",
-                    "note": "Changes, new problems and decisions since the confirmed visit. Mark as reviewed confirms the visit."
+                    "note": "Changes, new problems and decisions since the confirmed visit. Mark as seen confirms that you saw the changes; it is not an assessment."
                   }
                 }
               ]

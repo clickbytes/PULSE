@@ -153,6 +153,92 @@
           "origin": "declared"
         },
         {
+          "id": "claim.qualifiers",
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "children": [
+            {
+              "type": "Label",
+              "props": {
+                "text": "Status qualifiers"
+              }
+            },
+            {
+              "type": "Repeat",
+              "props": {
+                "over": "claimdoc.qualifiers",
+                "as": "q"
+              },
+              "template": [
+                {
+                  "type": "Pill",
+                  "props": {
+                    "text": "{@q.label}",
+                    "tone": "{@q.tone}"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{@q.text}",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                },
+                {
+                  "type": "OriginBadge",
+                  "props": {
+                    "origin": "{@q.origin}",
+                    "source": "{@q.source}"
+                  }
+                }
+              ],
+              "origin": "declared"
+            },
+            {
+              "id": "claim.q.stale",
+              "type": "Pill",
+              "props": {
+                "text": "{claimdoc.qualifierStale.label}",
+                "tone": "{claimdoc.qualifierStale.tone}"
+              },
+              "when": {
+                "path": "$seedCsv",
+                "eq": "reimported"
+              },
+              "origin": "simulated"
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{claimdoc.qualifierStale.text}",
+                "style": "small",
+                "tone": "mut"
+              },
+              "when": {
+                "path": "$seedCsv",
+                "eq": "reimported"
+              },
+              "origin": "simulated"
+            },
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "{claimdoc.qualifierStale.origin}",
+                "source": "{claimdoc.qualifierStale.source}"
+              },
+              "when": {
+                "path": "$seedCsv",
+                "eq": "reimported"
+              }
+            }
+          ],
+          "origin": "declared"
+        },
+        {
           "id": "claim.lens",
           "type": "CodeLens",
           "children": [
@@ -201,11 +287,12 @@
               }
             },
             {
-              "id": "claim.lens.checks",
+              "id": "claim.lens.coverage",
               "type": "Button",
               "props": {
-                "label": "{claimdoc.lens.checks}",
-                "variant": "link"
+                "label": "{claimdoc.lens.coverage}",
+                "variant": "link",
+                "hint": "{claimdoc.lens.coverageHint}"
               },
               "on": {
                 "click": [
@@ -244,10 +331,10 @@
               }
             },
             {
-              "id": "claim.lens.reviewed",
+              "id": "claim.lens.seen",
               "type": "Button",
               "props": {
-                "label": "reviewed at {$reviewedAt}",
+                "label": "seen at {$seenAt}",
                 "variant": "link"
               },
               "on": {
@@ -265,15 +352,15 @@
                 ]
               },
               "origin": "simulated",
-              "note": "Visit baseline of the mockup; Mark as reviewed moves it to R-041."
+              "note": "Visit baseline of the mockup; Mark as seen moves it to R-041. Seeing is not an assessment."
             }
           ],
           "origin": "computed",
           "plan": {
             "phase": "S3",
             "status": "planned",
-            "pulse": "src/solution/relations.rs; ui/src/solution/checks.rs",
-            "note": "CodeLens: balance, checks, revisions, last review."
+            "pulse": "src/solution/relations.rs; src/solution/experiment/lineage.rs ViewOverlap; ui/src/solution/visits.rs",
+            "note": "CodeLens: supports (with how many are independent), challenges, coverage, revisions, last visit seen."
           }
         },
         {
@@ -463,8 +550,30 @@
                         "origin": "{claimdoc.scope.origin}",
                         "source": "{claimdoc.scope.source}"
                       }
+                    },
+                    {
+                      "type": "Pill",
+                      "props": {
+                        "text": "{claimdoc.scope.timing.label}",
+                        "tone": "{claimdoc.scope.timing.tone}"
+                      }
+                    },
+                    {
+                      "type": "OriginBadge",
+                      "props": {
+                        "origin": "{claimdoc.scope.timing.origin}",
+                        "source": "{claimdoc.scope.timing.source}"
+                      }
                     }
                   ]
+                }
+              },
+              {
+                "type": "Text",
+                "props": {
+                  "text": "{claimdoc.scope.timing.detail}",
+                  "style": "small",
+                  "tone": "mut"
                 }
               }
             ]
@@ -495,8 +604,30 @@
                         "origin": "{claimdoc.criterion.origin}",
                         "source": "{claimdoc.criterion.source}"
                       }
+                    },
+                    {
+                      "type": "Pill",
+                      "props": {
+                        "text": "{claimdoc.criterion.timing.label}",
+                        "tone": "{claimdoc.criterion.timing.tone}"
+                      }
+                    },
+                    {
+                      "type": "OriginBadge",
+                      "props": {
+                        "origin": "{claimdoc.criterion.timing.origin}",
+                        "source": "{claimdoc.criterion.timing.source}"
+                      }
                     }
                   ]
+                }
+              },
+              {
+                "type": "Text",
+                "props": {
+                  "text": "{claimdoc.criterion.timing.detail}",
+                  "style": "small",
+                  "tone": "mut"
                 }
               }
             ]

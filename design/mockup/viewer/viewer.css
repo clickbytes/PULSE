@@ -208,7 +208,7 @@ body.wbody{margin:0;overflow:hidden;background:#15171d;color:#e4e6ef;font:13px/1
 .wb-ob.computed{background:#1c3350;color:#8cc4ff;border-color:#2c4e78}
 .wb-ob.declared{background:transparent;color:#c8b7ff;border:1px dashed #7d6bc0}
 .wb-ob.simulated{background:#4a3519;color:#ffc476;border-color:#7a5a28}
-.wb-ob.absent{background:#4a2530;color:#ff9aae;border-color:#7a3a4a}
+.wb-ob.absent{background:transparent;color:#9aa0b4;border:1px dotted #5f647c}
 .wb-ob.static{background:#2d2f3b;color:#b6baca;border-color:#41445a}
 /* bottom panel */
 .wb-panelwrap{height:var(--ph);flex:none;background:#1b1d24;border-top:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
@@ -244,6 +244,8 @@ body.wbody{margin:0;overflow:hidden;background:#15171d;color:#e4e6ef;font:13px/1
 .wb-st,.wb-st0{display:inline-flex;width:16px;height:16px;flex:none;align-items:center;justify-content:center}
 .wb-st svg.i{width:15px;height:15px;stroke-width:2.2}
 .wb-st.above{color:var(--err)}.wb-st.within{color:var(--ok)}.wb-st.unavailable{color:#8c91a6}.wb-st.declared{color:#c8b7ff}.wb-st.notrun{color:#8c91a6}
+.wb-st.stale,.wb-st.affected{color:var(--warn)}.wb-st.disabled{color:#8c91a6}
+.wb-st.above svg.i{stroke-width:1}
 .wb-ci-l{flex:0 1 auto;min-width:0}
 .wb-ci-d{flex:1;min-width:0;text-align:right;font-size:12px;color:#8f95ab;font-variant-numeric:tabular-nums}
 .wb button.wb-run{padding:2px;min-width:20px;height:20px;color:#9fe3cf;opacity:0}.wb-ci:hover .wb-run{opacity:1}
@@ -331,3 +333,25 @@ dialog.wb-paldlg .wb-pal-list{order:3;max-height:min(420px,56vh)}
 /* a text field in the side bar spans the pane */
 .wb-side .wb-pane-b input[type=text],.wb-side .wb-pane-b input:not([type]),.wb-side .wb-pane-b .text{display:block;width:calc(100% - 24px);margin:6px 12px}
 .wb-side .wb-pane-b>div:has(>input[type=text]),.wb-side .wb-pane-b>label:has(>input[type=text]){display:block;width:100%}
+/* lab contract (docs/WORKBENCH-LAB-PL.md): check kind, tension rows, second tab count, section bands, trust items */
+.wb-ci-k{flex:0 1 auto;min-width:0;margin-left:2px;font-size:11px;color:#8c91a6;font-style:italic}
+.wb-sevw{display:inline-flex;flex:none}
+.wb svg.wb-sev.tension{color:#b69afa;stroke-width:1}
+.wb-count.c2{display:inline-flex;gap:3px;align-items:center;background:color-mix(in srgb,var(--c2,#b69afa) 22%,#20212b);color:var(--c2,#b69afa);border:1px solid color-mix(in srgb,var(--c2,#b69afa) 45%,transparent)}
+.wb-count.c2 svg.wb-c2g{width:8px;height:8px;stroke-width:1}
+.wb-ptab .wb-count.c2{margin-left:-2px}
+.wb-sec{display:flex;align-items:center;gap:6px;height:22px;padding:0 12px;margin-top:2px;border-top:1px solid #2f313d;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#aeb3c6;background:#20222b}
+.wb-sec:first-child,.wb-pbody>.stack>.wb-sec:first-child{border-top:0;margin-top:0}
+.wb-tr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-height:24px;padding:3px 12px;font-size:13px;color:#d6d9e8}
+.wb-tr.act{cursor:pointer}.wb-tr.act:hover{background:#2a2c37}
+.wb-trg{display:inline-flex;width:16px;height:16px;flex:none;align-items:center;justify-content:center}
+.wb svg.wb-trgi{width:15px;height:15px;stroke-width:2.2}
+.wb-tr.recorded .wb-trg{color:var(--ok)}.wb-tr.computed .wb-trg{color:#8cc4ff}.wb-tr.declared .wb-trg{color:#c8b7ff}
+.wb-tr.notrecorded .wb-trg,.wb-tr.na .wb-trg{color:#8c91a6}.wb-tr.warn .wb-trg{color:var(--warn)}
+.wb svg.wb-trgi{stroke-width:2}.wb-tr.warn svg.wb-trgi{stroke-width:1}
+.wb-tr-l{font-weight:600;color:#e8e9f3}
+.wb-tr-v{min-width:0;color:#cfd2e2}.wb-tr-v.calm,.wb-tr.notrecorded .wb-tr-v,.wb-tr.na .wb-tr-v{color:#8c91a6;font-style:italic}
+.wb-tr.notrecorded .wb-tr-l,.wb-tr.na .wb-tr-l{color:#b1b5c8}
+.wb-tr-n{flex:1 0 100%;padding-left:24px;font-size:12px;line-height:1.4;color:#9096ad}
+/* a trust line never alarms: a missing value's origin badge stays grey */
+.wb-tr .wb-ob.absent{background:#2d2f3b;color:#b6baca;border-color:#41445a}

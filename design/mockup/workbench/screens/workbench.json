@@ -447,8 +447,8 @@
           "type": "ActivityItem",
           "props": {
             "icon": "check",
-            "label": "Checks",
-            "badge": "{checks.summary.above}",
+            "label": "Checks · above threshold + stale",
+            "badge": "{checks.summary[$seedCsv].attention}",
             "active": {
               "path": "$activity",
               "eq": "checks"
@@ -473,7 +473,8 @@
             "phase": "S2",
             "status": "planned",
             "pulse": "src/verification.rs CheckResult; ui/src/solution/checks.rs"
-          }
+          },
+          "note": "The badge counts checks above threshold plus stale ones (docs/WORKBENCH-LAB-PL.md 6.2). Stale is the hypothetical re-import of seed.csv (state seedCsv); in the fixtures it is 0."
         },
         {
           "id": "wb.activity.review",
@@ -1149,12 +1150,15 @@
             "type": "PanelTab",
             "props": {
               "label": "Problems",
-              "count": "{problems|count}",
-              "countTone": "hot",
+              "count": "{problemFamilies.record.count}",
+              "countTone": "amber",
               "active": {
                 "path": "$panelTab",
                 "eq": "problems"
-              }
+              },
+              "count2": "{problemFamilies.tension.count}",
+              "count2Tone": "accent",
+              "count2Hint": "record issues · evidence tensions"
             },
             "on": {
               "click": [
@@ -1172,7 +1176,7 @@
             "type": "PanelTab",
             "props": {
               "label": "Checks",
-              "count": "{checks.summary.total}",
+              "count": "{checks.summary[$seedCsv].total}",
               "active": {
                 "path": "$panelTab",
                 "eq": "checks"
@@ -1427,8 +1431,8 @@
           "id": "wb.status.problems",
           "type": "StatusItem",
           "props": {
-            "text": "✕ {problems|count:severity=error}  ⚠ {problems|count:severity=warning}",
-            "hint": "Errors and warnings in this study (Ctrl+Shift+M)"
+            "text": "⚠ {problemFamilies.record.count} record issues · ◆ {problemFamilies.tension.count} tensions",
+            "hint": "Record issues (defects of the record) and evidence tensions (need a decision). Tensions do not go to zero (Ctrl+Shift+M)"
           },
           "on": {
             "click": [
@@ -1455,8 +1459,8 @@
           "type": "StatusItem",
           "props": {
             "icon": "check",
-            "text": "checks {checks.summary.within}/{checks.summary.total}",
-            "hint": "Within threshold / all checks; declared checks are not counted as run"
+            "text": "✓ {checks.summary[$seedCsv].within} within · ▲ {checks.summary[$seedCsv].above} above · ◐ {checks.summary[$seedCsv].stale} stale · last check: not recorded",
+            "hint": "Checks by state: within threshold, above threshold, stale (inputs changed since the run). Declared runs and checks not run are not counted. PULSE records no time of the last check."
           },
           "on": {
             "click": [
@@ -1471,7 +1475,8 @@
           "plan": {
             "phase": "S2",
             "status": "planned"
-          }
+          },
+          "note": "Shape plus word plus colour for each count; no \"1/4\" ratio that could be read as a success rate (docs/WORKBENCH-LAB-PL.md 6.15)."
         },
         {
           "type": "Spacer"
