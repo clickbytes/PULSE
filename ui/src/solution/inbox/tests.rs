@@ -336,3 +336,162 @@ fn unknown_comparison_token_is_preserved_without_replacing_other_state() {
         input["editorial_points"]
     );
 }
+
+#[test]
+fn journal_citations_follow_the_graph_cut_and_the_exact_claim_key() {
+    use egui_kittest::kittest::NodeT;
+    use serde_json::json;
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("checks.db");
+    let file = tmp.path().join("journal.json");
+    let w = workspace();
+    let original = "lab-01/latency/papers/claims/C-0013.md";
+    let related = "lab-01/replication/model/study/claims/C-0013.md";
+    let find = |key: &str| {
+        w.relationships
+            .nodes()
+            .find(|e| e.key == key)
+            .unwrap()
+            .clone()
+    };
+    let cited = find(original);
+    let assessment = find(related);
+    let mut other = cited.clone();
+    other.revision.push('x');
+    std::fs::write(&file,serde_json::to_vec(&json!({
+        "lab_id":"lab-01","solution_id":"sol-01",
+        "events":[
+            {"id":"basis","sequence":1,"occurred_at":999,"author":"team","reviewer":"reader","claim":assessment,
+                "change":{"kind":"record","role":"supports","basis":[cited],"reason":"Uses the original claim"}},
+            {"id":"revision","sequence":2,"occurred_at":1,"author":"team","reviewer":"reader","claim":assessment,
+                "change":{"kind":"correct","supersedes":"basis","role":"inconclusive","basis":[other],"reason":"Different revision"}}
+        ]
+    })).unwrap()).unwrap();
+    let mut store = VerificationStore::open(&path).unwrap();
+    seed_accepted_sample(&mut store, &w);
+    let scope = EditorialScope::from_workspace(&w);
+    let finding = store
+        .editorial_candidate(&scope, "task:q", "attempt:q")
+        .unwrap();
+    store
+        .execute_editorial(
+            "link",
+            &scope,
+            Some(&w),
+            &EditorialAction::Link {
+                finding,
+                role: EvidenceRole::Challenges,
+                editor: "author".into(),
+                reason: "Investigate".into(),
+                occurred_at: Some(3),
+            },
+        )
+        .unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let mut h = window(&path, w);
+    let item = "Recorded challenge · #1 · attempt:q";
+    press(&mut h, item);
+    h.get_by_label("To inspect dependent assessments, load a review journal in Setup.");
+    click(&mut h, "Setup");
+    for (name, value) in [
+        ("Journal file", file.to_str().unwrap()),
+        ("Recorded through sequence", "1"),
+    ] {
+        h.query_all_by_label(name)
+            .find(|n| n.accesskit_node().role() == egui::accesskit::Role::TextInput)
+            .unwrap()
+            .focus();
+        h.run();
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        h.event(egui::Event::Text(value.into()));
+        h.run();
+    }
+    click(&mut h, "Show later corrections");
+    press(&mut h, "Dependent assessments at journal entry #1 · 1");
+    h.get_by_label("Uses the original claim");
+    press(&mut h, related);
+    assert_eq!(
+        h.state().model.solution.nav.current.document.as_deref(),
+        Some(related)
+    );
+    click(&mut h, "Setup");
+    click(&mut h, "Use latest recorded assessments in graph");
+    click(&mut h, "Show later corrections");
+    click(&mut h, "Inbox");
+    // The dependency jump moved into the replication study.
+    h.get_by_label("Recorded context · 0");
+    click(&mut h, "Whole solution inbox");
+    press(&mut h, item);
+    press(&mut h, "Dependent assessments at journal entry #2 · 0");
+    h.get_by_label("No citations of this revision at the selected cut.");
+    assert!(h.query_by_label("Uses the original claim").is_none());
+    assert_eq!(before, std::fs::read(path).unwrap());
+}
+
+#[test]
+fn compared_wording_belongs_to_the_selected_receipt_and_loaded_link() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("checks.db");
+    let file = dir.path().join("peer.json");
+    let transient = dir.path().join("no-copies.json");
+    let w = workspace();
+    let mut mapping = w.mapping.clone();
+    let papers = dir.path().join("papers");
+    std::fs::create_dir_all(papers.join("claims")).unwrap();
+    std::fs::write(
+        papers.join("claims/C-0013.md"),
+        "---\nid: C-0013\n---\n## Statement\nPeer wording\n## Scope\nSampled subset only.\n",
+    )
+    .unwrap();
+    mapping.get_mut("papers").unwrap().path = papers;
+    let selected = Workspace::load(w.receipt.manifest.clone(), &mapping).unwrap();
+    selected.save(&file, true).unwrap();
+    selected.save(&transient, false).unwrap();
+    let mut store = VerificationStore::open(&db).unwrap();
+    seed_accepted_sample(&mut store, &w);
+    let scope = EditorialScope::from_workspace(&w);
+    let finding = store
+        .editorial_candidate(&scope, "task:q", "attempt:q")
+        .unwrap();
+    let mut h = window(&db, w);
+    press(&mut h, "Review challenges");
+    press(&mut h, "Set review point");
+    press(&mut h, "Confirm review point · #0");
+    let current = h.state().model.solution.workspace.clone().unwrap();
+    store
+        .execute_editorial(
+            "review",
+            &scope,
+            Some(&current),
+            &EditorialAction::Link {
+                finding,
+                role: EvidenceRole::Challenges,
+                editor: "analyst".into(),
+                reason: "Investigate".into(),
+                occurred_at: None,
+            },
+        )
+        .unwrap();
+    press(&mut h, "Reload inbox");
+    press(&mut h, "Review challenges · 1");
+    press(&mut h, "#1 · New challenge · A-02");
+    assert!(h.query_by_label("Compare claim wording").is_none());
+    h.state_mut().model.solution.save_path = file.display().to_string();
+    h.run();
+    press(&mut h, "Compare claim wording");
+    h.get_by_label("Peer wording");
+    h.get_by_label("Sampled subset only.");
+    press(&mut h, "Show active decision");
+    h.get_by_label("Reviewed claim");
+    h.get_by_label("Selected comparison claim");
+    h.state_mut().model.solution.save_path = transient.display().to_string();
+    h.run();
+    assert!(h.query_by_label("Peer wording").is_none());
+    press(&mut h, "Compare claim wording");
+    h.get_by_label("claim comparison requires a retained receipt");
+    let s = &mut h.state_mut().model.solution;
+    let old = s.inbox.comparison.take().unwrap();
+    press(&mut h, "Reload inbox");
+    h.state_mut().model.solution.claim_compared(old);
+    assert!(h.state().model.solution.inbox.comparison.is_none());
+}

@@ -3,8 +3,16 @@ use widgets::identifier;
 pub(super) enum Command {
     Review,
     Source(Navigate),
+    Compare(String),
 }
-pub(super) fn show(ui: &mut Ui, l: Lang, page: &Mounted, key: &InboxKey) -> Option<Command> {
+pub(super) fn show(
+    ui: &mut Ui,
+    l: Lang,
+    page: &Mounted,
+    key: &InboxKey,
+    context: &wording::Context<'_>,
+    w: &SolutionView,
+) -> Option<Command> {
     let row = page.inbox.row(key)?;
     let record = page.inbox.record(&page.snapshot, key)?;
     let (task, attempt) = match record {
@@ -33,6 +41,12 @@ pub(super) fn show(ui: &mut Ui, l: Lang, page: &Mounted, key: &InboxKey) -> Opti
             identifier(ui, l.t("Decision", "Decyzja"), &link.head);
             ui.label(format!("{} · {}", link.editor, link.reason));
             editorial::claim(ui, l, &link.claim);
+            if context.compare(ui, l, &link.link) {
+                return Some(Command::Compare(link.link.clone()));
+            }
+            if let Some(next) = context.reviews.dependents(ui, l, w, &link.claim) {
+                return Some(Command::Source(next));
+            }
             (page.task(&link.finding.task)?, &link.finding.attempt)
         }
     };

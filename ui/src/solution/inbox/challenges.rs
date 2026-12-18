@@ -107,6 +107,7 @@ fn event(ui: &mut Ui, l: Lang, e: &EditorialEvent, label: &str) {
 enum Action {
     Save,
     Source(Navigate),
+    Compare(String),
     Row(InboxKey),
 }
 
@@ -118,6 +119,7 @@ impl Row {
         page: &Mounted,
         history: &EditorialProjection,
         w: &SolutionView,
+        context: &wording::Context<'_>,
     ) -> Option<Action> {
         // Positions refer only to this mounted, contiguous, validated projection.
         let at = |n: u64| &history.events[n as usize - 1];
@@ -137,6 +139,10 @@ impl Row {
                 return None;
             }
             editorial::claim(ui, l, claim);
+            if context.compare(ui,l,&head.link){return Some(Action::Compare(head.link.clone()));}
+            if let Some(next) = context.reviews.dependents(ui,l,w,claim) {
+                return Some(Action::Source(next));
+            }
             if let Some(previous) = self.previous {
                 event(ui, l, at(previous), l.t("At review", "W chwili przeglądu"));
             }
@@ -187,7 +193,14 @@ fn coverage(ui: &mut Ui, l: Lang, w: &SolutionView, id: &str) {
 }
 
 impl Controls {
-    fn show(&mut self, ui: &mut Ui, l: Lang, page: &Mounted, w: &SolutionView) -> Option<Action> {
+    fn show(
+        &mut self,
+        ui: &mut Ui,
+        l: Lang,
+        page: &Mounted,
+        w: &SolutionView,
+        context: &wording::Context<'_>,
+    ) -> Option<Action> {
         let report = &page.report;
         let history = page.snapshot.editorial.as_ref()?;
         let store_id = history.store_id.as_deref()?;
@@ -239,7 +252,9 @@ impl Controls {
                         ),
                         report.changed.len(),
                     ) {
-                        if let Some(cmd) = report.changed[index].show(ui, l, page, history, w) {
+                        if let Some(cmd) =
+                            report.changed[index].show(ui, l, page, history, w, context)
+                        {
                             out = Some(cmd);
                         }
                     }
@@ -317,7 +332,18 @@ impl Studio {
     ) -> bool {
         let action = ui
             .add_enabled_ui(self.pending.is_none(), |ui| {
-                self.inbox.challenges.show(ui, l, page, w)
+                self.inbox.challenges.show(
+                    ui,
+                    l,
+                    page,
+                    w,
+                    &wording::Context {
+                        reviews: &self.reviews,
+                        comparison: self.inbox.comparison.as_deref(),
+                        file: self.save_path.trim(),
+                        ready: self.pending.is_none(),
+                    },
+                )
             })
             .inner;
         match action {
@@ -333,6 +359,7 @@ impl Studio {
                     Ok(Outcome::ReviewPoint(Box::new(ReviewPoint { page, cut })))
                 });
             }
+            Some(Action::Compare(link)) => self.compare_claim(w, page, link),
             Some(Action::Source(next)) => self.open_inbox_sample(w, next),
             Some(Action::Row(key)) => self.inbox.selected = Some(key),
             None => return self.inbox.challenges.shown,

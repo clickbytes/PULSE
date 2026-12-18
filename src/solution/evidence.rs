@@ -1,7 +1,7 @@
 //! An editorial cut constrains recorded assessments. It never advances a repository.
 use super::relations::{Endpoint, EvidenceRole, Origin, Relationship, RelationshipIndex};
 use super::timeline::{ReviewEvent, ReviewJournal};
-use super::{BTreeMap, BTreeSet, Result, Workspace};
+use super::{BTreeMap, BTreeSet, Error, Result, Workspace};
 use serde::Serialize;
 use std::sync::Arc;
 
@@ -27,6 +27,68 @@ pub struct ReviewGraph {
     pub active: usize,
     pub unavailable: Vec<UnavailableReview>,
     pub cycles: Vec<EvidenceCycle>,
+    #[serde(skip)]
+    lab: String,
+    #[serde(skip)]
+    solution: String,
+    #[serde(skip)]
+    by_basis: BTreeMap<Endpoint, Vec<DirectDependent>>,
+}
+
+#[derive(Debug)]
+pub struct DirectDependent {
+    pub claim: Arc<Endpoint>,
+    pub entry: Arc<RecordedAssessment>,
+    pub missing: Arc<[Endpoint]>,
+    /// True when the queried basis and the assessed claim share a cycle.
+    pub circular: bool,
+}
+
+#[derive(Debug)]
+pub struct DirectDependentPage<'a> {
+    pub recorded_through: u64,
+    pub total: usize,
+    pub offset: usize,
+    pub limit: usize,
+    pub rows: &'a [DirectDependent],
+}
+
+impl ReviewGraph {
+    /// List active recorded assessments citing this exact basis at this graph's cut.
+    /// Rows are ordered by recording sequence and counted per assessment.
+    /// Unavailable inputs and circular citations remain inspectable.
+    pub fn direct_dependents(
+        &self,
+        lab: &str,
+        solution: &str,
+        basis: &Endpoint,
+        offset: usize,
+        limit: usize,
+    ) -> Result<DirectDependentPage<'_>> {
+        if self.lab != lab || self.solution != solution {
+            return Err(Error("review graph scope does not match".into()));
+        }
+        if basis.key.trim().is_empty() || basis.revision.trim().is_empty() {
+            return Err(Error(
+                "review basis requires an exact key and revision".into(),
+            ));
+        }
+        if !(1..=100).contains(&limit) {
+            return Err(Error(
+                "direct dependent limit must be between 1 and 100".into(),
+            ));
+        }
+        let rows = self.by_basis.get(basis).map_or(&[][..], Vec::as_slice);
+        let start = offset.min(rows.len());
+        let end = start + limit.min(rows.len() - start);
+        Ok(DirectDependentPage {
+            recorded_through: self.recorded_through,
+            total: rows.len(),
+            offset,
+            limit,
+            rows: &rows[start..end],
+        })
+    }
 }
 
 #[derive(Debug, Eq, PartialEq, Serialize)]
@@ -55,6 +117,8 @@ impl ReviewJournal {
         )?;
         let mut edges = Vec::new();
         let mut unavailable = Vec::new();
+        let mut by_basis: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        let available: Arc<[Endpoint]> = Arc::from([]);
         let cycles = cycle_components(&view.current_active);
         let mut cycle_reviews: BTreeMap<usize, Vec<String>> = BTreeMap::new();
         let exact = |e: &Endpoint| {
@@ -91,13 +155,6 @@ impl ReviewJournal {
                 .filter(|e| !exact(e))
                 .cloned()
                 .collect();
-            if !missing.is_empty() {
-                unavailable.push(UnavailableReview {
-                    event: event.id.clone(),
-                    missing,
-                });
-                continue;
-            }
             let entry = Arc::new(RecordedAssessment::new(
                 event,
                 role,
@@ -105,13 +162,37 @@ impl ReviewJournal {
                 reason,
                 circular_basis,
             ));
-            edges.extend(sources.into_iter().map(|source| Relationship {
-                source: source.clone(),
-                target: event.claim.clone(),
-                origin: Origin::Journal {
-                    entry: entry.clone(),
-                },
-            }));
+            let missing = if missing.is_empty() {
+                available.clone()
+            } else {
+                let shared = Arc::from(missing.as_slice());
+                unavailable.push(UnavailableReview {
+                    event: event.id.clone(),
+                    missing,
+                });
+                shared
+            };
+            let claim = Arc::new(event.claim.clone());
+            for source in sources {
+                if missing.is_empty() {
+                    edges.push(Relationship {
+                        source: source.clone(),
+                        target: event.claim.clone(),
+                        origin: Origin::Journal {
+                            entry: entry.clone(),
+                        },
+                    });
+                }
+                by_basis
+                    .entry(source.clone())
+                    .or_default()
+                    .push(DirectDependent {
+                        claim: claim.clone(),
+                        entry: entry.clone(),
+                        missing: missing.clone(),
+                        circular: cycles[source] == component,
+                    });
+            }
         }
         let mut cycles_by_component: BTreeMap<_, _> = cycle_reviews
             .into_iter()
@@ -138,6 +219,9 @@ impl ReviewJournal {
             active: view.current_active.len(),
             unavailable,
             cycles,
+            lab: m.lab_id.clone(),
+            solution: m.solution_id.clone(),
+            by_basis,
         })
     }
 }

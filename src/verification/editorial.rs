@@ -1,6 +1,7 @@
 //! Explicit local roles for an accepted observation and its own pinned claim.
 pub mod challenges;
 mod store;
+pub mod wording;
 
 use super::{
     read_task, required, CheckResult, Decision, Error, FrozenInput, FrozenInputs, FrozenSample,

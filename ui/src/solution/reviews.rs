@@ -1,5 +1,6 @@
 //! Independent, read-only editorial history. The sequence cut never changes a checkout.
 use super::*;
+mod dependents;
 mod impact;
 #[cfg(test)]
 mod tests;

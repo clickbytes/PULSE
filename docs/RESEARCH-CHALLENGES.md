@@ -64,26 +64,33 @@ Labels describe recording and do not imply a new measurement. Editorial
 sequence determines the comparison. The displayed occurrence time and
 the independently loaded journal cut remain descriptive.
 
-The exact challenge detail should reuse the accepted attempt and frozen
-target already in the snapshot. Show the observation separately from the
-editor’s role and rationale, including signed value, comparison policy,
-threshold, view and coverage where applicable. Show the statement of the
-challenged claim revision. If its historical document can be resolved
-through matching pinned sources, show any explicit scope section there.
-A missing predecessor should be shown as **Earlier scope unavailable**.
-For SEED, distinguish the stated interval from the sampled coarse and fine
-coverage. The accepted occurrence freezes its selected view coverage. A
-second view requires the matching retained or mounted bundle and the
-existing experiment overlap read. A coarse view cannot establish a former
-claim revision. [Experiment overlap](../src/solution/experiment/lineage.rs)
+## What changed in the claim
 
-Initially show **Downstream impact unassessed** with the exact challenged
-revision. An exact document endpoint can lead to the separately loaded
-journal dependency context when available, clearly labeled with that
-journal’s own cut. An experiment claim has no such endpoint today. Do not
-reclassify mentions, shared inputs, or matching aliases as causal evidence.
-Any future dependency display should preserve typed edges, source availability
-and traversal bounds, and should not declare another claim false.
+In **Setup → History**, specify a retained snapshot file. Return to the
+recorded link or expand a changed challenge. Choose **Compare claim wording**
+to load the statement from that exact peer and the frozen statement behind
+the decision. Explicit Scope sections require exact matching source bytes.
+Without an unambiguous section, the panel describes the limitation.
+A selected receipt alone establishes no ancestry. The worker keeps one
+comparison for the mounted inbox, link and chosen path. A subsequent read
+is explicit. The captured decision remains available if that read fails.
+[Wording and limitations](CLAIM-COMPARISON.md)
+
+For SEED the accepted observation freezes its own view coverage. The exact
+bundle supplies the second view and overlap. The coarse subset cannot
+establish an earlier claim revision or the validity of the entire interval.
+[Experiment overlap](../src/solution/experiment/lineage.rs)
+
+## Which assessments cite the challenged revision
+
+Load the independent journal in Setup. A document claim can then show
+[active assessments with direct citations](CHALLENGE-CONTEXT.md), including
+missing joint inputs and circular citations. The disclosure names the
+journal digest and graph cut. A corrected citation of a different revision
+disappears from the new cut. The underlying challenged claim and local
+recording stream remain unchanged. An experiment claim has no corresponding
+typed journal endpoint. Dependencies require individual reassessment and
+the existence of a citation establishes no causal effect.
 
 ## Acceptance gate
 

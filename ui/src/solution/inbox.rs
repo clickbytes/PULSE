@@ -9,6 +9,9 @@ mod challenges;
 pub(super) use challenges::ReviewPoint;
 mod detail;
 mod list;
+mod wording;
+mod wording_view;
+pub(super) use wording::ComparedClaim;
 #[cfg(test)]
 mod tests;
 
@@ -20,6 +23,7 @@ pub(super) struct Panel {
     loaded: Option<Arc<Mounted>>,
     selected: Option<InboxKey>,
     challenges: challenges::Controls,
+    comparison: Option<Box<ComparedClaim>>,
 }
 struct Mounted {
     epoch: u64,
@@ -204,9 +208,22 @@ impl Studio {
                 self.inbox.selected = None;
                 return;
             }
-            let command = detail::show(ui, l, &page, &key);
+            let command = detail::show(
+                ui,
+                l,
+                &page,
+                &key,
+                &wording::Context {
+                    reviews: &self.reviews,
+                    comparison: self.inbox.comparison.as_deref(),
+                    file: self.save_path.trim(),
+                    ready: self.pending.is_none(),
+                },
+                w,
+            );
             match command {
                 Some(detail::Command::Review) => self.load_inbox(w, Some(key)),
+                Some(detail::Command::Compare(link)) => self.compare_claim(w, &page, link),
                 Some(detail::Command::Source(next)) => self.open_inbox_sample(w, next),
                 None => {}
             }
