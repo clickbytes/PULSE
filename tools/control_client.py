@@ -679,24 +679,39 @@ def t29(link):
         conn.send(line_bytes(envelope(link, "state")), "request 201")
         verdict(link, "29", "201st request refused and closed", "", None)
         return
-    conn = Conn(link, "test 29")
+    conn = None
     kinds = []
     try:
-        for _ in range(200):
+        # Test 27 has just closed eight connections. The window reaps them on its own threads, so
+        # for a moment a new connection can still count as the ninth and get `busy`
+        # (CI-LINUX-FLAKES: that read as "200 ok, then no answer"). A `busy` on the first request
+        # of a fresh connection is such a refusal, not a state answer: try again on a new one.
+        for attempt in range(50):
+            conn = Conn(link, "test 29")
             conn.send(line_bytes(envelope(link, "state")), "test 29 state")
-            if link.dry:
-                continue
+            first = kind_of(parse(conn.recv_line()))
+            if first != "busy":
+                kinds.append(first)
+                break
+            conn.close()
+            conn = None
+            time.sleep(0.2)
+        if conn is None:
+            verdict(link, "29", "200 ok, then refused and closed", "every new connection was answered busy", False)
+            return
+        for _ in range(199):
+            conn.send(line_bytes(envelope(link, "state")), "test 29 state")
             kinds.append(kind_of(parse(conn.recv_line())))
         conn.send(line_bytes(envelope(link, "state")), "test 29 request 201")
-        if link.dry:
-            verdict(link, "29", "201st request refused and closed", "", None)
-            return
-        resp = parse(conn.recv_line())
-        k = kind_of(resp)
-        ok = all(x == "ok" for x in kinds) and k == "refused"
-        verdict(link, "29", "200 ok, then refused and closed", f"{len(kinds)} ok, then {k}", ok)
+        k = kind_of(parse(conn.recv_line()))
+        # The text counts the answers by kind, so a run of `busy` or `no answer` cannot read as ok.
+        tally = ", ".join(f"{n} {name}" for name, n in sorted(
+            {x: kinds.count(x) for x in set(kinds)}.items()))
+        ok = len(kinds) == 200 and all(x == "ok" for x in kinds) and k == "refused"
+        verdict(link, "29", "200 ok, then refused and closed", f"{tally}; then {k}", ok)
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
 
 
 def t31(link):

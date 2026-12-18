@@ -7,10 +7,11 @@ use eframe::egui;
 use pulse::command::Command;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -61,6 +62,38 @@ pub enum Reply {
 pub struct UiRequest {
     pub op: UiOp,
     pub reply: Sender<Reply>,
+    /// When the connection thread queued it, and (set by `Control::try_next`) how many
+    /// milliseconds later the window took it, plus one; 0 = not taken yet. Only for timing
+    /// diagnostics (`FrameWatch`).
+    queued: Instant,
+    taken: Arc<AtomicU64>,
+}
+
+impl UiRequest {
+    fn new(op: UiOp, reply: Sender<Reply>, taken: Arc<AtomicU64>) -> UiRequest {
+        UiRequest {
+            op,
+            reply,
+            queued: Instant::now(),
+            taken,
+        }
+    }
+}
+
+/// A short fixed name for the op, for the timing log: the operation, and for a command only its
+/// variant name (never its argument, which can name research records).
+fn op_label(op: &UiOp) -> String {
+    match op {
+        UiOp::State => "state".into(),
+        UiOp::Screenshot => "screenshot".into(),
+        UiOp::Command(c) => {
+            let name = serde_json::to_value(c)
+                .ok()
+                .and_then(|v| v.get("command").and_then(Value::as_str).map(String::from))
+                .unwrap_or_else(|| "?".into());
+            format!("command {name}")
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -508,6 +541,201 @@ pub fn write_shot(target: &Path, png: &[u8]) -> Result<(), String> {
     }
 }
 
+// ---------------------------------------------------------------- frame timing
+
+/// Frame and request timing for the window's stderr and `control.log` (CI-LINUX-FLAKES). It is
+/// always on and costs one clock read and one short lock per frame. It writes these lines:
+///
+/// - `slow frame N ms; ...`: one frame of `ui` took at least the threshold, with the control
+///   commands the window took in it or just before it;
+/// - `request OP waited N ms before the window took it; ...`: the window did not run a frame for
+///   that long after the request was queued;
+/// - `request OP busy after N ms; ...`: the answer did not come within `request_wait`, and
+///   whether the window had taken the request at all.
+///
+/// The threshold is 500 ms; `PULSE_SLOW_FRAME_MS` changes it, and 0 turns the lines off. Lines
+/// hold the operation and a command's variant name only: never an argument, token or record text.
+pub struct FrameWatch {
+    slow: Duration,
+    log: Mutex<Option<Arc<Log>>>,
+    state: Mutex<WatchState>,
+}
+
+struct WatchState {
+    in_frame: Option<Instant>,
+    last_end: Option<Instant>,
+    last_took: Duration,
+    recent: VecDeque<(Instant, String)>,
+}
+
+const DEFAULT_SLOW_MS: u64 = 500;
+
+impl Default for FrameWatch {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FrameWatch {
+    pub fn new() -> FrameWatch {
+        let ms = match std::env::var("PULSE_SLOW_FRAME_MS") {
+            Ok(v) => v.trim().parse::<u64>().unwrap_or(DEFAULT_SLOW_MS),
+            Err(_) => DEFAULT_SLOW_MS,
+        };
+        FrameWatch::with_threshold(Duration::from_millis(ms))
+    }
+
+    /// A threshold of zero turns the lines off.
+    pub fn with_threshold(slow: Duration) -> FrameWatch {
+        FrameWatch {
+            slow,
+            log: Mutex::new(None),
+            state: Mutex::new(WatchState {
+                in_frame: None,
+                last_end: None,
+                last_took: Duration::ZERO,
+                recent: VecDeque::new(),
+            }),
+        }
+    }
+
+    fn use_log(&self, log: Arc<Log>) {
+        *self.log.lock().unwrap() = Some(log);
+    }
+
+    /// One line about the window itself, such as a close request from the window system. The
+    /// text is fixed by the caller and never holds record text.
+    pub fn note(&self, text: &str) {
+        self.say(text);
+    }
+
+    fn say(&self, text: &str) {
+        match self.log.lock().unwrap().as_ref() {
+            Some(l) => l.line(text),
+            None => eprintln!("pulse-ui: {text}"),
+        }
+    }
+
+    /// Call at the start of a frame; pass the result to `end`.
+    pub fn begin(&self) -> Instant {
+        let now = Instant::now();
+        self.state.lock().unwrap().in_frame = Some(now);
+        now
+    }
+
+    /// Call at the end of a frame. Returns the frame's duration; logs it when it is slow.
+    pub fn end(&self, started: Instant) -> Duration {
+        let now = Instant::now();
+        let took = now.duration_since(started);
+        let mut report = None;
+        {
+            let mut st = self.state.lock().unwrap();
+            st.in_frame = None;
+            st.last_end = Some(now);
+            st.last_took = took;
+            if !self.slow.is_zero() && took >= self.slow {
+                report = Some(Self::commands_near(&st.recent, started, now));
+            }
+        }
+        if let Some(near) = report {
+            self.say(&format!("slow frame {} ms; {near}", took.as_millis()));
+        }
+        took
+    }
+
+    /// The commands taken in the frame `[started, end]` or in the 10 s before it.
+    fn commands_near(
+        recent: &VecDeque<(Instant, String)>,
+        started: Instant,
+        end: Instant,
+    ) -> String {
+        let mut parts = Vec::new();
+        for (t, name) in recent {
+            if *t > end {
+                continue;
+            }
+            if *t >= started {
+                parts.push(format!(
+                    "{name} in this frame, {} ms in",
+                    t.duration_since(started).as_millis()
+                ));
+            } else if started.duration_since(*t) <= Duration::from_secs(10) {
+                parts.push(format!(
+                    "{name} {} ms before it",
+                    started.duration_since(*t).as_millis()
+                ));
+            }
+        }
+        if parts.is_empty() {
+            "no control command in or just before it".into()
+        } else {
+            format!("control: {}", parts.join(", "))
+        }
+    }
+
+    /// The window took a queued request (called by `Control::try_next`, on the UI thread).
+    fn took(&self, req: &UiRequest) {
+        let waited = req.queued.elapsed();
+        req.taken
+            .store(waited.as_millis() as u64 + 1, Ordering::SeqCst);
+        let label = op_label(&req.op);
+        let now = Instant::now();
+        let mut late = None;
+        {
+            let mut st = self.state.lock().unwrap();
+            st.recent.push_back((now, label.clone()));
+            while st.recent.len() > 16 {
+                st.recent.pop_front();
+            }
+            if !self.slow.is_zero() && waited >= self.slow {
+                late = Some(Self::ui_thread_now(&st, now));
+            }
+        }
+        if let Some(there) = late {
+            self.say(&format!(
+                "request {label} waited {} ms before the window took it; {there}",
+                waited.as_millis()
+            ));
+        }
+    }
+
+    /// A request got no answer within `wait`: it was never taken, or taken and not yet answered.
+    fn stalled(&self, label: &str, wait: Duration, taken: &AtomicU64) {
+        if self.slow.is_zero() {
+            return;
+        }
+        let there = Self::ui_thread_now(&self.state.lock().unwrap(), Instant::now());
+        let t = taken.load(Ordering::SeqCst);
+        let fate = if t == 0 {
+            "the window never took it".to_string()
+        } else {
+            format!(
+                "the window took it after {} ms and had not answered (views still loading)",
+                t - 1
+            )
+        };
+        self.say(&format!(
+            "request {label} busy after {} ms; {fate}; {there}",
+            wait.as_millis()
+        ));
+    }
+
+    fn ui_thread_now(st: &WatchState, now: Instant) -> String {
+        let last = format!("last frame took {} ms", st.last_took.as_millis());
+        match (st.in_frame, st.last_end) {
+            (Some(b), _) => format!(
+                "the UI thread has been inside one frame for {} ms; {last}",
+                now.duration_since(b).as_millis()
+            ),
+            (None, Some(e)) => format!(
+                "the last frame ended {} ms ago; {last}",
+                now.duration_since(e).as_millis()
+            ),
+            (None, None) => "the window has not finished a frame yet".into(),
+        }
+    }
+}
+
 // ---------------------------------------------------------------- the server
 
 #[derive(Deserialize)]
@@ -530,7 +758,8 @@ struct Shared {
     ctx: Mutex<Option<egui::Context>>,
     stop: AtomicBool,
     conns: AtomicUsize,
-    log: Log,
+    log: Arc<Log>,
+    watch: Arc<FrameWatch>,
 }
 
 pub struct Control {
@@ -618,8 +847,10 @@ impl Control {
             let _ = std::fs::remove_file(&token_path);
             return Err(refuse(format!("cannot write the port file: {e}")));
         }
-        let log = Log::open(dir);
+        let log = Arc::new(Log::open(dir));
         log.line(&format!("listening on 127.0.0.1 port {port}"));
+        let watch = Arc::new(FrameWatch::new());
+        watch.use_log(log.clone());
         let (tx, rx) = channel();
         let shared = Arc::new(Shared {
             token: token.clone(),
@@ -630,6 +861,7 @@ impl Control {
             stop: AtomicBool::new(false),
             conns: AtomicUsize::new(0),
             log,
+            watch,
         });
         let sh = shared.clone();
         let acceptor = std::thread::spawn(move || accept_loop(listener, sh));
@@ -651,7 +883,14 @@ impl Control {
     }
 
     pub fn try_next(&self) -> Option<UiRequest> {
-        self.rx.try_recv().ok()
+        let req = self.rx.try_recv().ok()?;
+        self.shared.watch.took(&req);
+        Some(req)
+    }
+
+    /// The frame timer: the window calls `begin` and `end` around each frame (see `FrameWatch`).
+    pub fn watch(&self) -> Arc<FrameWatch> {
+        self.shared.watch.clone()
     }
 
     pub fn token_path(&self) -> &Path {
@@ -960,16 +1199,21 @@ fn wake(sh: &Shared) {
 
 fn ask(sh: &Shared, op: UiOp) -> Outcome {
     let (tx, rx) = channel();
+    let label = op_label(&op);
+    let taken = Arc::new(AtomicU64::new(0));
     sh.tx
         .lock()
         .unwrap()
-        .send(UiRequest { op, reply: tx })
+        .send(UiRequest::new(op, tx, taken.clone()))
         .map_err(|_| (Kind::NotAvailable, "the window is closing".to_string()))?;
     wake(sh);
     match rx.recv_timeout(sh.cfg.request_wait) {
         Ok(Reply::Done(o)) => o,
         Ok(Reply::Shot(_)) => Err((Kind::NotAvailable, "unexpected answer".into())),
-        Err(_) => Err((Kind::Busy, "the window did not answer in time".into())),
+        Err(_) => {
+            sh.watch.stalled(&label, sh.cfg.request_wait, &taken);
+            Err((Kind::Busy, "the window did not answer in time".into()))
+        }
     }
 }
 
@@ -982,13 +1226,11 @@ fn screenshot(sh: &Shared, rel: &str) -> Outcome {
     };
     let target = check_shot_path(root, rel).map_err(|m| (Kind::Refused, m))?;
     let (tx, rx) = channel();
+    let taken = Arc::new(AtomicU64::new(0));
     sh.tx
         .lock()
         .unwrap()
-        .send(UiRequest {
-            op: UiOp::Screenshot,
-            reply: tx,
-        })
+        .send(UiRequest::new(UiOp::Screenshot, tx, taken.clone()))
         .map_err(|_| (Kind::NotAvailable, "the window is closing".to_string()))?;
     wake(sh);
     let started = Instant::now();
@@ -1000,7 +1242,10 @@ fn screenshot(sh: &Shared, rel: &str) -> Outcome {
             Ok(json!({"path": rel.replace('\\', "/")}))
         }
         Ok(Reply::Done(o)) => o,
-        Err(_) => Err((Kind::Busy, "the window did not answer in time".into())),
+        Err(_) => {
+            sh.watch.stalled("screenshot", sh.cfg.request_wait, &taken);
+            Err((Kind::Busy, "the window did not answer in time".into()))
+        }
     }
 }
 

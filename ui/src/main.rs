@@ -1,4 +1,4 @@
-use pulse_ui::control::ControlConfig;
+use pulse_ui::control::{ControlConfig, FrameWatch};
 use pulse_ui::PulseApp;
 use std::path::PathBuf;
 
@@ -86,7 +86,18 @@ fn main() -> eframe::Result {
         wgpu_options: wgpu_configuration(),
         ..Default::default()
     };
-    eframe::run_native("PULSE", options, Box::new(move |_cc| Ok(Box::new(app))))
+    // Times each frame; a slow one is written to stderr (docs/CONTROL-CHANNEL.md, section 10).
+    let watch = app
+        .control
+        .as_ref()
+        .map(|c| c.watch())
+        .unwrap_or_else(|| std::sync::Arc::new(FrameWatch::new()));
+    let timed = Timed {
+        app,
+        watch,
+        close_noted: false,
+    };
+    eframe::run_native("PULSE", options, Box::new(move |_cc| Ok(Box::new(timed))))
 }
 
 /// The window icon: the pulse mark of `panels::logo` (`theme::ACCENT_TEXT`) on a dark rounded square,
@@ -242,5 +253,33 @@ fn value(args: &mut impl Iterator<Item = std::ffi::OsString>, name: &str) -> Pat
     match args.next() {
         Some(v) if !v.to_string_lossy().starts_with("--") => PathBuf::from(v),
         _ => refuse_start(&format!("{name} needs a value")),
+    }
+}
+
+/// The window's app, with a clock around each frame.
+struct Timed {
+    app: PulseApp,
+    watch: std::sync::Arc<FrameWatch>,
+    close_noted: bool,
+}
+
+impl eframe::App for Timed {
+    fn ui(&mut self, ui: &mut eframe::egui::Ui, frame: &mut eframe::Frame) {
+        let started = self.watch.begin();
+        self.app.ui(ui, frame);
+        let took = self.watch.end(started);
+        // A close from the window system (the user, or another process asking the window to close)
+        // looks the same as a normal quit in the log; say that it was asked for (LOCAL-WIN-RUNS).
+        if ui.ctx().input(|i| i.viewport().close_requested()) && !self.close_noted {
+            self.close_noted = true;
+            self.watch.note(&format!(
+                "the window system asked the window to close (last frame took {} ms)",
+                took.as_millis()
+            ));
+        }
+    }
+
+    fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
+        self.app.on_exit(gl);
     }
 }
