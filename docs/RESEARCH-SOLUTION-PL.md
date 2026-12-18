@@ -18,7 +18,17 @@ cargo run -p pulse-ui -- docs/examples/solution/research.solution.json --map doc
 
 ## Własne badanie
 
-Użyj **Ctrl+Shift+O** lub **Research solution…** w oknie projektów. Możesz też przekazać ścieżkę JSON do programu. W „Konfiguracji” wybierz folder bez zapisu albo utwórz szablon badania lub grupy. Edytuj JSON, obejrzyj podgląd i podaj nową ścieżkę docelową. Kreator nie nadpisuje istniejącego pliku. Zachowuj nadane ID przy zmianach nazw i lokalizacji.
+Użyj **Ctrl+Shift+O** lub **Research solution…** w oknie projektów. Możesz też przekazać ścieżkę JSON do programu. W „Konfiguracji” da się otworzyć folder bez zapisu, zacząć od szablonu albo wybrać **Edytuj strukturę** przy istniejącym opisie. Edytor JSON pozostaje dostępny.
+
+### Dwa badania i wspólny pomiar
+
+1. Wybierz **Jedno badanie**. Węzeł `study` ma już główne repozytorium `main`. Zmień wyświetlane nazwy, jeśli chcesz. Identyfikatory pozostaną te same.
+2. Wybierz **Dodaj repozytorium**, wpisz ID `measurements` i nazwę „Pomiary”. Kliknij **Zastosuj zmianę**. Przy pierwszym badaniu wybierz **Dodaj powiązanie**, wskaż „Pomiary”, rolę **Dane** i zakres `series/a`.
+3. Przez **Dodaj badanie** utwórz `replica`. Pozostaw główne repozytorium `main`. Kreator doda grupę nadrzędną. Do nowego badania dodaj takie samo powiązanie danych. W obu badaniach możesz mieć dokument C-0013. Każdy zachowa własny klucz, a seria pomiarów będzie wspólna.
+4. Wybierz **Sprawdź strukturę**. Ten krok nie otwiera źródeł. Sprawdź listę zastosowań każdego repozytorium. Dla przykładu przypisz metodą **Katalog** do `main` folder [papers](examples/solution/papers) i do `measurements` folder [measurements](examples/solution/measurements). Wpisz ich pełne lokalne ścieżki.
+5. Użyj **Podgląd bez zapisu** albo podaj ścieżkę nowego pliku `research.solution.json` i wybierz **Utwórz plik**. Zapis obejmuje tylko przenośny opis. **Otwórz utworzone rozwiązanie** sprawdza jeszcze raz lokalizację i treść przed odczytem danych. Istniejący plik pozostaje bez zmian. Kopia w innej lokalizacji wymaga własnych przypisań.
+
+Każde badanie wymaga jednego głównego repozytorium. Grupa porządkuje dzieci bez własnych źródeł. Dodatkowe role to rekordy, kod, dane i materiały. Zakres `.` oznacza całe repozytorium. Git i katalog można mieszać w tym samym rozwiązaniu. **Porzuć zmiany formularza** przywraca poprzedni widok. **Przenieś do edytora JSON** przekazuje opis do dalszej edycji bez zapisania pliku. Zmiana treści JSON wymaga ponownego wskazania źródeł. [Reguły kreatora](SOLUTION-AUTHORING.md) · [Testy układu](WIZARD-VISUAL.md)
 
 Dla [jednego źródła](examples/solution/single.solution.json) przypisz „notebook” do katalogu albo katalogu głównego repozytorium Git. Dla każdej pozycji wybierz metodę odczytu i wpisz ścieżkę. Po zastosowaniu powiązań ustawienia są lokalne w stanie okna. Zmiana treści opisu wymaga ponownego potwierdzenia źródeł. W pliku mapowania ścieżki względne liczą się od katalogu roboczego procesu. Przy przenoszeniu między komputerami warto używać lokalnych ścieżek bezwzględnych.
 
@@ -174,3 +184,9 @@ W bieżącym rozwiązaniu otwórz **Weryfikacja** i wczytaj sprawy badawcze z lo
 Lista pokazuje zmiany od potwierdzonego numeru, w tym zakwestionowania wycofane między odczytami. Rozwiń wiersz, aby sprawdzić autora, uzasadnienie, treść tezy i dokładną próbkę. Odmienna wersja źródła blokuje przejście do bieżącej próbki. Wpis pozostaje czytelny. PULSE zapamiętuje identyfikator bazy, zakres rozwiązania, numer i skrót historii ocen. Ścieżkę bazy wskazujesz samodzielnie po uruchomieniu okna.
 
 Punkt przeglądu dotyczy kolejności zapisu decyzji w jednej bazie. Potwierdzenie wizyty w historii plików i otwarcie importowanego dziennika nie zmieniają tego punktu. [Zakres i ograniczenia](RESEARCH-CHALLENGES.md)
+
+### Jak porównać treść i znaleźć zależne oceny
+
+W **Konfiguracji** wpisz ścieżkę pliku zapisu z zachowanymi kopiami. Wróć do zakwestionowania lub aktywnej decyzji w sprawach i wybierz **Porównaj treść tezy**. Zobaczysz utrwaloną treść oraz wersję z wybranego zapisu. PULSE pokazuje sekcję `## Scope` tylko wtedy, gdy jest jednoznaczna i pochodzi ze zgodnych bajtów. Sam wybór pliku nie ustala kolejności wersji. [Porównanie](CLAIM-COMPARISON.md)
+
+Po wczytaniu dziennika ocen w **Konfiguracji** przy tezie dokumentowej rozwiń **Zależne oceny w dzienniku do wpisu**. Numer dotyczy dziennika. Każda pozycja cytuje dokładną wersję tej tezy. Otwarcie dokumentu z innego badania zmienia zakres spraw. Wybierz wtedy widok całego rozwiązania, żeby zobaczyć także poprzednie badanie. Zależne oceny wymagają osobnego przeglądu. Dla tezy eksperymentu nie ma jeszcze odpowiedniego typu odwołania w dzienniku. [Zasady dopasowania](CHALLENGE-CONTEXT.md)

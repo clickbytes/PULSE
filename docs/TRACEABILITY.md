@@ -68,3 +68,8 @@ The original matrix above describes the starting point. At `0611a42`, the serial
 
 - I5. [Review points](RESEARCH-CHALLENGES.md) and [CLI comparison](CHALLENGE-CLI.md) distinguish unchanged, new, updated, removed and transient challenges in a named recording stream. The window can show the exact SEED row and coverage, or the recorded evidence alone after source loss. Earlier scope and downstream dependency assessment remain separate gates.
 - I2/I3. [Mixed workloads](WINDOW-WORKLOAD.md) exercise asynchronous search and compact editorial rows. The [retained comparison](COMPARE-COST.md) still checks all referenced bytes. The local timing ranges depend on host workload and cache state.
+
+## Authoring and challenged scope, 18 December 2026
+
+- I2/I3. [Structured authoring](SOLUTION-AUTHORING.md) covers a portable group with two studies and shared inputs. [The visual harness](WIZARD-VISUAL.md) checks two viewport sizes and languages. Replacing a newly created file or redirecting its directory prevents opening it with staged mappings.
+- I5. [Exact wording comparison](CLAIM-COMPARISON.md) shows a retained comparison peer. An explicit prior publication relationship remains unproven. [Direct citations](CHALLENGE-CONTEXT.md) connect the two workflows through an exact document revision. A journal correction removes the citation at its own cut. No automatic editorial propagation is performed.
