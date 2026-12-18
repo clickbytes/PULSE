@@ -1,5 +1,6 @@
 //! Trusted creation of a frozen check from a captured solution selection.
 //! No caller-supplied target is deserialized from the command line.
+mod editorial;
 use pulse::git::{Error, Result};
 use pulse::solution::{Mapping, Workspace};
 use pulse::verification::{paths, Action, Decision, FrozenSample, VerificationStore};
@@ -29,6 +30,9 @@ pub fn run(args: &[String]) -> Result<Value> {
             .ok_or_else(|| Error(format!("{key} required")))
     };
     let path = Path::new(db);
+    if matches!(action.as_str(), "candidate" | "history" | "editorial") {
+        return editorial::run(action, path, args);
+    }
     if matches!(action.as_str(), "handoff" | "receive" | "audit") {
         if !path.is_file() {
             return Err(Error("verification database not found".into()));

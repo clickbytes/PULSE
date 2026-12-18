@@ -96,6 +96,7 @@ fn separate_processes_queue_observe_propose_and_assess_the_same_frozen_sample() 
     use serde_json::json;
     let manifest = "docs/examples/solution/research.solution.json";
     let map = "docs/examples/solution/local.json";
+    editorial_cycle(db, manifest, map, task, attempt, finding);
     let handoff = |id: &str, action: Value| {
         run(
             &[
@@ -163,4 +164,89 @@ fn separate_processes_queue_observe_propose_and_assess_the_same_frozen_sample() 
         audit["payload"]["input_hash"],
         observation["observation"]["input_hash"]
     );
+}
+
+fn editorial_cycle(db: &str, manifest: &str, map: &str, task: &str, attempt: &str, finding: &str) {
+    use serde_json::json;
+    let candidate = run(
+        &[
+            "verify",
+            "candidate",
+            db,
+            "--task",
+            task,
+            "--attempt",
+            attempt,
+        ],
+        true,
+    );
+    let history = |cut: &str| {
+        run(
+            &[
+                "verify",
+                "history",
+                db,
+                "--lab",
+                "lab-01",
+                "--solution",
+                "sol-01",
+                "--through",
+                cut,
+            ],
+            true,
+        )
+    };
+    assert_eq!(candidate["finding"]["finding"], finding);
+    assert_eq!(history("0")["active"], json!([]));
+    let write = |id: &str, request: Value, ok| {
+        run(
+            &[
+                "verify",
+                "editorial",
+                db,
+                "--manifest",
+                manifest,
+                "--map",
+                map,
+                "--id",
+                id,
+                "--action",
+                &request.to_string(),
+            ],
+            ok,
+        )
+    };
+    let link = json!({"kind":"link","finding":candidate["finding"],"role":"inconclusive","editor":"editor","reason":"One sample cannot establish the median."});
+    let mut forged = link.clone();
+    forged["claim"] = json!("another");
+    write("injected", forged, false);
+    let first = write("note", link.clone(), true);
+    assert_eq!(first, write("note", link, true));
+    assert_eq!(first["sequence"], 1);
+    let revise = json!({"kind":"correct","head":first["id"],"role":"outside_scope","editor":"editor","reason":"This point is outside the chosen interval."});
+    let second = write("revise", revise.clone(), true);
+    write("stale", revise, false);
+    let withdrawal = json!({"kind":"withdraw","head":second["id"],"editor":"editor","reason":"Interval needs confirmation."});
+    let after = run(
+        &[
+            "verify",
+            "editorial",
+            db,
+            "--lab",
+            "lab-01",
+            "--solution",
+            "sol-01",
+            "--id",
+            "stop",
+            "--action",
+            &withdrawal.to_string(),
+        ],
+        true,
+    );
+    assert_eq!(after["sequence"], 3);
+    assert_eq!(history("1")["active"][0]["role"], "inconclusive");
+    assert_eq!(history("2")["active"][0]["role"], "outside_scope");
+    let last = history("3");
+    assert_eq!(last["events"].as_array().unwrap().len(), 3);
+    assert_eq!(last["active"], json!([]));
 }

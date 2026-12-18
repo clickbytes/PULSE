@@ -10,6 +10,7 @@ use std::{path::Path, time::Duration};
 
 #[cfg(test)]
 mod crash_tests;
+pub mod editorial;
 mod experiment;
 pub mod handoff;
 pub mod paths;
@@ -396,11 +397,14 @@ impl VerificationStore {
                 tx.pragma_update(None, "application_id", APPLICATION_ID)
                     .map_err(storage)?;
             }
-            (APPLICATION_ID, 1 | 2) => {}
+            (APPLICATION_ID, 1..=3) => {}
             _ => return Err(Error("unsupported verification store version".into())),
         };
         if version < 2 {
             handoff::initialize(&tx)?;
+        }
+        if version < 3 {
+            editorial::initialize(&tx)?;
         }
         tx.commit().map_err(storage)?;
         Ok(Self { connection })
@@ -420,7 +424,7 @@ impl VerificationStore {
         let version: u32 = connection
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .map_err(storage)?;
-        if application != APPLICATION_ID || !matches!(version, 1 | 2) {
+        if application != APPLICATION_ID || !(1..=3).contains(&version) {
             return Err(Error("unsupported verification store version".into()));
         }
         Ok(Self { connection })

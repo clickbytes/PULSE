@@ -407,6 +407,8 @@ fn upgrades_first_verification_schema_without_losing_source_tasks() {
         "DROP TABLE handoff_policy;
          DROP TABLE handoffs;
          DROP TABLE handoff_commands;
+         DROP TABLE editorial_events;
+         DROP TABLE editorial_store;
          PRAGMA user_version = 1;",
     )
     .unwrap();

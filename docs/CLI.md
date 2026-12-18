@@ -68,3 +68,5 @@ pulse capture /path/to/half-life-3 C-0020 --state pulse-state.json
 For a [single document](DOCUMENT-COMPARISON.md), use `solution diff FILE --map LOCAL --state RECEIPT --select FULL_KEY [--sample ID] [--prior-map OLD_LOCAL]`. The JSON report distinguishes missing inputs from unchanged text and checks whether the two sample values use the same measurement and unit.
 
 [Search for a path](RELATIONSHIP-PATHS.md) with `solution path FILE --map LOCAL --select FROM --to TO [--direction both] [--kind measurement,evidence] [--journal FILE --at N]`. Each hop retains the original relation and traversal direction.
+
+[Editorial commands](EDITORIAL-CLI.md) inspect an accepted candidate, record an explicit relationship to its pinned claim, correct or withdraw the relationship and query a historical sequence. These commands use the local verification database.
