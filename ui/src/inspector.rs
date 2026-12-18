@@ -447,7 +447,7 @@ fn inspector_body(
     header(ui, i);
     if let Some(t) = &i.title {
         ui.add_space(8.0);
-        // At most three lines; the rest is cut and the full title is in the tooltip.
+        // The whole title: the preview expands, only list rows are cut.
         let mut job = egui::text::LayoutJob::default();
         job.append(
             t,
@@ -458,8 +458,7 @@ fn inspector_body(
                 ..Default::default()
             },
         );
-        job.wrap.max_rows = 3;
-        ui.add(Label::new(job).wrap()).on_hover_text(t);
+        ui.add(Label::new(job).wrap());
     }
     ui.add_space(4.0);
     let retro = m
@@ -510,7 +509,7 @@ fn inspector_body(
         .or_else(|| i.body.as_deref().and_then(first_paragraph));
     if let Some(t) = lead {
         let t = plain_text(&t);
-        // At most four lines, as plain text; the whole text is in the tooltip.
+        // The whole text as plain text: the preview expands, only list rows are cut.
         let mut job = egui::text::LayoutJob::default();
         job.append(
             &t,
@@ -522,8 +521,7 @@ fn inspector_body(
                 ..Default::default()
             },
         );
-        job.wrap.max_rows = 4;
-        ui.add(Label::new(job).wrap()).on_hover_text(&t);
+        ui.add(Label::new(job).wrap());
         ui.add_space(6.0);
     }
     ui.add_space(6.0);

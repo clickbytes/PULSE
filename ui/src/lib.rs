@@ -492,6 +492,12 @@ impl PulseApp {
                         };
                         let active = matches!(&dock[path.surface][path.node],
                             egui_dock::Node::Leaf(leaf) if leaf.active == path.tab);
+                        widgets::name_tab(
+                            ui.ctx(),
+                            &response,
+                            widgets::tab_name(tab.title(), viewer.badge(&tab)),
+                            active,
+                        );
                         widgets::paint_tab(
                             ui,
                             &response,

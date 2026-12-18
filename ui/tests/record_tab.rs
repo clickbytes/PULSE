@@ -775,3 +775,101 @@ fn a_record_tab_for_an_unknown_id_says_it_is_absent() {
         .next()
         .is_some());
 }
+
+/// U01: keyboard focus, the selected Queue row and the active record tab are three things.
+/// With Q-0001 selected and the tab C-0013 active, the document's actions act on C-0013 and
+/// J/K move only inside the list that has focus.
+fn acts_on_the_active_tab_not_the_selection(w: &mut Win) {
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
+    w.h.state_mut().open_record_tab("C-0013");
+    w.settle();
+    w.h.run();
+    assert_eq!(w.h.state().model.focus, Tab::Inspector);
+
+    // J/K with the document focused move nothing.
+    w.key(Key::J);
+    w.key(Key::K);
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
+
+    // The button names the active record and shows its relations.
+    w.h.get_by_label(&show_relations_label("C-0013")).click();
+    w.settle();
+    assert_eq!(graph_center(w), "C-0013", "button");
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
+
+    // Back in the document, Enter does the same for the document, not for Q-0001.
+    w.h.state_mut().model.graph_target = None;
+    w.h.state_mut().model.graph_return = None;
+    w.h.state_mut().open_record_tab("C-0013");
+    w.settle();
+    w.h.run();
+    w.key(Key::Enter);
+    w.settle();
+    assert_eq!(graph_center(w), "C-0013", "Enter");
+    assert_eq!(w.h.state().model.graph_target.as_deref(), Some("C-0013"));
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
+
+    // Esc returns to the document; "Select record" selects C-0013 and nothing else.
+    w.key(Key::Escape);
+    assert_eq!(w.h.state().model.focus, Tab::Inspector);
+    w.h.get_by_label("Select record").click();
+    w.settle();
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("C-0013"));
+}
+
+#[test]
+fn document_actions_follow_the_active_tab_not_the_selected_row() {
+    let mut w = window();
+    w.select("Q-0001");
+    w.clear_filter();
+    acts_on_the_active_tab_not_the_selection(&mut w);
+}
+
+#[test]
+fn jk_move_only_inside_the_list_that_has_focus() {
+    let mut w = window();
+    w.select("Q-0001");
+    w.clear_filter();
+    w.h.state_mut().open_record_tab("C-0013");
+    w.settle();
+    // Focus on the Queue: J moves the selection, the document tab stays.
+    w.h.state_mut().focus_tab(Tab::Queue);
+    w.h.run();
+    w.key(Key::J);
+    let moved = w.h.state().model.ui.selected.clone();
+    assert_ne!(moved.as_deref(), Some("Q-0001"), "J moved in the Queue");
+    assert_eq!(tabs_of(&w, "C-0013"), 1);
+    w.key(Key::K);
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
+    // Focus on the document: J and K leave the selection alone.
+    w.h.state_mut().open_record_tab("C-0013");
+    w.h.run();
+    w.key(Key::J);
+    w.key(Key::J);
+    w.key(Key::K);
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
+    // Focus on Evidence: J moves the evidence cursor, not the selection.
+    w.h.state_mut().focus_tab(Tab::Evidence);
+    w.h.run();
+    w.key(Key::J);
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("Q-0001"));
+}
+
+#[test]
+fn document_actions_still_follow_the_tab_after_switching_projects_and_back() {
+    let (_other_tmp, other) = clone_bundle("time-matters-paradox-studies");
+    let mut w = window();
+    w.h.state_mut().open_record_tab("C-0013");
+    w.settle();
+    w.h.state_mut()
+        .model
+        .open_repo(&other.display().to_string());
+    w.settle();
+    let original = w.repo.display().to_string();
+    w.h.state_mut().model.open_repo(&original);
+    w.settle();
+    w.h.run();
+    w.select("Q-0001");
+    w.clear_filter();
+    acts_on_the_active_tab_not_the_selection(&mut w);
+}

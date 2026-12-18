@@ -837,8 +837,13 @@ pub fn queue(
                                 ui.add(Label::new(&r.title).truncate())
                                     .on_hover_text(&r.title);
                             });
-                            if row.response().clicked() {
+                            let response = row.response();
+                            if response.clicked() {
                                 out.push(Command::Select(r.id.clone()));
+                            }
+                            // One click previews; a double click opens the record's own tab.
+                            if response.double_clicked() {
+                                acts.push(crate::PanelAction::OpenRecord(r.id.clone()));
                             }
                         }
                     },
