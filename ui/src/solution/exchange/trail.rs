@@ -1,6 +1,5 @@
 //! An operator can inspect an old decision even if the current check has moved on.
 use super::*;
-use pulse::verification::FrozenSample;
 
 pub(super) fn show(
     ui: &mut Ui,
@@ -55,17 +54,15 @@ pub(super) fn show(
             ui.label(format!("{} · {}", a.reviewer, a.reason));
         }
         let target = &task.target;
-        ui.label(format!("{} / {}", target.document(), target.sample()));
-        if FrozenSample::from_workspace(w, target.document(), target.sample())
-            .is_ok_and(|s| s == *target)
-        {
+        let identity = target
+            .experiment()
+            .map_or_else(|| target.document(), |e| e.selection.identity.as_str());
+        ui.label(format!("{} / {}", identity, target.sample()));
+        if target.matches_workspace(w) {
             if reveal_focus(ui.button(l.t("Open handoff sample", "Otwórz próbkę przekazania")))
                 .clicked()
             {
-                go = Some(Navigate::DocumentSample {
-                    document: target.document().into(),
-                    sample: target.sample().into(),
-                });
+                go = Some(pins::source(target));
             }
         } else {
             ui.colored_label(

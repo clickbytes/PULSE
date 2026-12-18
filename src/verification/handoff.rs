@@ -2,8 +2,8 @@
 //! Disabling the policy blocks new proposals, approvals and deliveries. A delivery
 //! remains readable and answerable by its exact recipient while its route stays valid.
 use super::{
-    read_task, required, storage, Attempt, CheckResult, Decision, FrozenInput, FrozenSample,
-    Result, Task, VerificationStore,
+    read_task, required, storage, Assessment, Attempt, CheckResult, Decision, FrozenInput,
+    FrozenSample, Observation, Result, Task, VerificationStore,
 };
 use crate::{
     git::Error,
@@ -15,6 +15,9 @@ use crate::{
 };
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
+
+mod experiment;
+pub use experiment::{ExperimentArtifacts, ExperimentComparison, ExperimentEvidence};
 
 pub(super) fn initialize(tx: &Transaction<'_>) -> Result<()> {
     tx.execute_batch(
@@ -41,6 +44,13 @@ pub enum HandoffAction {
         purpose: String,
         author: String,
         forward_from: Option<String>,
+    },
+    ProposeExperiment {
+        task: String,
+        attempt: String,
+        recipient: Endpoint,
+        purpose: String,
+        author: String,
     },
     Approve {
         handoff: String,
@@ -83,8 +93,53 @@ pub struct HandoffPayload {
     pub threshold: f64,
     pub result: CheckResult,
     pub input_hash: String,
+    #[serde(flatten)]
+    pub provenance: HandoffProvenance,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum HandoffProvenance {
+    Measurement(MeasurementArtifacts),
+    Experiment(Box<ExperimentArtifacts>),
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct MeasurementArtifacts {
     pub document: FrozenInput,
     pub measurement: FrozenInput,
+}
+
+impl HandoffPayload {
+    pub fn experiment(&self) -> Option<&ExperimentEvidence> {
+        match &self.provenance {
+            HandoffProvenance::Experiment(artifacts) => Some(&artifacts.experiment),
+            HandoffProvenance::Measurement(_) => None,
+        }
+    }
+
+    pub fn measurement(&self) -> Option<&MeasurementArtifacts> {
+        match &self.provenance {
+            HandoffProvenance::Measurement(artifacts) => Some(artifacts),
+            HandoffProvenance::Experiment(_) => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum SourceKind {
+    Measurement,
+    Experiment,
+}
+
+impl HandoffProvenance {
+    fn kind(&self) -> SourceKind {
+        match self {
+            Self::Measurement(_) => SourceKind::Measurement,
+            Self::Experiment(_) => SourceKind::Experiment,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -280,7 +335,8 @@ fn scoped(connection: &Connection, workspace: &Workspace, id: &str) -> Result<Ha
         .ok_or_else(|| Error("handoff unavailable in this solution".into()))
 }
 
-fn study(workspace: &Workspace, id: &str) -> Result<Endpoint> {
+/// Resolve a local destination against this exact manifest revision.
+pub fn study(workspace: &Workspace, id: &str) -> Result<Endpoint> {
     if !workspace
         .manifest
         .nodes
@@ -318,13 +374,25 @@ fn source(
     workspace: &Workspace,
     task: &str,
     attempt: &str,
+    kind: SourceKind,
 ) -> Result<(Endpoint, HandoffPayload)> {
     let task = read_task(connection, task)?
         .ok_or_else(|| Error("handoff source task unavailable".into()))?;
+    match kind {
+        SourceKind::Measurement => measurement_source(workspace, &task, attempt),
+        SourceKind::Experiment => experiment::source(workspace, &task, attempt),
+    }
+}
+
+fn measurement_source(
+    workspace: &Workspace,
+    task: &Task,
+    attempt: &str,
+) -> Result<(Endpoint, HandoffPayload)> {
     let target = &task.target;
     let inputs = target
         .measurement()
-        .ok_or_else(|| Error("handoff payloads are unavailable for experiment checks".into()))?;
+        .ok_or_else(|| Error("document handoff payloads are unavailable for experiment checks. Use propose_experiment.".into()))?;
     let pins_match = |input: &FrozenInput| {
         workspace
             .receipt
@@ -362,18 +430,21 @@ fn source(
         ));
     }
     let sender = study(workspace, &doc.node)?;
-    let attempt = task
-        .attempts
-        .last()
-        .filter(|item| item.id == attempt)
-        .ok_or_else(|| Error("handoff source attempt stale".into()))?;
+    let attempt = latest_attempt(task, attempt)?;
     Ok((sender, assessed_payload(target, attempt)?))
 }
 
-fn assessed_payload(target: &FrozenSample, attempt: &Attempt) -> Result<HandoffPayload> {
-    let inputs = target
-        .measurement()
-        .ok_or_else(|| Error("handoff payloads are unavailable for experiment checks".into()))?;
+fn latest_attempt<'a>(task: &'a Task, id: &str) -> Result<&'a Attempt> {
+    task.attempts
+        .last()
+        .filter(|item| item.id == id)
+        .ok_or_else(|| Error("handoff source attempt stale".into()))
+}
+
+fn accepted_observation<'a>(
+    target: &FrozenSample,
+    attempt: &'a Attempt,
+) -> Result<(&'a Assessment, &'a Observation)> {
     let assessment = attempt
         .assessment
         .as_ref()
@@ -382,8 +453,16 @@ fn assessed_payload(target: &FrozenSample, attempt: &Attempt) -> Result<HandoffP
     let observation = attempt
         .observation
         .as_ref()
-        .filter(|item| item.input_hash == target.hash())
+        .filter(|item| item.input_hash == target.hash() && item.method == target.method())
         .ok_or_else(|| Error("handoff observation unavailable".into()))?;
+    Ok((assessment, observation))
+}
+
+fn assessed_payload(target: &FrozenSample, attempt: &Attempt) -> Result<HandoffPayload> {
+    let inputs = target
+        .measurement()
+        .ok_or_else(|| Error("document handoff payloads are unavailable for experiment checks. Use propose_experiment.".into()))?;
+    let (assessment, observation) = accepted_observation(target, attempt)?;
     let payload = HandoffPayload {
         finding: assessment.finding.clone(),
         assessment: assessment.id.clone(),
@@ -395,8 +474,10 @@ fn assessed_payload(target: &FrozenSample, attempt: &Attempt) -> Result<HandoffP
         threshold: observation.threshold,
         result: observation.result,
         input_hash: target.hash().into(),
-        document: inputs.document_input.clone(),
-        measurement: inputs.measurement.clone(),
+        provenance: HandoffProvenance::Measurement(MeasurementArtifacts {
+            document: inputs.document_input.clone(),
+            measurement: inputs.measurement.clone(),
+        }),
     };
     Ok(payload)
 }
@@ -412,9 +493,12 @@ impl Handoff {
             return None;
         }
         let attempt = task.attempts.iter().find(|a| a.id == self.attempt)?;
-        if attempt.finding.as_ref()?.id != self.payload.finding
-            || assessed_payload(&task.target, attempt).ok()? != self.payload
-        {
+        let payload = match self.payload.provenance.kind() {
+            SourceKind::Measurement => assessed_payload(&task.target, attempt),
+            SourceKind::Experiment => experiment::assessed_payload(&task.target, attempt),
+        }
+        .ok()?;
+        if attempt.finding.as_ref()?.id != self.payload.finding || payload != self.payload {
             return None;
         }
         Some(attempt)
@@ -466,6 +550,108 @@ fn recipient_access(workspace: &Workspace, handoff: &Handoff, recipient: &Endpoi
     Ok(())
 }
 
+enum Destination<'a> {
+    Measurement {
+        study: &'a str,
+        forward_from: Option<&'a str>,
+    },
+    Experiment(&'a Endpoint),
+}
+
+struct Proposal<'a> {
+    task: &'a str,
+    attempt: &'a str,
+    destination: Destination<'a>,
+    purpose: &'a str,
+    author: &'a str,
+}
+
+fn propose(
+    tx: &Transaction<'_>,
+    command_id: &str,
+    workspace: &Workspace,
+    enabled: bool,
+    generation: i64,
+    proposal: Proposal<'_>,
+) -> Result<HandoffOutcome> {
+    if !enabled {
+        return Err(Error("local handoff policy disabled".into()));
+    }
+    required(proposal.purpose, "handoff purpose")?;
+    required(proposal.author, "handoff author")?;
+    let (recipient, kind, forward_from) = match proposal.destination {
+        Destination::Measurement {
+            study: id,
+            forward_from,
+        } => (study(workspace, id)?, SourceKind::Measurement, forward_from),
+        Destination::Experiment(exact) => {
+            let current = exact
+                .key
+                .rsplit_once('/')
+                .and_then(|(_, id)| study(workspace, id).ok())
+                .filter(|recipient| recipient == exact)
+                .ok_or_else(|| {
+                    Error("experiment handoff recipient revision is unavailable".into())
+                })?;
+            (current, SourceKind::Experiment, None)
+        }
+    };
+    let (origin, payload) = source(tx, workspace, proposal.task, proposal.attempt, kind)?;
+    let (sender, mut route) = if let Some(parent) = forward_from {
+        let parent = scoped(tx, workspace, parent)?;
+        recipient_access(workspace, &parent, &parent.recipient)?;
+        check_route(tx, workspace, &parent)?;
+        if parent.task != proposal.task
+            || parent.attempt != proposal.attempt
+            || parent.payload != payload
+        {
+            return Err(Error("forwarded handoff source differs from parent".into()));
+        }
+        (parent.recipient, parent.route)
+    } else {
+        (origin.clone(), vec![origin])
+    };
+    if route.contains(&recipient) {
+        return Err(Error("handoff route repeats a study".into()));
+    }
+    route.push(recipient.clone());
+    let id = format!("handoff:{command_id}");
+    let handoff = Handoff {
+        id: id.clone(),
+        lab: workspace.manifest.lab_id.clone(),
+        solution: workspace.manifest.solution_id.clone(),
+        task: proposal.task.into(),
+        attempt: proposal.attempt.into(),
+        policy_generation: generation,
+        sender,
+        recipient,
+        route,
+        forward_from: forward_from.map(str::to_owned),
+        purpose: proposal.purpose.trim().into(),
+        author: proposal.author.into(),
+        payload,
+        approval: None,
+        delivery: None,
+        response: None,
+        withdrawal: None,
+    };
+    let dedup = digest(&serde_json::to_vec(&(
+        &handoff.payload.finding,
+        &handoff.recipient,
+        &handoff.purpose,
+    ))?);
+    let count = tx.execute(
+        "INSERT INTO handoffs(id, dedup, state) VALUES (?1, ?2, ?3) ON CONFLICT(dedup) DO NOTHING",
+        params![id, dedup, serde_json::to_string(&handoff)?],
+    ).map_err(storage)?;
+    if count == 0 {
+        return Err(Error(
+            "handoff for this finding, recipient and purpose already exists".into(),
+        ));
+    }
+    Ok(HandoffOutcome::Proposed { handoff: id })
+}
+
 fn apply(
     tx: &Transaction<'_>,
     command_id: &str,
@@ -504,63 +690,46 @@ fn apply(
             author,
             forward_from,
         } => {
-            if !enabled {
-                return Err(Error("local handoff policy disabled".into()));
-            }
-            required(purpose, "handoff purpose")?;
-            required(author, "handoff author")?;
-            let recipient = study(workspace, recipient)?;
-            let (origin, payload) = source(tx, workspace, task, attempt)?;
-            let (sender, mut route) = if let Some(parent) = forward_from {
-                let parent = scoped(tx, workspace, parent)?;
-                recipient_access(workspace, &parent, &parent.recipient)?;
-                check_route(tx, workspace, &parent)?;
-                if parent.task != *task || parent.attempt != *attempt || parent.payload != payload {
-                    return Err(Error("forwarded handoff source differs from parent".into()));
-                }
-                (parent.recipient, parent.route)
-            } else {
-                (origin.clone(), vec![origin])
+            let destination = Destination::Measurement {
+                study: recipient,
+                forward_from: forward_from.as_deref(),
             };
-            if route.contains(&recipient) {
-                return Err(Error("handoff route repeats a study".into()));
-            }
-            route.push(recipient.clone());
-            let id = format!("handoff:{command_id}");
-            let handoff = Handoff {
-                id: id.clone(),
-                lab: workspace.manifest.lab_id.clone(),
-                solution: workspace.manifest.solution_id.clone(),
-                task: task.clone(),
-                attempt: attempt.clone(),
-                policy_generation: generation,
-                sender,
-                recipient,
-                route,
-                forward_from: forward_from.clone(),
-                purpose: purpose.trim().into(),
-                author: author.clone(),
-                payload,
-                approval: None,
-                delivery: None,
-                response: None,
-                withdrawal: None,
-            };
-            let dedup = digest(&serde_json::to_vec(&(
-                &handoff.payload.finding,
-                &handoff.recipient,
-                &handoff.purpose,
-            ))?);
-            let count = tx.execute(
-                "INSERT INTO handoffs(id, dedup, state) VALUES (?1, ?2, ?3) ON CONFLICT(dedup) DO NOTHING",
-                params![id, dedup, serde_json::to_string(&handoff)?],
-            ).map_err(storage)?;
-            if count == 0 {
-                return Err(Error(
-                    "handoff for this finding, recipient and purpose already exists".into(),
-                ));
-            }
-            return Ok(HandoffOutcome::Proposed { handoff: id });
+            return propose(
+                tx,
+                command_id,
+                workspace,
+                enabled,
+                generation,
+                Proposal {
+                    task,
+                    attempt,
+                    destination,
+                    purpose,
+                    author,
+                },
+            );
+        }
+        HandoffAction::ProposeExperiment {
+            task,
+            attempt,
+            recipient,
+            purpose,
+            author,
+        } => {
+            return propose(
+                tx,
+                command_id,
+                workspace,
+                enabled,
+                generation,
+                Proposal {
+                    task,
+                    attempt,
+                    destination: Destination::Experiment(recipient),
+                    purpose,
+                    author,
+                },
+            );
         }
         HandoffAction::Approve { handoff, .. }
         | HandoffAction::Deliver { handoff, .. }
@@ -578,7 +747,16 @@ fn apply(
             ));
         }
         check_route(tx, workspace, &handoff)?;
-        let (_, payload) = source(tx, workspace, &handoff.task, &handoff.attempt)?;
+        if handoff.recipient_study(workspace).is_none() {
+            return Err(Error("handoff recipient revision is unavailable".into()));
+        }
+        let (_, payload) = source(
+            tx,
+            workspace,
+            &handoff.task,
+            &handoff.attempt,
+            handoff.payload.provenance.kind(),
+        )?;
         if payload != handoff.payload {
             return Err(Error(
                 "handoff payload differs from the original proposal".into(),
@@ -656,7 +834,9 @@ fn apply(
             handoff.withdrawal = Some(withdrawal.clone());
             HandoffOutcome::Withdrawn { withdrawal }
         }
-        HandoffAction::SetEnabled { .. } | HandoffAction::Propose { .. } => {
+        HandoffAction::SetEnabled { .. }
+        | HandoffAction::Propose { .. }
+        | HandoffAction::ProposeExperiment { .. } => {
             unreachable!("command already handled")
         }
     };

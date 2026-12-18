@@ -22,6 +22,6 @@ $queued = cargo run -p pulse -- verify queue $database --id seed-queue --receipt
 cargo run -p pulse -- verify run $database --id seed-run --task $queued.task --attempt $queued.attempt
 ```
 
-`verify queue --receipt` reads either an experiment pin or the existing document and sample pin. Legacy measurement tasks keep their serialized shape and input hashes, so existing command IDs still replay their recorded requests. `run` records the observation. Proposal and assessment remain separate actions, and a retry starts another attempt with the same frozen inputs. The existing handoff payload format is available for document measurement checks. Experiment handoffs remain unavailable.
+`verify queue --receipt` reads either an experiment pin or the existing document and sample pin. Legacy measurement tasks keep their serialized shape and input hashes, so existing command IDs still replay their recorded requests. `run` records the observation. Proposal and assessment remain separate actions, and a retry starts another attempt with the same frozen inputs. [Experiment handoffs](EXPERIMENT-HANDOFF.md) require the explicit `propose_experiment` action. Document measurements keep the existing handoff action and payload.
 
 The tests cover a retained receipt after the live SEED anomaly moves to a different sample, rejection after loss of a retained artifact, exact replay and a new verification attempt, the two signed policies, and a pre-existing SQLite measurement command. See [process recovery](VERIFICATION-RECOVERY.md) for interruption and repeat-command evidence.

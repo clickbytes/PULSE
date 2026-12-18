@@ -217,42 +217,54 @@ fn proposal(
         {
             continue;
         }
-        let Some(doc) = w.view.documents.get(t.target.document()) else {
-            continue;
+        let exp = t.target.experiment();
+        let (source, identity, label) = if let Some(e) = exp {
+            (
+                &e.selection.node,
+                e.selection.identity.as_str(),
+                l.t("Draft experiment handoff", "Utwórz propozycję eksperymentu"),
+            )
+        } else {
+            let Some(doc) = w.view.documents.get(t.target.document()) else {
+                continue;
+            };
+            (
+                &doc.node,
+                t.target.document(),
+                l.t("Draft handoff", "Utwórz propozycję"),
+            )
         };
-        let current = pulse::verification::FrozenSample::from_workspace(
-            w,
-            t.target.document(),
-            t.target.sample(),
-        )
-        .is_ok_and(|v| v == t.target);
+        let current = t.target.matches_workspace(w);
         let ready = current
             && !actor.is_empty()
             && !draft.purpose.trim().is_empty()
-            && destination.is_some_and(|node| node.id != doc.node);
+            && destination.is_some_and(|node| &node.id != source);
         ui.label(format!(
             "{} · {} → {}",
-            t.target.document(),
+            identity,
             t.target.sample(),
             destination.map_or("—", |node| node.id.as_str())
         ));
-        if reveal_focus(ui.add_enabled(
-            ready,
-            egui::Button::new(format!(
-                "{} · {}",
-                l.t("Draft handoff", "Utwórz propozycję"),
-                t.id
-            )),
-        ))
-        .clicked()
+        if reveal_focus(ui.add_enabled(ready, egui::Button::new(format!("{} · {}", label, t.id))))
+            .clicked()
         {
-            next = Some(HandoffAction::Propose {
-                task: t.id.clone(),
-                attempt: a.id.clone(),
-                recipient: draft.recipient.clone(),
-                purpose: draft.purpose.trim().into(),
-                author: actor.into(),
-                forward_from: None,
+            next = Some(if exp.is_some() {
+                HandoffAction::ProposeExperiment {
+                    task: t.id.clone(),
+                    attempt: a.id.clone(),
+                    recipient: study(w, &draft.recipient).ok()?,
+                    purpose: draft.purpose.trim().into(),
+                    author: actor.into(),
+                }
+            } else {
+                HandoffAction::Propose {
+                    task: t.id.clone(),
+                    attempt: a.id.clone(),
+                    recipient: draft.recipient.clone(),
+                    purpose: draft.purpose.trim().into(),
+                    author: actor.into(),
+                    forward_from: None,
+                }
             });
         }
     }
@@ -273,6 +285,21 @@ fn review(
     identifier(ui, l.t("Manifest", "Opis"), &h.recipient.revision);
     ui.label(&h.purpose);
     let p = &h.payload;
+    if let Some(e) = p.experiment() {
+        let comparison = match e.comparison {
+            ExperimentComparison::Absolute => l.t("Absolute value", "Wartość bezwzględna"),
+            ExperimentComparison::Upper => l.t("Upper limit", "Górna granica"),
+        };
+        ui.strong(&e.selection.identity);
+        ui.label(format!(
+            "{} · {} · {} · {} {}",
+            e.selection.view,
+            e.selection.method.id(),
+            comparison,
+            e.coverage.samples,
+            l.t("samples", "próbek")
+        ));
+    }
     ui.label(format!(
         "{} · {} {} · {} {} · {:?}",
         p.sample,

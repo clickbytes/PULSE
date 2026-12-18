@@ -199,9 +199,10 @@ fn local_handoff_reopens_with_exact_provenance_and_the_recipient_response() {
     assert!(proposed.recipient.key.ends_with("/replication"));
     assert_eq!(proposed.recipient.revision, w.receipt.manifest_hash);
     assert_eq!(proposed.payload.value, 21.5);
-    assert_eq!(proposed.payload.measurement.path, SERIES);
+    let measurement = &proposed.payload.measurement().unwrap().measurement;
+    assert_eq!(measurement.path, SERIES);
     assert_eq!(
-        proposed.payload.measurement.revision,
+        measurement.revision,
         w.receipt.versions["measurements"].revision
     );
     assert!(proposed.delivery.is_none());

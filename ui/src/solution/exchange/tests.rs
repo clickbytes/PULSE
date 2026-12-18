@@ -27,6 +27,9 @@ fn workspace() -> Workspace {
 fn seed_accepted_sample(store: &mut VerificationStore, w: &Workspace) {
     let target =
         FrozenSample::from_workspace(w, "lab-01/latency/papers/claims/C-0013.md", "A-02").unwrap();
+    seed_target(store, target);
+}
+fn seed_target(store: &mut VerificationStore, target: FrozenSample) {
     let CheckOutcome::Queued { task, attempt } = store
         .execute(
             "q",
@@ -283,4 +286,65 @@ fn changed_file_backed_manifest_blocks_local_handoff_mutation() {
         studio.message
     );
     assert_eq!(std::fs::read(&db).unwrap(), old);
+}
+
+#[test]
+fn experiment_proposal_preserves_policy_and_opens_the_exact_source() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("experiment.sqlite");
+    let mut map: Mapping = serde_json::from_str(include_str!(
+        "../../../../docs/examples/experiments/local.json"
+    ))
+    .unwrap();
+    for local in map.values_mut() {
+        local.path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join(&local.path);
+    }
+    let w = Workspace::load(
+        include_str!("../../../../docs/examples/experiments/research.solution.json").into(),
+        &map,
+    )
+    .unwrap();
+
+    let mut store = VerificationStore::open(&file).unwrap();
+    seed_target(
+        &mut store,
+        FrozenSample::from_experiment(&w, "seed-grid", "fine", "S013").unwrap(),
+    );
+    let mut app = PulseApp::new(None);
+    let studio = &mut app.model.solution;
+    studio.active = true;
+    studio.install(Box::new(w), false);
+    studio.checks.path = file.display().to_string();
+    studio.loaded_tasks(studio.checks.path.clone(), store.tasks().unwrap());
+    drop(store);
+    let mut h = Harness::builder()
+        .with_size(VIEW)
+        .with_max_steps(30)
+        .with_accessibility_check(true)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    click(&mut h, "Checks");
+    type_in(&mut h, 1, "Local operator");
+    click(&mut h, "Local handoffs");
+    press(&mut h, "Load handoff history");
+    click(&mut h, "Enable local transfers");
+    type_in(&mut h, 2, PURPOSE);
+
+    click(&mut h, "SYNAPSE · synapse");
+    press(&mut h, "Draft experiment handoff · task:q");
+    let proposal = record(&h);
+    assert!(proposal.approval.is_none());
+    assert_eq!(proposal.recipient.key, "demo/rule-comparison/synapse");
+    assert_eq!(
+        proposal.payload.experiment().unwrap().comparison,
+        ExperimentComparison::Absolute
+    );
+    click(&mut h, "Decision trail");
+    press(&mut h, "Open handoff sample");
+    let studio = &h.state().model.solution;
+    assert!(!studio.checks.shown);
+    let focus = studio.nav.current.experiment.as_ref().unwrap();
+    assert_eq!(focus.visible_sample(), Some("S013"));
+    assert_eq!(focus.view, "fine");
 }

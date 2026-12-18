@@ -106,3 +106,7 @@ W **Weryfikacji** podaj ścieżkę nowej bazy poza katalogami źródeł i imię 
 ## Zmiana konkretnej próbki
 
 Otwórz dokument i wybierz próbkę. W panelu historii wskaż wcześniejszy zapis i użyj **Compare selected document**. [Raport](DOCUMENT-COMPARISON.md) pokazuje oba źródła, zmiany tekstu i metadanych oraz wartości próbki. Ten sam alias w innym repozytorium ma osobną historię. Gdy manifest się zmienił, do odczytu niezachowanych danych podaj także mapę wcześniejszych źródeł. Brak danych, pusta wartość i brak wiersza to odrębne wyniki.
+
+## Przekazanie wyniku eksperymentu
+
+Po akceptacji wyniku otwórz **Checks → Local handoffs** i wczytaj historię z tej samej lokalnej bazy. Po włączeniu przekazań wybierz inne badanie, podaj cel i utwórz propozycję. Przed zatwierdzeniem możesz sprawdzić próbkę, regułę, zakres i dokładną treść. Zatwierdzenie i dostarczenie są osobnymi działaniami. Z historii decyzji można [wrócić do próbki](EXPERIMENT-HANDOFF.md), jeśli dane nadal pasują do zapisanej rewizji.
