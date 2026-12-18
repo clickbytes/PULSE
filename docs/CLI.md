@@ -70,3 +70,5 @@ For a [single document](DOCUMENT-COMPARISON.md), use `solution diff FILE --map L
 [Search for a path](RELATIONSHIP-PATHS.md) with `solution path FILE --map LOCAL --select FROM --to TO [--direction both] [--kind measurement,evidence] [--journal FILE --at N]`. Each hop retains the original relation and traversal direction.
 
 [Editorial commands](EDITORIAL-CLI.md) inspect an accepted candidate, record an explicit relationship to its pinned claim, correct or withdraw the relationship and query a historical sequence. These commands use the local verification database.
+
+Use `verify migrate DB` to upgrade an existing legacy verification database before inspecting an editorial candidate. [Experiment lineage](EXPERIMENT-LINEAGE.md) uses `solution lineage FILE --map LOCAL --experiment ID [--view VIEW [--against VIEW]]`. Use a retained receipt in place of FILE with `--replay` to recalculate without a live mapping.

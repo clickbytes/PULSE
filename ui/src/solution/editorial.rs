@@ -20,12 +20,31 @@ pub(super) struct Editor {
 
 struct Ledger {
     page: EditorialProjection,
+    explicit_cut: bool,
+    matched: std::cell::RefCell<BTreeMap<String, bool>>,
     roots: BTreeMap<String, usize>,
     linked: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl Ledger {
-    fn new(page: EditorialProjection) -> Self {
+    fn exact<'a>(
+        &self,
+        tasks: &'a checks::state::Tasks,
+        record: &AcceptedFindingRef,
+    ) -> Option<&'a Task> {
+        let task = tasks.get(&record.task)?;
+        let matches = *self
+            .matched
+            .borrow_mut()
+            .entry(record.record_hash.clone())
+            .or_insert_with(|| {
+                self.page
+                    .candidate(task, &record.attempt)
+                    .is_ok_and(|candidate| candidate == *record)
+            });
+        matches.then_some(task)
+    }
+    fn new(page: EditorialProjection, explicit_cut: bool) -> Self {
         let roots = page
             .events
             .iter()
@@ -42,6 +61,8 @@ impl Ledger {
         }
         Self {
             page,
+            explicit_cut,
+            matched: Default::default(),
             roots,
             linked,
         }
@@ -100,7 +121,7 @@ impl Studio {
                             return;
                         };
                         let page = &ledger.page;
-                        let latest = page.through == u64::MAX;
+                        let latest = !ledger.explicit_cut;
                         let entered = editor.through.trim();
                         if read.is_some()
                             || (latest && !entered.is_empty())
@@ -125,7 +146,10 @@ impl Studio {
                         }
                         let mut choose = None;
                         history::show(ui, l, ledger, &mut inputs, w, &mut navigate);
-                        if latest && !readonly {
+                        if latest && !readonly && page.store_id.is_none(){
+                            ui.weak(l.t("Upgrade this database with verify migrate and reload tasks.","Zaktualizuj bazę poleceniem verify migrate i wczytaj zadania ponownie."));
+                        }
+                        if latest && !readonly && page.store_id.is_some() {
                             choose = compose::choices(ui, l, ledger, &mut inputs, w);
                         }
                         if let Some(selected) = choose {
@@ -139,7 +163,7 @@ impl Studio {
                             };
                         }
                         if let Some(draft) = editor.draft.as_mut() {
-                            let (command, cancel) = draft.draw(ui, l, inputs.actor, inputs.tasks);
+                            let (command, cancel) = draft.draw(ui, l, inputs.actor, inputs.tasks,ledger);
                             if cancel {
                                 editor.draft = None;
                             }
@@ -172,6 +196,7 @@ impl Studio {
             if !file.is_file() {
                 return Err(Error("verification database not found".into()));
             }
+            let explicit_cut = read.as_deref().is_some_and(|s| !s.is_empty());
             let through = read
                 .as_deref()
                 .filter(|s| !s.is_empty())
@@ -179,6 +204,7 @@ impl Studio {
                 .transpose()
                 .map_err(|_| Error("invalid recording cut".into()))?
                 .unwrap_or(u64::MAX);
+            let mut committed = None;
             let store = if let Some(action) = write {
                 let workspace = if matches!(action, EditorialAction::Withdraw { .. }) {
                     None
@@ -199,17 +225,24 @@ impl Studio {
                 let mut bytes = [0u8; 16];
                 getrandom::fill(&mut bytes).map_err(|e| Error(e.to_string()))?;
                 let mut store = VerificationStore::open(&file)?;
-                store.execute_editorial(
+                let event = store.execute_editorial(
                     &format!("ui-{:032x}", u128::from_le_bytes(bytes)),
                     &scope,
                     workspace.as_ref(),
                     &action,
                 )?;
+                committed = Some(event.id);
                 store
             } else {
                 VerificationStore::open_read_only(&file)?
             };
-            let projection = Box::new(Ledger::new(store.editorial_at(&scope, through)?));
+            let page = store
+                .editorial_at(&scope, through)
+                .map_err(|error| match committed {
+                    Some(id) => Error(format!("Decision {id} committed. Reload failed: {error}")),
+                    None => error,
+                })?;
+            let projection = Box::new(Ledger::new(page, explicit_cut));
             Ok(Outcome::Editorial(Response {
                 epoch,
                 path,
@@ -226,9 +259,14 @@ impl Studio {
         {
             return;
         }
+        if self.checks.store_id != response.projection.page.store_id {
+            self.editorial = Default::default();
+            self.error(Error("Verification database changed. Reload tasks.".into()));
+            return;
+        }
         self.editorial = Editor {
             epoch: response.epoch,
-            through: if response.projection.page.through == u64::MAX {
+            through: if !response.projection.explicit_cut {
                 String::new()
             } else {
                 response.projection.page.through.to_string()

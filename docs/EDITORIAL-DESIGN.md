@@ -15,7 +15,7 @@ Store explicit editorial events in the existing local verification database. Use
 
 | Input | Required binding |
 |---|---|
-| AcceptedFindingRef | Task ID, attempt ID, finding ID, accept decision ID, frozen input hash and a digest over the stored accepted attempt, including the reviewer and reason. Look up that exact attempt in the requested lab and solution in the same transaction. Require its accepted decision to name the same finding and its available observation to agree with the frozen input. Keep the existing observation and accepted decision inspectable. A later retry is a distinct attempt. When the editor deliberately selects an earlier accepted attempt, it remains a valid source. |
+| AcceptedFindingRef | Issuing store ID, task ID, attempt ID, finding ID, accept decision ID, frozen input hash and a digest over the stored accepted attempt, including the reviewer and reason. Look up that exact attempt in the requested lab and solution in the same transaction. Require its accepted decision to name the same finding and its available observation to match the value and policy recomputed from frozen inputs. Keep the existing observation and accepted decision inspectable. A later retry is a distinct attempt. When the editor deliberately selects an earlier accepted attempt, it remains a valid source. |
 | ClaimPin | An opaque value made by the core from one loaded, exact workspace or one reopened receipt. It includes the lab and solution, scoped claim identity, source revision, exact artifact hash, and a claim statement for preview. Keep the existing source file or captured bundle as the authority for raw bytes. The view can flag if those bytes are no longer mounted. |
 
 Use two typed claim variants.
@@ -25,7 +25,7 @@ Use two typed claim variants.
 
 An editor chooses the exact accepted finding, role (Supports, Challenges, Inconclusive, or OutsideScope), actor name and reason, and confirms its checked claim, frozen scope and sample. Explicit confirmation authorizes a Link event. An existing active link for the same finding occurrence and target can be changed through Correct, which appends a superseding event with the new role and reason. Withdraw appends a closing event with actor and reason. Both commands name the expected active head so a second client cannot supersede a decision it did not inspect. A head is namespaced by store identity, even when two databases reuse the same command IDs. Preserve inactive chains and all recorded facts. Withdrawal of an editorial link leaves observation and acceptance intact.
 
-An immediate SQLite transaction validates the exact references, checks idempotency, assigns a strictly increasing recording sequence per solution, and writes the event. A replay of the same command returns the original event, while conflicting command reuse or a stale head fails before allocation. Include recorded UTC time for audit, ordered by sequence. Record an explicit occurred-at time only when supplied or known for the editorial action. Existing verification records carry no historic occurrence time. Do not copy the dataset date, current time or link time into that field.
+An immediate SQLite transaction validates the exact references and expected store ID before idempotency lookup. A new append checks the existing scoped ledger for checksums, identity, sequence continuity, transition order and exact accepted records before allocating its recording sequence. This reads the scope's full existing event stream and the task records cited by its links while other writers wait. The append keeps active chains in memory without retaining the whole history. Reusing verified checkpoints for larger ledgers would need a way to detect intervening store corruption. An exact replay validates its own root and returns its original event without advancing the sequence. Conflicting command reuse and stale heads fail before allocation. Recorded UTC time is audit metadata, and the sequence orders events. Occurrence time appears only when supplied for the editorial action. Existing verification records carry no historic occurrence time.
 
 The core offers an exact claim preview, a verification-store editorial command, and a scoped read method taking a recording cut. Writable command JSON accepts a derived accepted-finding reference or an expected head, without caller-supplied claim bytes. The CLI and UI can both use a loaded workspace or exact receipt and invoke the same command. Reuse the database location and file-backed manifest checks before opening the writable store.
 
@@ -35,6 +35,7 @@ The public action type accepts this JSON spelling. Real IDs and hashes come from
 {
   "kind": "link",
   "finding": {
+    "store_id": "<issuing editorial store ID>",
     "task": "task:queue",
     "attempt": "attempt:queue",
     "finding": "finding:propose",
@@ -50,6 +51,8 @@ The public action type accepts this JSON spelling. Real IDs and hashes come from
 ```
 
 `correct` uses `head`, `role`, `editor`, `reason` and optional `occurred_at`. `withdraw` uses the same fields except `role`. Both address an exact prior event. An exact replay of Link still returns its original event after a correction or withdrawal. A withdrawn finding can be linked anew with an explicit new command and a matched workspace. This creates a separate link chain. Recording time belongs to the event result.
+
+Open an existing database read-only to get its editorial store identity or to issue a fresh candidate. Read-only v1/v2 history has no editorial identity, and candidate issuance requires schema v3. To enable editorial work on an older database, explicitly migrate it with the writable verification-store open, then reopen or reload it and preview a fresh candidate. A database copied as a backup preserves its identity. An independently initialized database gets a new identity even when its task IDs, actors and accepted observations match.
 
 ## Projection and availability
 

@@ -91,6 +91,12 @@ fn store_id(connection: &Connection) -> Result<String> {
             |row| row.get(0),
         )
         .map_err(storage)?;
+    require_identity(Some(&id))?;
+    Ok(id)
+}
+
+pub(super) fn require_identity(id: Option<&str>) -> Result<&str> {
+    let id = id.ok_or_else(|| Error("editorial candidates require a migrated database; open it explicitly for writing first".into()))?;
     if id.len() != 32
         || !id
             .bytes()
@@ -99,6 +105,17 @@ fn store_id(connection: &Connection) -> Result<String> {
         return Err(Error("invalid editorial store identity".into()));
     }
     Ok(id)
+}
+
+fn available_store_id(connection: &Connection) -> Result<Option<String>> {
+    let version: u32 = connection
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .map_err(storage)?;
+    if version < 3 {
+        Ok(None)
+    } else {
+        store_id(connection).map(Some)
+    }
 }
 
 fn command(connection: &Connection, command: &str) -> Result<Option<Stored>> {
@@ -147,7 +164,7 @@ fn check_link(connection: &Connection, event: &EditorialEvent, identity: &str) -
     if event.link != event.id || occurrence(finding)? != identity {
         return Err(Error("editorial link identity mismatch".into()));
     }
-    let task = finding.load(connection, &event.scope)?;
+    let task = finding.load(connection, &event.scope, &event.store_id)?;
     if !claim.matches_target(&task.target) {
         return Err(Error(
             "editorial claim pin differs from the accepted finding's frozen target".into(),
@@ -172,7 +189,7 @@ fn parse_action(
 ) -> Result<Chain> {
     let head = match action {
         EditorialAction::Link { finding, role, .. } => {
-            let task = finding.load(tx, scope)?;
+            let task = finding.load(tx, scope, store_id)?;
             let claim = EditorialClaim::matching(&task, workspace)?;
             let occurrence = occurrence(finding)?;
             if let Some(prior) = latest(tx, scope, &occurrence)? {
@@ -232,6 +249,27 @@ fn parse_action(
 }
 
 impl super::super::VerificationStore {
+    /// Reads the editorial identity from a consistent snapshot. Legacy stores have none.
+    pub fn editorial_store_id(&self) -> Result<Option<String>> {
+        let tx = self.connection.unchecked_transaction().map_err(storage)?;
+        available_store_id(&tx)
+    }
+
+    /// Reads a candidate and its issuing identity in one transaction, without migration or writes.
+    pub fn editorial_candidate(
+        &self,
+        scope: &EditorialScope,
+        task: &str,
+        attempt: &str,
+    ) -> Result<AcceptedFindingRef> {
+        scope.validate()?;
+        let tx = self.connection.unchecked_transaction().map_err(storage)?;
+        let identity = available_store_id(&tx)?;
+        let store_id = require_identity(identity.as_deref())?;
+        let task = scoped_task(&tx, scope, task)?;
+        AcceptedFindingRef::from_task(store_id, &task, attempt)
+    }
+
     /// Commits an explicit role, correction or withdrawal. Exact command replay
     /// returns an existing event even if the original workspace is no longer mounted.
     pub fn execute_editorial(
@@ -252,6 +290,9 @@ impl super::super::VerificationStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(storage)?;
         let store_id = store_id(&tx)?;
+        if let EditorialAction::Link { finding, .. } = action {
+            finding.in_store(&store_id)?;
+        }
         if let Some(prior) = command(&tx, command_id)? {
             let event = prior.event(scope, &store_id)?;
             if prior.request != request {
@@ -261,15 +302,12 @@ impl super::super::VerificationStore {
             check_link(&tx, &root, &prior.occurrence)?;
             return Ok(event);
         }
+        let history = walk_history(&tx, scope, &store_id, u64::MAX, |_| {})?;
         let id = event_id(&store_id, command_id);
         let chain = parse_action(&tx, scope, &store_id, workspace, action, &id)?;
-        let previous: i64 = tx.query_row(
-            "SELECT COALESCE(MAX(sequence), 0) FROM editorial_events WHERE lab = ?1 AND solution = ?2",
-            params![scope.lab, scope.solution],
-            |row| row.get(0),
-        ).map_err(storage)?;
-        let sequence = previous
-            .checked_add(1)
+        let sequence = i64::try_from(history.recorded_through)
+            .ok()
+            .and_then(|previous| previous.checked_add(1))
             .ok_or_else(|| Error("editorial sequence exhausted".into()))?;
         let recorded_at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -295,7 +333,11 @@ impl super::super::VerificationStore {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![command_id, scope.lab, scope.solution, sequence, chain.occurrence, request, body, checksum(&request, &body)?],
         ).map_err(storage)?;
+        #[cfg(test)]
+        recovery::abort_at("before commit", command_id);
         tx.commit().map_err(storage)?;
+        #[cfg(test)]
+        recovery::abort_at("after commit", command_id);
         Ok(event)
     }
 
@@ -307,9 +349,6 @@ impl super::super::VerificationStore {
     ) -> Result<EditorialProjection> {
         scope.validate()?;
         let tx = self.connection.unchecked_transaction().map_err(storage)?;
-        let version: u32 = tx
-            .query_row("PRAGMA user_version", [], |row| row.get(0))
-            .map_err(storage)?;
         let mut projection = EditorialProjection {
             store_id: None,
             scope: scope.clone(),
@@ -318,42 +357,66 @@ impl super::super::VerificationStore {
             events: Vec::new(),
             active: Vec::new(),
         };
-        if version < 3 {
+        let Some(identity) = available_store_id(&tx)? else {
             return Ok(projection);
-        }
-        let identity = store_id(&tx)?;
-        let mut statement = tx.prepare(
-            "SELECT command_id, sequence, occurrence, request, body, checksum FROM editorial_events
-             WHERE lab = ?1 AND solution = ?2 AND sequence <= ?3 ORDER BY sequence",
-        ).map_err(storage)?;
-        let mut active = BTreeMap::new();
-        for stored in statement
-            .query_map(
-                params![
-                    scope.lab,
-                    scope.solution,
-                    i64::try_from(through).unwrap_or(i64::MAX)
-                ],
-                row,
-            )
-            .map_err(storage)?
-        {
-            let stored = stored.map_err(storage)?;
-            let event = stored.event(scope, &identity)?;
-            if event.sequence != projection.recorded_through + 1 {
-                return Err(Error(
-                    "editorial history has a recording sequence gap".into(),
-                ));
-            }
-            project(&tx, &mut active, stored.occurrence, &event)?;
-            projection.recorded_through = event.sequence;
-            projection.events.push(event);
-        }
+        };
+        let state = walk_history(&tx, scope, &identity, through, |event| {
+            projection.events.push(event)
+        })?;
         projection.store_id = Some(identity);
-        projection.active = active.into_values().collect();
+        projection.recorded_through = state.recorded_through;
+        projection.active = state.active.into_values().collect();
         projection.active.sort_unstable_by_key(|link| link.sequence);
         Ok(projection)
     }
+}
+
+#[cfg(test)]
+mod recovery;
+
+#[derive(Default)]
+struct LedgerState {
+    recorded_through: u64,
+    active: BTreeMap<String, EditorialLink>,
+}
+
+fn walk_history(
+    connection: &Connection,
+    scope: &EditorialScope,
+    identity: &str,
+    through: u64,
+    mut completed: impl FnMut(EditorialEvent),
+) -> Result<LedgerState> {
+    let mut statement = connection
+        .prepare(
+            "SELECT command_id, sequence, occurrence, request, body, checksum FROM editorial_events
+             WHERE lab = ?1 AND solution = ?2 AND sequence <= ?3 ORDER BY sequence",
+        )
+        .map_err(storage)?;
+    let mut state = LedgerState::default();
+    for stored in statement
+        .query_map(
+            params![
+                scope.lab,
+                scope.solution,
+                i64::try_from(through).unwrap_or(i64::MAX)
+            ],
+            row,
+        )
+        .map_err(storage)?
+    {
+        let stored = stored.map_err(storage)?;
+        let event = stored.event(scope, identity)?;
+        if event.sequence != state.recorded_through + 1 {
+            return Err(Error(
+                "editorial history has a recording sequence gap".into(),
+            ));
+        }
+        project(connection, &mut state.active, stored.occurrence, &event)?;
+        state.recorded_through = event.sequence;
+        completed(event);
+    }
+    Ok(state)
 }
 
 fn project(

@@ -1,6 +1,6 @@
 //! An editor supplies the role and reason. Only the store resolves the accepted input.
 use super::*;
-use pulse::verification::editorial::{AcceptedFindingRef, EditorialAction, EditorialScope};
+use pulse::verification::editorial::{EditorialAction, EditorialScope};
 
 pub(super) fn run(action: &str, path: &Path, mut args: BTreeMap<&str, &str>) -> Result<Value> {
     if !path.is_file() {
@@ -21,10 +21,18 @@ pub(super) fn run(action: &str, path: &Path, mut args: BTreeMap<&str, &str>) -> 
         let task = take(&mut args, "--task")?;
         let attempt = take(&mut args, "--attempt")?;
         finish(&args)?;
-        let task = VerificationStore::open_read_only(path)?
+        let store = VerificationStore::open_read_only(path)?;
+        let task = store
             .task(&task)?
             .ok_or_else(|| Error("task unavailable".into()))?;
-        let finding = AcceptedFindingRef::from_task(&task, &attempt)?;
+        let scope = EditorialScope {
+            lab: task.target.lab().to_owned(),
+            solution: task.target.solution().to_owned(),
+        };
+        let finding = store.editorial_candidate(&scope, &task.id, &attempt)?;
+        if store.editorial_at(&scope, 0)?.candidate(&task, &attempt)? != finding {
+            return Err(Error("candidate changed during inspection".into()));
+        }
         let accepted = task
             .attempts
             .iter()

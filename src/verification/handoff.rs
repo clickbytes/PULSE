@@ -278,7 +278,22 @@ impl VerificationStore {
             if previous != request {
                 return Err(Error("conflicting handoff command ID".into()));
             }
-            return Ok(serde_json::from_str(&outcome)?);
+            let outcome = serde_json::from_str(&outcome)?;
+            let source = match (action, &outcome) {
+                (
+                    HandoffAction::Propose { .. } | HandoffAction::ProposeExperiment { .. },
+                    HandoffOutcome::Proposed { handoff },
+                )
+                | (HandoffAction::Approve { handoff, .. }, _)
+                | (HandoffAction::Deliver { handoff, .. }, _)
+                | (HandoffAction::Respond { handoff, .. }, _) => Some(handoff),
+                _ => None,
+            };
+            if let Some(id) = source {
+                let handoff = scoped(&tx, workspace, id)?;
+                validate_recorded_source(&tx, &handoff)?;
+            }
+            return Ok(outcome);
         }
         if let Some(expected) = expected {
             if exchange(&tx, workspace)?.fingerprint()? != expected {
@@ -309,9 +324,12 @@ impl VerificationStore {
         recipient: &Endpoint,
         id: &str,
     ) -> Result<Handoff> {
-        let handoff = scoped(&self.connection, workspace, id)?;
+        let tx = self.connection.unchecked_transaction().map_err(storage)?;
+        let handoff = scoped(&tx, workspace, id)?;
         recipient_access(workspace, &handoff, recipient)?;
-        check_route(&self.connection, workspace, &handoff)?;
+        check_route(&tx, workspace, &handoff)?;
+        validate_recorded_source(&tx, &handoff)?;
+        tx.commit().map_err(storage)?;
         Ok(handoff)
     }
 }
@@ -448,14 +466,29 @@ fn accepted_observation<'a>(
     let assessment = attempt
         .assessment
         .as_ref()
-        .filter(|item| item.decision == Decision::Accept)
+        .filter(|item| {
+            item.decision == Decision::Accept
+                && attempt
+                    .finding
+                    .as_ref()
+                    .is_some_and(|finding| finding.id == item.finding)
+        })
         .ok_or_else(|| Error("handoff source needs an accepted finding".into()))?;
     let observation = attempt
         .observation
         .as_ref()
-        .filter(|item| item.input_hash == target.hash() && item.method == target.method())
         .ok_or_else(|| Error("handoff observation unavailable".into()))?;
+    target.validate_observation(observation)?;
     Ok((assessment, observation))
+}
+
+fn validate_recorded_source(connection: &Connection, handoff: &Handoff) -> Result<()> {
+    let task = read_task(connection, &handoff.task)?
+        .ok_or_else(|| Error("handoff source task unavailable".into()))?;
+    handoff
+        .recorded_attempt(&task)
+        .map(|_| ())
+        .ok_or_else(|| Error("handoff payload differs from the recorded source".into()))
 }
 
 fn assessed_payload(target: &FrozenSample, attempt: &Attempt) -> Result<HandoffPayload> {
@@ -498,7 +531,7 @@ impl Handoff {
             SourceKind::Experiment => experiment::assessed_payload(&task.target, attempt),
         }
         .ok()?;
-        if attempt.finding.as_ref()?.id != self.payload.finding || payload != self.payload {
+        if !self.payload.matches_exactly(&payload) {
             return None;
         }
         Some(attempt)
@@ -510,6 +543,14 @@ impl Handoff {
             && self.solution == w.manifest.solution_id
             && study(w, id).ok()? == self.recipient)
             .then_some(id)
+    }
+}
+
+impl HandoffPayload {
+    fn matches_exactly(&self, other: &Self) -> bool {
+        self == other
+            && self.value.to_bits() == other.value.to_bits()
+            && self.threshold.to_bits() == other.threshold.to_bits()
     }
 }
 
@@ -757,7 +798,7 @@ fn apply(
             &handoff.attempt,
             handoff.payload.provenance.kind(),
         )?;
-        if payload != handoff.payload {
+        if !handoff.payload.matches_exactly(&payload) {
             return Err(Error(
                 "handoff payload differs from the original proposal".into(),
             ));
@@ -806,6 +847,7 @@ fn apply(
         } => {
             recipient_access(workspace, &handoff, recipient)?;
             check_route(tx, workspace, &handoff)?;
+            validate_recorded_source(tx, &handoff)?;
             required(actor, "response actor")?;
             required(reason, "response reason")?;
             if handoff.response.is_some() {

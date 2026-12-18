@@ -218,6 +218,14 @@ impl FrozenSample {
 
     fn observe(&self) -> Result<Observation> {
         self.validate()?;
+        self.expected_observation()
+    }
+
+    pub(super) fn validate_observation(&self, observation: &Observation) -> Result<()> {
+        observation.check_exact(&self.expected_observation()?)
+    }
+
+    fn expected_observation(&self) -> Result<Observation> {
         let threshold = self.threshold();
         let (value, result) = match &self.inputs {
             FrozenInputs::Measurement(inputs) => {
@@ -267,6 +275,20 @@ pub struct Observation {
     pub result: CheckResult,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<Method>,
+}
+
+impl Observation {
+    fn check_exact(&self, expected: &Self) -> Result<()> {
+        if self != expected
+            || self.value.map(f64::to_bits) != expected.value.map(f64::to_bits)
+            || self.threshold.to_bits() != expected.threshold.to_bits()
+        {
+            return Err(Error(
+                "stored verification observation differs from its frozen inputs".into(),
+            ));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -437,13 +459,18 @@ impl VerificationStore {
     pub fn tasks(&self) -> Result<Vec<Task>> {
         let mut statement = self
             .connection
-            .prepare("SELECT state FROM verification_tasks ORDER BY id")
+            .prepare("SELECT id, state FROM verification_tasks ORDER BY id")
             .map_err(storage)?;
         let rows = statement
-            .query_map([], |row| row.get::<_, String>(0))
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
             .map_err(storage)?;
-        rows.map(|row| decode_task(&row.map_err(storage)?))
-            .collect()
+        rows.map(|row| {
+            let (id, state) = row.map_err(storage)?;
+            decode_task(&id, &state)
+        })
+        .collect()
     }
 
     pub fn execute(&mut self, command_id: &str, action: &Action) -> Result<Outcome> {
@@ -489,7 +516,9 @@ impl VerificationStore {
             if previous != request {
                 return Err(Error("conflicting verification command ID".into()));
             }
-            return Ok(serde_json::from_str(&outcome)?);
+            let outcome = serde_json::from_str(&outcome)?;
+            check_replay(&tx, command_id, action, &outcome)?;
+            return Ok(outcome);
         }
         let outcome = apply(&tx, command_id, action)?;
         tx.execute(
@@ -503,6 +532,75 @@ impl VerificationStore {
         #[cfg(test)]
         crash_tests::abort_at("after commit", command_id);
         Ok(outcome)
+    }
+}
+
+fn check_replay(
+    connection: &Connection,
+    command_id: &str,
+    action: &Action,
+    outcome: &Outcome,
+) -> Result<()> {
+    let invalid = || Error("stored verification command differs from its task".into());
+    let (task, attempt) = match action {
+        Action::Queue { target, .. } => {
+            let id = format!("task:{command_id}");
+            let record = read_task(connection, &id)?.ok_or_else(invalid)?;
+            let Outcome::Queued { task, attempt } = outcome else {
+                return Err(invalid());
+            };
+            if task == &id
+                && record.target == **target
+                && record
+                    .attempts
+                    .first()
+                    .is_some_and(|first| first.id == *attempt)
+            {
+                return Ok(());
+            }
+            return Err(invalid());
+        }
+        Action::Run { task, attempt }
+        | Action::Propose { task, attempt, .. }
+        | Action::Assess { task, attempt, .. }
+        | Action::Retry { task, attempt, .. } => (task, attempt),
+    };
+    let task_record = read_task(connection, task)?.ok_or_else(invalid)?;
+    let index = task_record
+        .attempts
+        .iter()
+        .position(|record| record.id == *attempt)
+        .ok_or_else(invalid)?;
+    let record = &task_record.attempts[index];
+    match (action, outcome) {
+        (Action::Run { .. }, Outcome::Finished { observation }) => {
+            observation.check_exact(record.observation.as_ref().ok_or_else(invalid)?)
+        }
+        (Action::Propose { .. }, Outcome::Proposed { finding })
+            if record.finding.as_ref() == Some(finding) =>
+        {
+            Ok(())
+        }
+        (Action::Assess { .. }, Outcome::Assessed { assessment })
+            if record.assessment.as_ref() == Some(assessment) =>
+        {
+            Ok(())
+        }
+        (
+            Action::Retry { .. },
+            Outcome::Queued {
+                task: queued,
+                attempt,
+            },
+        ) if task == queued
+            && task_record
+                .attempts
+                .get(index + 1)
+                .is_some_and(|next| next.id == *attempt) =>
+        {
+            Ok(())
+        }
+        _ => Err(invalid()),
     }
 }
 
@@ -522,11 +620,11 @@ fn read_task(connection: &Connection, id: &str) -> Result<Option<Task>> {
         )
         .optional()
         .map_err(storage)?
-        .map(|state| decode_task(&state))
+        .map(|state| decode_task(id, &state))
         .transpose()
 }
 
-fn decode_task(data: &str) -> Result<Task> {
+fn decode_task(id: &str, data: &str) -> Result<Task> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct StoredTarget {
@@ -543,11 +641,34 @@ fn decode_task(data: &str) -> Result<Task> {
     }
 
     let stored: StoredTask = serde_json::from_str(data)?;
+    if stored.id != id {
+        return Err(Error("stored verification task identity mismatch".into()));
+    }
     let target = FrozenSample {
         inputs: stored.target.inputs,
         hash: stored.target.hash,
     };
     target.validate()?;
+    let mut expected = None;
+    for attempt in &stored.attempts {
+        if let Some(observation) = &attempt.observation {
+            let expected = match &expected {
+                Some(observation) => observation,
+                None => expected.insert(target.expected_observation()?),
+            };
+            observation.check_exact(expected)?;
+        }
+        if (attempt.finding.is_some() || attempt.assessment.is_some())
+            && attempt
+                .observation
+                .as_ref()
+                .is_none_or(|observation| observation.result == CheckResult::Unavailable)
+        {
+            return Err(Error(
+                "stored verification finding has no available observation".into(),
+            ));
+        }
+    }
     Ok(Task {
         id: stored.id,
         target,

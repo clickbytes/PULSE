@@ -18,6 +18,7 @@ pub(super) struct Checks {
     tasks: Tasks,
     loaded: bool,
     database: String,
+    pub(super) store_id: Option<String>,
     epoch: u64,
     target: ActiveTarget,
     matches: TargetMatches,
@@ -40,6 +41,7 @@ impl Checks {
             self.tasks = Tasks::default();
             self.matches = TargetMatches::default();
             self.loaded = false;
+            self.store_id = None;
         }
     }
 
@@ -215,11 +217,15 @@ impl Studio {
                     .into_iter()
                     .filter(|t| t.target.lab() == lab && t.target.solution() == solution)
                     .collect();
-                Ok(Outcome::Checks(path, tasks))
+                Ok(Outcome::Checks(path, tasks, store.editorial_store_id()?))
             })
         }
     }
+    #[cfg(test)]
     pub(super) fn loaded_tasks(&mut self, path: String, tasks: Vec<Task>) {
+        self.loaded_store(path, tasks, None);
+    }
+    pub(super) fn loaded_store(&mut self, path: String, tasks: Vec<Task>, id: Option<String>) {
         self.checks.sync_database();
         if self.checks.database != path.trim() || self.checks.database.is_empty() {
             return;
@@ -232,6 +238,12 @@ impl Studio {
                     && task.target.solution() == w.manifest.solution_id
             })
             .collect();
+        self.editorial = Default::default();
+        if self.checks.store_id != id {
+            self.desk = Default::default();
+            self.checks.notes.clear();
+        }
+        self.checks.store_id = id;
         self.checks.tasks = Tasks::new(tasks);
         self.checks
             .notes

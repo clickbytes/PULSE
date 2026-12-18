@@ -38,6 +38,7 @@ impl EditorialScope {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct AcceptedFindingRef {
+    pub store_id: String,
     pub task: String,
     pub attempt: String,
     pub finding: String,
@@ -47,7 +48,7 @@ pub struct AcceptedFindingRef {
 }
 
 impl AcceptedFindingRef {
-    pub fn from_task(task: &Task, attempt: &str) -> Result<Self> {
+    fn from_task(store_id: &str, task: &Task, attempt: &str) -> Result<Self> {
         let mut attempts = task.attempts.iter().filter(|item| item.id == attempt);
         let attempt = attempts
             .next()
@@ -67,31 +68,13 @@ impl AcceptedFindingRef {
         let observation = attempt
             .observation
             .as_ref()
-            .filter(|item| {
-                item.input_hash == task.target.hash()
-                    && item.value.is_some_and(f64::is_finite)
-                    && item.result != CheckResult::Unavailable
-                    && item.unit == task.target.unit()
-                    && item.threshold.to_bits() == task.target.threshold().to_bits()
-                    && item.method == task.target.method()
-            })
+            .filter(|item| item.result != CheckResult::Unavailable)
             .ok_or_else(|| {
                 Error("accepted finding is missing its exact recorded observation".into())
             })?;
-        let value = observation.value.expect("validated observation value");
-        let exceeds = match observation.method {
-            Some(method) => method.exceeds(value, observation.threshold),
-            None => value > observation.threshold,
-        };
-        if exceeds != (observation.result == CheckResult::AboveThreshold)
-            || matches!(&task.target.inputs, FrozenInputs::Measurement(_)
-                if task.target.value().map(f64::to_bits) != Some(value.to_bits()))
-        {
-            return Err(Error(
-                "accepted finding disagrees with its recorded input or policy".into(),
-            ));
-        }
+        task.target.validate_observation(observation)?;
         Ok(Self {
+            store_id: store_id.into(),
             task: task.id.clone(),
             attempt: attempt.id.clone(),
             finding: finding.id.clone(),
@@ -105,20 +88,47 @@ impl AcceptedFindingRef {
         })
     }
 
-    fn load(&self, connection: &Connection, scope: &EditorialScope) -> Result<Task> {
-        let task = read_task(connection, &self.task)?
-            .filter(|task| task.id == self.task)
-            .ok_or_else(|| Error("editorial source task unavailable or inconsistent".into()))?;
-        if task.target.lab() != scope.lab
-            || task.target.solution() != scope.solution
-            || *self != Self::from_task(&task, &self.attempt)?
-        {
+    fn in_store(&self, store_id: &str) -> Result<()> {
+        if self.store_id != store_id {
+            return Err(Error(
+                "editorial accepted finding belongs to a different store".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn load(
+        &self,
+        connection: &Connection,
+        scope: &EditorialScope,
+        store_id: &str,
+    ) -> Result<Task> {
+        self.in_store(store_id)?;
+        let task = scoped_task(connection, scope, &self.task)?;
+        if *self != Self::from_task(store_id, &task, &self.attempt)? {
             return Err(Error(
                 "editorial accepted finding reference differs from the stored attempt".into(),
             ));
         }
         Ok(task)
     }
+}
+
+fn check_task_scope(task: &Task, scope: &EditorialScope) -> Result<()> {
+    if task.target.lab() != scope.lab || task.target.solution() != scope.solution {
+        return Err(Error(
+            "editorial source task unavailable in this solution".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn scoped_task(connection: &Connection, scope: &EditorialScope, id: &str) -> Result<Task> {
+    let task = read_task(connection, id)?
+        .filter(|task| task.id == id)
+        .ok_or_else(|| Error("editorial source task unavailable or inconsistent".into()))?;
+    check_task_scope(&task, scope)?;
+    Ok(task)
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -340,4 +350,14 @@ pub struct EditorialProjection {
     pub recorded_through: u64,
     pub events: Vec<EditorialEvent>,
     pub active: Vec<EditorialLink>,
+}
+
+impl EditorialProjection {
+    /// Forms a candidate for a task already read from the same store as this projection.
+    /// Writable commands re-read the accepted finding and verify the store identity.
+    pub fn candidate(&self, task: &Task, attempt: &str) -> Result<AcceptedFindingRef> {
+        let store_id = store::require_identity(self.store_id.as_deref())?;
+        check_task_scope(task, &self.scope)?;
+        AcceptedFindingRef::from_task(store_id, task, attempt)
+    }
 }

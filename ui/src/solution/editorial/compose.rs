@@ -37,7 +37,7 @@ pub(super) fn choices(
                 ));
                 ui.label(format!("{} · {}", link.editor, link.reason));
                 claim(ui, l, &link.claim);
-                let current = inputs.tasks.get(&link.finding.task).is_some_and(|t| {
+                let current = ledger.exact(inputs.tasks, &link.finding).is_some_and(|t| {
                     t.target.hash() == link.finding.input_hash && inputs.matches.exact(w, &t.target)
                 });
                 ui.horizontal_wrapped(|ui| {
@@ -100,17 +100,22 @@ pub(super) fn choices(
         ))
         .clicked()
         {
-            selected = Some(Draft::new(task, &attempt.id, w));
+            selected = Some(Draft::new(&ledger.page, task, &attempt.id, w));
         }
     }
     selected
 }
 
 impl Draft {
-    fn new(task: &Task, attempt: &str, w: &SolutionView) -> Result<Self> {
+    fn new(
+        page: &EditorialProjection,
+        task: &Task,
+        attempt: &str,
+        w: &SolutionView,
+    ) -> Result<Self> {
         Ok(Self {
             intent: Intent::Link,
-            finding: AcceptedFindingRef::from_task(task, attempt)?,
+            finding: page.candidate(task, attempt)?,
             claim: EditorialClaim::preview(task, w)?,
             role: None,
             reason: String::new(),
@@ -122,6 +127,7 @@ impl Draft {
         l: Lang,
         actor: &str,
         tasks: &Tasks,
+        ledger: &Ledger,
     ) -> (Option<EditorialAction>, bool) {
         let mut request = None;
         let mut cancel = false;
@@ -131,9 +137,7 @@ impl Draft {
             let record = &self.finding;
             identifier(ui, l.t("Finding", "Ustalenie"), &record.finding);
             identifier(ui, l.t("Attempt", "Próba"), &record.attempt);
-            let task = tasks
-                .get(&record.task)
-                .filter(|t| t.target.hash() == record.input_hash);
+            let task = ledger.exact(tasks, record);
             let withdrawal = matches!(self.intent, Intent::Withdraw(_));
             if let Some(task) = task {
                 pins::summary(ui, l, &task.target);

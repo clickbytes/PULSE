@@ -64,11 +64,7 @@ pub(super) fn show(
                 claim(ui, l, target);
                 identifier(ui, l.t("Attempt", "Próba"), &finding.attempt);
                 identifier(ui, l.t("Assessment", "Ocena"), &finding.assessment);
-                let Some(task) = inputs
-                    .tasks
-                    .get(&finding.task)
-                    .filter(|task| task.target.hash() == finding.input_hash)
-                else {
+                let Some(task) = ledger.exact(inputs.tasks, finding) else {
                     ui.weak(l.t("Reload matching tasks", "Wczytaj zgodne zadania"));
                     return;
                 };

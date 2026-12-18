@@ -12,6 +12,7 @@ const USAGE: &str = "pulse <command> [options]
   solution check <file>                           validate a research solution offline
   verify queue DB --receipt FILE [--map FILE] --actor NAME --id ID
   verify list DB
+  verify migrate DB
   verify candidate DB --task TASK --attempt ATTEMPT
   verify history DB --lab LAB --solution SOLUTION [--through N]
   verify editorial DB --id COMMAND --action JSON (--manifest FILE --map FILE | --lab LAB --solution SOLUTION)
@@ -21,6 +22,7 @@ const USAGE: &str = "pulse <command> [options]
   verify run|retry|propose|accept|dismiss DB --id ID --task TASK --attempt ATTEMPT
          [--actor NAME] [--finding FINDING --reason TEXT]
   solution path <file> --map FILE --select FROM --to TO [--direction outgoing|incoming|both] [--kind LIST] [--max-depth N] [--max-nodes N] [--max-edges N] [--journal FILE --at SEQUENCE]
+  solution lineage <file> [--map FILE] [--replay] --experiment ID [--view NAME [--against NAME]]
   solution neighbors <file> --map FILE --select KEY [--offset N] [--limit N] [--journal FILE --at SEQUENCE]
   solution capture <file> --map FILE --state FILE --experiment ID --view NAME --sample ID [--keep]
   solution diff <file> --map FILE --state SNAPSHOT --select KEY [--sample ID] [--prior-map FILE]

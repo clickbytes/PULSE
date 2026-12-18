@@ -194,6 +194,19 @@ fn list_reads_version_one_without_migrating_it() {
     let tasks = success(&["verify", "list", db.to_str().unwrap()]);
     assert_eq!(tasks.as_array().unwrap().len(), 1);
     assert_eq!(fs::read(&db).unwrap(), before);
+    let name = db.to_str().unwrap();
+    let invalid = run(&["verify", "migrate", name, "--other", "invalid"]);
+    assert!(!invalid.status.success());
+    assert_eq!(fs::read(&db).unwrap(), before);
+    let migration = success(&["verify", "migrate", name]);
+    assert_eq!(migration["store_id"].as_str().unwrap().len(), 32);
+    assert_eq!(success(&["verify", "list", name]), tasks);
+    assert_eq!(success(&["verify", "migrate", name]), migration);
+    let absent = tmp.path().join("unopened.db");
+    assert!(!run(&["verify", "migrate", absent.to_str().unwrap()])
+        .status
+        .success());
+    assert!(!absent.exists());
 }
 
 #[test]

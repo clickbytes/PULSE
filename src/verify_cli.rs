@@ -30,6 +30,20 @@ pub fn run(args: &[String]) -> Result<Value> {
             .ok_or_else(|| Error(format!("{key} required")))
     };
     let path = Path::new(db);
+    if action == "migrate" {
+        if !args.is_empty() || !path.is_file() {
+            return Err(Error(
+                "verify migrate requires an existing verification database only".into(),
+            ));
+        }
+        let current = VerificationStore::open_read_only(path)?.editorial_store_id()?;
+        let store_id = if current.is_none() {
+            VerificationStore::open(path)?.editorial_store_id()?
+        } else {
+            current
+        };
+        return Ok(json!({"store_id":store_id}));
+    }
     if matches!(action.as_str(), "candidate" | "history" | "editorial") {
         return editorial::run(action, path, args);
     }

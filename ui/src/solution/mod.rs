@@ -122,7 +122,7 @@ enum Comparison {
 enum Outcome {
     Editorial(editorial::Response),
     Exchange(String, pulse::verification::handoff::Exchange),
-    Checks(String, Vec<pulse::verification::Task>),
+    Checks(String, Vec<pulse::verification::Task>, Option<String>),
     Reviews(Box<reviews::ReviewPage>),
     Prepared(Box<SolutionView>, OpenedFrom, Comparison),
     Invalid(String, String),
@@ -289,7 +289,7 @@ impl Studio {
         match result {
             Ok(Outcome::Editorial(response)) => self.editorial_loaded(response),
             Ok(Outcome::Exchange(path, history)) => self.exchanged(path, history),
-            Ok(Outcome::Checks(path, tasks)) => self.loaded_tasks(path, tasks),
+            Ok(Outcome::Checks(path, tasks, id)) => self.loaded_store(path, tasks, id),
             Ok(Outcome::Reviews(page)) => self.reviewed(page),
             Err(e) => self.error(e),
             Ok(Outcome::Invalid(raw, e)) => {

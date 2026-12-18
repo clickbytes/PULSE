@@ -52,21 +52,7 @@ pub(super) fn assessed_payload(target: &FrozenSample, attempt: &Attempt) -> Resu
     let method = frozen.selection.method;
     let value = observation
         .value
-        .filter(|value| value.is_finite())
         .ok_or_else(|| Error("handoff experiment observation unavailable".into()))?;
-    let result = if method.exceeds(value, frozen.threshold()) {
-        CheckResult::AboveThreshold
-    } else {
-        CheckResult::AtOrBelowThreshold
-    };
-    if observation.threshold.to_bits() != frozen.threshold().to_bits()
-        || observation.unit != method.unit()
-        || observation.result != result
-    {
-        return Err(Error(
-            "handoff experiment observation differs from its frozen policy".into(),
-        ));
-    }
     let comparison = match method {
         Method::ExpV1 => ExperimentComparison::Absolute,
         Method::BudgetV1 => ExperimentComparison::Upper,
@@ -78,7 +64,7 @@ pub(super) fn assessed_payload(target: &FrozenSample, attempt: &Attempt) -> Resu
         value,
         unit: observation.unit.clone(),
         threshold: observation.threshold,
-        result,
+        result: observation.result,
         input_hash: target.hash().into(),
         provenance: HandoffProvenance::Experiment(Box::new(ExperimentArtifacts {
             experiment: ExperimentEvidence {

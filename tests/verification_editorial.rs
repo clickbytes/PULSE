@@ -126,6 +126,10 @@ fn accepted(
     target: FrozenSample,
     prefix: &str,
 ) -> AcceptedFindingRef {
+    let scope = EditorialScope {
+        lab: target.lab().into(),
+        solution: target.solution().into(),
+    };
     let (task, attempt) = finding(
         store,
         target,
@@ -133,7 +137,7 @@ fn accepted(
         Decision::Accept,
         "checked original data",
     );
-    AcceptedFindingRef::from_task(&store.task(&task).unwrap().unwrap(), &attempt).unwrap()
+    store.editorial_candidate(&scope, &task, &attempt).unwrap()
 }
 
 fn link(finding: AcceptedFindingRef, role: EvidenceRole) -> EditorialAction {
@@ -366,7 +370,9 @@ fn scoped_heads_and_accepted_records_cannot_be_reused_across_stores() {
     let target = FrozenSample::from_workspace(&w, CLAIM, "A-02").unwrap();
     let mut a = VerificationStore::open(&tmp.path().join("a.db")).unwrap();
     let mut b = VerificationStore::open(&tmp.path().join("b.db")).unwrap();
+    let mut c = VerificationStore::open(&tmp.path().join("c.db")).unwrap();
     let first = accepted(&mut a, target.clone(), "reused");
+    let identical = accepted(&mut c, target.clone(), "reused");
     let (task, attempt) = finding(
         &mut b,
         target,
@@ -374,10 +380,21 @@ fn scoped_heads_and_accepted_records_cannot_be_reused_across_stores() {
         Decision::Accept,
         "different local decision reason",
     );
-    let second = AcceptedFindingRef::from_task(&b.task(&task).unwrap().unwrap(), &attempt).unwrap();
+    let second = b.editorial_candidate(&scope, &task, &attempt).unwrap();
     assert_eq!(first.assessment, second.assessment);
     assert_eq!(first.input_hash, second.input_hash);
     assert_ne!(first.record_hash, second.record_hash);
+    assert_eq!(first.record_hash, identical.record_hash);
+    assert_ne!(first.store_id, identical.store_id);
+    let c_task = c.task(&identical.task).unwrap().unwrap();
+    let c_projection = c.editorial_at(&scope, u64::MAX).unwrap();
+    assert_eq!(
+        c_projection.candidate(&c_task, &identical.attempt).unwrap(),
+        identical
+    );
+    let mut missing_store = serde_json::to_value(&first).unwrap();
+    missing_store.as_object_mut().unwrap().remove("store_id");
+    assert!(serde_json::from_value::<AcceptedFindingRef>(missing_store).is_err());
     let request = link(first, EvidenceRole::Supports);
     let a_event = a
         .execute_editorial("same", &scope, Some(&w), &request)
@@ -385,6 +402,26 @@ fn scoped_heads_and_accepted_records_cannot_be_reused_across_stores() {
     assert!(b
         .execute_editorial("wrong", &scope, Some(&w), &request)
         .is_err());
+    assert!(c
+        .execute_editorial("same", &scope, Some(&w), &request)
+        .unwrap_err()
+        .0
+        .contains("different store"));
+    let c_event = c
+        .execute_editorial(
+            "same",
+            &scope,
+            Some(&w),
+            &link(identical, EvidenceRole::Supports),
+        )
+        .unwrap();
+    assert_ne!(a_event.id, c_event.id);
+    assert!(c
+        .execute_editorial("same", &scope, None, &request)
+        .unwrap_err()
+        .0
+        .contains("different store"));
+    assert_eq!(c.editorial_at(&scope, u64::MAX).unwrap().events, [c_event]);
     let b_event = b
         .execute_editorial(
             "same",
@@ -403,6 +440,48 @@ fn scoped_heads_and_accepted_records_cannot_be_reused_across_stores() {
         b.editorial_at(&scope, u64::MAX).unwrap().active[0].head,
         b_event.id
     );
+}
+
+#[test]
+fn legacy_store_cannot_issue_editorial_candidates_or_migrate_on_read() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = measurement(tmp.path());
+    let scope = EditorialScope::from_workspace(&w);
+    for version in [1, 2] {
+        let db = tmp.path().join(format!("legacy-{version}.db"));
+        let mut current = VerificationStore::open(&db).unwrap();
+        let finding = accepted(
+            &mut current,
+            FrozenSample::from_workspace(&w, CLAIM, "A-02").unwrap(),
+            "source",
+        );
+        drop(current);
+        let raw = rusqlite::Connection::open(&db).unwrap();
+        raw.execute_batch("DROP TABLE editorial_events; DROP TABLE editorial_store;")
+            .unwrap();
+        if version == 1 {
+            raw.execute_batch(
+                "DROP TABLE handoff_policy; DROP TABLE handoffs; DROP TABLE handoff_commands;",
+            )
+            .unwrap();
+        }
+        raw.pragma_update(None, "user_version", version).unwrap();
+        drop(raw);
+        let before = fs::read(&db).unwrap();
+        let legacy = VerificationStore::open_read_only(&db).unwrap();
+        assert_eq!(legacy.editorial_store_id().unwrap(), None);
+        let projection = legacy.editorial_at(&scope, u64::MAX).unwrap();
+        assert!(projection.store_id.is_none());
+        assert!(legacy
+            .editorial_candidate(&scope, &finding.task, &finding.attempt)
+            .unwrap_err()
+            .0
+            .contains("migrated database"));
+        let task = legacy.task(&finding.task).unwrap().unwrap();
+        assert!(projection.candidate(&task, &finding.attempt).is_err());
+        drop(legacy);
+        assert_eq!(fs::read(&db).unwrap(), before);
+    }
 }
 
 #[test]
@@ -496,6 +575,20 @@ fn previous_version_read_and_migration_preserve_the_source_and_reject_corrupt_hi
     drop(old);
 
     let mut store = VerificationStore::open(&db).unwrap();
+    let restored = store
+        .editorial_candidate(&scope, &accepted.task, &accepted.attempt)
+        .unwrap();
+    assert_eq!(restored.record_hash, accepted.record_hash);
+    assert_ne!(restored.store_id, accepted.store_id);
+    assert!(store
+        .execute_editorial(
+            "stale-store",
+            &scope,
+            Some(&w),
+            &link(accepted, EvidenceRole::Supports)
+        )
+        .is_err());
+    let accepted = restored;
     let first = store
         .execute_editorial(
             "link",
@@ -582,4 +675,128 @@ fn previous_version_read_and_migration_preserve_the_source_and_reject_corrupt_hi
         .unwrap_err()
         .0
         .contains("differs from the stored attempt"));
+}
+
+#[test]
+fn append_preflights_prior_scope_gaps_and_unrelated_accepted_content() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = measurement(tmp.path());
+    let scope = EditorialScope::from_workspace(&w);
+    let db = tmp.path().join("checks.db");
+    let mut store = VerificationStore::open(&db).unwrap();
+    let target = FrozenSample::from_workspace(&w, CLAIM, "A-02").unwrap();
+    let first = accepted(&mut store, target.clone(), "first");
+    let second = accepted(&mut store, target.clone(), "second");
+    let third = accepted(&mut store, target, "third");
+    store
+        .execute_editorial(
+            "one",
+            &scope,
+            Some(&w),
+            &link(first.clone(), EvidenceRole::Supports),
+        )
+        .unwrap();
+    let second_action = link(second, EvidenceRole::Inconclusive);
+    let second_event = store
+        .execute_editorial("two", &scope, Some(&w), &second_action)
+        .unwrap();
+    let pending = link(third, EvidenceRole::Challenges);
+    let raw = rusqlite::Connection::open(&db).unwrap();
+    let task: String = raw
+        .query_row(
+            "SELECT state FROM verification_tasks WHERE id = ?1",
+            [&first.task],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let mut damaged: Value = serde_json::from_str(&task).unwrap();
+    damaged["attempts"][0]["assessment"]["reason"] = json!("edited previous acceptance");
+    raw.execute(
+        "UPDATE verification_tasks SET state = ?1 WHERE id = ?2",
+        [damaged.to_string(), first.task.clone()],
+    )
+    .unwrap();
+    let error = store
+        .execute_editorial("three", &scope, Some(&w), &pending)
+        .unwrap_err();
+    assert!(
+        error.0.contains("differs from the stored attempt"),
+        "{}",
+        error.0
+    );
+    let events = || {
+        let mut query = raw
+            .prepare("SELECT sequence FROM editorial_events ORDER BY sequence")
+            .unwrap();
+        query
+            .query_map([], |row| row.get::<_, i64>(0))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap()
+    };
+    assert_eq!(events(), [1, 2]);
+    raw.execute(
+        "UPDATE verification_tasks SET state = ?1 WHERE id = ?2",
+        [task, first.task],
+    )
+    .unwrap();
+    raw.execute("DELETE FROM editorial_events WHERE command_id = 'one'", [])
+        .unwrap();
+    let error = store
+        .execute_editorial("three", &scope, Some(&w), &pending)
+        .unwrap_err();
+    assert!(error.0.contains("recording sequence gap"), "{}", error.0);
+    assert_eq!(events(), [2]);
+    assert_eq!(
+        store
+            .execute_editorial("two", &scope, None, &second_action)
+            .unwrap(),
+        second_event
+    );
+}
+
+#[test]
+fn editorial_candidate_refuses_an_altered_value_in_the_same_threshold_band() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = experiment(tmp.path());
+    let scope = EditorialScope::from_workspace(&w);
+    let db = tmp.path().join("checks.db");
+    let mut store = VerificationStore::open(&db).unwrap();
+    let reference = accepted(
+        &mut store,
+        FrozenSample::from_experiment(&w, "synapse-budget", "all", "S013").unwrap(),
+        "actual",
+    );
+    let raw = rusqlite::Connection::open(&db).unwrap();
+    let task: String = raw
+        .query_row(
+            "SELECT state FROM verification_tasks WHERE id = ?1",
+            [&reference.task],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let mut damaged: Value = serde_json::from_str(&task).unwrap();
+    assert_eq!(damaged["attempts"][0]["observation"]["value"], -1.0);
+    damaged["attempts"][0]["observation"]["value"] = json!(-999.0);
+    raw.execute(
+        "UPDATE verification_tasks SET state = ?1 WHERE id = ?2",
+        [damaged.to_string(), reference.task.clone()],
+    )
+    .unwrap();
+    assert!(store
+        .editorial_candidate(&scope, &reference.task, &reference.attempt)
+        .is_err());
+    assert!(store
+        .execute_editorial(
+            "fabricated",
+            &scope,
+            Some(&w),
+            &link(reference, EvidenceRole::Supports)
+        )
+        .is_err());
+    assert!(store
+        .editorial_at(&scope, u64::MAX)
+        .unwrap()
+        .events
+        .is_empty());
 }

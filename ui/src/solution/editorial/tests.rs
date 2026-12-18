@@ -61,7 +61,11 @@ fn window(w: Workspace, path: &Path, store: &VerificationStore) -> Harness<'stat
     s.active = true;
     s.install(Box::new(w), false);
     s.checks.path = path.display().to_string();
-    s.loaded_tasks(s.checks.path.clone(), store.tasks().unwrap());
+    s.loaded_store(
+        s.checks.path.clone(),
+        store.tasks().unwrap(),
+        store.editorial_store_id().unwrap(),
+    );
     let mut h = Harness::builder()
         .with_size(VIEW)
         .with_max_steps(60)
@@ -132,4 +136,114 @@ fn signed_counterexample_is_editorial_only_after_confirmation_and_reopens_exact_
         .unwrap();
     assert_eq!(selection.view, "fine");
     assert_eq!(selection.visible_sample(), Some("S013"));
+}
+
+#[test]
+fn explicit_maximum_sequence_is_still_a_read_only_history() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("cut.sqlite");
+    let w = workspace();
+    let mut store = VerificationStore::open(&path).unwrap();
+    seed_accepted_sample(&mut store, &w);
+    let mut h = window(w, &path, &store);
+    type_in(&mut h, 2, &u64::MAX.to_string());
+    press(&mut h, "Load editorial history");
+    h.get_by_label("Read-only history");
+    assert!(h
+        .query_by_label("Preview link · attempt:q · A-02")
+        .is_none());
+    assert_eq!(
+        h.state().model.solution.editorial.through,
+        u64::MAX.to_string()
+    );
+}
+
+#[test]
+fn replaced_database_cannot_receive_an_open_preview() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("old.sqlite");
+    let other = tmp.path().join("second.sqlite");
+    let w = workspace();
+    let scope = EditorialScope::from_workspace(&w);
+    let mut store = VerificationStore::open(&path).unwrap();
+    seed_accepted_sample(&mut store, &w);
+    let mut second = VerificationStore::open(&other).unwrap();
+    seed_accepted_sample(&mut second, &w);
+    assert_ne!(
+        store.editorial_store_id().unwrap(),
+        second.editorial_store_id().unwrap()
+    );
+    drop(second);
+    let mut h = window(w, &path, &store);
+    drop(store);
+    press(&mut h, "Preview link · attempt:q · A-02");
+    click(&mut h, "Inconclusive");
+    type_in(&mut h, 3, "Scope limited to one sample.");
+    std::fs::rename(&path, tmp.path().join("previous.sqlite")).unwrap();
+    std::fs::rename(&other, &path).unwrap();
+    h.get_by_label("Confirm claim link").click_accesskit();
+    for _ in 0..400 {
+        h.step();
+        if h.state().model.solution.failed {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let s = &h.state().model.solution;
+    assert!(s.failed, "{}", s.message);
+    for name in ["previous.sqlite", "old.sqlite"] {
+        assert!(VerificationStore::open_read_only(&tmp.path().join(name))
+            .unwrap()
+            .editorial_at(&scope, u64::MAX)
+            .unwrap()
+            .events
+            .is_empty());
+    }
+}
+
+#[test]
+fn same_target_and_attempt_with_a_different_assessment_cannot_supply_history_details() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("editor.sqlite");
+    let w = workspace();
+    let scope = EditorialScope::from_workspace(&w);
+    let mut store = VerificationStore::open(&path).unwrap();
+    seed_accepted_sample(&mut store, &w);
+    let finding = store
+        .editorial_candidate(&scope, "task:q", "attempt:q")
+        .unwrap();
+    store
+        .execute_editorial(
+            "link",
+            &scope,
+            Some(&w),
+            &EditorialAction::Link {
+                finding,
+                role: EvidenceRole::Inconclusive,
+                editor: "Editor".into(),
+                reason: "A single point".into(),
+                occurred_at: None,
+            },
+        )
+        .unwrap();
+    let mut h = window(w, &path, &store);
+    let mut records = store.tasks().unwrap();
+    records[0].attempts[0].assessment.as_mut().unwrap().reason = "Unrelated approval".into();
+    let s = &mut h.state_mut().model.solution;
+    s.loaded_store(
+        s.checks.path.clone(),
+        records,
+        store.editorial_store_id().unwrap(),
+    );
+    h.run();
+    press(&mut h, "Load editorial history");
+    click(&mut h, "#1 · Inconclusive · Editor");
+    h.get_by_label("Reload matching tasks");
+    assert!(h.query_by_label("Open assessed sample").is_none());
+    h.get_by_label("Review correction").click_accesskit();
+    settle(&mut h);
+    assert!(h.query_by_label("Decision preview").is_none());
+    press(&mut h, "Review withdrawal");
+    assert!(h.query_by_label("Reviewer · Unrelated approval").is_none());
+    h.get_by_label("Confirm withdrawal");
 }

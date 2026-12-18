@@ -1,6 +1,10 @@
 # Record an editorial decision about a verified sample
 
-Use a local database containing an accepted observation from the [verification workflow](LOCAL-VERIFICATION.md). Acceptance records a review of that observation. Linking it to a claim requires a separate editor, role and reason field. The editor name is supplied by the local operator. The program does not authenticate it.
+Use a local database containing an accepted observation from the [verification workflow](LOCAL-VERIFICATION.md). Acceptance records a review of that observation. Linking it to a claim requires an explicit editor name, role and reason. The editor name is supplied by the local operator. The program does not authenticate it.
+
+## Prepare an older verification database
+
+`verify list` and `verify history` leave the database schema unchanged. If a v1 or v2 database lacks a persistent store ID, first run `cargo run -p pulse -- verify migrate checks.sqlite` on the intended existing verification database. This explicitly upgrades the local file. Reload tasks, history and the candidate after migration. A candidate from another independently initialized store is rejected even when the recorded commands are identical. A copied database preserves its store identity.
 
 ## Read the exact candidate
 
