@@ -8,7 +8,7 @@ use widgets::{reveal_focus, Lang};
 mod challenges;
 mod context;
 mod context_view;
-pub(super) use challenges::ReviewPoint;
+pub(super) use challenges::{ChallengeSummary, ReviewPoint};
 pub(super) use context_view::{actions, Selection};
 mod detail;
 mod list;

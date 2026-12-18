@@ -338,3 +338,124 @@ fn loaded_inbox_counts_belong_only_to_the_open_location_and_never_serialize() {
     checked(&mut h);
     assert_eq!(h.query_all_by_label("Local work not loaded").count(), 2);
 }
+
+#[test]
+fn startup_challenges_use_only_the_active_explicit_inbox_cut() {
+    use pulse::{
+        solution::relations::EvidenceRole,
+        verification::{
+            editorial::{EditorialAction, EditorialScope},
+            VerificationStore,
+        },
+    };
+
+    let tmp = tempfile::tempdir().unwrap();
+    let a = source(tmp.path(), "a");
+    let b = source(tmp.path(), "b");
+    let demo = workspace();
+    for src in [&a, &b] {
+        fs::write(&src.file, &demo.receipt.manifest).unwrap();
+        fs::write(&src.map, serde_json::to_vec(&demo.mapping).unwrap()).unwrap();
+    }
+    let db = tmp.path().join("private-research-review.sqlite");
+    let mut store = VerificationStore::open(&db).unwrap();
+    seed_accepted_sample(&mut store, &demo);
+    let scope = EditorialScope::from_workspace(&demo);
+    let mut app = PulseApp::new(None);
+    app.model.solution.active = true;
+    let mut h = window(app);
+    register(&mut h, &a);
+    register(&mut h, &b);
+    {
+        let s = &mut h.state_mut().model.solution;
+        s.checks.path = db.display().to_string();
+        let w = s.workspace.clone().unwrap();
+        s.load_inbox(&w, None);
+    }
+    settle(&mut h);
+    click(&mut h, "Startup review");
+    checked(&mut h);
+    h.get_by_label("Loaded challenges · #0");
+    h.get_by_label("No challenge review point");
+    assert!(h.query_by_label("Show challenge review · #1").is_none());
+    press(&mut h, "Show challenge review · #2");
+    h.get_by_label("Local editorial history");
+    press(&mut h, "Set review point");
+    press(&mut h, "Confirm review point · #0");
+
+    let new = store
+        .editorial_candidate(&scope, "task:q", "attempt:q")
+        .unwrap();
+    let first = store
+        .execute_editorial(
+            "link",
+            &scope,
+            Some(&demo),
+            &EditorialAction::Link {
+                finding: new,
+                role: EvidenceRole::Challenges,
+                editor: "Local reviewer".into(),
+                reason: "Exact recorded interpretation.".into(),
+                occurred_at: None,
+            },
+        )
+        .unwrap();
+    store
+        .execute_editorial(
+            "withdraw",
+            &scope,
+            None,
+            &EditorialAction::Withdraw {
+                head: first.id,
+                editor: "Local reviewer".into(),
+                reason: "Withdrawn before the next review.".into(),
+                occurred_at: None,
+            },
+        )
+        .unwrap();
+
+    click(&mut h, "Startup review");
+    checked(&mut h);
+    h.get_by_label("Loaded challenges · #0 · Since review #0");
+    h.get_by_label("No challenge changes");
+    assert!(h.query_by_label("Transient · 1").is_none());
+    press(&mut h, "Show challenge review · #2");
+    press(&mut h, "Reload inbox");
+    click(&mut h, "Startup review");
+    checked(&mut h);
+    h.get_by_label("Loaded challenges · #2 · Since review #0");
+    h.get_by_label("Transient · 1");
+    h.get_by_label("Loaded inbox · Decisions 0 · Work 0 · Blocked 0");
+    press(&mut h, "Show challenge review · #2");
+    h.get_by_label("Local editorial history");
+    h.get_by_label("#2 · Raised and removed between reviews · A-02");
+
+    let prefs = serde_json::to_value(&h.state().model.solution.prefs).unwrap();
+    assert!(!prefs.to_string().contains("private-research-review"));
+    assert!(!prefs.to_string().contains("Local reviewer"));
+    assert_eq!(
+        h.state().model.solution.prefs.editorial_points[0]
+            .known()
+            .unwrap()
+            .through(),
+        0
+    );
+
+    click(&mut h, "Startup review");
+    checked(&mut h);
+    press(&mut h, "Open solution · #1");
+    click(&mut h, "Startup review");
+    checked(&mut h);
+    assert!(h
+        .query_by_label("Loaded challenges · #2 · Since review #0")
+        .is_none());
+    assert_eq!(h.query_all_by_label("Local work not loaded").count(), 2);
+
+    let mut app = PulseApp::new(None);
+    app.model.solution.restore(&prefs);
+    app.model.solution.start_if_registered();
+    let mut h = window(app);
+    checked(&mut h);
+    assert_eq!(h.query_all_by_label("Local work not loaded").count(), 2);
+    assert!(h.query_by_label("Show challenge review · #2").is_none());
+}

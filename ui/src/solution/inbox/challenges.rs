@@ -16,7 +16,97 @@ pub(super) struct Report {
     after: Option<u64>,
     error: Option<String>,
     changed: Vec<Row>,
-    unchanged: usize,
+    totals: ChallengeTotals,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(in crate::solution) struct ChallengeTotals {
+    pub new: usize,
+    pub updated: usize,
+    pub removed: usize,
+    pub transient: usize,
+    pub unchanged: usize,
+}
+
+impl ChallengeTotals {
+    fn count(&mut self, status: ChallengeStatus) {
+        *match status {
+            ChallengeStatus::New => &mut self.new,
+            ChallengeStatus::Updated => &mut self.updated,
+            ChallengeStatus::Removed => &mut self.removed,
+            ChallengeStatus::Transient => &mut self.transient,
+            ChallengeStatus::Unchanged => &mut self.unchanged,
+        } += 1;
+    }
+
+    pub(in crate::solution) fn changed(self) -> usize {
+        self.new + self.updated + self.removed + self.transient
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::solution) enum ChallengeSummary<'a> {
+    Unavailable,
+    NoReviewPoint {
+        through: u64,
+    },
+    Failed {
+        through: u64,
+        after: u64,
+        reason: &'a str,
+    },
+    Compared {
+        through: u64,
+        after: u64,
+        totals: ChallengeTotals,
+    },
+}
+
+impl ChallengeSummary<'_> {
+    pub(in crate::solution) fn can_open(self) -> bool {
+        !matches!(self, Self::Unavailable)
+    }
+}
+
+impl super::Panel {
+    pub(in crate::solution) fn challenge_summary(&self) -> Option<ChallengeSummary<'_>> {
+        let page = self.loaded.as_ref()?;
+        let Some(history) = page
+            .snapshot
+            .editorial
+            .as_ref()
+            .filter(|h| h.store_id.is_some())
+        else {
+            return Some(ChallengeSummary::Unavailable);
+        };
+        let through = history.recorded_through;
+        let Some(after) = page.report.after else {
+            return Some(ChallengeSummary::NoReviewPoint { through });
+        };
+        Some(match &page.report.error {
+            Some(reason) => ChallengeSummary::Failed {
+                through,
+                after,
+                reason,
+            },
+            None => ChallengeSummary::Compared {
+                through,
+                after,
+                totals: page.report.totals,
+            },
+        })
+    }
+
+    pub(in crate::solution) fn open_challenges(&mut self) {
+        if self
+            .challenge_summary()
+            .is_some_and(ChallengeSummary::can_open)
+        {
+            self.open();
+            self.challenges.shown = true;
+            self.challenges.confirm = false;
+        }
+    }
 }
 
 struct Row {
@@ -57,8 +147,8 @@ impl Report {
                         .map(|e| (e.link.as_str(), e.sequence))
                         .collect();
                     for c in changes.rows.into_iter().rev() {
+                        report.totals.count(c.status);
                         if c.status == ChallengeStatus::Unchanged {
-                            report.unchanged += 1;
                             continue;
                         }
                         let root = *links
@@ -239,7 +329,7 @@ impl Controls {
                         "{} #{after} · {} {}",
                         l.t("Since review", "Od przeglądu"),
                         l.t("Unchanged", "Bez zmian"),
-                        report.unchanged
+                        report.totals.unchanged
                     ));
                     for index in widgets::page(
                         ui,

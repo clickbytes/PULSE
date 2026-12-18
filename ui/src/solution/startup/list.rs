@@ -1,10 +1,12 @@
 use super::*;
+use crate::solution::inbox::ChallengeSummary;
 
 enum Action {
     Open,
     Baseline,
     Remove,
     Inbox,
+    Challenges,
 }
 
 impl Studio {
@@ -58,14 +60,15 @@ impl Studio {
                 lab = Some(reg.lab());
                 ui.heading(reg.lab());
             }
-            let counts = self
+            let active = self
                 .startup
                 .active
                 .as_deref()
-                .filter(|active| *active == reg)
-                .and_then(|_| self.inbox.review_counts());
+                .filter(|active| *active == reg);
+            let counts = active.and_then(|_| self.inbox.review_counts());
+            let challenges = active.and_then(|_| self.inbox.challenge_summary());
             ui.push_id(reg.path(), |ui| {
-                if let Some(action) = self.startup.row(ui, l, reg, i + 1, counts) {
+                if let Some(action) = self.startup.row(ui, l, reg, i + 1, counts, challenges) {
                     choice = Some((action, reg.clone()));
                 }
             });
@@ -85,12 +88,16 @@ impl Studio {
                         self.startup.shown = false;
                     }
                 }
-                Action::Inbox => {
+                Action::Inbox | Action::Challenges => {
                     self.startup.shown = false;
                     self.settings = false;
                     self.drafts.shown = false;
                     self.checks.shown = false;
-                    self.inbox.open();
+                    if matches!(action, Action::Challenges) {
+                        self.inbox.open_challenges();
+                    } else {
+                        self.inbox.open();
+                    }
                 }
             }
         }
@@ -105,6 +112,7 @@ impl Panel {
         reg: &Registration,
         number: usize,
         counts: Option<[usize; 3]>,
+        challenges: Option<ChallengeSummary<'_>>,
     ) -> Option<Action> {
         let mut out = None;
         card(ui, reg.solution(), |ui| {
@@ -135,6 +143,9 @@ impl Panel {
             } else {
                 ui.weak(l.t("Local work not loaded", "Nie wczytano spraw lokalnych"));
             }
+            if let Some(challenges) = challenges {
+                challenge_view(ui, l, challenges);
+            }
             ui.horizontal_wrapped(|ui| {
                 let mut button =
                     |text: &str| reveal_focus(ui.button(format!("{text} · #{number}"))).clicked();
@@ -149,6 +160,11 @@ impl Panel {
                 if counts.is_some() && button(l.t("Show inbox", "Pokaż sprawy")) {
                     out = Some(Action::Inbox);
                 }
+                if challenges.is_some_and(ChallengeSummary::can_open)
+                    && button(l.t("Show challenge review", "Pokaż przegląd zakwestionowań"))
+                {
+                    out = Some(Action::Challenges);
+                }
                 if self.removing.as_deref() == Some(reg.path()) {
                     if button(l.t("Confirm removal", "Potwierdź usunięcie")) {
                         out = Some(Action::Remove);
@@ -162,6 +178,64 @@ impl Panel {
             });
         });
         out
+    }
+}
+
+fn challenge_view(ui: &mut Ui, l: Lang, summary: ChallengeSummary<'_>) {
+    let title = l.t("Loaded challenges", "Wczytane zakwestionowania");
+    let (through, since) = match summary {
+        ChallengeSummary::Unavailable => {
+            ui.weak(l.t(
+                "Challenge history unavailable in the loaded inbox",
+                "Historia zakwestionowań niedostępna we wczytanych sprawach",
+            ));
+            return;
+        }
+        ChallengeSummary::NoReviewPoint { through } => {
+            ui.label(format!("{title} · #{}", through));
+            ui.weak(l.t(
+                "No challenge review point",
+                "Brak punktu przeglądu zakwestionowań",
+            ));
+            return;
+        }
+        ChallengeSummary::Failed { through, after, .. }
+        | ChallengeSummary::Compared { through, after, .. } => (through, after),
+    };
+    ui.label(format!(
+        "{title} · #{} · {} #{}",
+        through,
+        l.t("Since review", "Od przeglądu"),
+        since
+    ));
+    match summary {
+        ChallengeSummary::Failed { reason, .. } => {
+            ui.colored_label(
+                theme::AMBER(),
+                l.t(
+                    "Challenge comparison unavailable",
+                    "Porównanie zakwestionowań niedostępne",
+                ),
+            );
+            ui.weak(reason);
+        }
+        ChallengeSummary::Compared { totals, .. } => {
+            if totals.changed() == 0 {
+                ui.weak(l.t("No challenge changes", "Brak zmian zakwestionowań"));
+            }
+            ui.horizontal_wrapped(|ui| {
+                for (caption, count) in [
+                    (l.t("New", "Nowe"), totals.new),
+                    (l.t("Updated", "Zmienione"), totals.updated),
+                    (l.t("Removed", "Zakończone"), totals.removed),
+                    (l.t("Transient", "Przejściowe"), totals.transient),
+                    (l.t("Unchanged", "Bez zmian"), totals.unchanged),
+                ] {
+                    ui.weak(format!("{caption} · {count}"));
+                }
+            });
+        }
+        _ => {}
     }
 }
 
