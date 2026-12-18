@@ -3,8 +3,10 @@ mod tiles;
 use super::*;
 use pulse::solution::SeriesStats;
 pub(super) use tiles::tiles;
+mod receipt_picker;
 pub(super) mod residuals;
 mod samples;
+pub(super) use receipt_picker::ReceiptPicker;
 pub(super) use samples::series;
 
 #[derive(Clone, Copy)]

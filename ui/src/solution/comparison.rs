@@ -1,12 +1,22 @@
 //! A document comparison is attached to one key and one optional sample in the loaded view.
 use super::*;
 use pulse::solution::compare::*;
+use std::cell::Cell;
 use widgets::{card, identifier, reveal_focus, Lang};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Entry {
+    Setup,
+    Research,
+}
 
 pub(super) struct ComparisonPanel {
     file: String,
     session: String,
+    workspace_session: String,
     diff: DocumentComparison,
+    entry: Entry,
+    focus_close: Cell<Option<u64>>,
 }
 
 impl Studio {
@@ -27,9 +37,51 @@ impl Studio {
         {
             return;
         }
-        let current = w.clone();
         let file = self.save_path.trim().to_owned();
-        let maps = self.prefs.maps.clone();
+        self.read_comparison(w, file, key, sample, Entry::Setup);
+    }
+
+    pub(super) fn compare_archive(&mut self, w: &Arc<SolutionView>, file: String) {
+        if self.pending.is_some() || file.trim().is_empty() {
+            return;
+        }
+        let selection = &self.nav.current;
+        let Some(key) = &selection.document else {
+            return;
+        };
+        let Some(document) = w.view.documents.get(key) else {
+            return;
+        };
+        if selection.experiment.is_some()
+            || selection.sample.as_ref().is_some_and(|sample| {
+                !document
+                    .measurement
+                    .as_ref()
+                    .and_then(|series| w.view.series.get(series))
+                    .is_some_and(|series| series.samples.contains_key(sample))
+            })
+        {
+            return;
+        }
+        self.read_comparison(
+            w,
+            file,
+            key.clone(),
+            selection.sample.clone(),
+            Entry::Research,
+        );
+    }
+
+    fn read_comparison(
+        &mut self,
+        w: &Arc<SolutionView>,
+        file: String,
+        key: String,
+        sample: Option<String>,
+        entry: Entry,
+    ) {
+        let current = w.clone();
+        let maps = (entry == Entry::Setup).then(|| self.prefs.maps.clone());
         self.comparison = None;
         self.run(move || {
             let empty = Mapping::default();
@@ -38,28 +90,60 @@ impl Studio {
                 &key,
                 sample.as_deref(),
                 |r| {
+                    if entry == Entry::Research && !r.retained {
+                        return Err(Error(
+                            "document archive comparison requires a retained receipt".into(),
+                        ));
+                    }
                     let m = Manifest::parse(&r.manifest)?;
                     if m.lab_id != current.manifest.lab_id
                         || m.solution_id != current.manifest.solution_id
                     {
                         return Err(Error("different solution identity".into()));
                     }
-                    Ok(maps.get(&scope_key(&m, &r.manifest)).unwrap_or(&empty))
+                    Ok(maps
+                        .as_ref()
+                        .and_then(|maps| maps.get(&scope_key(&m, &r.manifest)))
+                        .unwrap_or(&empty))
                 },
             )?;
             Ok(Outcome::DocumentDiff(Box::new(ComparisonPanel {
                 file,
                 session,
+                workspace_session: current.receipt.session.clone(),
                 diff,
+                entry,
+                focus_close: Cell::new(None),
             })))
         })
     }
 
-    pub(super) fn compared_document(&mut self, panel: Box<ComparisonPanel>) {
-        if panel.matches(&self.nav.current) {
+    pub(super) fn compared_document(&mut self, panel: Box<ComparisonPanel>, ctx: &egui::Context) {
+        if !self
+            .workspace
+            .as_ref()
+            .is_some_and(|workspace| workspace.receipt.session == panel.workspace_session)
+        {
+            return;
+        }
+        let unobscured = self.active && !self.startup.shown && self.wizard.is_none();
+        let matches = panel.matches(&self.nav.current);
+        if matches && unobscured && panel.entry == Entry::Setup && self.settings {
             self.settings = false;
+            self.inbox.close();
+            self.drafts.shown = false;
             self.checks.shown = false;
             self.drawer = false;
+        } else if matches
+            && unobscured
+            && panel.entry == Entry::Research
+            && !self.settings
+            && !self.checks.shown
+            && !self.drawer
+            && !self.drafts.shown
+            && !self.inbox.shown
+        {
+            panel.focus_close.set(Some(ctx.cumulative_frame_nr()));
         } else {
             self.message = format!(
                 "{} · {}",
@@ -82,12 +166,17 @@ impl ComparisonPanel {
         Ok(Outcome::DocumentDiff(Box::new(Self {
             file,
             session: prior.receipt.session,
+            workspace_session: current.receipt.session.clone(),
             diff,
+            entry: Entry::Setup,
+            focus_close: Cell::new(None),
         })))
     }
 
     pub fn matches(&self, loc: &pulse::command::Location) -> bool {
-        loc.document.as_ref() == Some(&self.diff.key) && loc.sample == self.diff.sample
+        loc.experiment.is_none()
+            && loc.document.as_ref() == Some(&self.diff.key)
+            && loc.sample == self.diff.sample
     }
 
     pub fn show(&self, ui: &mut Ui, l: Lang) -> bool {
@@ -99,15 +188,19 @@ impl ComparisonPanel {
                 l.t("Document comparison", "Porównanie dokumentu"),
                 |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        close =
-                            reveal_focus(ui.button(l.t("Close comparison", "Zamknij porównanie")))
-                                .clicked();
+                        let button =
+                            reveal_focus(ui.button(l.t("Close comparison", "Zamknij porównanie")));
+                        if self.focus_close.take() == Some(ui.ctx().cumulative_frame_nr()) {
+                            button.request_focus();
+                            button.scroll_to_me(None);
+                        }
+                        close = button.clicked();
                         ui.label(&d.key);
                     });
                     ui.weak(&self.file);
                     identifier(
                         ui,
-                        l.t("Earlier session", "Poprzednia sesja"),
+                        l.t("Compared snapshot session", "Sesja porównywanego zapisu"),
                         &self.session,
                     );
                     let before = l.t("Snapshot", "Zapis");

@@ -75,6 +75,7 @@ pub(crate) struct Preferences {
 #[derive(Default)]
 pub(crate) struct Studio {
     comparison: Option<Box<comparison::ComparisonPanel>>,
+    comparison_actions: board::ComparisonActions,
     inbox: inbox::Panel,
     lineage: lineage::Panel,
     lists: lists::Lists,
@@ -432,7 +433,7 @@ impl Studio {
                 self.prefs.snapshots.truncate(12);
                 self.message = s;
             }
-            Ok(Outcome::DocumentDiff(d)) => self.compared_document(d),
+            Ok(Outcome::DocumentDiff(d)) => self.compared_document(d, ctx),
             Ok(Outcome::Compared(c)) => {
                 self.basis = Basis::Manual;
                 self.changes = Some(c);
@@ -491,6 +492,7 @@ impl Studio {
         self.opened_from = origin;
         self.drafts.reload();
         self.comparison = None;
+        self.comparison_actions = Default::default();
         self.editorial = Default::default();
         self.lists = Default::default();
         self.lineage = Default::default();

@@ -2,10 +2,13 @@ use super::*;
 use pulse::solution::Mention;
 
 impl Board<'_> {
-    pub(super) fn document(&mut self, ui: &mut Ui, d: &Document) {
-        let l = self.l;
+    pub(super) fn document_title(ui: &mut Ui, d: &Document) {
         crate::widgets::record_title(ui, d.fields.get("title").unwrap_or(&d.id));
         ui.weak(format!("{} / {}", d.repo, d.path));
+    }
+
+    pub(super) fn document(&mut self, ui: &mut Ui, d: &Document) {
+        let l = self.l;
         if self.has_editorial {
             self.links =
                 inbox::actions(ui, l, d.kind == "claims", self.nav.current.sample.is_some())

@@ -1,3 +1,5 @@
+mod comparison_actions;
+pub(super) use comparison_actions::Actions as ComparisonActions;
 mod dashboard;
 mod document;
 mod experiments;
@@ -138,6 +140,7 @@ impl Studio {
                 }
             }
         });
+        let mut compare = None;
         let mut content = |ui: &mut Ui, b: &mut Board<'_>, lists: &mut lists::Lists| {
             let current = &b.nav.current;
             let key = (
@@ -161,12 +164,30 @@ impl Studio {
                     .as_ref()
                     .and_then(|k| w.view.documents.get(k))
                 {
+                    Board::document_title(ui, d);
+                    match self.comparison_actions.show(
+                        ui,
+                        l,
+                        current,
+                        self.pending.is_none(),
+                        &self.prefs,
+                        &self.save_path,
+                    ) {
+                        Some(comparison_actions::Action::Compare(path)) => compare = Some(path),
+                        Some(comparison_actions::Action::Changed)
+                            if self.comparison.as_ref().is_some_and(|c| c.matches(current)) =>
+                        {
+                            self.comparison = None;
+                        }
+                        _ => {}
+                    }
                     if self
                         .comparison
                         .as_ref()
                         .is_some_and(|c| c.matches(&b.nav.current) && c.show(ui, l))
                     {
                         self.comparison = None;
+                        self.comparison_actions.closed(ui);
                     }
                     b.document(ui, d)
                 } else {
@@ -261,7 +282,9 @@ impl Studio {
         if recovered_dashboard {
             state.focus = Some(Focus::Dashboard);
         }
-        if let Some((selection, experiment)) = b.links {
+        if let Some(path) = compare {
+            self.compare_archive(w, path);
+        } else if let Some((selection, experiment)) = b.links {
             if let Err(e) = self.inspect_links(w, l, selection, experiment.as_deref()) {
                 self.error(e)
             }
