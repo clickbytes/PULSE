@@ -14,23 +14,47 @@ struct Board<'a> {
 }
 impl Studio {
     pub(super) fn board(&mut self, ui: &mut Ui, l: Lang, w: &SolutionView) {
+        let scope = ui.make_persistent_id((
+            "solution-board",
+            &w.manifest.lab_id,
+            &w.manifest.solution_id,
+        ));
+        ui.scope_builder(egui::UiBuilder::new().scope_id(scope), |ui| {
+            self.board_contents(ui, l, w);
+        });
+    }
+
+    fn board_contents(&mut self, ui: &mut Ui, l: Lang, w: &SolutionView) {
+        let history_focus = ui.make_persistent_id("solution-history-focus");
+        let restore_focus =
+            ui.data_mut(|d| d.remove_temp::<bool>(history_focus).unwrap_or_default());
         let mut b = Board {
             w,
             l,
             nav: &self.nav,
-            out: None,
+            out: super::navigation::history_shortcut(ui),
             scope: w.manifest.scope(&self.nav.current.node),
         };
         let narrow = ui.available_width() < crate::NARROW_WIDTH;
         ui.horizontal_wrapped(|ui| {
-            if ui
+            let back = ui
                 .add_enabled(
                     !self.nav.history.is_empty(),
                     egui::Button::new(l.t("Back", "Wstecz")),
                 )
+                .on_hover_text("Alt+←");
+            if back.clicked() {
+                b.out = Some(Navigate::Back)
+            }
+            if ui
+                .add_enabled(
+                    !self.nav.forward.is_empty(),
+                    egui::Button::new(l.t("Forward", "Dalej")),
+                )
+                .on_hover_text("Alt+→")
                 .clicked()
             {
-                b.out = Some(Navigate::Back)
+                b.out = Some(Navigate::Forward)
             }
             if narrow && ui.button(l.t("Browse", "Przeglądaj")).clicked() {
                 self.drawer = !self.drawer
@@ -38,13 +62,19 @@ impl Studio {
             ui.strong(b.title(&self.nav.current.node));
             for key in &self.nav.tabs {
                 if let Some(d) = w.view.documents.get(key) {
-                    action(
-                        ui,
-                        self.nav.current.document.as_ref() == Some(key),
-                        &b.label(d),
-                        Navigate::Document(key.clone()),
-                        &mut b.out,
-                    );
+                    let active = self.nav.current.document.as_ref() == Some(key);
+                    let tab = ui.make_persistent_id(("tab", key));
+                    let response = ui
+                        .scope_builder(egui::UiBuilder::new().scope_id(tab), |ui| {
+                            ui.selectable_label(active, b.label(d))
+                        })
+                        .inner;
+                    if active && restore_focus {
+                        response.request_focus();
+                    }
+                    if response.clicked() {
+                        b.out = Some(Navigate::Document(key.clone()));
+                    }
                     if ui
                         .small_button("×")
                         .on_hover_text(l.t("Close", "Zamknij"))
@@ -83,13 +113,36 @@ impl Studio {
                     } else {
                         w.manifest.widgets.as_slice()
                     };
-                    for &kind in kinds {
+                    let first = self.basis != Basis::Previous;
+                    let order = first.then_some(Widget::Changes).into_iter().chain(
+                        kinds
+                            .iter()
+                            .copied()
+                            .filter(|k| !first || *k != Widget::Changes),
+                    );
+                    for kind in order {
                         if self.prefs.hidden.contains(&kind) {
                             continue;
                         }
                         ui.push_id(kind as u8, |ui| {
-                            card(ui, l.title(kind), |ui| {
-                                b.widget(ui, kind, self.changes.as_ref())
+                            let title = if kind == Widget::Changes {
+                                self.basis.title(l)
+                            } else {
+                                l.title(kind)
+                            };
+                            card(ui, title, |ui| {
+                                if kind == Widget::Changes && self.changes.is_none() {
+                                    if self.basis == Basis::Unavailable {
+                                        ui.weak(l.t(
+                                            "Check the saved snapshot in Setup.",
+                                            "Sprawdź zapis w konfiguracji.",
+                                        ));
+                                    } else {
+                                        ui.weak(l.t("First load", "Pierwszy odczyt"));
+                                    }
+                                } else {
+                                    b.widget(ui, kind, self.changes.as_ref());
+                                }
                             });
                         });
                     }
@@ -134,8 +187,13 @@ impl Studio {
         }
         if let Some(cmd) = b.out {
             self.drawer = false;
+            let moved_in_history = matches!(cmd, Navigate::Back | Navigate::Forward);
+            let previous = moved_in_history.then(|| self.nav.current.clone());
             if let Err(e) = self.nav.apply(w, cmd) {
                 self.error(e)
+            } else if previous.is_some_and(|location| location != self.nav.current) {
+                ui.data_mut(|d| d.insert_temp(history_focus, true));
+                ui.ctx().request_repaint();
             }
         }
     }

@@ -120,7 +120,8 @@ impl Board<'_> {
                     for id in &c.repositories {
                         let files = &c.files[id];
                         ui.collapsing(format!("{id} · {}", files.len()), |ui| {
-                            for path in files {
+                            let range = widgets::page(ui, l, id, files.len());
+                            for path in &files[range] {
                                 ui.monospace(path);
                             }
                         });
@@ -133,11 +134,54 @@ impl Board<'_> {
                                 &self.title(id),
                                 Navigate::Node(id.clone()),
                                 &mut self.out,
-                            )
+                            );
+                            let reasons = &c.reasons[id];
+                            let range = widgets::page(ui, l, ("impact", id), reasons.len());
+                            for reason in &reasons[range] {
+                                match reason {
+                                    Impact::BindingsChanged => {
+                                        ui.weak(l.t(
+                                            "Source bindings changed",
+                                            "Zmienione powiązania źródeł",
+                                        ));
+                                    }
+                                    Impact::Input { repo, path } => {
+                                        ui.monospace(format!("{repo}/{path}"));
+                                        let direct = format!(
+                                            "{}/{id}/{repo}/{path}",
+                                            self.w.manifest.lab_id
+                                        );
+                                        if self.w.view.documents.contains_key(&direct) {
+                                            self.row(ui, &direct);
+                                        }
+                                        if let Some(keys) =
+                                            self.w.view.consumers.get(&format!("{repo}/{path}"))
+                                        {
+                                            for key in keys
+                                                .iter()
+                                                .filter(|k| self.w.view.documents[*k].node == *id)
+                                            {
+                                                self.row(ui, key);
+                                            }
+                                        }
+                                    }
+                                    Impact::Availability { repo, available } => {
+                                        let state = if *available {
+                                            l.t("available", "dostępne")
+                                        } else {
+                                            l.t("unavailable", "niedostępne")
+                                        };
+                                        ui.weak(format!("{repo} · {state}"));
+                                    }
+                                }
+                            }
+                        } else if self.nav.current.node == self.w.manifest.entry {
+                            ui.weak(format!(
+                                "{} · {id}",
+                                l.t("Removed study", "Usunięte badanie")
+                            ));
                         }
                     }
-                } else {
-                    ui.weak(l.t("First load", "Pierwszy odczyt"));
                 }
             }
         }

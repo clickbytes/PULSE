@@ -1,6 +1,8 @@
 //! Solution shell. Views emit navigation commands and never perform source I/O.
 mod board;
 mod controls;
+mod navigation;
+mod visits;
 mod widgets;
 use crate::theme;
 use eframe::egui::{self, Ui};
@@ -15,6 +17,7 @@ use std::{
     path::Path,
     sync::{mpsc, Arc},
 };
+use visits::{identity, Basis, Visit};
 
 pub fn is_manifest(p: &Path) -> bool {
     p.extension()
@@ -29,6 +32,7 @@ pub(crate) struct Preferences {
     recent: Vec<String>,
     snapshots: Vec<String>,
     hidden: Vec<Widget>,
+    visits: std::collections::BTreeMap<String, Visit>,
 }
 #[derive(Default)]
 pub(crate) struct Studio {
@@ -41,6 +45,8 @@ pub(crate) struct Studio {
     editor: String,
     settings: bool,
     keep: bool,
+    confirm: bool,
+    basis: Basis,
     mapping: Mapping,
     workspace: Option<Arc<SolutionView>>,
     nav: Navigation,
@@ -55,10 +61,11 @@ pub(crate) struct Studio {
 }
 enum Outcome {
     Loaded(Box<SolutionView>, bool),
+    Reviewed(Box<SolutionView>, Result<Changes>),
     Invalid(String, String),
     Saved(String),
     Compared(Changes),
-    Captured(String),
+    Captured(String, Option<Visit>),
 }
 impl Studio {
     pub fn open_mapped(&mut self, p: &Path, map: &Path) {
@@ -93,8 +100,19 @@ impl Studio {
     fn run(&mut self, f: impl FnOnce() -> Result<Outcome> + Send + 'static) {
         let (tx, rx) = mpsc::channel();
         self.pending = Some(rx);
+        let visits = self.prefs.visits.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(f());
+            let result = match f() {
+                Ok(Outcome::Loaded(w, false)) => match visits.get(&identity(&w.manifest)) {
+                    Some(visit) => {
+                        let diff = visit.compare(&w);
+                        Ok(Outcome::Reviewed(w, diff))
+                    }
+                    None => Ok(Outcome::Loaded(w, false)),
+                },
+                other => other,
+            };
+            let _ = tx.send(result);
         });
         self.message.clear();
         self.failed = false;
@@ -172,74 +190,89 @@ impl Studio {
                 self.message = s;
                 self.failed = false;
             }
-            Ok(Outcome::Captured(s)) => {
+            Ok(Outcome::Captured(s, visit)) => {
+                if let (Some(v), Some(w)) = (visit, self.workspace.as_ref()) {
+                    self.prefs.visits.insert(identity(&w.manifest), v);
+                    self.basis = Basis::Confirmed;
+                    self.changes = w.changes(&w.receipt).ok();
+                }
                 self.prefs.snapshots.retain(|p| p != &s);
                 self.prefs.snapshots.insert(0, s.clone());
                 self.prefs.snapshots.truncate(12);
                 self.message = s;
             }
             Ok(Outcome::Compared(c)) => {
+                self.basis = Basis::Manual;
                 self.changes = Some(c);
                 if let Some(w) = &self.workspace {
                     let _ = self.nav.apply(w, Navigate::Node(w.manifest.entry.clone()));
                 }
                 self.settings = false;
             }
-            Ok(Outcome::Loaded(w, replay)) => {
-                self.replay = replay.then(|| self.save_path.clone());
-                self.changes = self
-                    .workspace
-                    .as_ref()
-                    .and_then(|old| w.changes(&old.receipt).ok());
-                let current = self.nav.current.clone();
-                let restore = self.changes.is_some() && !replay;
-                let mut tabs = std::mem::take(&mut self.nav.tabs);
-                self.nav = Navigation::default();
-                if restore {
-                    tabs.retain(|k| w.view.documents.contains_key(k));
-                    self.nav.tabs = tabs;
-                }
-                let node = if restore && w.manifest.nodes.iter().any(|n| n.id == current.node) {
-                    current.node
-                } else {
-                    w.manifest.entry.clone()
-                };
-                self.nav.current.node = node;
-                if let Some(key) = w
-                    .receipt
-                    .selected
-                    .clone()
-                    .or_else(|| restore.then_some(current.document).flatten())
-                {
-                    if let Err(e) = self.nav.apply(&w, Navigate::Document(key)) {
-                        self.error(e)
-                    } else if let Some(id) = w
-                        .receipt
-                        .sample
-                        .clone()
-                        .or_else(|| restore.then_some(current.sample).flatten())
-                    {
-                        if let Err(e) = self.nav.apply(&w, Navigate::Sample(id)) {
-                            self.error(e)
-                        }
+            Ok(Outcome::Reviewed(w, result)) => {
+                self.install(w, false);
+                match result {
+                    Ok(c) => {
+                        self.basis = Basis::Confirmed;
+                        self.changes = Some(c);
+                    }
+                    Err(e) => {
+                        self.basis = Basis::Unavailable;
+                        self.changes = None;
+                        self.error(e);
                     }
                 }
-                self.mapping = w.mapping.clone();
-                self.prefs.maps.insert(
-                    scope_key(&w.manifest, &w.receipt.manifest),
-                    self.mapping.clone(),
-                );
-                if !replay && !self.file.is_empty() {
-                    self.prefs.recent.retain(|p| p != &self.file);
-                    self.prefs.recent.insert(0, self.file.clone());
-                    self.prefs.recent.truncate(10);
+            }
+            Ok(Outcome::Loaded(w, replay)) => self.install(w, replay),
+        }
+    }
+    fn install(&mut self, w: Box<SolutionView>, replay: bool) {
+        self.basis = Basis::Previous;
+        self.confirm = false;
+        let was_live = self.replay.is_none();
+        self.replay = replay.then(|| self.save_path.clone());
+        self.changes = self
+            .workspace
+            .as_ref()
+            .and_then(|old| w.changes(&old.receipt).ok());
+        if let Some(old) = self
+            .workspace
+            .as_ref()
+            .filter(|_| was_live && !replay && self.changes.is_some())
+        {
+            let missing = self.nav.reconcile(old, &w);
+            if !missing.is_empty() {
+                self.error(missing.join("\n"));
+            }
+        } else {
+            self.query.clear();
+            self.global = false;
+            self.nav = Navigation::default();
+            self.nav.current.node = w.manifest.entry.clone();
+            if let Some(key) = w.receipt.selected.clone() {
+                if let Err(e) = self.nav.apply(&w, Navigate::Document(key)) {
+                    self.error(e)
+                } else if let Some(id) = w.receipt.sample.clone() {
+                    if let Err(e) = self.nav.apply(&w, Navigate::Sample(id)) {
+                        self.error(e)
+                    }
                 }
-                self.editor = w.receipt.manifest.clone();
-                self.settings = !w.view.unavailable.is_empty();
-                self.workspace = Some(Arc::from(w));
-                self.query.clear();
+                self.nav.history.clear();
             }
         }
+        self.mapping = w.mapping.clone();
+        self.prefs.maps.insert(
+            scope_key(&w.manifest, &w.receipt.manifest),
+            self.mapping.clone(),
+        );
+        if !replay && !self.file.is_empty() {
+            self.prefs.recent.retain(|p| p != &self.file);
+            self.prefs.recent.insert(0, self.file.clone());
+            self.prefs.recent.truncate(10);
+        }
+        self.editor = w.receipt.manifest.clone();
+        self.settings = !w.view.unavailable.is_empty();
+        self.workspace = Some(Arc::from(w));
     }
     pub fn draw(&mut self, ui: &mut Ui) {
         self.poll(ui.ctx());

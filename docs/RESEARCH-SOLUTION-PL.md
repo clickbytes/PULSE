@@ -43,6 +43,12 @@ Widżety korzystają ze wspólnej projekcji. W `ui/src/solution/widgets.rs` są 
 
 ## CLI i odtwarzanie
 
+W sekcji „Historia” można zaznaczyć „Potwierdź wizytę przy zapisie”. Opcja wymaga bieżącego odczytu bez braków i ostrzeżeń. PULSE zapamiętuje ścieżkę i skrót zapisu w lokalnym stanie okna dla danego laboratorium i rozwiązania. Kolejne otwarcia oraz F5 porównują dane z tą wizytą. Zastąpienie lub usunięcie potwierdzonego zapisu powoduje ostrzeżenie. Zwykłe otwarcie pliku i porównanie ręczne nie przesuwają punktu odniesienia.
+
+Lista wpływu pokazuje zmiany powiązań, dostępności źródła i plików w zakresie badania. Sam ruch gałęzi Git poza obserwowanym katalogiem pozostaje widoczny na liście repozytoriów. Zmiana wejścia wskazuje miejsce do sprawdzenia. Ocena tezy pozostaje osobną decyzją.
+
+Przy zachowywaniu kopii PULSE sprawdza każdą pozycję z pierwotnego spisu, przygotowuje pliki na tym samym woluminie i publikuje dokument sesji na końcu. Wymaga to obsługi dowiązań twardych. Jeśli po przerwaniu pozostał katalog `.files` bez dokumentu, użyj nowej nazwy. Istniejące pliki pozostaną nienaruszone.
+
 ```powershell
 $solution = 'docs/examples/solution/research.solution.json'
 $map = 'docs/examples/solution/local.json'

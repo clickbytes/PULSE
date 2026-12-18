@@ -155,6 +155,13 @@ impl Studio {
                     self.load(true)
                 }
                 if let Some(w) = self.workspace.clone() {
+                    if let Some(v) = self.prefs.visits.get(&identity(&w.manifest)) {
+                        ui.weak(format!(
+                            "{} · {}",
+                            l.t("Confirmed visit", "Potwierdzona wizyta"),
+                            v.file
+                        ));
+                    }
                     if ui
                         .button(l.t("Compare with snapshot", "Porównaj z zapisem"))
                         .clicked()
@@ -182,6 +189,20 @@ impl Studio {
                             l.t("Keep folder bytes", "Zachowaj kopie plików")
                         ),
                     );
+                    let eligible = self.replay.is_none()
+                        && w.view.unavailable.is_empty()
+                        && w.view.problems.is_empty();
+                    ui.add_enabled(
+                        eligible,
+                        egui::Checkbox::new(
+                            &mut self.confirm,
+                            l.t("Confirm visit on save", "Potwierdź wizytę przy zapisie"),
+                        ),
+                    )
+                    .on_disabled_hover_text(l.t(
+                        "Requires complete live sources",
+                        "Wymagane kompletne bieżące źródła",
+                    ));
                     if ui
                         .button(l.t("Save new snapshot", "Zapisz nową sesję"))
                         .clicked()
@@ -189,6 +210,7 @@ impl Studio {
                         let file = self.save_path.clone();
                         let keep = self.keep;
                         let selection = self.nav.current.clone();
+                        let confirm = eligible && std::mem::take(&mut self.confirm);
                         self.run(move || {
                             w.save_selection(
                                 Path::new(&file),
@@ -196,7 +218,10 @@ impl Studio {
                                 selection.document,
                                 selection.sample,
                             )?;
-                            Ok(Outcome::Captured(file))
+                            let visit = confirm
+                                .then(|| Visit::from_snapshot(file.clone(), &w))
+                                .transpose()?;
+                            Ok(Outcome::Captured(file, visit))
                         })
                     }
                 }

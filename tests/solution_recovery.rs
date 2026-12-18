@@ -73,12 +73,11 @@ fn interrupted_or_incomplete_restore_preserves_identity_and_reports_unavailable(
 
     let retry = root.join("retry");
     workspace.save(&retry, true).unwrap();
-    assert!(Workspace::reopen(&retry, &Mapping::new())
+    assert!(!Workspace::reopen(&retry, &Mapping::new())
         .unwrap()
         .view
         .unavailable
-        .get("measurements")
-        .is_none());
+        .contains_key("measurements"));
 
     fs::copy(&backup, &restore).unwrap();
     fs::write(&series, b"newer bytes").unwrap();

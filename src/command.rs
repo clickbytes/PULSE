@@ -20,6 +20,8 @@ pub struct Navigation {
     pub current: Location,
     pub tabs: Vec<String>,
     pub history: Vec<Location>,
+    pub forward: Vec<Location>,
+    samples: std::collections::BTreeMap<String, String>,
 }
 #[derive(Debug)]
 pub enum Navigate {
@@ -28,45 +30,128 @@ pub enum Navigate {
     Close(String),
     Sample(String),
     Back,
+    Forward,
 }
 
 impl Navigation {
+    fn measurement<'a>(view: &'a crate::view::SolutionView, key: &str) -> Option<&'a str> {
+        view.view.documents.get(key)?.measurement.as_deref()
+    }
+
+    fn has_sample(view: &crate::view::SolutionView, key: &str, sample: &str) -> bool {
+        Self::measurement(view, key)
+            .and_then(|series| view.view.series.get(series))
+            .is_some_and(|series| series.samples.contains_key(sample))
+    }
+
+    pub fn reconcile(
+        &mut self,
+        old: &crate::view::SolutionView,
+        new: &crate::view::SolutionView,
+    ) -> Vec<String> {
+        let mut missing = std::collections::BTreeSet::new();
+        let known_node = |id: &str| new.manifest.nodes.iter().any(|node| node.id == id);
+        let valid_sample = |key: &str, sample: &str| {
+            Self::measurement(old, key) == Self::measurement(new, key)
+                && Self::has_sample(new, key, sample)
+        };
+        let mut update = |location: &mut Location| {
+            if let Some(key) = &location.document {
+                let Some(document) = new.view.documents.get(key) else {
+                    missing.insert(format!("Document unavailable: {key}"));
+                    return false;
+                };
+                location.node.clone_from(&document.node);
+                if let Some(sample) = &location.sample {
+                    if !valid_sample(key, sample) {
+                        missing.insert(format!("Sample unavailable: {sample} ({key})"));
+                        location.sample = None;
+                    }
+                }
+            }
+            if !known_node(&location.node) {
+                missing.insert(format!("Research node unavailable: {}", location.node));
+                return false;
+            }
+            true
+        };
+        if !update(&mut self.current) {
+            self.current.document = None;
+            self.current.sample = None;
+            if !known_node(&self.current.node) {
+                self.current.node.clone_from(&new.manifest.entry);
+            }
+        }
+        self.history.retain_mut(&mut update);
+        self.forward.retain_mut(update);
+        self.tabs.retain(|key| {
+            let exists = new.view.documents.contains_key(key);
+            if !exists {
+                missing.insert(format!("Document unavailable: {key}"));
+            }
+            exists
+        });
+        self.samples.retain(|key, sample| {
+            let valid = valid_sample(key, sample);
+            if !valid && new.view.documents.contains_key(key) {
+                missing.insert(format!("Sample unavailable: {sample} ({key})"));
+            }
+            valid
+        });
+        self.history.dedup();
+        self.forward.dedup();
+        while self.history.last() == Some(&self.current) {
+            self.history.pop();
+        }
+        while self.forward.last() == Some(&self.current) {
+            self.forward.pop();
+        }
+        missing.into_iter().collect()
+    }
+
     pub fn apply(&mut self, view: &crate::view::SolutionView, action: Navigate) -> Result<()> {
         let mut next = Location::default();
         let back = matches!(action, Navigate::Back);
+        let forward = matches!(action, Navigate::Forward);
         match action {
             Navigate::Node(id) if view.manifest.nodes.iter().any(|n| n.id == id) => next.node = id,
             Navigate::Document(key) => {
+                if self.current.document.as_ref() == Some(&key) {
+                    return Ok(());
+                }
                 let doc = view
                     .view
                     .documents
                     .get(&key)
                     .ok_or_else(|| Error("document unavailable".into()))?;
                 next.node = doc.node.clone();
+                next.sample = self.samples.get(&key).cloned();
                 next.document = Some(key);
             }
             Navigate::Close(key) => {
                 self.tabs.retain(|k| k != &key);
+                self.samples.remove(&key);
                 if self.current.document.as_ref() != Some(&key) {
                     return Ok(());
                 }
                 next.node = self.current.node.clone();
             }
             Navigate::Sample(id) => {
-                let series = self
-                    .current
-                    .document
-                    .as_ref()
-                    .and_then(|k| view.view.documents.get(k))
-                    .and_then(|d| d.measurement.as_ref())
-                    .and_then(|s| view.view.series.get(s));
-                if !series.is_some_and(|s| s.samples.contains_key(&id)) {
+                let Some(key) = &self.current.document else {
+                    return Err(Error("sample unavailable".into()));
+                };
+                if !Self::has_sample(view, key, &id) {
                     return Err(Error("sample unavailable".into()));
                 }
+                self.samples.insert(key.clone(), id.clone());
                 next = self.current.clone();
                 next.sample = Some(id);
             }
             Navigate::Back => match self.history.pop() {
+                Some(loc) => next = loc,
+                None => return Ok(()),
+            },
+            Navigate::Forward => match self.forward.pop() {
                 Some(loc) => next = loc,
                 None => return Ok(()),
             },
@@ -79,8 +164,13 @@ impl Navigation {
         }
         if next != self.current {
             let old = std::mem::replace(&mut self.current, next);
-            if !back && !old.node.is_empty() {
+            if back {
+                self.forward.push(old);
+            } else if !old.node.is_empty() {
                 self.history.push(old)
+            }
+            if !back && !forward {
+                self.forward.clear();
             }
         }
         Ok(())
