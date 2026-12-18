@@ -337,6 +337,8 @@ fn challenge_shows_one_dataset_with_two_coverages_and_no_substitute_after_loss()
     assert!(h
         .query_by_label("Recorded challenge · #1 · attempt:q")
         .is_none());
+    let archive = tmp.path().join("retained.json");
+    w.save(&archive, true).unwrap();
     map.remove("seed-data");
     let unavailable = Workspace::load(raw.into(), &map).unwrap();
     let s = &mut h.state_mut().model.solution;
@@ -355,6 +357,18 @@ fn challenge_shows_one_dataset_with_two_coverages_and_no_substitute_after_loss()
     h.get_by_label("Reviewer · A counterexample in the fine grid");
     assert!(h.query_by_label("Open inbox sample").is_none());
     assert!(h.query_by_label("Coverage of this dataset").is_none());
+    h.state_mut().model.solution.save_path = archive.display().to_string();
+    h.run();
+    press(&mut h, "Inspect retained inputs");
+    h.get_by_label("Observation reconstructed from this snapshot");
+    h.get_by_label("Comparison policy · Absolute magnitude");
+    h.get_by_label("Above the threshold");
+    assert!(h.query_by_label("Open inbox sample").is_none());
+    assert!(w.view.unavailable.contains_key("seed-data"));
+    assert!(Arc::ptr_eq(
+        h.state().model.solution.workspace.as_ref().unwrap(),
+        &w
+    ));
 }
 
 #[test]
@@ -469,7 +483,9 @@ fn compared_wording_belongs_to_the_selected_receipt_and_loaded_link() {
     let db = dir.path().join("checks.db");
     let file = dir.path().join("peer.json");
     let transient = dir.path().join("no-copies.json");
+    let original = dir.path().join("original.json");
     let w = workspace();
+    w.save(&original, true).unwrap();
     let mut mapping = w.mapping.clone();
     let papers = dir.path().join("papers");
     std::fs::create_dir_all(papers.join("claims")).unwrap();
@@ -516,9 +532,30 @@ fn compared_wording_belongs_to_the_selected_receipt_and_loaded_link() {
     press(&mut h, "Compare claim wording");
     h.get_by_label("Peer wording");
     h.get_by_label("Sampled subset only.");
+    press(&mut h, "Inspect retained inputs");
+    h.get_by_label("Source differs from recorded pin");
+    h.get_by_label("Exact reconstruction unavailable");
+    h.get_by_label("Peer wording");
     press(&mut h, "Show active decision");
     h.get_by_label("Reviewed claim");
     h.get_by_label("Selected comparison claim");
+    h.get_by_label("Exact reconstruction unavailable");
+    h.state_mut().model.solution.save_path = original.display().to_string();
+    h.run();
+    assert!(h.query_by_label("Retained evidence").is_none());
+    press(&mut h, "Inspect retained inputs");
+    h.get_by_label("Observation reconstructed from this snapshot");
+    h.get_by_label("Signed value · +18.4 ms");
+    let data = &current.receipt.versions["measurements"].files["series/a/latency.samples.json"];
+    std::fs::remove_file(dir.path().join("original.json.files").join(&data.hash)).unwrap();
+    press(&mut h, "Inspect retained inputs");
+    h.get_by_label("Recorded source missing");
+    h.get_by_label("Exact source available");
+    assert!(h.query_by_label("Signed value · +18.4 ms").is_none());
+    assert!(Arc::ptr_eq(
+        h.state().model.solution.workspace.as_ref().unwrap(),
+        &current
+    ));
     h.state_mut().model.solution.save_path = transient.display().to_string();
     h.run();
     assert!(h.query_by_label("Peer wording").is_none());
@@ -526,9 +563,14 @@ fn compared_wording_belongs_to_the_selected_receipt_and_loaded_link() {
     h.get_by_label("claim comparison requires a retained receipt");
     let s = &mut h.state_mut().model.solution;
     let old = s.inbox.comparison.take().unwrap();
+    let stale = s.inbox.inspected.take().unwrap();
     press(&mut h, "Reload inbox");
     h.state_mut().model.solution.claim_compared(old);
     assert!(h.state().model.solution.inbox.comparison.is_none());
+    let s = &mut h.state_mut().model.solution;
+    s.save_path = original.display().to_string();
+    s.evidence_inspected(stale);
+    assert!(s.inbox.inspected.is_none());
 }
 
 fn experiment_map() -> Mapping {

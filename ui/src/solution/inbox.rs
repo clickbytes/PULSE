@@ -12,9 +12,10 @@ pub(super) use challenges::ReviewPoint;
 pub(super) use context_view::{actions, Selection};
 mod detail;
 mod list;
+mod retained_view;
 mod wording;
 mod wording_view;
-pub(super) use wording::ComparedClaim;
+pub(super) use wording::{ComparedClaim, Inspected};
 #[cfg(test)]
 mod tests;
 
@@ -29,6 +30,7 @@ pub(super) struct Panel {
     matches: Option<context::Matches>,
     challenges: challenges::Controls,
     comparison: Option<Box<ComparedClaim>>,
+    inspected: Option<Box<Inspected>>,
 }
 struct Mounted {
     epoch: u64,
@@ -269,6 +271,7 @@ impl Studio {
                 &wording::Context {
                     reviews: &self.reviews,
                     comparison: self.inbox.comparison.as_deref(),
+                    inspected: self.inbox.inspected.as_deref(),
                     file: self.save_path.trim(),
                     ready: self.pending.is_none(),
                 },
@@ -277,6 +280,7 @@ impl Studio {
             match command {
                 Some(detail::Command::Review) => self.load_inbox(w, Some(key)),
                 Some(detail::Command::Draft) => self.read_inbox(w, Some(Destination::Draft(key))),
+                Some(detail::Command::Inspect(task)) => self.inspect_retained(&page, task),
                 Some(detail::Command::Compare(link)) => self.compare_claim(w, &page, link),
                 Some(detail::Command::Source(next)) => self.open_inbox_sample(w, next),
                 None => {}

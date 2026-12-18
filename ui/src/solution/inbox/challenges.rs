@@ -108,6 +108,7 @@ enum Action {
     Save,
     Source(Navigate),
     Compare(String),
+    Inspect(String),
     Row(InboxKey),
 }
 
@@ -165,6 +166,7 @@ impl Row {
             if let Some(next) = detail::evidence(ui, l, task, &finding.attempt, exact) {
                 return Some(Action::Source(next));
             }
+            if context.inspect(ui,l,task){return Some(Action::Inspect(task.id.clone()));}
             let key = InboxKey::Editorial(head.link.clone());
             let button = l.t("Show active decision", "Pokaż aktywną decyzję");
             if page.inbox.row(&key).is_some() && reveal_focus(ui.button(button)).clicked() {
@@ -340,6 +342,7 @@ impl Studio {
                     &wording::Context {
                         reviews: &self.reviews,
                         comparison: self.inbox.comparison.as_deref(),
+                        inspected: self.inbox.inspected.as_deref(),
                         file: self.save_path.trim(),
                         ready: self.pending.is_none(),
                     },
@@ -359,6 +362,7 @@ impl Studio {
                     Ok(Outcome::ReviewPoint(Box::new(ReviewPoint { page, cut })))
                 });
             }
+            Some(Action::Inspect(task)) => self.inspect_retained(page, task),
             Some(Action::Compare(link)) => self.compare_claim(w, page, link),
             Some(Action::Source(next)) => self.open_inbox_sample(w, next),
             Some(Action::Row(key)) => self.inbox.selected = Some(key),

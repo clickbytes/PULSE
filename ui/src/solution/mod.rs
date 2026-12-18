@@ -172,6 +172,7 @@ enum Comparison {
 enum Outcome {
     ReviewPoint(Box<inbox::ReviewPoint>),
     ClaimCompared(Box<inbox::ComparedClaim>),
+    EvidenceInspected(Box<inbox::Inspected>),
     Registered(Box<pulse::solution::startup::Registration>),
     Bookmark(Box<bookmarks::Response>),
     Inbox(Box<inbox::Response>),
@@ -385,6 +386,7 @@ impl Studio {
         self.pending = None;
         match result {
             Ok(Outcome::Bookmark(response)) => self.bookmarked(*response),
+            Ok(Outcome::EvidenceInspected(response)) => self.evidence_inspected(response),
             Ok(Outcome::ClaimCompared(response)) => self.claim_compared(response),
             Ok(Outcome::ReviewPoint(point)) => self.review_point_ready(*point),
             Ok(Outcome::Inbox(response)) => self.inbox_loaded(*response),

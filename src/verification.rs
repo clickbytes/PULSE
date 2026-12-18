@@ -15,6 +15,7 @@ mod experiment;
 pub mod handoff;
 pub mod inbox;
 pub mod paths;
+pub mod retained;
 pub use experiment::FrozenExperiment;
 
 type Result<T> = std::result::Result<T, Error>;

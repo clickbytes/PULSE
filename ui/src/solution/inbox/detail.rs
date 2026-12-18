@@ -5,6 +5,7 @@ pub(super) enum Command {
     Draft,
     Source(Navigate),
     Compare(String),
+    Inspect(String),
 }
 pub(super) fn show(
     ui: &mut Ui,
@@ -59,6 +60,9 @@ pub(super) fn show(
         row.source == SourceAvailability::Exact,
     ) {
         return Some(Command::Source(next));
+    }
+    if context.inspect(ui, l, task) {
+        return Some(Command::Inspect(task.id.clone()));
     }
     if page.inbox.store_id.is_none() {
         ui.weak(l.t(

@@ -2,16 +2,20 @@
 use super::*;
 use pulse::verification::editorial::{wording, EditorialChange};
 
-pub(in crate::solution) struct ComparedClaim {
+use pulse::verification::{retained, Task};
+pub(in crate::solution) type ComparedClaim = Read<wording::ClaimComparison>;
+pub(in crate::solution) type Inspected = Read<retained::Report>;
+pub(in crate::solution) struct Read<T> {
     page: std::sync::Weak<Mounted>,
-    link: String,
+    key: String,
     file: String,
-    result: Result<wording::ClaimComparison>,
+    result: Result<T>,
 }
 
 pub(super) struct Context<'a> {
     pub reviews: &'a reviews::Reviews,
     pub comparison: Option<&'a ComparedClaim>,
+    pub inspected: Option<&'a Inspected>,
     pub file: &'a str,
     pub ready: bool,
 }
@@ -26,14 +30,41 @@ impl Context<'_> {
             ));
             return false;
         }
+        self.show(ui, l, title, link, self.comparison, wording_view::show)
+    }
+
+    pub fn inspect(&self, ui: &mut Ui, l: Lang, task: &Task) -> bool {
+        if self.file.is_empty() {
+            ui.weak(l.t(
+                "To inspect the original inputs, choose a retained snapshot file in Setup.",
+                "Aby sprawdzić pierwotne dane, wskaż plik zapisu z kopiami źródeł w Konfiguracji.",
+            ));
+            return false;
+        }
+        self.show(
+            ui,
+            l,
+            l.t("Inspect retained inputs", "Sprawdź dane z archiwum"),
+            task.target.hash(),
+            self.inspected,
+            retained_view::show,
+        )
+    }
+
+    fn show<T>(
+        &self,
+        ui: &mut Ui,
+        l: Lang,
+        title: &str,
+        key: &str,
+        read: Option<&Read<T>>,
+        render: impl FnOnce(&mut Ui, Lang, &T),
+    ) -> bool {
         let pressed = reveal_focus(ui.add_enabled(self.ready, egui::Button::new(title))).clicked();
         ui.weak(self.file);
-        if let Some(result) = self
-            .comparison
-            .filter(|c| c.link == link && c.file == self.file)
-        {
+        if let Some(result) = read.filter(|c| c.key == key && c.file == self.file) {
             match &result.result {
-                Ok(value) => wording_view::show(ui, l, value),
+                Ok(value) => render(ui, l, value),
                 Err(error) => {
                     ui.colored_label(theme::AMBER(), &error.0);
                 }
@@ -72,7 +103,7 @@ impl Studio {
             let result = wording::compare(&workspace, &page.inbox.scope, claim, Path::new(&file));
             Ok(Outcome::ClaimCompared(Box::new(ComparedClaim {
                 page: Arc::downgrade(&page),
-                link,
+                key: link,
                 file,
                 result,
             })))
@@ -80,14 +111,44 @@ impl Studio {
     }
 
     pub(in crate::solution) fn claim_compared(&mut self, response: Box<ComparedClaim>) {
-        if self.save_path.trim() == response.file
+        if self.applies_to_inbox(&response) {
+            self.inbox.comparison = Some(response);
+        }
+    }
+
+    pub(super) fn inspect_retained(&mut self, page: &Arc<Mounted>, task: String) {
+        if self.pending.is_some() || self.save_path.trim().is_empty() {
+            return;
+        }
+        self.inbox.inspected = None;
+        let file = self.save_path.trim().to_owned();
+        let page = page.clone();
+        self.run(move || {
+            let task = page
+                .task(&task)
+                .ok_or_else(|| Error("Missing check in loaded inbox".into()))?;
+            let result = retained::inspect(&task.target, Path::new(&file));
+            Ok(Outcome::EvidenceInspected(Box::new(Read {
+                page: Arc::downgrade(&page),
+                key: task.target.hash().to_owned(),
+                file,
+                result,
+            })))
+        });
+    }
+
+    pub(in crate::solution) fn evidence_inspected(&mut self, response: Box<Inspected>) {
+        if self.applies_to_inbox(&response) {
+            self.inbox.inspected = Some(response);
+        }
+    }
+
+    fn applies_to_inbox<T>(&self, response: &Read<T>) -> bool {
+        self.save_path.trim() == response.file
             && self.inbox.loaded.as_ref().is_some_and(|page| {
                 response.page.as_ptr() == Arc::as_ptr(page)
                     && self.checks.database_epoch() == page.epoch
                     && self.checks.path.trim() == page.path
             })
-        {
-            self.inbox.comparison = Some(response);
-        }
     }
 }
