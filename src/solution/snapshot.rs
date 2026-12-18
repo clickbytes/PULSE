@@ -217,6 +217,52 @@ fn bindings(m: &Manifest) -> BTreeMap<&str, BTreeSet<(&str, Role, &str)>> {
         })
         .collect()
 }
+fn changed_files(before: Option<&Version>, after: Option<&Version>) -> Vec<String> {
+    let (before, after) = match (before, after) {
+        (Some(before), Some(after)) => (before, after),
+        (Some(version), None) | (None, Some(version)) => {
+            return version.files.keys().cloned().collect()
+        }
+        (None, None) => return Vec::new(),
+    };
+    let mut previous = before.files.iter().peekable();
+    let mut current = after.files.iter().peekable();
+    let mut changed = Vec::new();
+    while let (Some((old_path, old_stamp)), Some((new_path, new_stamp))) =
+        (previous.peek(), current.peek())
+    {
+        match old_path.cmp(new_path) {
+            std::cmp::Ordering::Less => {
+                changed.push((*old_path).clone());
+                previous.next();
+            }
+            std::cmp::Ordering::Equal => {
+                if old_stamp != new_stamp {
+                    changed.push((*old_path).clone());
+                }
+                previous.next();
+                current.next();
+            }
+            std::cmp::Ordering::Greater => {
+                changed.push((*new_path).clone());
+                current.next();
+            }
+        }
+    }
+    changed.extend(previous.chain(current).map(|(path, _)| path.clone()));
+    changed
+}
+
+fn files_under<'a>(paths: &'a [String], root: &str) -> &'a [String] {
+    if root == "." {
+        return paths;
+    }
+    let prefix = format!("{root}/");
+    let start = paths.partition_point(|path| path.as_str() < prefix.as_str());
+    let end = start + paths[start..].partition_point(|path| path.starts_with(&prefix));
+    &paths[start..end]
+}
+
 impl Workspace {
     pub fn load(raw: String, map: &Mapping) -> Result<Self> {
         static SEQ: AtomicU64 = AtomicU64::new(0);
@@ -343,58 +389,49 @@ impl Workspace {
         for id in &repositories {
             let before = old.versions.get(id);
             let after = self.receipt.versions.get(id);
-            let paths: BTreeSet<_> = before
-                .into_iter()
-                .chain(after)
-                .flat_map(|v| v.files.keys())
-                .collect();
-            let changed = paths
-                .into_iter()
-                .filter(|p| {
-                    before.and_then(|v| v.files.get(*p)) != after.and_then(|v| v.files.get(*p))
-                })
-                .cloned()
-                .collect();
-            files.insert(id.clone(), changed);
+            files.insert(id.clone(), changed_files(before, after));
         }
         let before = bindings(&prior);
         let after = bindings(m);
-        let mut evidence: BTreeMap<String, BTreeSet<Impact>> = BTreeMap::new();
-        for node in prior.nodes.iter().chain(&m.nodes) {
-            let id = node.id.as_str();
-            let reasons = evidence.entry(node.id.clone()).or_default();
-            if before.get(id) != after.get(id) {
+        let studies: BTreeSet<_> = before.keys().chain(after.keys()).copied().collect();
+        let mut evidence: BTreeMap<String, Vec<Impact>> = BTreeMap::new();
+        for id in studies {
+            let previous = before.get(id);
+            let current = after.get(id);
+            let mut reasons = BTreeSet::new();
+            if previous != current {
                 reasons.insert(Impact::BindingsChanged);
             }
-            for binding in &node.bindings {
-                let repo = &binding.repo;
-                let Some(paths) = files.get(repo) else {
-                    continue;
-                };
+            let scopes: BTreeSet<_> = previous
+                .into_iter()
+                .chain(current)
+                .flatten()
+                .filter(|(repo, _, _)| files.contains_key(*repo))
+                .map(|&(repo, _, root)| (repo, root))
+                .collect();
+            for (repo, root) in scopes {
                 let available = self.receipt.versions.contains_key(repo);
                 if old.versions.contains_key(repo) != available {
                     reasons.insert(Impact::Availability {
-                        repo: repo.clone(),
+                        repo: repo.into(),
                         available,
                     });
                     continue;
                 }
-                for path in paths.iter().filter(|p| binding.relative(p).is_some()) {
+                for path in files_under(&files[repo], root) {
                     reasons.insert(Impact::Input {
-                        repo: repo.clone(),
+                        repo: repo.into(),
                         path: path.clone(),
                     });
                 }
             }
+            if !reasons.is_empty() {
+                evidence.insert(id.into(), reasons.into_iter().collect());
+            }
         }
-        let reasons: BTreeMap<_, _> = evidence
-            .into_iter()
-            .filter(|(_, r)| !r.is_empty())
-            .map(|(id, r)| (id, r.into_iter().collect()))
-            .collect();
-        let affected = reasons.keys().cloned().collect();
+        let affected = evidence.keys().cloned().collect();
         Ok(Changes {
-            reasons,
+            reasons: evidence,
             files,
             repositories,
             affected,
