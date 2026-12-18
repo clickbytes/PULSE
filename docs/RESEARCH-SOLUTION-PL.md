@@ -153,3 +153,14 @@ W bieżącym rozwiązaniu wybierz **Szkic tezy**. Wskaż badanie, wpisz identyfi
 Wybierz badanie, dokument lub widoczną próbkę. W **Konfiguracja → Historia** zapisz sesję lub podaj pasujący zapis. Opcja **Zachowaj kopie plików** pozwala później czytać źródła katalogowe bez oryginału. Kliknij **Przypnij wybór**. Przy otwartym zapisie historycznym przypięcie odnosi się do tego zapisu.
 
 Na liście **Przypięte wersje** możesz otworzyć różne rewizje tej samej tezy. Dla tego samego dokumentu i próbki użyj **Porównaj wersję**. Zmiana pliku zapisu blokuje otwarcie przypięcia. **Odśwież** w przypiętej sesji sprawdza źródła, zachowując pozycję. **Odepnij** wymaga potwierdzenia i pozostawia pliki na dysku. Lista wraca przy następnym uruchomieniu z tym samym stanem okna. [Zasady odtwarzania](SAVED-PINS.md)
+
+## Przegląd przy starcie
+
+1. Otwórz plik rozwiązania z kompletnymi źródłami. W **Konfiguracji** wybierz **Sprawdzaj to rozwiązanie przy starcie**. Sprawdź listę katalogów i zatwierdź przez **Dodaj do przeglądu**.
+2. W **Historii** wskaż nowy plik sesji, zaznacz **Potwierdź wizytę przy zapisie** i zapisz sesję. Bez tego kroku wiersz pokazuje pierwszą wizytę. Każda lokalizacja ma własny punkt odniesienia.
+3. Uruchom PULSE z tym samym stanem okna bez wybranego projektu. Listę otworzysz też przez **Przegląd przy starcie**. **Sprawdź ponownie** porównuje spisy plików. Nie przesuwa daty ani wersji wizyty. Otwórz rozwiązanie, aby odczytać treść lub sprawdzić próbkę. **Otwórz potwierdzony zapis** prowadzi do zapamiętanej wersji.
+4. **Przestań sprawdzać** usuwa po potwierdzeniu tylko wpis z listy. Zapis i repozytoria pozostają na dysku.
+
+Wpisy z listy ostatnich plików nie uruchamiają sprawdzania. Wynik częściowy oznacza, że nie wszystkie źródła dało się sprawdzić. Liczniki lokalnych spraw dotyczą wyłącznie rozwiązania, dla którego wczytano skrzynkę w tym oknie. Przegląd nie zapamiętuje drogi do bazy.
+
+Po aktualizacji starsze przypisania bez ścieżki pliku rozwiązania mogą wymagać ponownego wskazania katalogów i potwierdzenia wizyty. Zmiana powiązań w zarejestrowanym pliku wymaga ponownego dodania lokalizacji. [Zasady odczytu](STARTUP-REVIEW.md) · [Testy](STARTUP-CHECKS.md)

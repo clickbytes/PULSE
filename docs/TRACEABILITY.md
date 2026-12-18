@@ -56,3 +56,10 @@ The original matrix above describes the starting point. At `0611a42`, the serial
 - A03–A05 and A14. [Receipt bookmarks](SAVED-PINS.md) keep two exact revisions and reopen a different selected sample from the original receipt’s default. [Independent pin checks](PIN-REVIEW.md) covered swapped study roots and tampered locators. [Claim drafts](CLAIM-DRAFTS.md) can cite a frozen sample and export a new document outside the sources. The [round-trip review](DRAFT-REVIEW.md) includes the 4 MiB document ceiling.
 - A06 and A09–A12. [Local editorial recovery](EDITORIAL-RECOVERY.md) covers interrupted Link, Correct and Withdraw operations. The [inbox](RESEARCH-INBOX.md) groups work by required action and rechecks changed rows. [Read costs](INBOX-SCALE.md) cover one synthetic measurement with independent accepted occurrences. The imported journal, editorial sequence and visit history remain distinct.
 - A15. [Navigation scale](NAVIGATION-SCALE.md) checks selection, hidden views, Back and Forward with 50,000 entries. The logical keyboard tests and memory profile do not measure human task time or physical monitor scaling.
+
+## Startup and recovery checkpoint, 18 December 2026
+
+- I4. [Startup review](STARTUP-REVIEW.md) checks explicitly registered locations using [inventory reads](SOLUTION-INVENTORY.md). [Redirect and restart cases](STARTUP-CHECKS.md) separate named source changes from unavailable paths and local decisions.
+- A07/A08. [Graph, table and inspector](GRAPH-WINDOW-SCALE.md) cover the same multitype and isolated inputs at two logical widths. Concurrent host builds preclude a width comparison.
+- A13. [Isolated window processes](OFFLINE-WINDOW.md) exercised the folder workspace, unavailable Git, a recorded assessment and retained data. Physical network isolation and the native compositor remain untested in this exercise.
+- A14. [Combined recovery](COMBINED-RECOVERY.md) follows interrupted publication through backup, incomplete restore and exact recovery. These subprocess cases do not simulate abrupt physical media failure.
