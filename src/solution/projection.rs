@@ -9,6 +9,8 @@ pub struct Projection {
     pub series: BTreeMap<String, Series>,
     pub consumers: BTreeMap<String, Vec<String>>,
     #[serde(skip)]
+    series_stats: BTreeMap<String, SeriesStats>,
+    #[serde(skip)]
     ambiguous_aliases: BTreeMap<String, BTreeMap<String, Vec<String>>>,
 }
 #[derive(Debug, Serialize)]
@@ -39,13 +41,94 @@ pub struct Series {
 }
 impl Series {
     pub fn median(&self) -> Option<f64> {
-        let mut values: Vec<_> = self.samples.values().filter_map(|x| *x).collect();
-        values.sort_by(f64::total_cmp);
-        let n = values.len();
-        (n > 0).then(|| values[(n - 1) / 2].midpoint(values[n / 2]))
+        median(self.samples.values().flatten().copied().collect())
+    }
+}
+
+fn median(mut values: Vec<f64>) -> Option<f64> {
+    let len = values.len();
+    if len == 0 {
+        return None;
+    }
+    let (lower, upper, _) = values.select_nth_unstable_by(len / 2, f64::total_cmp);
+    if len.is_multiple_of(2) {
+        let lower_middle = lower.iter().copied().max_by(f64::total_cmp).unwrap();
+        Some(lower_middle.midpoint(*upper))
+    } else {
+        Some(*upper)
+    }
+}
+
+/// Read-only presentation index of one imported series, ordered by exact sample ID.
+#[derive(Debug)]
+pub struct SeriesStats {
+    ids: Vec<Box<str>>,
+    missing: Vec<usize>,
+    pub median: Option<f64>,
+    pub magnitude_limit: f64,
+}
+
+impl SeriesStats {
+    fn new(series: &Series) -> Self {
+        let mut ids = Vec::with_capacity(series.samples.len());
+        let mut missing = Vec::new();
+        let mut values = Vec::new();
+        let mut magnitude_limit = series.threshold.abs();
+        for (id, value) in &series.samples {
+            if let Some(value) = value {
+                values.push(*value);
+                magnitude_limit = magnitude_limit.max(value.abs());
+            } else {
+                missing.push(ids.len());
+            }
+            ids.push(id.as_str().into());
+        }
+        Self {
+            ids,
+            missing,
+            median: median(values),
+            magnitude_limit,
+        }
+    }
+
+    pub fn count(&self, missing_only: bool) -> usize {
+        if missing_only {
+            self.missing.len()
+        } else {
+            self.ids.len()
+        }
+    }
+
+    pub fn rank(&self, id: &str, missing_only: bool) -> Option<usize> {
+        let rank = self.ids.binary_search_by(|key| key.as_ref().cmp(id)).ok()?;
+        if missing_only {
+            self.missing.binary_search(&rank).ok()
+        } else {
+            Some(rank)
+        }
+    }
+
+    pub fn ids(
+        &self,
+        range: std::ops::Range<usize>,
+        missing_only: bool,
+    ) -> impl Iterator<Item = &str> {
+        let count = self.count(missing_only);
+        (range.start.min(count)..range.end.min(count)).map(move |rank| {
+            let index = if missing_only {
+                self.missing[rank]
+            } else {
+                rank
+            };
+            self.ids[index].as_ref()
+        })
     }
 }
 impl Projection {
+    pub fn series_with_stats(&self, key: &str) -> Option<(&Series, &SeriesStats)> {
+        Some((self.series.get(key)?, self.series_stats.get(key)?))
+    }
+
     pub(super) fn index(&mut self, m: &Manifest, repo: &str, out: source::Readout) {
         self.problems
             .extend(out.problems.into_iter().map(|p| format!("{repo}/{p}")));
@@ -60,8 +143,12 @@ impl Projection {
                 };
                 if b.role == Role::Data && path.ends_with(".samples.json") {
                     let key = format!("{repo}/{path}");
+                    if self.series.contains_key(&key) {
+                        continue;
+                    }
                     match serde_json::from_str::<Series>(text) {
                         Ok(s) if !s.unit.trim().is_empty() && !s.samples.is_empty() => {
+                            self.series_stats.insert(key.clone(), SeriesStats::new(&s));
                             self.series.insert(key, s);
                         }
                         _ => self
@@ -173,5 +260,33 @@ impl Projection {
             })
             .map(|(k, _)| k.clone())
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod series_tests {
+    use super::*;
+
+    #[test]
+    fn median_with_extreme_values_and_missing_samples() {
+        let mut series = Series {
+            unit: "ms".into(),
+            threshold: -20.,
+            samples: BTreeMap::from([
+                ("low".into(), Some(-f64::MAX)),
+                ("high".into(), Some(f64::MAX)),
+                ("missing".into(), None),
+            ]),
+        };
+        let stats = SeriesStats::new(&series);
+        assert_eq!(series.median(), Some(0.));
+        assert_eq!(stats.median, Some(0.));
+        assert_eq!(stats.magnitude_limit, f64::MAX);
+        series.samples.insert("low".into(), None);
+        series.samples.insert("high".into(), None);
+        let stats = SeriesStats::new(&series);
+        assert_eq!(stats.median, None);
+        assert_eq!(stats.count(true), 3);
+        assert_eq!(stats.magnitude_limit, 20.);
     }
 }

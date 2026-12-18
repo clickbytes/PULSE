@@ -36,7 +36,9 @@ impl Board<'_> {
                 for (id, scoped) in &rows.measurements[range] {
                     let uses = &self.w.view.consumers[id];
                     ui.weak(id);
-                    widgets::summary(ui, l, &self.w.view.series[id]);
+                    if let Some((measurement, stats)) = self.w.view.series_with_stats(id) {
+                        widgets::summary(ui, l, measurement, stats);
+                    }
                     if uses.len() > 1 {
                         ui.colored_label(
                             theme::AMBER(),

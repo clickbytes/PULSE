@@ -1,15 +1,23 @@
 use super::*;
 
-type Sample<'a> = (&'a String, &'a Option<f64>);
+type Sample<'a> = (&'a str, Option<f64>);
+
+#[derive(Clone, Copy)]
+struct PageAnchor {
+    frame: u64,
+    rank: Option<usize>,
+    missing_only: bool,
+}
 
 pub(in crate::solution) fn series(
     ui: &mut Ui,
     l: Lang,
     s: &Series,
+    stats: &SeriesStats,
     current: Option<&str>,
     out: &mut Option<Navigate>,
 ) {
-    summary(ui, l, s);
+    summary(ui, l, s, stats);
     let disclosure = ui.collapsing(
         l.t(
             "Samples · absolute magnitude",
@@ -19,8 +27,8 @@ pub(in crate::solution) fn series(
             let filter = ui.make_persistent_id("missing-samples");
             let mut missing_only = ui.data(|d| d.get_temp::<bool>(filter)).unwrap_or_default();
             reveal_focus(ui.checkbox(&mut missing_only, l.t("Missing only", "Tylko brakujące")));
-            if let Some(id) =
-                current.filter(|id| missing_only && s.samples.get(*id).is_some_and(Option::is_some))
+            if missing_only
+                && current.is_some_and(|id| s.samples.get(id).is_some_and(Option::is_some))
             {
                 ui.weak(l.t(
                     "Selected sample is filtered out",
@@ -30,18 +38,15 @@ pub(in crate::solution) fn series(
                     .clicked()
                 {
                     missing_only = false;
-                    if let Some(index) = s.samples.keys().position(|key| key == id) {
-                        let cursor = ui.make_persistent_id(("samples", false));
-                        ui.data_mut(|d| d.insert_temp(cursor, index / PAGE_SIZE));
-                    }
                 }
             }
             ui.data_mut(|d| d.insert_temp(filter, missing_only));
-            let samples = s
-                .samples
-                .iter()
-                .filter(|(_, value)| !missing_only || value.is_none());
-            let count = samples.clone().count();
+            let count = stats.count(missing_only);
+            follow_selection(
+                ui,
+                current.and_then(|id| stats.rank(id, missing_only)),
+                missing_only,
+            );
             if count == 0 {
                 ui.weak(l.t(
                     "No samples match the filter",
@@ -49,16 +54,27 @@ pub(in crate::solution) fn series(
                 ));
                 return;
             }
-            let range = page(ui, l, ("samples", missing_only), count);
-            let shown: Vec<_> = samples.skip(range.start).take(range.len()).collect();
-            plot(ui, l, s, &shown, current, out);
+            let range = page_with_labels(
+                ui,
+                ("samples", missing_only),
+                count,
+                l.t("Previous samples", "Poprzednie próbki"),
+                l.t("Next samples", "Następne próbki"),
+            );
+            let shown: Vec<_> = stats
+                .ids(range, missing_only)
+                .filter_map(|id| s.samples.get(id).map(|value| (id, *value)))
+                .collect();
+            if !shown.is_empty() {
+                plot(ui, l, s, &shown, current, out, stats.magnitude_limit);
+            }
             table(ui, l, s, &shown, current, out);
         },
     );
     reveal_focus(disclosure.header_response);
     if let Some(id) = current {
         let value = match s.samples.get(id) {
-            Some(value) => value_text(l, value, &s.unit),
+            Some(value) => value_text(l, *value, &s.unit),
             None => l.t("unavailable", "niedostępna").into(),
         };
         ui.strong(format!(
@@ -68,7 +84,31 @@ pub(in crate::solution) fn series(
     }
 }
 
-fn value_text(l: Lang, value: &Option<f64>, unit: &str) -> String {
+fn follow_selection(ui: &mut Ui, rank: Option<usize>, missing_only: bool) {
+    let id = ui.make_persistent_id("sample-page-anchor");
+    let cursor = ui.make_persistent_id(("samples", missing_only));
+    let frame = ui.ctx().cumulative_frame_nr();
+    ui.data_mut(|data| {
+        let recenter = data.get_temp::<PageAnchor>(id).is_none_or(|old| {
+            old.rank != rank
+                || old.missing_only != missing_only
+                || frame.saturating_sub(old.frame) > 1
+        });
+        if let Some(rank) = rank.filter(|_| recenter) {
+            data.insert_temp(cursor, rank / PAGE_SIZE);
+        }
+        data.insert_temp(
+            id,
+            PageAnchor {
+                rank,
+                frame,
+                missing_only,
+            },
+        );
+    });
+}
+
+fn value_text(l: Lang, value: Option<f64>, unit: &str) -> String {
     value.map_or_else(
         || l.t("missing", "brak").into(),
         |value| format!("{value} {unit}"),
@@ -110,7 +150,7 @@ fn table(
                     )
                 });
                 if response.clicked() {
-                    *out = Some(Navigate::Sample(id.clone()));
+                    *out = Some(Navigate::Sample(id.to_owned()));
                 }
                 if value.is_none() {
                     ui.colored_label(theme::AMBER(), text);
@@ -129,14 +169,9 @@ fn plot(
     shown: &[Sample<'_>],
     current: Option<&str>,
     out: &mut Option<Navigate>,
+    limit: f64,
 ) {
     let threshold = s.threshold.abs();
-    let limit = s
-        .samples
-        .values()
-        .flatten()
-        .map(|x| x.abs())
-        .fold(threshold, f64::max);
     let label = format!(
         "{} ({})",
         l.t(
@@ -227,6 +262,6 @@ fn plot(
         .interact_pointer_pos()
         .filter(|_| response.clicked())
     {
-        *out = Some(Navigate::Sample(shown[index_at(pos)].0.clone()));
+        *out = Some(Navigate::Sample(shown[index_at(pos)].0.to_owned()));
     }
 }

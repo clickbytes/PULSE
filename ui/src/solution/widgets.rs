@@ -1,5 +1,6 @@
 //! Small, composable primitives shared by the wizard, navigator and research cards.
 use super::*;
+use pulse::solution::SeriesStats;
 mod samples;
 pub(super) use samples::series;
 
@@ -160,15 +161,18 @@ pub(super) fn page_with_labels(
         }
     });
     ui.data_mut(|d| d.insert_temp(id, at));
-    at * PAGE_SIZE..((at + 1) * PAGE_SIZE).min(len)
+    let start = at * PAGE_SIZE;
+    start..start.saturating_add(PAGE_SIZE).min(len)
 }
-pub(super) fn summary(ui: &mut Ui, l: Lang, s: &Series) {
-    let values = s.samples.values().flatten().count();
+pub(super) fn summary(ui: &mut Ui, l: Lang, s: &Series, stats: &SeriesStats) {
+    let total = stats.count(false);
+    let values = total - stats.count(true);
     ui.horizontal_wrapped(|ui| {
         metric(
             ui,
             l.t("Median", "Mediana"),
-            s.median()
+            stats
+                .median
                 .map(|x| format!("{x} {}", s.unit))
                 .unwrap_or_else(|| "—".into()),
         );
@@ -180,11 +184,11 @@ pub(super) fn summary(ui: &mut Ui, l: Lang, s: &Series) {
         metric(
             ui,
             l.t("Coverage", "Pokrycie"),
-            format!("{values} / {}", s.samples.len()),
+            format!("{values} / {total}"),
         );
     });
     ui.add(
-        egui::ProgressBar::new(values as f32 / s.samples.len() as f32)
+        egui::ProgressBar::new(values as f32 / total.max(1) as f32)
             .desired_height(6.)
             .fill(theme::ACCENT()),
     );

@@ -9,12 +9,17 @@ impl Board<'_> {
         if let Some(key) = self.nav.current.document.as_deref() {
             self.relationships(ui, relations::EntityKind::Document, key);
         }
-        if let Some(key) = &d.measurement {
+        if let Some((key, (measurement, stats))) = d
+            .measurement
+            .as_ref()
+            .and_then(|key| self.w.view.series_with_stats(key).map(|pair| (key, pair)))
+        {
             card(ui, key, |ui| {
                 series(
                     ui,
                     l,
-                    &self.w.view.series[key],
+                    measurement,
+                    stats,
                     self.nav.current.sample.as_deref(),
                     &mut self.out,
                 );
