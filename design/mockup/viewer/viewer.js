@@ -1066,7 +1066,12 @@ const GLYPH = {
   error: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
   warning: '<path d="M12 3l10 18H2ZM12 9v5M12 17v1"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/>',
-  above: '<path d="M6 6l12 12M18 6L6 18"/>',
+  above: '<path d="M12 4.5l8.5 15h-17Z" fill="currentColor"/>',
+  stale: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor"/>',
+  disabled: '<circle cx="12" cy="12" r="8"/><path d="M6.4 17.6L17.6 6.4"/>',
+  affected: '<path d="M12 3l9 9-9 9-9-9Z"/>',
+  tension: '<path d="M12 3l9 9-9 9-9-9Z" fill="currentColor"/>',
+  na: '<path d="M6 12h12"/>',
   within: '<path d="M4 13l5 5L20 6"/>',
   unavailable: '<path d="M6 12h12"/>',
   declared: '<circle cx="12" cy="12" r="8" stroke-dasharray="3.2 3"/>',
@@ -1239,10 +1244,50 @@ R.Panel = (n, c) => el('div', { class: 'wb-panel' },
   el('div', { class: 'wb-ptabs' }, el('div', { class: 'wb-ptabs-l', role: 'tablist' }, slotOf(n, 'tabs', c)), el('span', { class: 'grow' }),
     el('div', { class: 'wb-tools' }, slotOf(n, 'actions', c))),
   el('div', { class: 'wb-pbody', 'data-scroll': 'panel' }, slotOf(n, 'body', c)));
+/** inline style of a count badge for the tones that tint it (accent, amber, err ...); 'hot' and none use the stylesheet */
+function toneColor(t) {
+  const col = { accent: '#b69afa', violet: '#b69afa', amber: WBC.warn, warn: WBC.warn, warning: WBC.warn, err: WBC.err, error: WBC.err }[t];
+  return col ? '--c2:' + col + ';background:color-mix(in srgb,' + col + ' 22%,#20212b);color:' + col : null;
+}
 R.PanelTab = (n, c) => {
   const p = P(n), count = p.count === undefined ? '' : T(n, 'count', c);
+  const count2 = p.count2 === undefined ? '' : T(n, 'count2', c), hint2 = p.count2Hint === undefined ? '' : T(n, 'count2Hint', c);
+  const c2t = p.count2Tone === undefined ? '' : T(n, 'count2Tone', c);
+  const c2col = { '': null, hot: WBC.err, err: WBC.err, error: WBC.err, amber: WBC.warn, warn: WBC.warn, warning: WBC.warn, violet: '#b69afa', accent: '#b69afa' }[c2t] || (c2t ? sevColor(c2t) : null);
   return bind(el('button', { type: 'button', role: 'tab', class: 'wb-ptab' + (COND(n, 'active', c) ? ' on' : '') },
-    T(n, 'label', c), count !== '' ? el('span', { class: 'wb-count' + (p.countTone === 'hot' ? ' hot' : '') }, count) : null), n, c);
+    T(n, 'label', c), count !== '' ? el('span', { class: 'wb-count' + (p.countTone === 'hot' ? ' hot' : '') }, count) : null,
+    count2 !== '' ? el('span', { class: 'wb-count c2', title: hint2 || null, 'aria-label': (hint2 ? hint2 + ': ' : '') + count2,
+      style: '--c2:' + (c2col || '#b69afa') }, glyph('tension', 'wb-c2g'), count2) : null), n, c);
+};
+/* PanelSection, TrustItem */
+R.PanelSection = (n, c) => {
+  const p = P(n), count = p.count === undefined ? '' : T(n, 'count', c), hint = p.hint === undefined ? '' : T(n, 'hint', c);
+  return el('div', { class: 'wb-sec', role: 'separator', title: hint || null, 'aria-label': T(n, 'label', c) + (count !== '' ? ', ' + count : '') + (hint ? ': ' + hint : '') },
+    el('span', { class: 'wb-sec-l' }, T(n, 'label', c)),
+    count !== '' ? el('span', { class: 'wb-count' + (p.countTone === 'hot' ? ' hot' : ''), style: toneColor(p.countTone === undefined ? '' : T(n, 'countTone', c)) }, count) : null);
+};
+const TRUST = {
+  recorded: ['within', 'recorded'], computed: ['within', 'computed'], declared: ['declared', 'declared, not executed'],
+  notrecorded: ['notrun', 'not recorded'], na: ['na', 'not applicable'], warn: ['tension', 'needs attention'],
+};
+R.TrustItem = (n, c) => {
+  const p = P(n), on = n.on || {};
+  const raw = T(n, 'state', c), st = TRUST[raw] ? raw : 'notrecorded';
+  const [g, word] = TRUST[st];
+  const label = T(n, 'label', c), value = p.value === undefined ? '' : T(n, 'value', c);
+  const note = p.note === undefined ? '' : T(n, 'note', c);
+  const calm = st === 'notrecorded' || st === 'na';
+  const clickable = !!(on.click || on.dblclick);
+  const shown = value !== '' ? value : calm ? word : '';
+  const row = el('div', { class: 'wb-tr ' + st + (clickable ? ' act' : ''), role: clickable ? 'button' : 'listitem', tabindex: clickable ? '0' : null,
+    'aria-label': label + ': ' + word + (value !== '' ? ', ' + value : '') + (note ? '. ' + note : '') },
+    el('span', { class: 'wb-trg', title: word }, glyph(g, 'wb-trgi')),
+    el('span', { class: 'wb-tr-l' }, label),
+    shown !== '' ? el('span', { class: 'wb-tr-v' + (value === '' ? ' calm' : '') }, shown) : null,
+    el('span', { class: 'grow' }),
+    p.origin !== undefined && T(n, 'origin', c) ? originBadge(T(n, 'origin', c), p.source === undefined ? '' : T(n, 'source', c)) : null,
+    note ? el('span', { class: 'wb-tr-n' }, note) : null);
+  return bind(row, n, c);
 };
 R.ProblemGroup = (n, c) => {
   const p = P(n), count = p.count === undefined ? '' : T(n, 'count', c);
@@ -1258,11 +1303,12 @@ R.ProblemRow = (n, c) => {
   const p = P(n), on = n.on || {};
   const sev = T(n, 'severity', c) || 'info';
   const msg = T(n, 'message', c);
+  const sevWord = sev === 'tension' ? 'needs decision' : sev;
   // the lightbulb at the end of the row is the row's 'select' event (click selects, double click opens)
   const bulbActs = on.select || on.quickfix;
   const bulb = bulbActs && anyApplies(bulbActs, c.scope) ? bulbActs : null;
-  const row = el('div', { class: 'wb-pr' + (COND(n, 'selected', c) ? ' on' : ''), role: 'row', tabindex: '0', 'aria-label': sev + ': ' + msg },
-    glyph(GLYPH[sev] ? sev : 'info', 'wb-sev ' + sev), el('span', { class: 'wb-pr-m' }, msg),
+  const row = el('div', { class: 'wb-pr' + (COND(n, 'selected', c) ? ' on' : ''), role: 'row', tabindex: '0', 'aria-label': sevWord + ': ' + msg },
+    el('span', { class: 'wb-sevw', title: sevWord }, glyph(GLYPH[sev] ? sev : 'info', 'wb-sev ' + sev)), el('span', { class: 'wb-pr-m' }, msg),
     p.location !== undefined ? el('span', { class: 'wb-pr-loc' }, T(n, 'location', c)) : null,
     el('span', { class: 'grow' }),
     p.origin !== undefined ? originBadge(T(n, 'origin', c)) : null,
@@ -1270,8 +1316,11 @@ R.ProblemRow = (n, c) => {
       onclick: (ev) => { ev.stopPropagation(); runActions(bulb, c.scope); } }, glyph('bulb')) : null);
   return bind(row, n, c);
 };
-const CHECK_STATES = { above: 'above', within: 'within', unavailable: 'unavailable', declared: 'declared', notrun: 'notrun', 'not run': 'notrun', 'not-run': 'notrun', not_run: 'notrun' };
-const CHECK_TEXT = { above: 'above threshold', within: 'within threshold', unavailable: 'unavailable', declared: 'declared, not run', notrun: 'not run' };
+const CHECK_STATES = { above: 'above', within: 'within', unavailable: 'unavailable', declared: 'declared', notrun: 'notrun', 'not run': 'notrun', 'not-run': 'notrun', not_run: 'notrun',
+  stale: 'stale', disabled: 'disabled', affected: 'affected', 'possibly affected': 'affected', 'possibly-affected': 'affected' };
+// shape plus word plus colour (docs/WORKBENCH-LAB-PL.md 4.1): the word is the glyph's tooltip and part of the row's aria label
+const CHECK_TEXT = { above: 'above threshold', within: 'within threshold', unavailable: 'unavailable', declared: 'declared, not run', notrun: 'not run',
+  stale: 'stale: inputs changed since the run', disabled: 'checks off', affected: 'possibly affected' };
 R.CheckItem = (n, c) => {
   const p = P(n), on = n.on || {};
   const st = CHECK_STATES[T(n, 'state', c)] || null;
@@ -1280,10 +1329,11 @@ R.CheckItem = (n, c) => {
   const run = runActs && anyApplies(runActs, c.scope) ? runActs : null;
   const hasTw = p.expanded !== undefined, open = hasTw && COND(n, 'expanded', c);
   const row = el('div', { class: 'wb-ci' + (COND(n, 'selected', c) ? ' on' : ''), role: 'treeitem', style: '--lv:' + (p.level || 0),
-    'aria-expanded': hasTw ? String(open) : null, 'aria-label': T(n, 'label', c) + (st ? ' (' + CHECK_TEXT[st] + ')' : '') },
+    'aria-expanded': hasTw ? String(open) : null, 'aria-label': T(n, 'label', c) + (st ? ' (' + CHECK_TEXT[st] + ')' : '') + (p.kind !== undefined && T(n, 'kind', c) ? ', ' + T(n, 'kind', c) : '') },
   hasTw ? ico(open ? 'down' : 'chev', 'wb-tw') : el('span', { class: 'wb-tw0' }),
   st ? el('span', { class: 'wb-st ' + st, title: CHECK_TEXT[st] }, glyph(st)) : el('span', { class: 'wb-st0' }),
   el('span', { class: 'wb-ci-l clip' }, T(n, 'label', c)),
+  p.kind !== undefined && T(n, 'kind', c) ? el('span', { class: 'wb-ci-k clip' }, T(n, 'kind', c)) : null,
   p.detail !== undefined ? el('span', { class: 'wb-ci-d clip' }, T(n, 'detail', c)) : null,
   run ? el('button', { type: 'button', class: 'wb-run', title: 'Run this check', 'aria-label': 'Run this check',
     onclick: (ev) => { ev.stopPropagation(); runActions(run, c.scope); } }, ico('play')) : null);

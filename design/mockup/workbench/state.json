@@ -534,10 +534,10 @@
       "doc": "Palette mode: '' go to record, '>' commands, 'parts' parts of the current document (typed as '@'), ':' sample.",
       "rust": "palette.mode: Mode"
     },
-    "reviewedAt": {
+    "seenAt": {
       "type": "string",
       "default": "R-031",
-      "doc": "Milestone at which the last visit was confirmed ('reviewed at'). The fixtures hold no recorded visit, so the default R-031 is the mockup's baseline; Mark as reviewed sets it to R-041.",
+      "doc": "Milestone at which the last visit was confirmed ('seen at'). The fixtures hold no recorded visit, so the default R-031 is the mockup's baseline; Mark as seen sets it to R-041. Seeing is not assessing: an assessment is a separate record (Review).",
       "rust": "visits.confirmed: Option<Receipt>",
       "origin": "simulated"
     },
@@ -546,6 +546,61 @@
       "default": "",
       "doc": "Reason typed in the assessment form of the Review editor. Accept and Dismiss stay disabled while it is empty.",
       "rust": "review.reason: String"
+    },
+    "seedCsv": {
+      "type": "string",
+      "default": "recorded",
+      "values": [
+        "recorded",
+        "reimported"
+      ],
+      "doc": "HYPOTHETICAL switch: 'recorded' shows the SEED fixtures as they are; 'reimported' shows what PULSE would compute after seed.csv was re-imported with another hash (the two SEED checks become stale). No newer seed.csv exists in fixtures/seed.",
+      "rust": "(none; computed from Observation.input_hash and FrozenInput.hash)",
+      "origin": "simulated"
+    },
+    "reviewTab": {
+      "type": "string",
+      "default": "diff",
+      "values": [
+        "diff",
+        "raw",
+        "audit"
+      ],
+      "doc": "Review editor tab: Diff, Raw data or Audit trail.",
+      "rust": "review.tab: ReviewTab",
+      "origin": "simulated"
+    },
+    "reviewScope": {
+      "type": "map",
+      "default": {},
+      "doc": "Scope reviewed, multi-select: keys 'raw data', 'analysis', 'interpretation' -> true. A new record in the core (docs/WORKBENCH-LAB-PL.md 4.5).",
+      "rust": "Assessment.scope: BTreeSet<ReviewScope> (new)",
+      "origin": "simulated"
+    },
+    "reviewMeaning": {
+      "type": "string",
+      "default": "",
+      "values": [
+        "",
+        "reviewed",
+        "approved",
+        "authored"
+      ],
+      "doc": "Meaning of the assessment: reviewed, approved or authored. Empty until chosen. A new record in the core.",
+      "rust": "Assessment.meaning: Meaning (new)",
+      "origin": "simulated"
+    },
+    "reviewResult": {
+      "type": "string",
+      "default": "",
+      "values": [
+        "",
+        "no issues found",
+        "issues found"
+      ],
+      "doc": "Finding of the review: no issues found or issues found. Empty until chosen. A new record in the core.",
+      "rust": "Assessment.finding: Finding (new)",
+      "origin": "simulated"
     }
   }
 }

@@ -438,16 +438,83 @@
         "C-017",
         "Review"
       ],
-      "reason": "Example reason typed by the reviewer."
+      "reason": "Example reason typed by the reviewer.",
+      "panelOpen": false
+    },
+    "trust": {
+      "doc": "Data",
+      "docs": [
+        "Start",
+        "C-017",
+        "Data"
+      ],
+      "selection": "S013",
+      "point": 13,
+      "properties": true
+    },
+    "independence": {
+      "doc": "F-057",
+      "docs": [
+        "Start",
+        "C-017",
+        "F-057"
+      ],
+      "selection": "F-057",
+      "properties": true
+    },
+    "stale": {
+      "seedCsv": "reimported",
+      "activity": "checks",
+      "panelTab": "checks"
+    },
+    "review-scope": {
+      "activity": "review",
+      "doc": "Review",
+      "docs": [
+        "Start",
+        "C-017",
+        "Review"
+      ],
+      "review": 0,
+      "reviewScope": {
+        "raw data": true,
+        "analysis": true
+      },
+      "reviewMeaning": "reviewed",
+      "reviewResult": "no issues found",
+      "reason": "Example reason typed by the reviewer.",
+      "panelOpen": false
+    },
+    "review-raw": {
+      "activity": "review",
+      "doc": "Review",
+      "docs": [
+        "Start",
+        "C-017",
+        "Review"
+      ],
+      "review": 0,
+      "reviewTab": "raw"
+    },
+    "review-audit": {
+      "activity": "review",
+      "doc": "Review",
+      "docs": [
+        "Start",
+        "C-017",
+        "Review"
+      ],
+      "review": 0,
+      "reviewTab": "audit"
     }
   },
   "scenarios": {
     "morning": {
       "title": "S-A · Poranek: co się zmieniło od ostatniej wizyty",
-      "doc": "Strona startowa, widok History i „Mark as reviewed”. Baza porównania to kamień milowy R-031; w makiecie nie ma zapisanej wizyty, więc jest oznaczona jako symulowana.",
+      "doc": "Strona startowa, widok History i „Mark as seen”. Baza porównania to kamień milowy R-031; w makiecie nie ma zapisanej wizyty, więc jest oznaczona jako symulowana. „Seen” znaczy „widziałam”, a nie „oceniłam”.",
       "steps": [
         {
-          "caption": "Strona startowa. Prawa kolumna to „od ostatniej wizyty”: zmiany w tezie i przebiegach, nowe problemy i decyzja do podjęcia. To dane zadeklarowane (history.json) albo wyliczone; PULSE niczego nie wykonał.",
+          "caption": "Strona startowa. Lewa kolumna: „Where you left off” (ostatni dokument, ostatnie sprawdzenie, zakładki, niedokończona decyzja). To symulacja albo „not recorded”: PULSE tego jeszcze nie zapisuje. Prawa kolumna: „Since your last visit” z danych zadeklarowanych (history.json) albo wyliczonych.",
           "state": {
             "doc": "Start",
             "docs": [
@@ -458,7 +525,7 @@
           }
         },
         {
-          "caption": "Widok History w pasku bocznym wylicza te same zmiany, a licznik na pasku aktywności pokazuje ich liczbę. Baza porównania (R-031) jest symulowana: fixtures nie zawierają zapisanej wizyty.",
+          "caption": "Widok History w pasku bocznym wylicza te same zmiany. Baza porównania (R-031) jest symulowana: fixtures nie zawierają zapisanej wizyty. Zwróć uwagę na słowa: przycisk brzmi „Mark as seen”, bo „reviewed” oznacza znaczenie podpisu przy ocenie.",
           "state": {
             "doc": "Start",
             "docs": [
@@ -470,7 +537,7 @@
           }
         },
         {
-          "caption": "Klik w zmianę otwiera obiekt w edytorze: teza C-017 w rewizji @2. Status Contested jest wyliczony i ma „dlaczego”; CodeLens czyta jeszcze „reviewed at R-031”.",
+          "caption": "Klik w zmianę otwiera obiekt w edytorze: teza C-017 w rewizji @2. Status Contested jest wyliczony i ma kwalifikatory (after data, 0 independent, review outdated), każdy ze źródłem. CodeLens czyta jeszcze „seen at R-031”.",
           "state": {
             "doc": "C-017",
             "selection": "C-017",
@@ -478,22 +545,22 @@
           }
         },
         {
-          "caption": "Po przejrzeniu „Mark as reviewed” zapisuje wizytę przy rewizji R-041, więc CodeLens czyta „reviewed at R-041”. W makiecie to symulacja: nic nie zostaje zapisane.",
+          "caption": "„Mark as seen” zapisuje wizytę przy rewizji R-041, więc CodeLens czyta „seen at R-041”. To nie jest ocena: ocena to osobny zapis z recenzentem i powodem (Review). W makiecie to symulacja i nic nie zostaje zapisane.",
           "state": {
             "doc": "C-017",
             "selection": "C-017",
             "activity": "history",
-            "reviewedAt": "R-041"
+            "seenAt": "R-041"
           }
         }
       ]
     },
     "problem": {
-      "title": "S-B · Od problemu do przyczyny",
-      "doc": "Problems, otwarcie miejsca, stos pochodzenia, peek i żarówka. Peek nad edytorem danych wymaga, aby ramka okna pokazała szablon claim.peek także nad innymi dokumentami.",
+      "title": "S-B · Od napięcia w dowodach do przyczyny",
+      "doc": "Problems w dwóch rodzinach (Record issues i Evidence tensions), otwarcie miejsca, stos pochodzenia, lista „Before you trust this”, peek i żarówka. Kontrprzykład ma znak ◆ „needs decision”, a nie ✕: kończy się decyzją z powodem, nie naprawą. Peek nad edytorem danych wymaga, aby ramka okna pokazała szablon claim.peek także nad innymi dokumentami.",
       "steps": [
         {
-          "caption": "Problems: błąd P1 „S013 +0.34% exceeds 0.2%”. Miejsce to C-017@2 · fine · S013, pochodzenie computed. Ostrzeżenie P2 mówi, że RUN-031 i RUN-041 dzielą 9 wejść, więc nie są niezależnym dowodem.",
+          "caption": "Problems: dwie rodziny. Evidence tensions to znak ◆ „needs decision”: S013 +0.34% above the 0.2% threshold, F-042 and F-057 share 9 samples, scope narrowed after data (R-019 → R-023) i inne. Record issues to wady zapisu (np. „N counts grid points; replicates not recorded”), które można naprawić. Zakładka pokazuje oba liczniki.",
           "state": {
             "doc": "C-017",
             "panelTab": "problems",
@@ -501,7 +568,21 @@
           }
         },
         {
-          "caption": "Podwójny klik otwiera dane ustawione na S013. W Properties stos pochodzenia: próbka ← widok fine ← D-031@1 ← RUN-041 (declared, not executed) ← grid-comparison@1.",
+          "caption": "Podwójny klik otwiera dane ustawione na S013. W Properties: „Before you trust this” (lista kontrolna z rekordów; braki są szare, nie czerwone) i stos pochodzenia: próbka ← widok fine ← D-031@1 ← RUN-041 (declared, not executed).",
+          "state": {
+            "doc": "Data",
+            "docs": [
+              "Start",
+              "C-017",
+              "Data"
+            ],
+            "selection": "S013",
+            "point": 13,
+            "problem": "P1"
+          }
+        },
+        {
+          "caption": "Ta sama lista dla S013 z bliska: „Planned before data?” mówi, że kryterium było przed danymi (R-009), a zakres @2 po danych (R-023 po R-019, plik surowy niedostępny). To zadeklarowane w history.json, nie zapisane przez PULSE.",
           "state": {
             "doc": "Data",
             "docs": [
@@ -530,7 +611,7 @@
           }
         },
         {
-          "caption": "Żarówka (Ctrl+.) proponuje cztery poprawki i przy każdej mówi, co utworzy. Żadna nie zapisuje decyzji bez powodu.",
+          "caption": "Żarówka (Ctrl+.) pokazuje cztery działania i przy każdym mówi, co utworzy. Żadne nie zapisuje decyzji bez powodu; „Draft narrower scope (after data)” ma słowa „after data” w samej etykiecie.",
           "state": {
             "quickfix": "P1",
             "doc": "Data",
@@ -545,7 +626,7 @@
           }
         },
         {
-          "caption": "„Draft narrower scope” niczego nie zapisuje: najpierw podgląd skutków (refactor preview).",
+          "caption": "„Draft narrower scope (after data)” niczego nie zapisuje: najpierw podgląd skutków (refactor preview), a zapis wymaga powodu.",
           "state": {
             "doc": "C-017",
             "docs": [
@@ -565,14 +646,14 @@
       "doc": "Edytor tezy, porównanie @1 z @2 i podgląd skutków zwężenia zakresu. Zależności między projektami nie są w PULSE zapisane, więc podgląd nie wymyśla zależnych tez.",
       "steps": [
         {
-          "caption": "Edytor tezy C-017@2. Status Contested jest wyliczony, nie ustawiony, i ma „dlaczego”. CodeLens: 1 support · 1 challenge · checks 1/2 · 8 revisions. Bilans dowodów nie sumuje F-042 i F-057, bo przebiegi dzielą wejścia.",
+          "caption": "Edytor tezy C-017@2. Status Contested jest wyliczony, nie ustawiony, i ma kwalifikatory ze źródłem. CodeLens: „1 supports (0 independent) · 1 challenges · coverage 9/17 · 8 revisions · seen at R-031”. Przy zakresie stoi „after data · R-019 → R-023” (zadeklarowane), przy kryterium „before data · R-009 → R-014”.",
           "state": {
             "doc": "C-017",
             "selection": "C-017"
           }
         },
         {
-          "caption": "Compare with @1: zakres „sampled points” → „entire restricted interval”. Dla @1 plik nie zapisuje brzmienia ani kryterium, więc strona to mówi, a brzmienie z prototypu jest oznaczone jako symulowane.",
+          "caption": "Compare with @1: zakres „sampled points” → „entire restricted interval”, po obu stronach etykiety kolejności (@1: order declared, @2: after data). Dla @1 plik nie zapisuje brzmienia ani kryterium, więc strona to mówi, a brzmienie z prototypu jest oznaczone jako symulowane.",
           "state": {
             "doc": "Compare",
             "docs": [
@@ -593,7 +674,7 @@
           }
         },
         {
-          "caption": "P3 przypomina, że skończona siatka nie dowodzi tezy ogólnej. „Apply as draft” tworzy tylko szkic; zapis rewizji wymaga powodu.",
+          "caption": "Napięcie P3: teza obejmuje cały przedział, a sprawdzenia tylko 17 punktów siatki. „Apply as draft” tworzy tylko szkic z etykietą after data; zapis rewizji wymaga powodu.",
           "state": {
             "doc": "C-017",
             "selection": "C-017",
@@ -605,10 +686,10 @@
     },
     "review": {
       "title": "S-D · Przegląd rewizji i dowodów",
-      "doc": "Review listuje to, co czeka na ocenę. Ocena to osobny wiersz z osobnym autorem i powodem; dziennik ocen w fixtures jest pusty.",
+      "doc": "Review listuje to, co czeka na ocenę. Ocena to osobny zapis z recenzentem, powodem, zakresem, znaczeniem i wynikiem przeglądu; dziennik ocen w fixtures jest pusty. Zakres, znaczenie i wynik to nowe zapisy (O27), więc makieta pokazuje je jako planowany formularz.",
       "steps": [
         {
-          "caption": "Review: trzy pozycje czekają na ocenę (powiązanie F-057, nieaktualny status Supported z R-031, rewizja @1 → @2). Żadna nie ma zapisanej oceny.",
+          "caption": "Review: trzy pozycje czekają na ocenę (powiązanie F-057, nieaktualny status Supported z R-031, rewizja @1 → @2). Żadna nie ma zapisanej oceny. Obok zakładki Diff są Raw data i Audit trail.",
           "state": {
             "activity": "review",
             "doc": "Review",
@@ -622,35 +703,7 @@
           }
         },
         {
-          "caption": "Diff: Supported z R-031 opierało się na F-042 (tylko podzbiór), a od R-041 F-057 to podważa. Dowody mają znaczki pochodzenia; P2 przypomina, że RUN-031 i RUN-041 dzielą 9 wejść.",
-          "state": {
-            "activity": "review",
-            "doc": "Review",
-            "docs": [
-              "Start",
-              "C-017",
-              "Review"
-            ],
-            "review": 1,
-            "selection": "C-017"
-          }
-        },
-        {
-          "caption": "Formularz oceny: Accept, Dismiss i Mark inconclusive są wyłączone, dopóki nie ma powodu.",
-          "state": {
-            "activity": "review",
-            "doc": "Review",
-            "docs": [
-              "Start",
-              "C-017",
-              "Review"
-            ],
-            "review": 0,
-            "selection": "C-017"
-          }
-        },
-        {
-          "caption": "Po wpisaniu powodu przyciski się odblokowują. W makiecie nic nie jest zapisywane: zapis oceny to verification::Action::Assess z recenzentem i powodem.",
+          "caption": "Raw data: wiersze seed.csv wokół S013, z sumą kontrolną. Recenzent, który ich nie obejrzał, nie powinien wpisać zakresu „raw data”.",
           "state": {
             "activity": "review",
             "doc": "Review",
@@ -661,17 +714,69 @@
             ],
             "review": 0,
             "selection": "C-017",
-            "reason": "Example reason typed by the reviewer."
+            "reviewTab": "raw"
+          }
+        },
+        {
+          "caption": "Audit trail: plik nie zapisuje daty ani autora, więc ślad to deklarowane kamienie milowe i brak oceny. „Raw data of F-057 not reviewed by a second person” stoi w Problems jako Record issue.",
+          "state": {
+            "activity": "review",
+            "doc": "Review",
+            "docs": [
+              "Start",
+              "C-017",
+              "Review"
+            ],
+            "review": 0,
+            "selection": "C-017",
+            "reviewTab": "audit"
+          }
+        },
+        {
+          "caption": "Formularz oceny: Scope reviewed (raw data / analysis / interpretation), Meaning (reviewed / approved / authored) i wynik przeglądu. Accept i Dismiss są wyłączone, dopóki nie ma powodu, zakresu, znaczenia i wyniku.",
+          "state": {
+            "activity": "review",
+            "doc": "Review",
+            "docs": [
+              "Start",
+              "C-017",
+              "Review"
+            ],
+            "review": 0,
+            "selection": "C-017",
+            "panelOpen": false
+          }
+        },
+        {
+          "caption": "Po wypełnieniu przyciski się odblokowują, a ich napisy mówią, co zostałoby zapisane („Accept: record reviewed”). W makiecie nic nie jest zapisywane: zapis oceny to verification::Action::Assess z recenzentem i powodem plus nowe pola.",
+          "state": {
+            "activity": "review",
+            "doc": "Review",
+            "docs": [
+              "Start",
+              "C-017",
+              "Review"
+            ],
+            "review": 0,
+            "selection": "C-017",
+            "reviewScope": {
+              "raw data": true,
+              "analysis": true
+            },
+            "reviewMeaning": "reviewed",
+            "reviewResult": "no issues found",
+            "reason": "Example reason typed by the reviewer.",
+            "panelOpen": false
           }
         }
       ]
     },
     "handoff": {
       "title": "S-E · Przekazanie rewizji",
-      "doc": "Przekazanie wymaga Problems bez otwartych błędów albo z każdym błędem świadomie przyjętym (z powodem). Paczka z dowodami to faza S5 i nie istnieje jeszcze w PULSE.",
+      "doc": "Przekazanie wymaga, aby każde napięcie miało zapisaną decyzję z powodem. Nie wymaga zera problemów. Paczka z dowodami to faza S5 i nie istnieje jeszcze w PULSE.",
       "steps": [
         {
-          "caption": "Przekazanie zaczyna się od Problems: jeden otwarty błąd P1 i trzy ostrzeżenia (P2, P3, P7).",
+          "caption": "Przekazanie zaczyna się od Problems: pięć napięć „needs decision” i cztery wady zapisu. Napięć nie da się „zamknąć naprawą”; każde kończy się decyzją z powodem.",
           "state": {
             "doc": "C-017",
             "panelTab": "problems",
@@ -679,14 +784,14 @@
           }
         },
         {
-          "caption": "Decisions: gotowość do przekazania C-017@2. „Build handoff package” jest wyłączone, bo P1 nie jest ani naprawiony, ani przyjęty z powodem.",
+          "caption": "Decisions: gotowość do przekazania C-017@2. „Build handoff package” jest wyłączone, bo żadne napięcie nie ma zapisanej decyzji z powodem.",
           "state": {
             "doc": "C-017",
             "panelTab": "decisions"
           }
         },
         {
-          "caption": "Checks pokazują pokrycie i trzy wyniki, nie „wszystko zielone”: coarse obejmuje 9 z 17 próbek, fine ma jeden wynik powyżej progu, a RUN-031 i RUN-041 są tylko zadeklarowane.",
+          "caption": "Checks pokazują pokrycie i stany, nie „wszystko zielone”: coarse obejmuje 9 z 17 próbek, fine ma jeden wynik powyżej progu, a RUN-031 i RUN-041 są tylko zadeklarowane. Typ sprawdzenia: threshold check in scope.",
           "state": {
             "doc": "C-017",
             "activity": "checks",
@@ -694,7 +799,7 @@
           }
         },
         {
-          "caption": "Błąd trzeba przyjąć świadomie: ocena z powodem w Review. Dopiero potem można zbudować paczkę rewizji z dowodami.",
+          "caption": "Każde napięcie wymaga świadomej decyzji z powodem w Review. Dopiero potem można zbudować paczkę rewizji z dowodami.",
           "state": {
             "activity": "review",
             "doc": "Review",
@@ -706,6 +811,47 @@
             "review": 0,
             "selection": "C-017",
             "panelTab": "decisions"
+          }
+        }
+      ]
+    },
+    "stale": {
+      "title": "S-G · Nieaktualne po imporcie (hipotetyczna symulacja)",
+      "doc": "UWAGA: to scenariusz hipotetyczny. W fixtures nie ma nowszej wersji seed.csv, więc stan „stale” jest symulowany przełącznikiem seedCsv. Pokazuje, co PULSE by wyliczył, gdy skrót pliku różni się od zamrożonego (Observation.input_hash, FrozenInput.hash). Nowych wartości makieta nie liczy.",
+      "steps": [
+        {
+          "caption": "HIPOTETYCZNE: po ponownym imporcie seed.csv (symulacja) pasek stanu mówi „2 stale”, a odznaka Checks na pasku aktywności liczy above + stale. Kształt ◐, słowo „stale” i kolor bursztynowy; kolor nigdy nie występuje sam.",
+          "state": {
+            "seedCsv": "reimported",
+            "doc": "C-017",
+            "activity": "checks",
+            "panelTab": "checks"
+          }
+        },
+        {
+          "caption": "Widok Checks: dwa sprawdzenia SEED (coarse i fine) mają stan stale (zasymulowany), a SYNAPSE nie jest dotknięty. Stare wyniki zostają widoczne w opisie. „Stale” znaczy, że wejścia się zmieniły, a nie że wynik jest zły.",
+          "state": {
+            "seedCsv": "reimported",
+            "doc": "C-017",
+            "activity": "checks",
+            "panelTab": "checks"
+          }
+        },
+        {
+          "caption": "Edytor tezy: obok statusu pojawia się kwalifikator „stale evidence” (symulowany, ze źródłem). Pozostałe kwalifikatory (after data, 0 independent, review outdated) są takie jak w fixtures.",
+          "state": {
+            "seedCsv": "reimported",
+            "doc": "C-017",
+            "selection": "C-017"
+          }
+        },
+        {
+          "caption": "„Re-run stale checks” tworzy nowe próby (verification::Action::Retry) i nie nadpisuje starych wyników; stare zostają w historii prób. Makieta niczego nie przelicza: nowe wartości pojawiłyby się obok starych dopiero w rdzeniu.",
+          "state": {
+            "seedCsv": "reimported",
+            "doc": "C-017",
+            "activity": "checks",
+            "panelTab": "checks"
           }
         }
       ]

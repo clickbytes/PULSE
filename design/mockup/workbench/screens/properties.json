@@ -11,7 +11,7 @@
     "pulse": "ui/src/inspector.rs",
     "note": "New Properties window replacing the Inspector."
   },
-  "params": {"object": ["k"]},
+  "params": {"object": ["k"], "trust": ["k"], "independence": ["k"]},
   "templates": {
     "object": {
       "id": "props.object",
@@ -42,6 +42,16 @@
             {"type": "OriginBadge", "props": {"origin": "{objects[@k].origin}", "source": "{objects[@k].source}"}},
             {"type": "Text", "props": {"text": "{objects[@k].source}", "style": "small", "tone": "mut"}}
           ]
+        },
+        {
+          "type": "Use",
+          "props": {"template": "properties.trust", "args": {"k": "@k"}},
+          "when": {"path": "checklist[@k]", "truthy": true}
+        },
+        {
+          "type": "Use",
+          "props": {"template": "properties.independence", "args": {"k": "@k"}},
+          "when": {"path": "independence[@k]", "truthy": true}
         },
         {"type": "Hairline"},
         {"type": "Label", "props": {"text": "Provenance stack"}},
@@ -163,6 +173,88 @@
         "note": "The same layout for every kind: identity, revision, origin, provenance stack, relations; actions in a small toolbar."
       },
       "note": "Always the same order, whatever the object (design principle 5)."
+    },
+    "trust": {
+      "id": "props.trust",
+      "type": "ViewPane",
+      "props": {"title": "Before you trust this", "count": "{checklist[@k].count}/10", "folded": "$folded['props.trust']"},
+      "children": [
+        {
+          "type": "Text",
+          "props": {"text": "{checklistNote.text}", "style": "small", "tone": "mut"},
+          "origin": "declared"
+        },
+        {
+          "type": "Repeat",
+          "props": {"over": "checklist[@k].items", "as": "t"},
+          "template": [
+            {
+              "type": "TrustItem",
+              "props": {
+                "state": "{@t.state}",
+                "label": "{@t.label}",
+                "value": "{@t.value}",
+                "origin": "{@t.origin}",
+                "source": "{@t.source}",
+                "note": "{@t.note}"
+              },
+              "on": {
+                "click": [
+                  {"do": "open", "doc": "@t.doc", "when": {"path": "@t.doc", "truthy": true}},
+                  {"do": "set", "state": "selection", "value": "@t.doc", "when": {"path": "@t.doc", "truthy": true}}
+                ]
+              }
+            }
+          ],
+          "origin": "computed",
+          "note": "Each line carries its own origin and source file."
+        }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/verification.rs; src/solution/experiment/lineage.rs; rules::Coverage; docs/WORKBENCH-LAB-PL.md 3",
+        "note": "Checklist of what a scientist checks before trusting a result. Filled from records; gaps are shown calmly (grey), never red."
+      },
+      "note": "One collapsible block with 10 lines. A click opens the record the value comes from."
+    },
+    "independence": {
+      "id": "props.independence",
+      "type": "ViewPane",
+      "props": {"title": "Independence · of {independence[@k].vs}", "folded": "$folded['props.independence']"},
+      "children": [
+        {
+          "type": "Repeat",
+          "props": {"over": "independence[@k].items", "as": "t"},
+          "template": [
+            {
+              "type": "TrustItem",
+              "props": {
+                "state": "{@t.state}",
+                "label": "{@t.label}",
+                "value": "{@t.value}",
+                "origin": "{@t.origin}",
+                "source": "{@t.source}",
+                "note": "{@t.note}"
+              }
+            }
+          ],
+          "origin": "computed"
+        },
+        {
+          "type": "Text",
+          "props": {"text": "{independenceNote.text}", "style": "small", "tone": "mut"},
+          "origin": "declared"
+        }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/solution/experiment/lineage.rs ViewOverlap; docs/WORKBENCH-LAB-PL.md 4.6",
+        "note": "Seven dimensions of independence. Only samples and analysis decisions can be computed today."
+      }
     },
     "other": {
       "id": "props.other",

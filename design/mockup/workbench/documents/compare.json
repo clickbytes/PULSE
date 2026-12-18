@@ -178,6 +178,18 @@
             }
           },
           {
+            "type": "Row",
+            "props": {"style": "tools", "wrap": true},
+            "children": [
+              {"type": "Pill", "props": {"text": "{revs[@s].timing.label}", "tone": "{revs[@s].timing.tone}"}},
+              {"type": "Text", "props": {"text": "{revs[@s].timing.detail}", "style": "small", "tone": "mut"}},
+              {
+                "type": "OriginBadge",
+                "props": {"origin": "{revs[@s].timing.origin}", "source": "{revs[@s].timing.source}"}
+              }
+            ]
+          },
+          {
             "type": "KeyValue",
             "props": {"key": "Statement", "value": "{revs[@s].statement}"},
             "slots": {
@@ -206,6 +218,17 @@
                 }
               ]
             }
+          },
+          {
+            "type": "Row",
+            "props": {"style": "tools", "wrap": true},
+            "children": [
+              {"type": "Pill", "props": {"text": "{revs[@s].criterionTiming.label}", "tone": "mut"}},
+              {
+                "type": "OriginBadge",
+                "props": {"origin": "{revs[@s].criterionTiming.origin}", "source": "{revs[@s].criterionTiming.source}"}
+              }
+            ]
           },
           {
             "type": "KeyValue",

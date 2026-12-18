@@ -1175,12 +1175,15 @@
     },
     "PanelTab": {
       "kind": "content",
-      "doc": "Uppercase tab of the bottom panel with an optional count badge; active tab is underlined.",
+      "doc": "Uppercase tab of the bottom panel with an optional count badge and an optional second count (count2, e.g. tensions next to record issues); active tab is underlined.",
       "props": {
         "label": "text",
         "count": "text",
         "countTone": "tone",
-        "active": "cond"
+        "active": "cond",
+        "count2": "text",
+        "count2Tone": "tone",
+        "count2Hint": "text"
       },
       "actions": true,
       "egui": {
@@ -1206,7 +1209,7 @@
     },
     "ProblemRow": {
       "kind": "content",
-      "doc": "One problem: severity icon (error, warning, info), message, location (record@rev · view · sample), origin badge; double click opens the location, the lightbulb opens quick fixes.",
+      "doc": "One problem: severity glyph (error, warning, info, or tension ◆ 'needs decision' for an evidence tension that ends in a recorded decision, not a fix), message, location (record@rev · view · sample), origin badge; double click opens the location, the lightbulb opens quick fixes or decisions.",
       "props": {
         "severity": "string",
         "message": "text",
@@ -1222,14 +1225,15 @@
     },
     "CheckItem": {
       "kind": "content",
-      "doc": "Row of the Checks tree (Test Explorer analogue): state icon (above, within, unavailable, declared, not run), label, coverage text on the right, level indentation, run button on hover.",
+      "doc": "Row of the Checks tree (Test Explorer analogue). State glyph, shape plus word plus colour (docs/WORKBENCH-LAB-PL.md §4.1): above ▲ 'above threshold', within ✓, unavailable —, declared ◌ 'declared, not run', notrun ○, stale ◐ 'stale: inputs changed since the run', disabled ⊘ 'checks off', affected ◇ 'possibly affected'. Optional kind is the check type (computation, internal consistency, methods reproduction, results replication, threshold check in scope) shown muted after the label. Label, coverage text on the right, level indentation, run button on hover.",
       "props": {
         "state": "string",
         "label": "text",
         "detail": "text",
         "level": "int",
         "expanded": "cond",
-        "selected": "cond"
+        "selected": "cond",
+        "kind": "text"
       },
       "actions": true,
       "egui": {
@@ -1293,6 +1297,37 @@
       "egui": {
         "now": "ui/src/suggest.rs row",
         "target": "widgets::result_row"
+      }
+    },
+    "PanelSection": {
+      "kind": "content",
+      "doc": "Uppercase sub-header inside a panel body or a side bar list, with an optional count and a hint: separates families such as 'Record issues' and 'Evidence tensions'.",
+      "props": {
+        "label": "text",
+        "count": "text",
+        "countTone": "tone",
+        "hint": "text"
+      },
+      "egui": {
+        "now": "ui/src/solution/widgets.rs section_caption",
+        "target": "widgets::section_band"
+      }
+    },
+    "TrustItem": {
+      "kind": "content",
+      "doc": "One line of the 'Before you trust this' checklist (docs/WORKBENCH-LAB-PL.md §3): state glyph (recorded ✓, computed ✓, declared ◌, notrecorded ○ 'not recorded', na – 'not applicable', warn ◆), label, value, origin badge with source, optional note. A missing value is calm (grey), never red.",
+      "props": {
+        "state": "string",
+        "label": "text",
+        "value": "text",
+        "origin": "text",
+        "source": "text",
+        "note": "text"
+      },
+      "actions": true,
+      "egui": {
+        "now": null,
+        "target": "widgets::trust_item"
       }
     }
   },

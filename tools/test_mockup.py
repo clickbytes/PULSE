@@ -913,6 +913,15 @@ class RealModelTests(unittest.TestCase):
         missing = [t for t in catalog["components"] if f"R.{t} =" not in js]
         self.assertEqual(missing, [], "types without a renderer in viewer.js")
 
+    def test_viewer_draws_the_lab_contract_states_with_words(self):
+        """Shape plus word plus colour: every check state, trust state and the tension severity has its word in the viewer."""
+        js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
+        for word in ("above threshold", "within threshold", "declared, not run", "not run", "stale: inputs changed since the run",
+                     "checks off", "possibly affected", "needs decision", "not recorded", "not applicable"):
+            self.assertIn(word, js)
+        for prop in ("count2Hint", "count2Tone", "R.PanelSection", "R.TrustItem"):
+            self.assertIn(prop, js)
+
     def test_viewer_has_the_generic_open_and_the_scenario_player(self):
         js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
         for needle in ("M.open", "playStep(", "#scenario=", "Scenario player", "'@canon'"):
