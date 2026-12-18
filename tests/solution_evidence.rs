@@ -335,3 +335,213 @@ fn long_recorded_dependency_cycle_has_one_diagnostic_and_finite_impact() {
     assert_eq!(*change.through, change.before);
     assert!(!change.through.contains(&vertex(0)));
 }
+
+/// RESEARCH-GAPS, "Exact self-support is rendered as support": a journal assessment whose exact
+/// basis is the assessed claim itself (C-0013 at revision R resting on C-0013 at R) is a circular
+/// assessment. Every view the window and the CLI use shows it as circular, and none as support.
+#[test]
+fn an_exact_self_basis_is_circular_in_every_view_and_never_ordinary_support() {
+    let (w, mut j, claim, _) = fixture();
+    j.events = vec![ReviewEvent {
+        id: "self".into(),
+        sequence: 1,
+        occurred_at: 0,
+        author: "author".into(),
+        reviewer: "editor".into(),
+        claim: claim.clone(),
+        change: ReviewChange::Record {
+            role: EvidenceRole::Supports,
+            basis: vec![claim.clone()],
+            reason: "rests on itself".into(),
+        },
+    }];
+    let plain_before = w
+        .relationships
+        .neighbors(&claim, None, 0, 100)
+        .unwrap()
+        .categories
+        .iter()
+        .filter(|c| c.category.kind == RelationKind::Evidence(EvidenceRole::Supports))
+        .map(|c| c.total)
+        .sum::<usize>();
+    let g = j.graph(&w, 1).unwrap();
+    assert_eq!(g.cycles.len(), 1);
+    assert_eq!(g.cycles[0].endpoints, std::slice::from_ref(&claim));
+
+    // Neighbours: the self edge is in the circular category in both directions, and the ordinary
+    // support categories hold exactly what they held without the journal.
+    let page = g.index.neighbors(&claim, None, 0, 100).unwrap();
+    let total = |kind: RelationKind, direction: Direction| {
+        page.categories
+            .iter()
+            .filter(|c| c.category.kind == kind && c.category.direction == direction)
+            .map(|c| c.total)
+            .sum::<usize>()
+    };
+    let circular = RelationKind::CircularEvidence(EvidenceRole::Supports);
+    assert_eq!(total(circular, Direction::Incoming), 1);
+    assert_eq!(total(circular, Direction::Outgoing), 1);
+    let plain = page
+        .categories
+        .iter()
+        .filter(|c| c.category.kind == RelationKind::Evidence(EvidenceRole::Supports))
+        .map(|c| c.total)
+        .sum::<usize>();
+    assert_eq!(plain, plain_before, "no ordinary support edge was added");
+    for row in page.categories.iter().flat_map(|c| &c.rows) {
+        let Origin::Journal { entry } = &row.origin else {
+            continue;
+        };
+        assert_eq!(entry.circular_basis, std::slice::from_ref(&claim));
+    }
+
+    // Direct dependents of the claim as a basis: one row, marked circular.
+    let lab = &w.manifest.lab_id;
+    let solution = &w.manifest.solution_id;
+    let page = g.direct_dependents(lab, solution, &claim, 0, 10).unwrap();
+    assert_eq!(page.total, 1);
+    assert!(page.rows[0].circular);
+
+    // The CLI says the same.
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("journal.json");
+    fs::write(&path, serde_json::to_vec(&j).unwrap()).unwrap();
+    let args = [
+        "neighbors",
+        MANIFEST,
+        "--map",
+        MAP,
+        "--select",
+        &claim.key,
+        "--journal",
+        path.to_str().unwrap(),
+        "--at",
+        "1",
+    ]
+    .map(str::to_owned);
+    let response = cli(&args).unwrap();
+    assert_eq!(
+        response["review"]["graph"]["cycles"][0]["reviews"][0],
+        "self"
+    );
+    let text = response["neighbors"]["categories"].to_string();
+    assert!(text.contains("circular"), "{text}");
+}
+
+/// A basis at an earlier revision of the same claim is not a cycle: the assessed claim and its
+/// basis are different endpoints. It is a valid link that stays inspectable. This workspace holds
+/// one revision of each key, so the earlier revision is not an indexed input: the journal reports
+/// it as an unavailable input and lists the assessment under that exact basis, not as support and
+/// not as a cycle.
+#[test]
+fn a_basis_at_an_earlier_revision_of_the_same_claim_is_not_a_cycle_and_stays_inspectable() {
+    let (w, mut j, claim, _) = fixture();
+    let earlier = Endpoint {
+        revision: "earlier".into(),
+        ..claim.clone()
+    };
+    j.events = vec![ReviewEvent {
+        id: "prior".into(),
+        sequence: 1,
+        occurred_at: 0,
+        author: "author".into(),
+        reviewer: "editor".into(),
+        claim: claim.clone(),
+        change: ReviewChange::Record {
+            role: EvidenceRole::Supports,
+            basis: vec![earlier.clone()],
+            reason: "the earlier revision supports the later one".into(),
+        },
+    }];
+    let g = j.graph(&w, 1).unwrap();
+    assert!(g.cycles.is_empty(), "{:?}", g.cycles);
+    assert_eq!(g.active, 1);
+    assert_eq!(g.unavailable.len(), 1);
+    assert_eq!(g.unavailable[0].missing, std::slice::from_ref(&earlier));
+    let page = g
+        .direct_dependents(&w.manifest.lab_id, &w.manifest.solution_id, &earlier, 0, 10)
+        .unwrap();
+    assert_eq!(page.total, 1, "the assessment is found by its exact basis");
+    assert!(!page.rows[0].circular);
+    assert_eq!(page.rows[0].entry.id, "prior");
+    assert!(page.rows[0].entry.circular_basis.is_empty());
+    // No circular category appears next to the claim.
+    let n = g.index.neighbors(&claim, None, 0, 100).unwrap();
+    assert!(!n
+        .categories
+        .iter()
+        .any(|c| matches!(c.category.kind, RelationKind::CircularEvidence(_))));
+}
+
+/// A cycle that crosses two repositories: C-0013 in one repository rests on C-0013 in another,
+/// which rests on the first again (through the question the claims share). Both ends are marked,
+/// each assessment names the circular part of its basis, and withdrawing one link ends the cycle.
+#[test]
+fn a_cycle_across_two_repositories_marks_both_ends_and_ends_when_a_link_is_withdrawn() {
+    let (w, mut j, claim, _) = fixture();
+    let other = w
+        .relationships
+        .nodes()
+        .find(|e| e.key.ends_with("/model/study/claims/C-0013.md"))
+        .unwrap()
+        .clone();
+    assert_ne!(
+        other.key, claim.key,
+        "the two claims live in two repositories"
+    );
+    let event = |id: &str, sequence, target: &Endpoint, change| ReviewEvent {
+        id: id.into(),
+        sequence,
+        occurred_at: 0,
+        author: "author".into(),
+        reviewer: "editor".into(),
+        claim: target.clone(),
+        change,
+    };
+    let record = |basis| ReviewChange::Record {
+        role: EvidenceRole::Supports,
+        basis,
+        reason: "recorded input".into(),
+    };
+    j.events = vec![
+        event("there", 1, &claim, record(vec![other.clone()])),
+        event("back", 2, &other, record(vec![claim.clone()])),
+        event(
+            "unlink",
+            3,
+            &other,
+            ReviewChange::Withdraw {
+                supersedes: "back".into(),
+                reason: "withdrawn".into(),
+            },
+        ),
+    ];
+    let one = j.graph(&w, 1).unwrap();
+    assert!(one.cycles.is_empty(), "one direction alone is no cycle");
+    let two = j.graph(&w, 2).unwrap();
+    assert_eq!(two.cycles.len(), 1);
+    let mut ends = two.cycles[0].endpoints.clone();
+    ends.sort();
+    let mut both = vec![claim.clone(), other.clone()];
+    both.sort();
+    assert_eq!(ends, both);
+    assert_eq!(two.cycles[0].reviews, ["there", "back"]);
+    for (basis, id) in [(&other, "there"), (&claim, "back")] {
+        let page = two
+            .direct_dependents(&w.manifest.lab_id, &w.manifest.solution_id, basis, 0, 10)
+            .unwrap();
+        assert_eq!(page.total, 1, "{id}");
+        assert!(page.rows[0].circular, "{id}");
+        assert_eq!(page.rows[0].entry.id, id);
+    }
+    for end in [&claim, &other] {
+        let n = two.index.neighbors(end, None, 0, 100).unwrap();
+        assert!(
+            n.categories
+                .iter()
+                .any(|c| c.category.kind == RelationKind::CircularEvidence(EvidenceRole::Supports)),
+            "{end:?} shows no circular category"
+        );
+    }
+    assert!(j.graph(&w, 3).unwrap().cycles.is_empty());
+}

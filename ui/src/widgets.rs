@@ -163,6 +163,24 @@ pub fn paint_tab(ui: &mut egui::Ui, response: &egui::Response, mark: TabMark<'_>
     }
 }
 
+/// The accessible name of a tab: its title, and a count as words ("Queue, 11 records"), not as a
+/// number run into the title.
+pub fn tab_name(title: &str, badge: Option<usize>) -> String {
+    match badge {
+        Some(1) => format!("{title}, 1 record"),
+        Some(n) => format!("{title}, {n} records"),
+        None => title.to_string(),
+    }
+}
+
+/// Gives a tab button its accessible name and says whether it is the active tab of its region.
+pub fn name_tab(ctx: &egui::Context, response: &egui::Response, name: String, active: bool) {
+    ctx.accesskit_node_builder(response.id, |node| {
+        node.set_label(name);
+        node.set_selected(active);
+    });
+}
+
 /// The icon of a record kind (the kind directory, as in `pulse::view`).
 pub fn kind_icon(kind: &str) -> crate::icons::Icon {
     crate::icons::for_kind(kind)
@@ -784,6 +802,13 @@ pub fn gallery(ui: &mut egui::Ui) {
 mod tests {
     use super::*;
     use crate::icons::Icon;
+
+    #[test]
+    fn a_tab_name_counts_in_words() {
+        assert_eq!(tab_name("Queue", Some(11)), "Queue, 11 records");
+        assert_eq!(tab_name("Queue", Some(1)), "Queue, 1 record");
+        assert_eq!(tab_name("History", None), "History");
+    }
 
     #[test]
     fn copy_identifier_copies_the_full_value_when_activated_by_keyboard() {

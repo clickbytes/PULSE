@@ -1,4 +1,5 @@
-//! In-memory claim buffers belong to the exact authoring origin.
+//! Claim buffers belong to the exact authoring origin. Each buffer is also saved in the window's
+//! own state (`Preferences::drafts`), never in a research source, so a draft survives a restart.
 mod form;
 mod from_finding;
 #[cfg(test)]
@@ -6,7 +7,10 @@ mod tests;
 use super::*;
 use pulse::{
     command::Location,
-    solution::draft::{ClaimDraft, ClaimDraftPreview, DraftAvailability},
+    solution::draft::{
+        saved::{DraftProblem, SavedDraft, SavedSample},
+        ClaimDraft, ClaimDraftPreview, DraftAvailability,
+    },
     verification::{paths, FrozenSample},
 };
 use std::collections::BTreeMap;
@@ -26,6 +30,13 @@ struct Buffer {
     output: String,
     discard: bool,
     error: Option<String>,
+    /// What a restored draft could not bring back exactly (shown until the user acts on it).
+    notices: Vec<DraftProblem>,
+    /// A saved sample pin that was not restored. It is saved again unchanged until the user
+    /// forgets it, attaches a sample, or discards the draft; nothing else takes its place.
+    lost_pin: Option<SavedSample>,
+    /// The draft was exported: its saved copy is gone, and it is saved again after the next edit.
+    exported: bool,
 }
 
 impl Desk {
@@ -81,29 +92,133 @@ fn draft_key(origin: &OpenedFrom, w: &SolutionView) -> Option<String> {
     }
 }
 
+/// The most drafts kept in the window state. Past it the oldest readable entries are dropped,
+/// without a message, but never one that has a buffer in this window.
+const KEPT: usize = 20;
+
 impl Studio {
+    /// Makes sure the buffer for `key` exists. A new one is the saved draft for this key restored
+    /// against `w`, else (after a restart with another manifest or other applied sources) the saved
+    /// draft of the same origin that no live buffer holds, else an empty one for the selected study.
+    pub(super) fn draft_buffer(&mut self, key: &str, w: &SolutionView) {
+        if self.drafts.buffers.contains_key(key) {
+            return;
+        }
+        let origin = self.opened_from.visit_key(&w.manifest);
+        let live = &self.drafts.buffers;
+        let known = self.prefs.drafts.iter().filter_map(SavedEntry::known);
+        let found = known
+            .clone()
+            .find(|d| d.key() == key)
+            .or_else(|| {
+                known
+                    .clone()
+                    .find(|d| d.origin() == origin && !live.contains_key(d.key()))
+            })
+            .cloned();
+        let buffer = match found {
+            Some(saved) => {
+                // An entry found under another key is moved to this key. It is removed here and
+                // written again just below, with no step between that can fail.
+                if saved.key() != key {
+                    self.prefs
+                        .drafts
+                        .retain(|e| e.known().is_none_or(|d| d.key() != saved.key()));
+                }
+                let restored = saved.restore(w, key);
+                Buffer {
+                    claim: restored.claim,
+                    sample: restored.sample,
+                    lost_pin: restored.lost_pin,
+                    notices: restored.problems,
+                    ..Default::default()
+                }
+            }
+            None => Buffer {
+                claim: ClaimDraft {
+                    study: study(w, &self.nav.current),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        };
+        self.drafts.buffers.insert(key.into(), buffer);
+        self.save_draft(key, w);
+    }
+
+    /// Writes the buffer for `key` to the saved preferences, or removes its entry when the draft is
+    /// blank, discarded or exported.
+    pub(super) fn save_draft(&mut self, key: &str, w: &SolutionView) {
+        let Some(b) = self.drafts.buffers.get(key) else {
+            return;
+        };
+        let want = if b.exported {
+            None
+        } else {
+            let pin = b
+                .sample
+                .as_ref()
+                .map(SavedSample::of)
+                .or_else(|| b.lost_pin.clone());
+            let origin = self.opened_from.visit_key(&w.manifest);
+            let saved = SavedDraft::capture(key, &origin, &w.receipt.manifest_hash, &b.claim, pin);
+            (!saved.is_blank()).then_some(saved)
+        };
+        let drafts = &mut self.prefs.drafts;
+        let at = drafts
+            .iter()
+            .position(|e| e.known().is_some_and(|d| d.key() == key));
+        match (at, want) {
+            (Some(i), Some(d)) => {
+                let slot = SavedEntry::Known(d);
+                if drafts[i] != slot {
+                    drafts[i] = slot;
+                }
+            }
+            (Some(i), None) => {
+                drafts.remove(i);
+            }
+            (None, Some(d)) => {
+                drafts.insert(0, SavedEntry::Known(d));
+                let live = &self.drafts.buffers;
+                let mut known = 0;
+                drafts.retain(|e| {
+                    known += usize::from(e.known().is_some());
+                    e.known()
+                        .is_none_or(|d| known <= KEPT || live.contains_key(d.key()))
+                });
+            }
+            (None, None) => {}
+        }
+    }
+
+    /// The export of the buffer for `key` succeeded: its saved copy is removed. The text stays in
+    /// the window until the next edit, which saves it again.
+    pub(super) fn draft_exported(&mut self, key: &str) {
+        if let Some(b) = self.drafts.buffers.get_mut(key) {
+            b.exported = true;
+        }
+        self.prefs
+            .drafts
+            .retain(|e| e.known().is_none_or(|d| d.key() != key));
+    }
+
     pub(super) fn draft_view(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
         let Some(key) = draft_key(&self.opened_from, w) else {
             return;
         };
+        self.draft_buffer(&key, w);
         let selection = &self.nav.current;
-        let b = self
-            .drafts
-            .buffers
-            .entry(key.clone())
-            .or_insert_with(|| Buffer {
-                claim: ClaimDraft {
-                    study: study(w, selection),
-                    ..Default::default()
-                },
-                ..Default::default()
-            });
+        let Some(b) = self.drafts.buffers.get_mut(&key) else {
+            return;
+        };
         let mut export = None;
         egui::ScrollArea::vertical().id_salt(("claim",&key)).show(ui, |ui| {
             ui.push_id(("draft", &key), |ui| {
                 ui.add_enabled_ui(self.pending.is_none(), |ui| {
                     ui.strong(l.t("New claim", "Nowa teza"));
-                    ui.weak(l.t("This draft stays in memory until you quit. Export creates a separate Markdown file.", "Szkic pozostanie w pamięci do zamknięcia aplikacji. Eksport tworzy osobny plik Markdown."));
+                    ui.weak(l.t("This draft is kept in the window's own state and comes back after a restart. Export creates a separate Markdown file.", "Szkic jest zapisany w stanie okna i wraca po ponownym uruchomieniu. Eksport tworzy osobny plik Markdown."));
+                    form::notices(ui, l, b);
                     b.fields(ui,l,w,selection);
                     if let Some(p) = &b.preview {
                         if form::review(ui,l,p,&mut b.output) {
@@ -116,6 +231,7 @@ impl Studio {
                 });
             });
         });
+        let export_key = key.clone();
         if let Some((preview, path)) = export {
             let origin = self.opened_from.clone();
             let workspace = w.clone();
@@ -123,12 +239,16 @@ impl Studio {
                 let r = &workspace.receipt;
                 paths::current_manifest(origin.manifest_path(), &r.manifest_hash, &r.manifest)?;
                 preview.export(&workspace, &path, &origin.protected())?;
-                Ok(Outcome::Saved(format!(
-                    "{} · {}",
-                    l.t("Draft exported", "Wyeksportowano szkic"),
-                    path.display()
-                )))
+                Ok(Outcome::DraftExported(
+                    key,
+                    format!(
+                        "{} · {}",
+                        l.t("Draft exported", "Wyeksportowano szkic"),
+                        path.display()
+                    ),
+                ))
             })
         }
+        self.save_draft(&export_key, w);
     }
 }

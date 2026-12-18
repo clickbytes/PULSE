@@ -81,6 +81,8 @@ Start a fresh session on `main` for this additional check. The [Research Workspa
 3. Press Enter while the loaded C-0013 document has focus. Check that the graph header names C-0013 and that the same ID appears beside **Back to document**.
 4. Click S-0007 in the graph to inspect that source. Press Escape or activate **Back to document** to return to C-0013.
 
+One click on a Queue or Explorer row shows the preview in the Inspector and opens no tab. A double click on the row, or **Open in tab** in the preview, opens the record's own tab. Enter in the Queue keeps the preview. The preview shows the whole title and statement; only list rows are shortened. Choosing a source (a supporting row in a document, in Evidence, or in Ctrl+K) never closes an open document. Zooming the Relations graph keeps the centre node where it was on the screen; a new depth or centre record puts the centre node in the middle of the canvas. An edge goes round the disc, id and title of every node that is not one of its ends: it bends at one corner of that node's rectangle or at two corners of one side, and a node it cannot pass is left alone while the others are still avoided. The field name of a link to the centre sits on a stretch of the edge that no node covers, and is left out when none is clear.
+
 Ctrl+K filters the Queue as you type. Press Enter to select a highlighted suggestion, or Shift+Enter to open it in a tab. Escape, Shift+Enter on a suggestion and running a command restore the previous text filter. Clicking away keeps the typed filter.
 
 Enter opens Relations only for a loaded, present document. Escape dismisses an active overlay or text field first. In a narrow window Ctrl+B toggles Explorer in the lower tab group.

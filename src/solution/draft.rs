@@ -14,6 +14,7 @@ use std::{
 
 mod destination;
 mod render;
+pub mod saved;
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]

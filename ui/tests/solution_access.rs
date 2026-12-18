@@ -33,15 +33,23 @@ fn keyboard_action(h: &mut Harness<'_, PulseApp>, viewport: egui::Vec2, label: &
     h.run_steps(2);
 }
 
+/// The longest any one wait may take. The worker's own time varies with the load of the machine
+/// (a workspace test run on a slow runner took far longer than a fixed number of frames), so the
+/// wait is on the real condition, the label appearing, with this generous bound as the only limit.
+const WAIT: Duration = Duration::from_secs(60);
+
 fn wait_for(h: &mut Harness<'_, PulseApp>, label: &str) {
-    for _ in 0..400 {
+    let started = Instant::now();
+    while started.elapsed() < WAIT {
         h.step();
         if h.query_all_by_label(label).next().is_some() {
             return;
         }
         std::thread::sleep(Duration::from_millis(5));
     }
-    panic!("{label} was not rendered after the local worker completed");
+    panic!(
+        "{label:?} was not rendered within {WAIT:?} of waiting for the local worker to complete"
+    );
 }
 
 fn in_view(rect: egui::Rect, viewport: egui::Vec2) -> bool {

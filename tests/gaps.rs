@@ -255,3 +255,212 @@ fn it5_dep_tg_dependants_with_several_paths_match_a_plain_breadth_first_walk() {
     // The diamond's shared record sits at its shortest distance, not the chain's.
     assert_eq!(got["C-0004"], 2);
 }
+
+/// IT3-S8 (D30): a `Git` keeps one `git cat-file --batch` process on the repository folder. On
+/// Windows that process keeps the folder in use, so a caller must drop every clone before it removes
+/// the folder. Windows only: on Linux and macOS a folder with a live reader can be removed, so the
+/// test would prove nothing there. The negative control shows the reader really started and holds
+/// the folder while one clone is alive; then the last clone is dropped and the removal succeeds.
+#[cfg(windows)]
+#[test]
+fn it3_s8_dropping_every_clone_lets_the_repository_folder_be_removed() {
+    let r = Scratch::new();
+    r.commit(
+        &[("claims/C-0001.md", &claim("C-0001", "reported", "S0"))],
+        "base",
+    );
+    let dir = r.path().to_path_buf();
+    let g = r.git();
+    let other = g.clone();
+    // Both clones share the reader; reading through one starts it for both.
+    let text = g.read_text("HEAD", "claims/C-0001.md").unwrap();
+    assert!(text.is_some_and(|t| t.contains("S0")));
+    assert!(other
+        .read_text("HEAD", "claims/C-0001.md")
+        .unwrap()
+        .is_some());
+    // Negative control: with one clone still alive the reader holds the folder, so the removal
+    // fails. This is also the proof that the reader process started.
+    drop(g);
+    assert!(
+        std::fs::remove_dir_all(&dir).is_err(),
+        "the folder was removed while a clone's reader was alive; the test would prove nothing"
+    );
+    // The last clone goes: the reader stops, and the rest of the folder can be removed.
+    drop(other);
+    std::fs::remove_dir_all(&dir).expect("no clone is left, so the folder can be removed");
+    assert!(!dir.exists());
+}
+
+/// A window `from..to` of one claim, for the `since` tests below: the class of the claim's edit.
+fn edit_classes(s: &serde_json::Value) -> Vec<(String, String)> {
+    s["statement_edits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            (
+                e["record"].as_str().unwrap().to_string(),
+                e["class"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+/// IT4-N1 (D28): `since` gives one class per claim per window. A claim that is deleted and added
+/// again inside the window, and one that is edited twice, each count as one edit; it is not listed
+/// as added or removed, because `since` compares the two ends of the window only. A claim deleted
+/// and added again with the same text is no edit.
+#[test]
+fn it4_n1_a_claim_deleted_and_added_again_counts_as_one_edit() {
+    let r = Scratch::new();
+    let p = "claims/C-0001.md";
+    let q = "claims/C-0002.md";
+    let a = r.commit(
+        &[
+            (p, &claim("C-0001", "reported", "S0")),
+            (q, &claim("C-0002", "reported", "T0")),
+        ],
+        "base",
+    );
+    r.remove(p, "delete C-0001");
+    r.commit(
+        &[(p, &claim("C-0001", "reported", "S1"))],
+        "add C-0001 again, new text",
+    );
+    r.commit(
+        &[(p, &claim("C-0001", "reported", "S2"))],
+        "edit it once more",
+    );
+    r.remove(q, "delete C-0002");
+    let head = r.commit(
+        &[(q, &claim("C-0002", "reported", "T0"))],
+        "add C-0002 back, same text",
+    );
+
+    let s = since::changes(&r.git(), &a, &head).unwrap();
+    assert_eq!(s["from_is_ancestor_of_to"], true, "{s}");
+    assert_eq!(
+        edit_classes(&s),
+        vec![("C-0001".to_string(), "unreleased".to_string())],
+        "one edit for C-0001, none for C-0002: {s}"
+    );
+    assert_eq!(s["records_added"], serde_json::json!([]), "{s}");
+    assert_eq!(s["records_removed"], serde_json::json!([]), "{s}");
+}
+
+/// IT4-N2 (D28): an edit after a tag that lies inside the window reads `across first tag`: the
+/// window holds the claim's first tag, so its edits before and after the release are one class.
+/// The same window ending at the tag reads `draft`, and one starting at the tag reads
+/// `post-release`.
+#[test]
+fn it4_n2_an_edit_after_a_tag_inside_the_window_reads_across_first_tag() {
+    let r = Scratch::new();
+    let p = "claims/C-0001.md";
+    let a = r.commit(&[(p, &claim("C-0001", "reported", "S0"))], "base");
+    let tagged = r.commit(
+        &[(p, &claim("C-0001", "reported", "S1"))],
+        "edit before the tag",
+    );
+    git(r.path(), &["tag", "v1.0"]);
+    let head = r.commit(
+        &[(p, &claim("C-0001", "reported", "S2"))],
+        "edit after the tag",
+    );
+
+    let g = r.git();
+    let s = since::changes(&g, &a, &head).unwrap();
+    assert_eq!(
+        edit_classes(&s),
+        vec![("C-0001".to_string(), "across first tag".to_string())],
+        "{s}"
+    );
+    assert_eq!(s["tags_after"], serde_json::json!(["v1.0"]), "{s}");
+    // The window ends at the tag: every edit in it is before the release.
+    let s = since::changes(&g, &a, &tagged).unwrap();
+    assert_eq!(edit_classes(&s)[0].1, "draft", "{s}");
+    // The window starts at the tag: the edit is after the release.
+    let s = since::changes(&g, &tagged, &head).unwrap();
+    assert_eq!(edit_classes(&s)[0].1, "post-release", "{s}");
+}
+
+/// IT4-N3 (D28): a window between two branches (`from` is not an ancestor of `to`) compares the
+/// two tips. `since` says so (`from_is_ancestor_of_to` is false) but still lists the claim that
+/// only the `from` branch edited, as an edit; the commit count is the commits only `to` has. The
+/// reviewer rated this a bug; D28 keeps it as a summary, and this test pins today's output.
+#[test]
+fn it4_n3_a_window_between_two_branches_compares_the_two_tips() {
+    let r = Scratch::new();
+    let p = "claims/C-0001.md";
+    r.commit(&[(p, &claim("C-0001", "reported", "S0"))], "base");
+    git(r.path(), &["checkout", "--quiet", "-b", "x"]);
+    let x = r.commit(
+        &[(p, &claim("C-0001", "reported", "edited on x"))],
+        "x edits C-0001",
+    );
+    git(r.path(), &["checkout", "--quiet", "main"]);
+    git(r.path(), &["checkout", "--quiet", "-b", "y"]);
+    r.commit(&[("y1.txt", "1")], "y one");
+    let y = r.commit(&[("y2.txt", "2")], "y two");
+
+    let s = since::changes(&r.git(), &x, &y).unwrap();
+    assert_eq!(s["from_is_ancestor_of_to"], false, "{s}");
+    assert_eq!(s["commits"], 2, "the commits only y has: {s}");
+    assert_eq!(
+        edit_classes(&s),
+        vec![("C-0001".to_string(), "unreleased".to_string())],
+        "y never touched C-0001, but its text differs from x's: {s}"
+    );
+}
+
+/// IT2-N4 (D25): a cursor belongs to a history, not to a checkout. Two clones that share a root
+/// commit share one cursor in the state file: a visit advanced in one is the starting point of the
+/// next visit in the other, and the other clone's own head is compared with it.
+#[test]
+fn it2_n4_two_clones_with_one_root_commit_share_one_cursor() {
+    use pulse::state::State;
+    let a = Scratch::new();
+    let p = "claims/C-0001.md";
+    let root = a.commit(&[(p, &claim("C-0001", "assumed", "S0"))], "root");
+    let tmp = tempfile::tempdir().unwrap();
+    let b_dir = tmp.path().join("clone");
+    git(
+        tmp.path(),
+        &[
+            "clone",
+            "--quiet",
+            a.path().to_str().unwrap(),
+            b_dir.to_str().unwrap(),
+        ],
+    );
+    let state_path = tmp.path().join("state.json");
+    let mut state = State::open(&state_path).unwrap();
+
+    // The first visit, in clone A, sets the one cursor.
+    let ga = a.git();
+    let first = state.visit(&ga, "HEAD", true).unwrap();
+    assert_eq!(first["first_visit"], true, "{first}");
+
+    // Clone B has its own commit on top of the shared root. It is not a first visit: the cursor
+    // A set is B's starting point, and B's report is the change since that root.
+    git(&b_dir, &["checkout", "--quiet", "-b", "work"]);
+    std::fs::write(b_dir.join(p), claim("C-0001", "reported", "S0")).unwrap();
+    git(&b_dir, &["add", "-A"]);
+    git(&b_dir, &["commit", "--quiet", "-m", "B: status"]);
+    let gb = Git::open(&b_dir).unwrap();
+    let in_b = state.visit(&gb, "HEAD", false).unwrap();
+    assert!(in_b.get("first_visit").is_none(), "{in_b}");
+    assert_eq!(in_b["from"], Git::short(&root), "{in_b}");
+    assert_eq!(
+        in_b["status_changes"],
+        serde_json::json!([{"record": "C-0001", "from": "assumed", "to": "reported"}]),
+        "{in_b}"
+    );
+
+    // Advancing in B moves the cursor for A too. B's head is not in A's history, so A is told
+    // that the cursor is not an ancestor of its head, and nothing is compared.
+    state.visit(&gb, "HEAD", true).unwrap();
+    let in_a = state.visit(&ga, "HEAD", false).unwrap();
+    assert_eq!(in_a["history_rewritten"], true, "{in_a}");
+    drop((ga, gb));
+}

@@ -121,6 +121,11 @@ fn snapshot_start_screen() {
         .with_accessibility_check(false)
         .build_ui_state(|ui, app: &mut pulse_ui::PulseApp| app.draw(ui), app);
     h.run();
+    // The path field has the keyboard; a blinking caret would differ from run to run. Set after
+    // the first frames, which apply the theme (as `Win::steady_caret` does).
+    h.ctx
+        .all_styles_mut(|s| s.visuals.text_cursor.blink = false);
+    h.run();
     h.snapshot("window_start");
 }
 

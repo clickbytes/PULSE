@@ -98,6 +98,7 @@ pub fn window_at(tmp: TempDir, repo: PathBuf, state: PathBuf, size: egui::Vec2) 
         _tmp: tmp,
     };
     w.settle();
+    w.steady_caret();
     w
 }
 
@@ -156,10 +157,20 @@ pub fn flat_window() -> Win {
         _tmp: tmp,
     };
     w.settle();
+    w.steady_caret();
     w
 }
 
 impl Win {
+    /// A blinking caret is drawn or not depending on the clock, so a snapshot of a focused text
+    /// field differed from run to run (SNAP-SUGGEST-FLAKE). Called after the first frames, which
+    /// apply the theme; from then on the caret is always drawn.
+    pub fn steady_caret(&mut self) {
+        self.h
+            .ctx
+            .all_styles_mut(|s| s.visuals.text_cursor.blink = false);
+        self.h.run();
+    }
     /// Runs frames until the worker owes no answer (with a timeout), then one more so the
     /// answers are drawn.
     pub fn settle(&mut self) {
