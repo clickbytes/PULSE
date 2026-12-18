@@ -1,6 +1,7 @@
-use super::{snapshot::archive, source, Error, Provider, Result, Workspace};
+use super::{snapshot::archive, source, BTreeMap, Error, Provider, Result, Workspace};
+use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::Path;
 
 fn require_absent(path: &Path) -> Result<()> {
@@ -12,6 +13,35 @@ fn require_absent(path: &Path) -> Result<()> {
             path.display()
         ))),
     }
+}
+
+fn publish_blob(staged: &Path, destination: &mut fs::File, hash: &str, bytes: u64) -> Result<()> {
+    let meta = staged.symlink_metadata()?;
+    if !meta.is_file() || meta.is_symlink() || meta.len() != bytes {
+        return Err(Error("invalid staged snapshot file".into()));
+    }
+    let mut input = fs::File::open(staged)?.take(bytes.saturating_add(1));
+    let mut hasher = Sha256::new();
+    let mut count = 0;
+    let mut buffer = [0; 32768];
+    loop {
+        let length = input.read(&mut buffer)?;
+        if length == 0 {
+            break;
+        }
+        count += length as u64;
+        if count > bytes {
+            return Err(Error("staged snapshot file grew during publication".into()));
+        }
+        let chunk = &buffer[..length];
+        hasher.update(chunk);
+        destination.write_all(chunk)?;
+    }
+    if count != bytes || format!("{:x}", hasher.finalize()) != hash {
+        return Err(Error("staged snapshot digest mismatch".into()));
+    }
+    destination.sync_all()?;
+    Ok(())
 }
 
 impl Workspace {
@@ -87,6 +117,7 @@ impl Workspace {
         }
 
         let stage = tempfile::tempdir_in(&parent)?;
+        let mut blobs = BTreeMap::new();
         for (id, v) in &r.versions {
             if v.provider == Provider::Folder {
                 let local = self
@@ -95,6 +126,11 @@ impl Workspace {
                     .ok_or_else(|| Error(format!("map {id} before copying")))?;
                 source::stage_folder(local, v, stage.path())
                     .map_err(|e| Error(format!("{id}: {}", e.0)))?;
+                blobs.extend(
+                    v.files
+                        .values()
+                        .map(|stamp| (stamp.hash.as_str(), stamp.bytes)),
+                );
             }
         }
 
@@ -102,11 +138,11 @@ impl Workspace {
         fs::create_dir(&dir)?;
         let mut published = Vec::new();
         let result = (|| {
-            for entry in fs::read_dir(stage.path())? {
-                let entry = entry?;
-                let target = dir.join(entry.file_name());
-                fs::hard_link(entry.path(), &target)?;
+            for (hash, bytes) in blobs {
+                let target = dir.join(hash);
+                let mut file = fs::File::create_new(&target)?;
                 published.push(target);
+                publish_blob(&stage.path().join(hash), &mut file, hash, bytes)?;
             }
             receipt.persist_noclobber(&path).map_err(|e| e.error)?;
             Ok(())

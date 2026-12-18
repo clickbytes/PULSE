@@ -62,6 +62,8 @@ cargo run -p pulse -- solution compare $solution --map $map --state $save
 
 Zapis przechowuje manifest, skróty, wersję importera, identyfikator sesji, wybór i braki. Opcja `--keep` zapisuje obok pliku katalog `.files` z kopiami z dostawcy `folder`. Przenoś oba razem. Dla Git potrzebny jest lokalny klon zawierający odpowiedni commit i `--map`. Wartość `view.unavailable` wskazuje źródła, których nie udało się potwierdzić. Samo poprawne otwarcie rozwiązania nie gwarantuje kompletności danych.
 
+PULSE zapisuje i sprawdza kopie plików przed opublikowaniem pliku zapisu. Tworzy pliki kopii bez nadpisywania i bez dowiązań twardych. Jeżeli po przerwaniu operacji został tylko katalog `.files`, ponów zapis pod nową nazwą. Istniejący katalog pozostaje dostępny do sprawdzenia.
+
 ## Zakres i dalszy odbiór
 
 Format v1 jest implementacją w PULSE. Nie był uzgadniany z zewnętrznym wydaniem research-boilerplate. Wykorzystuje istniejące serde, serde_json i sha2 oraz generator ID używany przez UI. Nie wymaga usług ani wtyczek. Obowiązuje limit 4 MiB na podgląd pojedynczego dokumentu lub serii. Większe pliki pozostają w spisie. Duże katalogi wymagają pełnego odczytu i weryfikacji, więc warto zawężać `root`.

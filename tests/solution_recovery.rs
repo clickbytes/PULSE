@@ -123,3 +123,26 @@ fn concurrent_captures_publish_one_complete_receipt() {
     assert!(!reopened.view.unavailable.contains_key("measurements"));
     assert_eq!(fs::read_dir(root).unwrap().count(), 3);
 }
+
+#[test]
+fn retained_capture_reopens_on_default_temp_and_workspace_volumes() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let target = workspace.join("target");
+    let workspace_volume = if target.is_dir() { &target } else { workspace };
+    for temp in [
+        tempfile::tempdir().unwrap(),
+        tempfile::tempdir_in(workspace_volume).unwrap(),
+    ] {
+        let root = temp.path();
+        let (mapping, series) = measurement(root);
+        let workspace = Workspace::load(RAW.into(), &mapping).unwrap();
+        let saved = root.join("snapshot");
+        workspace.save(&saved, true).unwrap();
+        fs::remove_file(series).unwrap();
+        let reopened = Workspace::reopen(&saved, &Mapping::new()).unwrap();
+        assert_eq!(
+            reopened.view.series.values().next().unwrap().samples["A-02"],
+            Some(18.4)
+        );
+    }
+}
