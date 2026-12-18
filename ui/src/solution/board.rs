@@ -30,7 +30,7 @@ impl Studio {
         self.routes.start(ui, w, &self.reviews);
     }
 
-    fn board_contents(&mut self, ui: &mut Ui, l: Lang, w: &SolutionView) {
+    fn board_contents(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
         let history_focus = ui.make_persistent_id("solution-history-focus");
         let restore_focus =
             ui.data_mut(|d| d.remove_temp::<bool>(history_focus).unwrap_or_default());
@@ -187,7 +187,7 @@ impl Studio {
         if narrow {
             if self.drawer {
                 scroll(ui, "drawer", &mut |ui| {
-                    b.browser(ui, &mut self.query, &mut self.global, &mut self.lists)
+                    b.browser(ui, w, &mut self.query, &mut self.global, &mut self.lists)
                 });
             } else {
                 content(ui, &mut b, &mut self.lists)
@@ -208,7 +208,7 @@ impl Studio {
                 };
                 pane(side, &mut |ui| {
                     scroll(ui, "browser", &mut |ui| {
-                        b.browser(ui, &mut self.query, &mut self.global, &mut self.lists)
+                        b.browser(ui, w, &mut self.query, &mut self.global, &mut self.lists)
                     })
                 });
                 pane(size.x - 2. * side - 18., &mut |ui| {
@@ -260,7 +260,14 @@ impl Board<'_> {
             }
         });
     }
-    fn browser(&mut self, ui: &mut Ui, q: &mut String, all: &mut bool, lists: &mut lists::Lists) {
+    fn browser(
+        &mut self,
+        ui: &mut Ui,
+        w: &Arc<SolutionView>,
+        q: &mut String,
+        all: &mut bool,
+        lists: &mut lists::Lists,
+    ) {
         let l = self.l;
         card(ui, l.t("Research", "Badania"), |ui| {
             let mut seen = BTreeSet::new();
@@ -284,17 +291,41 @@ impl Board<'_> {
                 }
             }
         });
-        ui.add(
+        let search = ui.add(
             egui::TextEdit::singleline(q)
                 .hint_text(l.t("Search…", "Szukaj…"))
                 .desired_width(f32::INFINITY),
         );
+        if !self.w.manifest.experiments.is_empty() {
+            search.on_hover_text(l.t(
+                "Search experiment, claim, study, view, or exact sample ID",
+                "Szukaj eksperymentu, twierdzenia, badania, widoku lub dokładnego ID próbki",
+            ));
+        }
         ui.checkbox(all, l.t("Whole solution", "Całe rozwiązanie"));
         let scope = if *all {
             &self.w.manifest.entry
         } else {
             &self.nav.current.node
         };
+        if !self.w.manifest.experiments.is_empty() {
+            let hits = lists.experiments(w, scope, q);
+            ui.weak(format!(
+                "{} · {}",
+                l.t("Experiment results", "Wyniki eksperymentów"),
+                hits.len()
+            ));
+            let range = widgets::page_with_labels(
+                ui,
+                ("experiment-results", scope, q.trim()),
+                hits.len(),
+                l.t("Previous experiments", "Poprzednie eksperymenty"),
+                l.t("Next experiments", "Następne eksperymenty"),
+            );
+            for hit in &hits[range] {
+                self.experiment_hit(ui, hit);
+            }
+        }
         let hits = lists.search(self.w, scope, q);
         ui.weak(format!(
             "{} · {}",
@@ -305,5 +336,46 @@ impl Board<'_> {
         for k in &hits[range] {
             self.row(ui, k)
         }
+    }
+
+    fn experiment_hit(&mut self, ui: &mut Ui, hit: &lists::ExperimentHit) {
+        use pulse::command::ExperimentFocus;
+
+        let detail = hit.claim.as_ref().map_or_else(
+            || hit.study.clone(),
+            |claim| format!("{} · {claim}", hit.study),
+        );
+        let label = if let Some(sample) = &hit.sample {
+            format!("{} · {} · {sample}", hit.experiment, hit.view)
+        } else if hit.view.is_empty() {
+            format!(
+                "{} · {}",
+                hit.experiment,
+                self.l.t("Unavailable", "Niedostępny")
+            )
+        } else {
+            format!("{} · {}", hit.experiment, hit.view)
+        };
+        let selected = self.nav.current.experiment.as_ref().is_some_and(|focus| {
+            focus.id == hit.experiment && focus.view == hit.view && focus.sample == hit.sample
+        });
+        ui.push_id((&hit.experiment, &hit.view, &hit.sample), |ui| {
+            action(
+                ui,
+                selected,
+                &label,
+                Navigate::Experiment {
+                    node: hit.node.clone(),
+                    focus: ExperimentFocus {
+                        id: hit.experiment.clone(),
+                        view: hit.view.clone(),
+                        sample: hit.sample.clone(),
+                        rank: None,
+                    },
+                },
+                &mut self.out,
+            );
+            ui.weak(detail);
+        });
     }
 }

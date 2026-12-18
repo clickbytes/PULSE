@@ -2,10 +2,14 @@
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod discovery;
+pub(super) use discovery::ExperimentHit;
+
 #[derive(Default)]
 pub(super) struct Lists {
     dashboard: Option<(String, Rows)>,
     search: Option<(String, String, Vec<String>)>,
+    experiments: discovery::Discovery,
 }
 #[derive(Default)]
 pub(super) struct Rows {
@@ -34,6 +38,15 @@ impl Lists {
             self.search = Some((node.into(), query.into(), hits));
         }
         &self.search.as_ref().unwrap().2
+    }
+
+    pub fn experiments(
+        &mut self,
+        w: &Arc<SolutionView>,
+        node: &str,
+        query: &str,
+    ) -> &[ExperimentHit] {
+        self.experiments.search(w, node, query)
     }
 }
 impl Rows {
