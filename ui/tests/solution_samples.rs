@@ -240,3 +240,42 @@ fn fifty_thousand_samples_restore_the_exact_page_and_preserve_manual_paging() {
         }
     }
 }
+
+#[test]
+fn signed_preview_keeps_the_selected_measurement_across_filter_and_mode_changes() {
+    let fixture = Fixture::new(
+        br#"{"unit":"ms","threshold":-2,"samples":{"A-01":-9,"A-02":-2,"A-03":null,"A-04":-1}}"#,
+    );
+    let mut h = fixture.open(560.);
+    h.get_by_label("Browse").click();
+    h.run();
+    h.get_by_label(PAPER).click();
+    h.run();
+    h.get_by_label("Samples · absolute magnitude").click();
+    h.run();
+    h.get_by_label("Show signed limit").click_accesskit();
+    h.run();
+    h.get_by_label("Samples · signed limit");
+    h.get_by_label("Dashed line · signed threshold -2 ms");
+    h.get_by_label("A-01  ·  -9 ms · at or below signed threshold");
+    h.get_by_label("A-02  ·  -2 ms · at or below signed threshold");
+    h.get_by_label("A-04  ·  -1 ms · above signed threshold")
+        .focus();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    let status = "Selected sample signed check · above signed threshold";
+    h.get_by_label(status);
+    h.get_by_label("Missing only").click_accesskit();
+    h.run();
+    h.get_by_label("A-03  ·  missing · check unavailable");
+    h.get_by_label("Selected sample is filtered out");
+    h.get_by_label(status);
+    h.get_by_label("Restore source series").click_accesskit();
+    h.run();
+    h.get_by_label("Show signed limit").click_accesskit();
+    h.run();
+    h.get_by_label("Selected sample  ·  A-04  ·  -1 ms");
+    h.get_by_label("A-04  ·  -1 ms");
+    assert!(h.query_all_by_label(status).next().is_none());
+}

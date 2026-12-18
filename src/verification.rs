@@ -232,11 +232,7 @@ impl FrozenSample {
         let (value, result) = match &self.inputs {
             FrozenInputs::Measurement(inputs) => {
                 let value = inputs.value_bits.map(f64::from_bits);
-                let result = match value {
-                    None => CheckResult::Unavailable,
-                    Some(value) if value > threshold => CheckResult::AboveThreshold,
-                    Some(_) => CheckResult::AtOrBelowThreshold,
-                };
+                let result = CheckResult::signed_upper(value, threshold);
                 (value, result)
             }
             FrozenInputs::Experiment(inputs) => {
@@ -266,6 +262,22 @@ pub enum CheckResult {
     AboveThreshold,
     AtOrBelowThreshold,
     Unavailable,
+}
+
+impl CheckResult {
+    /// Compare a document measurement with its inclusive signed upper bound.
+    pub fn signed_upper(value: Option<f64>, threshold: f64) -> Self {
+        match value {
+            Some(value) if value.is_finite() && threshold.is_finite() => {
+                if value > threshold {
+                    Self::AboveThreshold
+                } else {
+                    Self::AtOrBelowThreshold
+                }
+            }
+            _ => Self::Unavailable,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
