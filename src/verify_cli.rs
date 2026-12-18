@@ -87,10 +87,7 @@ pub fn run(args: &[String]) -> Result<Value> {
             None => Mapping::new(),
         };
         let w = Workspace::reopen(&receipt, &map)?;
-        let (Some(key), Some(sample)) = (&w.receipt.selected, &w.receipt.sample) else {
-            return Err(Error("capture a document and sample first".into()));
-        };
-        let target = FrozenSample::from_workspace(&w, key, sample)?;
+        let target = FrozenSample::from_receipt(&w)?;
         let request = Action::Queue {
             target: Box::new(target),
             requested_by: take(&mut args, "--actor")?,

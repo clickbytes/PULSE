@@ -209,8 +209,12 @@ impl Studio {
                         "Requires complete live sources",
                         "Wymagane kompletne bieżące źródła",
                     ));
+                    let can_save = pins::snapshot_hint(ui, l, &self.nav.current);
                     if ui
-                        .button(l.t("Save new snapshot", "Zapisz nową sesję"))
+                        .add_enabled(
+                            can_save,
+                            egui::Button::new(l.t("Save new snapshot", "Zapisz nową sesję")),
+                        )
                         .clicked()
                     {
                         let file = self.save_path.clone();
@@ -218,12 +222,7 @@ impl Studio {
                         let selection = self.nav.current.clone();
                         let confirm = eligible && std::mem::take(&mut self.confirm);
                         self.run(move || {
-                            w.save_selection(
-                                Path::new(&file),
-                                keep,
-                                selection.document,
-                                selection.sample,
-                            )?;
+                            pins::save(&w, Path::new(&file), keep, selection)?;
                             let visit = confirm
                                 .then(|| Visit::from_snapshot(file.clone(), &w))
                                 .transpose()?;

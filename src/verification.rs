@@ -1,6 +1,7 @@
 //! Durable state for deterministic local sample checks.
 use crate::{
     git::Error,
+    rules::Method,
     solution::{digest, Workspace},
 };
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
@@ -9,8 +10,10 @@ use std::{path::Path, time::Duration};
 
 #[cfg(test)]
 mod crash_tests;
+mod experiment;
 pub mod handoff;
 pub mod paths;
+pub use experiment::FrozenExperiment;
 
 type Result<T> = std::result::Result<T, Error>;
 const POLICY: &str = "sample-threshold/1";
@@ -32,7 +35,7 @@ pub struct FrozenInput {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Inputs {
+struct MeasurementInputs {
     lab: String,
     solution: String,
     manifest_hash: String,
@@ -46,13 +49,44 @@ struct Inputs {
     policy: String,
 }
 
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(untagged)]
+enum FrozenInputs {
+    Measurement(Box<MeasurementInputs>),
+    Experiment(Box<FrozenExperiment>),
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct FrozenSample {
-    inputs: Inputs,
+    inputs: FrozenInputs,
     hash: String,
 }
 
+fn freeze_file(workspace: &Workspace, repository: &str, path: &str) -> Result<FrozenInput> {
+    let version = workspace
+        .receipt
+        .versions
+        .get(repository)
+        .ok_or_else(|| Error(format!("missing frozen revision for {repository}")))?;
+    let stamp = version
+        .files
+        .get(path)
+        .ok_or_else(|| Error(format!("missing frozen input {repository}/{path}")))?;
+    Ok(FrozenInput {
+        repository: repository.into(),
+        path: path.into(),
+        revision: version.revision.clone(),
+        hash: stamp.hash.clone(),
+        bytes: stamp.bytes,
+    })
+}
+
 impl FrozenSample {
+    fn new(inputs: FrozenInputs) -> Result<Self> {
+        let hash = digest(&serde_json::to_vec(&inputs)?);
+        Ok(Self { inputs, hash })
+    }
+
     pub fn from_workspace(workspace: &Workspace, document: &str, sample: &str) -> Result<Self> {
         let doc = workspace
             .view
@@ -75,66 +109,85 @@ impl FrozenSample {
             .samples
             .get(sample)
             .ok_or_else(|| Error("verification sample unavailable".into()))?;
-        let pin = |repository: &str, path: &str| {
-            let version = workspace
-                .receipt
-                .versions
-                .get(repository)
-                .ok_or_else(|| Error(format!("missing frozen revision for {repository}")))?;
-            let stamp = version
-                .files
-                .get(path)
-                .ok_or_else(|| Error(format!("missing frozen input {repository}/{path}")))?;
-            Ok::<_, Error>(FrozenInput {
-                repository: repository.into(),
-                path: path.into(),
-                revision: version.revision.clone(),
-                hash: stamp.hash.clone(),
-                bytes: stamp.bytes,
-            })
-        };
-        let inputs = Inputs {
+        let inputs = MeasurementInputs {
             lab: workspace.manifest.lab_id.clone(),
             solution: workspace.manifest.solution_id.clone(),
             manifest_hash: workspace.receipt.manifest_hash.clone(),
             document: document.into(),
-            document_input: pin(&doc.repo, &doc.path)?,
-            measurement: pin(repository, path)?,
+            document_input: freeze_file(workspace, &doc.repo, &doc.path)?,
+            measurement: freeze_file(workspace, repository, path)?,
             sample: sample.into(),
             value_bits: value.map(f64::to_bits),
             threshold_bits: series.threshold.to_bits(),
             unit: series.unit.clone(),
             policy: POLICY.into(),
         };
-        let hash = digest(&serde_json::to_vec(&inputs)?);
-        Ok(Self { inputs, hash })
+        Self::new(FrozenInputs::Measurement(Box::new(inputs)))
     }
 
     fn validate(&self) -> Result<()> {
-        if self.inputs.policy != POLICY
-            || self.hash != digest(&serde_json::to_vec(&self.inputs)?)
-            || !self.threshold().is_finite()
-            || self.value().is_some_and(|value| !value.is_finite())
-        {
+        if self.hash != digest(&serde_json::to_vec(&self.inputs)?) {
             return Err(Error("invalid frozen verification inputs".into()));
         }
-        Ok(())
+        match &self.inputs {
+            FrozenInputs::Measurement(inputs)
+                if inputs.policy == POLICY
+                    && self.threshold().is_finite()
+                    && self.value().is_none_or(f64::is_finite) =>
+            {
+                Ok(())
+            }
+            FrozenInputs::Measurement(_) => Err(Error("invalid frozen verification inputs".into())),
+            FrozenInputs::Experiment(inputs) => inputs.validate(),
+        }
     }
 
     pub fn lab(&self) -> &str {
-        &self.inputs.lab
+        match &self.inputs {
+            FrozenInputs::Measurement(inputs) => &inputs.lab,
+            FrozenInputs::Experiment(inputs) => &inputs.lab,
+        }
     }
 
     pub fn solution(&self) -> &str {
-        &self.inputs.solution
+        match &self.inputs {
+            FrozenInputs::Measurement(inputs) => &inputs.solution,
+            FrozenInputs::Experiment(inputs) => &inputs.solution,
+        }
     }
 
+    /// The legacy document key, or an empty string for experiment targets.
     pub fn document(&self) -> &str {
-        &self.inputs.document
+        self.document_key().unwrap_or_default()
+    }
+
+    pub fn document_key(&self) -> Option<&str> {
+        self.measurement().map(|inputs| inputs.document.as_str())
+    }
+
+    fn measurement(&self) -> Option<&MeasurementInputs> {
+        match &self.inputs {
+            FrozenInputs::Measurement(inputs) => Some(inputs),
+            FrozenInputs::Experiment(_) => None,
+        }
+    }
+
+    pub fn experiment(&self) -> Option<&FrozenExperiment> {
+        match &self.inputs {
+            FrozenInputs::Measurement(_) => None,
+            FrozenInputs::Experiment(inputs) => Some(inputs),
+        }
+    }
+
+    pub fn method(&self) -> Option<Method> {
+        self.experiment().map(|inputs| inputs.selection.method)
     }
 
     pub fn sample(&self) -> &str {
-        &self.inputs.sample
+        match &self.inputs {
+            FrozenInputs::Measurement(inputs) => &inputs.sample,
+            FrozenInputs::Experiment(inputs) => &inputs.selection.sample,
+        }
     }
 
     pub fn hash(&self) -> &str {
@@ -142,15 +195,57 @@ impl FrozenSample {
     }
 
     pub fn unit(&self) -> &str {
-        &self.inputs.unit
+        match &self.inputs {
+            FrozenInputs::Measurement(inputs) => &inputs.unit,
+            FrozenInputs::Experiment(inputs) => inputs.selection.method.unit(),
+        }
     }
 
     pub fn value(&self) -> Option<f64> {
-        self.inputs.value_bits.map(f64::from_bits)
+        match &self.inputs {
+            FrozenInputs::Measurement(inputs) => inputs.value_bits.map(f64::from_bits),
+            FrozenInputs::Experiment(inputs) => inputs.evaluate().ok(),
+        }
     }
 
     pub fn threshold(&self) -> f64 {
-        f64::from_bits(self.inputs.threshold_bits)
+        match &self.inputs {
+            FrozenInputs::Measurement(inputs) => f64::from_bits(inputs.threshold_bits),
+            FrozenInputs::Experiment(inputs) => inputs.threshold(),
+        }
+    }
+
+    fn observe(&self) -> Result<Observation> {
+        self.validate()?;
+        let threshold = self.threshold();
+        let (value, result) = match &self.inputs {
+            FrozenInputs::Measurement(inputs) => {
+                let value = inputs.value_bits.map(f64::from_bits);
+                let result = match value {
+                    None => CheckResult::Unavailable,
+                    Some(value) if value > threshold => CheckResult::AboveThreshold,
+                    Some(_) => CheckResult::AtOrBelowThreshold,
+                };
+                (value, result)
+            }
+            FrozenInputs::Experiment(inputs) => {
+                let value = inputs.evaluate()?;
+                let result = if inputs.selection.method.exceeds(value, threshold) {
+                    CheckResult::AboveThreshold
+                } else {
+                    CheckResult::AtOrBelowThreshold
+                };
+                (Some(value), result)
+            }
+        };
+        Ok(Observation {
+            input_hash: self.hash.clone(),
+            value,
+            unit: self.unit().into(),
+            threshold,
+            result,
+            method: self.method(),
+        })
     }
 }
 
@@ -169,6 +264,8 @@ pub struct Observation {
     pub unit: String,
     pub threshold: f64,
     pub result: CheckResult,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<Method>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -429,7 +526,7 @@ fn decode_task(data: &str) -> Result<Task> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct StoredTarget {
-        inputs: Inputs,
+        inputs: FrozenInputs,
         hash: String,
     }
 
@@ -497,21 +594,7 @@ fn apply(tx: &Transaction<'_>, command_id: &str, action: &Action) -> Result<Outc
             if attempt.observation.is_some() {
                 return Err(Error("verification attempt already finished".into()));
             }
-            task.target.validate()?;
-            let value = task.target.value();
-            let threshold = task.target.threshold();
-            let result = match value {
-                None => CheckResult::Unavailable,
-                Some(value) if value > threshold => CheckResult::AboveThreshold,
-                Some(_) => CheckResult::AtOrBelowThreshold,
-            };
-            let observation = Observation {
-                input_hash: task.target.hash.clone(),
-                value,
-                unit: task.target.unit().into(),
-                threshold,
-                result,
-            };
+            let observation = task.target.observe()?;
             attempt.observation = Some(observation.clone());
             Outcome::Finished { observation }
         }

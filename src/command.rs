@@ -13,6 +13,38 @@ pub struct Location {
     pub node: String,
     pub document: Option<String>,
     pub sample: Option<String>,
+    pub experiment: Option<ExperimentFocus>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentFocus {
+    pub id: String,
+    pub view: String,
+    pub sample: Option<String>,
+    /// None for a retained selection outside this view, or if no row is selected.
+    pub rank: Option<usize>,
+}
+impl ExperimentFocus {
+    pub fn visible_sample(&self) -> Option<&str> {
+        self.rank.and(self.sample.as_deref())
+    }
+    fn matches_revision(
+        &self,
+        old: &crate::view::SolutionView,
+        new: &crate::view::SolutionView,
+    ) -> bool {
+        let (Some(a), Some(b)) = (
+            old.view.experiments.get(&self.id),
+            new.view.experiments.get(&self.id),
+        ) else {
+            return false;
+        };
+        old.receipt.manifest_hash == new.receipt.manifest_hash
+            && a.repo == b.repo
+            && old.receipt.versions[&a.repo].revision == new.receipt.versions[&b.repo].revision
+            && a.manifest.hash == b.manifest.hash
+            && a.dataset.hash == b.dataset.hash
+    }
 }
 
 #[derive(Debug, Default)]
@@ -29,7 +61,14 @@ pub enum Navigate {
     Document(String),
     Close(String),
     Sample(String),
-    DocumentSample { document: String, sample: String },
+    DocumentSample {
+        document: String,
+        sample: String,
+    },
+    Experiment {
+        node: String,
+        focus: ExperimentFocus,
+    },
     Back,
     Forward,
 }
@@ -70,6 +109,12 @@ impl Navigation {
                     }
                 }
             }
+            if let Some(focus) = &location.experiment {
+                if !focus.matches_revision(old, new) {
+                    missing.insert(format!("Experiment revision unavailable: {}", focus.id));
+                    return false;
+                }
+            }
             if !known_node(&location.node) {
                 missing.insert(format!("Research node unavailable: {}", location.node));
                 return false;
@@ -79,6 +124,7 @@ impl Navigation {
         if !update(&mut self.current) {
             self.current.document = None;
             self.current.sample = None;
+            self.current.experiment = None;
             if !known_node(&self.current.node) {
                 self.current.node.clone_from(&new.manifest.entry);
             }
@@ -116,6 +162,35 @@ impl Navigation {
         let forward = matches!(action, Navigate::Forward);
         match action {
             Navigate::Node(id) if view.manifest.nodes.iter().any(|n| n.id == id) => next.node = id,
+            Navigate::Experiment { node, mut focus } => {
+                let reference = view
+                    .manifest
+                    .experiments
+                    .iter()
+                    .find(|e| e.id == focus.id)
+                    .ok_or_else(|| Error("unknown experiment".into()))?;
+                if !view.manifest.scope(&node).contains(&reference.node) {
+                    return Err(Error("experiment outside study".into()));
+                }
+                focus.rank = None;
+                if let Some(exp) = view.view.experiments.get(&focus.id) {
+                    let selected = exp
+                        .evaluation
+                        .views
+                        .get(&focus.view)
+                        .ok_or_else(|| Error("experiment view unavailable".into()))?;
+                    if let Some(sample) = &focus.sample {
+                        if !exp.evaluation.samples.contains_key(sample) {
+                            return Err(Error("experiment sample unavailable".into()));
+                        }
+                        focus.rank = selected.ids.iter().position(|k| k == sample);
+                    }
+                } else if focus.sample.is_some() || !focus.view.is_empty() {
+                    return Err(Error("experiment unavailable".into()));
+                }
+                next.node = node;
+                next.experiment = Some(focus);
+            }
             Navigate::Document(key) => {
                 if self.current.document.as_ref() == Some(&key) {
                     return Ok(());

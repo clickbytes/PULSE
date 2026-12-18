@@ -98,3 +98,7 @@ cargo run -p pulse-ui -- docs/examples/experiments/research.solution.json --map 
 W SEED przełącz `coarse` na `fine` i wybierz **Pierwsze przekroczenie**. S013 ma odchylenie +0,34% przy progu ±0,2%. Powrót do `coarse` pokazuje brak wybranej próbki, ponieważ ten widok obejmuje 9 z 17 punktów. Przełączenie na SYNAPSE zmienia regułę. Tam S013 mieści się w budżecie z zapasem 1 ms, a S002 przekracza go o 4 ms. Przy ocenie liczy się znak wyniku. Na wykresie kwadrat oznacza przekroczenie, a pierścień wskazuje wybraną próbkę. Te same punkty można wybierać klawiaturą.
 
 Rozwiń **Wejścia eksperymentu**, żeby sprawdzić wersję źródła i skróty obu plików. [Kontrakt eksperymentów](EXPERIMENTS.md) opisuje obsługiwane metody i sposób sprawdzania wejść.
+
+Po wybraniu S013 w widoku `fine` przejdź do **Konfiguracji**, podaj nową nazwę pliku i zaznacz zachowanie kopii. Po ponownym otwarciu zapisu PULSE przywróci ten sam eksperyment, widok i próbkę. Gdy wybrana próbka jest poza bieżącym widokiem, zapis i zlecenie sprawdzenia są niedostępne. Odzyskaj ją przez powrót do `fine` lub przycisk **Wstecz**.
+
+W **Weryfikacji** podaj ścieżkę nowej bazy poza katalogami źródeł i imię operatora. Zleć sprawdzenie i wykonaj je. Wynik odpowiada jednej obserwacji. Znaczenie wyniku dla tezy wymaga osobnej oceny. [Odtwarzanie próbek](EXPERIMENT-REPLAY.md) i [reguły sprawdzania](EXPERIMENT-CHECKS.md) opisują też polecenia CLI.

@@ -322,6 +322,9 @@ fn source(
     let task = read_task(connection, task)?
         .ok_or_else(|| Error("handoff source task unavailable".into()))?;
     let target = &task.target;
+    let inputs = target
+        .measurement()
+        .ok_or_else(|| Error("handoff payloads are unavailable for experiment checks".into()))?;
     let pins_match = |input: &FrozenInput| {
         workspace
             .receipt
@@ -343,16 +346,16 @@ fn source(
             doc.measurement.as_deref().is_some_and(|key| {
                 key == format!(
                     "{}/{}",
-                    target.inputs.measurement.repository, target.inputs.measurement.path
+                    inputs.measurement.repository, inputs.measurement.path
                 ) && workspace.view.series.contains_key(key)
             })
         })
         .ok_or_else(|| Error("handoff source document or sample unavailable".into()))?;
     if target.lab() != workspace.manifest.lab_id
         || target.solution() != workspace.manifest.solution_id
-        || target.inputs.manifest_hash != workspace.receipt.manifest_hash
-        || !pins_match(&target.inputs.document_input)
-        || !pins_match(&target.inputs.measurement)
+        || inputs.manifest_hash != workspace.receipt.manifest_hash
+        || !pins_match(&inputs.document_input)
+        || !pins_match(&inputs.measurement)
     {
         return Err(Error(
             "handoff source pins changed or belong to another solution".into(),
@@ -368,6 +371,9 @@ fn source(
 }
 
 fn assessed_payload(target: &FrozenSample, attempt: &Attempt) -> Result<HandoffPayload> {
+    let inputs = target
+        .measurement()
+        .ok_or_else(|| Error("handoff payloads are unavailable for experiment checks".into()))?;
     let assessment = attempt
         .assessment
         .as_ref()
@@ -389,8 +395,8 @@ fn assessed_payload(target: &FrozenSample, attempt: &Attempt) -> Result<HandoffP
         threshold: observation.threshold,
         result: observation.result,
         input_hash: target.hash().into(),
-        document: target.inputs.document_input.clone(),
-        measurement: target.inputs.measurement.clone(),
+        document: inputs.document_input.clone(),
+        measurement: inputs.measurement.clone(),
     };
     Ok(payload)
 }

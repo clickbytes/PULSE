@@ -5,6 +5,7 @@ mod controls;
 mod exchange;
 mod lists;
 mod navigation;
+mod pins;
 mod reviews;
 mod visits;
 mod widgets;
@@ -368,7 +369,23 @@ impl Studio {
             self.global = false;
             self.nav = Navigation::default();
             self.nav.current.node = w.manifest.entry.clone();
-            if let Some(key) = w.receipt.selected.clone() {
+            if let Some(pin) = &w.receipt.experiment_selection {
+                self.nav.current.node = pin.node.clone();
+                if let Err(e) = self.nav.apply(&w, pins::navigate(pin)) {
+                    let reason = match &w.experiment_selection {
+                        Some(ExperimentReplay::Unavailable { reason }) => reason.as_str(),
+                        _ => &e.0,
+                    };
+                    self.nav.current.experiment = Some(pulse::command::ExperimentFocus {
+                        id: pin.experiment.clone(),
+                        view: pin.view.clone(),
+                        sample: Some(pin.sample.clone()),
+                        rank: None,
+                    });
+                    self.error(format!("{} · {}", pin.identity, reason));
+                }
+                self.nav.history.clear();
+            } else if let Some(key) = w.receipt.selected.clone() {
                 if let Err(e) = self.nav.apply(&w, Navigate::Document(key)) {
                     self.error(e)
                 } else if let Some(id) = w.receipt.sample.clone() {

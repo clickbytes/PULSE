@@ -10,12 +10,7 @@ use widgets::{
     reveal_focus,
 };
 
-#[derive(Clone, Default)]
-struct Cursor {
-    view: String,
-    selected: Option<String>,
-    rank: Option<usize>,
-}
+use pulse::command::ExperimentFocus;
 impl Board<'_> {
     pub(super) fn experiments(&mut self, ui: &mut Ui) -> bool {
         let l = self.l;
@@ -30,11 +25,9 @@ impl Board<'_> {
             return false;
         }
         ui.strong(l.t("Experiment results", "Wyniki eksperymentów"));
-        let picker = ui.make_persistent_id(("experiment", &self.nav.current.node));
-        let mut selected = ui
-            .data(|d| d.get_temp::<String>(picker))
-            .filter(|id| refs.iter().any(|e| &e.id == id))
-            .unwrap_or_else(|| refs[0].id.clone());
+        let current = self.nav.current.experiment.as_ref();
+        let initial = current.map_or(&refs[0].id, |c| &c.id);
+        let mut selected = initial.clone();
         ui.horizontal_wrapped(|ui| {
             for e in &refs {
                 reveal_focus(ui.selectable_value(
@@ -44,10 +37,25 @@ impl Board<'_> {
                 ));
             }
         });
-        ui.data_mut(|d| d.insert_temp(picker, selected.clone()));
+        let switched = &selected != initial;
+        let prior = if switched {
+            self.nav
+                .history
+                .iter()
+                .rev()
+                .filter_map(|loc| loc.experiment.as_ref())
+                .find(|c| c.id == selected)
+        } else {
+            current
+        };
+        let mut cursor = prior.cloned().unwrap_or_else(|| ExperimentFocus {
+            id: selected.clone(),
+            ..Default::default()
+        });
+        let mut changed = switched;
         if let Some(exp) = self.w.view.experiments.get(&selected) {
             let revision = &self.w.receipt.versions[&exp.repo].revision;
-            ui.push_id(
+            let edit = ui.push_id(
                 (
                     &exp.id,
                     &exp.repo,
@@ -55,8 +63,9 @@ impl Board<'_> {
                     &exp.manifest.hash,
                     &exp.dataset.hash,
                 ),
-                |ui| experiment(ui, l, exp, revision),
+                |ui| experiment(ui, l, exp, revision, &mut cursor),
             );
+            changed |= edit.inner;
         } else {
             ui.colored_label(
                 theme::AMBER(),
@@ -66,16 +75,26 @@ impl Board<'_> {
                 ui.label(e);
             }
         }
+        if changed {
+            self.out = Some(Navigate::Experiment {
+                node: self.nav.current.node.clone(),
+                focus: cursor,
+            });
+        }
         true
     }
 }
 
-fn experiment(ui: &mut Ui, l: Lang, exp: &Experiment, revision: &str) {
+fn experiment(
+    ui: &mut Ui,
+    l: Lang,
+    exp: &Experiment,
+    revision: &str,
+    cursor: &mut ExperimentFocus,
+) -> bool {
     let e = &exp.evaluation;
-    let key = ui.make_persistent_id("cursor");
-    let mut cursor = ui.data(|d| d.get_temp::<Cursor>(key)).unwrap_or_default();
     let Some(first) = e.views.keys().next() else {
-        return;
+        return false;
     };
     if !e.views.contains_key(&cursor.view) {
         cursor.view = first.clone()
@@ -111,6 +130,7 @@ fn experiment(ui: &mut Ui, l: Lang, exp: &Experiment, revision: &str) {
         identifier(ui, &exp.dataset.path, &exp.dataset.hash);
         identifier(ui, "CSV SHA-256", &e.dataset.sha256);
     });
+    let original = cursor.clone();
     let old = cursor.view.clone();
     ui.horizontal_wrapped(|ui| {
         for (name, v) in &e.views {
@@ -125,7 +145,7 @@ fn experiment(ui: &mut Ui, l: Lang, exp: &Experiment, revision: &str) {
     let page_key = ("view-rows", &cursor.view);
     if cursor.view != old {
         cursor.rank = cursor
-            .selected
+            .sample
             .as_ref()
             .and_then(|id| v.ids.iter().position(|k| k == id));
         if let Some(rank) = cursor.rank {
@@ -155,7 +175,7 @@ fn experiment(ui: &mut Ui, l: Lang, exp: &Experiment, revision: &str) {
         if let Some(&rank) = v.exceedances.first() {
             if reveal_focus(ui.button(l.t("First exceedance", "Pierwsze przekroczenie"))).clicked()
             {
-                cursor.selected = Some(v.ids[rank].clone());
+                cursor.sample = Some(v.ids[rank].clone());
                 cursor.rank = Some(rank);
                 widgets::show_item(ui, page_key, rank);
             }
@@ -178,7 +198,7 @@ fn experiment(ui: &mut Ui, l: Lang, exp: &Experiment, revision: &str) {
         ui,
         l,
         &points,
-        cursor.selected.as_deref(),
+        cursor.sample.as_deref(),
         &limits,
         v.max_abs,
         unit,
@@ -195,17 +215,17 @@ fn experiment(ui: &mut Ui, l: Lang, exp: &Experiment, revision: &str) {
                 egui::RichText::new(&p.label)
             };
             let response =
-                reveal_focus(ui.selectable_label(cursor.selected.as_deref() == Some(p.id), text));
+                reveal_focus(ui.selectable_label(cursor.sample.as_deref() == Some(p.id), text));
             if response.clicked() {
                 focus = Some(rank)
             }
         }
     });
     if let Some(i) = focus {
-        cursor.selected = Some(points[i].id.to_string());
+        cursor.sample = Some(points[i].id.to_string());
         cursor.rank = Some(range.start + i);
     }
-    if let Some(id) = &cursor.selected {
+    if let Some(id) = &cursor.sample {
         if cursor.rank.is_none() {
             ui.colored_label(
                 theme::AMBER(),
@@ -218,7 +238,7 @@ fn experiment(ui: &mut Ui, l: Lang, exp: &Experiment, revision: &str) {
             details(ui, l, e, &e.samples[id], unit);
         }
     }
-    ui.data_mut(|d| d.insert_temp(key, cursor));
+    original != *cursor
 }
 
 fn signed(value: f64, unit: &str) -> String {

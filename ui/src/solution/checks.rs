@@ -2,9 +2,7 @@
 use super::*;
 #[cfg(test)]
 mod tests;
-use pulse::verification::{
-    paths, Action, CheckResult, Decision, FrozenSample, Task, VerificationStore,
-};
+use pulse::verification::{paths, Action, CheckResult, Decision, Task, VerificationStore};
 use std::collections::BTreeMap;
 use widgets::{card, identifier, reveal_focus, Lang};
 
@@ -51,11 +49,10 @@ impl Studio {
                 {
                     reload = true
                 }
-                let location = &self.nav.current;
-                if let (Some(key), Some(id)) = (&location.document, &location.sample) {
-                    match FrozenSample::from_workspace(w, key, id) {
+                if let Some(choice) = pins::target(w, &self.nav.current, l) {
+                    match choice {
                         Ok(target) => {
-                            summary(ui, l, &target);
+                            pins::summary(ui, l, &target);
                             if reveal_focus(ui.add_enabled(
                                 ready,
                                 egui::Button::new(
@@ -76,8 +73,8 @@ impl Studio {
                     }
                 } else {
                     ui.weak(l.t(
-                        "Select a sample in a document to queue a check.",
-                        "Wybierz próbkę w dokumencie, aby zlecić sprawdzenie.",
+                        "Select a sample in a document or experiment to queue a check.",
+                        "Wybierz próbkę w dokumencie lub eksperymencie, aby zlecić sprawdzenie.",
                     ));
                 }
             });
@@ -92,19 +89,17 @@ impl Studio {
                 {
                     continue;
                 }
-                let exact = FrozenSample::from_workspace(w, frozen.document(), frozen.sample())
-                    .is_ok_and(|s| s == *frozen);
+                let exact = frozen.matches_workspace(w);
                 ui.push_id(&task.id, |ui| {
                     card(ui, &task.id, |ui| {
-                        summary(ui, l, frozen);
+                        pins::summary(ui, l, frozen);
                         if exact {
                             if reveal_focus(
                                 ui.button(l.t("Show pinned sample", "Pokaż przypiętą próbkę")),
                             )
                             .clicked()
                             {
-                                show =
-                                    Some((frozen.document().to_owned(), frozen.sample().to_owned()))
+                                show = Some(pins::source(frozen))
                             }
                         } else {
                             ui.colored_label(
@@ -120,6 +115,22 @@ impl Studio {
                             identifier(ui, &attempt.requested_by, &attempt.id);
                             if let Some(obs) = &attempt.observation {
                                 let text = match obs.result {
+                                    CheckResult::AboveThreshold
+                                        if obs.method == Some(pulse::rules::Method::ExpV1) =>
+                                    {
+                                        l.t(
+                                            "Absolute error exceeds limit",
+                                            "Błąd bezwzględny przekracza próg",
+                                        )
+                                    }
+                                    CheckResult::AtOrBelowThreshold
+                                        if obs.method == Some(pulse::rules::Method::ExpV1) =>
+                                    {
+                                        l.t(
+                                            "Absolute error within limit",
+                                            "Błąd bezwzględny w granicach progu",
+                                        )
+                                    }
                                     CheckResult::AboveThreshold => {
                                         l.t("Above threshold", "Powyżej progu")
                                     }
@@ -225,14 +236,8 @@ impl Studio {
                 });
             }
         });
-        if let Some((key, id)) = show {
-            match self.nav.apply(
-                w,
-                Navigate::DocumentSample {
-                    document: key,
-                    sample: id,
-                },
-            ) {
+        if let Some(command) = show {
+            match self.nav.apply(w, command) {
                 Ok(()) => self.checks.shown = false,
                 Err(e) => self.error(e),
             }
@@ -299,19 +304,4 @@ impl Studio {
         self.checks.loaded = path;
         self.checks.tasks = tasks;
     }
-}
-fn summary(ui: &mut Ui, l: Lang, target: &FrozenSample) {
-    ui.label(format!("{} / {}", target.document(), target.sample()));
-    let value = target
-        .value()
-        .map(|x| x.to_string())
-        .unwrap_or_else(|| l.t("missing", "brak").into());
-    ui.label(format!(
-        "{value} {} · {} {} {}",
-        target.unit(),
-        l.t("threshold", "próg"),
-        target.threshold(),
-        target.unit()
-    ));
-    identifier(ui, l.t("Inputs", "Wejścia"), target.hash());
 }

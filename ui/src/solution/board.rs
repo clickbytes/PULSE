@@ -127,15 +127,21 @@ impl Studio {
                     } else {
                         w.manifest.widgets.as_slice()
                     };
-                    let first = self.basis != Basis::Previous;
-                    let order = first.then_some(Widget::Changes).into_iter().chain(
+                    let pinned = b.nav.current.experiment.is_some();
+                    let priority = [
+                        pinned.then_some(Widget::Measurements),
+                        (self.basis != Basis::Previous).then_some(Widget::Changes),
+                    ];
+                    let order = priority.into_iter().flatten().chain(
                         kinds
                             .iter()
                             .copied()
-                            .filter(|k| !first || *k != Widget::Changes),
+                            .filter(|k| !priority.contains(&Some(*k))),
                     );
                     for kind in order {
-                        if self.prefs.hidden.contains(&kind) {
+                        if self.prefs.hidden.contains(&kind)
+                            && !(kind == Widget::Measurements && pinned)
+                        {
                             continue;
                         }
                         ui.push_id(kind as u8, |ui| {
