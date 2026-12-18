@@ -145,12 +145,63 @@ pub enum HandoffOutcome {
     Withdrawn { withdrawal: Withdrawal },
 }
 
+/// A local operator can inspect their own solution's entire audit history.
+/// Recipient-facing clients must still use handoff_for.
+#[derive(Debug, Serialize)]
+pub struct Exchange {
+    pub enabled: bool,
+    pub generation: i64,
+    pub records: Vec<Handoff>,
+}
+impl Exchange {
+    pub fn fingerprint(&self) -> Result<String> {
+        Ok(digest(&serde_json::to_vec(self)?))
+    }
+}
+fn exchange(connection: &Connection, workspace: &Workspace) -> Result<Exchange> {
+    let (enabled, generation) = policy(connection, workspace)?;
+    let mut statement = connection
+        .prepare("SELECT state FROM handoffs ORDER BY rowid DESC")
+        .map_err(storage)?;
+    let rows = statement
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(storage)?;
+    let mut records = Vec::new();
+    for row in rows {
+        let record: Handoff = serde_json::from_str(&row.map_err(storage)?)?;
+        if record.lab == workspace.manifest.lab_id
+            && record.solution == workspace.manifest.solution_id
+        {
+            records.push(record)
+        }
+    }
+    Ok(Exchange {
+        enabled,
+        generation,
+        records,
+    })
+}
 impl VerificationStore {
+    pub fn exchange(&self, workspace: &Workspace) -> Result<Exchange> {
+        let tx = self.connection.unchecked_transaction().map_err(storage)?;
+        let result = exchange(&tx, workspace)?;
+        tx.commit().map_err(storage)?;
+        Ok(result)
+    }
     pub fn execute_handoff(
         &mut self,
         command_id: &str,
         workspace: &Workspace,
         action: &HandoffAction,
+    ) -> Result<HandoffOutcome> {
+        self.execute_handoff_checked(command_id, workspace, action, None)
+    }
+    pub fn execute_handoff_checked(
+        &mut self,
+        command_id: &str,
+        workspace: &Workspace,
+        action: &HandoffAction,
+        expected: Option<&str>,
     ) -> Result<HandoffOutcome> {
         required(command_id, "handoff command ID")?;
         let scope = (&workspace.manifest.lab_id, &workspace.manifest.solution_id);
@@ -172,6 +223,13 @@ impl VerificationStore {
                 return Err(Error("conflicting handoff command ID".into()));
             }
             return Ok(serde_json::from_str(&outcome)?);
+        }
+        if let Some(expected) = expected {
+            if exchange(&tx, workspace)?.fingerprint()? != expected {
+                return Err(Error(
+                    "handoff history changed, reload before deciding".into(),
+                ));
+            }
         }
         let outcome = apply(&tx, command_id, workspace, action)?;
         tx.execute(

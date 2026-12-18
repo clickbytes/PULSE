@@ -1,10 +1,14 @@
 use super::*;
+use pulse::solution::Mention;
 
 impl Board<'_> {
     pub(super) fn document(&mut self, ui: &mut Ui, d: &Document) {
         let l = self.l;
         crate::widgets::record_title(ui, d.fields.get("title").unwrap_or(&d.id));
         ui.weak(format!("{} / {}", d.repo, d.path));
+        if let Some(key) = self.nav.current.document.as_deref() {
+            self.relationships(ui, relations::EntityKind::Document, key);
+        }
         if let Some(key) = &d.measurement {
             card(ui, key, |ui| {
                 series(
@@ -15,6 +19,7 @@ impl Board<'_> {
                     &mut self.out,
                 );
                 let uses = &self.w.view.consumers[key];
+                self.relationships(ui, relations::EntityKind::Measurement, key);
                 if uses.len() > 1 {
                     ui.colored_label(
                         theme::AMBER(),
@@ -61,12 +66,18 @@ impl Board<'_> {
         }
         if !d.links.is_empty() {
             card(ui, l.t("Mentions", "Wzmianki"), |ui| {
-                for (alias, keys) in &d.links {
-                    if keys.is_empty() {
-                        ui.weak(format!("{alias} · ?"));
-                    }
-                    for k in keys {
-                        self.row(ui, k);
+                for (alias, mention) in &d.links {
+                    match mention {
+                        Mention::Missing => {
+                            ui.weak(format!("{alias} · {}", l.t("Unavailable", "Niedostępne")));
+                        }
+                        Mention::Resolved { key } => self.row(ui, key),
+                        Mention::Ambiguous { candidates } => {
+                            ui.weak(format!(
+                                "{alias} · {candidates} {}",
+                                l.t("candidates in Relationships", "kandydatów w Relacjach")
+                            ));
+                        }
                     }
                 }
             });

@@ -25,7 +25,12 @@ impl Studio {
                     self.settings = true
                 }
                 if ui.button(l.t("Research", "Badania")).clicked() {
-                    self.settings = false
+                    self.settings = false;
+                    self.checks.shown = false;
+                }
+                if ui.button(l.t("Checks", "Weryfikacja")).clicked() {
+                    self.settings = false;
+                    self.checks.shown = true;
                 }
                 if ui
                     .add_enabled(
@@ -95,6 +100,7 @@ impl Studio {
             });
             if let Some(w) = w {
                 self.mapping_form(ui, l, w);
+                self.review_form(ui, l, w);
             }
             self.history_form(ui, l);
             self.creator(ui, l);

@@ -8,6 +8,8 @@ pub struct Projection {
     pub documents: BTreeMap<String, Document>,
     pub series: BTreeMap<String, Series>,
     pub consumers: BTreeMap<String, Vec<String>>,
+    #[serde(skip)]
+    ambiguous_aliases: BTreeMap<String, BTreeMap<String, Vec<String>>>,
 }
 #[derive(Debug, Serialize)]
 pub struct Document {
@@ -18,8 +20,15 @@ pub struct Document {
     pub kind: String,
     pub fields: BTreeMap<String, String>,
     pub raw: String,
-    pub links: BTreeMap<String, Vec<String>>,
+    pub links: BTreeMap<String, Mention>,
     pub measurement: Option<String>,
+}
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum Mention {
+    Missing,
+    Resolved { key: String },
+    Ambiguous { candidates: usize },
 }
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -93,27 +102,31 @@ impl Projection {
         }
     }
     pub(super) fn resolve(&mut self, m: &Manifest) {
-        let mut aliases: BTreeMap<_, Vec<String>> = BTreeMap::new();
+        let mut aliases: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
         for (k, d) in &self.documents {
             aliases
-                .entry((d.node.clone(), d.id.clone()))
+                .entry(d.node.clone())
+                .or_default()
+                .entry(d.id.clone())
                 .or_default()
                 .push(k.clone());
         }
         for (k, d) in &mut self.documents {
-            let targets = aliases.get(&(d.node.clone(), d.id.clone())).unwrap();
+            let scoped = &aliases[&d.node];
+            let targets = &scoped[&d.id];
             if targets.len() > 1 {
                 self.problems.push(format!("{k}: ambiguous {}", d.id))
             }
             for alias in relations::bounded_ids(&d.raw) {
                 if alias != d.id {
-                    d.links.insert(
-                        alias.clone(),
-                        aliases
-                            .get(&(d.node.clone(), alias))
-                            .cloned()
-                            .unwrap_or_default(),
-                    );
+                    let mention = match scoped.get(&alias).map(Vec::as_slice) {
+                        None | Some([]) => Mention::Missing,
+                        Some([key]) => Mention::Resolved { key: key.clone() },
+                        Some(candidates) => Mention::Ambiguous {
+                            candidates: candidates.len(),
+                        },
+                    };
+                    d.links.insert(alias, mention);
                 }
             }
             if let Some(key) = d.fields.get("measurement") {
@@ -135,6 +148,18 @@ impl Projection {
                 }
             }
         }
+        for scoped in aliases.values_mut() {
+            scoped.retain(|_, targets| targets.len() > 1);
+        }
+        aliases.retain(|_, scoped| !scoped.is_empty());
+        self.ambiguous_aliases = aliases;
+    }
+
+    pub fn mention_candidates(&self, study: &str, alias: &str) -> &[String] {
+        self.ambiguous_aliases
+            .get(study)
+            .and_then(|scoped| scoped.get(alias))
+            .map_or(&[], Vec::as_slice)
     }
     pub fn search(&self, scope: &BTreeSet<String>, query: &str) -> Vec<String> {
         let q = query.to_lowercase();

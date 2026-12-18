@@ -1,0 +1,402 @@
+//! Trusted local operator view. Proposal, approval, delivery and response are separate actions.
+use super::*;
+use pulse::verification::{handoff::*, Decision, Task, VerificationStore};
+use std::collections::BTreeMap;
+use widgets::{field, identifier, reveal_focus, Lang};
+
+#[cfg(test)]
+mod tests;
+
+#[derive(PartialEq, Eq)]
+struct Scope {
+    db: String,
+    lab: String,
+    solution: String,
+}
+
+#[derive(Default)]
+struct Draft {
+    purpose: String,
+    recipient: String,
+}
+
+#[derive(Default)]
+pub(super) struct Desk {
+    scope: Option<Scope>,
+    history: Option<Exchange>,
+    draft: Draft,
+    reasons: BTreeMap<String, String>,
+}
+
+impl Studio {
+    pub(super) fn exchange_panel(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
+        let (path, actor, tasks) = self.checks.exchange_inputs();
+        let path = path.trim();
+        if path.is_empty() || self.replay.is_some() {
+            return;
+        }
+        let mut reload = false;
+        let mut action = None;
+        let desk = &mut self.desk;
+        let scope = Scope {
+            db: path.to_owned(),
+            lab: w.manifest.lab_id.clone(),
+            solution: w.manifest.solution_id.clone(),
+        };
+        if desk.scope.as_ref() != Some(&scope) {
+            *desk = Desk {
+                scope: Some(scope),
+                ..Desk::default()
+            };
+        }
+        ui.add_enabled_ui(self.pending.is_none(), |ui| {
+            let panel = ui.collapsing(l.t("Local handoffs", "Przekazania lokalne"), |ui| {
+                ui.weak(l.t(
+                    "Local operator view · no network",
+                    "Widok lokalnego operatora · bez sieci",
+                ));
+                if reveal_focus(
+                    ui.button(l.t("Load handoff history", "Wczytaj historię przekazań")),
+                )
+                .clicked()
+                {
+                    reload = true
+                }
+                let Some(history) = &desk.history else { return };
+                let enabled = history.enabled;
+                ui.label(format!(
+                    "{} · {}",
+                    l.t("Policy generation", "Wersja zasad"),
+                    history.generation
+                ));
+                if actor.is_empty() {
+                    ui.weak(l.t("Enter your name above", "Podaj swoje imię powyżej"));
+                }
+                let label = if enabled {
+                    l.t("Disable new transfers", "Wyłącz nowe przekazania")
+                } else {
+                    l.t("Enable local transfers", "Włącz przekazania lokalne")
+                };
+                if reveal_focus(ui.add_enabled(!actor.is_empty(), egui::Button::new(label)))
+                    .clicked()
+                {
+                    action = Some(HandoffAction::SetEnabled {
+                        enabled: !enabled,
+                        actor: actor.into(),
+                    })
+                }
+                let draft = ui.add_enabled_ui(enabled, |ui| {
+                    proposal(ui, l, w, actor, tasks, &mut desk.draft)
+                });
+                if let Some(next) = draft.inner {
+                    action = Some(next);
+                }
+                let range = widgets::page(ui, l, "transfers", history.records.len());
+                for item in &history.records[range] {
+                    ui.push_id(&item.id, |ui| {
+                        let reason = desk.reasons.entry(item.id.clone()).or_default();
+                        let active = enabled && item.policy_generation == history.generation;
+                        let exact_recipient = item.recipient.revision == w.receipt.manifest_hash;
+                        if let Some(next) =
+                            review(ui, l, item, actor, reason, active, exact_recipient)
+                        {
+                            action = Some(next)
+                        }
+                    });
+                }
+            });
+            reveal_focus(panel.header_response);
+        });
+        if reload || action.is_some() {
+            let path = path.to_owned();
+            let snapshot = w.clone();
+            let expected = desk.history.as_ref().map(Exchange::fingerprint).transpose();
+            self.run(move || {
+                let file = Path::new(path.trim());
+                if !file.is_file() {
+                    return Err(Error("load verification tasks first".into()));
+                }
+                let canonical = file.canonicalize()?;
+                if snapshot.mapping.values().any(|r| {
+                    r.path
+                        .canonicalize()
+                        .is_ok_and(|base| canonical.starts_with(base))
+                }) {
+                    return Err(Error("choose a database outside source folders".into()));
+                }
+                let mut store = VerificationStore::open(file)?;
+                if let Some(command) = action {
+                    let pin = expected?.ok_or_else(|| Error("reload local handoffs".into()))?;
+                    let mut bytes = [0u8; 16];
+                    getrandom::fill(&mut bytes).map_err(|e| Error(e.to_string()))?;
+                    let current =
+                        Workspace::load(snapshot.receipt.manifest.clone(), &snapshot.mapping)?;
+                    store.execute_handoff_checked(
+                        &format!("ui-{:032x}", u128::from_le_bytes(bytes)),
+                        &current,
+                        &command,
+                        Some(&pin),
+                    )?;
+                }
+                Ok(Outcome::Exchange(path, store.exchange(&snapshot)?))
+            });
+        }
+    }
+    pub(super) fn exchanged(&mut self, path: String, history: Exchange) {
+        if self.desk.scope.as_ref().is_some_and(|scope| {
+            scope.db == path
+                && self.workspace.as_ref().is_some_and(|w| {
+                    scope.lab == w.manifest.lab_id && scope.solution == w.manifest.solution_id
+                })
+        }) {
+            self.desk.history = Some(history);
+        }
+    }
+}
+
+fn proposal(
+    ui: &mut Ui,
+    l: Lang,
+    w: &SolutionView,
+    actor: &str,
+    tasks: &[Task],
+    draft: &mut Draft,
+) -> Option<HandoffAction> {
+    field(ui, l.t("Purpose", "Cel"), &mut draft.purpose);
+    ui.label(l.t("Destination study", "Badanie docelowe"));
+    ui.horizontal_wrapped(|ui| {
+        for n in &w.manifest.nodes {
+            if n.kind == Kind::Research {
+                reveal_focus(ui.selectable_value(
+                    &mut draft.recipient,
+                    n.id.clone(),
+                    format!("{} · {}", n.name, n.id),
+                ));
+            }
+        }
+    });
+    let destination = w
+        .manifest
+        .nodes
+        .iter()
+        .find(|node| node.kind == Kind::Research && node.id == draft.recipient);
+    let mut next = None;
+    for t in tasks {
+        if t.target.lab() != w.manifest.lab_id || t.target.solution() != w.manifest.solution_id {
+            continue;
+        }
+        let Some(a) = t.attempts.last() else { continue };
+        if !a
+            .assessment
+            .as_ref()
+            .is_some_and(|r| r.decision == Decision::Accept)
+        {
+            continue;
+        }
+        let Some(doc) = w.view.documents.get(t.target.document()) else {
+            continue;
+        };
+        let current = pulse::verification::FrozenSample::from_workspace(
+            w,
+            t.target.document(),
+            t.target.sample(),
+        )
+        .is_ok_and(|v| v == t.target);
+        let ready = current
+            && !actor.is_empty()
+            && !draft.purpose.trim().is_empty()
+            && destination.is_some_and(|node| node.id != doc.node);
+        ui.label(format!(
+            "{} · {} → {}",
+            t.target.document(),
+            t.target.sample(),
+            destination.map_or("—", |node| node.id.as_str())
+        ));
+        if reveal_focus(ui.add_enabled(
+            ready,
+            egui::Button::new(format!(
+                "{} · {}",
+                l.t("Draft handoff", "Utwórz propozycję"),
+                t.id
+            )),
+        ))
+        .clicked()
+        {
+            next = Some(HandoffAction::Propose {
+                task: t.id.clone(),
+                attempt: a.id.clone(),
+                recipient: draft.recipient.clone(),
+                purpose: draft.purpose.trim().into(),
+                author: actor.into(),
+                forward_from: None,
+            });
+        }
+    }
+    next
+}
+
+fn review(
+    ui: &mut Ui,
+    l: Lang,
+    h: &Handoff,
+    actor: &str,
+    reason: &mut String,
+    active: bool,
+    exact_recipient: bool,
+) -> Option<HandoffAction> {
+    ui.separator();
+    ui.strong(format!("{} → {}", h.sender.key, h.recipient.key));
+    identifier(ui, l.t("Manifest", "Opis"), &h.recipient.revision);
+    ui.label(&h.purpose);
+    let p = &h.payload;
+    ui.label(format!(
+        "{} · {} {} · {} {} · {:?}",
+        p.sample,
+        p.value,
+        p.unit,
+        l.t("threshold", "próg"),
+        p.threshold,
+        p.result
+    ));
+    identifier(ui, l.t("Inputs", "Wejścia"), &p.input_hash);
+    let payload = ui.collapsing(l.t("Exact payload", "Dokładna treść"), |ui| {
+        if let Ok(raw) = serde_json::to_string_pretty(p) {
+            ui.monospace(raw);
+        }
+    });
+    reveal_focus(payload.header_response);
+    let mut action = None;
+    let handoff = h.id.clone();
+    let operator_present = !actor.is_empty();
+    let undelivered = operator_present
+        && exact_recipient
+        && active
+        && h.withdrawal.is_none()
+        && h.delivery.is_none();
+    ui.horizontal_wrapped(|ui| {
+        if reveal_focus(ui.add_enabled(
+            undelivered && h.approval.is_none(),
+            egui::Button::new(l.t("Approve this handoff", "Zatwierdź przekazanie")),
+        ))
+        .clicked()
+        {
+            action = Some(HandoffAction::Approve {
+                handoff: handoff.clone(),
+                reviewer: actor.into(),
+            });
+        }
+        if reveal_focus(ui.add_enabled(
+            undelivered && h.approval.is_some(),
+            egui::Button::new(l.t("Deliver locally", "Przekaż lokalnie")),
+        ))
+        .clicked()
+        {
+            action = h.approval.as_ref().map(|approval| HandoffAction::Deliver {
+                handoff: handoff.clone(),
+                approval: approval.id.clone(),
+                actor: actor.into(),
+            });
+        }
+    });
+    ui.add_enabled_ui(h.withdrawal.is_none(), |ui| {
+        field(
+            ui,
+            l.t(
+                "Reason for response or withdrawal",
+                "Powód odpowiedzi lub wycofania",
+            ),
+            reason,
+        );
+    });
+    let reason = reason.trim();
+    let can_withdraw = operator_present && h.withdrawal.is_none() && !reason.is_empty();
+    let can_respond =
+        can_withdraw && exact_recipient && h.delivery.is_some() && h.response.is_none();
+    ui.horizontal_wrapped(|ui| {
+        for (label, decision) in [
+            (
+                l.t("Request verification", "Poproś o weryfikację"),
+                RecipientDecision::RequestVerification,
+            ),
+            (l.t("Defer", "Odłóż"), RecipientDecision::Defer),
+            (l.t("Dismiss", "Odrzuć"), RecipientDecision::Dismiss),
+        ] {
+            if reveal_focus(ui.add_enabled(can_respond, egui::Button::new(label))).clicked() {
+                action = Some(HandoffAction::Respond {
+                    handoff: handoff.clone(),
+                    recipient: h.recipient.clone(),
+                    decision,
+                    actor: actor.into(),
+                    reason: reason.into(),
+                });
+            }
+        }
+        if reveal_focus(ui.add_enabled(
+            can_withdraw,
+            egui::Button::new(l.t("Withdraw handoff", "Wycofaj przekazanie")),
+        ))
+        .clicked()
+        {
+            action = Some(HandoffAction::Withdraw {
+                handoff,
+                actor: actor.into(),
+                reason: reason.into(),
+            });
+        }
+    });
+    status(ui, l, h, active, exact_recipient);
+    action
+}
+
+fn status(ui: &mut Ui, l: Lang, h: &Handoff, active: bool, exact_recipient: bool) {
+    ui.horizontal_wrapped(|ui| {
+        if let Some(approval) = &h.approval {
+            ui.label(format!(
+                "{} · {}",
+                l.t("Approved by", "Zatwierdzenie"),
+                approval.reviewer
+            ));
+        } else {
+            ui.weak(l.t("Awaiting approval", "Oczekuje na zatwierdzenie"));
+        }
+        if let Some(delivery) = &h.delivery {
+            ui.strong(format!(
+                "{} · {}",
+                l.t("Delivered locally", "Przekazano lokalnie"),
+                delivery.actor
+            ));
+        } else {
+            ui.weak(l.t("Delivery pending", "Oczekuje na przekazanie"));
+        }
+    });
+    if let Some(response) = &h.response {
+        let decision = match response.decision {
+            RecipientDecision::RequestVerification => {
+                l.t("Verification requested", "Poproszono o weryfikację")
+            }
+            RecipientDecision::Defer => l.t("Deferred", "Odłożono"),
+            RecipientDecision::Dismiss => l.t("Dismissed", "Odrzucono"),
+        };
+        ui.label(format!(
+            "{decision} · {} · {}",
+            response.actor, response.reason
+        ));
+    }
+    if let Some(withdrawal) = &h.withdrawal {
+        ui.label(format!(
+            "{} · {} · {}",
+            l.t("Withdrawn", "Wycofano"),
+            withdrawal.actor,
+            withdrawal.reason
+        ));
+    }
+    if !active && h.delivery.is_none() {
+        ui.weak(l.t("Inactive policy", "Nieaktywne zasady"));
+    }
+    if !exact_recipient {
+        ui.weak(l.t(
+            "Recipient revision unavailable",
+            "Wersja odbiorcy niedostępna",
+        ));
+    }
+}

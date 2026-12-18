@@ -98,6 +98,23 @@ fn equal_file_counts_have_separate_disclosures() {
     );
 }
 #[test]
+fn filtering_keeps_inverse_relationship_counts() {
+    let mut h = demo(1420.);
+    h.query_all_by_label_contains("C-0013 · Opóźnienia")
+        .next()
+        .unwrap()
+        .click();
+    h.run();
+    h.get_by_label("Relationships · 4").click();
+    h.run();
+    h.get_by_label("To · Measurement · 1").click();
+    h.run();
+    h.get_by_label("From · Mention · 1");
+    h.get_by_label("To · Mention · 1");
+    h.get_by_label("From · Membership · 1");
+    assert_eq!(h.query_all_by_label("Revision").count(), 1);
+}
+#[test]
 fn wide_navigation() {
     let mut h = demo(1420.);
     h.get_by_label("Research overview");

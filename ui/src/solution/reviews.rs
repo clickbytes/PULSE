@@ -1,0 +1,182 @@
+//! Independent, read-only editorial history. The sequence cut never changes a checkout.
+use super::*;
+use pulse::solution::relations::{Endpoint, EntityKind};
+use pulse::solution::timeline::{ReviewChange, ReviewEvent, ReviewJournal};
+use widgets::{field, identifier, Lang};
+
+#[derive(Default)]
+pub(super) struct Reviews {
+    path: String,
+    cut: String,
+    loaded: Option<ReviewPage>,
+}
+pub(super) struct ReviewPage {
+    hash: String,
+    cut: u64,
+    historical: Vec<ReviewEvent>,
+    later: Vec<(ReviewEvent, Vec<Endpoint>)>,
+}
+impl ReviewPage {
+    fn read(path: &Path, lab: &str, solution: &str, cut: u64) -> Result<Self> {
+        let bytes = std::fs::read(path)?;
+        let journal: ReviewJournal = serde_json::from_slice(&bytes)?;
+        let view = journal.at(lab, solution, cut, u64::MAX)?;
+        Ok(Self {
+            hash: digest(&bytes),
+            cut,
+            historical: view.historical_active.into_iter().cloned().collect(),
+            later: view
+                .subsequent
+                .into_iter()
+                .map(|impact| {
+                    (
+                        impact.event.clone(),
+                        impact.dependents.into_iter().collect(),
+                    )
+                })
+                .collect(),
+        })
+    }
+}
+
+impl Studio {
+    pub(super) fn review_form(&mut self, ui: &mut Ui, l: Lang, w: &SolutionView) {
+        widgets::card(ui, l.t("Review journal", "Dziennik ocen"), |ui| {
+            field(
+                ui,
+                l.t("Journal file", "Plik dziennika"),
+                &mut self.reviews.path,
+            );
+            field(
+                ui,
+                l.t("Recorded through sequence", "Do numeru wpisu"),
+                &mut self.reviews.cut,
+            );
+            if ui
+                .button(l.t("Show later corrections", "Pokaż późniejsze korekty"))
+                .clicked()
+            {
+                let path = self.reviews.path.clone();
+                let cut = self.reviews.cut.clone();
+                let lab = w.manifest.lab_id.clone();
+                let solution = w.manifest.solution_id.clone();
+                self.reviews.loaded = None;
+                self.run(move || {
+                    let cut = cut
+                        .trim()
+                        .parse()
+                        .map_err(|_| Error("invalid review sequence".into()))?;
+                    Ok(Outcome::Reviews(ReviewPage::read(
+                        Path::new(path.trim()),
+                        &lab,
+                        &solution,
+                        cut,
+                    )?))
+                });
+            }
+        });
+    }
+    pub(super) fn reviewed(&mut self, page: ReviewPage) {
+        self.reviews.loaded = Some(page);
+        self.settings = false;
+    }
+}
+
+impl Reviews {
+    pub(super) fn display(&self, ui: &mut Ui, l: Lang, w: &SolutionView) -> Option<Navigate> {
+        let page = self.loaded.as_ref()?;
+        let mut out = None;
+        widgets::card(ui, l.t("Review journal", "Dziennik ocen"), |ui| {
+            identifier(ui, "SHA-256", &page.hash);
+            ui.strong(format!(
+                "{} {} · {}",
+                l.t("Active at sequence", "Aktywne przy wpisie"),
+                page.cut,
+                page.historical.len()
+            ));
+            let range = widgets::page(ui, l, "prior", page.historical.len());
+            for event in &page.historical[range] {
+                row(ui, l, w, event, &mut out)
+            }
+            ui.separator();
+            ui.strong(format!(
+                "{} · {}",
+                l.t("Recorded later", "Zapisane później"),
+                page.later.len()
+            ));
+            let range = widgets::page(ui, l, "later", page.later.len());
+            for (event, dependents) in &page.later[range] {
+                row(ui, l, w, event, &mut out);
+                if !dependents.is_empty() {
+                    ui.collapsing(
+                        format!(
+                            "{} · {} · {}",
+                            l.t("Review dependencies", "Sprawdź zależności"),
+                            event.id,
+                            dependents.len()
+                        ),
+                        |ui| {
+                            for endpoint in
+                                &dependents[widgets::page(ui, l, &event.id, dependents.len())]
+                            {
+                                target(ui, l, w, endpoint, &mut out)
+                            }
+                        },
+                    );
+                }
+            }
+        });
+        out
+    }
+}
+
+fn target(ui: &mut Ui, l: Lang, w: &SolutionView, e: &Endpoint, out: &mut Option<Navigate>) {
+    let exact = w.relationships.endpoints(e.kind, &e.key).any(|p| p == e);
+    if exact && e.kind == EntityKind::Document {
+        widgets::action(ui, false, &e.key, Navigate::Document(e.key.clone()), out);
+    } else {
+        ui.label(&e.key);
+        if !exact {
+            ui.colored_label(
+                theme::AMBER(),
+                l.t("Revision unavailable here", "Ta wersja jest niedostępna"),
+            );
+        }
+    }
+    identifier(ui, l.t("Revision", "Wersja"), &e.revision);
+}
+fn row(ui: &mut Ui, l: Lang, w: &SolutionView, event: &ReviewEvent, out: &mut Option<Navigate>) {
+    ui.push_id(&event.id, |ui| {
+        ui.weak(format!(
+            "#{} · {} · {} → {}",
+            event.sequence, event.id, event.author, event.reviewer
+        ));
+        target(ui, l, w, &event.claim, out);
+        let (name, reason, basis) = match &event.change {
+            ReviewChange::Record {
+                role,
+                basis,
+                reason,
+            } => (format!("{role:?}"), reason, basis.as_slice()),
+            ReviewChange::Correct {
+                role,
+                basis,
+                reason,
+                supersedes,
+            } => (format!("{supersedes} → {role:?}"), reason, basis.as_slice()),
+            ReviewChange::Withdraw { supersedes, reason } => (
+                format!("{} · {supersedes}", l.t("Withdrawn", "Wycofano")),
+                reason,
+                &[][..],
+            ),
+        };
+        ui.strong(name);
+        ui.label(reason);
+        ui.collapsing(l.t("Inputs and time", "Wejścia i czas"), |ui| {
+            ui.monospace(format!("Unix UTC · {}", event.occurred_at));
+            for e in basis {
+                target(ui, l, w, e, out)
+            }
+        });
+    });
+}

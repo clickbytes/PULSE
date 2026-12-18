@@ -1,6 +1,7 @@
 mod dashboard;
 mod document;
 mod provenance;
+mod relationships;
 use super::*;
 use std::collections::BTreeSet;
 use widgets::{action, card, identifier, metric, series, Lang};
@@ -91,7 +92,7 @@ impl Studio {
                 .auto_shrink([false, false])
                 .show(ui, f);
         };
-        let content = |ui: &mut Ui, b: &mut Board<'_>| {
+        let content = |ui: &mut Ui, b: &mut Board<'_>, lists: &mut lists::Lists| {
             let key = b
                 .nav
                 .current
@@ -99,6 +100,9 @@ impl Studio {
                 .as_deref()
                 .unwrap_or(&b.nav.current.node);
             scroll(ui, key, &mut |ui| {
+                if let Some(cmd) = self.reviews.display(ui, l, w) {
+                    b.out = Some(cmd)
+                }
                 if let Some(d) = b
                     .nav
                     .current
@@ -108,6 +112,13 @@ impl Studio {
                 {
                     b.document(ui, d)
                 } else {
+                    let m = &w.manifest;
+                    b.relationships(
+                        ui,
+                        relations::EntityKind::Study,
+                        &format!("{}/{}/{}", m.lab_id, m.solution_id, b.nav.current.node),
+                    );
+                    let rows = lists.dashboard(w, &b.nav.current.node, &b.scope);
                     let kinds = if w.manifest.widgets.is_empty() {
                         Widget::ALL.as_slice()
                     } else {
@@ -141,7 +152,7 @@ impl Studio {
                                         ui.weak(l.t("First load", "Pierwszy odczyt"));
                                     }
                                 } else {
-                                    b.widget(ui, kind, self.changes.as_ref());
+                                    b.widget(ui, kind, self.changes.as_ref(), rows);
                                 }
                             });
                         });
@@ -155,10 +166,10 @@ impl Studio {
         if narrow {
             if self.drawer {
                 scroll(ui, "drawer", &mut |ui| {
-                    b.browser(ui, &mut self.query, &mut self.global)
+                    b.browser(ui, &mut self.query, &mut self.global, &mut self.lists)
                 });
             } else {
-                content(ui, &mut b)
+                content(ui, &mut b, &mut self.lists)
             }
         } else {
             let size = ui.available_size();
@@ -176,10 +187,12 @@ impl Studio {
                 };
                 pane(side, &mut |ui| {
                     scroll(ui, "browser", &mut |ui| {
-                        b.browser(ui, &mut self.query, &mut self.global)
+                        b.browser(ui, &mut self.query, &mut self.global, &mut self.lists)
                     })
                 });
-                pane(size.x - 2. * side - 18., &mut |ui| content(ui, &mut b));
+                pane(size.x - 2. * side - 18., &mut |ui| {
+                    content(ui, &mut b, &mut self.lists)
+                });
                 pane(side, &mut |ui| {
                     scroll(ui, "provenance", &mut |ui| b.provenance(ui))
                 });
@@ -226,7 +239,7 @@ impl Board<'_> {
             }
         });
     }
-    fn browser(&mut self, ui: &mut Ui, q: &mut String, all: &mut bool) {
+    fn browser(&mut self, ui: &mut Ui, q: &mut String, all: &mut bool, lists: &mut lists::Lists) {
         let l = self.l;
         card(ui, l.t("Research", "Badania"), |ui| {
             let mut seen = BTreeSet::new();
@@ -257,11 +270,11 @@ impl Board<'_> {
         );
         ui.checkbox(all, l.t("Whole solution", "Całe rozwiązanie"));
         let scope = if *all {
-            self.w.manifest.scope(&self.w.manifest.entry)
+            &self.w.manifest.entry
         } else {
-            self.scope.clone()
+            &self.nav.current.node
         };
-        let hits = self.w.view.search(&scope, q);
+        let hits = lists.search(self.w, scope, q);
         ui.weak(format!(
             "{} · {}",
             l.t("Documents", "Dokumenty"),

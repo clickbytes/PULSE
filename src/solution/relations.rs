@@ -1,5 +1,6 @@
-use super::{BTreeMap, Error, Result, Workspace};
+use super::{BTreeMap, Error, Mention, Result, Workspace};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -137,7 +138,7 @@ pub struct CategoryPage<'a> {
     pub total: usize,
     pub included: bool,
     pub offset: usize,
-    pub rows: Vec<&'a Relationship>,
+    pub rows: Vec<Cow<'a, Relationship>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -152,7 +153,46 @@ pub struct RelationshipPage<'a> {
 #[derive(Debug, Default)]
 pub struct RelationshipIndex {
     edges: Vec<Relationship>,
-    adjacency: BTreeMap<Endpoint, BTreeMap<Category, Vec<usize>>>,
+    ambiguous: Vec<AmbiguousBucket>,
+    adjacency: BTreeMap<Endpoint, BTreeMap<Category, NeighborSet>>,
+}
+
+#[derive(Debug, Default)]
+struct NeighborSet {
+    explicit: Vec<usize>,
+    buckets: Vec<usize>,
+    total: usize,
+}
+
+#[derive(Debug)]
+struct AmbiguousBucket {
+    alias: String,
+    sources: Vec<Endpoint>,
+    targets: Vec<Endpoint>,
+}
+
+impl AmbiguousBucket {
+    fn neighbors(&self, direction: Direction) -> &[Endpoint] {
+        match direction {
+            Direction::Outgoing => &self.targets,
+            Direction::Incoming => &self.sources,
+        }
+    }
+
+    fn edge(&self, endpoint: &Endpoint, other: &Endpoint, direction: Direction) -> Relationship {
+        let (source, target) = match direction {
+            Direction::Outgoing => (endpoint, other),
+            Direction::Incoming => (other, endpoint),
+        };
+        Relationship {
+            source: source.clone(),
+            target: target.clone(),
+            origin: Origin::Mention {
+                alias: self.alias.clone(),
+                ambiguous: true,
+            },
+        }
+    }
 }
 
 impl RelationshipIndex {
@@ -162,7 +202,7 @@ impl RelationshipIndex {
         nodes: impl IntoIterator<Item = Endpoint>,
         edges: impl IntoIterator<Item = Relationship>,
     ) -> Result<Self> {
-        let mut adjacency: BTreeMap<_, BTreeMap<_, Vec<_>>> = nodes
+        let mut adjacency: BTreeMap<_, BTreeMap<_, NeighborSet>> = nodes
             .into_iter()
             .map(|node| (node, BTreeMap::new()))
             .collect();
@@ -206,7 +246,7 @@ impl RelationshipIndex {
                 (&edge.source, Direction::Outgoing),
                 (&edge.target, Direction::Incoming),
             ] {
-                adjacency
+                let set = adjacency
                     .get_mut(endpoint)
                     .ok_or_else(|| {
                         Error(format!(
@@ -218,11 +258,16 @@ impl RelationshipIndex {
                         direction,
                         kind: edge.kind(),
                     })
-                    .or_default()
-                    .push(index);
+                    .or_default();
+                set.explicit.push(index);
+                set.total += 1;
             }
         }
-        Ok(Self { edges, adjacency })
+        Ok(Self {
+            edges,
+            adjacency,
+            ambiguous: Vec::new(),
+        })
     }
 
     pub fn from_workspace(
@@ -283,6 +328,7 @@ impl RelationshipIndex {
             .chain(measurements.values())
             .cloned();
         let mut edges = Vec::new();
+        let mut ambiguous_sources: BTreeMap<_, Vec<_>> = BTreeMap::new();
         for (key, document) in &workspace.view.documents {
             let Some(endpoint) = documents.get(key.as_str()) else {
                 continue;
@@ -294,16 +340,25 @@ impl RelationshipIndex {
                     origin: Origin::Contains,
                 });
             }
-            for (alias, targets) in &document.links {
-                for target in targets.iter().filter_map(|key| documents.get(key.as_str())) {
-                    edges.push(Relationship {
-                        source: endpoint.clone(),
-                        target: target.clone(),
-                        origin: Origin::Mention {
-                            alias: alias.clone(),
-                            ambiguous: targets.len() > 1,
-                        },
-                    });
+            for (alias, mention) in &document.links {
+                match mention {
+                    Mention::Resolved { key } => {
+                        if let Some(target) = documents.get(key.as_str()) {
+                            edges.push(Relationship {
+                                source: endpoint.clone(),
+                                target: target.clone(),
+                                origin: Origin::Mention {
+                                    alias: alias.clone(),
+                                    ambiguous: false,
+                                },
+                            });
+                        }
+                    }
+                    Mention::Ambiguous { .. } => ambiguous_sources
+                        .entry((document.node.as_str(), alias.as_str()))
+                        .or_default()
+                        .push(endpoint.clone()),
+                    Mention::Missing => {}
                 }
             }
             if let Some(measurement) = document
@@ -319,7 +374,60 @@ impl RelationshipIndex {
             }
         }
         edges.extend(assessed.into_iter().map(Relationship::from));
-        Self::new(nodes, edges)
+        let mut index = Self::new(nodes, edges)?;
+        for ((study, alias), sources) in ambiguous_sources {
+            let targets: Vec<_> = workspace
+                .view
+                .mention_candidates(study, alias)
+                .iter()
+                .filter_map(|key| documents.get(key.as_str()).cloned())
+                .collect();
+            if !targets.is_empty() {
+                index.add_ambiguous(AmbiguousBucket {
+                    alias: alias.into(),
+                    sources,
+                    targets,
+                });
+            }
+        }
+        Ok(index)
+    }
+
+    fn add_ambiguous(&mut self, bucket: AmbiguousBucket) {
+        let index = self.ambiguous.len();
+        for (endpoints, direction) in [
+            (&bucket.sources, Direction::Outgoing),
+            (&bucket.targets, Direction::Incoming),
+        ] {
+            let count = bucket.neighbors(direction).len();
+            for endpoint in endpoints {
+                let set = self
+                    .adjacency
+                    .get_mut(endpoint)
+                    .expect("known bucket endpoint")
+                    .entry(Category {
+                        direction,
+                        kind: RelationKind::AmbiguousMention,
+                    })
+                    .or_default();
+                set.buckets.push(index);
+                set.total += count;
+            }
+        }
+        self.ambiguous.push(bucket);
+    }
+
+    /// Number of materialized edges, excluding lazy ambiguous pairs.
+    pub fn stored_edges(&self) -> usize {
+        self.edges.len()
+    }
+
+    /// Number of source and candidate endpoint entries shared by ambiguous mentions.
+    pub fn ambiguous_entries(&self) -> usize {
+        self.ambiguous
+            .iter()
+            .map(|bucket| bucket.sources.len() + bucket.targets.len())
+            .sum()
     }
 
     pub fn nodes(&self) -> impl Iterator<Item = &Endpoint> {
@@ -344,6 +452,7 @@ impl RelationshipIndex {
     }
 
     /// The offset applies to each displayed category. Filtered categories retain their counts.
+    /// Ambiguous workspace rows are ordered by scoped alias, then by the other endpoint key.
     pub fn neighbors(
         &self,
         endpoint: &Endpoint,
@@ -358,18 +467,13 @@ impl RelationshipIndex {
             visible: 0,
             categories: Vec::new(),
         };
-        for (&category, edges) in self.adjacency.get(endpoint)? {
-            let total = edges.len();
+        for (&category, set) in self.adjacency.get(endpoint)? {
+            let total = set.total;
             let offset = offset.min(total);
             let included = filter.is_none_or(|filter| filter == category);
-            let rows: Vec<_> = if included {
+            let rows = if included {
                 page.matching += total;
-                edges
-                    .iter()
-                    .skip(offset)
-                    .take(limit)
-                    .map(|&i| &self.edges[i])
-                    .collect()
+                self.rows(endpoint, set, category.direction, offset, limit)
             } else {
                 Vec::new()
             };
@@ -384,5 +488,43 @@ impl RelationshipIndex {
             });
         }
         Some(page)
+    }
+
+    fn rows(
+        &self,
+        endpoint: &Endpoint,
+        set: &NeighborSet,
+        direction: Direction,
+        offset: usize,
+        limit: usize,
+    ) -> Vec<Cow<'_, Relationship>> {
+        let mut rows: Vec<_> = set
+            .explicit
+            .iter()
+            .skip(offset)
+            .take(limit)
+            .map(|&i| Cow::Borrowed(&self.edges[i]))
+            .collect();
+        let mut skip = offset.saturating_sub(set.explicit.len());
+        for &bucket in &set.buckets {
+            if rows.len() == limit {
+                break;
+            }
+            let bucket = &self.ambiguous[bucket];
+            let neighbors = bucket.neighbors(direction);
+            if skip >= neighbors.len() {
+                skip -= neighbors.len();
+                continue;
+            }
+            rows.extend(
+                neighbors
+                    .iter()
+                    .skip(skip)
+                    .take(limit - rows.len())
+                    .map(|other| Cow::Owned(bucket.edge(endpoint, other, direction))),
+            );
+            skip = 0;
+        }
+        rows
     }
 }

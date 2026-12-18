@@ -1,5 +1,7 @@
 //! Small, composable primitives shared by the wizard, navigator and research cards.
 use super::*;
+mod samples;
+pub(super) use samples::series;
 
 #[derive(Clone, Copy)]
 pub(super) struct Lang(pub bool);
@@ -67,11 +69,21 @@ pub(super) fn card(ui: &mut Ui, title: &str, draw: impl FnOnce(&mut Ui)) {
 }
 pub(super) fn field(ui: &mut Ui, title: &str, text: &mut String) {
     ui.label(title);
-    ui.add(
-        egui::TextEdit::singleline(text)
-            .desired_width(f32::INFINITY)
-            .hint_text(title),
+    reveal_focus(
+        ui.add(
+            egui::TextEdit::singleline(text)
+                .desired_width(f32::INFINITY)
+                .hint_text(title),
+        ),
     );
+}
+
+/// Keep keyboard focus visible inside the enclosing scroll area.
+pub(super) fn reveal_focus(response: egui::Response) -> egui::Response {
+    if response.gained_focus() {
+        response.scroll_to_me(None);
+    }
+    response
 }
 pub(super) fn identifier(ui: &mut Ui, label: &str, value: &str) {
     ui.horizontal_wrapped(|ui| {
@@ -87,7 +99,7 @@ pub(super) fn action(
     command: Navigate,
     out: &mut Option<Navigate>,
 ) {
-    if ui.selectable_label(selected, label).clicked() {
+    if reveal_focus(ui.selectable_label(selected, label)).clicked() {
         *out = Some(command)
     }
 }
@@ -99,18 +111,19 @@ pub(super) fn metric(ui: &mut Ui, label: &str, value: String) {
     });
 }
 /// Each collection keeps its own cursor in the current document's egui scope.
+const PAGE_SIZE: usize = 40;
+
 pub(super) fn page(
     ui: &mut Ui,
     l: Lang,
     key: impl std::hash::Hash + std::fmt::Debug,
     len: usize,
 ) -> std::ops::Range<usize> {
-    const SIZE: usize = 40;
-    if len <= SIZE {
+    if len <= PAGE_SIZE {
         return 0..len;
     }
     let id = ui.make_persistent_id(key);
-    let pages = len.div_ceil(SIZE);
+    let pages = len.div_ceil(PAGE_SIZE);
     let mut at = ui
         .data(|d| d.get_temp::<usize>(id))
         .unwrap_or_default()
@@ -131,7 +144,7 @@ pub(super) fn page(
         }
     });
     ui.data_mut(|d| d.insert_temp(id, at));
-    at * SIZE..((at + 1) * SIZE).min(len)
+    at * PAGE_SIZE..((at + 1) * PAGE_SIZE).min(len)
 }
 pub(super) fn summary(ui: &mut Ui, l: Lang, s: &Series) {
     let values = s.samples.values().flatten().count();
@@ -159,58 +172,4 @@ pub(super) fn summary(ui: &mut Ui, l: Lang, s: &Series) {
             .desired_height(6.)
             .fill(theme::ACCENT()),
     );
-}
-pub(super) fn series(
-    ui: &mut Ui,
-    l: Lang,
-    s: &Series,
-    current: Option<&str>,
-    out: &mut Option<Navigate>,
-) {
-    summary(ui, l, s);
-    let scale = s
-        .samples
-        .values()
-        .flatten()
-        .map(|x| x.abs())
-        .fold(0., f64::max);
-    ui.collapsing(
-        l.t(
-            "Samples · absolute magnitude",
-            "Próbki · wartość bezwzględna",
-        ),
-        |ui| {
-            let range = page(ui, l, "samples", s.samples.len());
-            for (id, v) in s.samples.iter().skip(range.start).take(range.len()) {
-                let label = v
-                    .map(|x| format!("{id}   {x} {}", s.unit))
-                    .unwrap_or_else(|| format!("{id}   {}", l.t("missing", "brak")));
-                action(
-                    ui,
-                    current == Some(id),
-                    &label,
-                    Navigate::Sample(id.clone()),
-                    out,
-                );
-                if let Some(x) = v {
-                    ui.add(
-                        egui::ProgressBar::new((x.abs() / scale.max(f64::MIN_POSITIVE)) as f32)
-                            .desired_height(4.),
-                    );
-                }
-            }
-        },
-    );
-    if let Some(id) = current {
-        ui.strong(format!(
-            "{}  ·  {id}  ·  {}",
-            l.t("Selected sample", "Wybrana próbka"),
-            s.samples
-                .get(id)
-                .copied()
-                .flatten()
-                .map(|x| format!("{x} {}", s.unit))
-                .unwrap_or_else(|| l.t("missing", "brak").into())
-        ));
-    }
 }

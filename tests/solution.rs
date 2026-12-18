@@ -88,7 +88,11 @@ fn malformed_markdown_and_ambiguous_aliases_do_not_hide_the_original() {
     map.get_mut("model").unwrap().path = tmp.path().to_path_buf();
     let w = Workspace::load(m.to_string(), &map).unwrap();
     let q = &w.view.documents["lab-01/latency/papers/questions/Q-0001.md"];
-    assert_eq!(q.links["C-0013"].len(), 2);
+    assert!(matches!(
+        q.links["C-0013"],
+        Mention::Ambiguous { candidates: 2 }
+    ));
+    assert_eq!(w.view.mention_candidates(&q.node, "C-0013").len(), 2);
     assert!(w.view.problems.iter().any(|e| e.contains("ambiguous")));
     assert_eq!(
         w.view.documents["lab-01/latency/model/claims/C-0014.md"].raw,

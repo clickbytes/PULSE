@@ -219,8 +219,8 @@ fn solution_projects_mentions_lineage_and_supplied_assessment_with_exact_endpoin
         .categories
         .iter()
         .flat_map(|group| &group.rows)
+        .map(|edge| edge.as_ref())
         .filter(|edge| edge.target == claim)
-        .copied()
         .collect();
     assert_eq!(parallel.len(), 2);
     assert!(parallel

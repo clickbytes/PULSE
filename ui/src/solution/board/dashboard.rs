@@ -1,30 +1,23 @@
 use super::*;
 
 impl Board<'_> {
-    pub(super) fn widget(&mut self, ui: &mut Ui, kind: Widget, changes: Option<&Changes>) {
+    pub(super) fn widget(
+        &mut self,
+        ui: &mut Ui,
+        kind: Widget,
+        changes: Option<&Changes>,
+        rows: &lists::Rows,
+    ) {
         let l = self.l;
-        let mut docs: Vec<_> = self
-            .w
-            .view
-            .documents
-            .iter()
-            .filter(|(_, d)| self.scope.contains(&d.node))
-            .collect();
         match kind {
             Widget::Overview => {
-                let unique: BTreeSet<_> = docs.iter().map(|(_, d)| (&d.repo, &d.path)).collect();
                 ui.horizontal_wrapped(|ui| {
-                    metric(ui, l.t("Documents", "Dokumenty"), unique.len().to_string());
-                    metric(ui, l.t("Uses", "Użycia"), docs.len().to_string());
+                    metric(ui, l.t("Documents", "Dokumenty"), rows.unique.to_string());
+                    metric(ui, l.t("Uses", "Użycia"), rows.uses.to_string());
                 });
-                let mut groups = std::collections::BTreeMap::new();
-                for (key, d) in docs {
-                    groups
-                        .entry(self.w.manifest.group_by.value(d))
-                        .or_insert_with(Vec::new)
-                        .push(key);
-                }
-                for (k, group) in groups {
+                let range =
+                    widgets::page(ui, l, ("groups", &self.nav.current.node), rows.groups.len());
+                for (k, group) in &rows.groups[range] {
                     ui.collapsing(format!("{} · {}", l.kind(k), group.len()), |ui| {
                         let range = widgets::page(ui, l, k, group.len());
                         for key in &group[range] {
@@ -34,11 +27,13 @@ impl Board<'_> {
                 }
             }
             Widget::Measurements => {
-                let keys: BTreeSet<_> = docs
-                    .iter()
-                    .filter_map(|(_, d)| d.measurement.as_ref())
-                    .collect();
-                for id in keys {
+                let range = widgets::page(
+                    ui,
+                    l,
+                    ("measurements", &self.nav.current.node),
+                    rows.measurements.len(),
+                );
+                for (id, scoped) in &rows.measurements[range] {
                     let uses = &self.w.view.consumers[id];
                     ui.weak(id);
                     widgets::summary(ui, l, &self.w.view.series[id]);
@@ -52,29 +47,28 @@ impl Board<'_> {
                             ),
                         );
                     }
-                    for key in uses {
-                        if self.scope.contains(&self.w.view.documents[key].node) {
-                            self.row(ui, key)
-                        }
+                    let range =
+                        widgets::page(ui, l, ("uses", &self.nav.current.node, id), scoped.len());
+                    for key in &scoped[range] {
+                        self.row(ui, key)
                     }
                 }
-                if !docs.iter().any(|(_, d)| d.measurement.is_some()) {
+                if rows.measurements.is_empty() {
                     ui.weak(l.t("No linked measurements", "Brak powiązanych pomiarów"));
                 }
             }
             Widget::Queue | Widget::Timeline => {
-                docs.retain(|(_, d)| {
-                    if kind == Widget::Queue {
-                        d.kind == "tasks"
-                    } else {
-                        matches!(d.kind.as_str(), "iterations" | "decisions")
-                    }
-                });
-                docs.sort_by_key(|(_, d)| d.fields.get("date"));
+                let docs = if kind == Widget::Queue {
+                    &rows.queue
+                } else {
+                    &rows.timeline
+                };
                 if docs.is_empty() {
                     ui.weak("—");
                 }
-                for (key, d) in docs {
+                let range = widgets::page(ui, l, ("events", &self.nav.current.node), docs.len());
+                for key in &docs[range] {
+                    let d = &self.w.view.documents[key];
                     ui.horizontal_wrapped(|ui| {
                         for k in ["date", "status"] {
                             if let Some(v) = d.fields.get(k) {

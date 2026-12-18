@@ -1,7 +1,11 @@
 //! Solution shell. Views emit navigation commands and never perform source I/O.
 mod board;
+mod checks;
 mod controls;
+mod exchange;
+mod lists;
 mod navigation;
+mod reviews;
 mod visits;
 mod widgets;
 use crate::theme;
@@ -36,6 +40,10 @@ pub(crate) struct Preferences {
 }
 #[derive(Default)]
 pub(crate) struct Studio {
+    lists: lists::Lists,
+    desk: exchange::Desk,
+    checks: checks::Checks,
+    reviews: reviews::Reviews,
     pub inspect: Option<(String, String, String)>,
     pub active: bool,
     pub prefs: Preferences,
@@ -60,6 +68,9 @@ pub(crate) struct Studio {
     pending: Option<mpsc::Receiver<Result<Outcome>>>,
 }
 enum Outcome {
+    Exchange(String, pulse::verification::handoff::Exchange),
+    Checks(String, Vec<pulse::verification::Task>),
+    Reviews(reviews::ReviewPage),
     Loaded(Box<SolutionView>, bool),
     Reviewed(Box<SolutionView>, Result<Changes>),
     Invalid(String, String),
@@ -180,6 +191,9 @@ impl Studio {
         };
         self.pending = None;
         match result {
+            Ok(Outcome::Exchange(path, history)) => self.exchanged(path, history),
+            Ok(Outcome::Checks(path, tasks)) => self.loaded_tasks(path, tasks),
+            Ok(Outcome::Reviews(page)) => self.reviewed(page),
             Err(e) => self.error(e),
             Ok(Outcome::Invalid(raw, e)) => {
                 self.error(e);
@@ -227,6 +241,7 @@ impl Studio {
         }
     }
     fn install(&mut self, w: Box<SolutionView>, replay: bool) {
+        self.lists = Default::default();
         self.basis = Basis::Previous;
         self.confirm = false;
         let was_live = self.replay.is_none();
@@ -245,6 +260,9 @@ impl Studio {
                 self.error(missing.join("\n"));
             }
         } else {
+            self.reviews = Default::default();
+            self.checks = Default::default();
+            self.desk = Default::default();
             self.query.clear();
             self.global = false;
             self.nav = Navigation::default();
@@ -310,7 +328,16 @@ impl Studio {
                         .id_salt("setup")
                         .show(ui, |ui| self.setup(ui, lang, w.as_deref()));
                 } else if let Some(w) = w {
-                    self.board(ui, lang, &w);
+                    if self.checks.shown {
+                        egui::ScrollArea::vertical()
+                            .id_salt("local-checks")
+                            .show(ui, |ui| {
+                                self.checks_panel(ui, lang, &w);
+                                self.exchange_panel(ui, lang, &w);
+                            });
+                    } else {
+                        self.board(ui, lang, &w);
+                    }
                 }
             });
     }
