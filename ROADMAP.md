@@ -18,6 +18,18 @@ Follow the [acceptance matrix and evidence](docs/TRACEABILITY.md) and [iteration
 
 The [implementation guide and demo](docs/RESEARCH-SOLUTION-PL.md) cover the portable manifest, source snapshots and widget workspace in the [research-boilerplate plan](docs/PLAN-RESEARCH-SOLUTION-PL.md). The original dock retains a single active Git repository. The opt-in solution view aggregates read-only inputs. Next gate is a human walkthrough with two local mappings and independent replay.
 
+## Local implementation checkpoint on 2026-12-18
+
+| Area | Available now | Next evidence |
+|---|---|---|
+| M1 · replay | [Pinned selections](docs/SAVED-PINS.md), [combined recovery](docs/COMBINED-RECOVERY.md), [document comparisons](docs/DOCUMENT-COMPARISON.md) | Repeat with an owner-selected authored corpus, including relocation and backup policy. |
+| M2 · inspection | [Startup review](docs/STARTUP-REVIEW.md), [graph and table](docs/GRAPH-WINDOW-SCALE.md), [experiment lineage](docs/EXPERIMENT-LINEAGE.md), [claim draft preview](docs/CLAIM-DRAFTS.md) | Measure time, errors, focus and context recovery in a human walkthrough. Exercise physical scaling on both systems. |
+| M3 · local execution | [Frozen checks](docs/LOCAL-VERIFICATION.md), [research inbox](docs/RESEARCH-INBOX.md), [editorial recovery](docs/EDITORIAL-RECOVERY.md) | Verify how a researcher tracks a newly recorded challenge and distinguishes its exact scope from its wider impact. |
+| M4 · collaboration | [Bounded local handoff](docs/EXPERIMENT-HANDOFF.md) with explicit decisions, retry and recipient checks | Live provider authority, reconnect, notifications and identity remain separate D12 questions. |
+| M5–M6 · portability and integrations | [Isolated process exercise](docs/OFFLINE-WINDOW.md) and [navigation workload](docs/NAVIGATION-SCALE.md) on Windows | Repeat the current solution path on Linux. A second adapter, terminal client and extension boundary remain open. |
+
+These are partial implementation results. The milestone gates above still require the user-facing and cross-platform evidence described in the [acceptance matrix](docs/TRACEABILITY.md).
+
 ## Status on 2026-12-15 (after iteration 3)
 
 - **M0 met.** Both synthetic datasets and three real repositories are evaluated in Rust and compared with independent Python oracles; acceptance A01 to A05 pass (`docs/ACCEPTANCE.md`).

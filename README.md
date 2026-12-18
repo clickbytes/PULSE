@@ -2,7 +2,7 @@
 
 **Product handoff · 2026-12-15 · Clickbytes · working name**
 
-[Polski start](START_PL.md) · [Offline index](START.html) · [Reference prototype](prototypes/PULSE_SEED.html) · [First agent task](prompts/INITIAL_AGENT.md)
+[Rozwiązania badawcze po polsku](docs/RESEARCH-SOLUTION-PL.md) · [Acceptance evidence](docs/TRACEABILITY.md) · [Polski start](START_PL.md) · [Offline index](START.html) · [Reference prototype](prototypes/PULSE_SEED.html)
 
 PULSE is a local workspace for coordinating research across projects and AI agents. A researcher can inspect why a claim changed, follow the evidence to a specific sample, ask for a check and see what happened to that request in another project. The terminal and code editor are supporting tools.
 
@@ -10,11 +10,13 @@ This repository contains the product specification, interactive design reference
 
 ## Run it
 
-Requirements: a Rust toolchain, `git` on the `PATH`, and Python 3 for the oracles and the control client. Commands run from this folder.
+Build with a Rust toolchain. Git sources need `git` on PATH. The [folder-only workflow](docs/OFFLINE-WINDOW.md) also works in a process without Git. Python 3 runs the oracles and control client. Run these commands from this folder.
 
 | What | Command |
 |---|---|
 | [Research solution demo](docs/RESEARCH-SOLUTION-PL.md) with two studies and shared measurements | `cargo run -p pulse-ui -- docs/examples/solution/research.solution.json --map docs/examples/solution/local.json` |
+| [SEED and SYNAPSE](docs/EXPERIMENT-LINEAGE.md) with annotated protocols | `cargo run -p pulse-ui -- docs/examples/experiments/annotated.solution.json --map docs/examples/experiments/local.json` |
+| Compare the two views of the same SEED dataset | `cargo run -p pulse -- solution lineage docs/examples/experiments/annotated.solution.json --map docs/examples/experiments/local.json --experiment seed-grid --view coarse --against fine` |
 | The window on a research repository | `cargo run -p pulse-ui --release -- D:\Git\origins\half-life-3` |
 | The window with the DevTool theme editor (debug build only; Ctrl+K, type `devtool`) | `cargo run -p pulse-ui -- D:\Git\origins\half-life-3` |
 | The window with the wgpu renderer (for machines without OpenGL 2) | `PULSE_RENDERER=wgpu cargo run -p pulse-ui --release --features wgpu -- <repo>`; in PowerShell set `$env:PULSE_RENDERER="wgpu"` first |
@@ -27,7 +29,18 @@ Requirements: a Rust toolchain, `git` on the `PATH`, and Python 3 for the oracle
 
 The window saves local state. Explicit solution exports create a manifest or a session file with optional folder copies. With `--control` the window also writes a token file, `control.port`, `control.log` and screenshots under the write root given ([docs/CONTROL-CHANNEL.md](docs/CONTROL-CHANNEL.md)).
 
-## A five-minute walkthrough
+## Follow one observation in the Rust window
+
+The `research-boilerplate` solution file names studies, groups, repositories, binding roles, relative roots and widgets. A separate local mapping locates each Git repository or folder. Groups can organize several studies without owning a repository. Each study has one main repository and can draw records, code, data or references from additional sources.
+
+1. Open the annotated SEED and SYNAPSE demo above. Select **fine · 17** and **First exceedance**. The synthetic SEED sample **S013** exceeds the absolute error threshold. Its absence from **coarse · 9** is a question of coverage.
+2. Return to the fine view. In **Setup → History** choose a new snapshot file outside the sources and enable **Keep folder bytes**. Save the snapshot. **Pin selection** records the exact revision and sample for [later replay](docs/SAVED-PINS.md).
+3. Use **Draft claim** to [preview a question as a claim](docs/CLAIM-DRAFTS.md). Use **Checks** for a separate [local verification](docs/LOCAL-VERIFICATION.md). The [research inbox](docs/RESEARCH-INBOX.md) lists work and decisions from an explicitly opened local database.
+4. To track a solution over time, enable its [startup review](docs/STARTUP-REVIEW.md) and confirm a visit on a new save. Checking again preserves that reference point.
+
+These are local research actions. Draft export creates an external Markdown file. Local verification, assessment and handoff commands write to a user-selected SQLite database. They do not publish research or submit work to a network provider.
+
+## A five-minute walkthrough of the HTML prototype
 
 1. Open SEED and select C-017. Inspect F-042 and F-057. A finding about nine samples and a counterexample to a broader claim can both be valid.
 2. Compare revisions in History. Open the residual chart, select s = 0.0125, then try Queue verification. The agent and clock are simulated.

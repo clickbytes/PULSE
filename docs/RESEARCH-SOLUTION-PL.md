@@ -91,6 +91,8 @@ Każde różne wejście wspólnej oceny ma osobną krawędź do dokumentu. Inspe
 
 ## Porównanie wyników SEED i SYNAPSE
 
+[Widok dwóch eksperymentów w oknie Windows](examples/experiments/example.png) pokazuje wspólny wykres próbek i granice tolerancji dla wybranego widoku SEED.
+
 ```powershell
 cargo run -p pulse-ui -- docs/examples/experiments/research.solution.json --map docs/examples/experiments/local.json
 ```
@@ -164,3 +166,11 @@ Na liście **Przypięte wersje** możesz otworzyć różne rewizje tej samej tez
 Wpisy z listy ostatnich plików nie uruchamiają sprawdzania. Wynik częściowy oznacza, że nie wszystkie źródła dało się sprawdzić. Liczniki lokalnych spraw dotyczą wyłącznie rozwiązania, dla którego wczytano skrzynkę w tym oknie. Przegląd nie zapamiętuje drogi do bazy.
 
 Po aktualizacji starsze przypisania bez ścieżki pliku rozwiązania mogą wymagać ponownego wskazania katalogów i potwierdzenia wizyty. Zmiana powiązań w zarejestrowanym pliku wymaga ponownego dodania lokalizacji. [Zasady odczytu](STARTUP-REVIEW.md) · [Testy](STARTUP-CHECKS.md)
+
+## Co podważyło tezę od poprzedniego przeglądu
+
+W bieżącym rozwiązaniu otwórz **Weryfikacja** i wczytaj sprawy badawcze z lokalnej bazy. Wybierz **Przegląd zakwestionowanych tez**, a następnie **Ustaw punkt przeglądu**. Potwierdź numer ostatniej wczytanej decyzji. Po kolejnych ocenach wybierz **Wczytaj ponownie**.
+
+Lista pokazuje zmiany od potwierdzonego numeru, w tym zakwestionowania wycofane między odczytami. Rozwiń wiersz, aby sprawdzić autora, uzasadnienie, treść tezy i dokładną próbkę. Odmienna wersja źródła blokuje przejście do bieżącej próbki. Wpis pozostaje czytelny. PULSE zapamiętuje identyfikator bazy, zakres rozwiązania, numer i skrót historii ocen. Ścieżkę bazy wskazujesz samodzielnie po uruchomieniu okna.
+
+Punkt przeglądu dotyczy kolejności zapisu decyzji w jednej bazie. Potwierdzenie wizyty w historii plików i otwarcie importowanego dziennika nie zmieniają tego punktu. [Zakres i ograniczenia](RESEARCH-CHALLENGES.md)

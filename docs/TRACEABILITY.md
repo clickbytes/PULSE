@@ -63,3 +63,8 @@ The original matrix above describes the starting point. At `0611a42`, the serial
 - A07/A08. [Graph, table and inspector](GRAPH-WINDOW-SCALE.md) cover the same multitype and isolated inputs at two logical widths. Concurrent host builds preclude a width comparison.
 - A13. [Isolated window processes](OFFLINE-WINDOW.md) exercised the folder workspace, unavailable Git, a recorded assessment and retained data. Physical network isolation and the native compositor remain untested in this exercise.
 - A14. [Combined recovery](COMBINED-RECOVERY.md) follows interrupted publication through backup, incomplete restore and exact recovery. These subprocess cases do not simulate abrupt physical media failure.
+
+## Recorded challenges and responsiveness, 18 December 2026
+
+- I5. [Review points](RESEARCH-CHALLENGES.md) and [CLI comparison](CHALLENGE-CLI.md) distinguish unchanged, new, updated, removed and transient challenges in a named recording stream. The window can show the exact SEED row and coverage, or the recorded evidence alone after source loss. Earlier scope and downstream dependency assessment remain separate gates.
+- I2/I3. [Mixed workloads](WINDOW-WORKLOAD.md) exercise asynchronous search and compact editorial rows. The [retained comparison](COMPARE-COST.md) still checks all referenced bytes. The local timing ranges depend on host workload and cache state.
