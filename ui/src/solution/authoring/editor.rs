@@ -38,6 +38,7 @@ pub(super) enum Edit {
         value: Binding,
     },
     Experiment(Box<experiments::Draft>),
+    Dashboard(model::Dashboard),
 }
 
 pub(super) enum Change {
@@ -46,6 +47,7 @@ pub(super) enum Change {
     Node(String),
     Binding,
     Experiment(String),
+    Dashboard,
 }
 
 pub(super) enum Action {
@@ -184,6 +186,7 @@ impl Edit {
                 uses(ui, l, manifest, &value.repo);
                 remove = index.is_some();
             }
+            Self::Dashboard(draft) => dashboard::show(ui, l, draft, focus_editor),
             Self::Experiment(draft) => draft.show(ui, l, manifest, focus_editor),
         }
         error(ui, l, problem);
@@ -250,6 +253,10 @@ impl Edit {
                     name.clone(),
                 )?;
                 Change::Node(id.clone())
+            }
+            Self::Dashboard(draft) => {
+                model.apply_dashboard(draft)?;
+                Change::Dashboard
             }
             Self::Experiment(draft) => {
                 draft.apply(model)?;

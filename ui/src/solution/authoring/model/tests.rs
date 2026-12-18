@@ -3,7 +3,7 @@ use pulse::{
     rules::Method,
     solution::{
         experiment::lineage::{AuthoredProtocol, AuthoredQuestion},
-        Local, Mapping, Provider, Workspace,
+        Local, Mapping, Provider, Widget, Workspace,
     },
 };
 use serde_json::{json, Value};
@@ -14,6 +14,84 @@ const ANNOTATED: &str =
     include_str!("../../../../../docs/examples/experiments/annotated.solution.json");
 const HISTORY: &str =
     include_str!("../../../../../docs/examples/experiments/history.solution.json");
+
+#[test]
+fn dashboard_distinguishes_default_all_from_explicit_all() {
+    let mut implicit: Value = serde_json::from_str(SINGLE).unwrap();
+    implicit.as_object_mut().unwrap().remove("widgets");
+    let mut model = Model::new(Manifest::parse(&implicit.to_string()).unwrap());
+    let baseline = state(&model);
+    let mut layout = Dashboard::new(model.manifest());
+    assert!(layout.is_default());
+    assert_eq!(layout.ordered(), Widget::ALL);
+    layout.set_visible(Widget::Overview, true).unwrap();
+    assert!(layout.move_by(Widget::Overview, -1).is_err());
+    assert!(layout.is_default());
+    assert!(!model.apply_dashboard(&layout).unwrap());
+    assert_eq!(state(&model), baseline);
+    layout.move_by(Widget::Overview, 1).unwrap();
+    assert!(!layout.is_default());
+    assert_eq!(
+        layout.ordered()[..2],
+        [Widget::Measurements, Widget::Overview]
+    );
+    layout.reset();
+    layout.set_visible(Widget::Overview, false).unwrap();
+    layout.set_visible(Widget::Overview, true).unwrap();
+    assert!(!layout.is_default());
+    assert_eq!(layout.ordered().last(), Some(&Widget::Overview));
+
+    let mut explicit = implicit;
+    explicit["widgets"] = serde_json::to_value(Widget::ALL).unwrap();
+    let mut model = Model::new(Manifest::parse(&explicit.to_string()).unwrap());
+    let mut layout = Dashboard::new(model.manifest());
+    assert!(!layout.is_default());
+    assert_eq!(layout.ordered(), Widget::ALL);
+    assert!(!model.apply_dashboard(&layout).unwrap());
+    layout.reset();
+    assert!(model.apply_dashboard(&layout).unwrap());
+    assert_eq!(state(&model), baseline);
+}
+
+#[test]
+fn dashboard_stages_order_visibility_and_rejects_empty_or_out_of_range_edits() {
+    let mut model = Model::new(Manifest::parse(HISTORY).unwrap());
+    let before = state(&model);
+    let mut layout = Dashboard::new(model.manifest());
+    assert_eq!(
+        layout.ordered(),
+        [Widget::Measurements, Widget::Changes, Widget::Dependencies]
+    );
+    layout.move_by(Widget::Changes, -1).unwrap();
+    layout.set_visible(Widget::Measurements, false).unwrap();
+    layout.set_visible(Widget::Measurements, true).unwrap();
+    assert_eq!(
+        layout.ordered(),
+        [Widget::Changes, Widget::Dependencies, Widget::Measurements]
+    );
+    for (widget, delta) in [
+        (Widget::Overview, 1),
+        (Widget::Changes, -1),
+        (Widget::Measurements, 1),
+        (Widget::Changes, 0),
+        (Widget::Changes, isize::MAX),
+    ] {
+        assert!(layout.move_by(widget, delta).is_err());
+    }
+    assert_eq!(state(&model), before);
+    assert!(model.apply_dashboard(&layout).unwrap());
+    let mut expected = before;
+    expected["widgets"] = json!(["changes", "dependencies", "measurements"]);
+    assert_eq!(state(&model), expected);
+
+    layout.set_visible(Widget::Dependencies, false).unwrap();
+    layout.set_visible(Widget::Changes, false).unwrap();
+    assert!(layout.set_visible(Widget::Measurements, false).is_err());
+    assert!(!layout.is_default());
+    assert_eq!(layout.ordered(), [Widget::Measurements]);
+    assert!(model.apply_dashboard(&layout).unwrap());
+    assert_eq!(model.manifest().widgets, [Widget::Measurements]);
+}
 
 fn notes() -> LineageNote {
     LineageNote {

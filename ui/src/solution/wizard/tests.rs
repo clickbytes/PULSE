@@ -3,6 +3,8 @@ use crate::solution::testkit::*;
 use crate::PulseApp;
 use egui_kittest::{kittest::Queryable, Harness};
 
+mod dashboard;
+
 #[test]
 fn unchanged_form_round_trips_the_exact_file_and_advanced_fields() {
     let raw = include_str!("../../../../docs/examples/experiments/annotated.solution.json");
@@ -281,4 +283,53 @@ fn keyboard_declares_an_experiment_then_opens_the_authored_question() {
     let raw = std::fs::read_to_string(file).unwrap();
     assert_eq!(Manifest::parse(&raw).unwrap().experiments.len(), 1);
     assert!(!raw.contains(source.to_str().unwrap()));
+}
+
+#[test]
+fn keyboard_portable_dashboard_keeps_order_across_local_visibility_and_save_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("layout.solution.json");
+    let source = dir.path().join("main");
+    std::fs::create_dir(&source).unwrap();
+    let mut h = blank(VIEW);
+    h.state_mut().model.solution.prefs.hidden =
+        vec![Widget::Overview, Widget::Queue, Widget::Timeline];
+    press(&mut h, "Single research");
+    press(&mut h, "Edit dashboard");
+    press(&mut h, "Hide · Tasks");
+    press(&mut h, "Discard change");
+    assert!(h.get_by_label("Edit dashboard").is_focused());
+    press(&mut h, "Edit dashboard");
+    h.get_by_label("Default dashboard");
+    for name in [
+        "Measurements",
+        "Inputs and dependencies",
+        "Iterations and decisions",
+        "Changes since previous load",
+    ] {
+        press(&mut h, &format!("Hide · {name}"));
+    }
+    press(&mut h, "Move up · Tasks");
+    press(&mut h, "Apply change");
+    assert!(h.get_by_label("Edit dashboard").is_focused());
+    press(&mut h, "Review structure");
+    press(&mut h, "Portable dashboard · 2");
+    h.get_by_label("1 · Tasks");
+    h.get_by_label("2 · Research overview");
+    fill(&mut h, "New file path", file.to_str().unwrap());
+    fill(&mut h, "Local path · main", source.to_str().unwrap());
+    press(&mut h, "Create file");
+    press(&mut h, "Open created solution");
+    let raw = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(
+        Manifest::parse(&raw).unwrap().widgets,
+        [Widget::Queue, Widget::Overview]
+    );
+    press(&mut h, "Unhide these widgets on this device");
+    assert_eq!(h.state().model.solution.prefs.hidden, [Widget::Timeline]);
+    assert!(
+        h.get_by_label("Tasks").rect().max.y < h.get_by_label("Research overview").rect().min.y
+    );
+    assert!(h.query_by_label("Inputs and dependencies").is_none());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), raw);
 }

@@ -21,8 +21,12 @@ fn window(polish: bool) -> Window {
 }
 
 fn window_for(manifest: Manifest, polish: bool) -> Window {
+    window_sized(manifest, polish, egui::vec2(440., 800.))
+}
+
+fn window_sized(manifest: Manifest, polish: bool, size: egui::Vec2) -> Window {
     Harness::builder()
-        .with_size(egui::vec2(440., 800.))
+        .with_size(size)
         .with_context_setup(theme::apply)
         .with_accessibility_check(true)
         .build_ui_state(
@@ -31,6 +35,60 @@ fn window_for(manifest: Manifest, polish: bool) -> Window {
             },
             Form::new(manifest),
         )
+}
+
+#[test]
+fn experiment_source_and_both_notes_fit_responsive_keyboard_layout() {
+    let raw = r#"{
+        "formatVersion":1,"framework":"research-boilerplate",
+        "labId":"lab","solutionId":"program","entry":"core",
+        "repositories":[{"id":"main","name":"Methods"},{"id":"metrics","name":"Measurements"}],
+        "nodes":[{"id":"core","name":"Original study","kind":"research",
+                  "bindings":[{"repo":"main","role":"main","root":"."},
+                              {"repo":"metrics","role":"data","root":"bench"}]}]
+    }"#;
+    for (width, l) in [(440., Lang(true)), (1180., Lang(false))] {
+        let mut h = window_sized(Manifest::parse(raw).unwrap(), l.0, egui::vec2(width, 760.));
+        press(&mut h, l.t("Experiments", "Eksperymenty"));
+        press(&mut h, l.t("Add experiment", "Dodaj eksperyment"));
+        press(&mut h, l.t("Authored question", "Pytanie badawcze"));
+        press(&mut h, l.t("Authored protocol", "Protokół badawczy"));
+
+        let field = |label, role| {
+            h.query_all_by_label(label)
+                .find(|node| node.accesskit_node().role() == role)
+                .expect("visible authoring field")
+                .rect()
+        };
+        let source = field(
+            l.t("Dataset CSV path", "Ścieżka zbioru danych CSV"),
+            egui::accesskit::Role::TextInput,
+        );
+        let question = field(
+            l.t("Question text", "Treść pytania"),
+            egui::accesskit::Role::MultilineTextInput,
+        );
+        let protocol = field(
+            l.t("Protocol description", "Opis protokołu"),
+            egui::accesskit::Role::MultilineTextInput,
+        );
+        assert!(question.max.y < protocol.min.y);
+        for rect in [source, question, protocol] {
+            assert!(rect.min.x >= 0. && rect.max.x <= width, "{rect:?}");
+        }
+        let apply = l.t("Apply change", "Zastosuj zmianę");
+        if width == 440. {
+            assert!(source.max.y < question.min.y);
+            h.get_by_label(apply).focus();
+            h.run();
+            assert!(h.get_by_label(apply).is_focused());
+        } else {
+            assert!(source.max.x < question.min.x);
+            assert!(source.width() < 0.55 * width);
+        }
+        let footer = h.get_by_label(apply).rect();
+        assert!(footer.min.y >= 0. && footer.max.y <= 760., "{footer:?}");
+    }
 }
 
 fn press(h: &mut Window, caption: &str) {

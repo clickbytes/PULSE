@@ -25,6 +25,7 @@ impl BrowserTarget {
 
 #[derive(Clone)]
 pub(super) enum Focus {
+    Dashboard,
     Content,
     Browser(BrowserTarget),
     ExperimentHistory(lineage::HistoryTarget),

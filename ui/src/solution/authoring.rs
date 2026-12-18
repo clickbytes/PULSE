@@ -2,6 +2,7 @@ use super::*;
 use fields::{button, caption, choose, uses};
 use widgets::{card, page, reveal_focus, Lang};
 
+mod dashboard;
 mod editor;
 mod experiments;
 mod fields;
@@ -14,6 +15,7 @@ enum Section {
     Repositories,
     Studies,
     Experiments,
+    Dashboard,
 }
 
 pub(super) fn experiment_review(ui: &mut Ui, l: Lang, manifest: &Manifest) {
@@ -83,6 +85,7 @@ impl Form {
                     | Edit::RenameRepository { .. }
                     | Edit::RemoveRepository { .. } => Section::Repositories,
                     Edit::Experiment(_) => Section::Experiments,
+                    Edit::Dashboard(_) => Section::Dashboard,
                     _ => Section::Studies,
                 };
                 let mut action = None;
@@ -128,7 +131,7 @@ impl Form {
                             }
                             Change::Node(id) => self.node = id,
                             Change::Experiment(id) => self.return_experiment = id,
-                            Change::Binding => {}
+                            Change::Binding | Change::Dashboard => {}
                         }
                         self.edit = None;
                         self.problem = None;
@@ -149,6 +152,17 @@ impl Form {
                     edit = selected;
                 }
             });
+            let layout = reveal_focus(ui.button(l.t("Edit dashboard", "Edytuj pulpit")));
+            if self.return_focus == Some(Section::Dashboard) {
+                layout.request_focus();
+                layout.scroll_to_me(None);
+                self.return_focus = None;
+            }
+            if layout.clicked() {
+                edit = Some(Edit::Dashboard(model::Dashboard::new(
+                    self.model.manifest(),
+                )));
+            }
             if let Some(edit) = edit {
                 self.edit = Some(edit);
                 self.edit_revision = self.edit_revision.wrapping_add(1);

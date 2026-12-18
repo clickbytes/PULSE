@@ -60,13 +60,47 @@ impl Lang {
     }
 }
 pub(super) fn card(ui: &mut Ui, title: &str, draw: impl FnOnce(&mut Ui)) {
+    section(ui, title, None, draw)
+}
+
+pub(super) fn dashboard_card(
+    ui: &mut Ui,
+    title: &str,
+    restore_focus: bool,
+    draw: impl FnOnce(&mut Ui),
+) {
+    section(ui, title, Some(restore_focus), draw)
+}
+
+fn section(ui: &mut Ui, title: &str, heading_focus: Option<bool>, draw: impl FnOnce(&mut Ui)) {
     egui::Frame::group(ui.style())
         .fill(theme::PANEL())
         .corner_radius(theme::radius::CARD())
         .inner_margin(12)
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(theme::heading(title, theme::size::BODY() + 2.).color(theme::ACCENT_TEXT()));
+            let heading =
+                theme::heading(title, theme::size::BODY() + 2.).color(theme::ACCENT_TEXT());
+            if let Some(restore) = heading_focus {
+                let response =
+                    reveal_focus(ui.add(
+                        egui::Label::new(heading).sense(egui::Sense::focusable_noninteractive()),
+                    ));
+                if restore {
+                    response.request_focus();
+                    response.scroll_to_me(None);
+                }
+                if response.has_focus() {
+                    ui.painter().rect_stroke(
+                        response.rect.expand(3.),
+                        3.,
+                        ui.visuals().selection.stroke,
+                        egui::StrokeKind::Outside,
+                    );
+                }
+            } else {
+                ui.label(heading);
+            }
             ui.add_space(3.0);
             draw(ui);
         });

@@ -109,6 +109,40 @@ fn render_wizard_authoring_and_review() {
             );
             write_png(&mut h, &output, locale, "form", width);
 
+            key(&mut h, l.t("Edit dashboard", "Edytuj pulpit"));
+            key(&mut h, l.t("Hide · Tasks", "Ukryj · Zadania"));
+            visible_control(
+                &mut h,
+                l.t(
+                    "Move down · Research overview",
+                    "Przesuń niżej · Przegląd badania",
+                ),
+                width as f32,
+                egui::accesskit::Role::Button,
+            );
+            write_png(&mut h, &output, locale, "dashboard", width);
+            key(&mut h, l.t("Discard change", "Odrzuć zmianę"));
+            key(&mut h, l.t("Experiments", "Eksperymenty"));
+            key(&mut h, l.t("Add experiment", "Dodaj eksperyment"));
+            key(&mut h, l.t("Authored question", "Pytanie badawcze"));
+            key(&mut h, l.t("Authored protocol", "Protokół badawczy"));
+            visible_control(
+                &mut h,
+                l.t("Experiment ID", "ID eksperymentu"),
+                width as f32,
+                egui::accesskit::Role::TextInput,
+            );
+            write_png(&mut h, &output, locale, "experiment", width);
+            visible_control(
+                &mut h,
+                l.t("Apply change", "Zastosuj zmianę"),
+                width as f32,
+                egui::accesskit::Role::Button,
+            );
+            if width == 440 {
+                write_png(&mut h, &output, locale, "experiment-action", width);
+            }
+            key(&mut h, l.t("Discard change", "Odrzuć zmianę"));
             key(&mut h, l.t("Review structure", "Sprawdź strukturę"));
             h.get_by_label(l.t("Validated structure", "Sprawdzona struktura"));
             write_png(&mut h, &output, locale, "review", width);

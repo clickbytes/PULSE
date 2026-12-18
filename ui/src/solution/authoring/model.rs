@@ -8,6 +8,9 @@ use pulse::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+mod dashboard;
+pub(in crate::solution::authoring) use dashboard::Dashboard;
+
 #[cfg(test)]
 mod tests;
 

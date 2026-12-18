@@ -252,6 +252,7 @@ fn structure(ui: &mut Ui, l: Lang, m: &Manifest, raw: &str) {
                 }
             }
             authoring::experiment_review(ui, l, m);
+            layout::review(ui, l, m);
             if widgets::disclosure(
                 ui,
                 "wizard-json",

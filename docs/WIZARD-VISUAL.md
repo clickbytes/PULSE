@@ -62,3 +62,7 @@ action, shared repository path and live preview button in every configuration.
 The narrow review still needs vertical scroll for the last repository and
 live preview. This result uses a single-scale headless viewport. Native
 window scaling and compositor behavior remain outside this check.
+
+## Dashboard and experiment editor review
+
+The expanded opt-in render generated 20 PNGs. At 1180 × 760 the first experiment editor placed fields across the full width. With the shared two-column primitive, the [Polish source fields and notes](examples/authoring/experiment-wide.png) now fit side by side with both question and protocol enabled. At 440 × 760 the [stacked editor](examples/authoring/experiment-narrow.png) requires scrolling to reach the final action. The [focused action](examples/authoring/experiment-action.png) remains fully visible. The [dashboard editor](examples/authoring/dashboard.png) shows disabled boundary moves, a hidden Tasks widget and separate apply and discard buttons. These are direct local harness renders, without native chrome. Existing snapshot expectations are unchanged.

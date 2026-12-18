@@ -56,16 +56,26 @@ impl Draft {
     }
 
     pub(super) fn show(&mut self, ui: &mut Ui, l: Lang, manifest: &Manifest, focus: &mut bool) {
+        ui.strong(if self.existing {
+            l.t("Edit experiment notes", "Edytuj notatki eksperymentu")
+        } else {
+            l.t("New experiment", "Nowy eksperyment")
+        });
+        widgets::paired(ui, |ui, column| match column {
+            0 => self.source_fields(ui, l, manifest, focus),
+            _ => self.note_fields(ui, l, focus),
+        });
+    }
+
+    fn source_fields(&mut self, ui: &mut Ui, l: Lang, manifest: &Manifest, focus: &mut bool) {
         let reference = &mut self.reference;
         if self.existing {
-            ui.strong(l.t("Edit experiment notes", "Edytuj notatki eksperymentu"));
             source(ui, l, manifest, reference);
             ui.weak(l.t(
                 "Edit the source declaration in Advanced JSON.",
                 "Deklarację źródła edytuj w zaawansowanym JSON.",
             ));
         } else {
-            ui.strong(l.t("New experiment", "Nowy eksperyment"));
             identifier(ui, l.t("Study ID", "ID badania"), &reference.node);
             focused_field(
                 ui,
@@ -113,8 +123,10 @@ impl Draft {
                 show_roots(ui, l, manifest, reference);
             }
         }
+    }
 
-        ui.separator();
+    fn note_fields(&mut self, ui: &mut Ui, l: Lang, focus: &mut bool) {
+        ui.weak(l.t("Optional notes", "Notatki opcjonalne"));
         let question = reveal_focus(ui.checkbox(
             &mut self.question_on,
             l.t("Authored question", "Pytanie badawcze"),

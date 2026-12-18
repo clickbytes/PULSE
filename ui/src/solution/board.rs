@@ -47,6 +47,8 @@ impl Studio {
         let narrow = ui.available_width() < crate::NARROW_WIDTH;
         state.search_keys(ui, narrow, &mut self.drawer);
         let focus = state.focus.take();
+        let restore_dashboard = matches!(focus, Some(Focus::Dashboard));
+        let mut recovered_dashboard = false;
         let restore_content = matches!(focus, Some(Focus::Content));
         let history_focus = match &focus {
             Some(Focus::ExperimentHistory(target)) => Some(target.clone()),
@@ -175,35 +177,22 @@ impl Studio {
                         &format!("{}/{}/{}", m.lab_id, m.solution_id, b.nav.current.node),
                     );
                     let rows = lists.dashboard(w, &b.nav.current.node, &b.scope);
-                    let kinds = if w.manifest.widgets.is_empty() {
-                        Widget::ALL.as_slice()
-                    } else {
-                        w.manifest.widgets.as_slice()
-                    };
-                    let pinned = b.nav.current.experiment.is_some();
-                    let priority = [
-                        pinned.then_some(Widget::Measurements),
-                        (self.basis != Basis::Previous).then_some(Widget::Changes),
-                    ];
-                    let order = priority.into_iter().flatten().chain(
-                        kinds
-                            .iter()
-                            .copied()
-                            .filter(|k| !priority.contains(&Some(*k))),
-                    );
-                    for kind in order {
-                        if self.prefs.hidden.contains(&kind)
-                            && !(kind == Widget::Measurements && pinned)
-                        {
-                            continue;
-                        }
+                    let mut shown = false;
+                    for kind in layout::visible(
+                        &w.manifest.widgets,
+                        &self.prefs.hidden,
+                        b.nav.current.experiment.is_some(),
+                        self.basis != Basis::Previous,
+                    ) {
+                        let focus_heading = restore_dashboard && !shown;
+                        shown = true;
                         ui.push_id(kind as u8, |ui| {
                             let title = if kind == Widget::Changes {
                                 self.basis.title(l)
                             } else {
                                 l.title(kind)
                             };
-                            card(ui, title, |ui| {
+                            widgets::dashboard_card(ui, title, focus_heading, |ui| {
                                 if kind == Widget::Changes && self.changes.is_none() {
                                     if self.basis == Basis::Unavailable {
                                         ui.weak(l.t(
@@ -218,6 +207,11 @@ impl Studio {
                                 }
                             });
                         });
+                    }
+                    if !shown && layout::empty(ui, l) {
+                        layout::restore(&mut self.prefs.hidden, &w.manifest.widgets);
+                        recovered_dashboard = true;
+                        ui.ctx().request_repaint();
                     }
                 }
                 if narrow {
@@ -263,6 +257,9 @@ impl Studio {
         state.search_field = b.browser_search;
         if state.search_field.is_some() {
             state.focus = b.browser_focus.take().map(Focus::Browser);
+        }
+        if recovered_dashboard {
+            state.focus = Some(Focus::Dashboard);
         }
         if let Some((selection, experiment)) = b.links {
             if let Err(e) = self.inspect_links(w, l, selection, experiment.as_deref()) {

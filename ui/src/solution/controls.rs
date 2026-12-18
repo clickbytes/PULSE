@@ -108,11 +108,11 @@ impl Studio {
             card(ui, l.t("Open solution", "Otwórz rozwiązanie"), |ui| {
                 field(ui, "research.solution.json", &mut self.file);
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button(l.t("Open", "Otwórz")).clicked() {
+                    if widgets::reveal_focus(ui.button(l.t("Open", "Otwórz"))).clicked() {
                         self.load(false)
                     }
                     for recent in self.prefs.recent.clone() {
-                        if ui.link(&recent).clicked() {
+                        if widgets::reveal_focus(ui.link(&recent)).clicked() {
                             self.file = recent;
                             self.load(false)
                         }
@@ -296,7 +296,7 @@ impl Studio {
                     (false, l.t("Single research", "Jedno badanie")),
                     (true, l.t("Group", "Grupa")),
                 ] {
-                    if ui.button(title).clicked() {
+                    if widgets::reveal_focus(ui.button(title)).clicked() {
                         match template(group) {
                             Ok(raw) => self.new_template(&raw),
                             Err(e) => self.error(e),
@@ -345,9 +345,10 @@ impl Studio {
     }
     fn widget_options(&mut self, ui: &mut Ui, l: Lang) {
         card(ui, l.t("Visible widgets", "Widoczne widżety"), |ui| {
+            ui.weak(l.t("Local visibility applies across solutions. Set the portable order in Edit dashboard.", "Lokalna widoczność dotyczy wszystkich rozwiązań. Kolejność w pliku ustawisz w opcji Edytuj pulpit."));
             for kind in Widget::ALL {
                 let mut on = !self.prefs.hidden.contains(&kind);
-                if ui.checkbox(&mut on, l.title(kind)).changed() {
+                if widgets::reveal_focus(ui.checkbox(&mut on, l.title(kind))).changed() {
                     self.prefs.hidden.retain(|x| *x != kind);
                     if !on {
                         self.prefs.hidden.push(kind)
