@@ -2,6 +2,7 @@
 mod archive;
 mod manifest;
 mod projection;
+pub mod relations;
 mod snapshot;
 mod source;
 use crate::git::{Error, Result};
