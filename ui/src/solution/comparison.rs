@@ -42,12 +42,7 @@ impl Studio {
                 }
                 Ok(maps.get(&scope_key(&m, &r.manifest)).unwrap_or(&empty))
             })?;
-            let diff = current.compare_document(&prior, &key, sample.as_deref())?;
-            Ok(Outcome::DocumentDiff(Box::new(ComparisonPanel {
-                file,
-                session: prior.receipt.session,
-                diff,
-            })))
+            ComparisonPanel::prepare(&current, prior, file, &key, sample.as_deref())
         })
     }
 
@@ -67,6 +62,21 @@ impl Studio {
     }
 }
 impl ComparisonPanel {
+    pub(super) fn prepare(
+        current: &SolutionView,
+        prior: Workspace,
+        file: String,
+        key: &str,
+        sample: Option<&str>,
+    ) -> Result<Outcome> {
+        let diff = current.compare_document(&prior, key, sample)?;
+        Ok(Outcome::DocumentDiff(Box::new(Self {
+            file,
+            session: prior.receipt.session,
+            diff,
+        })))
+    }
+
     pub fn matches(&self, loc: &pulse::command::Location) -> bool {
         loc.document.as_ref() == Some(&self.diff.key) && loc.sample == self.diff.sample
     }

@@ -22,22 +22,32 @@ impl Studio {
                     }
                 }
                 if ui.button(l.t("Setup", "Konfiguracja")).clicked() {
+                    self.drafts.shown = false;
                     self.settings = true
                 }
                 if ui.button(l.t("Research", "Badania")).clicked() {
+                    self.drafts.shown = false;
                     self.settings = false;
                     self.inbox.close();
                     self.checks.shown = false;
                 }
                 if ui.button(l.t("Checks", "Weryfikacja")).clicked() {
+                    self.drafts.shown = false;
                     self.settings = false;
                     self.inbox.close();
                     self.checks.shown = true;
                 }
                 if self.inbox.available() && ui.button(l.t("Inbox", "Sprawy")).clicked() {
+                    self.drafts.shown = false;
                     self.settings = false;
                     self.checks.shown = false;
                     self.inbox.open();
+                }
+                if self.replay.is_none() && ui.button(l.t("Draft claim", "Szkic tezy")).clicked() {
+                    self.settings = false;
+                    self.inbox.close();
+                    self.checks.shown = false;
+                    self.drafts.shown = true;
                 }
                 if ui
                     .add_enabled(
@@ -110,6 +120,7 @@ impl Studio {
                 self.review_form(ui, l);
             }
             self.history_form(ui, l);
+            self.bookmark_list(ui, l);
             self.creator(ui, l);
             self.widget_options(ui, l);
         });
@@ -188,6 +199,7 @@ impl Studio {
                         });
                     }
                     self.compare_selected(ui, l, &w);
+                    self.bookmark_button(ui, l, &w);
                     let size: u64 = w
                         .receipt
                         .versions
@@ -285,6 +297,8 @@ impl Studio {
                                 self.file.clear();
                                 self.mapping.clear();
                                 self.workspace = None;
+                                self.opened_from = OpenedFrom::Memory;
+                                self.bookmarks.active = None;
                                 self.replay = None;
                                 if !self.folder.trim().is_empty() {
                                     self.mapping.insert(

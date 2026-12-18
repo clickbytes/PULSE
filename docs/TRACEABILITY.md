@@ -50,3 +50,9 @@ The original matrix above describes the starting point. At `0611a42`, the serial
 - A07–A08. [Path discovery](RELATIONSHIP-PATHS.md) distinguishes a complete no-path result from an incomplete search. The CLI reports both traversal direction and recorded origin. Shared measurements and alias ambiguity cannot imply independent corroboration.
 - A09–A12. [Experiment handoffs](EXPERIMENT-HANDOFF.md) require an accepted observation, explicit proposal, approval and delivery. A local operator opens the original view and sample through the decision trail. The synthetic window test has a logical viewport of 640 × 560.
 - A13. [Offline CLI evidence](OFFLINE-RESEARCH.md) is scoped to the exercised commands and platform.
+
+## Decision and authoring checkpoint, 18 December 2026
+
+- A03–A05 and A14. [Receipt bookmarks](SAVED-PINS.md) keep two exact revisions and reopen a different selected sample from the original receipt’s default. [Independent pin checks](PIN-REVIEW.md) covered swapped study roots and tampered locators. [Claim drafts](CLAIM-DRAFTS.md) can cite a frozen sample and export a new document outside the sources. The [round-trip review](DRAFT-REVIEW.md) includes the 4 MiB document ceiling.
+- A06 and A09–A12. [Local editorial recovery](EDITORIAL-RECOVERY.md) covers interrupted Link, Correct and Withdraw operations. The [inbox](RESEARCH-INBOX.md) groups work by required action and rechecks changed rows. [Read costs](INBOX-SCALE.md) cover one synthetic measurement with independent accepted occurrences. The imported journal, editorial sequence and visit history remain distinct.
+- A15. [Navigation scale](NAVIGATION-SCALE.md) checks selection, hidden views, Back and Forward with 50,000 entries. The logical keyboard tests and memory profile do not measure human task time or physical monitor scaling.

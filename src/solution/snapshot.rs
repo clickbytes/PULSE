@@ -125,7 +125,7 @@ fn git_digest(value: &str) -> Option<&str> {
     lower_hex(hash, len).then_some(algorithm)
 }
 
-fn document_key(key: &str) -> Option<(&str, &str, &str, &str)> {
+pub(super) fn document_key(key: &str) -> Option<(&str, &str, &str, &str)> {
     let (lab, key) = key.split_once('/')?;
     let (node, key) = key.split_once('/')?;
     let (repo, path) = key.split_once('/')?;
@@ -313,7 +313,7 @@ impl Workspace {
         let map = choose(&receipt)?;
         Self::build(receipt, map, Some(path))
     }
-    fn build(mut r: Receipt, map: &Mapping, replay: Option<&Path>) -> Result<Self> {
+    pub(super) fn build(mut r: Receipt, map: &Mapping, replay: Option<&Path>) -> Result<Self> {
         let m = Manifest::parse(&r.manifest)?;
         let mut map = map.clone();
         map.retain(|id, _| m.repositories.iter().any(|r| r.id == *id));

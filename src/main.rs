@@ -10,6 +10,7 @@ mod verify_cli;
 const USAGE: &str = "pulse <command> [options]
 
   solution check <file>                           validate a research solution offline
+  solution draft <file> --input JSON [--map FILE] [(--select KEY | --experiment ID --view NAME) --sample ID] [--out NEW.md --confirm DIGEST]
   verify queue DB --receipt FILE [--map FILE] --actor NAME --id ID
   verify list DB
   verify inbox DB --manifest FILE --map FILE [--study ID] [--status work|decision|blocked|recorded] [--offset N] [--limit N]

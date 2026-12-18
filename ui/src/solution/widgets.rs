@@ -72,14 +72,20 @@ pub(super) fn card(ui: &mut Ui, title: &str, draw: impl FnOnce(&mut Ui)) {
         });
 }
 pub(super) fn field(ui: &mut Ui, title: &str, text: &mut String) {
-    ui.label(title);
+    text_field(ui, title, text, 1);
+}
+pub(super) fn text_field(ui: &mut Ui, title: &str, text: &mut String, rows: usize) -> bool {
+    let label = ui.label(title);
+    let editor = if rows <= 1 {
+        egui::TextEdit::singleline(text)
+    } else {
+        egui::TextEdit::multiline(text).desired_rows(rows)
+    };
     reveal_focus(
-        ui.add(
-            egui::TextEdit::singleline(text)
-                .desired_width(f32::INFINITY)
-                .hint_text(title),
-        ),
-    );
+        ui.add(editor.desired_width(f32::INFINITY).hint_text(title))
+            .labelled_by(label.id),
+    )
+    .changed()
 }
 
 pub(super) use crate::widgets::{

@@ -50,7 +50,7 @@ fn preview(m: &Manifest, repo: &str, path: &str) -> bool {
 fn wanted(m: &Manifest, id: &str, path: &str) -> bool {
     m.uses(id).any(|(_, b)| b.relative(path).is_some())
 }
-const LIMIT: u64 = 4 * 1024 * 1024;
+pub(super) const PREVIEW_LIMIT: u64 = 4 * 1024 * 1024;
 impl Readout {
     fn preview(
         &mut self,
@@ -58,7 +58,7 @@ impl Readout {
         size: u64,
         get: impl FnOnce() -> Result<Vec<u8>>,
     ) -> Result<()> {
-        if size > LIMIT {
+        if size > PREVIEW_LIMIT {
             self.problems.push(format!("{path}: preview exceeds 4 MiB"))
         } else if let Ok(s) = String::from_utf8(get()?) {
             self.text.insert(path.into(), s);
@@ -155,7 +155,7 @@ fn checked_file(
             }
             dest.write_all(&buf[..count])?;
         }
-        if read_text && bytes <= LIMIT {
+        if read_text && bytes <= PREVIEW_LIMIT {
             text.extend_from_slice(&buf[..count]);
         }
     }

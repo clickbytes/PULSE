@@ -1,8 +1,10 @@
 //! Solution shell. Views emit navigation commands and never perform source I/O.
 mod board;
+mod bookmarks;
 mod checks;
 mod comparison;
 mod controls;
+mod drafts;
 mod editorial;
 mod exchange;
 mod inbox;
@@ -43,6 +45,7 @@ pub(crate) struct Preferences {
     maps: std::collections::BTreeMap<String, Mapping>,
     recent: Vec<String>,
     snapshots: Vec<String>,
+    bookmarks: Vec<bookmarks::Slot>,
     hidden: Vec<Widget>,
     visits: std::collections::BTreeMap<String, Visit>,
 }
@@ -53,6 +56,8 @@ pub(crate) struct Studio {
     lineage: lineage::Panel,
     lists: lists::Lists,
     desk: exchange::Desk,
+    drafts: drafts::Desk,
+    bookmarks: bookmarks::Panel,
     editorial: editorial::Editor,
     checks: checks::Checks,
     reviews: reviews::Reviews,
@@ -124,6 +129,7 @@ enum Comparison {
     Confirmed(Result<Changes>),
 }
 enum Outcome {
+    Bookmark(Box<bookmarks::Response>),
     Inbox(Box<inbox::Response>),
     Lineage(Box<lineage::Report>),
     Editorial(editorial::Response),
@@ -249,6 +255,10 @@ impl Studio {
         })
     }
     fn reload(&mut self) {
+        if let Some(pin) = self.bookmarks.active.clone() {
+            self.open_bookmark(pin, bookmarks::Mode::Refresh);
+            return;
+        }
         let Some(current) = self.workspace.clone() else {
             return;
         };
@@ -293,6 +303,7 @@ impl Studio {
         };
         self.pending = None;
         match result {
+            Ok(Outcome::Bookmark(response)) => self.bookmarked(*response),
             Ok(Outcome::Inbox(response)) => self.inbox_loaded(*response),
             Ok(Outcome::Lineage(report)) => self.lineaged(report),
             Ok(Outcome::Editorial(response)) => self.editorial_loaded(response),
@@ -353,6 +364,17 @@ impl Studio {
         origin: OpenedFrom,
         comparison: Comparison,
     ) {
+        self.install_focus(w, origin, comparison, None)
+    }
+
+    fn install_focus(
+        &mut self,
+        w: Box<SolutionView>,
+        origin: OpenedFrom,
+        comparison: Comparison,
+        focus: Option<Navigation>,
+    ) {
+        self.bookmarks.active = None;
         let replay = origin.replay();
         let was_live = self.replay.is_none();
         self.replay = match &origin {
@@ -360,6 +382,7 @@ impl Studio {
             _ => None,
         };
         self.opened_from = origin;
+        self.drafts.reload();
         self.comparison = None;
         self.editorial = Default::default();
         self.lists = Default::default();
@@ -394,7 +417,9 @@ impl Studio {
             self.global = false;
             self.nav = Navigation::default();
             self.nav.current.node = w.manifest.entry.clone();
-            if let Some(pin) = &w.receipt.experiment_selection {
+            if let Some(focus) = focus {
+                self.nav = focus;
+            } else if let Some(pin) = &w.receipt.experiment_selection {
                 self.nav.current.node = pin.node.clone();
                 if let Err(e) = self.nav.apply(&w, pins::navigate(pin)) {
                     let reason = match &w.experiment_selection {
@@ -469,7 +494,9 @@ impl Studio {
                         .id_salt("setup")
                         .show(ui, |ui| self.setup(ui, lang, w.as_deref()));
                 } else if let Some(w) = w {
-                    if self.inbox.shown {
+                    if self.drafts.shown {
+                        self.draft_view(ui, lang, &w);
+                    } else if self.inbox.shown {
                         egui::ScrollArea::vertical()
                             .id_salt(("inbox", self.inbox.detail_open()))
                             .show(ui, |ui| self.inbox_view(ui, lang, &w));

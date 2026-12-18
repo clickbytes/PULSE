@@ -1,0 +1,10 @@
+{
+  "study": "seed",
+  "id": "C-0042",
+  "title": "Residual limit at intermediate grid points",
+  "statement": "At least one intermediate point exceeds the stated error limit.",
+  "quantifier": "There exists a sampled point.",
+  "scope": "Synthetic SEED fine grid, excluding points shared with the coarse grid.",
+  "criterion": "Absolute relative error exceeds 0.2% at a point in scope.",
+  "assumptions": "Use the reference values and rounding policy from the protocol."
+}

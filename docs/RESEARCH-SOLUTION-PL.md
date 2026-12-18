@@ -143,3 +143,13 @@ Wybierz pozycję i sprawdź jej źródło. **Otwórz w weryfikacji** ponownie od
 ## Klawiatura
 
 W widoku badań **Ctrl+K** przenosi fokus do wyszukiwarki. **Esc** wraca do poprzedniego miejsca i zachowuje zapytanie. W wąskim oknie po otwarciu wyniku **Alt+←** wraca do jego wiersza w przeglądarce, a **Alt+→** przywraca treść. Kliknięcie **Wstecz** myszą pozostawia treść na ekranie. Pole edycji zachowuje własną obsługę klawiszy.
+
+## Szkic tezy
+
+W bieżącym rozwiązaniu wybierz **Szkic tezy**. Wskaż badanie, wpisz identyfikator w formacie `C-0042`, tytuł, treść, kwantyfikator, zakres i kryterium. Po wybraniu pomiaru możesz użyć **Dołącz próbkę**. W **Podglądzie tezy** sprawdź źródło, wersję i tekst. Podaj pełną ścieżkę poza powiązanymi repozytoriami, z nazwą zgodną z ID, i wybierz **Potwierdź eksport**. Eksport tworzy nowy plik Markdown. Publikacja i ocena dowodu są osobnymi czynnościami. Zamknięcie aplikacji usuwa szkice z pamięci. [Opis i przykład CLI](CLAIM-DRAFTS.md)
+
+## Powrót do konkretnej wersji
+
+Wybierz badanie, dokument lub widoczną próbkę. W **Konfiguracja → Historia** zapisz sesję lub podaj pasujący zapis. Opcja **Zachowaj kopie plików** pozwala później czytać źródła katalogowe bez oryginału. Kliknij **Przypnij wybór**. Przy otwartym zapisie historycznym przypięcie odnosi się do tego zapisu.
+
+Na liście **Przypięte wersje** możesz otworzyć różne rewizje tej samej tezy. Dla tego samego dokumentu i próbki użyj **Porównaj wersję**. Zmiana pliku zapisu blokuje otwarcie przypięcia. **Odśwież** w przypiętej sesji sprawdza źródła, zachowując pozycję. **Odepnij** wymaga potwierdzenia i pozostawia pliki na dysku. Lista wraca przy następnym uruchomieniu z tym samym stanem okna. [Zasady odtwarzania](SAVED-PINS.md)

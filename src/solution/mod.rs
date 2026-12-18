@@ -1,11 +1,14 @@
 //! Portable solution contract. Local paths belong exclusively to the user's mapping.
 mod archive;
 pub mod compare;
+pub mod draft;
+mod draft_cli;
 pub mod evidence;
 pub mod experiment;
 mod experiment_pin;
 mod manifest;
 mod path_cli;
+pub mod pins;
 mod projection;
 pub mod relations;
 mod snapshot;
@@ -38,6 +41,9 @@ pub fn cli(args: &[String]) -> Result<serde_json::Value> {
     let [action, file, opts @ ..] = args else {
         return Err(Error("solution <command> <file>".into()));
     };
+    if action == "draft" {
+        return draft_cli::run(Path::new(file), opts);
+    }
     let mut prior_map: Option<Mapping> = None;
     let mut map = Mapping::default();
     let mut state = None;
