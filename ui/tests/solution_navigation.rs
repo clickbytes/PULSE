@@ -127,7 +127,9 @@ fn experiments(
         .with_size(size)
         .with_pixels_per_point(scale)
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
-    for _ in 0..800 {
+    // The worker reads the sources; wait for its result, not for a number of frames.
+    let started = std::time::Instant::now();
+    while started.elapsed() < Duration::from_secs(60) {
         h.step();
         if h.query_by_label("2 / 2 sources").is_some() {
             h.run();
@@ -135,7 +137,7 @@ fn experiments(
         }
         std::thread::sleep(Duration::from_millis(5));
     }
-    panic!("experiment fixture unavailable")
+    panic!("the label \"2 / 2 sources\" was not rendered within 60 s of opening the experiment fixture")
 }
 
 fn press(h: &mut Harness<'_, PulseApp>, label: &str) {

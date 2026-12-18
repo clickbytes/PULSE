@@ -258,8 +258,10 @@ fn it5_dep_tg_dependants_with_several_paths_match_a_plain_breadth_first_walk() {
 
 /// IT3-S8 (D30): a `Git` keeps one `git cat-file --batch` process on the repository folder. On
 /// Windows that process keeps the folder in use, so a caller must drop every clone before it removes
-/// the folder. The test starts the reader through two clones, drops both, and removes the folder.
-/// It must succeed on every platform; on Windows it is the case the library docs describe.
+/// the folder. Windows only: on Linux and macOS a folder with a live reader can be removed, so the
+/// test would prove nothing there. The negative control shows the reader really started and holds
+/// the folder while one clone is alive; then the last clone is dropped and the removal succeeds.
+#[cfg(windows)]
 #[test]
 fn it3_s8_dropping_every_clone_lets_the_repository_folder_be_removed() {
     let r = Scratch::new();
@@ -277,7 +279,14 @@ fn it3_s8_dropping_every_clone_lets_the_repository_folder_be_removed() {
         .read_text("HEAD", "claims/C-0001.md")
         .unwrap()
         .is_some());
+    // Negative control: with one clone still alive the reader holds the folder, so the removal
+    // fails. This is also the proof that the reader process started.
     drop(g);
+    assert!(
+        std::fs::remove_dir_all(&dir).is_err(),
+        "the folder was removed while a clone's reader was alive; the test would prove nothing"
+    );
+    // The last clone goes: the reader stops, and the rest of the folder can be removed.
     drop(other);
     std::fs::remove_dir_all(&dir).expect("no clone is left, so the folder can be removed");
     assert!(!dir.exists());

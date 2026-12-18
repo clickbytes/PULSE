@@ -278,7 +278,7 @@ fn restarted(
 
 /// What the window would write to its state file.
 fn saved_state(h: &Harness<'_, PulseApp>) -> serde_json::Value {
-    serde_json::json!(h.state().model.solution.prefs)
+    h.state().model.solution.saved_value()
 }
 
 fn file_origin(dir: &Path, w: &Workspace) -> OpenedFrom {
@@ -359,7 +359,25 @@ fn a_changed_source_after_a_restart_is_named_and_keeps_the_text_without_a_substi
     let b = buffer(&h);
     assert_eq!(b.claim.title, "Latency bound", "the text is kept");
     assert!(b.sample.is_none(), "no sample takes the pin's place");
-    assert!(!b.notices.is_empty(), "the window says what is wrong");
+    // The manifest bytes are the same, but the buffer key changed with the applied sources: that
+    // is named, together with what happened to the pin.
+    assert!(
+        b.notices.contains(&DraftProblem::SourcesChanged),
+        "{:?}",
+        b.notices
+    );
+    assert!(
+        b.notices.iter().any(|p| matches!(
+            p,
+            DraftProblem::SampleMissing { sample, .. } | DraftProblem::SampleChanged { sample, .. }
+                if sample.sample() == "A-02"
+        )),
+        "{:?}",
+        b.notices
+    );
+    assert!(h
+        .query_by_label_contains("changed since the draft was saved")
+        .is_some());
     let lost = b.lost_pin.as_ref().expect("the pin is kept");
     assert_eq!(lost.sample(), "A-02");
     assert!(h
@@ -398,7 +416,7 @@ fn a_missing_study_after_a_restart_is_named_and_the_text_is_kept() {
 }
 
 #[test]
-fn an_unreadable_saved_draft_is_kept_as_it_was_and_reported_never_overwritten() {
+fn an_unreadable_saved_draft_is_kept_and_written_back_unchanged_never_overwritten() {
     let tmp = tempfile::tempdir().unwrap();
     let w = workspace();
     let origin = file_origin(tmp.path(), &w);
@@ -463,11 +481,14 @@ fn discard_and_a_successful_export_clear_the_saved_draft() {
     press(&mut h, "Preview claim");
     edit(&mut h, 7, file.to_str().unwrap());
     press(&mut h, "Confirm export");
-    for _ in 0..200 {
+    let started = std::time::Instant::now();
+    while !(file.exists() && h.state().model.solution.pending.is_none()) {
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(60),
+            "the exported file {} was not created and the export not finished within 60 s",
+            file.display()
+        );
         h.step();
-        if file.exists() && h.state().model.solution.pending.is_none() {
-            break;
-        }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     h.run();
@@ -483,4 +504,180 @@ fn discard_and_a_successful_export_clear_the_saved_draft() {
     press(&mut h, "Confirm discard");
     h.run();
     assert!(saved_state(&h)["drafts"].as_array().unwrap().is_empty());
+}
+
+// ---- state file round trips (what the window writes and reads at a restart)
+
+fn window_on(
+    state: &Path,
+    w: Workspace,
+    origin: OpenedFrom,
+    commands: Vec<Navigate>,
+    open_draft: bool,
+) -> Harness<'static, PulseApp> {
+    let mut app = PulseApp::with_state(None, Some(state.to_path_buf()));
+    let s = &mut app.model.solution;
+    s.active = true;
+    s.install_prepared(Box::new(w), origin, Comparison::Previous(None));
+    for cmd in commands {
+        s.nav.apply(s.workspace.as_ref().unwrap(), cmd).unwrap();
+    }
+    let mut h = Harness::builder()
+        .with_size(VIEW)
+        .with_max_steps(60)
+        .with_accessibility_check(true)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    if open_draft {
+        click(&mut h, "Draft claim");
+    } else {
+        h.run();
+    }
+    h
+}
+
+/// The `solutions` part of the window state file on disk.
+fn solutions_on_disk(state: &Path) -> serde_json::Value {
+    let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(state).unwrap()).unwrap();
+    doc["ui"]["layout"]["solutions"].clone()
+}
+
+fn doc_sample_nav() -> Vec<Navigate> {
+    vec![
+        Navigate::Document(DOC.into()),
+        Navigate::Sample("A-02".into()),
+    ]
+}
+
+#[test]
+fn a_refused_draft_from_a_finding_does_not_lose_the_saved_draft() {
+    let tmp = tempfile::tempdir().unwrap();
+    let state = tmp.path().join("state.json");
+    let w = workspace();
+    let origin = file_origin(tmp.path(), &w);
+    let mut h = window_on(&state, workspace(), origin.clone(), doc_sample_nav(), true);
+    press(&mut h, "Attach sample · A-02");
+    fill(&mut h);
+    h.run();
+    h.state_mut().save_now();
+    assert_eq!(
+        solutions_on_disk(&state)["drafts"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    drop(h);
+
+    // After the restart the window does not open Draft claim first: a finding asks for a draft
+    // with another sample, which the saved draft's own pin refuses.
+    let mut h = window_on(&state, workspace(), origin, vec![], false);
+    let other = FrozenSample::from_workspace(&workspace(), DOC, "A-03").unwrap();
+    let studio = &mut h.state_mut().model.solution;
+    let refused = studio.draft_from_finding(&workspace(), &other);
+    assert!(refused.is_err(), "the draft already has another sample");
+    h.run();
+    h.state_mut().save_now();
+    let on_disk = solutions_on_disk(&state);
+    let drafts = on_disk["drafts"].as_array().unwrap();
+    assert_eq!(drafts.len(), 1, "{on_disk}");
+    assert_eq!(drafts[0]["claim"]["title"], "Latency bound");
+    assert_eq!(drafts[0]["sample"]["sample"], "A-02");
+}
+
+#[test]
+fn an_unreadable_preference_is_written_back_and_does_not_erase_the_saved_drafts() {
+    let tmp = tempfile::tempdir().unwrap();
+    let state = tmp.path().join("state.json");
+    let w = workspace();
+    let origin = file_origin(tmp.path(), &w);
+    let mut h = window_on(&state, workspace(), origin.clone(), vec![], true);
+    click(&mut h, "Opóźnienia · latency");
+    fill(&mut h);
+    h.run();
+    h.state_mut().save_now();
+    drop(h);
+
+    // A newer build wrote a widget this build does not know, and a whole new setting.
+    let mut doc: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&state).unwrap()).unwrap();
+    doc["ui"]["layout"]["solutions"]["hidden"] = serde_json::json!(["a_widget_from_the_future"]);
+    doc["ui"]["layout"]["solutions"]["future_setting"] = serde_json::json!({"a": [1, 2]});
+    std::fs::write(&state, serde_json::to_vec(&doc).unwrap()).unwrap();
+    let before = solutions_on_disk(&state);
+
+    let mut h = window_on(&state, workspace(), origin, vec![], false);
+    // The window says which saved setting it could not read, and keeps it.
+    let studio = &mut h.state_mut().model.solution;
+    assert!(
+        studio.failed && studio.message.contains("hidden"),
+        "{}",
+        studio.message
+    );
+    studio.failed = false;
+    click(&mut h, "Draft claim");
+    // The draft is restored, in spite of the field that cannot be read.
+    assert_eq!(buffer(&h).claim.title, "Latency bound");
+    edit(&mut h, 1, "!");
+    h.run();
+    h.state_mut().save_now();
+    let after = solutions_on_disk(&state);
+    assert_eq!(after["hidden"], before["hidden"]);
+    assert_eq!(after["future_setting"], before["future_setting"]);
+    assert_eq!(after["drafts"].as_array().unwrap().len(), 1, "{after}");
+    assert_eq!(after["drafts"][0]["claim"]["title"], "Latency bound!");
+}
+
+#[test]
+fn a_saved_value_that_is_not_an_object_is_kept_whole() {
+    let mut app = PulseApp::new(None);
+    let raw = serde_json::json!(["from", "somewhere else"]);
+    app.model.solution.restore(&raw);
+    assert_eq!(app.model.solution.saved_value(), raw);
+}
+
+#[test]
+fn drafts_with_a_buffer_in_this_window_are_never_dropped_past_the_limit() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = workspace();
+    let origin = file_origin(tmp.path(), &w);
+    let mut h = window_at(workspace(), vec![], origin);
+    click(&mut h, "Opóźnienia · latency");
+    fill(&mut h);
+    h.run();
+    let key = {
+        let s = &h.state().model.solution;
+        draft_key(&s.opened_from, s.workspace.as_ref().unwrap()).unwrap()
+    };
+    // The open draft's entry is the oldest of 31: 30 newer ones from other manifests sit before it.
+    let s = &mut h.state_mut().model.solution;
+    let own = s.prefs.drafts.remove(0);
+    for i in 0..30 {
+        let mut entry = serde_json::to_value(&own).unwrap();
+        entry["key"] = format!("other-{i}").into();
+        s.prefs.drafts.push(serde_json::from_value(entry).unwrap());
+    }
+    s.prefs.drafts.push(own);
+    // Saving another buffer adds an entry at the front and trims the list.
+    let workspace = s.workspace.clone().unwrap();
+    s.drafts.buffers.insert(
+        "probe".into(),
+        Buffer {
+            claim: ClaimDraft {
+                title: "another draft".into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    );
+    s.save_draft("probe", &workspace);
+    let kept: Vec<_> = s
+        .prefs
+        .drafts
+        .iter()
+        .filter_map(SavedEntry::known)
+        .map(|d| d.key().to_owned())
+        .collect();
+    assert!(kept.contains(&key), "the entry of an open draft stays");
+    assert_eq!(kept[0], "probe");
+    assert_eq!(kept.len(), 21, "the 20 newest and the open draft: {kept:?}");
 }

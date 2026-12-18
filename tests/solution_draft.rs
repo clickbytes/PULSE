@@ -350,7 +350,7 @@ fn a_saved_draft_comes_back_with_its_study_and_exact_pin_after_a_restart() {
     let read: SavedDraft = serde_json::from_str(&text).unwrap();
     assert_eq!(read, saved);
     let again = Workspace::load(manifest, &mapping).unwrap();
-    let back = read.restore(&again);
+    let back = read.restore(&again, read.key());
     assert!(back.problems.is_empty(), "{:?}", back.problems);
     assert_eq!(back.claim, draft("seed"));
     assert!(back.lost_pin.is_none());
@@ -383,7 +383,10 @@ fn a_draft_with_a_document_pin_comes_back_the_same_way() {
         Some(SavedSample::of(&frozen)),
     );
     let read: SavedDraft = serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
-    let back = read.restore(&Workspace::load(manifest.into(), &mapping).unwrap());
+    let back = read.restore(
+        &Workspace::load(manifest.into(), &mapping).unwrap(),
+        read.key(),
+    );
     assert!(back.problems.is_empty(), "{:?}", back.problems);
     assert_eq!(back.sample.unwrap().hash(), frozen.hash());
 }
@@ -427,7 +430,7 @@ fn an_edited_pinned_dataset_keeps_the_text_and_names_what_is_wrong_without_a_sub
     bytes.extend_from_slice(b"\n");
     fs::write(&dataset, bytes).unwrap();
     let changed = Workspace::load(manifest, &mapping).unwrap();
-    let back = saved.restore(&changed);
+    let back = saved.restore(&changed, saved.key());
     assert_eq!(back.claim, draft("seed"), "the text is kept");
     assert!(back.sample.is_none(), "no sample takes the pin's place");
     assert_eq!(back.lost_pin, saved.sample().cloned());
@@ -462,7 +465,7 @@ fn a_pin_whose_frozen_input_differs_is_reported_as_changed_and_not_restored() {
     let mut value = serde_json::to_value(&saved).unwrap();
     value["sample"]["input_hash"] = json!("0".repeat(64));
     let other: SavedDraft = serde_json::from_value(value).unwrap();
-    let back = other.restore(&w);
+    let back = other.restore(&w, other.key());
     assert!(back.sample.is_none());
     assert_eq!(back.claim, draft("seed"));
     let [DraftProblem::SampleChanged { sample, now }] = back.problems.as_slice() else {
@@ -484,7 +487,7 @@ fn a_missing_source_or_study_is_named_and_the_text_is_kept() {
     // sample are both reported, and the manifest has changed.
     let (other, other_mapping) = studies(temp.path());
     let other_w = Workspace::load(other, &other_mapping).unwrap();
-    let back = saved.restore(&other_w);
+    let back = saved.restore(&other_w, saved.key());
     assert_eq!(back.claim, draft("seed"));
     assert!(back.sample.is_none());
     assert!(back.lost_pin.is_some());
@@ -517,5 +520,20 @@ fn a_missing_source_or_study_is_named_and_the_text_is_kept() {
         None,
     );
     assert!(blank.is_blank());
-    assert!(blank.restore(&other_w).problems.is_empty());
+    assert!(blank.restore(&other_w, blank.key()).problems.is_empty());
+}
+
+#[test]
+fn a_draft_restored_under_another_key_names_the_changed_sources_with_the_same_manifest() {
+    let temp = tempfile::tempdir().unwrap();
+    let (manifest, mapping) = seed_copy(temp.path());
+    let w = Workspace::load(manifest, &mapping).unwrap();
+    let (saved, frozen) = saved_seed_draft(&w);
+    // The same manifest bytes and the same pin, but the window's key for the buffer changed (the
+    // applied sources were mapped elsewhere): that is named, and nothing else is.
+    let back = saved.restore(&w, "another-key");
+    assert_eq!(back.problems, vec![DraftProblem::SourcesChanged]);
+    assert_eq!(back.claim, draft("seed"));
+    assert_eq!(back.sample.unwrap().hash(), frozen.hash());
+    assert!(saved.restore(&w, saved.key()).problems.is_empty());
 }

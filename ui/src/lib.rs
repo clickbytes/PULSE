@@ -326,7 +326,7 @@ impl PulseApp {
                 "roots": text(&self.model.projects.roots),
                 "pinned": text(&self.model.projects.pinned),
             });
-            l["solutions"] = serde_json::json!(self.model.solution.prefs);
+            l["solutions"] = self.model.solution.saved_value();
             l
         });
         (ui.to_value(), err)

@@ -92,7 +92,8 @@ fn draft_key(origin: &OpenedFrom, w: &SolutionView) -> Option<String> {
     }
 }
 
-/// The most drafts kept in the window state; the oldest readable ones go first.
+/// The most drafts kept in the window state. Past it the oldest readable entries are dropped,
+/// without a message, but never one that has a buffer in this window.
 const KEPT: usize = 20;
 
 impl Studio {
@@ -117,11 +118,14 @@ impl Studio {
             .cloned();
         let buffer = match found {
             Some(saved) => {
-                // The entry is written again under this key when the buffer is saved.
-                self.prefs
-                    .drafts
-                    .retain(|e| e.known().is_none_or(|d| d.key() != saved.key()));
-                let restored = saved.restore(w);
+                // An entry found under another key is moved to this key. It is removed here and
+                // written again just below, with no step between that can fail.
+                if saved.key() != key {
+                    self.prefs
+                        .drafts
+                        .retain(|e| e.known().is_none_or(|d| d.key() != saved.key()));
+                }
+                let restored = saved.restore(w, key);
                 Buffer {
                     claim: restored.claim,
                     sample: restored.sample,
@@ -139,6 +143,7 @@ impl Studio {
             },
         };
         self.drafts.buffers.insert(key.into(), buffer);
+        self.save_draft(key, w);
     }
 
     /// Writes the buffer for `key` to the saved preferences, or removes its entry when the draft is
@@ -175,10 +180,12 @@ impl Studio {
             }
             (None, Some(d)) => {
                 drafts.insert(0, SavedEntry::Known(d));
+                let live = &self.drafts.buffers;
                 let mut known = 0;
                 drafts.retain(|e| {
                     known += usize::from(e.known().is_some());
-                    e.known().is_none() || known <= KEPT
+                    e.known()
+                        .is_none_or(|d| known <= KEPT || live.contains_key(d.key()))
                 });
             }
             (None, None) => {}

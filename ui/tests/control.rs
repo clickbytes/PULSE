@@ -737,9 +737,21 @@ fn control_log(r: &Rig) -> String {
     std::fs::read_to_string(r.token_path.with_file_name("control.log")).unwrap()
 }
 
+/// The timing lines use a threshold set here, not `PULSE_SLOW_FRAME_MS`, so a test does not depend
+/// on the environment. The waits below are several times the threshold, and the checks match the
+/// shape of a line, not the digits of a duration.
+const SLOW: Duration = Duration::from_millis(100);
+
+fn b1_rig(tweak: impl FnOnce(&mut ControlConfig)) -> Rig {
+    rig_with(|c| {
+        c.slow_frame = SLOW;
+        tweak(c);
+    })
+}
+
 #[test]
 fn b1_a_busy_answer_is_logged_with_what_the_ui_thread_was_doing() {
-    let mut r = rig_with(|c| c.request_wait = Duration::from_millis(300));
+    let mut r = b1_rig(|c| c.request_wait = Duration::from_millis(300));
     while !r.h.state().model.is_settled() {
         r.h.step();
         std::thread::sleep(Duration::from_millis(2));
@@ -754,7 +766,7 @@ fn b1_a_busy_answer_is_logged_with_what_the_ui_thread_was_doing() {
     let log = control_log(&r);
     let line = log
         .lines()
-        .find(|l| l.contains("request state busy after 300 ms"))
+        .find(|l| l.contains("request state busy after "))
         .unwrap_or_else(|| panic!("no busy line in {log}"));
     assert!(line.contains("the window never took it"), "{line}");
     assert!(line.contains("the last frame ended"), "{line}");
@@ -763,7 +775,7 @@ fn b1_a_busy_answer_is_logged_with_what_the_ui_thread_was_doing() {
 
 #[test]
 fn b1_a_slow_frame_is_logged_with_the_command_taken_near_it() {
-    let mut r = rig();
+    let mut r = b1_rig(|_| {});
     let (port, token) = (r.port, r.token.clone());
     let v = drive(&mut r.h, move || {
         ask(
@@ -776,33 +788,38 @@ fn b1_a_slow_frame_is_logged_with_the_command_taken_near_it() {
     assert_eq!(v["ok"], true);
     let watch = r.h.state().control.as_ref().unwrap().watch();
     let started = watch.begin();
-    std::thread::sleep(Duration::from_millis(650));
+    std::thread::sleep(SLOW * 5);
     let took = watch.end(started);
-    assert!(took >= Duration::from_millis(650));
+    assert!(took >= SLOW * 5);
     let log = control_log(&r);
     let line = log
         .lines()
-        .find(|l| l.contains("slow frame 6"))
+        .find(|l| l.contains("slow frame ") && l.contains(" ms; "))
         .unwrap_or_else(|| panic!("no slow-frame line in {log}"));
     assert!(line.contains("command set_filter_text"), "{line}");
-    assert!(line.contains("ms before it"), "{line}");
+    assert!(line.contains(" ms before it"), "{line}");
     assert!(
         !log.contains("SECRETFILTERTEXT"),
         "an argument is never logged"
     );
-    // A quick frame writes nothing.
+    // A frame that is far under the threshold writes nothing.
     let quick = watch.begin();
     watch.end(quick);
-    assert_eq!(control_log(&r).matches("slow frame").count(), 1);
+    assert_eq!(control_log(&r).matches("slow frame ").count(), 1);
 }
 
 #[test]
 fn b1_a_request_the_window_takes_late_says_how_long_it_waited() {
-    let mut r = rig();
+    let mut r = b1_rig(|_| {});
     let (port, token) = (r.port, r.token.clone());
     let client = std::thread::spawn(move || ask(port, &token, json!({"op": "state"})));
-    std::thread::sleep(Duration::from_millis(700)); // no frame runs meanwhile
+    std::thread::sleep(SLOW * 6); // no frame runs meanwhile
+    let until = std::time::Instant::now() + Duration::from_secs(60);
     while !client.is_finished() {
+        assert!(
+            std::time::Instant::now() < until,
+            "the state request was not answered within 60 s of drawing frames"
+        );
         r.h.step();
         std::thread::sleep(Duration::from_millis(2));
     }
@@ -810,9 +827,35 @@ fn b1_a_request_the_window_takes_late_says_how_long_it_waited() {
     let log = control_log(&r);
     let line = log
         .lines()
-        .find(|l| l.contains("request state waited"))
+        .find(|l| l.contains("request state waited "))
         .unwrap_or_else(|| panic!("no late-take line in {log}"));
-    assert!(line.contains("before the window took it"), "{line}");
+    assert!(line.contains(" ms before the window took it"), "{line}");
+}
+
+#[test]
+fn b1_a_zero_threshold_turns_the_timing_lines_off() {
+    let mut r = rig_with(|c| {
+        c.slow_frame = Duration::ZERO;
+        c.request_wait = Duration::from_millis(200);
+    });
+    let watch = r.h.state().control.as_ref().unwrap().watch();
+    let started = watch.begin();
+    std::thread::sleep(Duration::from_millis(300));
+    watch.end(started);
+    watch.note("the window system asked the window to close (test)");
+    let (port, token) = (r.port, r.token.clone());
+    let v = ask(port, &token, json!({"op": "state"}));
+    assert_eq!(err_kind(&v), "busy");
+    let log = control_log(&r);
+    for text in ["slow frame", "busy after", "waited", "asked the window"] {
+        assert!(
+            !log.contains(text),
+            "{text} is logged at threshold 0: {log}"
+        );
+    }
+    // The request log lines are not timing lines and stay.
+    assert!(log.contains("result busy"), "{log}");
+    r.h.step();
 }
 
 #[test]

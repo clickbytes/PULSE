@@ -92,6 +92,10 @@ pub(crate) struct Studio {
     pub inspect: Option<(String, String, String)>,
     pub active: bool,
     pub prefs: Preferences,
+    /// Saved preference fields this build could not read or does not know (see `restore`).
+    kept: serde_json::Map<String, serde_json::Value>,
+    /// The whole saved value, when it was not an object.
+    kept_all: Option<serde_json::Value>,
     file: String,
     save_path: String,
     folder: String,
@@ -220,11 +224,57 @@ impl Studio {
             ))
         });
     }
+    /// Reads the saved solution preferences field by field. A field this build cannot read (an
+    /// unknown `hidden` widget, say), and a field it does not know at all, is kept as raw JSON and
+    /// written back by `saved_value`; the other fields still load. A value that is not an object
+    /// is kept whole. Nothing saved is erased because one part of it cannot be read.
     pub fn restore(&mut self, v: &serde_json::Value) {
-        match serde_json::from_value(v.clone()) {
-            Ok(p) => self.prefs = p,
-            Err(e) => self.error(e),
+        use serde_json::{json, Map, Value};
+        self.kept = Map::new();
+        self.kept_all = None;
+        let Some(saved) = v.as_object() else {
+            self.kept_all = Some(v.clone());
+            self.prefs = Preferences::default();
+            self.error("saved solution settings are not readable and are kept unchanged");
+            return;
+        };
+        let known: Vec<String> = match serde_json::to_value(Preferences::default()) {
+            Ok(Value::Object(o)) => o.keys().cloned().collect(),
+            _ => Vec::new(),
+        };
+        let (mut readable, mut unreadable) = (Map::new(), Vec::new());
+        for (name, value) in saved {
+            if !known.contains(name) {
+                self.kept.insert(name.clone(), value.clone());
+            } else if serde_json::from_value::<Preferences>(json!({ name.as_str(): value })).is_ok()
+            {
+                readable.insert(name.clone(), value.clone());
+            } else {
+                self.kept.insert(name.clone(), value.clone());
+                unreadable.push(name.as_str());
+            }
         }
+        self.prefs = serde_json::from_value(Value::Object(readable)).unwrap_or_default();
+        if !unreadable.is_empty() {
+            self.error(format!(
+                "saved solution settings kept unchanged because they cannot be read: {}",
+                unreadable.join(", ")
+            ));
+        }
+    }
+    /// The preferences as the window state file holds them: what this build writes, plus every
+    /// saved part it could not read or does not know, exactly as it was read.
+    pub fn saved_value(&self) -> serde_json::Value {
+        if let Some(all) = &self.kept_all {
+            return all.clone();
+        }
+        let mut value = serde_json::json!(self.prefs);
+        if let Some(object) = value.as_object_mut() {
+            for (name, kept) in &self.kept {
+                object.insert(name.clone(), kept.clone());
+            }
+        }
+        value
     }
     pub fn open(&mut self, p: &Path) {
         self.active = true;

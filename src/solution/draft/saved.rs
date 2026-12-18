@@ -132,7 +132,9 @@ impl TryFrom<SavedDraftData> for SavedDraft {
 /// What could not be brought back exactly. The text of the draft is kept in every case.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DraftProblem {
-    /// The manifest, or the sources applied to it, differ from those the draft was saved under.
+    /// The manifest, or the sources applied to it, differ from those the draft was saved under:
+    /// the manifest hash differs, or the draft is restored under another buffer key (the same
+    /// manifest file with other applied sources).
     SourcesChanged,
     /// The draft's study is not a research study of this manifest.
     StudyMissing { study: String },
@@ -240,9 +242,11 @@ impl SavedDraft {
             .all(|t| t.is_empty())
     }
 
-    pub fn restore(&self, w: &Workspace) -> Restored {
+    /// `key` is the buffer key the window restores this draft under now. A draft found under the
+    /// same origin but another key is reported as `SourcesChanged`, even with the same manifest.
+    pub fn restore(&self, w: &Workspace, key: &str) -> Restored {
         let mut problems = Vec::new();
-        if self.0.manifest_hash != w.receipt.manifest_hash {
+        if self.0.manifest_hash != w.receipt.manifest_hash || self.0.key != key {
             problems.push(DraftProblem::SourcesChanged);
         }
         let study = &self.0.claim.study;

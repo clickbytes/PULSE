@@ -109,6 +109,10 @@ pub struct ControlConfig {
     pub max_connections: usize,
     pub max_requests: usize,
     pub request_wait: Duration,
+    /// A frame, or a wait for the window, at least this long is logged (`FrameWatch`). Zero turns
+    /// the timing lines off. `new` takes it from `PULSE_SLOW_FRAME_MS` (default 500 ms); a test
+    /// that matches these lines sets it itself.
+    pub slow_frame: Duration,
 }
 
 impl ControlConfig {
@@ -123,6 +127,7 @@ impl ControlConfig {
             max_connections: 8,
             max_requests: 200,
             request_wait: Duration::from_secs(5),
+            slow_frame: slow_frame_from_env(),
         }
     }
 
@@ -221,7 +226,8 @@ impl Log {
             .map(|d| d.as_secs())
             .unwrap_or(0);
         let line = format!("{secs} {text}\n");
-        eprint!("control: {line}");
+        // A closed stderr must never take the window down: `eprint!` would panic.
+        let _ = write!(std::io::stderr(), "control: {line}");
         if self.written.fetch_add(line.len(), Ordering::Relaxed) > MAX_LOG {
             return;
         }
@@ -544,7 +550,10 @@ pub fn write_shot(target: &Path, png: &[u8]) -> Result<(), String> {
 // ---------------------------------------------------------------- frame timing
 
 /// Frame and request timing for the window's stderr and `control.log` (CI-LINUX-FLAKES). It is
-/// always on and costs one clock read and one short lock per frame. It writes these lines:
+/// always on and costs two clock reads and two short locks per frame (`begin` and `end`). It times
+/// the app's `ui` call only: tessellation, painting and presenting happen after it and are not
+/// timed, so a slow paint shows only as a request that waited, or a `busy` line that says the
+/// window never took the request. It writes these lines:
 ///
 /// - `slow frame N ms; ...`: one frame of `ui` took at least the threshold, with the control
 ///   commands the window took in it or just before it;
@@ -553,7 +562,8 @@ pub fn write_shot(target: &Path, png: &[u8]) -> Result<(), String> {
 /// - `request OP busy after N ms; ...`: the answer did not come within `request_wait`, and
 ///   whether the window had taken the request at all.
 ///
-/// The threshold is 500 ms; `PULSE_SLOW_FRAME_MS` changes it, and 0 turns the lines off. Lines
+/// The threshold is 500 ms; `PULSE_SLOW_FRAME_MS` changes it, and 0 turns all these lines off,
+/// `note` included. Lines
 /// hold the operation and a command's variant name only: never an argument, token or record text.
 pub struct FrameWatch {
     slow: Duration,
@@ -576,13 +586,18 @@ impl Default for FrameWatch {
     }
 }
 
+/// `PULSE_SLOW_FRAME_MS`, or 500 ms when it is unset or not a number.
+fn slow_frame_from_env() -> Duration {
+    let ms = match std::env::var("PULSE_SLOW_FRAME_MS") {
+        Ok(v) => v.trim().parse::<u64>().unwrap_or(DEFAULT_SLOW_MS),
+        Err(_) => DEFAULT_SLOW_MS,
+    };
+    Duration::from_millis(ms)
+}
+
 impl FrameWatch {
     pub fn new() -> FrameWatch {
-        let ms = match std::env::var("PULSE_SLOW_FRAME_MS") {
-            Ok(v) => v.trim().parse::<u64>().unwrap_or(DEFAULT_SLOW_MS),
-            Err(_) => DEFAULT_SLOW_MS,
-        };
-        FrameWatch::with_threshold(Duration::from_millis(ms))
+        FrameWatch::with_threshold(slow_frame_from_env())
     }
 
     /// A threshold of zero turns the lines off.
@@ -606,13 +621,17 @@ impl FrameWatch {
     /// One line about the window itself, such as a close request from the window system. The
     /// text is fixed by the caller and never holds record text.
     pub fn note(&self, text: &str) {
-        self.say(text);
+        if !self.slow.is_zero() {
+            self.say(text);
+        }
     }
 
     fn say(&self, text: &str) {
         match self.log.lock().unwrap().as_ref() {
             Some(l) => l.line(text),
-            None => eprintln!("pulse-ui: {text}"),
+            None => {
+                let _ = writeln!(std::io::stderr(), "pulse-ui: {text}");
+            }
         }
     }
 
@@ -708,6 +727,11 @@ impl FrameWatch {
         let t = taken.load(Ordering::SeqCst);
         let fate = if t == 0 {
             "the window never took it".to_string()
+        } else if label == "screenshot" {
+            format!(
+                "the window took it after {} ms and the screenshot was not delivered",
+                t - 1
+            )
         } else {
             format!(
                 "the window took it after {} ms and had not answered (views still loading)",
@@ -787,7 +811,8 @@ impl Control {
         if let Some(default) = default_token_path().map(|d| absolutize(&d)) {
             let (chosen_dir, default_dir) = (token_path.parent(), default.parent());
             if chosen_dir != default_dir {
-                eprintln!(
+                let _ = writeln!(
+                    std::io::stderr(),
                     "pulse-ui: warning: the control token file is outside the per-user folder; \
                      anyone who can read that folder can control this window"
                 );
@@ -849,7 +874,7 @@ impl Control {
         }
         let log = Arc::new(Log::open(dir));
         log.line(&format!("listening on 127.0.0.1 port {port}"));
-        let watch = Arc::new(FrameWatch::new());
+        let watch = Arc::new(FrameWatch::with_threshold(cfg.slow_frame));
         watch.use_log(log.clone());
         let (tx, rx) = channel();
         let shared = Arc::new(Shared {
