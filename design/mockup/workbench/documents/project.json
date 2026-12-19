@@ -645,7 +645,7 @@
         {
           "type": "Text",
           "props": {
-            "text": "The projects of this lab, opened together.",
+            "text": "A lab is a set of projects that you open together.",
             "style": "p"
           }
         },

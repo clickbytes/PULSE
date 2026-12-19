@@ -30,7 +30,7 @@
       "id": "props.object",
       "type": "Properties",
       "props": {
-        "title": "Details"
+        "title": "Details · selected item"
       },
       "children": [
         {
@@ -622,7 +622,7 @@
       "id": "props.other",
       "type": "Properties",
       "props": {
-        "title": "Details"
+        "title": "Details · selected item"
       },
       "children": [
         {
@@ -964,7 +964,7 @@
       "id": "props.node",
       "type": "Properties",
       "props": {
-        "title": "Details"
+        "title": "Details · selected item"
       },
       "children": [
         {

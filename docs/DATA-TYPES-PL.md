@@ -1,0 +1,156 @@
+# Badanie samo opisuje swoje dane
+
+Propozycja z 2026-12-19. Odpowiada na uwagę właściciela: CSV to jeden z wielu formatów, a badanie, na przykład w Pythonie, powinno samo określać format danych wyjściowych.
+
+**Stan:** PULSE tego nie ma. W makiecie jest tylko obraz z napisem „example only”: `design/mockup/workbench.html#shot=datatype`.
+
+## 1. W skrócie
+
+1. Program badawczy zapisuje dwa pliki: **dane** i **opis danych**.
+2. Opis mówi, co jest w danych: kolumny, rodzaj wartości, jednostka, zwykłe słowa, co oznacza puste pole i jak to narysować.
+3. PULSE czyta opis i dobiera do niego tabelę oraz wykres. **Nie uruchamia programu.**
+4. Typ jest więc danymi, a nie kodem PULSE. Nowe badanie z nowym rodzajem wyniku nie wymaga zmiany w PULSE. To jest ten „dynamiczny typ”.
+5. Format pliku (CSV, Parquet, HDF5) to osobna sprawa. Opis wygląda tak samo dla każdego.
+
+## 2. Co jest dziś
+
+PULSE zna dwa kształty danych, oba wpisane w kod:
+
+| Kształt | Gdzie | Ograniczenie |
+|---|---|---|
+| CSV i plik z opisem tezy | `src/rules.rs` | Dwie reguły: `exp-v1` (porównanie z exp(s), w procentach) i `budget-v1` (pomiar minus limit, w ms). Jednostka i sposób porównania są częścią reguły. |
+| `*.samples.json` | `src/solution/projection.rs` | Jedna jednostka, jeden próg i lista liczb. |
+
+Badanie, które mierzy coś innego, na przykład mapę temperatury albo dwie wielkości naraz, nie ma dziś jak powiedzieć PULSE, co zapisało.
+
+## 3. Opis danych
+
+Plik leży obok danych i nazywa się tak samo, z końcówką `.data.json`. Przykład dla danych testowych SEED:
+
+```json
+{
+  "pulse": "data-v1",
+  "name": "seed",
+  "title": "Scan over a grid",
+  "path": "seed.csv",
+  "format": "csv",
+  "hash": "sha256:4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7",
+  "schema": {
+    "fields": [
+      {"name": "id", "type": "string", "title": "name of the point"},
+      {"name": "s", "type": "number", "unit": "1", "title": "scan parameter"},
+      {"name": "observed", "type": "number", "unit": "1", "title": "measured value"},
+      {"name": "grid", "type": "string", "title": "which grid the point belongs to",
+       "constraints": {"enum": ["both", "fine"]}}
+    ],
+    "missingValues": [""]
+  },
+  "shape": {"kind": "series", "x": "s", "y": ["observed"], "group": "grid"}
+}
+```
+
+| Część | Skąd | Po co |
+|---|---|---|
+| `path`, `format`, `hash`, `schema` | Data Resource i Table Schema (Frictionless) | Istniejący standard. Inne narzędzia też go czytają. |
+| `type`, `title`, `constraints`, `missingValues` | Table Schema | Rodzaj wartości, zwykłe słowa, dozwolone wartości, znak pustego pola |
+| `unit` | nasz dodatek | Table Schema nie ma jednostki, ale pozwala dodać własne pola. `"1"` znaczy zwykłą liczbę. |
+| `shape` | nasz dodatek | Mówi, co narysować |
+
+**Kształty na początek:**
+
+| `kind` | Co to jest | Co pokazuje PULSE |
+|---|---|---|
+| `table` | zwykła tabela | tabelę |
+| `series` | jedna wielkość wzdłuż drugiej | tabelę i wykres |
+| `grid` | wartość na dwóch osiach | tabelę i mapę |
+| `values` | kilka pojedynczych wyników, z niepewnością | listę |
+
+Nieznany kształt pokazuje się jako tabela. Nieznany format pokazuje sam opis i zdanie „PULSE cannot open this kind of file yet”. Plik nigdy nie znika z widoku.
+
+## 4. Po stronie Pythona
+
+Wystarczy kilkanaście linii bez dodatkowych bibliotek:
+
+```python
+import csv, hashlib, json
+from pathlib import Path
+
+
+def save(path, title, fields, rows, shape):
+    """Write the data and, next to them, the description of what they are."""
+    path = Path(path)
+    with path.open("w", newline="", encoding="utf-8") as out:
+        writer = csv.writer(out, lineterminator="\n")
+        writer.writerow(field["name"] for field in fields)
+        writer.writerows(rows)
+    description = {
+        "pulse": "data-v1", "name": path.stem, "title": title,
+        "path": path.name, "format": "csv",
+        "hash": "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest(),
+        "schema": {"fields": fields, "missingValues": [""]},
+        "shape": shape,
+    }
+    text = json.dumps(description, ensure_ascii=False, indent=2)
+    Path(f"{path}.data.json").write_text(text + "\n", encoding="utf-8")
+```
+
+Przykład został uruchomiony 2026-12-19 na danych SEED. Dał dokładnie opis z §3, z jedną różnicą: innym odciskiem pliku. Plik testowy ma końce linii z Windows, a funkcja zapisuje uniksowe.
+
+Kto już opisuje dane w kodzie, nie musi tego robić drugi raz:
+
+| Narzędzie | Co można wykorzystać |
+|---|---|
+| pandera | Zna kolumny i typy tabeli. Czyta opis Frictionless. Zapisu w tym formacie dokumentacja nie opisuje, więc potrzebna będzie mała funkcja. |
+| Pydantic | Z klasy Pythona tworzy JSON Schema. Dobre dla wyników, które nie są tabelą. |
+| xarray, HDF5, netCDF | Jednostkę i nazwę trzyma się w atrybutach pliku. Można je przepisać do opisu. |
+| Parquet, Arrow | Typ kolumny jest w pliku, a dodatkowe informacje mieszczą się w metadanych. |
+
+## 5. Zasady
+
+| Nr | Zasada | Powód |
+|---|---|---|
+| T1 | PULSE nie uruchamia programu, żeby poznać typ. | Samo otwarcie projektu nie może wykonywać cudzego kodu. |
+| T2 | PULSE porównuje opis z plikiem: czy są wszystkie kolumny, czy liczba jest liczbą, czy odcisk się zgadza. | Opis może się rozjechać z danymi. |
+| T3 | Niezgodność jest pokazana przy kolumnie albo wierszu. PULSE niczego nie poprawia. | Dane badawcze zostają nietknięte. |
+| T4 | PULSE nie przelicza jednostek i nie porównuje różnych jednostek. | Cicha zamiana ms na s psuje wynik. |
+| T5 | Opis nie jest dowodem. Zgodny opis znaczy tylko tyle, że plik jest tym, czym miał być. | Taka sama zasada jak dla sprawdzeń: zgodność nie dowodzi tezy. |
+| T6 | Bez opisu PULSE może zgadywać, ale tylko do podglądu. Zgadnięte jest zawsze podpisane „PULSE guessed this”. | Zgadywanie nie może trafić do sprawdzeń. |
+
+T6 zastępuje osobną stronę „Look at a CSV file”. Plik bez opisu otwiera się jako podgląd. PULSE pokazuje, co odgadł (znak między kolumnami, znak dziesiętny, pierwszą linię), i podaje gotowy opis do skopiowania. Polski zapis ze średnikiem i przecinkiem dziesiętnym ma w standardzie swoje pola, więc nie wymaga wyjątku.
+
+## 6. Czego opis nie rozwiązuje
+
+**Sprawdzanie tezy to osobna rzecz.** Opis mówi, że kolumna `observed` jest liczbą. Nie mówi, że ma być bliska exp(s) z dokładnością 0,2%. Dziś takie reguły są dwie i są w kodzie. Opis danych przygotowuje grunt, bo reguła mogłaby wskazać kolumny po nazwie i sprawdzić jednostkę. Otwarcie listy reguł wymaga jednak osobnej decyzji, bo dotyka tego, co PULSE liczy samodzielnie.
+
+## 7. Co zmienia się w PULSE
+
+| Miejsce | Zmiana |
+|---|---|
+| Plik labu | Eksperyment wskazuje opis danych. To **zmiana formatu**: plik labu odrzuca dziś nieznane pola. Stare pliki działają dalej. |
+| Rdzeń | Nowy moduł, który czyta opis i sprawdza z nim plik (T2–T4) |
+| Drzewo i Details | Przy zbiorze danych: kształt, kolumny z jednostkami, „same as described” albo lista niezgodności |
+| Strona danych | Tabela i wykres z opisu zamiast wpisanych na stałe |
+
+**Kolejność:**
+
+1. Opis dla CSV i JSON: czytanie, sprawdzanie, tabela i wykres.
+2. Mały plik pomocniczy dla Pythona z §4 i przykład w `docs/examples`.
+3. Parquet. Ma oficjalną bibliotekę w czystym Ruście.
+4. HDF5 i netCDF. Biblioteka dla Rusta wymaga biblioteki C, więc najpierw opis i wyciąg danych zapisany przez program badawczy, a bezpośredni odczyt później.
+
+## 8. Pytania do właściciela
+
+Wpisane do [OWNER-DECISIONS.md](OWNER-DECISIONS.md) jako O35 i O36.
+
+| Nr | Pytanie | Rekomendacja |
+|---|---|---|
+| O35 | Czy badanie ma zapisywać opis danych obok danych, w standardzie Table Schema z dodaną jednostką i kształtem? | Tak |
+| O36 | Który format po CSV i JSON: Parquet czy HDF5? | Parquet. Zmieni się to, jeśli badania właściciela już dziś zapisują HDF5. |
+
+## 9. Źródła
+
+- [Table Schema](https://datapackage.org/standard/table-schema/) i [Data Resource](https://datapackage.org/standard/data-resource/), Data Package: typy pól, `missingValues`, `decimalChar`, własne pola, dowolny format pliku.
+- [pandera i Frictionless](https://pandera.readthedocs.io/en/stable/frictionless.html): odczyt opisu. Eksport w drugą stronę nie jest opisany.
+- [h5py, atrybuty](https://docs.h5py.org/en/stable/high/attr.html): plik, który sam siebie opisuje. Nie ma tam zasady zapisu jednostek.
+- [xarray, struktury danych](https://docs.xarray.dev/en/stable/user-guide/data-structures.html): `attrs["units"]` jako dobra praktyka. Biblioteka ich nie interpretuje.
+- [Arrow, typy i metadane](https://arrow.apache.org/docs/python/data.html): metadane schematu i pola. Przeczytane tylko w skrócie, do sprawdzenia przed pracą nad Parquet.

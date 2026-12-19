@@ -472,7 +472,7 @@
               "id": "record.prov.protocol",
               "type": "Button",
               "props": {
-                "label": "Halving the grid spacing · EXP-03",
+                "label": "Grid comparison · EXP-03",
                 "variant": "link"
               },
               "on": {

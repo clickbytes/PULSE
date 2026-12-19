@@ -589,7 +589,7 @@
         "note": "The numbers count checks that gave an answer. Runs that are only described and checks not run yet are counted apart: they gave no answer. Within the limit at the points checked does not prove it holds everywhere.",
         "origin": "computed",
         "source": "fixtures/seed/expected.json; fixtures/synapse/expected.json",
-        "statusText": "Checks: 1 within the limit, 2 over, 4 not done · from the files, not a saved run",
+        "statusText": "Lab checks: 1 within the limit, 2 over, 4 not done · from the files, not a saved run",
         "statusHint": "PULSE terms: within threshold, above threshold, stale. PULSE works the checks out again whenever it reads the files and saves no check run, so there is no time of a last check. “Not done” counts checks that cannot be calculated, runs that are only described and checks not run yet.",
         "attentionHint": "2 over the limit"
       },
@@ -607,7 +607,7 @@
         "note": "Out of date means the data changed after the check, not that the answer is wrong. Within the limit at the points checked does not prove it holds everywhere.",
         "origin": "simulated",
         "source": "HYPOTHETICAL: no newer seed.csv exists in fixtures/seed. Rule it would follow: Observation.input_hash and FrozenInput.hash (src/verification.rs) compared with the hash of the current file. Switch: state seedCsv.",
-        "statusText": "Checks: 1 over the limit, 2 out of date, 4 not done · from the files, not a saved run",
+        "statusText": "Lab checks: 1 over the limit, 2 out of date, 4 not done · from the files, not a saved run",
         "statusHint": "PULSE terms: within threshold, above threshold, stale. PULSE works the checks out again whenever it reads the files and saves no check run, so there is no time of a last check. “Not done” counts checks that cannot be calculated, runs that are only described and checks not run yet.",
         "attentionHint": "1 over the limit, 2 out of date"
       }
@@ -2401,7 +2401,7 @@
   "objects": {
     "C-017": {
       "chip": "C-017",
-      "name": "Within 0.2% of exp(s)",
+      "name": "Follows exp(s) within 0.2%",
       "say": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
       "sayOrigin": "simulated",
       "color": "kind-claim",
@@ -4545,6 +4545,22 @@
       {
         "term": "made-up test data",
         "meaning": "The data of project SEED are invented for trying PULSE; they are not real measurements."
+      },
+      {
+        "term": "◆ in the list on the left",
+        "meaning": "Something here needs your decision."
+      },
+      {
+        "term": "▲ in the list on the left",
+        "meaning": "A point is over the limit."
+      },
+      {
+        "term": "! in the list on the left",
+        "meaning": "A folder was not found on this computer. Nothing was deleted."
+      },
+      {
+        "term": "lab",
+        "meaning": "A set of projects that you open together."
       }
     ],
     "questions": [

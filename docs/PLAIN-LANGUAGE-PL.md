@@ -68,19 +68,23 @@ Kolumna „PL” to propozycja do przyszłej lokalizacji. Interfejs makiety jest
 
 | Dziś | Prosto (EN) | PL | Podpowiedź (termin techniczny) |
 |---|---|---|---|
-| Explorer | **Study** | Badanie | Explorer: the tree of the study |
+| Explorer | **Lab** | Lab | Explorer: the tree of the lab and its projects |
+| Study (węzeł badania) | **Project** | Projekt | Research node of the lab file (O32) |
+| Solution view / Folder view | **By topic / Files** | Według tematu / Pliki | – |
+| References | **Folders and references** | Foldery i źródła | Bindings of a node |
+| Znaki w drzewie ◆ ▲ ! | **to decide / over the limit / folder missing** | do decyzji / ponad limit / brak folderu | – |
 | Search | **Find** | Szukaj | Search and references |
 | History | **What changed** | Co się zmieniło | Changes since your last visit |
 | Checks | **Checks** | Sprawdzenia | Checks against limits |
 | Review | **To review** | Do oceny | Items waiting for an assessment |
 | Records | **Repository** | Repozytorium | Classic records (questions, claims, decisions, tasks) |
-| Properties | **Details** | Szczegóły | Properties (F4) |
+| Properties | **Details · selected item** | Szczegóły zaznaczonej rzeczy | Properties (F4) |
 | PROBLEMS | **NEEDS ATTENTION** | WYMAGA UWAGI | Problems (Ctrl+Shift+M) |
 | CHECKS | **CHECKS** | SPRAWDZENIA | – |
 | DECISIONS | **DECISIONS** | DECYZJE | – |
 | TASKS | **TO DO** | DO ZROBIENIA | Local tasks |
 | OUTPUT | (z palety) „Show the log” | Pokaż dziennik | Output |
-| Study / Current document | **Whole study / This page** | Całe badanie / Ta strona | – |
+| Study / Current document | **Whole lab / This page** | Cały lab / Ta strona | – |
 | OUTLINE | **ON THIS PAGE** | NA TEJ STRONIE | Outline |
 | TIMELINE | **HISTORY OF THIS CLAIM** | HISTORIA TEJ TEZY | Timeline |
 | synthetic data | **Made-up test data** | Dane testowe, wymyślone | `synthetic: true` in the manifest |
@@ -239,7 +243,7 @@ Typ sprawdzenia (`kind`): „threshold check in scope” → **„compares value
 |---|---|---|---|
 | recorded | from the files | nie (podpowiedź, Alt+O) | z plików |
 | computed | calculated by PULSE | nie (podpowiedź, Alt+O) | policzone przez PULSE |
-| declared | **only described** (tooltip: „written in the study’s history file; PULSE has not run or checked it”) | **tak** | tylko opisane |
+| declared | **only described** (tooltip: „written in the project’s history file; PULSE has not run or checked it”) | **tak** | tylko opisane |
 | simulated | **example only** | **tak** | tylko przykład |
 | absent | **missing** | **tak**, szary | brak |
 
@@ -274,6 +278,18 @@ Test zastępczy: świeży agent bez dostępu do repozytorium, który gra Pana An
 | Prosty język, runda 1 | częściowo (podważona, wspólne dane; zawężenia nie wymienił) | dobrze („4 brakuje, 5 do decyzji”) | dobrze | częściowo (lista Checks liczy inaczej niż pasek) | częściowo („Accept the result” obok „Nothing wrong” przy punkcie ponad granicą) | dobrze (rozumie, że to nie ocena) | dobrze (pewność 5) | 4 z 7 dobrze, 3 częściowo |
 | Prosty język, runda 2 | częściowo (podważona, 9 z 17 punktów; zawężenia nie wymienił, a „Changed after seeing the results” wziął za zmianę granicy) | dobrze (9: 4 brakuje, 5 do decyzji) | dobrze | dobrze („1 within, 2 over, 4 not done”) | częściowo (zdanie o zapisie pod przyciskami, poza ekranem) | dobrze | dobrze | 5 z 7 dobrze (Q1–Q6: 4 z 6), 2 częściowo |
 | Prosty język, runda 3 | częściowo (podważona, 9 z 17, te same dane; zawężenie wymienił dopiero w Q3) | dobrze | dobrze | dobrze („1 good, 2 bad, 4 not done”) | dobrze (imię, oryginalne dane, „I checked it”, „No mistake found”, powód, wybór przycisku) | dobrze | dobrze | **6 z 7 dobrze (Q1–Q6: 5 z 6) — kryterium §6 spełnione** |
+| Drzewo labu (2026-12-19) | częściowo (podważona, te same 9 punktów; zawężenie wymienił w Q3) | dobrze | dobrze | dobrze („1 worked, 2 over, 4 not carried out”) | dobrze (oryginalne dane, obliczenie, brak błędu, przycisk, podpis; nie wiedział, czy powód też) | dobrze | dobrze (pewność 5) | **6 z 7 dobrze (Q1–Q6: 5 z 6) — kryterium §6 spełnione** |
+
+Pytania spoza progu, zadane przy drzewie labu: jakie projekty są w labie i czego brakuje (dobrze, „nothing was lost”), co znaczą znaki i krótka nazwa (dobrze, trójkąt z pewnością 3), do czego służy opis kolumn (dobrze, pewność 3).
+
+Usterki z rundy „drzewo labu”, poprawione tego samego dnia i nie sprawdzone ponownie:
+1. Nic nie objaśniało znaków ◆ i ▲. Teraz objaśnienie stoi pod drzewem, w dymku wiersza i w Help.
+2. Pasek stanu mówił „2 over”, a strona projektu „1 over”. Oba były prawdziwe, bo pasek liczy cały lab. Teraz mówi „Lab checks”, a Details „Checks of this project”.
+3. Nie było wiadomo, czego dotyczy prawy panel. Nagłówek brzmi teraz „Details · selected item”.
+4. „Czy Lab to pokój, czy folder?” Strona labu zaczyna się teraz od zdania, co to jest.
+5. Zdanie o zapisie oceny wymienia teraz także powód.
+
+Zostaje: Details tezy powtarza część strony, a kody są nadal niezrozumiałe bez Help.
 
 Usterki, których słownik sam nie naprawia (z testu P1):
 1. Liczniki się nie zgadzały: zakładka Checks mówiła 4, a lista miała 7 wierszy. Napis „1 within … last check: not recorded” brzmiał jak sprzeczność.

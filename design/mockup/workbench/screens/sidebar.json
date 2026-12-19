@@ -175,6 +175,87 @@
           "note": "PULSE terms: solution, node (group, research), binding. One row is one thing; pages and actions are not in the tree."
         },
         {
+          "id": "sidebar.lab.marks",
+          "type": "Row",
+          "props": {
+            "style": "wb-marks",
+            "wrap": true
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "gap": 5
+              },
+              "children": [
+                {
+                  "type": "Mark",
+                  "props": {
+                    "mark": "decision",
+                    "hint": "needs your decision"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "to decide",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "gap": 5
+              },
+              "children": [
+                {
+                  "type": "Mark",
+                  "props": {
+                    "mark": "over",
+                    "hint": "over the limit"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "over the limit",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "gap": 5
+              },
+              "children": [
+                {
+                  "type": "Mark",
+                  "props": {
+                    "mark": "missing",
+                    "hint": "a folder was not found"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "folder missing",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": "static",
+          "note": "Legend of the tree marks. The fourth mark, changed since you looked, is not drawn in this lab."
+        },
+        {
           "id": "sidebar.explorer.outline",
           "type": "ViewPane",
           "props": {

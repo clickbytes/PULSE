@@ -911,7 +911,7 @@
                               {
                                 "type": "Text",
                                 "props": {
-                                  "text": "and then your choice of button.",
+                                  "text": "together with your reason and your choice of button.",
                                   "style": "small"
                                 }
                               }

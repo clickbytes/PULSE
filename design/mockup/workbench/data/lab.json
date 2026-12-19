@@ -142,7 +142,7 @@
             "children": [
               {
                 "key": "SEED/C-017",
-                "label": "Within 0.2% of exp(s)",
+                "label": "Follows exp(s) within 0.2%",
                 "code": "C-017 v2",
                 "icon": "target",
                 "color": "kind-claim",
@@ -1447,7 +1447,7 @@
         "where": "",
         "icon": "cube",
         "color": "mut",
-        "say": "Two projects that are opened together.",
+        "say": "A lab is a set of projects that you open together. This one has two.",
         "sayOrigin": "",
         "exact": "",
         "state": "",
@@ -1519,7 +1519,7 @@
             "v": "4"
           },
           {
-            "k": "Checks",
+            "k": "Checks of this project",
             "v": "1 within the limit, 1 over"
           },
           {
@@ -1580,12 +1580,12 @@
         "tone": "pink",
         "rows": [
           {
-            "k": "Checks",
-            "v": "2 points within the limit, 1 over"
+            "k": "Points",
+            "v": "2 within the limit, 1 over"
           },
           {
             "k": "Data",
-            "v": "3 points, made-up test data"
+            "v": "made-up test data"
           }
         ],
         "links": [
@@ -2167,7 +2167,7 @@
         "say": "PULSE reads the measured values from this file.",
         "sayOrigin": "",
         "exact": "",
-        "state": "Same as described",
+        "state": "Matches its description",
         "tone": "mut",
         "rows": [
           {
@@ -2312,7 +2312,7 @@
         "say": "PULSE reads the times from this file.",
         "sayOrigin": "",
         "exact": "",
-        "state": "Same as described",
+        "state": "Matches its description",
         "tone": "mut",
         "rows": [
           {
@@ -2370,7 +2370,7 @@
         "where": "",
         "icon": "cube",
         "color": "mut",
-        "say": "Two projects that are opened together.",
+        "say": "A lab is a set of projects that you open together. This one has two.",
         "sayOrigin": "",
         "exact": "",
         "state": "1 folder was not found",
@@ -2917,7 +2917,7 @@
     "source": "docs/examples/experiments/history.solution.json",
     "checks": {
       "found": "",
-      "missing": "Checks: 1 within the limit, 1 over · project SYNAPSE cannot be checked"
+      "missing": "Lab checks: 1 within the limit, 1 over · project SYNAPSE cannot be checked"
     }
   },
   "datatype": {
@@ -2953,7 +2953,7 @@
         "empty": "never"
       }
     ],
-    "formats": "The same kind of description fits other files too, for example Parquet or HDF5. Today PULSE reads only CSV, with two built-in rules.",
+    "formats": "The same kind of description fits other files too, for example Parquet or HDF5. Today PULSE reads two kinds: CSV, with two built-in rules, and a simple JSON list of numbers.",
     "origin": "simulated",
     "source": "Proposal: docs/DATA-TYPES-PL.md. No such description exists in fixtures/seed."
   }

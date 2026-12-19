@@ -606,6 +606,7 @@ function treeCard(n, c, label, col) {
   return el('div', { class: 'wb-card', role: 'tooltip', style: col ? '--k:' + col : null },
     el('div', { class: 'wb-card-h' }, el('span', { class: 'wb-kind' }, T(n, 'kind', c)), el('b', null, label), P(n).description === undefined ? null : el('span', { class: 'wb-card-c' }, T(n, 'description', c))),
     summary ? el('p', null, summary, ' ', so ? originBadge(so, 'short text written for the mockup') : null) : null,
+    P(n).mark !== undefined && T(n, 'mark', c) ? el('div', { class: 'wb-card-m' }, treeMark(T(n, 'mark', c), '', ''), T(n, 'markHint', c)) : null,
     exact ? [el('div', { class: 'wb-card-l' }, T(n, 'exactLabel', c) || 'Exact words'), el('p', { class: 'wb-card-x' }, exact)] : null);
 }
 let CARD = null, cardTimer = null;
