@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PULSE sketch: lab tree, Details and pages instead of dialogs</title>
+<!--
+A clickable sketch for docs/EXPLORER-PL.md. It is a proposal, not the mockup: the mockup stays in
+design/mockup and the prototype in prototypes/. Data: docs/examples/experiments/history.solution.json,
+fixtures/seed, fixtures/synapse. Anything invented carries the badge "example".
+Open a state directly: explorer.html#project, #lab, #claim, #files, #missing, #csv, #add, #parts
+-->
+<style>
+:root{--bg:#15171d;--panel:#1b1d24;--chrome:#17181e;--tree:#1e2028;--band:#252730;--line:#343640;--line2:#414657;
+--hover:#30333f;--sel:#343049;--text:#e4e6ef;--text2:#c1c6d6;--mut:#a1a7b9;--acc:#a48bff;--btn:#6f52d9;
+--red:#ff8a9b;--redbg:#43262f;--amb:#f0b866;--ambbg:#40331f;--grn:#62d6ae;--blue:#79b8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 "Segoe UI",system-ui,sans-serif;height:100vh;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;text-align:left}
+:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app{display:grid;height:100vh;grid-template:38px 1fr 24px/64px 316px 1fr 330px}
+header{grid-column:1/-1;background:var(--chrome);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 12px}
+header b{letter-spacing:.08em}
+.search{flex:1;max-width:460px;margin:0 auto;border:1px solid var(--line2);border-radius:6px;padding:3px 10px;color:var(--mut);display:flex;gap:8px;align-items:center}
+.sketch{border:1px dashed var(--amb);color:var(--amb);border-radius:5px;padding:1px 8px;font-size:12px}
+.act{background:var(--chrome);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.act div{height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mut);font-size:11px;text-align:center;line-height:1.15;border-left:2px solid transparent}
+.act .on{color:var(--text);border-color:var(--acc);background:#262531}
+.side{background:var(--tree);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;position:relative}
+.sidehead{padding:9px 8px 7px 12px;border-bottom:1px solid var(--line)}
+.lab{display:flex;align-items:center;gap:7px}
+.lab>button:first-child{flex:1;min-width:0}
+.lab strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.small{color:var(--mut);font-size:12px}
+.ib{width:26px;height:26px;display:grid;place-items:center;border-radius:5px;color:var(--mut)}
+.ib:hover,.ib.on{background:var(--hover);color:var(--text)}
+.seg{display:flex;margin-top:8px;background:var(--chrome);border:1px solid var(--line);border-radius:6px;padding:2px}
+.seg button{flex:1;text-align:center;border-radius:4px;padding:2px 0;color:var(--mut)}
+.seg .on{background:var(--sel);color:var(--text)}
+.filter{margin-top:7px;display:flex;gap:7px;align-items:center;border:1px solid var(--line);border-radius:5px;padding:2px 8px;color:var(--mut)}
+.filter input{all:unset;flex:1;color:var(--text);font-size:12.5px;min-width:0}
+.tree{overflow:auto;flex:1;padding:5px 0}
+.row{display:flex;align-items:center;height:26px;gap:6px;padding-right:9px;width:100%;cursor:pointer;position:relative;white-space:nowrap}
+.row:hover{background:var(--hover)}
+.row.sel{background:var(--sel)}
+.row .tw{width:16px;display:grid;place-items:center;color:var(--mut)}
+.row .tw svg{width:11px;height:11px}
+.row.open>.tw svg{transform:rotate(90deg)}
+.row .g{width:14px;align-self:stretch;border-left:1px solid #33363f;margin-left:7px;margin-right:-7px;flex:none}
+.row .lb{overflow:hidden;text-overflow:ellipsis}
+.row .ds{color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.row.proj .lb{font-weight:600}
+.row.sec .lb{color:var(--text2)}
+.row.gone{color:#777d8e}
+.mk{font-size:11.5px;font-weight:600;flex:none}
+.mk.dec{color:var(--acc)}.mk.over{color:var(--red)}.mk.miss{color:var(--amb)}
+.k-claim{color:var(--acc)}.k-data{color:var(--blue)}.k-exp{color:var(--amb)}.k-res{color:var(--grn)}.k-mut{color:var(--mut)}
+.below{border-top:1px solid var(--line);padding:6px 12px;color:var(--mut);display:flex;gap:7px;align-items:center;font-size:12px}
+main{min-width:0;display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;background:#16171d;border-bottom:1px solid var(--line);height:35px}
+.tab{padding:0 14px;display:flex;gap:8px;align-items:center;color:var(--mut);border-right:1px solid var(--line)}
+.tab.on{background:#242531;color:var(--text);box-shadow:inset 0 -2px var(--acc)}
+.tab.pre{font-style:italic}
+.crumb{padding:6px 24px;color:var(--mut);border-bottom:1px solid #26282f;font-size:12.5px}
+.doc{overflow:auto;flex:1;padding:20px 24px 30px}
+h1{font-size:21px;margin:0 0 4px;font-weight:600}
+h2{font-size:13.5px;margin:22px 0 8px;font-weight:600}
+p{margin:4px 0}
+.q{color:var(--text)}.pl{color:var(--mut)}
+.pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:600;vertical-align:middle}
+.pill.red{background:var(--redbg);color:var(--red)}.pill.amb{background:var(--ambbg);color:var(--amb)}.pill.vio{background:#352d55;color:#c8b8ff}
+.tag{display:inline-block;border:1px solid var(--line2);border-radius:4px;padding:0 6px;color:var(--mut);font-size:11.5px}
+.tag.ex{border-color:var(--amb);color:var(--amb)}
+.list{border-top:1px solid var(--line)}
+.li{display:flex;gap:10px;align-items:baseline;padding:8px 2px;border-bottom:1px solid var(--line);width:100%}
+.li:hover{background:#20222b}
+.li .r{margin-left:auto;color:var(--mut);white-space:nowrap}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 34px}
+.btn{border-radius:5px;padding:5px 12px;background:#2b2d37;border:1px solid var(--line2)}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--btn);border-color:var(--btn);font-weight:600;color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.det{background:#1f212a;border-left:1px solid var(--line);overflow:auto;padding:0 16px 20px}
+.det .top{display:flex;align-items:center;height:35px;margin:0 -16px;padding:0 8px 0 16px;border-bottom:1px solid var(--line);font-weight:600}
+.det .top span{flex:1}
+.det h3{font-size:12.5px;margin:17px 0 5px;color:var(--mut);font-weight:600}
+.det h1{font-size:15.5px;line-height:1.35}
+.kv{display:flex;gap:12px;padding:5px 0;border-bottom:1px solid #2c2e38}
+.kv span:first-child{color:var(--mut);flex:none}
+.kv span:last-child{margin-left:auto;text-align:right}
+.lk{display:flex;gap:7px;padding:5px 0;width:100%}
+.lk:hover u{color:#fff}
+.lk u{color:#c8b8ff;text-underline-offset:3px}
+footer{grid-column:1/-1;background:#372d57;display:flex;align-items:center;gap:22px;padding:0 12px;font-size:12px}
+footer .e{margin-left:auto}
+.menu{position:absolute;z-index:5;background:#252833;border:1px solid var(--line2);border-radius:7px;box-shadow:0 12px 34px #0009;padding:5px;width:290px}
+.menu button{display:flex;width:100%;gap:9px;padding:6px 9px;border-radius:5px;align-items:center}
+.menu button:hover{background:var(--sel)}
+.menu .hint{margin-left:auto;color:var(--mut);font-size:12px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:5px 0}
+.menu p{padding:4px 9px 5px;color:var(--mut);font-size:12px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:5px 12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th{color:var(--mut);font-weight:600}
+td.bad{background:var(--redbg);color:var(--red);outline:1px solid var(--red)}
+.opt{border-bottom:1px solid var(--line);padding:9px 0}
+.opt b{display:block;font-weight:600}
+.opt .sel2{border:1px solid var(--line2);border-radius:5px;padding:3px 10px;display:flex;justify-content:space-between;margin:5px 0 3px;background:var(--panel)}
+.note{border:1px solid var(--line2);border-radius:7px;padding:9px 13px;margin:12px 0;color:var(--text2)}
+.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 30px}
+.app.wide{grid-template-columns:64px 316px 1fr 0}.app.wide .det{display:none}
+.parts .box{background:var(--tree);border:1px solid var(--line);border-radius:7px;padding:8px 0;position:relative}
+.parts .menu{position:static;width:auto;box-shadow:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <b>PULSE</b><span class="sketch">Sketch of a proposal</span>
+    <div class="search"><svg><use href="#i-search"/></svg><span id="scope"></span></div>
+    <button class="btn" id="missbtn" style="padding:2px 10px"></button>
+  </header>
+  <nav class="act" id="act"></nav>
+  <aside class="side">
+    <div class="sidehead">
+      <div class="lab">
+        <button data-node="lab" title="Open the lab overview"><strong id="labname"></strong><span class="small" id="labsub"></span></button>
+        <button class="ib" id="addbtn" title="Add a project, experiment or folder" aria-label="Add"><svg><use href="#i-plus"/></svg></button>
+        <button class="ib" id="findopen" title="Show the open page in the tree" aria-label="Show the open page in the tree"><svg><use href="#i-target"/></svg></button>
+        <button class="ib" id="fold" title="Fold everything" aria-label="Fold everything"><svg><use href="#i-fold"/></svg></button>
+      </div>
+      <div class="seg"><button data-mode="topic">By topic</button><button data-mode="files">Files</button></div>
+      <label class="filter"><svg style="width:13px"><use href="#i-search"/></svg><input id="filter" placeholder="Filter this tree" aria-label="Filter this tree"></label>
+    </div>
+    <div class="tree" id="tree" role="tree" aria-label="Lab" tabindex="0"></div>
+    <div class="below"><svg style="width:11px"><use href="#i-chev"/></svg>Other repositories on this computer · 2</div>
+    <div id="addmenu"></div>
+  </aside>
+  <main><div class="tabs" id="tabs"></div><div class="crumb" id="crumb"></div><div class="doc" id="doc"></div></main>
+  <section class="det" id="det" aria-label="Details"></section>
+  <footer id="foot"></footer>
+</div>
+<svg style="display:none">
+<symbol id="i-search" viewBox="0 0 24 24"><path d="M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-fold" viewBox="0 0 24 24"><path d="M4 4h16v16H4ZM8 12h8"/></symbol>
+<symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v11Z"/></symbol>
+<symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v7L4 20q0 1 2 1h12q2 0 2-1l-6-10V3M8 14h8"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M2 14l4-10h12l4 10v6H2ZM2 14h6l2 3h4l2-3h6"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5ZM14 2v6h5M8 12h8M8 16h6"/></symbol>
+<symbol id="i-q" viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.5c-1.500 1-2 1.500-2 3.500M12 19v.5"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M9 15l6-6M8 11l-3 3a4 4 0 0 0 5.500 5.500l3-3M16 13l3-3a4 4 0 0 0-5.500-5.500l-3 3"/></symbol>
+</svg>
+<script>
+const $=id=>document.getElementById(id), ic=(n,k='')=>`<svg class="${k}" aria-hidden="true"><use href="#i-${n}"/></svg>`
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+let mode='topic', sel='seed', doc='seed', missing=false, addOpen=false, query=''
+let open={topic:new Set(['seed','seed.q','seed.c','seed.e','seed.d','D-031','seed.f']),files:new Set(['f.seed','f.seeddata','f.synapse','f.syndata'])}
+
+// One entry per node: tree row (label, note, mark) and what Details says about it.
+const N={
+lab:{kind:'Lab',t:'SEED + SYNAPSE',say:'Two projects that are opened together.',rows:[['Projects','2'],['Folders found',()=>missing?'1 of 2':'2 of 2'],['Lab file','history.solution.json']],links:[['contains','seed','SEED'],['contains','synapse','SYNAPSE']],acts:['Open lab overview']},
+seed:{l:'SEED',i:'cube',cls:'proj',mark:['dec','◆ 5','5 things need your decision'],kind:'Project',t:'SEED',kids:['seed.q','seed.c','seed.e','seed.d','seed.r','seed.f'],
+ say:'Does checking the points in between change the answer?',ex:'plain wording, example',state:['red','Its claim is challenged'],
+ rows:[['Needs your decision','5'],['Missing information','4'],['Checks','1 within the limit, 1 over'],['Data','17 points, made-up test data']],
+ links:[['claims','C-017','Claim C-017, version 2'],['uses','seed.fd','folder seed-data']],from:'The lab file history.solution.json',acts:['Open overview','Show its files']},
+'seed.q':{l:'Questions',i:'q',cls:'sec',kids:['Q-grid','H-03'],sec:1},
+'Q-grid':{l:'Change the answer?',d:'Q-grid',i:'q',kind:'Question',t:'Does evaluating the intermediate grid points change the conclusion about the residual limit?',rows:[['Asked by','experiment seed-grid'],['Answer written down','none']],links:[['asked by','seed-grid','Experiment seed-grid']],from:'The lab file history.solution.json',acts:['Edit question…']},
+'H-03':{l:'Hypothesis H-03',d:'not written down',i:'q',kind:'Hypothesis',t:'Not written down',say:'The history file says claim C-017 tests H-03, but no file explains what H-03 is.',state:['amb','Missing'],links:[['tested by','C-017','Claim C-017']],from:'history.json, relation 3',acts:[]},
+'seed.c':{l:'Claims',i:'target',cls:'sec',kids:['C-017'],sec:1},
+'C-017':{l:'Within 0.2% of exp(s)',d:'C-017 v2',i:'target',k:'k-claim',mark:['dec','◆','Needs your decision'],kind:'Claim',t:'For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.',state:['red','Challenged: a result disagrees'],rows:[['Version','2, since step R-023'],['Checked at','17 points']],links:[['supported by','F-042','Result F-042'],['disagrees with','F-057','Result F-057'],['tests','H-03','Hypothesis H-03']],from:'manifest.json in folder seed-data',acts:['History','Map of connections']},
+'seed.e':{l:'Experiments',i:'flask',cls:'sec',kids:['seed-grid'],sec:1},
+'seed-grid':{l:'Grid comparison',d:'seed-grid',i:'flask',k:'k-exp',kids:['RUN-031','RUN-041'],kind:'Experiment',t:'Grid comparison',say:'Compare the coarse and fine views of one dataset. Check absolute residuals at the points included in each view.',rows:[['Method','grid-comparison, version 1'],['Rule','compare with exp(s), limit 0.2%'],['Runs','2, only described']],links:[['answers','Q-grid','Question Q-grid'],['uses','D-031','Data set D-031'],['checks','C-017','Claim C-017']],from:'The lab file, manifest.json',acts:['Check again','Edit question and method…']},
+'RUN-031':{l:'Coarse run',d:'only described',i:'clock',k:'k-mut',kind:'Run',t:'Run RUN-031, coarse grid',say:'PULSE never ran it. The history file describes it.',state:['amb','Only described'],rows:[['Step','R-031'],['Points','9']],links:[['gave','F-042','Result F-042']],from:'history.json',acts:[]},
+'RUN-041':{l:'Fine run',d:'only described',i:'clock',k:'k-mut',kind:'Run',t:'Run RUN-041, fine grid',say:'PULSE never ran it. It uses the same 9 points as the coarse run, plus 8 more.',state:['amb','Only described'],rows:[['Step','R-041'],['Points','17']],links:[['gave','F-057','Result F-057']],from:'history.json',acts:[]},
+'seed.d':{l:'Data',i:'grid',cls:'sec',kids:['D-031'],sec:1},
+'D-031':{l:'seed.csv',d:'D-031 · 17 points',i:'grid',k:'k-data',kids:['coarse','fine'],kind:'Data set',t:'seed.csv',say:'17 measured values for s from -0.02 to 0.02. Made-up test data.',rows:[['Points','17'],['Columns','id, s, observed, grid'],['Same file as described','yes']],links:[['used by','seed-grid','Experiment seed-grid'],['is in','seed.fd','folder seed-data']],from:'seed.csv in folder seed-data',acts:['Open chart and table']},
+coarse:{l:'Coarse grid',d:'9 points',i:'grid',k:'k-data',kind:'Part of a data set',t:'Coarse grid, 9 points',state:['vio','Within the limit at these points'],rows:[['Largest difference','0.16%'],['Limit','0.2%']],links:[['part of','D-031','seed.csv']],from:'Calculated by PULSE from seed.csv',acts:['Open chart and table']},
+fine:{l:'Fine grid',d:'17 points',i:'grid',k:'k-data',mark:['over','▲ 1','1 point is over the limit'],kind:'Part of a data set',t:'Fine grid, 17 points',state:['red','1 point is over the limit'],rows:[['Largest difference','0.34% at S013'],['Limit','0.2%']],links:[['part of','D-031','seed.csv']],from:'Calculated by PULSE from seed.csv',acts:['Show point S013']},
+'seed.r':{l:'Results',i:'check',cls:'sec',kids:['F-042','F-057'],sec:1},
+'F-042':{l:'Coarse grid fits',d:'F-042',i:'check',k:'k-res',kind:'Result',t:'Result F-042: the coarse grid is within the limit',state:['vio','Supports the claim'],rows:[['Holds for','9 checked points only']],links:[['supports','C-017','Claim C-017'],['came from','RUN-031','Run RUN-031']],from:'history.json, only described',acts:['Review…']},
+'F-057':{l:'Fine grid breaks at S013',d:'F-057',i:'check',k:'k-res',mark:['dec','◆','Waiting for your judgement'],kind:'Result',t:'Result F-057: point S013 is over the limit',state:['red','Disagrees with the claim'],rows:[['Point','S013'],['Difference','0.34%, limit 0.2%']],links:[['disagrees with','C-017','Claim C-017'],['came from','RUN-041','Run RUN-041']],from:'history.json, only described',acts:['Review…']},
+'seed.f':{l:'Folders and references',i:'link',cls:'sec',kids:['seed.fd'],sec:1},
+'seed.fd':{l:'seed-data',d:'main folder, data',i:'folder',kind:'Folder',t:'seed-data',say:'The main folder of SEED. Its data is in the same place.',rows:[['On this computer','fixtures/seed'],['State','found'],['Files','4'],['Also used by','no other project']],links:[['used by','seed','SEED']],from:'The lab file and your list of local folders',acts:['Show its files','Change folder…']},
+synapse:{l:'SYNAPSE',i:'cube',cls:'proj',mark:()=>missing?['miss','! folder','Folder synapse-data was not found']:['over','▲ 1','1 point is over the limit'],gone:()=>missing,kind:'Project',t:'SYNAPSE',kids:()=>missing?['syn.q','syn.e','syn.d','syn.f']:['syn.q','syn.c','syn.e','syn.d','syn.f'],say:'Which recorded workloads exceed their individual latency budgets?',state:()=>missing?['amb','Cannot be read: a folder is missing']:['red','1 point is over the limit'],rows:()=>missing?[['Folder','synapse-data was not found'],['Checks','cannot be calculated']]:[['Points','3'],['Over the limit','S002: 16 ms, limit 12 ms']],links:()=>[...(missing?[]:[['claims','syn.C','Claim C-017 of SYNAPSE']]),['uses','syn.fd','folder synapse-data']],from:'The lab file history.solution.json',acts:()=>missing?['Find the folder…']:['Open overview','Show its files']},
+'syn.q':{l:'Questions',i:'q',cls:'sec',kids:['Q-budget'],sec:1},
+'Q-budget':{l:'Which go over budget?',d:'Q-budget',i:'q',kind:'Question',t:'Which recorded workloads exceed their individual latency budgets?',links:[['asked by','syn.exp','Experiment synapse-budget']],from:'The lab file',acts:['Edit question…']},
+'syn.c':{l:'Claims',i:'target',cls:'sec',kids:['syn.C'],sec:1},
+'syn.C':{l:'Within the time budget',d:'C-017 v2',i:'target',k:'k-claim',gone:()=>missing,kind:'Claim',t:'Each workload stays within its latency budget.',say:'This is claim C-017 of SYNAPSE. SEED has a different claim with the same number.',rows:[['Version','2']],links:[['checked by','syn.exp','Experiment synapse-budget']],from:'manifest.json in folder synapse-data',acts:['Map of connections']},
+'syn.e':{l:'Experiments',i:'flask',cls:'sec',kids:['syn.exp'],sec:1},
+'syn.exp':{l:'Budget comparison',d:'synapse-budget',i:'flask',k:'k-exp',gone:()=>missing,kind:'Experiment',t:'Budget comparison',say:'Subtract the assigned budget from each measured latency. Inspect positive differences.',links:[['uses','syn.D','synapse.csv']],from:'The lab file',acts:['Check again']},
+'syn.d':{l:'Data',i:'grid',cls:'sec',kids:['syn.D'],sec:1},
+'syn.D':{l:'synapse.csv',d:()=>missing?'cannot be read':'D-031 · 3 points',i:'grid',k:'k-data',gone:()=>missing,mark:()=>missing?null:['over','▲ 1','1 point is over the limit'],kind:'Data set',t:'synapse.csv',rows:()=>missing?[['State','cannot be read: the folder is missing']]:[['Points','3'],['Over the limit','S002']],links:[['used by','syn.exp','Experiment synapse-budget']],from:'synapse.csv in folder synapse-data',acts:['Open chart and table']},
+'syn.f':{l:'Folders and references',i:'link',cls:'sec',kids:['syn.fd'],sec:1},
+'syn.fd':{l:'synapse-data',d:()=>missing?'not found':'main folder, data',i:'folder',mark:()=>missing?['miss','!','Folder not found']:null,kind:'Folder',t:'synapse-data',say:()=>missing?'PULSE looked in the place below and found no folder. Nothing was deleted: point PULSE at the new place.':'The main folder of SYNAPSE. Its data is in the same place.',state:()=>missing?['amb','Not found']:null,rows:()=>[['Looked in','fixtures/synapse'],['State',missing?'not found':'found'],['What stops working',missing?'experiment synapse-budget':'nothing']],links:[['used by','synapse','SYNAPSE']],from:'The lab file and your list of local folders',acts:()=>missing?['Find the folder…']:['Show its files','Change folder…']},
+'f.seed':{l:'SEED',i:'cube',cls:'proj',kids:['f.seeddata'],same:'seed'},
+'f.seeddata':{l:'seed-data',d:'main folder, data',i:'folder',kids:['f.man','f.csv','f.his','f.exp'],same:'seed.fd'},
+'f.man':{l:'manifest.json',d:'claim, limit, grids',i:'file',kind:'File',t:'manifest.json',say:'PULSE reads the claim, the limit and the two grids from this file.',rows:[['Gives','claim C-017, data set D-031'],['Limit','0.2%']],links:[['gives','C-017','Claim C-017'],['describes','D-031','Data set D-031']],from:'Folder seed-data',acts:['Open the file as text']},
+'f.csv':{l:'seed.csv',d:'17 points',i:'file',k:'k-data',kind:'File',t:'seed.csv',say:'PULSE reads the measured values from this file.',rows:[['Rows','17'],['Fingerprint','4542a486…'],['Same as described','yes']],links:[['is','D-031','Data set D-031']],from:'Folder seed-data',acts:['Open the file as text','Open chart and table']},
+'f.his':{l:'history.json',d:'8 steps of the claim',i:'file',kind:'File',t:'history.json',say:'Somebody wrote these steps down. PULSE did not see them happen.',state:['amb','Only described'],rows:[['Gives','8 steps, 2 runs, 2 results']],links:[['describes','C-017','Claim C-017']],from:'Folder seed-data',acts:['Open the file as text']},
+'f.exp':{l:'expected.json',d:'not used',i:'file',gone:true,kind:'File',t:'expected.json',say:'The file is in the folder, but the lab file does not mention it. PULSE shows it so that nothing is hidden.',rows:[['Gives','nothing']],from:'Folder seed-data',acts:[]},
+'f.synapse':{l:'SYNAPSE',i:'cube',cls:'proj',kids:['f.syndata'],same:'synapse'},
+'f.syndata':{l:'synapse-data',d:()=>missing?'not found':'main folder, data',i:'folder',kids:()=>missing?[]:['f.sman','f.scsv','f.sexp'],same:'syn.fd',mark:()=>missing?['miss','!','Folder not found']:null},
+'f.sman':{l:'manifest.json',d:'claim, limit',i:'file',kind:'File',t:'manifest.json',links:[['gives','syn.C','Claim C-017 of SYNAPSE']],from:'Folder synapse-data',acts:['Open the file as text']},
+'f.scsv':{l:'synapse.csv',d:'3 points',i:'file',k:'k-data',kind:'File',t:'synapse.csv',links:[['is','syn.D','Data set of SYNAPSE']],from:'Folder synapse-data',acts:['Open the file as text']},
+'f.sexp':{l:'expected.json',d:'not used',i:'file',gone:true,kind:'File',t:'expected.json',say:'The file is in the folder, but the lab file does not mention it.',from:'Folder synapse-data',acts:[]}}
+const ROOT={topic:['seed','synapse'],files:['f.seed','f.synapse']}
+const v=x=>typeof x==='function'?x():x
+const parent={};for(const k in N)for(const c of (k==='f.syndata'?['f.sman','f.scsv','f.sexp']:k==='synapse'?['syn.q','syn.c','syn.e','syn.d','syn.f']:v(N[k].kids)||[]))parent[c]=k
+const projectOf=k=>{while(parent[k])k=parent[k];return N[k]&&N[k].same||k}
+
+function rows(){const out=[],q=query.toLowerCase()
+ const hit=k=>(N[k].l+' '+(v(N[k].d)||'')+' '+k).toLowerCase().includes(q)||(v(N[k].kids)||[]).some(hit)
+ const go=(k,d)=>{if(q&&!hit(k))return;const o=q?true:open[mode].has(k);out.push([k,d,o]);if(o)for(const c of v(N[k].kids)||[])go(c,d+1)}
+ ROOT[mode].forEach(k=>go(k,0));return out}
+const ORDER=['miss','dec','over']
+function inside(k){const own=v(N[k].mark),all=[own,...(v(N[k].kids)||[]).map(inside)].filter(Boolean);return all.sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0]))[0]}
+function rowHtml(k,d,o,still){const n=N[k],kids=(v(n.kids)||[]).length,own=v(n.mark),deep=!own&&kids&&!o&&inside(k),m=own||(deep&&[deep[0],deep[1].split(' ')[0],'Inside: '+deep[2]])
+ return `<div class="row ${n.cls||''} ${o&&kids?'open':''} ${k===sel&&!still?'sel':''} ${v(n.gone)?'gone':''}" ${still?'':`role="treeitem" aria-level="${d+1}" aria-selected="${k===sel}" ${kids?`aria-expanded="${o}"`:''} data-row="${k}"`} style="padding-left:6px">${'<span class="g"></span>'.repeat(d)}<span class="tw" data-tw="${k}">${kids?ic('chev'):''}</span>${ic(n.i,n.k||'k-mut')}<span class="lb">${esc(n.l)}</span><span class="ds">${esc(v(n.d)||'')}</span>${m&&!(o&&kids&&n.cls!=='proj')?`<span class="mk ${m[0]}" title="${m[2]}">${m[1]}</span>`:''}</div>`}
+
+function details(){let n=N[sel]||N.lab;if(n.same)n={...N[n.same]}
+ if(n.sec)n={kind:'Group in '+N[projectOf(sel)].l,t:n.l,say:'A way to find things. It is not a folder on your disk.',rows:[['Contains',String(v(n.kids).length)]],links:n.kids.map(c=>['contains',c,N[c].l]),acts:[]}
+ const st=v(n.state)
+ $('det').innerHTML=`<div class="top"><span>Details</span><button class="ib" title="Hide Details (F4)" aria-label="Hide Details">×</button></div>
+ <p class="small" style="margin-top:12px">${esc(n.kind)}${projectOf(sel)&&!['Project','Lab'].includes(n.kind)&&!n.kind.startsWith('Group')&&N[projectOf(sel)]?' in '+N[projectOf(sel)].l:''}</p><h1>${esc(n.t)}</h1>
+ ${n.say?`<p class="pl">${esc(v(n.say))}${n.ex?` <span class="tag ex">${n.ex}</span>`:''}</p>`:''}${st?`<p style="margin-top:8px"><span class="pill ${st[0]}">${esc(st[1])}</span></p>`:''}
+ ${n.rows?'<h3>At a glance</h3>'+v(n.rows).map(([a,b])=>`<div class="kv"><span>${a}</span><span>${esc(v(b))}</span></div>`).join(''):''}
+ ${n.links?'<h3>Links</h3>'+v(n.links).map(([a,k,t])=>`<button class="lk" data-node="${k}"><span class="pl">${a}</span><u>${esc(t)}</u></button>`).join(''):''}
+ ${n.from?`<h3>Where this comes from</h3><p>${esc(n.from)}</p>`:''}
+ ${v(n.acts)&&v(n.acts).length?'<div class="btns">'+v(n.acts).map((a,i)=>`<button class="btn ${i?'':'pri'}" data-act="${esc(a)}">${esc(a)}</button>`).join('')+'</div>':''}`}
+
+const li=(k,icon,a,b,r)=>`<button class="li" data-node="${k}"><span class="${icon[0]}">${icon[1]}</span><span>${a}<br><span class="small">${b}</span></span><span class="r">${r||''}</span></button>`
+function overview(p){
+ if(p==='synapse')return `<h1>SYNAPSE</h1><p><span class="pill amb">Made-up test data</span></p>${missing?`<div class="note"><b>Folder synapse-data was not found</b><p>PULSE cannot read the claim and the data of this project. The question and the method are kept in the lab file. Nothing was deleted.</p><div class="btns"><button class="btn pri">Find the folder…</button></div></div>`:''}
+ <h2>The question</h2><p class="q">Which recorded workloads exceed their individual latency budgets?</p><h2>What is claimed</h2>${missing?'<p class="pl">Cannot be read while the folder is missing.</p>':'<p class="q">Each workload stays within its latency budget.</p>'}
+ <h2>How it is tested</h2><p class="q">Subtract the assigned budget from each measured latency. Inspect positive differences.</p>
+ <h2>What the data says</h2>${missing?'<p class="pl">Cannot be calculated while the folder is missing.</p>':'<div class="list">'+li('syn.D',['mk over','▲'],'Point S002 took 16 ms. Its limit is 12 ms.','The other 2 points are within the limit','over by 4 ms')+'</div>'}`
+ return `<h1>SEED</h1><p><span class="pill red">Its claim is challenged</span> <span class="pill amb">Made-up test data</span></p>
+ <h2>The question</h2><p class="q">Does evaluating the intermediate grid points change the conclusion about the residual limit?</p><p class="pl">In plain words: does checking the points in between change the answer? <span class="tag ex">example</span></p>
+ <h2>What is claimed</h2><button data-node="C-017"><p class="q">For |s| &lt;= 0.02 absolute relative error against exp(s) is at most 0.2%. <span class="small">Claim C-017, version 2</span></p></button>
+ <h2>Needs your decision · 5</h2><div class="list">${li('fine',['mk dec','◆'],'Point S013 is over the limit','Fine grid','0.34%, limit 0.2%')}${li('F-042',['mk dec','◆'],'Two results use the same 9 points','They do not confirm each other separately','F-042, F-057')}${li('C-017',['mk dec','◆'],'The claim covers a whole range, but 17 points were checked','Where the claim applies','C-017')}</div><p style="margin-top:8px"><u style="color:#c8b8ff">Show all 5, and 4 pieces of missing information</u></p>
+ <div class="cols"><div><h2>How it is tested</h2><p class="q">Compare the coarse and fine views of one dataset. Check absolute residuals at the points included in each view.</p></div>
+ <div><h2>What it is built from</h2><div class="list">${li('D-031',['k-data',ic('grid')],'seed.csv','17 measured points','')}${li('seed.fd',['k-mut',ic('folder')],'seed-data','fixtures/seed on this computer','found')}</div></div></div>
+ <div class="btns"><button class="btn">Edit question and method…</button><button class="btn" data-act="Show its files">Show its files</button></div>`}
+function labPage(){return `<h1>SEED + SYNAPSE</h1><p class="pl">2 projects opened together</p><h2>Projects</h2><table><tr><th>Project</th><th>Question</th><th>State</th><th>Folder</th></tr>
+ <tr data-node="seed" style="cursor:pointer"><td><b>SEED</b></td><td>Does evaluating the intermediate grid points change the conclusion about the residual limit?</td><td><span class="mk dec">◆ 5</span> need your decision</td><td>found</td></tr>
+ <tr data-node="synapse" style="cursor:pointer"><td><b>SYNAPSE</b></td><td>Which recorded workloads exceed their individual latency budgets?</td><td>${missing?'<span class="mk miss">!</span> cannot be read':'<span class="mk over">▲ 1</span> point over the limit'}</td><td>${missing?'<span class="mk miss">not found</span>':'found'}</td></tr></table>
+ <p class="pl" style="margin-top:14px">Both projects have a claim C-017 and a data set D-031. They are different things: the number only counts inside one project.</p>`}
+function csvPage(){const R=[['-0,0200','0,9805'],['-0,0100','0,9899'],['0,0000','1,0000'],['0,0100','1,0l01'],['0,0200','1,0203']]
+ const num=s=>Number(s.replace(',','.')),pts=R.filter(r=>!isNaN(num(r[1]))).map(r=>[40+(num(r[0])+.02)/.04*480,120-(num(r[1])-.98)/.041*100])
+ return `<h1>wyniki.csv <span class="tag ex">example file</span></h1><p class="pl">You are only looking. Nothing is saved, and no project changes.</p>
+ <div style="display:grid;grid-template-columns:250px 1fr;gap:30px;margin-top:12px"><div>
+ <div class="opt"><b>Columns are separated by</b><div class="sel2">semicolon ;<span class="small">▾</span></div><span class="small">Found in all 6 lines</span></div>
+ <div class="opt"><b>Decimal mark</b><div class="sel2">comma ,<span class="small">▾</span></div><span class="small">So 0,0100 is read as 0.01</span></div>
+ <div class="opt"><b>First line</b><div class="sel2">names of columns<span class="small">▾</span></div></div></div>
+ <div><table><tr><th></th><th>s</th><th>observed</th><th>PULSE reads</th></tr>${R.map((r,i)=>`<tr><td class="small">${i+2}</td><td>${r[0]}</td><td class="${isNaN(num(r[1]))?'bad':''}">${r[1]}</td><td class="${isNaN(num(r[1]))?'':'small'}">${isNaN(num(r[1]))?'Not a number: the letter l stands where a 1 could be':num(r[0])+' → '+num(r[1])}</td></tr>`).join('')}</table></div></div>
+ <h2>Chart · 4 of 5 rows</h2><svg viewBox="0 0 560 140" style="width:100%;max-width:820px;height:auto;stroke:none"><path d="M40 10V124H530" stroke="#414657" fill="none" stroke-width="1"/><path d="M${pts.slice(0,3).map(p=>p.join(' ')).join('L')}" stroke="#79b8ff" stroke-width="1.5" fill="none"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.500" fill="#79b8ff"/>`).join('')}<line x1="400" x2="400" y1="14" y2="124" stroke="#ff8a9b" stroke-dasharray="3 4"/><text x="406" y="24" fill="#ff8a9b" font-size="10">line 5 is left out</text><text x="40" y="136" fill="#a1a7b9" font-size="10">-0.02</text><text x="505" y="136" fill="#a1a7b9" font-size="10">0.02</text></svg>
+ <div class="btns"><button class="btn pri">Read the file again</button><button class="btn">Choose another file…</button></div>`}
+const MENU={add:[['cube','Project…'],['flask','Experiment in SEED…'],['folder','Folder or reference in SEED…'],['fold','Group of projects…'],0,['grid','Look at a CSV file…','not saved']],
+ project:[['cube','Open overview','Enter'],['target','Show only this project'],['file','Show its files'],['q','Edit question and method…']],
+ claim:[['target','Open','Enter'],['clock','History of this claim'],['link','Map of connections'],['search','Where is this used?'],['check','Ask for a check…']],
+ data:[['grid','Open chart and table','Enter'],['file','Show the file'],['search','Where is this used?']]}
+const menu=(k,foot)=>`<div class="menu" ${k==='add'?'id="m-add"':''}>${MENU[k].map(m=>m?`<button data-act="${m[1]}">${ic(m[0],'k-mut')}${m[1]}<span class="hint">${m[2]||''}</span></button>`:'<hr>').join('')}${foot?`<p>${foot}</p>`:''}</div>`
+const ADDFOOT='New items go into a new lab file. Your research files are not changed.'
+function parts(){const f=(...a)=>a.map(([k,d,o])=>rowHtml(k,d,o,true)).join('')
+ const was=[['SEED-G','cube'],['AVED','cube'],['SEED','cube'],['Add project','plus'],0,['Relation graph','link'],['C-017 · Claim','target'],['F-042 · Finding','check'],['Data explorer','grid'],['Open CSV','file']]
+ return `<h1>Parts of the proposal</h1><div class="parts">
+ <div><h2>Before: the prototype</h2><div class="box">${was.map(w=>w?`<div class="row" style="padding-left:22px">${ic(w[1],'k-mut')}<span class="lb">${w[0]}</span></div>`:'<div class="row sec" style="background:#252730;padding-left:12px"><span class="lb small">SEED · Research</span></div>').join('')}</div><p class="pl">Projects do not open. Things, pages and actions share one list.</p></div>
+ <div><h2>After: a project opens in place</h2><div class="box">${f(['seed',0,true],['seed.q',1,false],['seed.c',1,true],['C-017',2,false],['seed.e',1,false],['seed.d',1,true],['D-031',2,true],['fine',3,false],['seed.f',1,false],['synapse',0,false])}</div><p class="pl">At most 4 levels. Every row is a thing. Pages and actions moved out.</p></div>
+ <div><h2>Marks in the tree</h2><div class="box" style="padding:10px 14px"><p><span class="mk miss">!</span>&ensp; a folder was not found</p><p><span class="mk dec">◆</span>&ensp; needs your decision</p><p><span class="mk over">▲</span>&ensp; a point is over the limit</p><p><span class="mk">●</span>&ensp; changed since you looked</p><p class="pl" style="margin-top:8px">One mark per row: the first in this list that applies. A folded row shows the mark of what is inside. No green mark: no mark does not mean “all is well”.</p></div></div>
+ <div><h2>Menu of a project</h2>${menu('project')}</div><div><h2>Menu of a claim</h2>${menu('claim')}</div><div><h2>Add</h2>${menu('add',ADDFOOT).replace('id="m-add"','')}</div></div>`}
+
+function render(){
+ const n=N[doc]||{},pj=projectOf(doc)
+ $('labname').textContent='SEED + SYNAPSE';$('labsub').textContent=missing?'2 projects · 1 of 2 folders found':'2 projects · 2 folders found'
+ $('missbtn').textContent=missing?'Example: folder missing (on)':'Example: folder missing';$('scope').textContent='Search in '+(N[projectOf(sel)]?.l||'the whole lab')
+ document.querySelectorAll('[data-mode]').forEach(b=>b.className=b.dataset.mode===mode?'on':'')
+ $('act').innerHTML=[['cube','Lab',1],['search','Find'],['clock','What changed'],['check','Checks'],['inbox','To review']].map(a=>`<div class="${a[2]?'on':''}">${ic(a[0])}${a[1]}</div>`).join('')
+ $('tree').innerHTML=rows().map(r=>rowHtml(...r)).join('')||'<p class="small" style="padding:6px 14px">Nothing in this tree has that name.</p>'
+ $('addmenu').innerHTML=addOpen?menu('add',ADDFOOT):'';if(addOpen)Object.assign($('m-add').style,{top:'42px',left:'100px'})
+ const title=doc==='csv'?'wyniki.csv':doc==='parts'?'Parts':doc==='lab'?'Lab overview':N[doc]?.same?N[N[doc].same].t+' overview':n.kind==='Project'?n.t+' overview':n.l
+ $('tabs').innerHTML=`<div class="tab">${ic('flask')}Start</div><div class="tab on ${['csv','parts'].includes(doc)?'':'pre'}">${ic(doc==='csv'?'grid':n.i||'cube')}${esc(title)}&ensp;×</div>`
+ $('crumb').textContent=doc==='csv'?'File on this computer, not in a project':doc==='parts'?'For the proposal only':doc==='lab'?'SEED + SYNAPSE':['SEED + SYNAPSE',N[pj]?.l,pj!==doc&&N[doc]?.same!==pj?n.l:''].filter(Boolean).join('  ›  ')
+ const pr=n.same||doc
+ $('doc').innerHTML=doc==='csv'?csvPage():doc==='parts'?parts():doc==='lab'?labPage():['seed','synapse'].includes(pr)?overview(pr):`<h1>${esc(N[pr].t)}</h1><p class="pl">No page is drawn here for this item. Mockup v2 (design/mockup/workbench.html) has the pages for claims, results, measurements and history. This sketch shows the tree, Details, the overviews and the CSV page.</p>`
+ if(doc==='csv')$('det').innerHTML=`<div class="top"><span>Details</span></div><p class="small" style="margin-top:12px">Line 5, column observed</p><h1>1,0l01</h1><p style="margin-top:8px"><span class="pill red">Not a number</span></p><h3>What to do</h3><p>Correct line 5 in the file, then choose “Read the file again”. PULSE does not change your file and does not guess the value.</p><h3>Where this comes from</h3><p>wyniki.csv on this computer</p>`
+ else details()
+ document.querySelector('.app').classList.toggle('wide',doc==='parts')
+ $('foot').innerHTML=`<span>${esc(N[projectOf(sel)]?.l||'Whole lab')}</span><span>${missing?'! 1 folder was not found':'2 of 2 folders found'}</span><span class="e">On this computer · your files are not changed</span>`
+ $('tree').querySelector('.sel')?.scrollIntoView({block:'nearest'})}
+function pick(k){if(mode==='topic'&&k.startsWith('f.'))mode='files';if(mode==='files'&&!k.startsWith('f.')&&k!=='lab')mode='topic'
+ sel=k;if(!N[k].sec)doc=k;for(let p=parent[k];p;p=parent[p])open[mode].add(p);render()}
+function toggle(k,on){const s=open[mode];(on??!s.has(k))?s.add(k):s.delete(k);render()}
+function act(a){addOpen=false
+ if(a==='Look at a CSV file…')doc='csv';else if(a==='Show its files'){const p=projectOf(sel);mode='files';sel=doc=p==='synapse'?'f.syndata':'f.seeddata';open.files.add(p==='synapse'?'f.synapse':'f.seed').add(sel)}
+ else if(a==='Open lab overview')doc='lab';render()}
+document.addEventListener('click',e=>{const t=e.target,c=s=>t.closest(s);let x
+ if(x=c('[data-tw]')){if(v(N[x.dataset.tw].kids)){toggle(x.dataset.tw);return}}
+ if(x=c('[data-row]')){pick(x.dataset.row);$('tree').focus()}else if(x=c('[data-node]'))pick(x.dataset.node)
+ else if(x=c('[data-mode]')){mode=x.dataset.mode;const p=projectOf(sel);sel=mode==='files'?(p==='synapse'?'f.synapse':'f.seed'):(N[p]?p:'seed');render()}
+ else if(x=c('[data-act]'))act(x.dataset.act);else if(c('#addbtn')){addOpen=!addOpen;render()}
+ else if(c('#missbtn')){missing=!missing;render()}else if(c('#fold')){open[mode].clear();render()}
+ else if(c('#findopen')){if(N[doc])pick(doc)}else if(addOpen){addOpen=false;render()}})
+document.addEventListener('dblclick',e=>{const x=e.target.closest('[data-row]');if(x&&v(N[x.dataset.row].kids))toggle(x.dataset.row)})
+$('filter').addEventListener('input',e=>{query=e.target.value;render()})
+let typed='',timer
+$('tree').addEventListener('keydown',e=>{const rs=rows(),i=rs.findIndex(r=>r[0]===sel),[k,,o]=rs[i]||[],kids=k&&(v(N[k].kids)||[]);let to
+ if(e.key==='ArrowDown')to=rs[i+1]?.[0];else if(e.key==='ArrowUp')to=rs[i-1]?.[0];else if(e.key==='Home')to=rs[0][0];else if(e.key==='End')to=rs.at(-1)[0]
+ else if(e.key==='ArrowRight'&&k){if(kids.length&&!o){e.preventDefault();return toggle(k,true)}to=kids[0]}
+ else if(e.key==='ArrowLeft'&&k){if(kids.length&&o){e.preventDefault();return toggle(k,false)}to=parent[k]}
+ else if(e.key==='Enter'&&k)to=k
+ else if(e.key.length===1&&/\S/.test(e.key)&&!e.ctrlKey&&!e.altKey){clearTimeout(timer);typed+=e.key.toLowerCase();timer=setTimeout(()=>typed='',700);to=[...rs.slice(i+(typed.length>1?0:1)),...rs].find(r=>N[r[0]].l.toLowerCase().startsWith(typed))?.[0]}
+ else return
+ e.preventDefault();if(to)pick(to)})
+const start={project:()=>{},lab:()=>pick('lab'),claim:()=>pick('C-017'),files:()=>pick('f.csv'),missing:()=>{missing=true;open.topic=new Set(['synapse','syn.q','syn.e','syn.d','syn.f']);pick('synapse');sel='syn.fd'},csv:()=>{doc='csv'},add:()=>{addOpen=true},parts:()=>{doc='parts'}}
+;(start[location.hash.slice(1)]||start.project)();render()
+</script>
+</body>
+</html>
