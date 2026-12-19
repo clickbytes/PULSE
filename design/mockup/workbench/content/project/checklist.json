@@ -1,0 +1,414 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "Ten questions: can I rely on this?",
+  "origin": "computed",
+  "source": "docs/WORKBENCH-LAB-PL.md 3",
+  "content": {
+    "items": {
+      "S013": {
+        "count": 6,
+        "items": [
+          {
+            "state": "computed",
+            "label": "How many measurements?",
+            "value": "1 point, s = 0.0125 · the fine grid has 17 points",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json views.fine; fixtures/seed/seed.csv",
+            "note": "",
+            "stateLabel": "calculated by PULSE",
+            "opens": { "doc": "Data" }
+          },
+          {
+            "state": "notrecorded",
+            "label": "Was it repeated?",
+            "value": "not written down · each point was measured once",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
+            "note": "",
+            "stateLabel": "not written down",
+            "opens": { "doc": "D-031", "select": { "id": "D-031" } }
+          },
+          {
+            "state": "na",
+            "label": "Was there a comparison case?",
+            "value": "does not apply: the measured values are compared with a formula, exp(s)",
+            "origin": "simulated",
+            "source": "illustrative wording from docs/WORKBENCH-LAB-PL.md §3",
+            "note": "",
+            "stateLabel": "does not apply"
+          },
+          {
+            "state": "computed",
+            "label": "Was anything left out?",
+            "value": "nothing was left out: the coarse grid is a part of the fine grid, not a removal",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json views (ViewOverlap left_only, right_only)",
+            "note": "",
+            "stateLabel": "calculated by PULSE",
+            "opens": { "doc": "D-031", "select": { "id": "D-031" } }
+          },
+          {
+            "state": "recorded",
+            "label": "Is it clear what was measured?",
+            "value": "data set D-031 · file fingerprint 4542a486… (shows the file has not changed) · made-up test data",
+            "origin": "recorded",
+            "source": "fixtures/seed/manifest.json dataset.sha256, synthetic",
+            "note": "",
+            "stateLabel": "from the files",
+            "opens": { "doc": "D-031", "select": { "id": "D-031" } }
+          },
+          {
+            "state": "na",
+            "label": "Could expectations have influenced it?",
+            "value": "does not apply: a fixed calculation, nobody judged or assigned anything",
+            "origin": "simulated",
+            "source": "illustrative wording from docs/WORKBENCH-LAB-PL.md §3",
+            "note": "",
+            "stateLabel": "does not apply"
+          },
+          {
+            "state": "warn",
+            "label": "Was the test decided before seeing the results?",
+            "value": "limit: yes, written at step R-009, before the first comparison (R-014) · where it applies: no, changed at step R-023 after the test at step R-019 (its data are missing)",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json milestones[2], [3], [4], [5] (order declared)",
+            "note": "Range narrowed after a failed test (steps R-019 → R-023)",
+            "stateLabel": "worth a look",
+            "opens": { "doc": "Timeline" }
+          },
+          {
+            "state": "computed",
+            "label": "How big is it, and how sure are we?",
+            "value": "+0.34% (measured 1.0160212, exp(s) = 1.0125785) · how sure: not written down",
+            "origin": "computed",
+            "source": "fixtures/seed/expected.json fine.sample S013; fixtures/seed/seed.csv",
+            "note": "",
+            "stateLabel": "calculated by PULSE",
+            "opens": { "doc": "Data" }
+          },
+          {
+            "state": "notrecorded",
+            "label": "Which software and computer?",
+            "value": "not written down",
+            "origin": "absent",
+            "source": "src/verification.rs Observation has input_hash but no environment (owner decision O28)",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "state": "warn",
+            "label": "Is it confirmed by separate data?",
+            "value": "not shared with the coarse grid (S013 is only on the fine grid) · other kinds of separate data not written down",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json views",
+            "note": "result F-057 uses 9 other points together with F-042",
+            "stateLabel": "worth a look",
+            "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+          }
+        ]
+      },
+      "F-057": {
+        "count": 6,
+        "items": [
+          {
+            "state": "computed",
+            "label": "How many measurements?",
+            "value": "17 points on the fine grid",
+            "origin": "computed",
+            "source": "fixtures/seed/expected.json fine.count 17; fixtures/seed/manifest.json views.fine",
+            "note": "",
+            "stateLabel": "calculated by PULSE",
+            "opens": { "doc": "Data" }
+          },
+          {
+            "state": "notrecorded",
+            "label": "Was it repeated?",
+            "value": "not written down · each point was measured once",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
+            "note": "",
+            "stateLabel": "not written down",
+            "opens": { "doc": "D-031", "select": { "id": "D-031" } }
+          },
+          {
+            "state": "na",
+            "label": "Was there a comparison case?",
+            "value": "does not apply: the measured values are compared with a formula, exp(s)",
+            "origin": "simulated",
+            "source": "illustrative wording from docs/WORKBENCH-LAB-PL.md §3",
+            "note": "",
+            "stateLabel": "does not apply"
+          },
+          {
+            "state": "computed",
+            "label": "Was anything left out?",
+            "value": "nothing was left out: all 17 points are used",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json views.fine",
+            "note": "",
+            "stateLabel": "calculated by PULSE",
+            "opens": { "doc": "D-031", "select": { "id": "D-031" } }
+          },
+          {
+            "state": "recorded",
+            "label": "Is it clear what was measured?",
+            "value": "data set D-031 · file fingerprint 4542a486… (shows the file has not changed) · made-up test data",
+            "origin": "recorded",
+            "source": "fixtures/seed/manifest.json dataset.sha256, synthetic",
+            "note": "",
+            "stateLabel": "from the files",
+            "opens": { "doc": "D-031", "select": { "id": "D-031" } }
+          },
+          {
+            "state": "na",
+            "label": "Could expectations have influenced it?",
+            "value": "does not apply: a fixed calculation, nobody judged or assigned anything",
+            "origin": "simulated",
+            "source": "illustrative wording from docs/WORKBENCH-LAB-PL.md §3",
+            "note": "",
+            "stateLabel": "does not apply"
+          },
+          {
+            "state": "warn",
+            "label": "Was the test decided before seeing the results?",
+            "value": "limit: yes (step R-009 before R-014) · where it applies: no, changed at step R-023 after the test at step R-019",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json milestones[2], [3], [4], [5] (order declared)",
+            "note": "Range narrowed after a failed test (steps R-019 → R-023)",
+            "stateLabel": "worth a look",
+            "opens": { "doc": "Timeline" }
+          },
+          {
+            "state": "computed",
+            "label": "How big is it, and how sure are we?",
+            "value": "point S013 is 0.34% over the limit of 0.2% · how sure: not written down",
+            "origin": "computed",
+            "source": "fixtures/seed/expected.json fine",
+            "note": "",
+            "stateLabel": "calculated by PULSE",
+            "opens": { "doc": "Data" }
+          },
+          {
+            "state": "notrecorded",
+            "label": "Which software and computer?",
+            "value": "not written down",
+            "origin": "absent",
+            "source": "src/verification.rs Observation has input_hash but no environment (owner decision O28)",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "state": "warn",
+            "label": "Is it confirmed by separate data?",
+            "value": "uses the same 9 points as result F-042 · other kinds of separate data not written down",
+            "origin": "computed",
+            "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views",
+            "note": "see “Separate confirmation?” below",
+            "stateLabel": "worth a look",
+            "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+          }
+        ]
+      },
+      "F-042": {
+        "count": 6,
+        "items": [
+          {
+            "state": "computed",
+            "label": "How many measurements?",
+            "value": "9 points on the coarse grid",
+            "origin": "computed",
+            "source": "fixtures/seed/expected.json coarse.count 9; fixtures/seed/manifest.json views.coarse",
+            "note": "",
+            "stateLabel": "calculated by PULSE",
+            "opens": { "doc": "Data" }
+          },
+          {
+            "state": "notrecorded",
+            "label": "Was it repeated?",
+            "value": "not written down · each point was measured once",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
+            "note": "",
+            "stateLabel": "not written down",
+            "opens": { "doc": "D-031", "select": { "id": "D-031" } }
+          },
+          {
+            "state": "na",
+            "label": "Was there a comparison case?",
+            "value": "does not apply: the measured values are compared with a formula, exp(s)",
+            "origin": "simulated",
+            "source": "illustrative wording from docs/WORKBENCH-LAB-PL.md §3",
+            "note": "",
+            "stateLabel": "does not apply"
+          },
+          {
+            "state": "computed",
+            "label": "Was anything left out?",
+            "value": "nothing is marked as left out: 8 of the 17 points are not on this grid (a part, not a removal)",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json views (ViewOverlap right_only 8)",
+            "note": "",
+            "stateLabel": "calculated by PULSE",
+            "opens": { "doc": "D-031", "select": { "id": "D-031" } }
+          },
+          {
+            "state": "recorded",
+            "label": "Is it clear what was measured?",
+            "value": "data set D-031 · file fingerprint 4542a486… (shows the file has not changed) · made-up test data",
+            "origin": "recorded",
+            "source": "fixtures/seed/manifest.json dataset.sha256, synthetic",
+            "note": "",
+            "stateLabel": "from the files",
+            "opens": { "doc": "D-031", "select": { "id": "D-031" } }
+          },
+          {
+            "state": "na",
+            "label": "Could expectations have influenced it?",
+            "value": "does not apply: a fixed calculation, nobody judged or assigned anything",
+            "origin": "simulated",
+            "source": "illustrative wording from docs/WORKBENCH-LAB-PL.md §3",
+            "note": "",
+            "stateLabel": "does not apply"
+          },
+          {
+            "state": "warn",
+            "label": "Was the test decided before seeing the results?",
+            "value": "limit: yes (step R-009 before R-014) · where it applies: no, changed at step R-023 after the test at step R-019",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json milestones[2], [3], [4], [5] (order declared)",
+            "note": "Range narrowed after a failed test (steps R-019 → R-023)",
+            "stateLabel": "worth a look",
+            "opens": { "doc": "Timeline" }
+          },
+          {
+            "state": "computed",
+            "label": "How big is it, and how sure are we?",
+            "value": "largest difference 0.16%, within 0.2% · how sure: not written down",
+            "origin": "computed",
+            "source": "fixtures/seed/expected.json coarse.maximum_abs",
+            "note": "how sure: not written down · only some of the points",
+            "stateLabel": "calculated by PULSE",
+            "opens": { "doc": "Data" }
+          },
+          {
+            "state": "notrecorded",
+            "label": "Which software and computer?",
+            "value": "not written down",
+            "origin": "absent",
+            "source": "src/verification.rs Observation has input_hash but no environment (owner decision O28)",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "state": "warn",
+            "label": "Is it confirmed by separate data?",
+            "value": "uses the same 9 points as result F-057 · other kinds of separate data not written down",
+            "origin": "computed",
+            "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views",
+            "note": "see “Separate confirmation?” below",
+            "stateLabel": "worth a look",
+            "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+          }
+        ]
+      },
+      "D-031": {
+        "count": 5,
+        "items": [
+          {
+            "state": "recorded",
+            "label": "How many measurements?",
+            "value": "17 rows, S000–S016 · each row is one point",
+            "origin": "recorded",
+            "source": "fixtures/seed/seed.csv; fixtures/seed/manifest.json dataset.required_ids",
+            "note": "",
+            "stateLabel": "from the files",
+            "opens": { "doc": "Data" }
+          },
+          {
+            "state": "notrecorded",
+            "label": "Was it repeated?",
+            "value": "not written down · each point was measured once",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "state": "na",
+            "label": "Was there a comparison case?",
+            "value": "does not apply: the measured values are compared with a formula, exp(s)",
+            "origin": "simulated",
+            "source": "illustrative wording from docs/WORKBENCH-LAB-PL.md §3",
+            "note": "",
+            "stateLabel": "does not apply"
+          },
+          {
+            "state": "computed",
+            "label": "Was anything left out?",
+            "value": "nothing left out: every row is on the fine grid",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json views",
+            "note": "",
+            "stateLabel": "calculated by PULSE"
+          },
+          {
+            "state": "recorded",
+            "label": "Is it clear what was measured?",
+            "value": "data set D-031 · file fingerprint 4542a486… (shows the file has not changed) · made-up test data",
+            "origin": "recorded",
+            "source": "fixtures/seed/manifest.json dataset.sha256, synthetic",
+            "note": "",
+            "stateLabel": "from the files"
+          },
+          {
+            "state": "na",
+            "label": "Could expectations have influenced it?",
+            "value": "does not apply: a fixed calculation, nobody judged or assigned anything",
+            "origin": "simulated",
+            "source": "illustrative wording from docs/WORKBENCH-LAB-PL.md §3",
+            "note": "",
+            "stateLabel": "does not apply"
+          },
+          {
+            "state": "warn",
+            "label": "Was the test decided before seeing the results?",
+            "value": "limit: yes (step R-009 before R-014) · where it applies: no, changed at step R-023 after the test at step R-019",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json milestones[2], [3], [4], [5] (order declared)",
+            "note": "about claim C-017, which uses this data set",
+            "stateLabel": "worth a look",
+            "opens": { "doc": "Timeline" }
+          },
+          {
+            "state": "na",
+            "label": "How big is it, and how sure are we?",
+            "value": "does not apply: a data set has no effect size",
+            "origin": "simulated",
+            "source": "illustrative wording from docs/WORKBENCH-LAB-PL.md §3",
+            "note": "",
+            "stateLabel": "does not apply"
+          },
+          {
+            "state": "na",
+            "label": "Which software and computer?",
+            "value": "does not apply: a file is not calculated",
+            "origin": "simulated",
+            "source": "illustrative wording from docs/WORKBENCH-LAB-PL.md §3",
+            "note": "",
+            "stateLabel": "does not apply"
+          },
+          {
+            "state": "warn",
+            "label": "Is it confirmed by separate data?",
+            "value": "one data set behind runs RUN-031 and RUN-041: shared by both",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json runs[1].shared_inputs",
+            "note": "a shared data set is a dependency, not a repeat",
+            "stateLabel": "worth a look"
+          }
+        ]
+      }
+    },
+    "note": "A grey line means it is not written down."
+  }
+}

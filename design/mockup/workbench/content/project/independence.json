@@ -1,0 +1,147 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "Whether two results are two separate confirmations.",
+  "origin": "computed",
+  "source": "docs/WORKBENCH-LAB-PL.md 4.6",
+  "content": {
+    "items": {
+      "F-042": {
+        "vs": "result F-057",
+        "items": [
+          {
+            "label": "Same data points?",
+            "state": "warn",
+            "value": "the same: the 9 points of the coarse grid are also on the fine grid",
+            "origin": "computed",
+            "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views",
+            "note": "",
+            "stateLabel": "worth a look"
+          },
+          {
+            "label": "Same material?",
+            "state": "notrecorded",
+            "value": "not written down",
+            "origin": "absent",
+            "source": "new record (docs/WORKBENCH-LAB-PL.md 4.6)",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "label": "Same instrument?",
+            "state": "notrecorded",
+            "value": "not written down",
+            "origin": "absent",
+            "source": "new record (docs/WORKBENCH-LAB-PL.md 4.6)",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "label": "Same program and version?",
+            "state": "notrecorded",
+            "value": "not written down · the rule is the same; the program version is not written down",
+            "origin": "absent",
+            "source": "fixtures/seed/manifest.json rule; src/verification.rs Observation",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "label": "Same people or lab?",
+            "state": "notrecorded",
+            "value": "not written down · the history file names no author",
+            "origin": "absent",
+            "source": "fixtures/seed/history.json",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "label": "Same way of judging?",
+            "state": "warn",
+            "value": "the same: the rule ‘compare with exp(s), limit 0.2%’",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json rule, threshold, comparison",
+            "note": "",
+            "stateLabel": "worth a look"
+          },
+          {
+            "label": "Same original source?",
+            "state": "notrecorded",
+            "value": "not written down",
+            "origin": "absent",
+            "source": "new record (docs/WORKBENCH-LAB-PL.md 4.6)",
+            "note": "",
+            "stateLabel": "not written down"
+          }
+        ]
+      },
+      "F-057": {
+        "vs": "result F-042",
+        "items": [
+          {
+            "label": "Same data points?",
+            "state": "warn",
+            "value": "the same: the 9 points of the coarse grid are also on the fine grid",
+            "origin": "computed",
+            "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views",
+            "note": "",
+            "stateLabel": "worth a look"
+          },
+          {
+            "label": "Same material?",
+            "state": "notrecorded",
+            "value": "not written down",
+            "origin": "absent",
+            "source": "new record (docs/WORKBENCH-LAB-PL.md 4.6)",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "label": "Same instrument?",
+            "state": "notrecorded",
+            "value": "not written down",
+            "origin": "absent",
+            "source": "new record (docs/WORKBENCH-LAB-PL.md 4.6)",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "label": "Same program and version?",
+            "state": "notrecorded",
+            "value": "not written down · the rule is the same; the program version is not written down",
+            "origin": "absent",
+            "source": "fixtures/seed/manifest.json rule; src/verification.rs Observation",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "label": "Same people or lab?",
+            "state": "notrecorded",
+            "value": "not written down · the history file names no author",
+            "origin": "absent",
+            "source": "fixtures/seed/history.json",
+            "note": "",
+            "stateLabel": "not written down"
+          },
+          {
+            "label": "Same way of judging?",
+            "state": "warn",
+            "value": "the same: the rule ‘compare with exp(s), limit 0.2%’",
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json rule, threshold, comparison",
+            "note": "",
+            "stateLabel": "worth a look"
+          },
+          {
+            "label": "Same original source?",
+            "state": "notrecorded",
+            "value": "not written down",
+            "origin": "absent",
+            "source": "new record (docs/WORKBENCH-LAB-PL.md 4.6)",
+            "note": "",
+            "stateLabel": "not written down"
+          }
+        ]
+      }
+    },
+    "note": "Nothing written down does not count as “separate”. The data points and the way of judging are the same; the other five are not written down, so PULSE cannot say they are separate."
+  }
+}

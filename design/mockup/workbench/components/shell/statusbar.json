@@ -1,0 +1,80 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "shell.statusbar",
+  "kind": "shell",
+  "doc": "One line about the whole lab: the version on screen, what needs attention, the checks, where the files are.",
+  "input": {
+    "document": "lab.documents[lab.groups[lab.group].doc]",
+    "asOf": "project.asOf",
+    "families": "lab.problems.families",
+    "checks": "lab.checks.summary[project.data]",
+    "folders": "lab.folders",
+    "lab": "lab.about"
+  },
+  "commands": ["show", "viewAsOf"],
+  "view": [
+    {
+      "id": "bar",
+      "type": "StatusBar",
+      "children": [
+        {
+          "id": "rev",
+          "type": "StatusItem",
+          "when": { "not": { "path": "@asOf", "truthy": true } },
+          "props": { "icon": "branch", "text": "{@document.rev}", "hint": "{@w.rev_hint}" },
+          "origin": "recorded"
+        },
+        {
+          "id": "asof",
+          "type": "StatusItem",
+          "when": { "path": "@asOf", "truthy": true },
+          "props": { "icon": "clock", "text": "{@w.asof}", "tone": "amber", "hint": "{@w.asof_hint}" },
+          "on": { "click": [{ "do": "viewAsOf", "step": null }] },
+          "origin": "recorded",
+          "plan": { "phase": "S4", "status": "planned", "pulse": "src/retro.rs; journal sequence cut" }
+        },
+        {
+          "id": "problems",
+          "type": "StatusItem",
+          "props": { "text": "{@w.problems}", "hint": "{@w.problems_hint}" },
+          "on": { "click": [{ "do": "show", "panel": "problems" }] },
+          "origin": "computed",
+          "plan": { "phase": "S2", "status": "planned" }
+        },
+        {
+          "id": "checks",
+          "type": "StatusItem",
+          "when": { "path": "@folders", "eq": "found" },
+          "props": { "text": "{@checks.statusText}", "hint": "{@checks.statusHint}" },
+          "on": { "click": [{ "do": "show", "panel": "checks" }] },
+          "origin": "computed",
+          "plan": { "phase": "S2", "status": "planned" }
+        },
+        {
+          "id": "checks_missing",
+          "type": "StatusItem",
+          "when": { "path": "@folders", "eq": "missing" },
+          "props": { "text": "{@lab.checks.missing}", "hint": "{@lab.checks.missingHint}" },
+          "on": { "click": [{ "do": "show", "panel": "checks" }] },
+          "origin": "simulated",
+          "plan": { "phase": "S2", "status": "planned" }
+        },
+        { "type": "Spacer" },
+        {
+          "id": "mode",
+          "type": "StatusItem",
+          "props": { "text": "{@w.mode}", "hint": "{@w.mode_hint}" },
+          "plan": { "phase": "done", "status": "built" }
+        },
+        {
+          "id": "sources",
+          "type": "StatusItem",
+          "props": { "icon": "folder", "text": "{@lab.status[@folders]}", "hint": "{@w.sources_hint}" },
+          "origin": "recorded",
+          "plan": { "phase": "done", "status": "built", "pulse": "ui/src/solution/controls.rs 'N / N sources'" }
+        }
+      ],
+      "plan": { "phase": "S1", "status": "partial", "pulse": "ui/src/panels.rs status_bar" }
+    }
+  ]
+}

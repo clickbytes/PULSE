@@ -1,0 +1,136 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.problems",
+  "kind": "panel",
+  "doc": "What needs attention, in two families: missing information, and things that need a decision.",
+  "origin": "computed",
+  "input": { "problems": "lab.problems", "doc": "lab.groups[lab.group].doc", "chosen": "selection.problem", "fixes": "selection.fixes" },
+  "state": { "scope": { "type": "text", "default": "all", "doc": "\"all\" for the whole lab, \"current\" for the page in front." } },
+  "commands": ["go", "offerFixes", "select"],
+  "badge": [{ "type": "Badge", "props": { "text": "{@problems.total.count}", "hint": "{@problems.total.hint}" } }],
+  "tools": [
+    {
+      "id": "scope",
+      "type": "Segmented",
+      "props": {
+        "value": "$scope",
+        "options": [{ "value": "all", "label": "{@w.scope_all}" }, { "value": "current", "label": "{@w.scope_current}" }]
+      }
+    }
+  ],
+  "view": [
+    {
+      "id": "list",
+      "type": "Stack",
+      "props": { "scroll": true },
+      "children": [
+        {
+          "type": "Repeat",
+          "props": { "over": "@problems.families", "as": "f" },
+          "template": [
+            {
+              "type": "PanelSection",
+              "props": { "label": "{@f.value.label}", "count": "{@f.value.count}", "countTone": "{@f.value.tone}", "hint": "{@f.value.hint}" },
+              "origin": "computed"
+            },
+            {
+              "type": "Repeat",
+              "props": {
+                "over": "@problems.items",
+                "as": "p",
+                "where": {
+                  "all": [
+                    { "path": "@p.family", "eq": "@f.key" },
+                    { "any": [{ "path": "$scope", "eq": "all" }, { "path": "@p.at[@doc]", "truthy": true }] }
+                  ]
+                }
+              },
+              "template": [{ "type": "Use", "props": { "part": "row", "args": { "p": "@p" } } }],
+              "origin": "computed"
+            }
+          ]
+        },
+        { "type": "Text", "props": { "text": "{@w.missing_information_can_be}", "style": "small", "tone": "mut" }, "origin": "static" }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/verification.rs CheckResult; ui/src/solution/checks.rs; src/solution/relations.rs",
+        "note": "Problems: two families. Record issues are defects of the record and can reach zero; evidence tensions are information that ends in a decision recorded with a reason (docs/WORKBENCH-LAB-PL.md 5)."
+      }
+    }
+  ],
+  "parts": {
+    "row": {
+      "props": { "p": "value" },
+      "view": [
+        {
+          "type": "ProblemRow",
+          "props": {
+            "severity": "{@p.severity}",
+            "message": "{@p.message}",
+            "location": "{@p.location}",
+            "origin": "{@p.origin}",
+            "selected": { "path": "@chosen", "eq": "@p.id" }
+          },
+          "on": {
+            "click": [{ "do": "select", "problem": "@p.id" }],
+            "dblclick": [{ "do": "go", "to": "@p.opens" }],
+            "fixes": [{ "do": "select", "problem": "@p.id" }, { "do": "offerFixes", "problem": "@p.id" }]
+          }
+        },
+        {
+          "type": "Row",
+          "when": { "path": "@chosen", "eq": "@p.id" },
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            { "type": "Text", "props": { "text": "{@p.basis}", "style": "small", "tone": "mut" }, "origin": "computed" },
+            { "type": "Spacer" },
+            {
+              "id": "where",
+              "type": "Button",
+              "props": { "label": "{@w.where}", "variant": "soft" },
+              "on": { "click": [{ "do": "go", "to": "@p.opens" }] }
+            },
+            {
+              "id": "what",
+              "type": "Button",
+              "props": { "label": "{@w.what}", "icon": "alert", "variant": "soft" },
+              "on": { "click": [{ "do": "offerFixes", "problem": "@p.id" }] }
+            }
+          ]
+        },
+        {
+          "id": "fixes",
+          "type": "QuickFix",
+          "when": { "path": "@fixes", "eq": "@p.id" },
+          "props": { "title": "{@w.what}" },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@p.fixes", "as": "f" },
+              "template": [
+                {
+                  "type": "Button",
+                  "props": { "label": "{@f.label}", "variant": "menu" },
+                  "on": { "click": [{ "do": "offerFixes", "problem": null }, { "do": "run", "commands": "@f.do" }] }
+                },
+                { "type": "Text", "props": { "text": "{@f.creates}", "style": "small", "tone": "mut" } }
+              ],
+              "origin": "computed"
+            },
+            {
+              "type": "Text",
+              "when": { "not": { "path": "@p.fixes", "truthy": true } },
+              "props": { "text": "{@w.nothing_to_do_from}", "style": "small", "tone": "mut" },
+              "origin": "static"
+            }
+          ],
+          "origin": "computed",
+          "plan": { "phase": "S2", "status": "planned" }
+        }
+      ]
+    }
+  }
+}

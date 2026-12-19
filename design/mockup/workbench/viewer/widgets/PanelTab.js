@@ -1,0 +1,9 @@
+/* One tab of the bottom panel, with a number. */
+
+import { classes, el } from '../core/dom.js';
+
+export default function PanelTab(cx) {
+  const label = cx.text('label');
+  return cx.clickable(el('button', { type: 'button', role: 'tab', title: label, class: classes('wb-ptab', cx.flag('active') && 'on') },
+    el('span', { class: 'wb-ptab-t' }, label), cx.slot('badge')));
+}

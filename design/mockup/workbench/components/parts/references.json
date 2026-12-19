@@ -1,0 +1,54 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "parts.references",
+  "kind": "part",
+  "doc": "The places where one thing is used, in groups.",
+  "origin": "computed",
+  "props": { "query": "value" },
+  "input": { "found": "project.references.items[@query]" },
+  "commands": ["go"],
+  "view": [
+    {
+      "id": "list",
+      "type": "Stack",
+      "props": { "gap": 2 },
+      "children": [
+        { "type": "Text", "props": { "text": "{@w.where_is_used_places}", "style": "small", "tone": "mut" } },
+        {
+          "type": "Repeat",
+          "props": { "over": "@found.groups", "as": "g" },
+          "template": [
+            { "type": "Label", "props": { "text": "{@g.label}" } },
+            {
+              "type": "Repeat",
+              "props": { "over": "@g.items", "as": "r" },
+              "template": [
+                {
+                  "type": "ResultRow",
+                  "props": {
+                    "icon": "{@r.icon}",
+                    "label": "{@r.label}",
+                    "detail": "{@r.detail}",
+                    "color": "{@r.color}",
+                    "level": 1,
+                    "origin": "{@r.origin}",
+                    "source": "{@r.source}"
+                  },
+                  "on": { "click": [{ "do": "go", "to": "@r.opens" }] }
+                }
+              ]
+            }
+          ]
+        },
+        { "type": "Text", "props": { "text": "{@w.items_of_another_project}", "style": "small", "tone": "mut" }, "origin": "static" }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "src/solution/relations.rs; ui/src/solution/navigation.rs search_keys",
+        "note": "Find all references: relations, problems, checks and revisions that name the object."
+      }
+    }
+  ]
+}

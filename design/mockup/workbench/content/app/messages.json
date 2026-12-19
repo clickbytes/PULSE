@@ -1,0 +1,11 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "Messages of the commands.",
+  "origin": "static",
+  "content": {
+    "simulated": "Simulated: ",
+    "noPage": "This item has no page of its own yet.",
+    "noCard": "There is no quick look for this item.",
+    "seen": "Saved that you saw these changes. This is not a review."
+  }
+}

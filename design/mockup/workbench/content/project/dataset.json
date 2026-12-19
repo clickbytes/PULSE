@@ -1,0 +1,7 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The data set in short.",
+  "origin": "recorded",
+  "source": "fixtures/seed/manifest.json",
+  "content": { "alias": "D-031", "file": "seed.csv", "fine": 17, "coarse": 9, "limit": 0.2, "runs": { "coarse": "RUN-031", "fine": "RUN-041" } }
+}

@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "parts.node",
+  "kind": "part",
+  "doc": "Details of a row of the lab tree: a project, a question, an experiment, a folder or a file.",
+  "origin": "recorded",
+  "props": { "node": "value" },
+  "commands": ["go"],
+  "view": [
+    {
+      "type": "Row",
+      "props": { "style": "strip" },
+      "children": [
+        { "type": "Icon", "props": { "name": "{@node.icon}", "tone": "mut" } },
+        { "type": "Text", "props": { "text": "{@node.kind} {@node.where|maybe}", "style": "small", "tone": "mut" } }
+      ]
+    },
+    { "type": "Text", "props": { "text": "{@node.title}", "style": "bold" } },
+    {
+      "type": "Row",
+      "when": { "path": "@node.say", "truthy": true },
+      "props": { "style": "inline" },
+      "children": [
+        { "type": "Text", "props": { "text": "{@node.say}", "tone": "mut" } },
+        {
+          "type": "OriginBadge",
+          "when": { "path": "@node.sayOrigin", "truthy": true },
+          "props": { "origin": "{@node.sayOrigin}", "source": "{@w.short_text_written_for}" }
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "when": { "path": "@node.state", "truthy": true },
+      "props": { "style": "tools" },
+      "children": [{ "type": "Pill", "props": { "text": "{@node.state}", "tone": "{@node.tone}" } }]
+    },
+    { "type": "Label", "when": { "path": "@node.exact", "truthy": true }, "props": { "text": "{@w.exact_words}" } },
+    { "type": "Text", "when": { "path": "@node.exact", "truthy": true }, "props": { "text": "{@node.exact}" } },
+    { "type": "Label", "when": { "path": "@node.rows", "truthy": true }, "props": { "text": "{@w.at_a_glance}" } },
+    {
+      "type": "Repeat",
+      "props": { "over": "@node.rows", "as": "v" },
+      "template": [{ "type": "KeyValue", "props": { "key": "{@v.k}", "value": "{@v.v}" } }]
+    },
+    { "type": "Label", "when": { "path": "@node.links", "truthy": true }, "props": { "text": "{@w.links}" } },
+    {
+      "type": "Repeat",
+      "props": { "over": "@node.links", "as": "l" },
+      "template": [
+        {
+          "type": "Row",
+          "props": { "style": "line", "wrap": true },
+          "children": [
+            { "type": "Text", "props": { "text": "{@l.text}", "style": "small", "tone": "mut" } },
+            { "type": "Button", "props": { "label": "{@l.label}", "variant": "link" }, "on": { "click": [{ "do": "go", "to": "@l.opens" }] } }
+          ]
+        }
+      ]
+    },
+    { "type": "Label", "props": { "text": "{@w.where_this_comes_from}" } },
+    {
+      "type": "Row",
+      "props": { "style": "inline" },
+      "children": [
+        { "type": "Text", "props": { "text": "{@node.from}", "style": "small" } },
+        { "type": "OriginBadge", "props": { "origin": "{@node.origin}", "source": "{@node.source}" } }
+      ]
+    },
+    {
+      "type": "Row",
+      "when": { "path": "@node.acts", "truthy": true },
+      "props": { "style": "tools", "wrap": true },
+      "children": [
+        {
+          "type": "Repeat",
+          "props": { "over": "@node.acts", "as": "a" },
+          "template": [
+            {
+              "type": "Button",
+              "props": { "label": "{@a.label}", "variant": "{@a.variant}" },
+              "on": { "click": [{ "do": "run", "commands": "@a.do" }] }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

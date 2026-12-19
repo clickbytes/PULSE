@@ -1,0 +1,199 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.details",
+  "kind": "panel",
+  "doc": "Everything about the selected item: a thing of the project, a row of the lab tree, or a record of the old prototype.",
+  "input": {
+    "id": "selection.id",
+    "thing": "project.objects[selection.id]",
+    "project": "project.about",
+    "node": "lab.nodes.found[selection.id]",
+    "changed": "lab.nodes.missing[selection.id]",
+    "folders": "lab.folders",
+    "checklist": "project.checklist.items[selection.id]",
+    "independence": "project.independence.items[selection.id]",
+    "stack": "project.stacks[selection.id]"
+  },
+  "state": {
+    "aboutFolded": { "type": "flag", "default": false, "doc": "The first part is folded." },
+    "steps": { "type": "flag", "default": false, "doc": "The steps of \"Where this comes from\" are shown." },
+    "step": { "type": "number", "default": 0, "doc": "The picked step." }
+  },
+  "commands": ["dialog", "go", "open", "peek", "show"],
+  "tools": [
+    {
+      "id": "open",
+      "type": "Button",
+      "when": { "path": "@thing", "truthy": true },
+      "props": { "icon": "enter", "variant": "icon", "hint": "{@w.open_hint}" },
+      "on": { "click": [{ "do": "open", "doc": "@thing.doc", "select": { "id": "@id" } }] }
+    },
+    {
+      "id": "peek",
+      "type": "Button",
+      "when": { "path": "@thing", "truthy": true },
+      "props": { "icon": "expand", "variant": "icon", "hint": "{@w.peek_hint}" },
+      "on": { "click": [{ "do": "peek", "id": "@id" }] }
+    },
+    {
+      "id": "references",
+      "type": "Button",
+      "when": { "path": "@thing", "truthy": true },
+      "props": { "icon": "search", "variant": "icon", "hint": "{@w.references_hint}" },
+      "on": { "click": [{ "do": "show", "panel": "search", "view": { "query": "@id" } }] }
+    },
+    {
+      "id": "check",
+      "type": "Button",
+      "when": { "path": "@thing", "truthy": true },
+      "props": { "icon": "play", "variant": "icon", "hint": "{@w.check_hint}" },
+      "on": {
+        "click": [{ "do": "dialog", "id": "ask", "args": { "about": "@id", "context": "@thing.title" }, "view": { "text": "{@w.check_asks}" } }]
+      },
+      "plan": { "phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Queue" }
+    },
+    {
+      "id": "open_record",
+      "type": "Button",
+      "when": { "all": [{ "not": { "path": "@thing", "truthy": true } }, { "not": { "path": "@node", "truthy": true } }] },
+      "props": { "icon": "enter", "variant": "icon", "hint": "{@w.open_hint}" },
+      "on": { "click": [{ "do": "open", "doc": "@id" }] }
+    }
+  ],
+  "view": [
+    { "type": "Use", "when": { "path": "@thing", "truthy": true }, "props": { "part": "thing" }, "origin": "declared" },
+    {
+      "type": "Use",
+      "when": {
+        "all": [{ "not": { "path": "@thing", "truthy": true } }, { "path": "@folders", "eq": "missing" }, { "path": "@changed", "truthy": true }]
+      },
+      "props": { "component": "parts.node", "args": { "node": "@changed" } },
+      "origin": "recorded"
+    },
+    {
+      "type": "Use",
+      "when": {
+        "all": [
+          { "not": { "path": "@thing", "truthy": true } },
+          { "path": "@node", "truthy": true },
+          { "not": { "all": [{ "path": "@folders", "eq": "missing" }, { "path": "@changed", "truthy": true }] } }
+        ]
+      },
+      "props": { "component": "parts.node", "args": { "node": "@node" } },
+      "origin": "recorded"
+    },
+    {
+      "type": "Use",
+      "when": { "all": [{ "not": { "path": "@thing", "truthy": true } }, { "not": { "path": "@node", "truthy": true } }] },
+      "props": { "component": "parts.record", "args": { "id": "@id" } },
+      "origin": "simulated"
+    }
+  ],
+  "parts": {
+    "thing": {
+      "view": [
+        {
+          "type": "Row",
+          "props": { "style": "strip", "wrap": true },
+          "children": [
+            { "type": "Token", "props": { "text": "{@thing.chip}", "color": "{@thing.color}" } },
+            { "type": "Text", "props": { "text": "{@w.in}", "style": "small", "tone": "mut" } },
+            { "type": "Spacer" },
+            { "type": "Pill", "props": { "text": "{@thing.status}", "tone": "mut" } }
+          ]
+        },
+        {
+          "id": "about",
+          "type": "ViewPane",
+          "props": { "title": "{@w.about}", "folded": "$aboutFolded" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@thing.name}", "style": "bold" } },
+            {
+              "type": "Row",
+              "props": { "style": "inline" },
+              "children": [
+                { "type": "Text", "props": { "text": "{@thing.say}", "tone": "mut" } },
+                {
+                  "type": "OriginBadge",
+                  "when": { "path": "@thing.sayOrigin", "truthy": true },
+                  "props": { "origin": "{@thing.sayOrigin}", "source": "{@w.short_text_written_for}" }
+                }
+              ]
+            },
+            { "type": "Text", "props": { "text": "{@thing.title}" } },
+            { "type": "Hairline" },
+            { "type": "KeyValue", "props": { "key": "{@w.version}", "value": "{@thing.rev}" } },
+            { "type": "Text", "props": { "text": "{@thing.revNote}", "style": "small", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@thing.statusNote}", "style": "small", "tone": "mut" } },
+            { "type": "Hairline" }
+          ],
+          "origin": "computed"
+        },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [{ "type": "OriginBadge", "props": { "origin": "{@thing.origin}", "source": "{@thing.source}" } }]
+        },
+        { "type": "Use", "when": { "path": "@checklist", "truthy": true }, "props": { "component": "parts.trust", "args": { "id": "@id" } } },
+        {
+          "type": "Use",
+          "when": { "path": "@independence", "truthy": true },
+          "props": { "component": "parts.independence", "args": { "id": "@id" } }
+        },
+        { "type": "Hairline" },
+        { "type": "Label", "props": { "text": "{@w.links}" } },
+        {
+          "type": "Repeat",
+          "props": { "over": "@thing.relations", "as": "r" },
+          "template": [
+            {
+              "type": "Row",
+              "props": { "style": "line", "wrap": true },
+              "children": [
+                { "type": "Text", "props": { "text": "{@r.text}", "style": "small", "tone": "mut" } },
+                { "type": "Token", "props": { "text": "{@r.other}" }, "on": { "click": [{ "do": "go", "to": "@r.opens" }] } },
+                { "type": "Text", "props": { "text": "{@r.note}", "style": "small", "tone": "mut" } },
+                { "type": "Spacer" },
+                { "type": "OriginBadge", "props": { "origin": "{@r.origin}", "source": "{@r.source}" } }
+              ]
+            }
+          ],
+          "origin": "declared"
+        },
+        { "type": "Hairline" },
+        { "type": "Label", "props": { "text": "{@w.where_this_comes_from}" } },
+        { "id": "stack_summary", "type": "Text", "props": { "text": "{@stack.text}", "tone": "mut" }, "origin": "computed" },
+        {
+          "id": "stack_show",
+          "type": "Button",
+          "when": { "not": { "path": "$steps", "truthy": true } },
+          "props": { "label": "{@w.stack_show}", "variant": "link" },
+          "on": { "click": [{ "do": "toggle", "state": "$steps" }] }
+        },
+        {
+          "id": "stack_hide",
+          "type": "Button",
+          "when": { "path": "$steps", "truthy": true },
+          "props": { "label": "{@w.stack_hide}", "variant": "link" },
+          "on": { "click": [{ "do": "toggle", "state": "$steps" }] }
+        },
+        {
+          "id": "stack",
+          "type": "ProvenanceStack",
+          "when": { "path": "$steps", "truthy": true },
+          "props": { "frames": "@stack.steps", "selected": "$step" },
+          "on": {
+            "click": [{ "do": "set", "state": "$step", "value": "@event.i" }],
+            "dblclick": [{ "do": "open", "doc": "@event.frame.doc", "when": { "path": "@event.frame.doc", "truthy": true } }]
+          },
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/board/provenance.rs",
+            "note": "Call stack analogue: sample <- view <- dataset@rev <- run <- protocol. Declared frames are labelled."
+          }
+        }
+      ]
+    }
+  }
+}

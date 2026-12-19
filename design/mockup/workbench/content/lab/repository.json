@@ -1,0 +1,94 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "A classic repository shown in the same window.",
+  "origin": "recorded",
+  "source": "fixtures/real/expected_view.json; fixtures/real/expected_inbox.json; fixtures/real/expected.json",
+  "content": {
+    "repo": "half-life-3",
+    "kind": "Classic repository (Git)",
+    "note": "The classic records of the fixtures, shown in the same window. Only the names and titles that the fixtures list are shown; the rest are marked.",
+    "groups": [
+      {
+        "key": "rec.questions",
+        "label": "Questions",
+        "icon": "target",
+        "color": "",
+        "count": "5",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.questions; fixtures/real/expected_inbox.json RA13",
+        "items": [
+          { "id": "Q-0001", "title": "What is the hypothesis, stated so that an observation could refute it?", "status": "proposed", "note": "" },
+          { "id": "Q-0002", "title": "", "status": "", "note": "title not in the fixtures" },
+          { "id": "Q-0004", "title": "", "status": "", "note": "title not in the fixtures" },
+          { "id": "Q-0006", "title": "", "status": "", "note": "title not in the fixtures" },
+          { "id": "Q-0009", "title": "", "status": "", "note": "title not in the fixtures" }
+        ]
+      },
+      {
+        "key": "rec.claims",
+        "label": "Claims",
+        "icon": "target",
+        "color": "kind-claim",
+        "count": "6",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.claims; fixtures/real/expected_view.json half-life-3.inspect",
+        "items": [
+          {
+            "id": "C-0012",
+            "title": "S04 Bright structure in rewetted soil crust: the crust's organic carbon is measured, the structure is not",
+            "status": "withdrawn",
+            "note": ""
+          },
+          { "id": "C-0013", "title": "S08 Lost City methane: its carbon is radiocarbon-dead", "status": "reported", "note": "" }
+        ]
+      },
+      {
+        "key": "rec.decisions",
+        "label": "Decisions",
+        "icon": "inbox",
+        "color": "",
+        "count": "3",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.decisions",
+        "items": []
+      },
+      {
+        "key": "rec.tasks",
+        "label": "To do",
+        "icon": "check",
+        "color": "",
+        "count": "8",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.tasks; fixtures/real/expected_inbox.json RA13 (6 open)",
+        "items": [
+          { "id": "T-0001", "title": "", "status": "open", "note": "title not in the fixtures" },
+          { "id": "T-0004", "title": "", "status": "open", "note": "title not in the fixtures" },
+          { "id": "T-0005", "title": "", "status": "open", "note": "title not in the fixtures" },
+          { "id": "T-0006", "title": "", "status": "open", "note": "title not in the fixtures" },
+          { "id": "T-0007", "title": "", "status": "open", "note": "title not in the fixtures" },
+          { "id": "T-0008", "title": "", "status": "open", "note": "title not in the fixtures" }
+        ]
+      },
+      {
+        "key": "rec.iterations",
+        "label": "Rounds of work",
+        "icon": "clock",
+        "color": "",
+        "count": "3",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.iterations",
+        "items": []
+      },
+      {
+        "key": "rec.sources",
+        "label": "Sources",
+        "icon": "file",
+        "color": "",
+        "count": "17",
+        "origin": "recorded",
+        "source": "fixtures/real/expected.json RA01.counts.sources",
+        "items": []
+      }
+    ]
+  }
+}

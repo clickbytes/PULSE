@@ -1,0 +1,55 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "shell.activitybar",
+  "kind": "shell",
+  "doc": "The column of icons; one for each panel that lives on the left.",
+  "input": { "panels": "app.framework.panels", "shown": "app.places.left.panel" },
+  "commands": ["dialog", "show"],
+  "view": [
+    {
+      "id": "bar",
+      "type": "ActivityBar",
+      "slots": {
+        "bottom": [
+          {
+            "id": "settings",
+            "type": "ActivityItem",
+            "props": { "icon": "gear", "label": "{@w.settings}" },
+            "on": { "click": [{ "do": "dialog", "id": "settings" }] },
+            "plan": { "phase": "S1", "status": "partial", "pulse": "ui/src/solution/controls.rs Setup" }
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "@panels",
+            "as": "p",
+            "where": { "all": [{ "path": "@p.value.place", "eq": "left" }, { "path": "@p.value.state", "eq": "shown" }] }
+          },
+          "template": [
+            {
+              "type": "ActivityItem",
+              "props": {
+                "icon": "{@p.value.icon}",
+                "label": "{@p.value.label}",
+                "shortcut": "{@p.value.key}",
+                "active": { "path": "@shown", "eq": "@p.key" }
+              },
+              "on": { "click": [{ "do": "show", "panel": "@p.key" }] },
+              "slots": { "badge": [{ "type": "Use", "props": { "component": "{@p.value.component}", "slot": "badge" } }] }
+            }
+          ],
+          "origin": "computed"
+        }
+      ],
+      "plan": {
+        "phase": "S1",
+        "status": "partial",
+        "pulse": "ui/src/panels.rs rail",
+        "note": "The classic rail becomes the activity bar; Records is one of its views."
+      }
+    }
+  ]
+}

@@ -1,10 +1,12 @@
 # Szkielet okna: konteksty, miejsca, panele i połączenia
 
-**Stan na 2026-12-19:** szkielet działa w makiecie v2 (`design/mockup/workbench.html`). Prawdziwe okno jeszcze go nie ma, §9 mówi, co z tego wynika.
+**Stan na 2026-12-19:** szkielet działa w makiecie v2 (`design/mockup/workbench.html`). Prawdziwe okno jeszcze go nie ma, §10 mówi, co z tego wynika.
 
-**Po co:** interfejs będzie się jeszcze długo zmieniał. Dlatego każda rzecz, którą łatwo zmienić, jest zapisana **w jednym miejscu**, a narzędzie pilnuje, czy reszta się z nią zgadza.
+**Po co:** interfejs będzie się jeszcze długo zmieniał. Dlatego każda rzecz, którą łatwo zmienić, jest zapisana **w jednym miejscu**, a narzędzie pilnuje, czy reszta się z nią zgadza. Makieta ma przy tym taki podział na części, jaki później dostanie kod w Rust (§9).
 
-**Gdzie to jest:** [`design/mockup/workbench/data/framework.json`](../design/mockup/workbench/data/framework.json).
+**Gdzie to jest:** folder [`design/mockup/workbench`](../design/mockup/workbench). Spis paneli, stron, rodzajów i połączeń: [`framework.json`](../design/mockup/workbench/framework.json).
+
+**Plik `workbench.html` jest gotowym wydrukiem.** Składa go program z ponad stu małych plików. Dlatego w środku widać wszystko naraz. Zmienia się małe pliki, a nie ten jeden.
 
 **Jak to zobaczyć:** otwórz `design/mockup/workbench.html`.
 - Ctrl+P, potem „How the window is built”: strona z całym szkieletem. Rysuje się z tego samego pliku.
@@ -17,7 +19,9 @@
 2. **Osiem miejsc w oknie.** Panel mówi, w którym miejscu mieszka. Nikt inny tego nie wie.
 3. **Stronę wybiera rodzaj rzeczy**, a nie jej kod. Nowa teza nie wymaga nowej strony.
 4. **Ty i AI używacie tych samych działań.** Każdy zapis mówi, kto go zrobił.
-5. **Sprawdzanie jest automatyczne.** Jeśli panel zacznie korzystać z czegoś, czego nie zapisano, `tools/mockup.py check` to zgłosi.
+5. **Każda część zna tylko to, co dostała.** Widget nie wie, w którym panelu stoi. Panel nie wie, gdzie w oknie mieszka.
+6. **Kontekst zmienia tylko komenda.** Żaden widok nie robi tego sam.
+7. **Sprawdzanie jest automatyczne.** Jeśli część sięgnie po coś, czego nie zadeklarowała, `tools/mockup.py check` to zgłosi.
 
 ## 2. Konteksty
 
@@ -39,7 +43,7 @@ Kontekst odpowiada na pytanie „czego to dotyczy i jak długo żyje”.
 
 **Trzy zasady:**
 1. Zmiana wyższego kontekstu zmienia wszystkie niższe. Po otwarciu innego labu stare zaznaczenie znika.
-2. Zmienna należy do jednego kontekstu. Jeśli pasuje do dwóch, to są dwie zmienne.
+2. Zmienna należy do jednego kontekstu. Jeśli pasuje do dwóch, to są dwie zmienne. Każda karta ma własny stan strony, więc dwa wykresy mogą mieć różne zbliżenie.
 3. Na dysk projektu trafia tylko wiedza o badaniu. Układ okna i zbliżenie wykresu zostają na komputerze.
 
 ## 3. Miejsca i panele
@@ -55,7 +59,7 @@ Kontekst odpowiada na pytanie „czego to dotyczy i jak długo żyje”.
 | Status bar | jedno zdanie o całym labie | – |
 | On top | szukanie, okienka, komunikaty | – |
 
-**Panel zapisuje o sobie:** nazwę, ikonę, skrót, miejsce, licznik, zawartość oraz konteksty, które czyta i zmienia.
+**Panel zapisuje o sobie:** nazwę, ikonę, skrót, miejsce, licznik i zawartość. Tytuł panelu rysuje miejsce, w którym panel stoi. Konteksty, które panel czyta i zmienia, **wylicza narzędzie** z jego zawartości, więc nikt ich nie wpisuje.
 
 **Reszta okna mówi tylko „pokaż panel X”.** Działanie `show` samo znajduje miejsce i je otwiera. Wcześniej położenie panelu było wpisane w 25 miejscach makiety.
 
@@ -102,7 +106,7 @@ Każde połączenie ma nazwę w obie strony i mówi, skąd PULSE o nim wie.
 | Uznać pomiar za zepsuty | Ty albo AI | **tak** |
 | Zapisać decyzję albo zamknąć kierunek | Ty albo AI | **tak** |
 
-To **propozycja** (pytanie O40). Wszystkie te działania poza zmianą tezy są dopiero zaplanowane. PULSE nie uruchamia dziś żadnego AI.
+To **propozycja** na później. Decyzja z 2026-12-19 (O40): na razie powstaje sam interfejs, bez podłączania modeli. To, co robi AI, pokazujemy jako przykład i oznaczamy „example”. PULSE nie uruchamia dziś żadnego AI.
 
 **Dlaczego tak:** AI może dużo liczyć, ale nie może po cichu przesunąć celu. „Zły wynik” to dwie różne rzeczy:
 - **pomiar się zepsuł:** powtarzamy eksperyment, teza zostaje;
@@ -115,27 +119,54 @@ Po każdej zmianie: `py -3 -X utf8 tools/mockup.py check`, potem `build`.
 | Chcę… | Co zmienić |
 |---|---|
 | przenieść panel | jego `place` w `framework.json` |
-| zmienić nazwę, ikonę lub licznik panelu | jego wpis w `framework.json` |
-| zmienić skrót | `key` panelu i `keys` w `mockup.json` |
-| dodać panel | wpis, szablon w `screens/` i jedna linia w `wb.panels` |
-| włączyć panel planowany | szablon, linia w `wb.panels`, `state` na `shown` |
-| dodać stronę | wpis w `pages`, szablon w `documents/` i linia w `wb.doc` |
-| dodać rodzaj rzeczy | wpis w `kinds` ze stroną, która już istnieje |
-| dodać połączenie | wpis w `relations`, z nazwą w obie strony |
-| dodać zmienną stanu | wpis w `state.json` z kontekstem |
+| zmienić nazwę, ikonę lub skrót panelu | jego wpis w `framework.json` |
+| zmienić napis | `words/en.json` |
+| zmienić kolor albo ikonę | `theme/tokens.json` albo `theme/icons.json` |
+| zmienić wygląd jednego widgetu | jego plik w `viewer/widgets/` i w `viewer/style/` |
+| dodać panel albo stronę | jeden plik w `components/` i wpis w `framework.json` |
+| dodać zmienną okna | wpis w `contexts/`; zmienną samej strony wpisuje się w pliku strony |
+| dodać komendę | wpis w `commands.json` i funkcja w `viewer/commands/` |
+| dodać widget | wpis w `widgets.json` i jeden plik w `viewer/widgets/` |
+| zmienić dane przykładu | `content/` |
+| dodać rodzaj rzeczy albo połączenie | wpis w `kinds` albo `relations` w `framework.json` |
 
-**Czego pilnuje narzędzie** ([`tools/mockup_framework.py`](../tools/mockup_framework.py)):
-- zmienna bez kontekstu albo nieużywana;
-- panel lub strona bez miejsca albo bez zawartości;
-- panel, który czyta albo zmienia inny kontekst, niż zapisano;
-- działanie, które otwiera panel z pominięciem rejestru;
-- rodzaj, ikona, kolor, skrót albo połączenie wskazujące coś, czego nie ma.
+## 9. Jak zbudowana jest makieta i co z tego powstanie w Rust
 
-Każda z tych reguł ma test, który psuje szkielet i sprawdza, czy narzędzie to zauważy.
+| Folder | Co w nim jest | W Rust |
+|---|---|---|
+| `contexts/` | wspólny stan okna, po jednym pliku na kontekst | jedna struktura na plik |
+| `commands.json`, `viewer/commands/` | jedyne miejsce, w którym konteksty się zmieniają | `enum Command` i `apply` |
+| `widgets.json`, `viewer/widgets/` | 68 małych elementów, każdy w swoim pliku | jedna funkcja `show` na widget |
+| `components/` | ramy okna, panele, strony, okienka i ich wspólne kawałki | jeden typ na plik |
+| `framework.json` | co jest panelem, co stroną i gdzie mieszka | rejestr paneli i stron |
+| `content/` | dane przykładu SEED | zastąpią je prawdziwe dane projektu |
+| `words/` | wszystkie napisy | plik języka |
+| `theme/`, `viewer/style/` | kolory, ikony i wygląd | `ui/src/theme.rs`, `ui/src/icons.rs` |
+| `mockup.json` | skróty, zdjęcia i scenariusze jako listy komend | testy, które wykonują te same komendy |
 
-**Widżety mają cztery poziomy:** podstawowy (tekst, przycisk) → złożony (tabela, drzewo, wykres) → panel → strona. Widżet zna tylko dane, które dostał, i zgłasza działanie. Nie wie, w którym panelu stoi.
+**Kontekst widgetu.** Widget dostaje jeden obiekt i nic więcej. Przez ten obiekt czyta swoje właściwości, rysuje to, co włożono do środka, i zgłasza zdarzenie, na przykład „kliknięto”. Nie widzi labu, projektu ani innych widgetów. W Rust będzie to parametr `cx` funkcji `show`.
 
-## 9. Przejście do prawdziwego okna
+**Jedna część, jeden powód do zmiany:**
+
+| Część | Wie | Nie wie |
+|---|---|---|
+| Widget | jak wygląda i na co reaguje | co pokazuje i w którym panelu stoi |
+| Panel, strona | co pokazać i jaką komendę uruchomić | gdzie stoi i jak widget wygląda |
+| Komenda | co się zmienia | kto ją uruchomił |
+| Kontekst | jaki ma stan | kto go czyta |
+| Treść | dane przykładu | jak są pokazane |
+
+**Czego pilnuje narzędzie** ([`mockup_contracts.py`](../tools/mockup_contracts.py), [`mockup_registry.py`](../tools/mockup_registry.py), [`mockup_code.py`](../tools/mockup_code.py)):
+- część czyta tylko to, co zadeklarowała, i nie deklaruje niczego na zapas;
+- widget dostaje właściwości zgodne ze swoim opisem, a jego kod używa dokładnie tych;
+- komenda zmienia tylko te konteksty, które wymieniła;
+- widok nie zawiera napisów, kolorów ani kodów z przykładu, takich jak C-017;
+- nic nie wskazuje na stronę, panel, ikonę lub wiersz, którego nie ma;
+- nic nie leży nieużywane: ani widget, ani komenda, ani napis, ani dane.
+
+Każda z tych zasad ma test, który psuje makietę i sprawdza, czy narzędzie to zauważy ([`test_mockup_structure.py`](../tools/test_mockup_structure.py)).
+
+## 10. Przejście do prawdziwego okna
 
 | Dziś w kodzie | Docelowo |
 |---|---|
@@ -145,12 +176,9 @@ Każda z tych reguł ma test, który psuje szkielet i sprawdza, czy narzędzie t
 | `Command` i `CATALOG` (`src/command.rs`) | zostają; dochodzi „pokaż panel” |
 | `EntityKind` (`src/solution/relations.rs`) zna trzy rodzaje | rodzaje i połączenia z §5 i §6 |
 
-**Kolejność:** najpierw rejestr i „pokaż panel”, potem wydzielenie zaznaczenia, na końcu podział `Model` i `Studio`. Każdy krok osobno, bez zmiany wyglądu okna.
+**Kolejność:** konteksty → komendy → widgety → panele → strony. Każdy krok osobno, bez zmiany wyglądu okna.
 
-## 10. Czego jeszcze nie ma
+## 11. Czego jeszcze nie ma
 
-- **Tytuł panelu.** Lewe panele rysują go same, a dolne nie. Po przeniesieniu tytuł się powtarza albo go brakuje. Powinno go rysować miejsce.
-- **Stan strony jest w makiecie wspólny.** Dwie karty z wykresem mają jedno zbliżenie. Prawdziwe okno potrzebuje osobnego stanu dla każdej karty.
-- **Niektóre strony ustawiają widok innej strony**, na przykład wybrany krok historii. Docelowo powinny otwierać stronę z parametrem.
 - **Planowane wpisy są tylko nazwane.** Nie mają ekranu: AI at work, Paper, Decision, Your note i większość działań.
 - **Kod `D` ma dwa znaczenia.** W przykładzie SEED to zbiór danych (D-031), a w boilerplate decyzja. Trzeba wybrać przed nowym układem plików.

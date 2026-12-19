@@ -1,0 +1,47 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "parts.trust",
+  "kind": "part",
+  "doc": "The questions behind \"can I rely on this?\" and what is known about each.",
+  "origin": "computed",
+  "props": { "id": "value" },
+  "input": { "list": "project.checklist.items[@id]", "note": "project.checklist.note" },
+  "commands": ["go"],
+  "view": [
+    {
+      "id": "pane",
+      "type": "ViewPane",
+      "props": { "title": "{@w.pane}", "count": "{@w.pane_count}" },
+      "children": [
+        { "type": "Text", "props": { "text": "{@note}", "style": "small", "tone": "mut" }, "origin": "declared" },
+        {
+          "type": "Repeat",
+          "props": { "over": "@list.items", "as": "t" },
+          "template": [
+            {
+              "type": "TrustItem",
+              "props": {
+                "state": "{@t.state}",
+                "label": "{@t.label}",
+                "value": "{@t.value}",
+                "origin": "{@t.origin}",
+                "source": "{@t.source}",
+                "note": "{@t.note}",
+                "stateLabel": "{@t.stateLabel}"
+              },
+              "on": { "click": [{ "do": "go", "to": "@t.opens", "when": { "path": "@t.opens", "truthy": true } }] }
+            }
+          ],
+          "origin": "computed"
+        }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/verification.rs; src/solution/experiment/lineage.rs; rules::Coverage; docs/WORKBENCH-LAB-PL.md 3",
+        "note": "Checklist of what a scientist checks before trusting a result. Filled from records; gaps are shown calmly (grey), never red."
+      }
+    }
+  ]
+}

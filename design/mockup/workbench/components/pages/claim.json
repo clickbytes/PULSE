@@ -1,0 +1,391 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.claim",
+  "kind": "page",
+  "doc": "What is claimed, where it applies, how it is tested, and what speaks for and against it.",
+  "origin": "static",
+  "props": { "doc": "value" },
+  "input": { "claim": "project.claim", "impact": "project.impact", "seen": "lab.seenAt", "data": "project.data" },
+  "state": { "impact": { "type": "flag", "default": false, "doc": "The preview of what a narrower claim would touch is open." } },
+  "commands": ["go", "hover", "open", "peek", "select", "show", "simulate"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "strip" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@claim.header.line}", "style": "small", "tone": "mut" } },
+            { "type": "Pill", "props": { "text": "{@claim.header.status}", "tone": "{@claim.header.tone}" } },
+            { "id": "narrowed", "type": "Pill", "props": { "text": "{@claim.header.narrowed.label}", "tone": "amber" } },
+            { "type": "Text", "props": { "text": "{@claim.header.narrowed.steps}", "style": "small", "tone": "mut" } },
+            { "type": "Spacer" },
+            {
+              "id": "code",
+              "type": "Token",
+              "props": { "text": "{@claim.id}", "color": "kind-claim" },
+              "on": { "click": [{ "do": "select", "id": "@claim.id" }] }
+            }
+          ],
+          "origin": "declared"
+        },
+        { "type": "Text", "props": { "text": "{@claim.statement.text}", "style": "h2" }, "origin": "recorded" },
+        {
+          "id": "plain",
+          "type": "Row",
+          "props": { "wrap": true, "style": "inline" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@claim.statement.plain.before}", "tone": "mut" } },
+            { "type": "Term", "props": { "label": "{@claim.statement.plain.term.label}", "meaning": "{@claim.statement.plain.term.meaning}" } },
+            { "type": "Text", "props": { "text": "{@claim.statement.plain.after}", "tone": "mut" } },
+            { "type": "OriginBadge", "props": { "origin": "{@claim.statement.plain.origin}", "source": "{@claim.statement.plain.source}" } }
+          ],
+          "origin": "simulated"
+        },
+        { "type": "Use", "when": { "path": "$impact", "truthy": true }, "props": { "part": "impact" } },
+        {
+          "id": "lens",
+          "type": "CodeLens",
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@claim.lens", "as": "l" },
+              "template": [
+                {
+                  "type": "Button",
+                  "props": { "label": "{@l.text}", "variant": "link", "hint": "{@l.hint|maybe}" },
+                  "on": { "click": [{ "do": "run", "commands": "@l.do" }] }
+                }
+              ]
+            },
+            {
+              "id": "seen",
+              "type": "Button",
+              "props": { "label": "{@w.seen}", "variant": "link" },
+              "on": { "click": [{ "do": "show", "panel": "history" }] },
+              "origin": "simulated"
+            }
+          ],
+          "origin": "computed",
+          "plan": {
+            "phase": "S3",
+            "status": "planned",
+            "pulse": "src/solution/relations.rs; src/solution/experiment/lineage.rs ViewOverlap; ui/src/solution/visits.rs",
+            "note": "CodeLens: supports (with how many are independent), challenges, coverage, revisions, last visit seen."
+          }
+        },
+        {
+          "type": "Shade",
+          "children": [
+            { "type": "Label", "props": { "text": "{@w.why_it_says_challenged}" } },
+            {
+              "type": "Repeat",
+              "props": { "over": "@claim.why", "as": "r" },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": { "style": "line", "wrap": true },
+                  "children": [
+                    { "type": "Icon", "props": { "name": "{@r.icon}", "tone": "mut" } },
+                    { "type": "Text", "props": { "text": "{@r.text}", "style": "small" } },
+                    { "type": "Spacer" },
+                    { "type": "OriginBadge", "props": { "origin": "{@r.origin}", "source": "{@r.source}" } }
+                  ]
+                }
+              ]
+            }
+          ],
+          "origin": "declared"
+        },
+        {
+          "id": "qualifiers",
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            { "type": "Label", "props": { "text": "{@w.worth_knowing}" } },
+            {
+              "type": "Repeat",
+              "props": { "over": "@claim.qualifiers", "as": "q" },
+              "template": [{ "type": "Use", "props": { "part": "qualifier", "args": { "q": "@q" } } }],
+              "origin": "declared"
+            },
+            {
+              "type": "Use",
+              "when": { "path": "@data", "eq": "reimported" },
+              "props": { "part": "qualifier", "args": { "q": "@claim.qualifierStale" } },
+              "origin": "simulated"
+            }
+          ],
+          "origin": "declared"
+        },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            {
+              "id": "compare",
+              "type": "Button",
+              "props": { "label": "{@w.compare}", "icon": "branch", "variant": "soft" },
+              "on": { "click": [{ "do": "open", "doc": "Compare", "select": { "id": "@claim.id" } }] },
+              "plan": { "phase": "S3", "status": "planned", "pulse": "src/solution/compare.rs; ui/src/solution/comparison.rs" }
+            },
+            {
+              "id": "history",
+              "type": "Button",
+              "props": { "label": "{@w.history}", "icon": "clock", "variant": "soft", "hint": "{@w.history_hint}" },
+              "on": { "click": [{ "do": "open", "doc": "Timeline" }] }
+            },
+            {
+              "id": "map",
+              "type": "Button",
+              "props": { "label": "{@w.map}", "icon": "link", "variant": "soft" },
+              "on": { "click": [{ "do": "open", "doc": "Graph" }] }
+            },
+            {
+              "id": "narrow",
+              "type": "Button",
+              "props": { "label": "{@w.narrow}", "icon": "alert", "variant": "soft" },
+              "on": { "click": [{ "do": "set", "state": "$impact", "value": true }] },
+              "plan": {
+                "phase": "S3",
+                "status": "planned",
+                "pulse": "src/solution/relations.rs",
+                "note": "Refactor preview: what a narrower scope would touch; nothing is saved from the preview."
+              }
+            },
+            {
+              "id": "references",
+              "type": "Button",
+              "props": { "label": "{@w.references}", "icon": "search", "variant": "soft" },
+              "on": { "click": [{ "do": "show", "panel": "search", "view": { "query": "@claim.id" } }] }
+            },
+            {
+              "id": "peek",
+              "type": "Button",
+              "props": { "label": "{@w.peek}", "icon": "expand", "variant": "soft" },
+              "on": { "click": [{ "do": "peek", "id": "@claim.disagrees" }] }
+            }
+          ]
+        },
+        {
+          "id": "statement",
+          "type": "Card",
+          "props": { "icon": "file", "title": "{@w.statement}" },
+          "children": [
+            {
+              "type": "KeyValue",
+              "props": { "key": "{@w.statement}", "value": "{@claim.statement.text}" },
+              "slots": {
+                "after": [{ "type": "OriginBadge", "props": { "origin": "{@claim.statement.origin}", "source": "{@claim.statement.source}" } }]
+              }
+            }
+          ],
+          "origin": "recorded"
+        },
+        {
+          "id": "scope",
+          "type": "Card",
+          "props": { "icon": "target", "title": "{@w.scope}" },
+          "children": [
+            {
+              "type": "KeyValue",
+              "props": { "key": "{@w.applies_to}", "value": "{@claim.quantifier.text}" },
+              "slots": {
+                "after": [{ "type": "OriginBadge", "props": { "origin": "{@claim.quantifier.origin}", "source": "{@claim.quantifier.source}" } }]
+              }
+            },
+            {
+              "type": "KeyValue",
+              "props": { "key": "{@w.scope}", "value": "{@claim.scope.text}" },
+              "slots": {
+                "after": [
+                  { "type": "OriginBadge", "props": { "origin": "{@claim.scope.origin}", "source": "{@claim.scope.source}" } },
+                  { "type": "Use", "props": { "part": "timing", "args": { "timing": "@claim.scope.timing" } } }
+                ]
+              }
+            },
+            { "type": "Text", "props": { "text": "{@claim.scope.timing.detail}", "style": "small", "tone": "mut" } }
+          ],
+          "origin": "declared"
+        },
+        {
+          "id": "criterion",
+          "type": "Card",
+          "props": { "icon": "check", "title": "{@w.criterion}" },
+          "children": [
+            {
+              "type": "KeyValue",
+              "props": { "key": "{@w.criterion}", "value": "{@claim.criterion.text}" },
+              "slots": {
+                "after": [
+                  { "type": "OriginBadge", "props": { "origin": "{@claim.criterion.origin}", "source": "{@claim.criterion.source}" } },
+                  { "type": "Use", "props": { "part": "timing", "args": { "timing": "@claim.criterion.timing" } } }
+                ]
+              }
+            },
+            { "type": "Text", "props": { "text": "{@claim.criterion.timing.detail}", "style": "small", "tone": "mut" } }
+          ],
+          "origin": "recorded"
+        },
+        {
+          "id": "assumptions",
+          "type": "Card",
+          "props": { "icon": "alert", "title": "{@w.assumptions}" },
+          "children": [
+            {
+              "type": "KeyValue",
+              "props": { "key": "{@w.assumptions}", "value": "{@claim.assumptions.text}" },
+              "slots": {
+                "after": [{ "type": "OriginBadge", "props": { "origin": "{@claim.assumptions.origin}", "source": "{@claim.assumptions.source}" } }]
+              }
+            },
+            {
+              "type": "Row",
+              "props": { "style": "line", "wrap": true },
+              "children": [
+                { "type": "Text", "props": { "text": "{@claim.assumptions.related}", "style": "small", "tone": "mut" } },
+                { "type": "Spacer" },
+                { "type": "OriginBadge", "props": { "origin": "declared", "source": "{@claim.assumptions.relatedSource}" } }
+              ]
+            }
+          ],
+          "origin": "declared"
+        },
+        {
+          "id": "balance",
+          "type": "Card",
+          "props": { "icon": "link", "title": "{@w.balance}", "count": "{@claim.balance|count}" },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@claim.balance", "as": "b" },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": { "style": "line", "wrap": true },
+                  "children": [
+                    { "type": "Pill", "props": { "text": "{@b.role}", "tone": "{@b.tone}" } },
+                    { "type": "Text", "props": { "text": "{@b.text}", "style": "small" } },
+                    {
+                      "type": "Token",
+                      "props": { "text": "{@b.id}", "color": "{@b.color}" },
+                      "on": { "click": [{ "do": "select", "id": "@b.id" }, { "do": "hover", "id": "@b.id" }] }
+                    },
+                    { "type": "Spacer" },
+                    { "type": "OriginBadge", "props": { "origin": "{@b.origin}", "source": "{@b.source}" } }
+                  ]
+                },
+                { "type": "Text", "props": { "text": "{@b.run} · {@b.coverage}", "style": "small", "tone": "mut" } }
+              ]
+            },
+            {
+              "id": "shared",
+              "type": "Notice",
+              "props": { "tone": "warn", "icon": "alert", "caption": "{@w.shared_caption}", "title": "{@w.shared}", "text": "{@claim.shared.text}" },
+              "origin": "computed"
+            },
+            { "type": "Text", "props": { "text": "{@w.nobody_has_judged_version}", "style": "small", "tone": "mut" }, "origin": "static" },
+            {
+              "id": "review",
+              "type": "Button",
+              "props": { "label": "{@w.review}", "variant": "link" },
+              "on": { "click": [{ "do": "open", "doc": "Review", "select": { "id": "@claim.id" } }] }
+            }
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S3",
+            "status": "planned",
+            "pulse": "src/solution/evidence.rs ReviewGraph; src/solution/relations.rs",
+            "note": "Evidence listed with origin and coverage. Never summed: shared inputs make two runs one piece of evidence."
+          }
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "ui/src/solution/board/document.rs; ui/src/solution/drafts.rs; docs/CLAIM-DRAFTS.md",
+        "note": "Claim editor: header with the derived status and its why, CodeLens, structured fields (statement, quantifier and scope, criterion, assumptions), evidence balance."
+      }
+    }
+  ],
+  "parts": {
+    "qualifier": {
+      "props": { "q": "value" },
+      "view": [
+        { "type": "Pill", "props": { "text": "{@q.label}", "tone": "{@q.tone}" } },
+        { "type": "Text", "props": { "text": "{@q.text}", "style": "small", "tone": "mut" } },
+        { "type": "OriginBadge", "props": { "origin": "{@q.origin}", "source": "{@q.source}" } }
+      ]
+    },
+    "timing": {
+      "props": { "timing": "value" },
+      "view": [
+        { "type": "Pill", "props": { "text": "{@timing.label}", "tone": "{@timing.tone}" } },
+        { "type": "OriginBadge", "props": { "origin": "{@timing.origin}", "source": "{@timing.source}" } }
+      ]
+    },
+    "impact": {
+      "view": [
+        {
+          "id": "impact",
+          "type": "Peek",
+          "props": { "title": "{@impact.title}", "color": "kind-claim" },
+          "on": { "close": [{ "do": "set", "state": "$impact", "value": false }] },
+          "children": [
+            { "type": "Text", "props": { "text": "{@impact.intro}", "style": "p" } },
+            { "type": "Text", "props": { "text": "{@impact.draft}", "style": "small", "tone": "amber" } },
+            {
+              "type": "Repeat",
+              "props": { "over": "@impact.items", "as": "i" },
+              "template": [
+                {
+                  "type": "ResultRow",
+                  "props": {
+                    "icon": "{@i.icon}",
+                    "label": "{@i.label}",
+                    "detail": "{@i.group} · {@i.detail}",
+                    "origin": "{@i.origin}",
+                    "source": "{@i.source}"
+                  },
+                  "on": { "click": [{ "do": "go", "to": "@i.opens" }] }
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": { "style": "tools", "wrap": true },
+              "children": [
+                {
+                  "id": "apply",
+                  "type": "Button",
+                  "props": { "label": "{@w.apply}", "variant": "primary" },
+                  "on": { "click": [{ "do": "simulate", "effect": "{@w.apply_does}" }, { "do": "set", "state": "$impact", "value": false }] },
+                  "plan": { "phase": "S3", "status": "planned", "pulse": "src/solution/draft.rs; docs/CLAIM-DRAFTS.md" }
+                },
+                {
+                  "id": "cancel",
+                  "type": "Button",
+                  "props": { "label": "{@w.cancel}", "variant": "outline" },
+                  "on": { "click": [{ "do": "set", "state": "$impact", "value": false }] }
+                }
+              ]
+            },
+            { "type": "Text", "props": { "text": "{@w.this_saves_a_draft}", "style": "small", "tone": "mut" }, "origin": "static" }
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S3",
+            "status": "planned",
+            "pulse": "src/solution/relations.rs; src/solution/evidence.rs ReviewGraph::direct_dependents",
+            "note": "Refactor preview before a revision is saved: evidence links and dependents the draft would touch."
+          }
+        }
+      ]
+    }
+  }
+}

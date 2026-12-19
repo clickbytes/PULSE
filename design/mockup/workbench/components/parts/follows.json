@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "parts.follows",
+  "kind": "part",
+  "doc": "A strip that says which part of the window this is and which contexts it follows (Alt+F).",
+  "props": { "title": "text", "reads": "value" },
+  "input": { "contexts": "app.framework.contexts" },
+  "view": [
+    {
+      "type": "Row",
+      "props": { "style": "tag", "wrap": true, "gap": 6 },
+      "children": [
+        { "type": "Text", "props": { "text": "{@title}", "style": "bold" } },
+        { "type": "Text", "props": { "text": "{@w.follows}", "style": "small", "tone": "mut" } },
+        {
+          "type": "Repeat",
+          "props": { "over": "@reads", "as": "c" },
+          "template": [{ "type": "Pill", "props": { "text": "{@contexts[@c].name}", "tone": "{@contexts[@c].tone}" } }]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.graph",
+  "kind": "page",
+  "doc": "What is connected with what.",
+  "origin": "declared",
+  "props": { "doc": "value" },
+  "input": { "graphs": "project.graphs", "records": "project.records", "steps": "project.steps" },
+  "state": {
+    "mode": { "type": "text", "default": "Evidence", "doc": "Which map is shown." },
+    "focus": { "type": "text?", "default": null, "from": "@graphs[$mode].focus", "doc": "The picked thing; each map starts with its own." },
+    "edge": { "type": "number", "default": -1, "doc": "The picked link, or -1." },
+    "isolated": { "type": "flag", "default": false, "doc": "Only the direct neighbours are shown." },
+    "zoom": { "type": "number", "default": 1, "doc": "How large the map is." },
+    "dx": { "type": "number", "default": 0, "doc": "How far the map is moved to the right." },
+    "dy": { "type": "number", "default": 0, "doc": "How far the map is moved down." }
+  },
+  "commands": ["open"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "children": [
+        {
+          "id": "bar",
+          "type": "Row",
+          "props": { "style": "head" },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@graphs", "as": "g" },
+              "template": [
+                {
+                  "type": "Button",
+                  "props": { "label": "{@g.value.label}", "active": { "path": "$mode", "eq": "@g.key" } },
+                  "on": { "click": [{ "do": "reset", "state": { "mode": "@g.key" } }] },
+                  "origin": "{@g.value.origin}"
+                }
+              ]
+            },
+            { "type": "Spacer" },
+            {
+              "id": "near",
+              "type": "Button",
+              "when": { "not": { "path": "$isolated", "truthy": true } },
+              "props": { "label": "{@w.near}", "variant": "outline", "hint": "{@w.near_hint}" },
+              "on": { "click": [{ "do": "set", "state": "$edge", "value": -1 }, { "do": "toggle", "state": "$isolated" }] }
+            },
+            {
+              "id": "all",
+              "type": "Button",
+              "when": { "path": "$isolated", "truthy": true },
+              "props": { "label": "{@w.all}", "variant": "soft", "hint": "{@w.near_hint}" },
+              "on": { "click": [{ "do": "set", "state": "$edge", "value": -1 }, { "do": "toggle", "state": "$isolated" }] }
+            }
+          ]
+        },
+        {
+          "id": "canvas",
+          "type": "Graph",
+          "props": {
+            "graph": "@graphs[$mode]",
+            "records": "@records",
+            "focus": "$focus",
+            "edge": "$edge",
+            "isolated": { "path": "$isolated", "truthy": true },
+            "zoom": "$zoom",
+            "panX": "$dx",
+            "panY": "$dy"
+          },
+          "on": {
+            "node": [{ "do": "set", "state": "$focus", "value": "@event.id" }, { "do": "set", "state": "$edge", "value": -1 }],
+            "edge": [{ "do": "set", "state": "$edge", "value": "@event.i" }]
+          },
+          "origin": "declared",
+          "plan": {
+            "phase": "S3",
+            "status": "planned",
+            "pulse": "ui/src/graph.rs relations; src/solution/relations.rs EntityKind (only Study, Document, Measurement)",
+            "target": "graph::draw(&GraphView, &mut GraphState)",
+            "note": "The classic canvas draws nodes and arrows like this; it needs SEED objects, edge roles, edge selection and state per instance."
+          }
+        },
+        { "id": "legend", "type": "Legend", "props": { "items": "@graphs[$mode].legend" }, "origin": "declared" },
+        {
+          "id": "history",
+          "type": "Stack",
+          "props": { "style": "feed" },
+          "children": [
+            {
+              "type": "Row",
+              "props": { "style": "strip" },
+              "children": [
+                { "type": "Text", "props": { "text": "{@w.history_of_the_claim}", "style": "bold" } },
+                { "type": "Spacer" },
+                {
+                  "id": "full",
+                  "type": "Button",
+                  "props": { "label": "{@w.full}", "variant": "link" },
+                  "on": { "click": [{ "do": "open", "doc": "Timeline" }] }
+                }
+              ]
+            },
+            {
+              "type": "Repeat",
+              "props": { "over": "@steps.items", "as": "s", "limit": 3, "reverse": true },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": { "style": "line" },
+                  "children": [
+                    {
+                      "type": "Row",
+                      "children": [{ "type": "Token", "props": { "text": "{@s.rid}" } }, { "type": "Text", "props": { "text": "{@s.state}" } }]
+                    },
+                    { "type": "Spacer" },
+                    {
+                      "type": "Button",
+                      "props": { "label": "{@s.why}", "variant": "link" },
+                      "on": { "click": [{ "do": "open", "doc": "Timeline", "view": { "version": "@s.i" } }] }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/lineage/history.rs",
+            "note": "Latest three milestones of the claim, newest first; the milestones are declared, with no dates."
+          }
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "ui/src/solution/board/relationships/graph.rs (list of arrows today)",
+        "note": "Graph document of the research view."
+      }
+    }
+  ]
+}

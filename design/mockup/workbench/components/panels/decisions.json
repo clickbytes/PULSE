@@ -1,0 +1,80 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.decisions",
+  "kind": "panel",
+  "doc": "Whether the claim can be handed over, and the decisions that are still open.",
+  "origin": "computed",
+  "input": { "decisions": "lab.decisions" },
+  "commands": ["go", "simulate"],
+  "view": [
+    {
+      "id": "list",
+      "type": "Stack",
+      "props": { "scroll": true },
+      "children": [
+        {
+          "id": "ready",
+          "type": "Card",
+          "props": { "icon": "inbox", "title": "{@decisions.handoff.title}", "count": "{@decisions.handoff.state}" },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@decisions.handoff.lines", "as": "l" },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": { "style": "line" },
+                  "children": [
+                    { "type": "Icon", "props": { "name": "{@l.icon}", "tone": "{@l.tone}" } },
+                    { "type": "Text", "props": { "text": "{@l.text}", "style": "p" } },
+                    { "type": "Spacer" },
+                    { "type": "OriginBadge", "props": { "origin": "{@l.origin}", "source": "{@l.source}" } }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "handoff",
+              "type": "Button",
+              "props": {
+                "label": "{@w.handoff}",
+                "variant": "primary",
+                "disabled": { "not": { "path": "@decisions.handoff.ready", "truthy": true } },
+                "hint": "{@w.handoff_hint}"
+              },
+              "on": { "click": [{ "do": "simulate", "effect": "{@w.handoff_does}" }] },
+              "plan": {
+                "phase": "S5",
+                "status": "planned",
+                "pulse": "src/verification/handoff.rs; docs/EXPERIMENT-HANDOFF.md",
+                "note": "Enabled only when every tension has a decision recorded with a reason (not when there are zero problems)."
+              }
+            }
+          ],
+          "origin": "computed"
+        },
+        { "type": "Label", "props": { "text": "{@w.waiting_for_your_decision}" } },
+        {
+          "type": "Repeat",
+          "props": { "over": "@decisions.items", "as": "d" },
+          "template": [
+            {
+              "type": "ResultRow",
+              "props": { "icon": "inbox", "label": "{@d.title}", "detail": "{@w.needs_a}", "origin": "{@d.origin}", "source": "{@d.source}" },
+              "on": { "click": [{ "do": "go", "to": "@d.opens" }] }
+            }
+          ],
+          "origin": "computed"
+        },
+        { "type": "Text", "props": { "text": "{@w.no_decision_is_written}", "style": "small", "tone": "mut" }, "origin": "recorded" }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S4",
+        "status": "planned",
+        "pulse": "src/verification.rs Assessment; src/solution/evidence.rs RecordedAssessment; src/verification/handoff.rs",
+        "note": "Decisions: assessments and handoff acceptance. A decision exists only when it has a reviewer and a reason."
+      }
+    }
+  ]
+}

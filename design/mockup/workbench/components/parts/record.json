@@ -1,0 +1,53 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "parts.record",
+  "kind": "part",
+  "doc": "Details of a thing that only the old prototype has.",
+  "origin": "simulated",
+  "props": { "id": "value" },
+  "input": { "record": "project.records[@id]", "relations": "project.relations[@id]" },
+  "view": [
+    {
+      "type": "Row",
+      "props": { "style": "strip" },
+      "children": [
+        { "type": "Token", "props": { "text": "{@id}", "color": "{@record.color}" } },
+        { "type": "Text", "props": { "text": "{@record.kind}", "style": "small", "tone": "mut" } }
+      ]
+    },
+    { "type": "Text", "props": { "text": "{@record.title}", "style": "bold" } },
+    { "type": "Hairline" },
+    { "type": "KeyValue", "props": { "key": "{@w.version}", "value": "{@w.no_version}" } },
+    { "type": "Label", "props": { "text": "{@w.where_this_comes_from}" } },
+    {
+      "type": "Row",
+      "props": { "style": "tools", "wrap": true },
+      "children": [
+        { "type": "OriginBadge", "props": { "origin": "{@record.real.origin}", "source": "{@record.real.source}" } },
+        { "type": "Text", "props": { "text": "{@record.real.note}", "style": "small", "tone": "mut" } }
+      ]
+    },
+    { "type": "Hairline" },
+    { "type": "Label", "props": { "text": "{@w.steps}" } },
+    { "type": "Empty", "props": { "text": "{@w.nothing_more_is_known}" } },
+    { "type": "Hairline" },
+    { "type": "Label", "props": { "text": "{@w.links}" } },
+    {
+      "type": "Repeat",
+      "props": { "over": "@relations", "as": "r" },
+      "template": [
+        {
+          "type": "Row",
+          "props": { "style": "line", "wrap": true },
+          "children": [
+            { "type": "Text", "props": { "text": "{@r.text}", "style": "small", "tone": "mut" } },
+            { "type": "Token", "props": { "text": "{@r.other}" } },
+            { "type": "Spacer" },
+            { "type": "OriginBadge", "props": { "origin": "{@r.origin}", "source": "{@r.source}" } }
+          ]
+        }
+      ],
+      "origin": "simulated"
+    }
+  ]
+}

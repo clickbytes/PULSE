@@ -1,0 +1,59 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "parts.peek",
+  "kind": "part",
+  "doc": "A quick look at another thing without leaving the page.",
+  "origin": "declared",
+  "input": { "id": "selection.peek", "thing": "project.objects[selection.peek]" },
+  "commands": ["open", "peek"],
+  "view": [
+    {
+      "id": "peek",
+      "type": "Peek",
+      "when": { "path": "@thing", "truthy": true },
+      "props": { "title": "{@w.peek}", "color": "{@thing.color}" },
+      "on": {
+        "open": [{ "do": "open", "doc": "@thing.doc", "select": { "id": "@id" } }, { "do": "peek", "id": null }],
+        "close": [{ "do": "peek", "id": null }]
+      },
+      "children": [
+        { "type": "Text", "props": { "text": "{@thing.title}", "style": "bold" } },
+        { "type": "KeyValue", "props": { "key": "{@w.version}", "value": "{@thing.rev}" } },
+        { "type": "KeyValue", "props": { "key": "{@w.status}", "value": "{@thing.status}" } },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            { "type": "OriginBadge", "props": { "origin": "{@thing.origin}", "source": "{@thing.source}" } },
+            { "type": "Text", "props": { "text": "{@thing.statusNote}", "style": "small", "tone": "mut" } }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            {
+              "id": "open",
+              "type": "Button",
+              "props": { "label": "{@w.open}", "variant": "soft", "hint": "{@w.open_hint}" },
+              "on": { "click": [{ "do": "open", "doc": "@thing.doc", "select": { "id": "@id" } }, { "do": "peek", "id": null }] }
+            },
+            {
+              "id": "close",
+              "type": "Button",
+              "props": { "label": "{@w.close}", "variant": "outline" },
+              "on": { "click": [{ "do": "peek", "id": null }] }
+            }
+          ]
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "ui/src/solution/board/document.rs",
+        "note": "Peek: another object inside the current editor, without leaving it."
+      }
+    }
+  ]
+}

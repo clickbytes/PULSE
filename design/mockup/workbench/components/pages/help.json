@@ -1,0 +1,113 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.help",
+  "kind": "page",
+  "doc": "What the words mean.",
+  "origin": "simulated",
+  "props": { "doc": "value" },
+  "input": { "help": "app.help" },
+  "commands": ["dialog", "open"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "children": [
+        { "type": "PageTitle", "props": { "caption": "{@help.caption}", "title": "{@help.title}" } },
+        {
+          "id": "glossary",
+          "type": "Card",
+          "props": { "icon": "flask", "title": "{@w.glossary}" },
+          "children": [
+            { "type": "Use", "props": { "part": "words", "args": { "words": "@help.glossary" } } },
+            {
+              "type": "Row",
+              "props": { "style": "tools", "wrap": true },
+              "children": [{ "type": "OriginBadge", "props": { "origin": "{@help.origin}", "source": "{@help.source}" } }]
+            }
+          ]
+        },
+        {
+          "id": "read",
+          "type": "Card",
+          "props": { "icon": "flask", "title": "{@w.read}" },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@help.questions", "as": "h" },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": { "style": "line", "wrap": true },
+                  "children": [
+                    { "type": "Pill", "props": { "text": "{@h.n}", "tone": "accent" } },
+                    { "type": "Text", "props": { "text": "{@h.q}", "style": "p" } },
+                    { "type": "Text", "props": { "text": "{@h.a}", "style": "small", "tone": "mut" } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "codes",
+          "type": "Card",
+          "props": { "icon": "flask", "title": "{@w.codes}" },
+          "children": [{ "type": "Use", "props": { "part": "words", "args": { "words": "@help.codes" } } }]
+        },
+        {
+          "id": "stages",
+          "type": "Card",
+          "props": { "icon": "flask", "title": "{@w.stages}" },
+          "children": [{ "type": "Use", "props": { "part": "words", "args": { "words": "@help.stages" } } }]
+        },
+        {
+          "id": "grid",
+          "type": "Card",
+          "props": { "icon": "flask", "title": "{@w.grid}" },
+          "children": [{ "type": "Use", "props": { "part": "words", "args": { "words": "@help.grid" } } }]
+        },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            {
+              "id": "shortcuts",
+              "type": "Button",
+              "props": { "label": "{@w.shortcuts}", "variant": "soft" },
+              "on": { "click": [{ "do": "dialog", "id": "help" }] }
+            },
+            {
+              "id": "back",
+              "type": "Button",
+              "props": { "label": "{@w.back}", "variant": "link" },
+              "on": { "click": [{ "do": "open", "doc": "Start" }] }
+            }
+          ]
+        }
+      ],
+      "origin": "simulated"
+    }
+  ],
+  "parts": {
+    "words": {
+      "props": { "words": "value" },
+      "view": [
+        {
+          "type": "Repeat",
+          "props": { "over": "@words", "as": "g" },
+          "template": [
+            {
+              "type": "Row",
+              "props": { "style": "line", "wrap": true },
+              "children": [
+                { "type": "Term", "props": { "label": "{@g.term}", "meaning": "{@g.meaning}" } },
+                { "type": "Text", "props": { "text": "{@g.meaning}", "style": "small", "tone": "mut" } }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

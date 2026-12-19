@@ -1,0 +1,12 @@
+{
+  "$schema": "../schema.json#/$defs/context",
+  "doc": "One project, at one moment of its history.",
+  "state": {
+    "data": {
+      "type": "text",
+      "default": "recorded",
+      "doc": "EXAMPLE switch: \"reimported\" shows what PULSE would say after seed.csv was read again with new values."
+    },
+    "asOf": { "type": "text?", "default": null, "doc": "The step of the history the person looks at; null is now." }
+  }
+}

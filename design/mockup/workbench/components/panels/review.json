@@ -1,0 +1,45 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.review",
+  "kind": "panel",
+  "doc": "What waits for the person's judgement.",
+  "origin": "computed",
+  "input": { "items": "lab.reviews.items", "chosen": "selection.review" },
+  "commands": ["open"],
+  "badge": [{ "type": "Badge", "props": { "text": "{@items|count}" } }],
+  "view": [
+    {
+      "id": "list",
+      "type": "ViewPane",
+      "props": { "title": "{@w.list}", "count": "{@items|count}", "grow": true },
+      "children": [
+        {
+          "type": "Repeat",
+          "props": { "over": "@items", "as": "r" },
+          "template": [
+            {
+              "type": "ResultRow",
+              "props": {
+                "icon": "{@r.icon}",
+                "label": "{@r.title}",
+                "detail": "{@w.claim}",
+                "selected": { "path": "@chosen", "eq": "@r_i" },
+                "origin": "{@r.origin}",
+                "source": "{@r.source}"
+              },
+              "on": { "click": [{ "do": "open", "doc": "Review", "select": { "id": "@r.object", "review": "@r_i" } }] }
+            }
+          ],
+          "origin": "computed"
+        },
+        {
+          "type": "Empty",
+          "when": { "not": { "path": "@items", "truthy": true } },
+          "props": { "text": "{@w.nothing_is_waiting_for}" },
+          "origin": "computed"
+        }
+      ],
+      "origin": "computed"
+    }
+  ]
+}

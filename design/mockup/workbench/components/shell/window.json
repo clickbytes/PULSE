@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "shell.window",
+  "kind": "shell",
+  "doc": "The whole window: what stands in which place.",
+  "input": { "places": "app.places", "toast": "app.toast" },
+  "view": [
+    {
+      "id": "frame",
+      "type": "Workbench",
+      "props": {
+        "showLeft": { "path": "@places.left.open", "truthy": true },
+        "showRight": { "path": "@places.right.open", "truthy": true },
+        "showBottom": { "path": "@places.bottom.open", "truthy": true },
+        "bottomLarge": { "path": "@places.bottom.large", "truthy": true },
+        "leftWidth": 300,
+        "rightWidth": 320,
+        "bottomHeight": 230
+      },
+      "slots": {
+        "top": [{ "type": "Use", "props": { "component": "shell.titlebar" } }],
+        "rail": [{ "type": "Use", "props": { "component": "shell.activitybar" } }],
+        "left": [{ "type": "Use", "props": { "component": "shell.side", "args": { "side": "left" } } }],
+        "center": [{ "type": "Use", "props": { "component": "shell.center" } }],
+        "bottom": [{ "type": "Use", "props": { "component": "shell.bottom" } }],
+        "right": [{ "type": "Use", "props": { "component": "shell.side", "args": { "side": "right" } } }],
+        "status": [{ "type": "Use", "props": { "component": "shell.statusbar" } }],
+        "overlay": [
+          { "type": "Use", "props": { "component": "shell.overlay" } },
+          {
+            "id": "toast",
+            "type": "Toast",
+            "when": { "path": "@toast", "truthy": true },
+            "props": { "text": "{@toast}" },
+            "plan": { "phase": "S1", "status": "planned" }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,242 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The rows of the search box: pages to go to, and commands. Every command row holds the commands it runs.",
+  "origin": "declared",
+  "content": {
+    "go": [
+      {
+        "label": "Claim C-017, version 2",
+        "detail": "Challenged: a result disagrees · claims",
+        "icon": "target",
+        "color": "kind-claim",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json",
+        "opens": { "doc": "C-017", "select": { "id": "C-017" } }
+      },
+      {
+        "label": "Result F-042",
+        "detail": "supports claim C-017 · only described",
+        "icon": "check",
+        "color": "kind-finding",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json",
+        "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+      },
+      {
+        "label": "Result F-057",
+        "detail": "disagrees with claim C-017 · only described",
+        "icon": "alert",
+        "color": "kind-conflict",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json",
+        "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+      },
+      {
+        "label": "Run RUN-031",
+        "detail": "coarse grid · only described",
+        "icon": "play",
+        "color": "kind-run",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json",
+        "opens": { "doc": "R-031", "select": { "id": "R-031" } }
+      },
+      {
+        "label": "Run RUN-041",
+        "detail": "fine grid · only described",
+        "icon": "play",
+        "color": "kind-run",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json",
+        "opens": { "doc": "R-041", "select": { "id": "R-041" } }
+      },
+      {
+        "label": "Data set D-031",
+        "detail": "seed.csv · 17 rows · made-up test data",
+        "icon": "grid",
+        "color": "kind-dataset",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json",
+        "opens": { "doc": "Data", "select": { "id": "D-031" } }
+      },
+      {
+        "label": "Experiment EXP-03",
+        "detail": "method “grid comparison” · only described",
+        "icon": "flask",
+        "color": "kind-experiment",
+        "origin": "declared",
+        "source": "docs/examples/experiments/history.solution.json",
+        "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
+      },
+      {
+        "label": "Hypothesis H-03",
+        "detail": "not written down anywhere",
+        "icon": "branch",
+        "color": "kind-hypothesis",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json",
+        "opens": { "doc": "H-03", "select": { "id": "H-03" } }
+      },
+      {
+        "label": "Start",
+        "detail": "Start page",
+        "icon": "flask",
+        "color": "mut",
+        "origin": "static",
+        "source": "design/mockup/workbench",
+        "opens": { "doc": "Start", "select": { "id": "SEED" } }
+      },
+      {
+        "label": "Map of connections",
+        "detail": "page",
+        "icon": "branch",
+        "color": "mut",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json",
+        "opens": { "doc": "Graph", "select": { "id": "C-017" } }
+      },
+      {
+        "label": "History of claim C-017",
+        "detail": "page · 8 steps",
+        "icon": "clock",
+        "color": "mut",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json",
+        "opens": { "doc": "Timeline", "select": { "id": "C-017" } }
+      },
+      {
+        "label": "Compare version 1 and 2 of claim C-017",
+        "detail": "page",
+        "icon": "panel",
+        "color": "mut",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json",
+        "opens": { "doc": "Compare", "select": { "id": "C-017" } }
+      },
+      {
+        "label": "To review",
+        "detail": "page · 3 items waiting for your judgement",
+        "icon": "inbox",
+        "color": "mut",
+        "origin": "computed",
+        "source": "fixtures/seed/history.json",
+        "opens": { "doc": "Review", "select": { "id": "C-017" } }
+      },
+      {
+        "label": "Lab overview",
+        "detail": "SEED + SYNAPSE · 2 projects",
+        "icon": "folder",
+        "color": "kind-project",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "opens": { "doc": "Lab", "select": { "id": "lab" } }
+      },
+      {
+        "label": "Project SEED",
+        "detail": "overview · its claim is challenged",
+        "icon": "cube",
+        "color": "kind-project",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "opens": { "doc": "SEED", "select": { "id": "SEED" } }
+      },
+      {
+        "label": "Project SYNAPSE",
+        "detail": "overview · 1 point over the limit",
+        "icon": "cube",
+        "color": "kind-project",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "opens": { "doc": "SYNAPSE", "select": { "id": "SYNAPSE" } }
+      },
+      {
+        "label": "How the window is built",
+        "detail": "contexts, panels, kinds and actions",
+        "icon": "cube",
+        "color": "mut",
+        "origin": "static",
+        "source": "design/mockup/workbench/data/framework.json",
+        "opens": { "doc": "Framework", "select": { "id": "SEED" } }
+      }
+    ],
+    "run": [
+      { "label": "Show the project", "shortcut": "Ctrl+Shift+E", "icon": "folder", "detail": "", "do": [{ "do": "show", "panel": "explorer" }] },
+      { "label": "Show Find", "shortcut": "Ctrl+Shift+F", "icon": "search", "detail": "", "do": [{ "do": "show", "panel": "search" }] },
+      {
+        "label": "Show what changed",
+        "shortcut": "Ctrl+Shift+G",
+        "icon": "branch",
+        "detail": "Changes since you last looked",
+        "do": [{ "do": "show", "panel": "history" }]
+      },
+      { "label": "Show the checks", "shortcut": "", "icon": "check", "detail": "", "do": [{ "do": "show", "panel": "checks" }] },
+      {
+        "label": "Show what is waiting for your judgement",
+        "shortcut": "",
+        "icon": "inbox",
+        "detail": "",
+        "do": [{ "do": "show", "panel": "review" }]
+      },
+      { "label": "Show the repository", "shortcut": "", "icon": "file", "detail": "Classic records", "do": [{ "do": "show", "panel": "records" }] },
+      {
+        "label": "Show or hide the left panel",
+        "shortcut": "Ctrl+B",
+        "icon": "panel",
+        "detail": "",
+        "do": [{ "do": "togglePlace", "place": "left" }]
+      },
+      {
+        "label": "Show or hide the bottom panel",
+        "shortcut": "Ctrl+J",
+        "icon": "panel",
+        "detail": "",
+        "do": [{ "do": "togglePlace", "place": "bottom" }]
+      },
+      { "label": "Show or hide Details", "shortcut": "F4", "icon": "expand", "detail": "", "do": [{ "do": "togglePlace", "place": "right" }] },
+      { "label": "Split the page in two", "shortcut": "Ctrl+\\", "icon": "panel", "detail": "", "do": [{ "do": "split" }] },
+      {
+        "label": "Show what needs attention",
+        "shortcut": "Ctrl+Shift+M",
+        "icon": "alert",
+        "detail": "",
+        "do": [{ "do": "show", "panel": "problems" }]
+      },
+      {
+        "label": "Compare version 1 and 2 of claim C-017",
+        "shortcut": "",
+        "icon": "branch",
+        "detail": "Opens the comparison page",
+        "do": [{ "do": "open", "doc": "Compare" }]
+      },
+      {
+        "label": "What changes if I narrow the claim?",
+        "shortcut": "",
+        "icon": "alert",
+        "detail": "Changes nothing; shows what a draft would touch",
+        "do": [{ "do": "open", "doc": "C-017", "view": { "impact": true } }]
+      },
+      {
+        "label": "I have seen these changes",
+        "shortcut": "",
+        "icon": "check",
+        "detail": "Saves that you saw them. It is not a review. (example only)",
+        "do": [{ "do": "markSeen" }]
+      },
+      {
+        "label": "Check again",
+        "shortcut": "",
+        "icon": "play",
+        "detail": "Local, no agent; simulated in the mockup",
+        "do": [{ "do": "simulate", "effect": "Queue a local verification task and recompute the checks (no agent)" }]
+      },
+      { "label": "Settings", "shortcut": "", "icon": "gear", "detail": "", "do": [{ "do": "dialog", "id": "settings" }] },
+      { "label": "What do these words mean? (Help)", "shortcut": "F1", "icon": "search", "detail": "", "do": [{ "do": "open", "doc": "Help" }] },
+      {
+        "label": "Show the log",
+        "shortcut": "",
+        "icon": "file",
+        "detail": "The technical log of what PULSE read and calculated",
+        "do": [{ "do": "show", "panel": "output" }]
+      }
+    ]
+  }
+}

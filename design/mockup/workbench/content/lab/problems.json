@@ -1,0 +1,250 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "What needs attention, in two families: missing information, and things that need a decision. Every fix holds the commands it runs.",
+  "origin": "computed",
+  "source": "problems (family is derived from the kind of problem, docs/WORKBENCH-LAB-PL.md 5.2)",
+  "content": {
+    "items": [
+      {
+        "id": "P1",
+        "family": "tension",
+        "severity": "tension",
+        "message": "Point S013 is over the limit: 0.34%, limit 0.2%",
+        "location": "Claim C-017, version 2 · fine grid · point S013",
+        "record": "C-017",
+        "origin": "computed",
+        "source": "fixtures/seed/seed.csv by rule exp-v1 (fixtures/seed/manifest.json); fixtures/seed/expected.json fine.sample S013 = 0.34",
+        "basis": "A test at 17 points found one point over the limit. That is a result to decide about, not a mistake in the record. The run that found it (RUN-041) is only described; PULSE never ran it.",
+        "at": { "C-017": true, "Data": true, "D-031": true, "F-057": true, "R-041": true },
+        "opens": { "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } },
+        "fixes": [
+          {
+            "label": "Narrow the claim (as a draft; it will say “range narrowed after a failed test”)",
+            "creates": "Creates a draft of version 3 with a narrower range. It is labelled “range narrowed after a failed test” and links to result F-057. You first see what it would change; saving needs a reason.",
+            "do": [{ "do": "open", "doc": "C-017", "select": { "id": "C-017" }, "view": { "impact": true } }]
+          },
+          {
+            "label": "Ask for a check on separate data",
+            "creates": "Creates a to-do for a new check on separate data. It says in what way the new check would be separate. Nobody runs it for you.",
+            "do": [
+              {
+                "do": "dialog",
+                "id": "ask",
+                "args": {
+                  "about": "C-017",
+                  "context": "Point S013 is over the limit: 0.34%, limit 0.2% · Claim C-017, version 2 · fine grid · point S013"
+                },
+                "view": { "text": "Verify independently C-017 S013 — Point S013 is over the limit: 0.34%, limit 0.2%" }
+              }
+            ]
+          },
+          {
+            "label": "Mark as “not enough to decide” (needs a reason)",
+            "creates": "Prepares a judgement “not enough to decide”. It is saved only after you give a reason. A result over the limit is not “no effect” and not “a mistake”.",
+            "do": [{ "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 0 } }]
+          },
+          {
+            "label": "Show where this came from",
+            "creates": "Opens the run that produced it. Changes nothing.",
+            "do": [{ "do": "open", "doc": "R-041", "select": { "id": "R-041" } }]
+          }
+        ]
+      },
+      {
+        "id": "P2",
+        "family": "tension",
+        "severity": "tension",
+        "message": "Two results use the same 9 points, so they are not separate confirmations",
+        "location": "Results F-042 and F-057",
+        "record": "C-017",
+        "origin": "computed",
+        "source": "fixtures/seed/history.json runs[1].shared_inputs (declared); fixtures/seed/manifest.json views.coarse is a subset of views.fine (computed: 9 shared samples)",
+        "basis": "The coarse grid is a part of the fine grid. Results F-042 and F-057 both rely on those 9 points, so they are listed side by side and never added up.",
+        "at": { "C-017": true, "R-031": true, "R-041": true, "F-042": true, "F-057": true, "Graph": true },
+        "opens": { "doc": "F-057", "select": { "id": "F-057", "problem": "P2" } },
+        "fixes": [
+          {
+            "label": "Ask for a check on separate data",
+            "creates": "Creates a to-do for a new check on separate data. It says in what way the new check would be separate. Nobody runs it for you.",
+            "do": [
+              {
+                "do": "dialog",
+                "id": "ask",
+                "args": {
+                  "about": "C-017",
+                  "context": "Two results use the same 9 points, so they are not separate confirmations · Results F-042 and F-057"
+                },
+                "view": { "text": "Verify independently C-017  — Two results use the same 9 points, so they are not separate confirmations" }
+              }
+            ]
+          },
+          {
+            "label": "Show where this came from",
+            "creates": "Opens the run that produced it. Changes nothing.",
+            "do": [{ "do": "open", "doc": "R-041", "select": { "id": "R-041" } }]
+          }
+        ]
+      },
+      {
+        "id": "P3",
+        "family": "tension",
+        "severity": "tension",
+        "message": "The claim speaks of the whole range, but only 17 points were checked",
+        "location": "Claim C-017, version 2 · where it applies",
+        "record": "C-017",
+        "origin": "computed",
+        "source": "fixtures/seed/history.json revision_history[1].scope 'entire restricted interval' (declared); fixtures/seed/manifest.json views and grid (recorded); fixtures/seed/expected.json counts (computed)",
+        "basis": "A finite set of points cannot show that the claim holds everywhere. Decide whether to narrow the claim or to add another kind of check.",
+        "at": { "C-017": true, "F-042": true, "R-031": true, "Compare": true },
+        "opens": { "doc": "C-017", "select": { "id": "C-017", "problem": "P3" } },
+        "fixes": [
+          {
+            "label": "Narrow the claim (as a draft; it will say “range narrowed after a failed test”)",
+            "creates": "Creates a draft of version 3 with a narrower range. It is labelled “range narrowed after a failed test” and links to result F-057. You first see what it would change; saving needs a reason.",
+            "do": [{ "do": "open", "doc": "C-017", "select": { "id": "C-017" }, "view": { "impact": true } }]
+          },
+          {
+            "label": "Mark as “not enough to decide” (needs a reason)",
+            "creates": "Prepares a judgement “not enough to decide”. It is saved only after you give a reason. A result over the limit is not “no effect” and not “a mistake”.",
+            "do": [{ "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 2 } }]
+          }
+        ]
+      },
+      {
+        "id": "P7",
+        "family": "tension",
+        "severity": "tension",
+        "message": "The last review (step R-031) came before the result that disagrees (step R-041)",
+        "location": "Claim C-017 · steps R-031 → R-041",
+        "record": "C-017",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones R-031 'Supported', R-041 'Contested'; relations[0], relations[1]",
+        "basis": "Nobody has recorded a judgement of version 2. “Supported” at step R-031 is a description in the history file, not a decision, and it is now out of date.",
+        "at": { "C-017": true, "Timeline": true, "Review": true, "F-042": true, "F-057": true },
+        "opens": { "doc": "Review", "select": { "id": "C-017", "problem": "P7", "review": 1 } },
+        "fixes": [
+          {
+            "label": "Open the judgement for this version",
+            "creates": "Opens the item waiting for your judgement. A judgement needs a reason.",
+            "do": [{ "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 1 } }]
+          }
+        ]
+      },
+      {
+        "id": "P8",
+        "family": "tension",
+        "severity": "tension",
+        "message": "The claim was narrowed after a failed test (steps R-019 → R-023); that test’s data are missing",
+        "location": "Claim C-017 · where it applies",
+        "record": "C-017",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[4] R-019 'Wider scan reported a violation outside the later domain. Raw file unavailable.', milestones[5] R-023 'Scope restricted to the interval [-0.02, 0.02].', revision_history[1]",
+        "basis": "The history file says the claim was narrowed at step R-023, after a wider test failed at step R-019. The data of that test are missing, so nobody can look at it again.",
+        "at": { "C-017": true, "Timeline": true, "Compare": true, "Review": true },
+        "opens": { "doc": "Review", "select": { "id": "C-017", "problem": "P8", "review": 2 } },
+        "fixes": [
+          {
+            "label": "Mark as “not enough to decide” (needs a reason)",
+            "creates": "Prepares a judgement “not enough to decide”. It is saved only after you give a reason. A result over the limit is not “no effect” and not “a mistake”.",
+            "do": [{ "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 2 } }]
+          },
+          {
+            "label": "Open the judgement for this version",
+            "creates": "Opens the item waiting for your judgement. A judgement needs a reason.",
+            "do": [{ "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 2 } }]
+          }
+        ]
+      },
+      {
+        "id": "P4",
+        "family": "record",
+        "severity": "info",
+        "message": "Runs RUN-031 and RUN-041 are only described; PULSE never ran them",
+        "location": "Runs RUN-031 and RUN-041",
+        "record": "R-031",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json runs[0], runs[1]",
+        "basis": "PULSE has a description of these runs in a file. It has no record that anyone ran them.",
+        "at": { "R-031": true, "R-041": true, "F-042": true, "F-057": true, "C-017": true },
+        "opens": { "doc": "R-031", "select": { "id": "R-031", "problem": "P4" } },
+        "fixes": [
+          {
+            "label": "Show where this came from",
+            "creates": "Opens the run that produced it. Changes nothing.",
+            "do": [{ "do": "open", "doc": "R-031", "select": { "id": "R-031" } }]
+          }
+        ]
+      },
+      {
+        "id": "P5",
+        "family": "record",
+        "severity": "warning",
+        "message": "Hypothesis H-03 is mentioned but not written down anywhere",
+        "location": "Hypothesis H-03 · tested by claim C-017",
+        "record": "H-03",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[2] 'one observable only'",
+        "basis": "Hypothesis H-03 appears only as the target of a link in the history file. Writing it down fixes this.",
+        "at": { "H-03": true, "C-017": true },
+        "opens": { "doc": "H-03", "select": { "id": "H-03", "problem": "P5" } },
+        "fixes": []
+      },
+      {
+        "id": "P9",
+        "family": "record",
+        "severity": "info",
+        "message": "Each point was measured once; repeats are not written down",
+        "location": "Data set D-031 · seed.csv · 17 rows",
+        "record": "D-031",
+        "origin": "computed",
+        "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv (each s occurs once)",
+        "basis": "Every point occurs once in the file, so “17” counts points, not repeats. The description of the data has no place for repeats.",
+        "at": { "D-031": true, "Data": true, "C-017": true },
+        "opens": { "doc": "D-031", "select": { "id": "D-031", "problem": "P9" } },
+        "fixes": [
+          {
+            "label": "Write down the repeats…",
+            "creates": "Prepares an entry in the description of the data set. Optional. Nothing is written from here.",
+            "do": [{ "do": "toast", "text": "Example: writing down the repeats. The description of data set D-031 has no place for it yet." }]
+          }
+        ]
+      },
+      {
+        "id": "P10",
+        "family": "record",
+        "severity": "info",
+        "message": "No second person has looked at the original data of result F-057",
+        "location": "Result F-057 · point S013",
+        "record": "F-057",
+        "origin": "computed",
+        "source": "review journal is empty (src/solution/evidence.rs RecordedAssessment); no assessment with the scope 'raw data' exists in fixtures",
+        "basis": "No judgement of this result records that someone other than its author looked at the original data.",
+        "at": { "F-057": true, "Review": true, "C-017": true, "Data": true },
+        "opens": { "doc": "Review", "select": { "id": "F-057", "problem": "P10", "review": 0 } },
+        "fixes": [
+          {
+            "label": "Open the judgement for this version",
+            "creates": "Opens the item waiting for your judgement. A judgement needs a reason.",
+            "do": [{ "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 0 } }]
+          }
+        ]
+      }
+    ],
+    "families": {
+      "record": {
+        "label": "Missing or broken information",
+        "hint": "Gaps or broken links in the written record. They can be fixed and can reach zero.",
+        "count": 4,
+        "tone": "amber"
+      },
+      "tension": {
+        "label": "Needs your decision",
+        "hint": "A result that disagrees, shared data, an old review. These do not go to zero: each ends in a decision with a reason.",
+        "count": 5,
+        "tone": "mark-decision"
+      }
+    },
+    "note": "“Made-up test data” is not a problem: it is context, so it is shown as a mark in the title bar.",
+    "total": { "count": 9, "hint": "4 missing, 5 need your decision" }
+  }
+}

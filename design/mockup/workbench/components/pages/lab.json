@@ -1,0 +1,105 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.lab",
+  "kind": "page",
+  "doc": "The projects of the lab and their state.",
+  "origin": "recorded",
+  "props": { "doc": "value" },
+  "input": { "lab": "lab.about", "folders": "lab.folders" },
+  "commands": ["open", "reveal", "setFolders"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "strip" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@lab.name}", "style": "h2" } },
+            { "type": "Spacer" },
+            { "type": "Text", "props": { "text": "{@lab.counts[@folders]}", "style": "small", "tone": "mut" } }
+          ]
+        },
+        { "type": "Text", "props": { "text": "{@w.a_lab_is_a}", "style": "p" } },
+        {
+          "type": "Stack",
+          "props": { "gap": 18 },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": {
+                "over": "@lab.projects",
+                "as": "p",
+                "where": { "any": [{ "not": { "path": "@p.only", "truthy": true } }, { "path": "@p.only", "eq": "@folders" }] }
+              },
+              "template": [
+                {
+                  "type": "Card",
+                  "props": { "icon": "cube", "title": "{@p.name}" },
+                  "slots": {
+                    "tools": [
+                      {
+                        "type": "Button",
+                        "props": { "label": "{@w.open}", "variant": "soft" },
+                        "on": {
+                          "click": [{ "do": "reveal", "rows": ["@p.name"] }, { "do": "open", "doc": "@p.name", "select": { "id": "@p.name" } }]
+                        }
+                      }
+                    ]
+                  },
+                  "children": [
+                    { "type": "Text", "props": { "text": "{@p.question}", "style": "bold" } },
+                    {
+                      "type": "Row",
+                      "props": { "style": "inline" },
+                      "children": [
+                        { "type": "Text", "props": { "text": "{@w.in_plain_words}", "tone": "mut" } },
+                        { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@w.short_text_written_for}" } }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": { "style": "strip", "wrap": true },
+                      "children": [
+                        { "type": "Mark", "props": { "mark": "{@p.mark}", "hint": "{@p.state}" } },
+                        { "type": "Text", "props": { "text": "{@p.state}", "style": "small" } },
+                        { "type": "Spacer" },
+                        { "type": "Text", "props": { "text": "{@p.folder}", "style": "small", "tone": "{@p.tone}" } }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        { "type": "Text", "props": { "text": "{@lab.sameNumbers}", "style": "p" } },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            {
+              "id": "missing",
+              "type": "Button",
+              "when": { "path": "@folders", "eq": "found" },
+              "props": { "label": "{@w.missing}", "variant": "soft" },
+              "on": { "click": [{ "do": "setFolders", "to": "missing" }, { "do": "reveal", "rows": ["@lab.missing"] }] }
+            },
+            {
+              "id": "found",
+              "type": "Button",
+              "when": { "path": "@folders", "eq": "missing" },
+              "props": { "label": "{@w.found}", "variant": "soft" },
+              "on": { "click": [{ "do": "setFolders", "to": "found" }] }
+            },
+            { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@w.an_example_both_folders}" } }
+          ],
+          "origin": "simulated"
+        }
+      ],
+      "origin": "recorded"
+    }
+  ]
+}

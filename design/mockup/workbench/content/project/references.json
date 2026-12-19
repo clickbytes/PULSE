@@ -1,0 +1,229 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "Where a thing is used.",
+  "origin": "computed",
+  "content": {
+    "items": {
+      "C-017": {
+        "count": "11 references in 5 groups, and 1 result of another project with the same alias",
+        "groups": [
+          {
+            "label": "Where it is written",
+            "items": [
+              {
+                "label": "Claim C-017, version 2 · text",
+                "detail": "in the description file",
+                "origin": "recorded",
+                "source": "fixtures/seed/manifest.json claim",
+                "icon": "target",
+                "color": "kind-claim",
+                "opens": { "doc": "C-017", "select": { "id": "C-017" } }
+              }
+            ]
+          },
+          {
+            "label": "Links",
+            "items": [
+              {
+                "label": "Result F-042 supports claim C-017",
+                "detail": "only some of the points",
+                "origin": "declared",
+                "source": "fixtures/seed/history.json relations[0]",
+                "icon": "check",
+                "color": "kind-finding",
+                "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+              },
+              {
+                "label": "Result F-057 disagrees with claim C-017",
+                "detail": "point S013",
+                "origin": "declared",
+                "source": "fixtures/seed/history.json relations[1]",
+                "icon": "alert",
+                "color": "kind-conflict",
+                "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+              },
+              {
+                "label": "Claim C-017 is tested by hypothesis H-03",
+                "detail": "one observable only",
+                "origin": "declared",
+                "source": "fixtures/seed/history.json relations[2]",
+                "icon": "branch",
+                "color": "kind-hypothesis",
+                "opens": { "doc": "H-03", "select": { "id": "H-03" } }
+              }
+            ]
+          },
+          {
+            "label": "Needs attention",
+            "items": [
+              {
+                "label": "Point S013 is over the limit: 0.34%",
+                "detail": "Claim C-017, version 2 · fine grid · point S013",
+                "origin": "computed",
+                "source": "fixtures/seed/expected.json",
+                "icon": "alert",
+                "color": "",
+                "opens": { "doc": "Data", "select": { "id": "S013", "point": 13 } }
+              },
+              {
+                "label": "The claim speaks of the whole range",
+                "detail": "only 17 points checked",
+                "origin": "computed",
+                "source": "fixtures/seed/history.json",
+                "icon": "alert",
+                "color": "",
+                "opens": { "doc": "C-017", "select": { "id": "C-017" } }
+              },
+              {
+                "label": "The last review is out of date",
+                "detail": "made before result F-057",
+                "origin": "declared",
+                "source": "fixtures/seed/history.json",
+                "icon": "alert",
+                "color": "",
+                "opens": { "doc": "Review", "select": { "id": "C-017" } }
+              }
+            ]
+          },
+          {
+            "label": "Checks",
+            "items": [
+              {
+                "label": "Coarse grid · within the limit",
+                "detail": "largest difference 0.16%",
+                "origin": "computed",
+                "source": "fixtures/seed/expected.json",
+                "icon": "check",
+                "color": "",
+                "opens": { "doc": "Data", "select": { "id": "D-031" } }
+              },
+              {
+                "label": "Fine grid · over the limit",
+                "detail": "point S013 +0.34%",
+                "origin": "computed",
+                "source": "fixtures/seed/expected.json",
+                "icon": "alert",
+                "color": "",
+                "opens": { "doc": "Data", "select": { "id": "S013", "point": 13 } }
+              }
+            ]
+          },
+          {
+            "label": "Versions",
+            "items": [
+              {
+                "label": "version 1 → version 2",
+                "detail": "where it applies: sampled points → the whole range",
+                "origin": "declared",
+                "source": "fixtures/seed/history.json revision_history",
+                "icon": "branch",
+                "color": "",
+                "opens": { "doc": "Compare", "select": { "id": "C-017" } }
+              },
+              {
+                "label": "History · 8 steps",
+                "detail": "R-003 … R-041",
+                "origin": "declared",
+                "source": "fixtures/seed/history.json milestones",
+                "icon": "clock",
+                "color": "",
+                "opens": { "doc": "Timeline", "select": { "id": "C-017" } }
+              }
+            ]
+          },
+          {
+            "label": "Another project (not the same claim)",
+            "items": [
+              {
+                "label": "SYNAPSE · claim C-017",
+                "detail": "a different claim with the same name: “Each workload stays within its latency budget.”",
+                "origin": "recorded",
+                "source": "fixtures/synapse/manifest.json",
+                "icon": "cube",
+                "color": "",
+                "opens": { "doc": "SYNAPSE", "select": { "id": "SYNAPSE/C-017" } }
+              }
+            ]
+          }
+        ]
+      },
+      "S013": {
+        "count": "4 references in 4 groups, and 1 result of another project with the same id",
+        "groups": [
+          {
+            "label": "Where it is written",
+            "items": [
+              {
+                "label": "Point S013 · s = 0.0125",
+                "detail": "row 14 of seed.csv · fine grid",
+                "origin": "recorded",
+                "source": "fixtures/seed/seed.csv",
+                "icon": "grid",
+                "color": "kind-dataset",
+                "opens": { "doc": "Data", "select": { "id": "S013", "point": 13 } }
+              }
+            ]
+          },
+          {
+            "label": "Links",
+            "items": [
+              {
+                "label": "Result F-057 disagrees with claim C-017",
+                "detail": "reason given: point S013",
+                "origin": "declared",
+                "source": "fixtures/seed/history.json relations[1]",
+                "icon": "alert",
+                "color": "kind-conflict",
+                "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+              }
+            ]
+          },
+          {
+            "label": "Needs attention",
+            "items": [
+              {
+                "label": "Point S013 is over the limit: 0.34%",
+                "detail": "Claim C-017, version 2 · fine grid · point S013",
+                "origin": "computed",
+                "source": "fixtures/seed/expected.json",
+                "icon": "alert",
+                "color": "",
+                "opens": { "doc": "Data", "select": { "id": "S013", "point": 13 } }
+              }
+            ]
+          },
+          {
+            "label": "Checks",
+            "items": [
+              {
+                "label": "Fine grid · over the limit",
+                "detail": "point S013 +0.34% · 16 of 17 within the limit",
+                "origin": "computed",
+                "source": "fixtures/seed/expected.json",
+                "icon": "alert",
+                "color": "",
+                "opens": { "doc": "Data", "select": { "id": "S013", "point": 13 } }
+              }
+            ]
+          },
+          {
+            "label": "Another project (not the same point)",
+            "items": [
+              {
+                "label": "SYNAPSE · point S013",
+                "detail": "a different point with the same name: small, 4 ms, budget 5 ms",
+                "origin": "recorded",
+                "source": "fixtures/synapse/synapse.csv; fixtures/synapse/expected.json",
+                "icon": "cube",
+                "color": "",
+                "opens": { "doc": "SYNAPSE", "select": { "id": "SYNAPSE/D-031" } }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "hint": "Type a name or a point, for example C-017 or S013",
+    "none": "Type a name, for example C-017 or S013. Only these two have example lists in this mockup."
+  }
+}

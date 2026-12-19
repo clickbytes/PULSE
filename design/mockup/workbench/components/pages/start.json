@@ -1,0 +1,279 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.start",
+  "kind": "page",
+  "doc": "Where you left off, what is new, and the few keys worth knowing.",
+  "origin": "static",
+  "props": { "doc": "value" },
+  "input": {
+    "start": "lab.start",
+    "families": "lab.problems.families",
+    "checks": "lab.checks.summary[project.data]",
+    "reviews": "lab.reviews.items",
+    "changes": "lab.changes",
+    "seen": "lab.seenAt",
+    "firstSteps": "app.first_steps"
+  },
+  "commands": ["dialog", "go", "markSeen", "open", "show"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "children": [
+        {
+          "type": "PageTitle",
+          "props": { "caption": "{@w.start}", "title": "{@start.headline}" },
+          "slots": {
+            "stats": [
+              { "type": "Stat", "props": { "tone": "amber", "value": "{@families.record.count}", "label": "{@w.things_are_missing}" } },
+              { "type": "Stat", "props": { "tone": "amber", "value": "{@families.tension.count}", "label": "{@w.need_your_decision}" } },
+              { "type": "Stat", "props": { "tone": "amber", "value": "{@checks.stale}", "label": "{@w.checks_out_of_date}" } },
+              { "type": "Stat", "props": { "tone": "amber", "value": "{@reviews|count}", "label": "{@w.waiting_for_your_judgement}" } }
+            ]
+          },
+          "origin": "computed"
+        },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            {
+              "id": "continue",
+              "type": "Button",
+              "props": { "label": "{@start.continue.label}", "variant": "primary", "hint": "{@start.continue.detail}" },
+              "on": { "click": [{ "do": "go", "to": "@start.continue.opens" }] },
+              "origin": "simulated"
+            },
+            { "type": "Text", "props": { "text": "{@start.continue.detail}", "style": "small", "tone": "mut" } },
+            { "type": "Spacer" },
+            { "type": "OriginBadge", "props": { "origin": "{@start.continue.origin}", "source": "{@start.continue.source}" } }
+          ],
+          "origin": "simulated"
+        },
+        {
+          "id": "synthetic",
+          "type": "Notice",
+          "props": { "tone": "warn", "icon": "alert", "caption": "{@w.synthetic_caption}", "title": "{@w.synthetic}", "text": "{@start.madeUp}" },
+          "slots": {
+            "tools": [
+              {
+                "id": "attention",
+                "type": "Button",
+                "props": { "label": "{@w.attention}", "variant": "soft" },
+                "on": { "click": [{ "do": "show", "panel": "problems" }] }
+              }
+            ]
+          },
+          "origin": "recorded",
+          "plan": {
+            "phase": "S1",
+            "status": "planned",
+            "pulse": "fixtures/seed/manifest.json synthetic: true",
+            "note": "Synthetic marker: title bar, status bar and here."
+          }
+        },
+        {
+          "id": "columns",
+          "type": "Columns",
+          "props": { "widths": ["1fr", "1fr"], "gap": 18 },
+          "children": [
+            {
+              "type": "Stack",
+              "props": { "gap": 14 },
+              "children": [
+                {
+                  "id": "left_off",
+                  "type": "Card",
+                  "props": { "icon": "clock", "title": "{@w.left_off}" },
+                  "children": [
+                    {
+                      "type": "Repeat",
+                      "props": { "over": "@start.leftOff.items", "as": "l" },
+                      "template": [
+                        {
+                          "type": "Row",
+                          "props": { "style": "line", "wrap": true },
+                          "children": [
+                            { "type": "Icon", "props": { "name": "{@l.icon}", "tone": "mut" } },
+                            { "type": "Text", "props": { "text": "{@l.label}", "style": "small", "tone": "mut" } },
+                            {
+                              "type": "Button",
+                              "when": { "path": "@l.opens", "truthy": true },
+                              "props": { "label": "{@l.text}", "variant": "link" },
+                              "on": { "click": [{ "do": "go", "to": "@l.opens" }] }
+                            },
+                            {
+                              "type": "Text",
+                              "when": { "not": { "path": "@l.opens", "truthy": true } },
+                              "props": { "text": "{@l.text}", "style": "p" }
+                            },
+                            { "type": "Spacer" },
+                            { "type": "OriginBadge", "props": { "origin": "{@l.origin}", "source": "{@l.source}" } }
+                          ]
+                        }
+                      ],
+                      "origin": "simulated"
+                    },
+                    { "type": "Text", "props": { "text": "{@start.leftOff.note}", "style": "small", "tone": "mut" }, "origin": "simulated" }
+                  ],
+                  "origin": "simulated",
+                  "plan": {
+                    "phase": "S1",
+                    "status": "planned",
+                    "pulse": "src/solution/startup.rs StartupStatus; ui/src/solution/visits.rs",
+                    "note": "Resumption cue: last document with position, last check, open tabs, last unfinished decision. PULSE records none of it yet."
+                  }
+                },
+                {
+                  "id": "recent",
+                  "type": "Card",
+                  "props": { "icon": "folder", "title": "{@w.recent}" },
+                  "children": [
+                    {
+                      "type": "Repeat",
+                      "props": { "over": "@start.recent", "as": "r" },
+                      "template": [
+                        {
+                          "type": "Row",
+                          "props": { "style": "line", "wrap": true },
+                          "children": [
+                            { "type": "Icon", "props": { "name": "{@r.icon}", "tone": "mut" } },
+                            {
+                              "type": "Button",
+                              "props": { "label": "{@r.name}", "variant": "link" },
+                              "on": { "click": [{ "do": "run", "commands": "@r.do" }] }
+                            },
+                            { "type": "Text", "props": { "text": "{@r.detail}", "style": "small", "tone": "mut" } },
+                            { "type": "Spacer" },
+                            { "type": "OriginBadge", "props": { "origin": "{@r.origin}", "source": "{@r.source}" } }
+                          ]
+                        }
+                      ],
+                      "origin": "simulated"
+                    },
+                    { "type": "Text", "props": { "text": "{@start.recentNote}", "style": "small", "tone": "mut" }, "origin": "simulated" },
+                    {
+                      "type": "Row",
+                      "props": { "style": "tools", "wrap": true },
+                      "children": [
+                        {
+                          "id": "find",
+                          "type": "Button",
+                          "props": { "label": "{@w.find}", "variant": "soft" },
+                          "on": { "click": [{ "do": "dialog", "id": "palette" }] }
+                        },
+                        {
+                          "id": "repository",
+                          "type": "Button",
+                          "props": { "label": "{@w.repository}", "variant": "soft" },
+                          "on": { "click": [{ "do": "show", "panel": "records" }] }
+                        }
+                      ]
+                    }
+                  ],
+                  "origin": "simulated",
+                  "plan": { "phase": "S1", "status": "partial", "pulse": "src/solution/startup.rs" }
+                },
+                {
+                  "id": "first_steps",
+                  "type": "Card",
+                  "props": { "icon": "play", "title": "{@w.first_steps}" },
+                  "children": [
+                    {
+                      "type": "Repeat",
+                      "props": { "over": "@firstSteps", "as": "k" },
+                      "template": [
+                        {
+                          "type": "Row",
+                          "props": { "style": "line" },
+                          "children": [
+                            { "type": "Kbd", "props": { "keys": "{@k.keys}" } },
+                            {
+                              "type": "Button",
+                              "when": { "path": "@k.do", "truthy": true },
+                              "props": { "label": "{@k.text}", "variant": "link" },
+                              "on": { "click": [{ "do": "run", "commands": "@k.do" }] }
+                            },
+                            {
+                              "type": "Text",
+                              "when": { "not": { "path": "@k.do", "truthy": true } },
+                              "props": { "text": "{@k.text}", "style": "p" }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "help",
+                      "type": "Button",
+                      "props": { "label": "{@w.help}", "variant": "link" },
+                      "on": { "click": [{ "do": "open", "doc": "Help" }] }
+                    }
+                  ],
+                  "origin": "static"
+                }
+              ]
+            },
+            {
+              "type": "Stack",
+              "props": { "gap": 14 },
+              "children": [
+                {
+                  "id": "changes",
+                  "type": "Card",
+                  "props": { "icon": "clock", "title": "{@w.changes}", "count": "{@changes.items|count}" },
+                  "children": [
+                    { "type": "Text", "props": { "text": "{@w.compared_with}", "style": "small", "tone": "mut" }, "origin": "simulated" },
+                    { "type": "OriginBadge", "props": { "origin": "{@changes.since.origin}", "source": "{@changes.since.note}" } },
+                    { "type": "Use", "props": { "part": "changed", "args": { "title": "{@w.what_changed}", "kind": "change" } } },
+                    { "type": "Use", "props": { "part": "changed", "args": { "title": "{@w.new_things_that_need}", "kind": "problem" } } },
+                    { "type": "Use", "props": { "part": "changed", "args": { "title": "{@w.waiting_for_your_decision}", "kind": "decision" } } },
+                    {
+                      "type": "Row",
+                      "props": { "style": "tools", "wrap": true },
+                      "children": [
+                        {
+                          "id": "seen",
+                          "type": "Button",
+                          "props": { "label": "{@w.seen}", "variant": "primary", "hint": "{@w.seen_hint}" },
+                          "on": { "click": [{ "do": "markSeen" }] },
+                          "origin": "recorded",
+                          "plan": { "phase": "S4", "status": "planned", "pulse": "ui/src/solution/visits.rs Visit::from_snapshot" }
+                        },
+                        { "type": "Text", "props": { "text": "{@w.you_last_looked_at}", "style": "small", "tone": "mut" }, "origin": "simulated" }
+                      ]
+                    }
+                  ],
+                  "origin": "declared",
+                  "plan": { "phase": "S4", "status": "partial", "pulse": "ui/src/solution/visits.rs" }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "S4",
+        "status": "planned",
+        "pulse": "ui/src/solution/startup.rs; ui/src/solution/visits.rs",
+        "note": "Visual Studio style start page: recent items on the left, what changed and how to start on the right."
+      }
+    }
+  ],
+  "parts": {
+    "changed": {
+      "props": { "title": "text", "kind": "value" },
+      "view": [
+        { "type": "Label", "props": { "text": "{@title}" } },
+        {
+          "type": "Repeat",
+          "props": { "over": "@changes.items", "as": "c", "where": { "path": "@c.kind", "eq": "@kind" } },
+          "template": [{ "type": "Use", "props": { "component": "parts.change", "args": { "change": "@c" } } }],
+          "origin": "declared"
+        }
+      ]
+    }
+  }
+}

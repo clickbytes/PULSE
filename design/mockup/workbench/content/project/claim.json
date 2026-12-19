@@ -1,0 +1,186 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The claim: what it says, where it applies, how it is tested, and what speaks for and against it.",
+  "origin": "declared",
+  "source": "fixtures/seed/manifest.json; fixtures/seed/history.json",
+  "content": {
+    "id": "C-017",
+    "disagrees": "F-057",
+    "short": "Follows exp(s) within 0.2%",
+    "why": [
+      {
+        "icon": "branch",
+        "text": "Result F-057 found point S013 over the limit (0.34% against 0.2%).",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json revision_history[1]"
+      },
+      {
+        "icon": "branch",
+        "text": "Version 2 has applied to the whole range since step R-023.",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[1]; fixtures/seed/expected.json"
+      },
+      {
+        "icon": "branch",
+        "text": "The only supporting result, F-042, uses the same 9 points as the result that disagrees, so the two are not added up.",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[0], runs[1].shared_inputs"
+      },
+      {
+        "icon": "branch",
+        "text": "Nobody has written down a judgement of version 2. “Challenged” is what the history file says at step R-041.",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[7]"
+      }
+    ],
+    "statement": {
+      "text": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+      "origin": "recorded",
+      "source": "fixtures/seed/manifest.json claim.text",
+      "plain": {
+        "before": "In plain words: for every",
+        "after": "from −0.02 to 0.02, the measured value differs from exp(s), the exponential function of s, by at most 0.2% of exp(s).",
+        "term": {
+          "label": "s",
+          "meaning": "s is the scan parameter: the number that is varied from point to point, from −0.02 to 0.02 in steps of 0.0025."
+        },
+        "origin": "simulated",
+        "source": "A reading written for the mockup to help the reader. It is not a record and not part of the claim."
+      }
+    },
+    "quantifier": {
+      "text": "For every s in the range (a statement about the whole range, not only about the points measured).",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json revision_history[1]: scope 'entire restricted interval'",
+      "note": "PULSE term: quantifier. The description file has no separate field for it; this reading follows the range written there."
+    },
+    "scope": {
+      "text": "the whole range from −0.02 to 0.02",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json revision_history[1]; grid fixtures/seed/manifest.json grid start -0.02, end 0.02",
+      "timing": {
+        "id": "t-scope2",
+        "what": "scope",
+        "rev": "@2",
+        "label": "after data · R-019 → R-023",
+        "tone": "amber",
+        "short": "after data",
+        "detail": "Scope @2 (R-023) was written after R-019, a result that showed a violation outside the later domain. Raw file unavailable.",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[4], milestones[5], revision_history[1] (the order is declared, not recorded by PULSE)",
+        "doc": "Timeline"
+      }
+    },
+    "criterion": {
+      "text": "the difference from exp(s) is at most 0.2% (rule ‘compare with exp(s), limit 0.2%’, measured in percent, absolute)",
+      "origin": "recorded",
+      "source": "fixtures/seed/manifest.json rule, unit, threshold, comparison",
+      "timing": {
+        "id": "t-crit",
+        "what": "criterion",
+        "rev": "@2",
+        "label": "before data · R-009 → R-014",
+        "tone": "mut",
+        "short": "before data",
+        "detail": "The tolerance was declared at R-009, before the first comparison at R-014.",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[2], milestones[3] (the order is declared)",
+        "doc": "Timeline"
+      }
+    },
+    "assumptions": {
+      "text": "None written down for version 2.",
+      "origin": "absent",
+      "source": "fixtures/seed/manifest.json has no assumptions field",
+      "related": "Earlier steps: R-005 “Reference fixed at exp(s).” · R-009 “Tolerance declared before comparison.” (described)",
+      "relatedSource": "fixtures/seed/history.json milestones[1], milestones[2]"
+    },
+    "balance": [
+      {
+        "id": "F-042",
+        "role": "supports",
+        "tone": "green",
+        "icon": "check",
+        "text": "Coarse grid: all 9 points within the limit, largest difference 0.16%. Only some of the points.",
+        "run": "run RUN-031 (only described)",
+        "coverage": "9 of 17 points · points of the grid only",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[0]; fixtures/seed/expected.json coarse",
+        "doc": "F-042",
+        "color": "kind-finding"
+      },
+      {
+        "id": "F-057",
+        "role": "disagrees",
+        "tone": "pink",
+        "icon": "alert",
+        "text": "Fine grid: point S013 is 0.34% over the limit of 0.2%.",
+        "run": "run RUN-041 (only described)",
+        "coverage": "all 17 points",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[1]; fixtures/seed/expected.json fine",
+        "doc": "F-057",
+        "color": "kind-conflict"
+      }
+    ],
+    "shared": {
+      "text": "These two results use the same 9 points, so they are not separate confirmations. They are listed side by side and not added up.",
+      "origin": "computed",
+      "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views"
+    },
+    "qualifiers": [
+      {
+        "label": "Range narrowed after a failed test (steps R-019 → R-023)",
+        "tone": "amber",
+        "text": "The claim was narrowed at step R-023, after a wider test failed at step R-019. The data of that test are missing.",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[4], [5]"
+      },
+      {
+        "label": "No separate confirmation yet",
+        "tone": "amber",
+        "text": "The only supporting result uses the same 9 points as the result that disagrees.",
+        "origin": "computed",
+        "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views"
+      },
+      {
+        "label": "The last review is out of date",
+        "tone": "amber",
+        "text": "It was made at step R-031; result F-057 came later, at step R-041.",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[6], [7]"
+      }
+    ],
+    "qualifierStale": {
+      "label": "Out of date: the data changed",
+      "tone": "amber",
+      "text": "Example only: if seed.csv were replaced, the checks behind results F-042 and F-057 would be out of date.",
+      "origin": "simulated",
+      "source": "HYPOTHETICAL: no newer seed.csv exists in fixtures/seed. Rule it would follow: Observation.input_hash and FrozenInput.hash (src/verification.rs) compared with the hash of the current file. Switch: state seedCsv."
+    },
+    "header": {
+      "line": "Claim C-017, version 2 · current since step R-023",
+      "status": "Challenged: a result disagrees",
+      "tone": "pink",
+      "narrowed": {
+        "label": "Range narrowed after a failed test",
+        "steps": "steps R-019 → R-023",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones R-019, R-023"
+      }
+    },
+    "lens": [
+      {
+        "text": "1 result supports it (on the same data as the one that disagrees)",
+        "do": [{ "do": "select", "id": "F-042" }, { "do": "hover", "id": "F-042" }]
+      },
+      { "text": "1 disagrees", "do": [{ "do": "select", "id": "F-057" }, { "do": "hover", "id": "F-057" }] },
+      {
+        "text": "Checked at 9 of 17 points",
+        "hint": "The supporting result F-042 covers 9 of the 17 points (the coarse grid). PULSE term: coverage.",
+        "do": [{ "do": "show", "panel": "checks" }]
+      },
+      { "text": "Its history has 8 steps", "do": [{ "do": "open", "doc": "Timeline", "select": { "id": "C-017" } }] }
+    ]
+  }
+}

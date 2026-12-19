@@ -1,0 +1,196 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.compare",
+  "kind": "page",
+  "doc": "Two versions of the claim next to each other.",
+  "origin": "static",
+  "props": { "doc": "value" },
+  "input": { "claim": "project.claim.id", "versions": "project.versions" },
+  "commands": ["open", "select"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "strip" },
+          "children": [
+            {
+              "id": "code",
+              "type": "Token",
+              "props": { "text": "{@claim}", "color": "kind-claim" },
+              "on": { "click": [{ "do": "select", "id": "@claim" }] }
+            },
+            { "type": "Text", "props": { "text": "{@w.compare_version_1_and}", "style": "small", "tone": "mut" } },
+            { "type": "Spacer" },
+            {
+              "id": "claim",
+              "type": "Button",
+              "props": { "label": "{@w.claim}", "variant": "soft" },
+              "on": { "click": [{ "do": "open", "doc": "@claim", "select": { "id": "@claim" } }] }
+            },
+            {
+              "id": "impact",
+              "type": "Button",
+              "props": { "label": "{@w.impact}", "variant": "soft" },
+              "on": { "click": [{ "do": "open", "doc": "@claim", "view": { "impact": true } }] },
+              "plan": { "phase": "S3", "status": "planned", "pulse": "src/solution/relations.rs" }
+            }
+          ]
+        },
+        { "type": "Text", "props": { "text": "{@versions.title}", "style": "h2" } },
+        { "type": "Text", "props": { "text": "{@w.each_side_shows_its}", "style": "p" } },
+        {
+          "id": "sides",
+          "type": "Columns",
+          "props": { "widths": ["1fr", "1fr"], "gap": 14 },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@versions.items", "as": "v" },
+              "template": [{ "type": "Use", "props": { "part": "side", "args": { "v": "@v" } } }]
+            }
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S3",
+            "status": "planned",
+            "pulse": "src/solution/compare.rs; ui/src/solution/comparison.rs",
+            "note": "Side-by-side comparison in two editor groups or one editor with two columns."
+          }
+        },
+        {
+          "id": "differences",
+          "type": "Card",
+          "props": { "icon": "branch", "title": "{@w.differences}" },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@versions.diff", "as": "d", "where": { "path": "@d.about", "eq": "text" } },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": { "style": "line", "wrap": true },
+                  "children": [
+                    { "type": "Text", "props": { "text": "{@d.field}", "style": "small", "tone": "mut" } },
+                    { "type": "Use", "props": { "part": "difference", "args": { "d": "@d" } } }
+                  ]
+                }
+              ]
+            }
+          ],
+          "origin": "declared"
+        },
+        {
+          "id": "results",
+          "type": "Card",
+          "props": { "icon": "link", "title": "{@w.results}" },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@versions.diff", "as": "d", "where": { "path": "@d.about", "eq": "results" } },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": { "style": "line", "wrap": true },
+                  "children": [{ "type": "Use", "props": { "part": "difference", "args": { "d": "@d" } } }]
+                }
+              ]
+            },
+            { "type": "Text", "props": { "text": "{@versions.resultsNote}", "style": "small", "tone": "mut" }, "origin": "static" }
+          ],
+          "origin": "declared"
+        },
+        {
+          "id": "limits",
+          "type": "Notice",
+          "props": { "tone": "info", "icon": "alert", "caption": "{@w.limits_caption}", "title": "{@w.limits}", "text": "{@w.limits_2}" },
+          "origin": "declared"
+        },
+        {
+          "id": "review",
+          "type": "Button",
+          "props": { "label": "{@w.review}", "variant": "soft" },
+          "on": { "click": [{ "do": "open", "doc": "Review", "select": { "id": "@claim", "review": 2 } }] },
+          "origin": "computed"
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "src/solution/compare.rs; ui/src/solution/comparison.rs; docs/CLAIM-COMPARISON.md",
+        "note": "Diff between two revisions of a claim, with evidence."
+      }
+    }
+  ],
+  "parts": {
+    "difference": {
+      "props": { "d": "value" },
+      "view": [
+        { "type": "Diff", "props": { "kind": "{@d.kind}", "text": "{@d.text}" } },
+        { "type": "Spacer" },
+        { "type": "OriginBadge", "props": { "origin": "{@d.origin}", "source": "{@d.source}" } }
+      ]
+    },
+    "side": {
+      "props": { "v": "value" },
+      "view": [
+        {
+          "type": "Card",
+          "props": { "icon": "file", "title": "{@v.chip}", "count": "{@v.rev}" },
+          "children": [
+            { "type": "KeyValue", "props": { "key": "{@w.step}", "value": "{@v.milestone}" } },
+            { "type": "Text", "props": { "text": "{@v.milestoneText}", "style": "small", "tone": "mut" } },
+            {
+              "type": "KeyValue",
+              "props": { "key": "{@w.where_it_applies}", "value": "{@v.scope}" },
+              "slots": { "after": [{ "type": "OriginBadge", "props": { "origin": "declared", "source": "{@v.scopeSource}" } }] }
+            },
+            {
+              "type": "Row",
+              "props": { "style": "tools", "wrap": true },
+              "children": [
+                { "type": "Pill", "props": { "text": "{@v.timing.label}", "tone": "{@v.timing.tone}" } },
+                { "type": "Text", "props": { "text": "{@v.timing.detail}", "style": "small", "tone": "mut" } },
+                { "type": "OriginBadge", "props": { "origin": "{@v.timing.origin}", "source": "{@v.timing.source}" } }
+              ]
+            },
+            {
+              "type": "KeyValue",
+              "props": { "key": "{@w.what_it_says}", "value": "{@v.statement}" },
+              "slots": { "after": [{ "type": "OriginBadge", "props": { "origin": "{@v.statementOrigin}", "source": "{@v.statementSource}" } }] }
+            },
+            {
+              "type": "Text",
+              "when": { "path": "@v.protoStatement", "truthy": true },
+              "props": { "text": "{@v.protoStatement}", "style": "small", "tone": "mut" },
+              "origin": "simulated"
+            },
+            {
+              "type": "KeyValue",
+              "props": { "key": "{@w.how_it_is_tested}", "value": "{@v.criterion}" },
+              "slots": { "after": [{ "type": "OriginBadge", "props": { "origin": "{@v.criterionOrigin}", "source": "{@v.criterionSource}" } }] }
+            },
+            {
+              "type": "Row",
+              "props": { "style": "tools", "wrap": true },
+              "children": [
+                { "type": "Pill", "props": { "text": "{@v.criterionTiming.label}", "tone": "mut" } },
+                { "type": "OriginBadge", "props": { "origin": "{@v.criterionTiming.origin}", "source": "{@v.criterionTiming.source}" } }
+              ]
+            },
+            {
+              "type": "KeyValue",
+              "props": { "key": "{@w.results_2}", "value": "{@v.evidence}" },
+              "slots": { "after": [{ "type": "OriginBadge", "props": { "origin": "{@v.evidenceOrigin}", "source": "{@v.evidenceSource}" } }] }
+            }
+          ],
+          "origin": "declared"
+        }
+      ]
+    }
+  }
+}

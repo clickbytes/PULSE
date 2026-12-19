@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The keyboard shortcuts as the help box lists them. The keys that work are in mockup.json.",
+  "origin": "declared",
+  "content": [
+    { "keys": "Ctrl+P", "text": "Search or type a command" },
+    { "keys": "Ctrl+Shift+P", "text": "Search or type a command (commands)" },
+    { "keys": "Ctrl+B", "text": "Show or hide the left panel" },
+    { "keys": "Ctrl+J", "text": "Show or hide the bottom panel" },
+    { "keys": "F4", "text": "Show or hide Details" },
+    { "keys": "Ctrl+Shift+M", "text": "Show what needs attention" },
+    { "keys": "Ctrl+Shift+E", "text": "Show the project" },
+    { "keys": "Ctrl+Shift+F", "text": "Find" },
+    { "keys": "Ctrl+Shift+G", "text": "Show what changed" },
+    { "keys": "Ctrl+\\", "text": "Split the page in two" },
+    { "keys": "F12", "text": "Go to this item" },
+    { "keys": "Alt+F12", "text": "Quick look at this item" },
+    { "keys": "Shift+F12", "text": "Where is this used?" },
+    { "keys": "Ctrl+.", "text": "What you can do about the selected problem" },
+    { "keys": "Esc", "text": "Close the box that is open" },
+    { "keys": "Alt+Left / Alt+Right", "text": "Back and forward (not in the mockup)" },
+    { "keys": "Ctrl+W / Ctrl+Tab", "text": "Close a page, switch pages (not in the mockup)" },
+    { "keys": "Alt+F", "text": "Show what each part of the window follows" }
+  ]
+}

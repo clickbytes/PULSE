@@ -1,0 +1,84 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.history",
+  "kind": "page",
+  "doc": "The steps of the claim, one after another.",
+  "origin": "declared",
+  "props": { "doc": "value" },
+  "input": { "claim": "project.claim", "steps": "project.steps" },
+  "state": { "version": { "type": "number?", "default": null, "from": "@steps.last", "doc": "The picked step; the page opens at the last one." } },
+  "commands": ["toast", "viewAsOf"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "children": [
+        { "type": "Label", "props": { "text": "{@w.claim_history}" } },
+        { "type": "Text", "props": { "text": "{@claim.short}", "style": "h2" } },
+        { "type": "Text", "props": { "text": "{@w.pick_a_step_to}", "style": "p" } },
+        {
+          "id": "timeline",
+          "type": "Timeline",
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@steps.items", "as": "s" },
+              "template": [
+                {
+                  "type": "TimelineItem",
+                  "props": { "token": "{@s.rid}", "title": "{@s.state}", "text": "{@s.why}", "selected": { "path": "@s.i", "eq": "$version" } },
+                  "on": { "click": [{ "do": "set", "state": "$version", "value": "@s.i" }] }
+                }
+              ]
+            }
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/lineage/history.rs",
+            "note": "Eight milestones in file order, no dates. Declared, not executed."
+          }
+        },
+        {
+          "type": "Row",
+          "props": { "style": "strip" },
+          "children": [
+            {
+              "id": "prev",
+              "type": "Button",
+              "props": { "label": "←" },
+              "on": { "click": [{ "do": "set", "state": "$version", "value": "@steps.items[$version].prev" }] }
+            },
+            {
+              "id": "slider",
+              "type": "Slider",
+              "props": { "label": "{@w.slider}", "value": "$version", "min": 0, "max": "{@steps.last}", "step": 1 }
+            },
+            {
+              "id": "next",
+              "type": "Button",
+              "props": { "label": "→" },
+              "on": { "click": [{ "do": "set", "state": "$version", "value": "@steps.items[$version].next" }] }
+            },
+            {
+              "id": "as_of",
+              "type": "Button",
+              "props": { "label": "{@w.as_of}", "variant": "soft", "hint": "{@w.as_of_hint}" },
+              "on": { "click": [{ "do": "viewAsOf", "step": "@steps.items[$version].rid" }, { "do": "toast", "text": "{@w.as_of_done}" }] },
+              "plan": { "phase": "S4", "status": "planned", "pulse": "src/retro.rs; journal sequence cut" }
+            }
+          ]
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "ui/src/solution/lineage/history.rs; ui/src/solution/board/experiments.rs",
+        "note": "History of claim C-017: milestones R-003 to R-041 from fixtures/seed/history.json."
+      }
+    }
+  ]
+}

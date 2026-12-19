@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json#/$defs/context",
+  "doc": "The open lab and the pages opened in it.",
+  "state": {
+    "groups": {
+      "type": "groups",
+      "default": [{ "docs": ["Start", "C-017"], "doc": "C-017" }, { "docs": [], "doc": null }],
+      "doc": "The two groups of pages: their tabs in order, and the page in front."
+    },
+    "group": { "type": "number", "default": 0, "doc": "The group with the keyboard; a new page opens there." },
+    "split": { "type": "flag", "default": false, "doc": "Two groups stand side by side (Ctrl+\\)." },
+    "folders": { "type": "text", "default": "found", "doc": "EXAMPLE switch: \"missing\" shows the lab as if the folder of SYNAPSE were not found." },
+    "seenAt": { "type": "text", "default": "R-031", "doc": "The step of the last confirmed look. Seeing is not a judgement." },
+    "tree": {
+      "type": "tree",
+      "default": { "mode": "topic", "folded": { "SYNAPSE": true } },
+      "doc": "How the lab tree is shown, by topic or as files, and which of its rows are folded."
+    }
+  }
+}

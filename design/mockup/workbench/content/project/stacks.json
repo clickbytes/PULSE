@@ -1,0 +1,339 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The steps a thing went through before it got here, newest first.",
+  "origin": "computed",
+  "content": {
+    "S013": {
+      "text": "Comes from seed.csv, point S013, checked with the rule ‘compare with exp(s), limit 0.2%’.",
+      "count": 6,
+      "steps": [
+        {
+          "kind": "Result",
+          "id": "+0.34%",
+          "label": "difference from exp(s) at point S013: +0.34% (limit 0.2%)",
+          "origin": "computed",
+          "source": "fixtures/seed/expected.json fine.sample S013"
+        },
+        {
+          "kind": "Point",
+          "id": "S013",
+          "label": "s = 0.0125 · measured 1.01602 · fine grid",
+          "origin": "recorded",
+          "source": "fixtures/seed/seed.csv",
+          "doc": "Data"
+        },
+        {
+          "kind": "Grid",
+          "id": "fine",
+          "label": "17 points S000–S016; S013 is not on the coarse grid",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.fine",
+          "doc": "Data"
+        },
+        {
+          "kind": "Data set",
+          "id": "D-031@1",
+          "label": "seed.csv · 17 rows · file fingerprint 4542a486… (shows the file has not changed)",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json",
+          "doc": "Data"
+        },
+        {
+          "kind": "Run",
+          "id": "RUN-041",
+          "label": "only described · fine grid · result F-057",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[1]",
+          "doc": "R-041"
+        },
+        {
+          "kind": "Method",
+          "id": "grid-comparison@1",
+          "label": "Compare the coarse and fine grids of one data set",
+          "origin": "declared",
+          "source": "docs/examples/experiments/annotated.solution.json",
+          "doc": "EXP-03"
+        }
+      ]
+    },
+    "C-017": {
+      "text": "Written in the project’s description file, and rewritten once; checked with the rule ‘compare with exp(s), limit 0.2%’.",
+      "count": 5,
+      "steps": [
+        {
+          "kind": "Claim",
+          "id": "C-017@2",
+          "label": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json claim",
+          "doc": "C-017"
+        },
+        {
+          "kind": "Version",
+          "id": "@2 from R-023",
+          "label": "version 2: applies to the whole range",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json revision_history[1]",
+          "doc": "Timeline"
+        },
+        {
+          "kind": "Version",
+          "id": "@1 from R-014",
+          "label": "version 1: applies to sampled points",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json revision_history[0]",
+          "doc": "Compare"
+        },
+        {
+          "kind": "Rule",
+          "id": "exp-v1",
+          "label": "limit 0.2% · difference measured in percent · absolute",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json rule",
+          "doc": "Data"
+        },
+        {
+          "kind": "Data set",
+          "id": "D-031@1",
+          "label": "seed.csv · 17 rows · file fingerprint 4542a486… (shows the file has not changed)",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json",
+          "doc": "Data"
+        }
+      ]
+    },
+    "F-042": {
+      "text": "Comes from run RUN-031 (only described) on the coarse grid of seed.csv.",
+      "count": 5,
+      "steps": [
+        {
+          "kind": "Result",
+          "id": "F-042",
+          "label": "supports claim C-017, version 2 · only some of the points",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[0]",
+          "doc": "F-042"
+        },
+        {
+          "kind": "Run",
+          "id": "RUN-031",
+          "label": "only described · coarse grid",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[0]",
+          "doc": "R-031"
+        },
+        {
+          "kind": "Grid",
+          "id": "coarse",
+          "label": "9 points, every second row",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.coarse",
+          "doc": "Data"
+        },
+        {
+          "kind": "Data set",
+          "id": "D-031@1",
+          "label": "seed.csv · 17 rows · file fingerprint 4542a486… (shows the file has not changed)",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json",
+          "doc": "Data"
+        },
+        {
+          "kind": "Method",
+          "id": "grid-comparison@1",
+          "label": "Compare the coarse and fine grids of one data set",
+          "origin": "declared",
+          "source": "docs/examples/experiments/annotated.solution.json",
+          "doc": "EXP-03"
+        }
+      ]
+    },
+    "F-057": {
+      "text": "Comes from run RUN-041 (only described) on the fine grid of seed.csv.",
+      "count": 5,
+      "steps": [
+        {
+          "kind": "Result",
+          "id": "F-057",
+          "label": "disagrees with claim C-017, version 2 · point S013",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[1]",
+          "doc": "F-057"
+        },
+        {
+          "kind": "Run",
+          "id": "RUN-041",
+          "label": "only described · fine grid · point S013",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[1]",
+          "doc": "R-041"
+        },
+        {
+          "kind": "Grid",
+          "id": "fine",
+          "label": "17 points; uses the same 9 points as run RUN-031",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.fine",
+          "doc": "Data"
+        },
+        {
+          "kind": "Data set",
+          "id": "D-031@1",
+          "label": "seed.csv · 17 rows · file fingerprint 4542a486… (shows the file has not changed)",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json",
+          "doc": "Data"
+        },
+        {
+          "kind": "Method",
+          "id": "grid-comparison@1",
+          "label": "Compare the coarse and fine grids of one data set",
+          "origin": "declared",
+          "source": "docs/examples/experiments/annotated.solution.json",
+          "doc": "EXP-03"
+        }
+      ]
+    },
+    "R-031": {
+      "text": "Described in the history file; it reads the coarse grid of seed.csv.",
+      "count": 5,
+      "steps": [
+        {
+          "kind": "Run",
+          "id": "RUN-031",
+          "label": "only described · at step R-031",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[0]",
+          "doc": "R-031"
+        },
+        {
+          "kind": "Grid",
+          "id": "coarse",
+          "label": "9 points S000, S002 … S016",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.coarse",
+          "doc": "Data"
+        },
+        {
+          "kind": "Data set",
+          "id": "D-031@1",
+          "label": "seed.csv · 17 rows · file fingerprint 4542a486… (shows the file has not changed)",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json",
+          "doc": "Data"
+        },
+        {
+          "kind": "Experiment",
+          "id": "EXP-03",
+          "label": "experiment seed-grid, as described in the history file",
+          "origin": "declared",
+          "source": "docs/examples/experiments/history.solution.json",
+          "doc": "EXP-03"
+        },
+        {
+          "kind": "Method",
+          "id": "grid-comparison@1",
+          "label": "Compare the coarse and fine grids of one data set",
+          "origin": "declared",
+          "source": "docs/examples/experiments/annotated.solution.json",
+          "doc": "EXP-03"
+        }
+      ]
+    },
+    "R-041": {
+      "text": "Described in the history file; it reads the fine grid of seed.csv.",
+      "count": 5,
+      "steps": [
+        {
+          "kind": "Run",
+          "id": "RUN-041",
+          "label": "only described · at step R-041 · point S013",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[1]",
+          "doc": "R-041"
+        },
+        {
+          "kind": "Same data",
+          "id": "RUN-031",
+          "label": "9 points common to both runs: not separate confirmations",
+          "origin": "computed",
+          "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views",
+          "doc": "R-031"
+        },
+        {
+          "kind": "Grid",
+          "id": "fine",
+          "label": "17 points S000–S016",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.fine",
+          "doc": "Data"
+        },
+        {
+          "kind": "Data set",
+          "id": "D-031@1",
+          "label": "seed.csv · 17 rows · file fingerprint 4542a486… (shows the file has not changed)",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json",
+          "doc": "Data"
+        },
+        {
+          "kind": "Method",
+          "id": "grid-comparison@1",
+          "label": "Compare the coarse and fine grids of one data set",
+          "origin": "declared",
+          "source": "docs/examples/experiments/annotated.solution.json",
+          "doc": "EXP-03"
+        }
+      ]
+    },
+    "D-031": {
+      "text": "The file seed.csv with 17 rows, listed in the project’s description file.",
+      "count": 3,
+      "steps": [
+        {
+          "kind": "Data set",
+          "id": "D-031@1",
+          "label": "the name D-031 stands for the file seed.csv",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json dataset",
+          "doc": "Data"
+        },
+        {
+          "kind": "File",
+          "id": "seed.csv",
+          "label": "columns id, s, observed, grid · 17 rows",
+          "origin": "recorded",
+          "source": "fixtures/seed/seed.csv"
+        },
+        {
+          "kind": "Description file",
+          "id": "manifest.json",
+          "label": "description file, version 1 · made-up test data",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json"
+        }
+      ]
+    },
+    "H-03": {
+      "text": "Only mentioned as the target of a link; nothing is written down about it.",
+      "count": 2,
+      "steps": [
+        {
+          "kind": "Hypothesis",
+          "id": "H-03",
+          "label": "not written down anywhere: there is no record of this hypothesis",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[2]"
+        },
+        {
+          "kind": "Link",
+          "id": "C-017@2 tests H-03",
+          "label": "“one observable only”",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[2]",
+          "doc": "C-017"
+        }
+      ]
+    }
+  }
+}

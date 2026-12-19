@@ -1,0 +1,51 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.records",
+  "kind": "panel",
+  "doc": "The records of a classic repository, by kind.",
+  "origin": "recorded",
+  "input": { "repository": "lab.repository" },
+  "state": { "folded": { "type": "map", "default": {}, "doc": "Kinds that are folded, by their key." } },
+  "commands": ["toast"],
+  "view": [
+    {
+      "id": "tree",
+      "type": "ViewPane",
+      "props": { "title": "{@repository.kind} · {@repository.repo}", "grow": true },
+      "children": [
+        { "type": "Text", "props": { "text": "{@repository.note}", "style": "small", "tone": "mut" }, "origin": "recorded" },
+        {
+          "type": "Repeat",
+          "props": { "over": "@repository.groups", "as": "g" },
+          "template": [
+            {
+              "type": "TreeItem",
+              "props": {
+                "icon": "{@g.icon}",
+                "label": "{@g.label}",
+                "twisty": true,
+                "expanded": { "not": { "path": "$folded[@g.key]", "truthy": true } }
+              },
+              "on": { "click": [{ "do": "toggle", "state": "$folded[@g.key]" }] },
+              "slots": { "after": [{ "type": "Count", "props": { "value": "{@g.count}" } }] }
+            },
+            {
+              "type": "Repeat",
+              "when": { "not": { "path": "$folded[@g.key]", "truthy": true } },
+              "props": { "over": "@g.items", "as": "i" },
+              "template": [
+                {
+                  "type": "TreeItem",
+                  "props": { "icon": "file", "label": "{@i.id}", "level": "1", "description": "{@i.title}{@i.note}" },
+                  "on": { "click": [{ "do": "toast", "text": "{@w.classic_record_its_page_done}" }] }
+                }
+              ]
+            }
+          ],
+          "origin": "recorded"
+        }
+      ],
+      "origin": "recorded"
+    }
+  ]
+}

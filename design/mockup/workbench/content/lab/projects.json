@@ -1,0 +1,121 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The overview of each project of the lab. SYNAPSE-missing is SYNAPSE when its folder is not found.",
+  "origin": "recorded",
+  "source": "docs/examples/experiments/history.solution.json; fixtures/seed; fixtures/synapse; docs/EXPLORER-PL.md",
+  "content": {
+    "SEED": {
+      "name": "SEED",
+      "state": "Its claim is challenged",
+      "tone": "pink",
+      "question": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
+      "questionSay": "Does checking the points in between change the answer?",
+      "claim": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+      "claimSay": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+      "claimRef": "Claim C-017, version 2",
+      "method": "Compare the coarse and fine views of one dataset. Check absolute residuals at the points included in each view.",
+      "methodSay": "Compare a check at 9 points with a check at 17 points of the same data.",
+      "lost": "",
+      "decisions": "y",
+      "parts": [
+        {
+          "label": "seed.csv",
+          "detail": "17 measured points",
+          "icon": "grid",
+          "color": "kind-dataset",
+          "right": "found",
+          "tone": "mut",
+          "opens": { "doc": "Data", "select": { "id": "D-031" }, "view": { "series": "both" } }
+        },
+        {
+          "label": "seed-data",
+          "detail": "fixtures/seed",
+          "icon": "folder",
+          "color": "mut",
+          "right": "found",
+          "tone": "mut",
+          "opens": { "select": { "id": "folder-seed" } }
+        }
+      ],
+      "says": [],
+      "claimOpens": { "doc": "C-017", "select": { "id": "C-017" } },
+      "origin": "recorded",
+      "source": "docs/examples/experiments/history.solution.json; fixtures/seed/manifest.json"
+    },
+    "SYNAPSE": {
+      "name": "SYNAPSE",
+      "state": "1 point is over the limit",
+      "tone": "pink",
+      "question": "Which recorded workloads exceed their individual latency budgets?",
+      "questionSay": "Which tasks took longer than they were allowed?",
+      "claim": "Each workload stays within its latency budget.",
+      "claimSay": "No task takes longer than the time it was given.",
+      "claimRef": "Claim C-017 of SYNAPSE, version 2",
+      "method": "Subtract the assigned budget from each measured latency. Inspect positive differences.",
+      "methodSay": "Take the measured time and subtract the allowed time. A result above zero is over the limit.",
+      "lost": "",
+      "decisions": "",
+      "parts": [
+        {
+          "label": "synapse.csv",
+          "detail": "3 measured points",
+          "icon": "grid",
+          "color": "kind-dataset",
+          "right": "found",
+          "tone": "mut",
+          "opens": { "select": { "id": "SYNAPSE/D-031" } }
+        },
+        {
+          "label": "synapse-data",
+          "detail": "fixtures/synapse",
+          "icon": "folder",
+          "color": "mut",
+          "right": "found",
+          "tone": "mut",
+          "opens": { "select": { "id": "folder-synapse" } }
+        }
+      ],
+      "says": [
+        {
+          "text": "Point S002 took 16 ms. It was allowed 12 ms.",
+          "detail": "over by 4 ms; the other 2 points are within the limit",
+          "opens": { "select": { "id": "SYNAPSE/D-031" } }
+        }
+      ],
+      "claimOpens": { "doc": "SYNAPSE", "select": { "id": "SYNAPSE/C-017" } },
+      "origin": "recorded",
+      "source": "docs/examples/experiments/history.solution.json; fixtures/synapse/manifest.json"
+    },
+    "SYNAPSE-missing": {
+      "name": "SYNAPSE",
+      "state": "Cannot be read: a folder is missing",
+      "tone": "amber",
+      "question": "Which recorded workloads exceed their individual latency budgets?",
+      "questionSay": "Which tasks took longer than they were allowed?",
+      "claim": "",
+      "claimSay": "",
+      "claimRef": "",
+      "method": "Subtract the assigned budget from each measured latency. Inspect positive differences.",
+      "methodSay": "Take the measured time and subtract the allowed time. A result above zero is over the limit.",
+      "lost": "The claim, the data and the checks of this project are in that folder, so PULSE cannot show them. The question and the method are in the lab file and are still here. Nothing was deleted.",
+      "decisions": "",
+      "parts": [
+        {
+          "label": "synapse-data",
+          "detail": "looked in fixtures/synapse",
+          "icon": "folder",
+          "color": "mut",
+          "right": "not found",
+          "tone": "amber",
+          "opens": { "select": { "id": "folder-synapse" } }
+        }
+      ],
+      "says": [],
+      "claimOpens": {},
+      "lostTitle": "Folder synapse-data was not found",
+      "lostFolder": "folder-synapse",
+      "origin": "simulated",
+      "source": "EXAMPLE STATE: folders = missing"
+    }
+  }
+}

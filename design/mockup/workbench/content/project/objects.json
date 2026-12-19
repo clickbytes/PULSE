@@ -1,0 +1,352 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "What Details says about a thing of the project: its name, version, state and links.",
+  "origin": "declared",
+  "source": "fixtures/seed",
+  "content": {
+    "C-017": {
+      "chip": "C-017",
+      "name": "Follows exp(s) within 0.2%",
+      "say": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+      "sayOrigin": "simulated",
+      "color": "kind-claim",
+      "kind": "Claim",
+      "icon": "target",
+      "title": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+      "rev": "version 2",
+      "revNote": "current since step R-023; version 1 from step R-014",
+      "status": "Challenged: a result disagrees",
+      "statusNote": "described at step R-041; nobody has judged it",
+      "origin": "recorded",
+      "source": "fixtures/seed/manifest.json claim; revisions: fixtures/seed/history.json revision_history",
+      "doc": "C-017",
+      "relations": [
+        {
+          "text": "← supported by",
+          "other": "F-042",
+          "note": "only some of the points",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[0]",
+          "opens": { "doc": "F-042", "select": { "id": "F-042" }, "rows": ["SEED", "SEED/r"] }
+        },
+        {
+          "text": "← disagrees with",
+          "other": "F-057",
+          "note": "point S013",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[1]",
+          "opens": { "doc": "F-057", "select": { "id": "F-057" }, "rows": ["SEED", "SEED/r"] }
+        },
+        {
+          "text": "is tested by",
+          "other": "H-03",
+          "note": "one observable only",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[2]",
+          "opens": { "doc": "H-03", "select": { "id": "H-03" }, "rows": ["SEED", "SEED/q"] }
+        },
+        {
+          "text": "← earlier version",
+          "other": "C-017 v1",
+          "note": "applied to sampled points",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json revision_history[0]",
+          "opens": { "doc": "Compare", "rows": ["SEED"] }
+        }
+      ]
+    },
+    "F-042": {
+      "chip": "F-042",
+      "name": "Coarse grid fits",
+      "say": "At the 9 points of the coarse grid the differences stay within the limit.",
+      "sayOrigin": "",
+      "color": "kind-finding",
+      "kind": "Result",
+      "icon": "check",
+      "title": "Coarse grid: all 9 points within 0.2%, largest difference 0.16%",
+      "rev": "no version",
+      "revNote": "a result of the run RUN-031, which is only described",
+      "status": "supports claim C-017",
+      "statusNote": "only some of the points",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json runs[0].finding, relations[0]; numbers: fixtures/seed/expected.json coarse",
+      "doc": "F-042",
+      "relations": [
+        {
+          "text": "→ supports",
+          "other": "C-017@2",
+          "note": "only some of the points",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[0]",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" }, "rows": ["SEED", "SEED/c"] }
+        },
+        {
+          "text": "← came from",
+          "other": "RUN-031",
+          "note": "only described",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[0]",
+          "opens": { "doc": "R-031", "select": { "id": "R-031" }, "rows": ["SEED", "SEED/e", "SEED/EXP-03"] }
+        },
+        {
+          "text": "uses the same data as",
+          "other": "F-057",
+          "note": "9 points (RUN-031 is part of RUN-041)",
+          "origin": "computed",
+          "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views",
+          "opens": { "doc": "F-057", "select": { "id": "F-057" }, "rows": ["SEED", "SEED/r"] }
+        }
+      ]
+    },
+    "F-057": {
+      "chip": "F-057",
+      "name": "Fine grid breaks at S013",
+      "say": "One of the 17 points of the fine grid is over the limit.",
+      "sayOrigin": "",
+      "color": "kind-conflict",
+      "kind": "Result",
+      "icon": "alert",
+      "title": "Fine grid: point S013 is 0.34% over the limit of 0.2%",
+      "rev": "no version",
+      "revNote": "a result of the run RUN-041, which is only described",
+      "status": "disagrees with claim C-017",
+      "statusNote": "point S013",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json runs[1].finding, relations[1]; numbers: fixtures/seed/expected.json fine",
+      "doc": "F-057",
+      "relations": [
+        {
+          "text": "→ disagrees with",
+          "other": "C-017@2",
+          "note": "point S013",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[1]",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" }, "rows": ["SEED", "SEED/c"] }
+        },
+        {
+          "text": "← came from",
+          "other": "RUN-041",
+          "note": "only described",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[1]",
+          "opens": { "doc": "R-041", "select": { "id": "R-041" }, "rows": ["SEED", "SEED/e", "SEED/EXP-03"] }
+        },
+        {
+          "text": "at point",
+          "other": "S013",
+          "note": "+0.34%",
+          "origin": "computed",
+          "source": "fixtures/seed/expected.json",
+          "opens": { "doc": "Data", "rows": ["SEED", "SEED/d"] }
+        }
+      ]
+    },
+    "R-031": {
+      "chip": "RUN-031",
+      "name": "Coarse run",
+      "say": "A check at 9 points.",
+      "sayOrigin": "",
+      "color": "kind-run",
+      "kind": "Run",
+      "icon": "play",
+      "title": "Coarse grid, 9 points, at step R-031",
+      "rev": "no version",
+      "revNote": "only described; the old prototype calls it R-031, like the step",
+      "status": "only described",
+      "statusNote": "PULSE has no record that it ran",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json runs[0]",
+      "doc": "R-031",
+      "relations": [
+        {
+          "text": "→ gave result",
+          "other": "F-042",
+          "note": "",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[0].finding",
+          "opens": { "doc": "F-042", "select": { "id": "F-042" }, "rows": ["SEED", "SEED/r"] }
+        },
+        {
+          "text": "reads the grid",
+          "other": "coarse",
+          "note": "9 of 17 points",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.coarse",
+          "opens": { "doc": "Data", "rows": ["SEED", "SEED/d"] }
+        },
+        {
+          "text": "uses the same data as",
+          "other": "RUN-041",
+          "note": "9 points",
+          "origin": "computed",
+          "source": "fixtures/seed/history.json runs[1].shared_inputs",
+          "opens": { "doc": "R-041", "select": { "id": "R-041" }, "rows": ["SEED", "SEED/e", "SEED/EXP-03"] }
+        }
+      ]
+    },
+    "R-041": {
+      "chip": "RUN-041",
+      "name": "Fine run",
+      "say": "A check at 17 points: the same 9 as the coarse run and 8 new ones.",
+      "sayOrigin": "",
+      "color": "kind-run",
+      "kind": "Run",
+      "icon": "play",
+      "title": "Fine grid, 17 points, at step R-041, point S013",
+      "rev": "no version",
+      "revNote": "only described; the old prototype calls it R-041, like the step",
+      "status": "only described",
+      "statusNote": "uses the same data as run RUN-031",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json runs[1]",
+      "doc": "R-041",
+      "relations": [
+        {
+          "text": "→ gave result",
+          "other": "F-057",
+          "note": "S013",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[1].finding",
+          "opens": { "doc": "F-057", "select": { "id": "F-057" }, "rows": ["SEED", "SEED/r"] }
+        },
+        {
+          "text": "reads the grid",
+          "other": "fine",
+          "note": "all 17 points",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.fine",
+          "opens": { "doc": "Data", "rows": ["SEED", "SEED/d"] }
+        },
+        {
+          "text": "uses the same data as",
+          "other": "RUN-031",
+          "note": "9 points: not separate confirmations",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[1].shared_inputs",
+          "opens": { "doc": "R-031", "select": { "id": "R-031" }, "rows": ["SEED", "SEED/e", "SEED/EXP-03"] }
+        }
+      ]
+    },
+    "D-031": {
+      "chip": "D-031",
+      "name": "seed.csv",
+      "say": "17 measured values for s from −0.02 to 0.02.",
+      "sayOrigin": "",
+      "color": "kind-dataset",
+      "kind": "Data set",
+      "icon": "grid",
+      "title": "seed.csv · 17 rows S000–S016 · made-up test data",
+      "rev": "version 1",
+      "revNote": "fingerprint (sha256) 4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7",
+      "status": "made-up test data",
+      "statusNote": "the description file says so",
+      "origin": "recorded",
+      "source": "fixtures/seed/manifest.json dataset, synthetic",
+      "doc": "Data",
+      "relations": [
+        {
+          "text": "→ grid",
+          "other": "coarse",
+          "note": "9 points",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.coarse",
+          "opens": { "doc": "Data", "rows": ["SEED", "SEED/d"] }
+        },
+        {
+          "text": "→ grid",
+          "other": "fine",
+          "note": "17 points",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.fine",
+          "opens": { "doc": "Data", "rows": ["SEED", "SEED/d"] }
+        },
+        {
+          "text": "→ read by run",
+          "other": "RUN-031",
+          "note": "only described",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[0]",
+          "opens": { "doc": "R-031", "select": { "id": "R-031" }, "rows": ["SEED", "SEED/e", "SEED/EXP-03"] }
+        },
+        {
+          "text": "→ read by run",
+          "other": "RUN-041",
+          "note": "only described",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json runs[1]",
+          "opens": { "doc": "R-041", "select": { "id": "R-041" }, "rows": ["SEED", "SEED/e", "SEED/EXP-03"] }
+        }
+      ]
+    },
+    "S013": {
+      "chip": "S013",
+      "name": "Point S013",
+      "say": "The one point where the measured value is too far from exp(s).",
+      "sayOrigin": "",
+      "color": "kind-dataset",
+      "kind": "Point",
+      "icon": "target",
+      "title": "s = 0.0125 · measured 1.01602 · exp(s) = 1.01258 · difference +0.34%",
+      "rev": "data set D-031",
+      "revNote": "on the fine grid, not on the coarse grid",
+      "status": "over the limit",
+      "statusNote": "0.34% against a limit of 0.2%",
+      "origin": "recorded",
+      "source": "fixtures/seed/seed.csv (id, s, observed, grid); residual and verdict computed: fixtures/seed/expected.json fine.sample S013",
+      "doc": "Data",
+      "relations": [
+        {
+          "text": "on the grid",
+          "other": "fine",
+          "note": "17 points",
+          "origin": "recorded",
+          "source": "fixtures/seed/manifest.json views.fine",
+          "opens": { "doc": "Data", "rows": ["SEED", "SEED/d"] }
+        },
+        {
+          "text": "← result disagrees with claim C-017",
+          "other": "F-057",
+          "note": "reason given: point S013",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[1]",
+          "opens": { "doc": "F-057", "select": { "id": "F-057" }, "rows": ["SEED", "SEED/r"] }
+        },
+        {
+          "text": "checked with",
+          "other": "the rule ‘compare with exp(s), limit 0.2%’",
+          "note": "",
+          "origin": "computed",
+          "source": "fixtures/seed/manifest.json",
+          "opens": { "doc": "Data", "rows": ["SEED", "SEED/d"] }
+        }
+      ]
+    },
+    "H-03": {
+      "chip": "H-03",
+      "name": "Hypothesis H-03",
+      "say": "The history file says that claim C-017 tests H-03, but no file explains what H-03 is.",
+      "sayOrigin": "",
+      "color": "kind-hypothesis",
+      "kind": "Hypothesis",
+      "icon": "branch",
+      "title": "Not written down: there is no record behind this name",
+      "rev": "no version",
+      "revNote": "only the target of a link in the history file",
+      "status": "no record of it",
+      "statusNote": "the window says so instead of inventing a record",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json relations[2]",
+      "doc": "H-03",
+      "relations": [
+        {
+          "text": "← tested by claim",
+          "other": "C-017@2",
+          "note": "one observable only",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json relations[2]",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" }, "rows": ["SEED", "SEED/c"] }
+        }
+      ]
+    }
+  }
+}

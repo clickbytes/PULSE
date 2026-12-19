@@ -1,0 +1,66 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "dialogs.help",
+  "kind": "dialog",
+  "doc": "The keyboard shortcuts and the small labels that say where a value comes from.",
+  "origin": "static",
+  "input": { "shortcuts": "app.shortcuts" },
+  "commands": ["hide"],
+  "view": [
+    {
+      "id": "box",
+      "type": "Dialog",
+      "props": { "title": "{@w.box}" },
+      "on": { "close": [{ "do": "hide" }] },
+      "children": [
+        { "type": "Label", "props": { "text": "{@w.keys}" } },
+        {
+          "type": "Repeat",
+          "props": { "over": "@shortcuts", "as": "s" },
+          "template": [
+            {
+              "type": "Row",
+              "props": { "style": "line", "wrap": true },
+              "children": [
+                { "type": "Kbd", "props": { "keys": "{@s.keys}" } },
+                { "type": "Text", "props": { "text": "{@s.text}", "style": "small" } }
+              ]
+            }
+          ],
+          "origin": "declared"
+        },
+        { "type": "Hairline" },
+        { "type": "Label", "props": { "text": "{@w.what_the_small_labels}" } },
+        { "type": "Use", "props": { "part": "origin", "args": { "origin": "recorded", "text": "{@w.from_the_files_written}" } } },
+        { "type": "Use", "props": { "part": "origin", "args": { "origin": "computed", "text": "{@w.calculated_by_pulse_worked}" } } },
+        { "type": "Use", "props": { "part": "origin", "args": { "origin": "declared", "text": "{@w.only_described_someone_wrote}" } } },
+        { "type": "Use", "props": { "part": "origin", "args": { "origin": "simulated", "text": "{@w.example_only_nothing_real}" } } },
+        { "type": "Use", "props": { "part": "origin", "args": { "origin": "absent", "text": "{@w.missing_pulse_has_no}" } } },
+        { "type": "Hairline" },
+        { "type": "Text", "props": { "text": "{@w.a_check_says_how}", "style": "p" }, "origin": "static" }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "done",
+        "status": "built",
+        "pulse": "ui/src/panels.rs F1 help overlay",
+        "note": "PULSE has its own overlay (F1); the keyboard map is the workbench's."
+      }
+    }
+  ],
+  "parts": {
+    "origin": {
+      "props": { "origin": "value", "text": "text" },
+      "view": [
+        {
+          "type": "Row",
+          "props": { "style": "line" },
+          "children": [
+            { "type": "OriginBadge", "props": { "origin": "{@origin}" } },
+            { "type": "Text", "props": { "text": "{@text}", "style": "small" } }
+          ]
+        }
+      ]
+    }
+  }
+}

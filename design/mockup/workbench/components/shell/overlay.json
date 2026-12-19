@@ -1,0 +1,10 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "shell.overlay",
+  "kind": "shell",
+  "doc": "The open dialog, on top of the window.",
+  "input": { "dialog": "app.dialog" },
+  "view": [
+    { "type": "Use", "when": { "path": "@dialog", "truthy": true }, "props": { "component": "dialogs.{@dialog.id}", "args": "@dialog.args" } }
+  ]
+}

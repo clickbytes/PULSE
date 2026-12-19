@@ -97,7 +97,7 @@ moj-projekt/
 
 | Sprawa | Ustalenie |
 |---|---|
-| Gdzie powstaje | Nowe repozytorium z historią skopiowaną z `research-boilerplate`. Robocza nazwa: `research-kit`. Funkcja Fork na GitHubie nie pozwala skopiować własnego repozytorium na to samo konto, ale wynik jest ten sam. |
+| Gdzie powstaje | Publiczne repozytorium [clickbytes/research-kit](https://github.com/clickbytes/research-kit), założone 2026-12-19 z historią `research-boilerplate`. Nowego układu jeszcze w nim nie ma. Funkcja Fork na GitHubie nie pozwala skopiować własnego repozytorium na to samo konto, ale wynik jest ten sam. |
 | Submoduł | W każdym nowym projekcie i w PULSE. Nowa wersja to przesunięcie submodułu. Nic się nie kopiuje. |
 | Co trzeba zmienić | Narzędzia szukają dziś projektu w folderze nad sobą. W submodule mają brać folder, w którym je uruchomiono. Dotyczy to 17 miejsc w 16 plikach. |
 | Stare projekty | Nie ruszamy ich. Nowe narzędzia ich nie czytają i nie ma konwertera. |
@@ -139,7 +139,7 @@ Formaty wynikają z sytuacji, a nie odwrotnie.
 | Nr | Pytanie | Rekomendacja |
 |---|---|---|
 | O37 | Czy projekt ma mieć układ z §3 i §4, a Records i Research stają się jednym oknem? Zastępuje O23. | Tak |
-| O38 | Czy założyć publiczne repozytorium `clickbytes/research-kit` i podłączać je jako submoduł? | Tak, po obejrzeniu makiety |
+| O38 | Czy założyć publiczne repozytorium `clickbytes/research-kit` i podłączać je jako submoduł? | **Rozstrzygnięte 2026-12-19:** tak, repozytorium już jest |
 | O39 | Które sytuacje z §6 są najważniejsze? | A, B i D |
 
 ## 9. Źródła

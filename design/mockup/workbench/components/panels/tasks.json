@@ -1,0 +1,52 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.tasks",
+  "kind": "panel",
+  "doc": "Things to do.",
+  "origin": "simulated",
+  "input": { "tasks": "lab.tasks" },
+  "badge": [{ "type": "Badge", "props": { "text": "{@tasks.items|count}" } }],
+  "view": [
+    {
+      "id": "list",
+      "type": "Stack",
+      "props": { "scroll": true },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            { "type": "Text", "props": { "text": "{@tasks.note.text}", "style": "small", "tone": "mut" }, "origin": "recorded" },
+            { "type": "OriginBadge", "props": { "origin": "{@tasks.note.origin}", "source": "{@tasks.note.source}" } }
+          ]
+        },
+        {
+          "type": "Repeat",
+          "props": { "over": "@tasks.items", "as": "t" },
+          "template": [
+            {
+              "type": "Row",
+              "props": { "style": "line" },
+              "children": [
+                { "type": "Token", "props": { "text": "{@t.id}" } },
+                { "type": "Text", "props": { "text": "{@t.title}", "style": "p" } },
+                { "type": "Spacer" },
+                { "type": "Text", "props": { "text": "{@t.agent} · {@t.project}", "style": "small", "tone": "mut" } },
+                { "type": "Pill", "props": { "text": "{@t.label}", "tone": "{@t.tone}" } },
+                { "type": "OriginBadge", "props": { "origin": "{@t.origin}", "source": "{@t.source}" } }
+              ]
+            }
+          ],
+          "origin": "simulated"
+        }
+      ],
+      "origin": "simulated",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/verification.rs Task, Attempt; ui/src/solution/checks.rs",
+        "note": "Tasks: local verification tasks. The agent rows are prototype data (O7: no executor adapter)."
+      }
+    }
+  ]
+}
