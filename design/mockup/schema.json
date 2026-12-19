@@ -129,6 +129,7 @@
             "go",
             "set",
             "toggle",
+            "show",
             "open",
             "close",
             "dialog",
@@ -333,7 +334,11 @@
               "doc": {
                 "type": "string"
               },
-              "rust": {
+              "context": {
+              "type": "string",
+              "description": "The context of framework.contexts the variable belongs to; required in a model that has a framework."
+            },
+            "rust": {
                 "type": "string",
                 "description": "Field and type in the window state the translation should use."
               },
@@ -555,7 +560,7 @@
         },
         "shots": {
           "type": "object",
-          "description": "Named starting states for screenshots: name -> state overrides; matches tools/prototype_shots.py names.",
+          "description": "Named starting states for screenshots: name -> state overrides, with show for a list of panels to show; matches tools/prototype_shots.py names.",
           "additionalProperties": {
             "type": "object"
           }
@@ -593,7 +598,7 @@
         },
         "scenarios": {
           "type": "object",
-          "description": "Named walkthroughs for the viewer's scenario player: a title and ordered steps, each a caption and state overrides applied from the model's defaults.",
+          "description": "Named walkthroughs for the viewer's scenario player: a title and ordered steps, each a caption and state overrides applied from the model's defaults, with show for a list of panels to show.",
           "additionalProperties": {
             "type": "object",
             "required": [

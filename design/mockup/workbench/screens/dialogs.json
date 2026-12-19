@@ -197,35 +197,11 @@
                               "do": "hide"
                             },
                             {
-                              "do": "set",
-                              "state": "activity",
-                              "value": "@r.cmd",
+                              "do": "show",
+                              "panel": "@r.cmd",
                               "when": {
-                                "path": "@r.cmd",
-                                "in": [
-                                  "explorer",
-                                  "search",
-                                  "history",
-                                  "checks",
-                                  "review",
-                                  "records"
-                                ]
-                              }
-                            },
-                            {
-                              "do": "set",
-                              "state": "sidebar",
-                              "value": true,
-                              "when": {
-                                "path": "@r.cmd",
-                                "in": [
-                                  "explorer",
-                                  "search",
-                                  "history",
-                                  "checks",
-                                  "review",
-                                  "records"
-                                ]
+                                "path": "framework.panels[@r.cmd]",
+                                "truthy": true
                               }
                             },
                             {
@@ -258,24 +234,6 @@
                               "when": {
                                 "path": "@r.cmd",
                                 "eq": "split"
-                              }
-                            },
-                            {
-                              "do": "set",
-                              "state": "panelOpen",
-                              "value": true,
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "problems"
-                              }
-                            },
-                            {
-                              "do": "set",
-                              "state": "panelTab",
-                              "value": "problems",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "problems"
                               }
                             },
                             {
@@ -356,24 +314,6 @@
                               "when": {
                                 "path": "@r.cmd",
                                 "eq": "help"
-                              }
-                            },
-                            {
-                              "do": "set",
-                              "state": "panelOpen",
-                              "value": true,
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "log"
-                              }
-                            },
-                            {
-                              "do": "set",
-                              "state": "panelTab",
-                              "value": "output",
-                              "when": {
-                                "path": "@r.cmd",
-                                "eq": "log"
                               }
                             }
                           ]
@@ -716,17 +656,7 @@
                 "click": [
                   {
                     "do": "set",
-                    "state": "sidebar",
-                    "value": true
-                  },
-                  {
-                    "do": "set",
                     "state": "properties",
-                    "value": true
-                  },
-                  {
-                    "do": "set",
-                    "state": "panelOpen",
                     "value": true
                   },
                   {
@@ -740,14 +670,12 @@
                     "value": false
                   },
                   {
-                    "do": "set",
-                    "state": "activity",
-                    "value": "explorer"
+                    "do": "show",
+                    "panel": "explorer"
                   },
                   {
-                    "do": "set",
-                    "state": "panelTab",
-                    "value": "problems"
+                    "do": "show",
+                    "panel": "problems"
                   },
                   {
                     "do": "hide"
@@ -848,14 +776,8 @@
                     "do": "hide"
                   },
                   {
-                    "do": "set",
-                    "state": "panelOpen",
-                    "value": true
-                  },
-                  {
-                    "do": "set",
-                    "state": "panelTab",
-                    "value": "tasks"
+                    "do": "show",
+                    "panel": "tasks"
                   }
                 ]
               },

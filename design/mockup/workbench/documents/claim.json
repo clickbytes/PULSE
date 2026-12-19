@@ -207,14 +207,8 @@
               "on": {
                 "click": [
                   {
-                    "do": "set",
-                    "state": "activity",
-                    "value": "checks"
-                  },
-                  {
-                    "do": "set",
-                    "state": "sidebar",
-                    "value": true
+                    "do": "show",
+                    "panel": "checks"
                   }
                 ]
               }
@@ -250,14 +244,8 @@
               "on": {
                 "click": [
                   {
-                    "do": "set",
-                    "state": "activity",
-                    "value": "history"
-                  },
-                  {
-                    "do": "set",
-                    "state": "sidebar",
-                    "value": true
+                    "do": "show",
+                    "panel": "history"
                   }
                 ]
               },
@@ -526,14 +514,8 @@
               "on": {
                 "click": [
                   {
-                    "do": "set",
-                    "state": "activity",
-                    "value": "search"
-                  },
-                  {
-                    "do": "set",
-                    "state": "sidebar",
-                    "value": true
+                    "do": "show",
+                    "panel": "search"
                   },
                   {
                     "do": "set",

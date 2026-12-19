@@ -1,0 +1,540 @@
+{
+  "$schema": "../../schema.json#/$defs/screenFile",
+  "id": "framework",
+  "title": "How the window is built",
+  "doc": "Draws the registry data/framework.json, so the page is always what the mockup really uses. framework.tag and framework.pagetag are the strips shown with Alt+F. Described in docs/UI-FRAMEWORK-PL.md.",
+  "source": "design/mockup/workbench/data/framework.json",
+  "origin": "computed",
+  "plan": {
+    "phase": "S0",
+    "status": "planned",
+    "pulse": "none",
+    "note": "A design aid. The window needs the registry, not this page."
+  },
+  "params": {
+    "tag": [
+      "p"
+    ],
+    "pagetag": [
+      "p"
+    ]
+  },
+  "templates": {
+    "tag": {
+      "type": "Row",
+      "props": {
+        "style": "wb-tag",
+        "wrap": true,
+        "gap": 6
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "{framework.places[@p.place].name} · {@p.label}",
+            "style": "b"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "follows",
+            "style": "small",
+            "tone": "mut"
+          }
+        },
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "@p.reads",
+            "as": "c"
+          },
+          "template": [
+            {
+              "type": "Pill",
+              "props": {
+                "text": "{framework.contexts[@c].name}",
+                "tone": "{framework.contexts[@c].tone}"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "pagetag": {
+      "type": "Row",
+      "props": {
+        "style": "wb-tag",
+        "wrap": true,
+        "gap": 6
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "text": "Page · {@p.label}",
+            "style": "b"
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "follows",
+            "style": "small",
+            "tone": "mut"
+          }
+        },
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "@p.reads",
+            "as": "c"
+          },
+          "template": [
+            {
+              "type": "Pill",
+              "props": {
+                "text": "{framework.contexts[@c].name}",
+                "tone": "{framework.contexts[@c].tone}"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "body": {
+      "id": "framework.body",
+      "type": "Stack",
+      "props": {
+        "style": "inside",
+        "gap": 16
+      },
+      "children": [
+        {
+          "type": "PageTitle",
+          "props": {
+            "caption": "For the people who design PULSE",
+            "title": "How the window is built"
+          },
+          "slots": {
+            "actions": [
+              {
+                "id": "framework.show.button",
+                "type": "Button",
+                "props": {
+                  "label": "Show it on the window",
+                  "variant": "soft",
+                  "hint": "Alt+F",
+                  "active": {
+                    "path": "$frames",
+                    "truthy": true
+                  }
+                },
+                "on": {
+                  "click": [
+                    {
+                      "do": "toggle",
+                      "state": "frames"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "framework.contexts",
+          "type": "Card",
+          "props": {
+            "icon": "cube",
+            "title": "Five contexts"
+          },
+          "slots": {
+            "body": [
+              {
+                "type": "Text",
+                "props": {
+                  "text": "Each one lives inside the one above it. When you open another lab, everything below it changes.",
+                  "style": "p",
+                  "tone": "mut"
+                }
+              },
+              {
+                "type": "Repeat",
+                "props": {
+                  "over": "framework.contexts",
+                  "as": "x"
+                },
+                "template": [
+                  {
+                    "type": "Row",
+                    "props": {
+                      "style": "wb-ctx",
+                      "align": "baseline",
+                      "wrap": true,
+                      "gap": 8
+                    },
+                    "children": [
+                      {
+                        "type": "Pill",
+                        "props": {
+                          "text": "{@x.value.name}",
+                          "tone": "{@x.value.tone}"
+                        }
+                      },
+                      {
+                        "type": "Text",
+                        "props": {
+                          "text": "{@x.value.what}",
+                          "style": "b"
+                        }
+                      },
+                      {
+                        "type": "Text",
+                        "props": {
+                          "text": "{@x.value.holds}",
+                          "style": "small",
+                          "tone": "mut"
+                        }
+                      },
+                      {
+                        "type": "Text",
+                        "props": {
+                          "text": "{@x.value.many} · {@x.value.lives}",
+                          "style": "small",
+                          "tone": "mut"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "framework.places",
+          "type": "Card",
+          "props": {
+            "icon": "panel",
+            "title": "Places and panels"
+          },
+          "slots": {
+            "body": [
+              {
+                "type": "Text",
+                "props": {
+                  "text": "A panel says where it lives and what it follows. To move it, change its place.",
+                  "style": "p",
+                  "tone": "mut"
+                }
+              },
+              {
+                "type": "Table",
+                "props": {
+                  "rows": "framework.panels",
+                  "as": "r",
+                  "columns": [
+                    {
+                      "title": "Panel",
+                      "text": "{@r.value.label}",
+                      "align": "left"
+                    },
+                    {
+                      "title": "Place",
+                      "text": "{framework.places[@r.value.place].name}",
+                      "align": "left"
+                    },
+                    {
+                      "title": "Follows",
+                      "text": "{@r.value.reads|join:, }",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "What it is for",
+                      "text": "{@r.value.hint}",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "State",
+                      "text": "{@r.value.state}",
+                      "align": "left",
+                      "tone": "amber",
+                      "when": {
+                        "path": "@r.value.state",
+                        "eq": "planned"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "framework.pages",
+          "type": "Card",
+          "props": {
+            "icon": "file",
+            "title": "Pages"
+          },
+          "slots": {
+            "body": [
+              {
+                "type": "Text",
+                "props": {
+                  "text": "A page is chosen by the kind of thing you open. A new claim needs no new page.",
+                  "style": "p",
+                  "tone": "mut"
+                }
+              },
+              {
+                "type": "Table",
+                "props": {
+                  "rows": "framework.pages",
+                  "as": "r",
+                  "columns": [
+                    {
+                      "title": "Page",
+                      "text": "{@r.value.label}",
+                      "align": "left"
+                    },
+                    {
+                      "title": "Follows",
+                      "text": "{@r.value.reads|join:, }",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "What it shows",
+                      "text": "{@r.value.what}",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "State",
+                      "text": "{@r.value.state}",
+                      "align": "left",
+                      "tone": "amber",
+                      "when": {
+                        "path": "@r.value.state",
+                        "eq": "planned"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "framework.kinds",
+          "type": "Card",
+          "props": {
+            "icon": "target",
+            "title": "Kinds of things"
+          },
+          "slots": {
+            "body": [
+              {
+                "type": "Text",
+                "props": {
+                  "text": "The order is the order of the research. Every kind says who may write it.",
+                  "style": "p",
+                  "tone": "mut"
+                }
+              },
+              {
+                "type": "Table",
+                "props": {
+                  "rows": "framework.kinds",
+                  "as": "r",
+                  "columns": [
+                    {
+                      "title": "Step",
+                      "text": "{@r.value.step}",
+                      "align": "left"
+                    },
+                    {
+                      "title": "Kind",
+                      "text": "{@r.value.names|join: / }",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "Code",
+                      "text": "{@r.value.code}",
+                      "align": "left"
+                    },
+                    {
+                      "title": "Written by",
+                      "text": "{@r.value.who}",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "Group in the tree",
+                      "text": "{@r.value.group}",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "Opens as",
+                      "text": "{framework.pages[@r.value.page].label}",
+                      "align": "left"
+                    },
+                    {
+                      "title": "State",
+                      "text": "{@r.value.state}",
+                      "align": "left",
+                      "tone": "amber",
+                      "when": {
+                        "path": "@r.value.state",
+                        "eq": "planned"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "framework.relations",
+          "type": "Card",
+          "props": {
+            "icon": "link",
+            "title": "Connections"
+          },
+          "slots": {
+            "body": [
+              {
+                "type": "Text",
+                "props": {
+                  "text": "Each connection has a name in both directions.",
+                  "style": "p",
+                  "tone": "mut"
+                }
+              },
+              {
+                "type": "Table",
+                "props": {
+                  "rows": "framework.relations",
+                  "as": "r",
+                  "columns": [
+                    {
+                      "title": "From",
+                      "text": "{@r.value.a|join:, }",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "Connection",
+                      "text": "{@r.value.forward}",
+                      "align": "left"
+                    },
+                    {
+                      "title": "To",
+                      "text": "{@r.value.b|join:, }",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "Read backwards",
+                      "text": "{@r.value.back}",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "How PULSE knows",
+                      "text": "{@r.value.known}",
+                      "align": "left"
+                    },
+                    {
+                      "title": "State",
+                      "text": "{@r.value.state}",
+                      "align": "left",
+                      "tone": "amber",
+                      "when": {
+                        "path": "@r.value.state",
+                        "eq": "planned"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "framework.actions",
+          "type": "Card",
+          "props": {
+            "icon": "play",
+            "title": "What you and the AI can do"
+          },
+          "slots": {
+            "body": [
+              {
+                "type": "Text",
+                "props": {
+                  "text": "You and the AI use the same actions, and every record says who wrote it. “Needs your yes” is a proposal.",
+                  "style": "p",
+                  "tone": "mut"
+                }
+              },
+              {
+                "type": "Table",
+                "props": {
+                  "rows": "framework.actions",
+                  "as": "r",
+                  "columns": [
+                    {
+                      "title": "Action",
+                      "text": "{@r.value.label}",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "On",
+                      "text": "{@r.value.on|join:, }",
+                      "align": "left",
+                      "wrap": true
+                    },
+                    {
+                      "title": "Makes",
+                      "text": "{@r.value.makes}",
+                      "align": "left"
+                    },
+                    {
+                      "title": "Who",
+                      "text": "{@r.value.who}",
+                      "align": "left"
+                    },
+                    {
+                      "title": "Needs your yes",
+                      "text": "{@r.value.yes}",
+                      "align": "left"
+                    },
+                    {
+                      "title": "State",
+                      "text": "{@r.value.state}",
+                      "align": "left",
+                      "tone": "amber",
+                      "when": {
+                        "path": "@r.value.state",
+                        "eq": "planned"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

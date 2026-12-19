@@ -37,6 +37,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mockup_framework  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 MOCKUP = ROOT / "design" / "mockup"
 DEFAULT_MODEL = MOCKUP / "model"
@@ -48,7 +51,7 @@ V1_FOLDER = "model"  # the folder of mockup v1; its page and pictures keep the p
 
 # Names that are not data roots in a data file (README: "Data").
 DATA_META = {"$schema", "id", "doc", "origin", "source"}
-FILTERS = {"count", "fixed", "pct", "on_off", "upper", "lower", "join"}
+FILTERS = {"count", "fixed", "pct", "on_off", "upper", "lower", "join", "text"}
 
 # Scope names the viewer adds on top of Repeat, Use and dialog arguments.
 # (type, "on"|prop name) -> names readable as @name inside those actions.
@@ -331,7 +334,7 @@ def interpolate(s: str, ctx: dict, raw: bool = False):
         if v is MISSING:
             v = None
         for name, arg in p[2]:
-            v = apply_filter(name, arg, v)
+            v = (interpolate(to_text(v), ctx) if truthy(v) else "") if name == "text" else apply_filter(name, arg, v)
         out.append(to_text(v))
     return "".join(out)
 
@@ -949,6 +952,9 @@ class Checker:
                         self.err(c, node, "action dialog: 'args' must be an object")
                     else:
                         self.value_arg(a["args"], c, node, extra)
+            elif do == "show":
+                if isinstance(a.get("panel"), str):
+                    self.value_arg(a["panel"], c, node, extra)
             elif do in ("open", "close"):
                 doc = a.get("doc")
                 if isinstance(doc, str):
@@ -1361,6 +1367,10 @@ class Checker:
         cur = (self.m.mockup.get("open") or {}).get("current") if isinstance(self.m.mockup.get("open"), dict) else None
         cur_values = (self.state_var(cur) or {}).get("values") if isinstance(cur, str) else None
         for var, val in over.items():
+            if var == "show":  # names of panels, checked against the registry by mockup_framework
+                if "framework" not in self.m.data_roots or not isinstance(val, list):
+                    rep.error(f"mockup.json: {label}: show is a list of panels of framework.panels")
+                continue
             spec = self.state_var(var)
             if spec is None:
                 rep.error(f"mockup.json: {label} sets {var!r}, which is not a state variable")
@@ -1441,6 +1451,7 @@ def check_model(directory: Path | None = None, root: Path | None = None) -> Repo
     if model.load():
         chk = Checker(model)
         chk.run()
+        mockup_framework.check(model)
         model.rep.summary = {
             "nodes": chk.counts["nodes"],
             "types": dict(sorted(chk.counts["types"].items())),

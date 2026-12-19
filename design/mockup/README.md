@@ -21,10 +21,11 @@ The workbench shares v1's tokens, icons, SEED data and document templates throug
 - its own state;
 - the data roots `docinfo`, `problems`, `checks`, `changes`, `reviews`, `impact`, `stacks` and others in `workbench/data/workbench.json`;
 - the lab tree, the nodes Details knows and the overview pages in `workbench/data/lab.json` ([docs/EXPLORER-PL.md](../../docs/EXPLORER-PL.md));
+- the registry of the window (contexts, places, panels, pages, kinds, relations, actions) in `workbench/data/framework.json` ([docs/UI-FRAMEWORK-PL.md](../../docs/UI-FRAMEWORK-PL.md)). The bars, the panels and the choice of a page read it, and `tools/mockup_framework.py` checks the rest of the model against it;
 - the views, panels and documents of the workbench.
 
 Two features exist only in the workbench viewer:
-- **Scenarios**, the walkthroughs S-A to S-E, S-G and S-H: `workbench.html#scenario=problem`, or Alt+S to pick one. Each step has a Polish caption.
+- **Scenarios**, the walkthroughs S-A to S-E and S-G to S-I: `workbench.html#scenario=problem`, or Alt+S to pick one. Each step has a Polish caption.
 - **Shots**, which cover every scenario step besides the named states.
 
 The layout is a proposal. The owner decides after seeing it (docs/RESEARCH-MODEL-PL.md §9).
@@ -90,7 +91,8 @@ Brackets index lists and maps. The index may itself be a path.
 In text props, `{path}` inserts a value. Filters:
 - `{path|count}` counts the items in a list;
 - `{path|count:s=done}` and `{path|count:s!=done}` count the items whose field matches or does not match;
-- `{path|fixed:4}`, `{path|pct}`, `{path|on_off}`, `{path|upper}`, `{path|lower}`, `{path|join:, }` format a value.
+- `{path|fixed:4}`, `{path|pct}`, `{path|on_off}`, `{path|upper}`, `{path|lower}`, `{path|join:, }` format a value;
+- `{path|text}` fills in a value that is itself a text with `{paths}`, such as a badge of `data/framework.json`.
 
 A literal brace is written `{{` or `}}`.
 
@@ -105,6 +107,8 @@ A literal brace is written `{{` or `}}`.
 ### Actions
 
 Every action comes from the vocabulary in [catalog.json](catalog.json). Arguments that start with `$` or `@` are paths; text arguments are interpolated. An action may carry `when`.
+
+**`show` opens a panel by its name.** It takes the place from `framework.panels`, so a panel can move without other changes. Shots and scenario steps have the same: `"show": ["history"]`. Setting the place directly is an error.
 
 **`simulate` is special.** It marks a prototype behaviour that changes simulated data, such as queuing an agent task, finishing a run, approving or enabling a probe. The viewer only shows a toast, and the translation drops it.
 

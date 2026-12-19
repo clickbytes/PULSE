@@ -138,14 +138,8 @@
                 "on": {
                   "click": [
                     {
-                      "do": "set",
-                      "state": "panelOpen",
-                      "value": true
-                    },
-                    {
-                      "do": "set",
-                      "state": "panelTab",
-                      "value": "problems"
+                      "do": "show",
+                      "panel": "problems"
                     }
                   ]
                 }
@@ -324,18 +318,8 @@
                                 "on": {
                                   "click": [
                                     {
-                                      "do": "set",
-                                      "state": "activity",
-                                      "value": "explorer",
-                                      "when": {
-                                        "path": "@r.name",
-                                        "eq": "SEED"
-                                      }
-                                    },
-                                    {
-                                      "do": "set",
-                                      "state": "sidebar",
-                                      "value": true,
+                                      "do": "show",
+                                      "panel": "explorer",
                                       "when": {
                                         "path": "@r.name",
                                         "eq": "SEED"
@@ -444,14 +428,8 @@
                             "on": {
                               "click": [
                                 {
-                                  "do": "set",
-                                  "state": "activity",
-                                  "value": "records"
-                                },
-                                {
-                                  "do": "set",
-                                  "state": "sidebar",
-                                  "value": true
+                                  "do": "show",
+                                  "panel": "records"
                                 }
                               ]
                             }

@@ -11,10 +11,10 @@
     "../model/tokens.json",
     "../model/icons.json",
     "state.json",
-    "../model/data/labs.json",
     "data/seed.json",
     "data/workbench.json",
     "data/lab.json",
+    "data/framework.json",
     "screens/workbench.json",
     "screens/sidebar.json",
     "screens/panel.json",
@@ -30,7 +30,8 @@
     "documents/data.json",
     "documents/formula.json",
     "documents/record.json",
-    "documents/project.json"
+    "documents/project.json",
+    "documents/framework.json"
   ],
   "root": "workbench.app",
   "viewport": {
@@ -126,14 +127,8 @@
       "key": "Ctrl+Shift+M",
       "do": [
         {
-          "do": "set",
-          "state": "panelOpen",
-          "value": true
-        },
-        {
-          "do": "set",
-          "state": "panelTab",
-          "value": "problems"
+          "do": "show",
+          "panel": "problems"
         }
       ],
       "doc": "What needs attention."
@@ -142,14 +137,8 @@
       "key": "Ctrl+Shift+E",
       "do": [
         {
-          "do": "set",
-          "state": "activity",
-          "value": "explorer"
-        },
-        {
-          "do": "set",
-          "state": "sidebar",
-          "value": true
+          "do": "show",
+          "panel": "explorer"
         }
       ]
     },
@@ -157,14 +146,8 @@
       "key": "Ctrl+Shift+F",
       "do": [
         {
-          "do": "set",
-          "state": "activity",
-          "value": "search"
-        },
-        {
-          "do": "set",
-          "state": "sidebar",
-          "value": true
+          "do": "show",
+          "panel": "search"
         }
       ]
     },
@@ -172,14 +155,8 @@
       "key": "Ctrl+Shift+G",
       "do": [
         {
-          "do": "set",
-          "state": "activity",
-          "value": "history"
-        },
-        {
-          "do": "set",
-          "state": "sidebar",
-          "value": true
+          "do": "show",
+          "panel": "history"
         }
       ]
     },
@@ -266,9 +243,8 @@
       "key": "Shift+F12",
       "do": [
         {
-          "do": "set",
-          "state": "activity",
-          "value": "search"
+          "do": "show",
+          "panel": "search"
         },
         {
           "do": "set",
@@ -322,6 +298,16 @@
         }
       ],
       "doc": "Help: what do these words mean?"
+    },
+    {
+      "key": "Alt+F",
+      "do": [
+        {
+          "do": "toggle",
+          "state": "frames"
+        }
+      ],
+      "doc": "What each part of the window follows."
     }
   ],
   "shots": {
@@ -367,11 +353,15 @@
       "peek": "C-017"
     },
     "checks": {
-      "activity": "checks",
-      "panelTab": "checks"
+      "show": [
+        "checks",
+        "results"
+      ]
     },
     "history": {
-      "activity": "history",
+      "show": [
+        "history"
+      ],
       "doc": "Timeline",
       "docs": [
         "Start",
@@ -391,7 +381,9 @@
       "impact": true
     },
     "review": {
-      "activity": "review",
+      "show": [
+        "review"
+      ],
       "doc": "Review",
       "docs": [
         "Start",
@@ -408,7 +400,9 @@
       ]
     },
     "records": {
-      "activity": "records"
+      "show": [
+        "records"
+      ]
     },
     "palette": {
       "dialog": "palette"
@@ -422,29 +416,41 @@
       "paletteMode": ">"
     },
     "search": {
-      "activity": "search",
+      "show": [
+        "search"
+      ],
       "query": "C-017"
     },
     "decisions": {
-      "panelTab": "decisions"
+      "show": [
+        "decisions"
+      ]
     },
     "tasks": {
-      "panelTab": "tasks"
+      "show": [
+        "tasks"
+      ]
     },
     "output": {
-      "panelTab": "output"
+      "show": [
+        "output"
+      ]
     },
     "morning": {
+      "show": [
+        "history"
+      ],
       "doc": "Start",
       "docs": [
         "Start",
         "C-017"
       ],
-      "selection": "SEED",
-      "activity": "history"
+      "selection": "SEED"
     },
     "review-reason": {
-      "activity": "review",
+      "show": [
+        "review"
+      ],
       "doc": "Review",
       "docs": [
         "Start",
@@ -479,12 +485,16 @@
       "properties": true
     },
     "stale": {
-      "seedCsv": "reimported",
-      "activity": "checks",
-      "panelTab": "checks"
+      "show": [
+        "checks",
+        "results"
+      ],
+      "seedCsv": "reimported"
     },
     "review-scope": {
-      "activity": "review",
+      "show": [
+        "review"
+      ],
       "doc": "Review",
       "docs": [
         "Start",
@@ -502,7 +512,9 @@
       "panelOpen": false
     },
     "review-raw": {
-      "activity": "review",
+      "show": [
+        "review"
+      ],
       "doc": "Review",
       "docs": [
         "Start",
@@ -513,7 +525,9 @@
       "reviewTab": "raw"
     },
     "review-audit": {
-      "activity": "review",
+      "show": [
+        "review"
+      ],
       "doc": "Review",
       "docs": [
         "Start",
@@ -597,6 +611,18 @@
       "selection": "D-031",
       "dataAbout": true,
       "panelOpen": false
+    },
+    "framework": {
+      "doc": "Framework",
+      "docs": [
+        "Start",
+        "C-017",
+        "Framework"
+      ],
+      "panelOpen": false
+    },
+    "frames": {
+      "frames": true
     }
   },
   "scenarios": {
@@ -618,29 +644,35 @@
         {
           "caption": "Widok „What changed” w pasku bocznym. U góry jest przycisk „I have seen these” (podpowiedź: „Saves that you saw them. It is not a review.”). Punkt odniesienia (krok R-031) jest przykładem: fixtures nie zawierają zapisanej wizyty. Oznaczenia na pasku aktywności mają tylko „What changed” i „To review”.",
           "state": {
+            "show": [
+              "history"
+            ],
             "doc": "Start",
             "docs": [
               "Start",
               "C-017"
             ],
-            "selection": "SEED",
-            "activity": "history"
+            "selection": "SEED"
           }
         },
         {
           "caption": "Kliknięcie zmiany otwiera stronę: „Claim C-017, version 2”, status „Challenged: a result disagrees”. Pod tytułem jest jedno zdanie z odnośnikami („1 result supports it … · 1 disagrees · Checked at 9 of 17 points …”), a na końcu „You last looked at step R-031”.",
           "state": {
+            "show": [
+              "history"
+            ],
             "doc": "C-017",
-            "selection": "C-017",
-            "activity": "history"
+            "selection": "C-017"
           }
         },
         {
           "caption": "„I have seen these” zapisuje, że widziałeś zmiany do kroku R-041, więc zdanie czyta „You last looked at step R-041”. To nie jest ocena: ocena to osobny zapis z imieniem i powodem („To review”). W makiecie to przykład i nic nie zostaje zapisane.",
           "state": {
+            "show": [
+              "history"
+            ],
             "doc": "C-017",
             "selection": "C-017",
-            "activity": "history",
             "seenAt": "R-041"
           }
         }
@@ -653,8 +685,10 @@
         {
           "caption": "„Needs attention”: dwie rodziny. „Needs your decision”: „Point S013 is over the limit: 0.34%, limit 0.2%”, „Two results use the same 9 points, so they are not separate confirmations”, „The claim was narrowed after a failed test (steps R-019 → R-023)” i inne. „Missing or broken information” to braki w zapisie, które można naprawić. Zakładka pokazuje jedną liczbę (9) z podpowiedzią „4 missing, 5 need your decision”, a pasek stanu nazywa je słowami.",
           "state": {
+            "show": [
+              "problems"
+            ],
             "doc": "C-017",
-            "panelTab": "problems",
             "problem": "P1"
           }
         },
@@ -746,14 +780,16 @@
         {
           "caption": "„Compare with version 1”: „sampled points” → „the whole range”, po obu stronach etykiety kolejności (wersja 1: „order only described”, wersja 2: „range narrowed after a failed test”). Dla wersji 1 plik nie zapisuje brzmienia ani limitu, więc strona to mówi, a brzmienie z prototypu jest oznaczone jako przykład.",
           "state": {
+            "show": [
+              "history"
+            ],
             "doc": "Compare",
             "docs": [
               "Start",
               "C-017",
               "Compare"
             ],
-            "selection": "C-017",
-            "activity": "history"
+            "selection": "C-017"
           }
         },
         {
@@ -767,10 +803,12 @@
         {
           "caption": "„The claim speaks of the whole range, but only 17 points were checked.” „Save as a draft (nothing is final)” tworzy tylko szkic z etykietą „range narrowed after a failed test”; zapis wersji wymaga powodu.",
           "state": {
+            "show": [
+              "problems"
+            ],
             "doc": "C-017",
             "selection": "C-017",
-            "problem": "P3",
-            "panelTab": "problems"
+            "problem": "P3"
           }
         }
       ]
@@ -782,7 +820,9 @@
         {
           "caption": "„To review”: trzy pozycje czekają na twoją ocenę (wynik F-057, stare „Supported” z kroku R-031, wersja 1 → 2). Żadna nie ma zapisanej oceny. Zmiany pokazane słowami „Added:”, „Removed:”, „Unchanged:”. Obok „What changed” są „Original data” i „Change log”.",
           "state": {
-            "activity": "review",
+            "show": [
+              "review"
+            ],
             "doc": "Review",
             "docs": [
               "Start",
@@ -796,7 +836,9 @@
         {
           "caption": "„Original data”: wiersze seed.csv wokół S013, z sumą kontrolną. Kto ich nie obejrzał, nie powinien zaznaczać „the original data” w „What did you look at?”.",
           "state": {
-            "activity": "review",
+            "show": [
+              "review"
+            ],
             "doc": "Review",
             "docs": [
               "Start",
@@ -811,7 +853,9 @@
         {
           "caption": "„Change log”: plik nie zapisuje daty ani autora, więc ślad to opisane kroki i brak oceny. „No second person has looked at the original data of result F-057” stoi w „Needs attention”.",
           "state": {
-            "activity": "review",
+            "show": [
+              "review"
+            ],
             "doc": "Review",
             "docs": [
               "Start",
@@ -826,7 +870,9 @@
         {
           "caption": "Formularz „Judge this result” w stanie domyślnym: nic nie jest wybrane. Pytania: „What did you look at?”, „Your signature means:”, „Did you find a mistake in this result?” (No mistake found / Found a mistake), „Why? (required)”. Nad przyciskami stoi uwaga „Note: point S013 is over the limit (0.34%, limit 0.2%).” Przyciski „Count this result against the claim”, „Do not count this result” i „Not enough to decide” są wyłączone, dopóki nie ma wniosku i powodu. Dla starego statusu formularz brzmi „Judge the claim again”, a dla nowej wersji „Accept version 2” / „Keep version 1 for now”.",
           "state": {
-            "activity": "review",
+            "show": [
+              "review"
+            ],
             "doc": "Review",
             "docs": [
               "Start",
@@ -841,7 +887,9 @@
         {
           "caption": "Po wypełnieniu przyciski się odblokowują, a pod nimi stoi zdanie „Clicking a button saves: you checked the original data and the calculation, found no mistake, and then your choice of button.” Zdanie jest zbudowane z wyborów powyżej. W makiecie nic nie jest zapisywane: pasek tytułu mówi, że dane są zmyślone.",
           "state": {
-            "activity": "review",
+            "show": [
+              "review"
+            ],
             "doc": "Review",
             "docs": [
               "Start",
@@ -869,30 +917,39 @@
         {
           "caption": "Przekazanie zaczyna się od „Needs attention”: pięć rzeczy „Needs your decision” i cztery braki. Rzeczy do decyzji nie da się „zamknąć naprawą”; każda kończy się decyzją z powodem.",
           "state": {
+            "show": [
+              "problems"
+            ],
             "doc": "C-017",
-            "panelTab": "problems",
             "problem": "P1"
           }
         },
         {
           "caption": "„Decisions”: „Ready to hand over? · Claim C-017, version 2”. „Prepare the hand-over package” jest wyłączone, bo żadna rzecz nie ma zapisanej decyzji z powodem.",
           "state": {
-            "doc": "C-017",
-            "panelTab": "decisions"
+            "show": [
+              "decisions"
+            ],
+            "doc": "C-017"
           }
         },
         {
           "caption": "„Checks” pokazują, ile punktów obejmują, i nie obiecują, że „wszystko jest zielone”: gruba siatka obejmuje 9 z 17 punktów, a drobna ma jeden punkt poza limitem; RUN-031 i RUN-041 są tylko opisane. Pod listą stoi zdanie „Within the limit at the points checked does not prove it holds everywhere.”",
           "state": {
-            "doc": "C-017",
-            "activity": "checks",
-            "panelTab": "checks"
+            "show": [
+              "checks",
+              "results"
+            ],
+            "doc": "C-017"
           }
         },
         {
           "caption": "Każda rzecz do decyzji wymaga świadomej decyzji z powodem w „To review”. Dopiero potem można przygotować paczkę z dowodami.",
           "state": {
-            "activity": "review",
+            "show": [
+              "review",
+              "decisions"
+            ],
             "doc": "Review",
             "docs": [
               "Start",
@@ -900,8 +957,7 @@
               "Review"
             ],
             "review": 0,
-            "selection": "C-017",
-            "panelTab": "decisions"
+            "selection": "C-017"
           }
         }
       ]
@@ -913,19 +969,23 @@
         {
           "caption": "HIPOTETYCZNIE: po zmianie seed.csv pasek stanu mówi „Checks: 1 over the limit, 2 out of date, 4 not done · from the files, not a saved run”, a zakładka „Checks” pokazuje tylko liczbę rzeczy do uwagi. Słowo i kolor: kolor nigdy nie występuje sam.",
           "state": {
+            "show": [
+              "checks",
+              "results"
+            ],
             "seedCsv": "reimported",
-            "doc": "C-017",
-            "activity": "checks",
-            "panelTab": "checks"
+            "doc": "C-017"
           }
         },
         {
           "caption": "„Checks”: dwa sprawdzenia SEED (gruba i drobna siatka) są „Out of date: the data changed” (przykład), a SYNAPSE nie jest dotknięty. Stare wyniki zostają widoczne w opisie. „Out of date” znaczy, że dane się zmieniły, a nie że wynik jest zły.",
           "state": {
+            "show": [
+              "checks",
+              "results"
+            ],
             "seedCsv": "reimported",
-            "doc": "C-017",
-            "activity": "checks",
-            "panelTab": "checks"
+            "doc": "C-017"
           }
         },
         {
@@ -939,10 +999,12 @@
         {
           "caption": "„Check again with the new data (old results are kept)” tworzy nowe próby i nie nadpisuje starych wyników. Makieta niczego nie przelicza: nowe wartości pojawiłyby się obok starych dopiero w rdzeniu.",
           "state": {
+            "show": [
+              "checks",
+              "results"
+            ],
             "seedCsv": "reimported",
-            "doc": "C-017",
-            "activity": "checks",
-            "panelTab": "checks"
+            "doc": "C-017"
           }
         }
       ]
@@ -1007,6 +1069,46 @@
               "SEED": true
             },
             "panelOpen": false
+          }
+        }
+      ]
+    },
+    "framework": {
+      "title": "S-I · Z czego zbudowane jest okno",
+      "doc": "Szkielet okna (docs/UI-FRAMEWORK-PL.md): konteksty, miejsca, panele, rodzaje rzeczy, powiązania i działania.",
+      "steps": [
+        {
+          "caption": "Okno ma pięć kontekstów, jeden w drugim: program, lab, projekt, strona i zaznaczenie. Ta strona rysuje się z jednego pliku, z którego korzysta cała makieta.",
+          "state": {
+            "doc": "Framework",
+            "docs": [
+              "Start",
+              "C-017",
+              "Framework"
+            ],
+            "panelOpen": false
+          }
+        },
+        {
+          "caption": "Alt+F pokazuje to na samym oknie. Każda część mówi, jak się nazywa i za czym podąża. Details podąża za zaznaczeniem, a nie za otwartą stroną.",
+          "state": {
+            "frames": true
+          }
+        },
+        {
+          "caption": "Inny panel na dole i inna strona, ten sam szkielet. Zmienia się tylko to, za czym podążają.",
+          "state": {
+            "show": [
+              "results"
+            ],
+            "frames": true,
+            "doc": "Data",
+            "docs": [
+              "Start",
+              "C-017",
+              "Data"
+            ],
+            "selection": "D-031"
           }
         }
       ]

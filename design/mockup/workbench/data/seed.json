@@ -1872,40 +1872,6 @@
     "MATTER": "MATTER",
     "BABE": "BABE"
   },
-  "csvDemo": {
-    "names": [
-      "x",
-      "y"
-    ],
-    "columns": [
-      {
-        "i": 0,
-        "name": "x"
-      },
-      {
-        "i": 1,
-        "name": "y"
-      }
-    ],
-    "rows": [
-      {
-        "i": 0,
-        "n": 1,
-        "x": 0,
-        "y": 2
-      },
-      {
-        "i": 1,
-        "n": 2,
-        "x": 1,
-        "y": 5
-      }
-    ],
-    "real": {
-      "origin": "absent",
-      "note": "A table preview outside a study. PULSE reads data only through a study."
-    }
-  },
   "same": {
     "0": {
       "0": true
