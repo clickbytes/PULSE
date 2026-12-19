@@ -4,5 +4,5 @@ import { el } from '../../core/dom.js';
 
 export function mark(cx, name, count, hint) {
   const { sign, color } = cx.mark(name), words = hint || cx.word('Mark.' + name);
-  return el('span', { class: 'wb-tm', style: 'color:' + cx.color(color), title: words, 'aria-label': (count ? count + ', ' : '') + words }, cx.sign(sign, 'wb-tmg'), count || null);
+  return el('span', { class: 'mark', style: 'color:' + cx.color(color), title: words, 'aria-label': (count ? count + ', ' : '') + words }, cx.sign(sign), count || null);
 }

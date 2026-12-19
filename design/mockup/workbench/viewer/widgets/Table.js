@@ -12,7 +12,7 @@ export default function Table(cx) {
   const body = rows.map((row, i) => {
     const vars = { [as]: row, [as + '_i']: i };
     if (cx.has('where') && !cx.holds(cx.raw('where'), vars)) return null;
-    const tr = el('tr', { class: cx.has('selected') && cx.holds(cx.raw('selected'), vars) ? 'sel' : '' }, columns.map((c) => cell(c, vars)));
+    const tr = el('tr', { class: cx.has('selected') && cx.holds(cx.raw('selected'), vars) ? 'on' : null }, columns.map((c) => cell(c, vars)));
     if (cx.hears('click')) { tr.style.cursor = 'pointer'; tr.addEventListener('click', () => cx.fire('click', { row, i })); }
     return tr;
   });

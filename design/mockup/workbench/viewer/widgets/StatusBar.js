@@ -2,4 +2,4 @@
 
 import { el } from '../core/dom.js';
 
-export default (cx) => el('div', { class: 'wb-statusbar' }, cx.children());
+export default (cx) => el('div', { class: 'status-bar' }, cx.children());

@@ -35,11 +35,12 @@ The window is made of parts that know only what they are given. Why, and how the
 | `framework.json` | The registry: contexts, places, panels, pages, kinds, relations, actions |
 | `contexts/<name>.json` | The shared state: `app`, `lab`, `project`, `selection` |
 | `commands.json` + `viewer/commands/` | The only way to change a context: arguments, contexts touched, commands run in turn |
-| `widgets.json` + `viewer/widgets/` | What each widget takes (props, slots, events) and one file of code for each |
+| `widgets.json` + `viewer/widgets/` | What each widget takes (props, slots, events); for each one file of code and, next to it, its style sheet |
 | `components/{shell,panels,pages,dialogs,parts}/` | What is drawn: one component per file |
 | `content/<context>/` | The example data, one file per name; `lab.tasks` is `content/lab/tasks.json` |
 | `words/en.json` | Every text a person reads |
-| `theme/`, `viewer/style/` | Colours, icons and style sheets |
+| `theme/` | Every colour and icon by name. Grounds, lines and texts are named as in `ui/theme.json`; `theme` says which colour of the window plays the same part. |
+| `viewer/style/` | What widgets share (`base.css`), how they sit in a narrower place (`places.css`), the tools of the mockup (`tools.css`) |
 | `viewer/core/` | Reading paths, drawing nodes, the store, the context object of a widget |
 | `viewer/tools/` | Keys, the origin overlay, the scenario player, the hooks for tests |
 | `schema.json` | The form of every file above |
@@ -73,13 +74,16 @@ Local actions are `set`, `toggle` and `reset` for the own state, and `run` for a
 
 A widget is one function that gets one object, its context (`viewer/core/cx.js`). Through it the widget reads its props, draws its slots and children, takes colours and icons by name, and fires its events. It imports nothing but the drawing helpers. It never reaches a context, a command, the page or another widget.
 
+Its style sheet has the same name and styles only what the widget draws. The classes begin with the name of the widget: `tree-item`, `tree-item-name`. A sheet says `var(--green)`, never a value. A colour that comes from the data is handed over as `--ink`.
+
 ### What `check` refuses
 
 - a component that reads or runs something it did not declare, or declares something it does not use;
 - a widget whose code and entry in `widgets.json` disagree, and a command whose code and entry in `commands.json` disagree;
 - a text, a colour or a code of the example (C-017, SEED) written into a view or into the viewer;
+- a style rule for something its widget does not draw, or with a colour that has no name;
 - a path, page, panel, icon, word or row that does not exist;
-- a word, a content file, a widget, a command or a component that nothing uses.
+- a word, a content file, a widget, a command, a component, a colour or an icon that nothing uses.
 
 Each rule has a change that breaks it in `tools/test_mockup_structure.py`.
 

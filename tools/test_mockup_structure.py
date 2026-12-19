@@ -20,6 +20,7 @@ import mockup_bundle  # noqa: E402
 import mockup_code  # noqa: E402
 import mockup_contracts  # noqa: E402
 import mockup_registry  # noqa: E402
+import mockup_styles  # noqa: E402
 from mockup_bundle import BundleError  # noqa: E402
 from mockup_language import Report  # noqa: E402
 
@@ -74,6 +75,16 @@ class CommittedModel(unittest.TestCase):
         self.assertGreater(s["nodes"], 500)
         self.assertEqual(len(s["planned"]), s["status"]["planned"])
         self.assertTrue(all(p["phase"] for p in s["planned"]))
+
+    def test_a_colour_points_at_one_of_the_window(self):
+        window = set()
+        def gather(value):
+            for k, v in value.items() if isinstance(value, dict) else ():
+                window.add(k)
+                gather(v)
+        gather(json.loads((FOLDER.parents[2] / "ui" / "theme.json").read_text(encoding="utf-8")))
+        for name, c in MODEL["theme"]["tokens"]["colors"].items():
+            self.assertTrue(c["theme"] is None or c["theme"] in window, f"{name} points at {c['theme']}, which ui/theme.json does not have")
 
     def test_the_lab_tree_is_shallow_and_every_row_explains_itself(self):
         """docs/EXPLORER-PL.md: at most 4 levels, one thing per row, a card with words for everybody."""
@@ -304,6 +315,41 @@ class Code(unittest.TestCase):
         self.assertIn("a: uses the arguments ['y']", run(a.replace("{ x })", "{ y })") + b))
         self.assertIn("a: uses the commands []", run(a.replace("run('b')", "x()") + b))
         self.assertIn("b has an entry but no code", run(a))
+
+
+class Styles(unittest.TestCase):
+    """mockup_styles.py on small sheets: one widget X that draws the classes x and x-name."""
+
+    TOKENS = {"colors": {"rose": {"value": "#ff8299"}}, "tones": {}, "kinds": {}, "marks": {"over": {"sign": "above", "color": "rose"}}, "origins": {}}
+    CODE = {"widgets/X.js": "el('b', { class: 'x', style: '--level:1' }, el('i', { class: 'x-name' }), cx.icon('play'))", "core/y.js": "el('p', { class: 'y' })"}
+
+    def looks(self, css: str, name: str = "widgets/X.css", contracts: dict | None = None) -> str:
+        out: list = []
+        mockup_styles.looks({name: css}, self.CODE, contracts or {}, self.TOKENS, {"above": "<path/>"}, lambda where, message: out.append(f"{where}: {message}"))
+        return "\n".join(out)
+
+    def test_a_sheet_belongs_to_its_widget(self):
+        good = "/* #fff in a comment */ .x { color: var(--rose); white-space: nowrap; }\n@media (max-width: 9px) { .y .x-name:is(.x, .above) { margin: var(--level); } }"
+        self.assertEqual(self.looks(good), "")
+        self.assertIn("there is no widget of this name", self.looks(good, "widgets/Z.css"))
+        self.assertIn("belongs to another sheet", self.looks(".x { margin: 0; }\n.y { margin: 0; }"))
+        self.assertEqual(self.looks(".y { margin: 0; }", "style/base.css"), "")
+
+    def test_a_class_that_nobody_draws(self):
+        self.assertIn("the class gone, which no code draws", self.looks(".x.gone { margin: 0; }"))
+        self.assertEqual(self.looks(".x.gone { margin: 0; }", contracts={"X": {"props": {"tone": "gone|here"}}}), "")
+
+    def test_a_colour_has_a_name(self):
+        for value in ("#fff", "rgba(0, 0, 0, .5)", "white", "color-mix(in srgb, var(--rose) 10%, black)"):
+            self.assertIn("is written in the sheet", self.looks(".x { background: " + value + "; }"), value)
+        self.assertIn("uses --pink, which theme/tokens.json does not name", self.looks(".x { color: var(--pink); }"))
+
+    def test_the_theme_holds_only_what_is_used(self):
+        tokens = {**self.TOKENS, "colors": {**self.TOKENS["colors"], "teal": {"value": "#00ffff"}}}
+        icons = {"icons": {"play": {"path": "M0"}, "stop": {"path": "M0"}}, "signs": {"above": "<path/>", "gone": "<path fill=\"#ffffff\"/>"}}
+        out: list = []
+        mockup_styles.theme(tokens, icons, {}, self.CODE, set(), set(), lambda where, message: out.append(message))
+        self.assertEqual(out, ["nothing uses the colour teal", "nothing draws the icon stop", "nothing draws the sign gone", "gone holds a colour; use currentColor or a name of theme/tokens.json"])
 
 
 class Bundle(unittest.TestCase):

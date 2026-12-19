@@ -1,0 +1,3 @@
+.stat { display: flex; align-items: center; gap: 7px; margin-right: 12px; color: var(--text_2); font-size: 12px; }
+.stat b { color: var(--text); }
+@media (max-width: 1250px) { .stat { display: none; } }

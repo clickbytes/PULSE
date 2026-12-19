@@ -2,4 +2,4 @@
 
 import { el } from '../core/dom.js';
 
-export default (cx) => el('div', { class: 'wb-groups' }, cx.children());
+export default (cx) => el('div', { class: 'editor-area' }, cx.children());

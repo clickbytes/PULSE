@@ -25,10 +25,10 @@
               "origin": "recorded",
               "plan": { "phase": "S4", "status": "planned", "pulse": "ui/src/solution/visits.rs Visit::from_snapshot" }
             },
-            { "type": "Text", "props": { "text": "{@w.you_last_looked_at}", "style": "small", "tone": "mut" }, "origin": "simulated" }
+            { "type": "Text", "props": { "text": "{@w.you_last_looked_at}", "style": "small", "tone": "muted" }, "origin": "simulated" }
           ]
         },
-        { "type": "Text", "props": { "text": "{@w.compared_with}", "style": "small", "tone": "mut" }, "origin": "simulated" },
+        { "type": "Text", "props": { "text": "{@w.compared_with}", "style": "small", "tone": "muted" }, "origin": "simulated" },
         { "type": "OriginBadge", "props": { "origin": "{@changes.since.origin}", "source": "{@changes.since.note}" }, "origin": "simulated" },
         {
           "type": "Repeat",
@@ -58,7 +58,7 @@
               "type": "Row",
               "props": { "style": "line", "wrap": true },
               "children": [
-                { "type": "Token", "when": { "path": "@v.token", "truthy": true }, "props": { "text": "{@v.token}", "color": "kind-claim" } },
+                { "type": "Token", "when": { "path": "@v.token", "truthy": true }, "props": { "text": "{@v.token}", "color": "kind_claim" } },
                 {
                   "type": "Pill",
                   "when": { "all": [{ "path": "@v.timing", "truthy": true }, { "not": { "path": "@v.token", "truthy": true } }] },
@@ -90,7 +90,7 @@
             }
           ]
         },
-        { "type": "Text", "props": { "text": "{@versions.rule}", "style": "small", "tone": "mut" }, "origin": "declared" },
+        { "type": "Text", "props": { "text": "{@versions.rule}", "style": "small", "tone": "muted" }, "origin": "declared" },
         {
           "id": "timeline",
           "type": "Button",

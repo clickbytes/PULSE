@@ -28,7 +28,7 @@
         "key": "rec.claims",
         "label": "Claims",
         "icon": "target",
-        "color": "kind-claim",
+        "color": "kind_claim",
         "count": "6",
         "origin": "recorded",
         "source": "fixtures/real/expected.json RA01.counts.claims; fixtures/real/expected_view.json half-life-3.inspect",

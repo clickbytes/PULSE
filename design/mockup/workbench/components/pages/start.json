@@ -45,7 +45,7 @@
               "on": { "click": [{ "do": "go", "to": "@start.continue.opens" }] },
               "origin": "simulated"
             },
-            { "type": "Text", "props": { "text": "{@start.continue.detail}", "style": "small", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@start.continue.detail}", "style": "small", "tone": "muted" } },
             { "type": "Spacer" },
             { "type": "OriginBadge", "props": { "origin": "{@start.continue.origin}", "source": "{@start.continue.source}" } }
           ],
@@ -95,8 +95,8 @@
                           "type": "Row",
                           "props": { "style": "line", "wrap": true },
                           "children": [
-                            { "type": "Icon", "props": { "name": "{@l.icon}", "tone": "mut" } },
-                            { "type": "Text", "props": { "text": "{@l.label}", "style": "small", "tone": "mut" } },
+                            { "type": "Icon", "props": { "name": "{@l.icon}", "tone": "muted" } },
+                            { "type": "Text", "props": { "text": "{@l.label}", "style": "small", "tone": "muted" } },
                             {
                               "type": "Button",
                               "when": { "path": "@l.opens", "truthy": true },
@@ -115,7 +115,7 @@
                       ],
                       "origin": "simulated"
                     },
-                    { "type": "Text", "props": { "text": "{@start.leftOff.note}", "style": "small", "tone": "mut" }, "origin": "simulated" }
+                    { "type": "Text", "props": { "text": "{@start.leftOff.note}", "style": "small", "tone": "muted" }, "origin": "simulated" }
                   ],
                   "origin": "simulated",
                   "plan": {
@@ -138,13 +138,13 @@
                           "type": "Row",
                           "props": { "style": "line", "wrap": true },
                           "children": [
-                            { "type": "Icon", "props": { "name": "{@r.icon}", "tone": "mut" } },
+                            { "type": "Icon", "props": { "name": "{@r.icon}", "tone": "muted" } },
                             {
                               "type": "Button",
                               "props": { "label": "{@r.name}", "variant": "link" },
                               "on": { "click": [{ "do": "run", "commands": "@r.do" }] }
                             },
-                            { "type": "Text", "props": { "text": "{@r.detail}", "style": "small", "tone": "mut" } },
+                            { "type": "Text", "props": { "text": "{@r.detail}", "style": "small", "tone": "muted" } },
                             { "type": "Spacer" },
                             { "type": "OriginBadge", "props": { "origin": "{@r.origin}", "source": "{@r.source}" } }
                           ]
@@ -152,7 +152,7 @@
                       ],
                       "origin": "simulated"
                     },
-                    { "type": "Text", "props": { "text": "{@start.recentNote}", "style": "small", "tone": "mut" }, "origin": "simulated" },
+                    { "type": "Text", "props": { "text": "{@start.recentNote}", "style": "small", "tone": "muted" }, "origin": "simulated" },
                     {
                       "type": "Row",
                       "props": { "style": "tools", "wrap": true },
@@ -224,7 +224,7 @@
                   "type": "Card",
                   "props": { "icon": "clock", "title": "{@w.changes}", "count": "{@changes.items|count}" },
                   "children": [
-                    { "type": "Text", "props": { "text": "{@w.compared_with}", "style": "small", "tone": "mut" }, "origin": "simulated" },
+                    { "type": "Text", "props": { "text": "{@w.compared_with}", "style": "small", "tone": "muted" }, "origin": "simulated" },
                     { "type": "OriginBadge", "props": { "origin": "{@changes.since.origin}", "source": "{@changes.since.note}" } },
                     { "type": "Use", "props": { "part": "changed", "args": { "title": "{@w.what_changed}", "kind": "change" } } },
                     { "type": "Use", "props": { "part": "changed", "args": { "title": "{@w.new_things_that_need}", "kind": "problem" } } },
@@ -241,7 +241,7 @@
                           "origin": "recorded",
                           "plan": { "phase": "S4", "status": "planned", "pulse": "ui/src/solution/visits.rs Visit::from_snapshot" }
                         },
-                        { "type": "Text", "props": { "text": "{@w.you_last_looked_at}", "style": "small", "tone": "mut" }, "origin": "simulated" }
+                        { "type": "Text", "props": { "text": "{@w.you_last_looked_at}", "style": "small", "tone": "muted" }, "origin": "simulated" }
                       ]
                     }
                   ],

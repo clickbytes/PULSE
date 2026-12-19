@@ -1,0 +1,4 @@
+.plot { display: block; width: 100%; max-height: 430px; margin: 15px 0; border: 1px solid var(--line); border-radius: 5px; background: var(--chrome); }
+.plot text { user-select: none; }
+.plot circle { cursor: pointer; }
+.plot circle:hover { stroke: var(--text); stroke-width: 3; }

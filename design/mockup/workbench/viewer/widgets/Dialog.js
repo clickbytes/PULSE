@@ -1,13 +1,13 @@
 /* A box on top of the window. */
 
-import { el } from '../core/dom.js';
+import { classes, el } from '../core/dom.js';
 
 export default function Dialog(cx) {
   const close = () => cx.fire('close');
-  const box = el('dialog', { id: 'modal', class: cx.raw('kind') === 'search' ? 'wb-paldlg' : null },
-    el('div', { class: 'top' }, el('h2', { id: 'heading', class: 'grow' }, cx.text('title')),
+  const box = el('dialog', { class: classes('dialog', cx.raw('kind')) },
+    el('div', { class: 'dialog-head' }, el('h2', { class: 'grow' }, cx.text('title')),
       el('button', { type: 'button', 'aria-label': cx.word('close'), onclick: close }, '✕')),
-    el('div', { id: 'content' }, cx.children()));
+    el('div', { class: 'dialog-body' }, cx.children()));
   box.addEventListener('cancel', (ev) => { ev.preventDefault(); close(); });
   return cx.modal(box);
 }

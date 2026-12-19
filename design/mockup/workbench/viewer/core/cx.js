@@ -76,7 +76,6 @@ export class WidgetCx {
 
   /* ---- looks and words, always by name ---- */
   color(name) { return this.#ui.theme.color(name); }
-  paint(tone) { return this.#ui.theme.paint(tone); }
   icon(name, cls) { return this.#ui.theme.icon(name, cls); }
   iconPath(name) { return this.#ui.theme.iconPath(name); }
   sign(name, cls) { return this.#ui.theme.sign(name, cls); }

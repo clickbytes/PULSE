@@ -14,7 +14,7 @@
       "grid": "both grids",
       "coarse": true,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -27,7 +27,7 @@
       "grid": "fine grid only",
       "coarse": false,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -40,7 +40,7 @@
       "grid": "both grids",
       "coarse": true,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -53,7 +53,7 @@
       "grid": "fine grid only",
       "coarse": false,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -66,7 +66,7 @@
       "grid": "both grids",
       "coarse": true,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -79,7 +79,7 @@
       "grid": "fine grid only",
       "coarse": false,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -92,7 +92,7 @@
       "grid": "both grids",
       "coarse": true,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -105,7 +105,7 @@
       "grid": "fine grid only",
       "coarse": false,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -118,7 +118,7 @@
       "grid": "both grids",
       "coarse": true,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -131,7 +131,7 @@
       "grid": "fine grid only",
       "coarse": false,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -144,7 +144,7 @@
       "grid": "both grids",
       "coarse": true,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -157,7 +157,7 @@
       "grid": "fine grid only",
       "coarse": false,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -170,7 +170,7 @@
       "grid": "both grids",
       "coarse": true,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -183,7 +183,7 @@
       "grid": "fine grid only",
       "coarse": false,
       "outside": true,
-      "tone": "pink",
+      "tone": "rose",
       "verdict": "Over the limit"
     },
     {
@@ -196,7 +196,7 @@
       "grid": "both grids",
       "coarse": true,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -209,7 +209,7 @@
       "grid": "fine grid only",
       "coarse": false,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     },
     {
@@ -222,7 +222,7 @@
       "grid": "both grids",
       "coarse": true,
       "outside": false,
-      "tone": "mint",
+      "tone": "green",
       "verdict": "Within the limit"
     }
   ]

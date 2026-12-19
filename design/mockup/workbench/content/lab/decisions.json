@@ -23,14 +23,14 @@
         },
         {
           "icon": "clock",
-          "tone": "mut",
+          "tone": "muted",
           "text": "The package would hold results F-042 and F-057. Both runs are only described.",
           "origin": "declared",
           "source": "fixtures/seed/history.json"
         },
         {
           "icon": "file",
-          "tone": "mut",
+          "tone": "muted",
           "text": "The package itself is planned (phase S5) and does not exist in PULSE yet.",
           "origin": "absent",
           "source": "src/verification/handoff.rs; docs/EXPERIMENT-HANDOFF.md"

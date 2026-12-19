@@ -14,7 +14,7 @@
       "props": { "scroll": true },
       "children": [
         { "type": "Text", "props": { "text": "{@summary.line}", "style": "p" }, "origin": "computed" },
-        { "type": "Text", "props": { "text": "{@summary.coverage}", "style": "small", "tone": "mut" }, "origin": "computed" },
+        { "type": "Text", "props": { "text": "{@summary.coverage}", "style": "small", "tone": "muted" }, "origin": "computed" },
         { "type": "Use", "when": { "path": "@data", "eq": "reimported" }, "props": { "component": "parts.old_results" }, "origin": "simulated" },
         {
           "type": "Repeat",
@@ -34,8 +34,8 @@
           ],
           "origin": "computed"
         },
-        { "type": "Text", "props": { "text": "{@checks.kindNote}", "style": "small", "tone": "mut" }, "origin": "declared" },
-        { "type": "Text", "props": { "text": "{@summary.note}", "style": "small", "tone": "mut" }, "origin": "computed" }
+        { "type": "Text", "props": { "text": "{@checks.kindNote}", "style": "small", "tone": "muted" }, "origin": "declared" },
+        { "type": "Text", "props": { "text": "{@summary.note}", "style": "small", "tone": "muted" }, "origin": "computed" }
       ],
       "origin": "computed",
       "plan": {

@@ -122,7 +122,8 @@ Po każdej zmianie: `py -3 -X utf8 tools/mockup.py check`, potem `build`.
 | zmienić nazwę, ikonę lub skrót panelu | jego wpis w `framework.json` |
 | zmienić napis | `words/en.json` |
 | zmienić kolor albo ikonę | `theme/tokens.json` albo `theme/icons.json` |
-| zmienić wygląd jednego widgetu | jego plik w `viewer/widgets/` i w `viewer/style/` |
+| zmienić wygląd jednego widgetu | jego plik `.css` w `viewer/widgets/`, obok kodu |
+| zmienić wygląd widgetu tylko w jednym miejscu okna, np. w panelu z boku | `viewer/style/places.css` |
 | dodać panel albo stronę | jeden plik w `components/` i wpis w `framework.json` |
 | dodać zmienną okna | wpis w `contexts/`; zmienną samej strony wpisuje się w pliku strony |
 | dodać komendę | wpis w `commands.json` i funkcja w `viewer/commands/` |
@@ -136,15 +137,18 @@ Po każdej zmianie: `py -3 -X utf8 tools/mockup.py check`, potem `build`.
 |---|---|---|
 | `contexts/` | wspólny stan okna, po jednym pliku na kontekst | jedna struktura na plik |
 | `commands.json`, `viewer/commands/` | jedyne miejsce, w którym konteksty się zmieniają | `enum Command` i `apply` |
-| `widgets.json`, `viewer/widgets/` | 68 małych elementów, każdy w swoim pliku | jedna funkcja `show` na widget |
+| `widgets.json`, `viewer/widgets/` | 68 małych elementów; każdy ma swój plik z kodem i obok plik z wyglądem | jedna funkcja `show` na widget, ze stałymi wyglądu w tym samym pliku |
 | `components/` | ramy okna, panele, strony, okienka i ich wspólne kawałki | jeden typ na plik |
 | `framework.json` | co jest panelem, co stroną i gdzie mieszka | rejestr paneli i stron |
 | `content/` | dane przykładu SEED | zastąpią je prawdziwe dane projektu |
 | `words/` | wszystkie napisy | plik języka |
-| `theme/`, `viewer/style/` | kolory, ikony i wygląd | `ui/src/theme.rs`, `ui/src/icons.rs` |
+| `theme/` | 31 kolorów i ikony, każdy pod nazwą | `ui/src/theme.rs`, `ui/src/icons.rs` |
+| `viewer/style/` | to, co wspólne: tło, pismo, paski przewijania, wygląd w wąskich miejscach | `ui/src/theme.rs` |
 | `mockup.json` | skróty, zdjęcia i scenariusze jako listy komend | testy, które wykonują te same komendy |
 
 **Kontekst widgetu.** Widget dostaje jeden obiekt i nic więcej. Przez ten obiekt czyta swoje właściwości, rysuje to, co włożono do środka, i zgłasza zdarzenie, na przykład „kliknięto”. Nie widzi labu, projektu ani innych widgetów. W Rust będzie to parametr `cx` funkcji `show`.
+
+**Kolory.** Widget nie zna wartości koloru, zna tylko nazwę, np. `green` albo `text_2`. Kolory tła, linii i tekstu nazywają się tak samo jak w `ui/theme.json`. Pole `theme` mówi, który kolor okna gra tę samą rolę; `null` znaczy, że okno go jeszcze nie ma. Wartości w makiecie i w oknie na razie się różnią.
 
 **Jedna część, jeden powód do zmiany:**
 
@@ -156,13 +160,14 @@ Po każdej zmianie: `py -3 -X utf8 tools/mockup.py check`, potem `build`.
 | Kontekst | jaki ma stan | kto go czyta |
 | Treść | dane przykładu | jak są pokazane |
 
-**Czego pilnuje narzędzie** ([`mockup_contracts.py`](../tools/mockup_contracts.py), [`mockup_registry.py`](../tools/mockup_registry.py), [`mockup_code.py`](../tools/mockup_code.py)):
+**Czego pilnuje narzędzie** ([`mockup_contracts.py`](../tools/mockup_contracts.py), [`mockup_registry.py`](../tools/mockup_registry.py), [`mockup_code.py`](../tools/mockup_code.py), [`mockup_styles.py`](../tools/mockup_styles.py)):
 - część czyta tylko to, co zadeklarowała, i nie deklaruje niczego na zapas;
 - widget dostaje właściwości zgodne ze swoim opisem, a jego kod używa dokładnie tych;
 - komenda zmienia tylko te konteksty, które wymieniła;
 - widok nie zawiera napisów, kolorów ani kodów z przykładu, takich jak C-017;
+- plik wyglądu dotyczy tylko swojego widgetu, a kolor ma zawsze nazwę;
 - nic nie wskazuje na stronę, panel, ikonę lub wiersz, którego nie ma;
-- nic nie leży nieużywane: ani widget, ani komenda, ani napis, ani dane.
+- nic nie leży nieużywane: ani widget, ani komenda, ani napis, ani dane, ani kolor, ani ikona.
 
 Każda z tych zasad ma test, który psuje makietę i sprawdza, czy narzędzie to zauważy ([`test_mockup_structure.py`](../tools/test_mockup_structure.py)).
 

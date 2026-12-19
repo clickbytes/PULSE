@@ -7,7 +7,7 @@
       "page": "start",
       "label": "Start",
       "icon": "flask",
-      "color": "mut",
+      "color": "muted",
       "crumb": "Start page",
       "rev": "Project SEED",
       "selects": "SEED",
@@ -17,7 +17,7 @@
       "page": "graph",
       "label": "Map of connections",
       "icon": "branch",
-      "color": "mut",
+      "color": "muted",
       "crumb": "SEED › Map of connections",
       "rev": "Project SEED",
       "selects": "C-017"
@@ -26,7 +26,7 @@
       "page": "history",
       "label": "History of claim C-017",
       "icon": "clock",
-      "color": "mut",
+      "color": "muted",
       "crumb": "SEED › Claim C-017 › history",
       "rev": "History of claim C-017",
       "selects": "C-017"
@@ -35,7 +35,7 @@
       "page": "data",
       "label": "Measurements · D-031",
       "icon": "grid",
-      "color": "kind-dataset",
+      "color": "kind_data",
       "crumb": "SEED › Data set D-031 › measurements",
       "rev": "Data set D-031",
       "selects": "D-031"
@@ -44,7 +44,7 @@
       "page": "formula",
       "label": "Formula (example)",
       "icon": "code",
-      "color": "kind-model",
+      "color": "kind_model",
       "crumb": "SEED › Formula M-01 (example only)",
       "rev": "Formula M-01 (example only)",
       "selects": "M-01"
@@ -53,7 +53,7 @@
       "page": "claim",
       "label": "Claim C-017",
       "icon": "target",
-      "color": "kind-claim",
+      "color": "kind_claim",
       "crumb": "SEED › Claim C-017 › version 2",
       "rev": "Claim C-017, version 2",
       "selects": "C-017"
@@ -62,7 +62,7 @@
       "page": "record",
       "label": "Result F-042",
       "icon": "check",
-      "color": "kind-finding",
+      "color": "kind_result",
       "crumb": "SEED › Results › F-042",
       "rev": "Result F-042 (only described)",
       "selects": "F-042"
@@ -71,7 +71,7 @@
       "page": "record",
       "label": "Result F-057",
       "icon": "alert",
-      "color": "kind-conflict",
+      "color": "kind_conflict",
       "crumb": "SEED › Results › F-057",
       "rev": "Result F-057 (only described)",
       "selects": "F-057"
@@ -80,7 +80,7 @@
       "page": "record",
       "label": "Run RUN-031",
       "icon": "play",
-      "color": "kind-run",
+      "color": "kind_run",
       "crumb": "SEED › Runs › RUN-031 (only described)",
       "rev": "Run RUN-031 (only described)",
       "selects": "R-031"
@@ -89,7 +89,7 @@
       "page": "record",
       "label": "Run RUN-041",
       "icon": "play",
-      "color": "kind-run",
+      "color": "kind_run",
       "crumb": "SEED › Runs › RUN-041 (only described)",
       "rev": "Run RUN-041 (only described)",
       "selects": "R-041"
@@ -98,7 +98,7 @@
       "page": "data",
       "label": "Data set D-031",
       "icon": "grid",
-      "color": "kind-dataset",
+      "color": "kind_data",
       "crumb": "SEED › Data sets › D-031",
       "rev": "Data set D-031",
       "selects": "D-031"
@@ -107,7 +107,7 @@
       "page": "record",
       "label": "Experiment EXP-03",
       "icon": "flask",
-      "color": "kind-experiment",
+      "color": "kind_experiment",
       "crumb": "SEED › Methods › EXP-03",
       "rev": "Experiment EXP-03 (only described)",
       "selects": "EXP-03"
@@ -116,7 +116,7 @@
       "page": "record",
       "label": "Hypothesis H-03",
       "icon": "branch",
-      "color": "kind-hypothesis",
+      "color": "kind_question",
       "crumb": "SEED › Hypotheses › H-03",
       "rev": "Hypothesis H-03 (no record of it)",
       "selects": "H-03"
@@ -125,7 +125,7 @@
       "page": "formula",
       "label": "Formula M-01",
       "icon": "code",
-      "color": "kind-model",
+      "color": "kind_model",
       "crumb": "SEED › Formula M-01 (example only)",
       "rev": "Formula M-01 (example only)",
       "selects": "M-01"
@@ -134,7 +134,7 @@
       "page": "project",
       "label": "Project SEED",
       "icon": "cube",
-      "color": "kind-project",
+      "color": "kind_project",
       "crumb": "SEED › overview",
       "rev": "Project SEED",
       "selects": "SEED",
@@ -144,7 +144,7 @@
       "page": "compare",
       "label": "Compare version 1 and 2",
       "icon": "panel",
-      "color": "kind-claim",
+      "color": "kind_claim",
       "crumb": "SEED › Claim C-017 › compare version 1 and version 2",
       "rev": "Claim C-017, versions 1 and 2",
       "selects": "C-017"
@@ -153,17 +153,17 @@
       "page": "review",
       "label": "To review",
       "icon": "inbox",
-      "color": "mut",
+      "color": "muted",
       "crumb": "SEED › To review › waiting for your judgement",
       "rev": "Claim C-017, version 2 · waiting for your judgement",
       "selects": "C-017"
     },
-    "Help": { "page": "help", "label": "Help", "icon": "flask", "color": "mut", "crumb": "Help", "rev": "Help", "selects": "SEED" },
+    "Help": { "page": "help", "label": "Help", "icon": "flask", "color": "muted", "crumb": "Help", "rev": "Help", "selects": "SEED" },
     "SYNAPSE": {
       "page": "project",
       "label": "Project SYNAPSE",
       "icon": "cube",
-      "color": "kind-project",
+      "color": "kind_project",
       "crumb": "SYNAPSE › overview",
       "rev": "Project SYNAPSE",
       "selects": "SYNAPSE",
@@ -173,7 +173,7 @@
       "page": "lab",
       "label": "Lab overview",
       "icon": "folder",
-      "color": "mut",
+      "color": "muted",
       "crumb": "Overview",
       "rev": "Lab SEED + SYNAPSE",
       "selects": "lab"
@@ -182,7 +182,7 @@
       "page": "framework",
       "label": "How the window is built",
       "icon": "cube",
-      "color": "mut",
+      "color": "muted",
       "crumb": "How the window is built",
       "rev": "How the window is built",
       "selects": "SEED"

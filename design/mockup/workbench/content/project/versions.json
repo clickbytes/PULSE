@@ -28,7 +28,7 @@
           "what": "scope",
           "rev": "@1",
           "label": "order declared",
-          "tone": "mut",
+          "tone": "muted",
           "short": "order declared",
           "detail": "Scope @1 (R-014) comes from the declared history only; the file does not say which result it followed.",
           "origin": "declared",
@@ -154,23 +154,23 @@
           "source": "fixtures/seed/history.json milestones[4], milestones[5], revision_history[1] (the order is declared, not recorded by PULSE)"
         },
         "text": "where it applies, version 2",
-        "tone": "mut"
+        "tone": "muted"
       },
       {
         "timing": {
           "label": "Decided before the results were seen · steps R-009 → R-014",
-          "tone": "mut",
+          "tone": "muted",
           "origin": "declared",
           "source": "fixtures/seed/history.json milestones[2], milestones[3] (the order is declared)"
         },
         "text": "how it is tested (step R-009)",
-        "tone": "mut"
+        "tone": "muted"
       },
       {
         "token": "version 1",
         "timing": {
           "label": "Order only described",
-          "tone": "mut",
+          "tone": "muted",
           "origin": "declared",
           "source": "fixtures/seed/history.json revision_history[0]"
         },

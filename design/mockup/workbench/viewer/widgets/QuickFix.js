@@ -2,5 +2,5 @@
 
 import { el } from '../core/dom.js';
 
-export default (cx) => el('div', { class: 'wb-qf', role: 'menu' },
-  el('div', { class: 'wb-qf-h' }, cx.sign('bulb', 'wb-bulb'), el('span', null, cx.text('title'))), el('div', { class: 'wb-qf-b' }, cx.children()));
+export default (cx) => el('div', { class: 'quick-fix', role: 'menu' },
+  el('div', { class: 'quick-fix-head' }, cx.sign('bulb'), el('span', null, cx.text('title'))), el('div', { class: 'quick-fix-body' }, cx.children()));

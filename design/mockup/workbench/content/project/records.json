@@ -10,7 +10,7 @@
       "desc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
       "state": "Challenged: a result disagrees",
       "icon": "target",
-      "color": "kind-claim",
+      "color": "kind_claim",
       "real": {
         "origin": "recorded",
         "id": "C-017@2",
@@ -24,7 +24,7 @@
       "desc": "Could one common parameter account for several measured series? This example checks only one series.",
       "state": "no record of it",
       "icon": "branch",
-      "color": "kind-hypothesis",
+      "color": "kind_question",
       "real": {
         "origin": "declared",
         "id": "H-03",
@@ -38,7 +38,7 @@
       "desc": "All nine points of the coarse grid are within the 0.2% limit. The largest difference is 0.16%.",
       "state": "supports claim C-017",
       "icon": "check",
-      "color": "kind-finding",
+      "color": "kind_result",
       "real": {
         "origin": "declared",
         "id": "F-042",
@@ -61,7 +61,7 @@
       "desc": "At s = 0.0125 the fine grid gives +0.34%. Repeat with a different generator before changing the model.",
       "state": "disagrees with claim C-017",
       "icon": "alert",
-      "color": "kind-conflict",
+      "color": "kind_conflict",
       "real": {
         "origin": "declared",
         "id": "F-057",
@@ -84,7 +84,7 @@
       "desc": "Nine evenly spaced points, spacing 0.005. The measured values are compared with exp(s).",
       "state": "only described",
       "icon": "play",
-      "color": "kind-run",
+      "color": "kind_run",
       "real": {
         "origin": "declared",
         "id": "RUN-031",
@@ -107,7 +107,7 @@
       "desc": "Seventeen points, spacing 0.0025. The coarse points were reused, so this is not a separate confirmation.",
       "state": "only described",
       "icon": "play",
-      "color": "kind-run",
+      "color": "kind_run",
       "real": {
         "origin": "declared",
         "id": "RUN-041",
@@ -130,7 +130,7 @@
       "desc": "Made-up measurements. The coarse grid uses every second row.",
       "state": "17 rows",
       "icon": "grid",
-      "color": "kind-dataset",
+      "color": "kind_data",
       "real": {
         "origin": "recorded",
         "id": "D-031@1",
@@ -144,7 +144,7 @@
       "desc": "Compare the coarse and fine grids of one data set. The limit stays 0.2%.",
       "state": "only described",
       "icon": "flask",
-      "color": "kind-experiment",
+      "color": "kind_experiment",
       "real": {
         "origin": "declared",
         "id": "EXP-03",
@@ -167,7 +167,7 @@
       "desc": "α(s) / α₀ = exp(a·s). The reference uses a = 1. A toy model for this workspace.",
       "state": "example only",
       "icon": "code",
-      "color": "kind-model",
+      "color": "kind_model",
       "real": {
         "origin": "absent",
         "note": "Example only: PULSE has no model object. Only the rule “compare with exp(s), limit 0.2%” exists.",
@@ -180,7 +180,7 @@
       "desc": "A number without a unit, from −0.02 to 0.02.",
       "state": "input",
       "icon": "gear",
-      "color": "kind-parameter",
+      "color": "kind_other",
       "real": {
         "origin": "absent",
         "note": "Example only: s exists only as a column of seed.csv, from −0.02 to 0.02 in steps of 0.0025.",
@@ -193,7 +193,7 @@
       "desc": "How strongly the measured value reacts to s.",
       "state": "fixed at 1",
       "icon": "gear",
-      "color": "kind-parameter",
+      "color": "kind_other",
       "real": { "origin": "absent", "note": "Example only: the rule fixes the reference at exp(s).", "source": "prototypes/PULSE_SEED.html" }
     },
     "α": {
@@ -202,7 +202,7 @@
       "desc": "Ratio of the example quantity to its value at s = 0.",
       "state": "measured quantity",
       "icon": "code",
-      "color": "kind-model",
+      "color": "kind_model",
       "real": { "origin": "absent", "note": "Example only: the column “observed” holds the values.", "source": "prototypes/PULSE_SEED.html" }
     },
     "SEED": {
@@ -211,7 +211,7 @@
       "desc": "Explore a family of unitless quantities that depend on one parameter.",
       "state": "in progress",
       "icon": "cube",
-      "color": "kind-project",
+      "color": "kind_project",
       "real": {
         "origin": "recorded",
         "id": "seed",
@@ -226,7 +226,7 @@
       "desc": "Checks how sensitive the result is to the parameter and to the grid.",
       "state": "in progress",
       "icon": "cube",
-      "color": "kind-project",
+      "color": "kind_project",
       "real": {
         "origin": "absent",
         "note": "Invented by the old prototype; PULSE has no study of this name.",
@@ -240,7 +240,7 @@
       "desc": "Studies assumptions about the observer in related models.",
       "state": "in progress",
       "icon": "cube",
-      "color": "kind-project",
+      "color": "kind_project",
       "real": {
         "origin": "absent",
         "note": "Invented by the old prototype; PULSE has no study of this name.",
@@ -254,7 +254,7 @@
       "desc": "Checks stability limits using constraints on parameters.",
       "state": "in progress",
       "icon": "cube",
-      "color": "kind-project",
+      "color": "kind_project",
       "real": {
         "origin": "absent",
         "note": "Invented by the old prototype; PULSE has no study of this name.",
@@ -268,7 +268,7 @@
       "desc": "Provides comparisons of baseline abundance.",
       "state": "in progress",
       "icon": "cube",
-      "color": "kind-project",
+      "color": "kind_project",
       "real": {
         "origin": "absent",
         "note": "Invented by the old prototype; PULSE has no study of this name.",

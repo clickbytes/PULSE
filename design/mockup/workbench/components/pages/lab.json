@@ -19,7 +19,7 @@
           "children": [
             { "type": "Text", "props": { "text": "{@lab.name}", "style": "h2" } },
             { "type": "Spacer" },
-            { "type": "Text", "props": { "text": "{@lab.counts[@folders]}", "style": "small", "tone": "mut" } }
+            { "type": "Text", "props": { "text": "{@lab.counts[@folders]}", "style": "small", "tone": "muted" } }
           ]
         },
         { "type": "Text", "props": { "text": "{@w.a_lab_is_a}", "style": "p" } },
@@ -55,7 +55,7 @@
                       "type": "Row",
                       "props": { "style": "inline" },
                       "children": [
-                        { "type": "Text", "props": { "text": "{@w.in_plain_words}", "tone": "mut" } },
+                        { "type": "Text", "props": { "text": "{@w.in_plain_words}", "tone": "muted" } },
                         { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@w.short_text_written_for}" } }
                       ]
                     },

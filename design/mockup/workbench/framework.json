@@ -9,7 +9,7 @@
       "many": "One",
       "lives": "Until you close PULSE",
       "saved": "On this computer",
-      "tone": "mut",
+      "tone": "muted",
       "rust": "AppContext"
     },
     "lab": {
@@ -19,7 +19,7 @@
       "many": "One at a time",
       "lives": "Until you open another lab",
       "saved": "The lab file. Your view of it stays on this computer",
-      "tone": "sky",
+      "tone": "blue",
       "rust": "LabContext"
     },
     "project": {
@@ -29,7 +29,7 @@
       "many": "One for each project of the lab",
       "lives": "As long as the lab is open",
       "saved": "The files of the project",
-      "tone": "lav",
+      "tone": "accent_text",
       "rust": "ProjectContext"
     },
     "page": {
@@ -39,7 +39,7 @@
       "many": "One for each tab",
       "lives": "Until you close the tab",
       "saved": "On this computer",
-      "tone": "mint",
+      "tone": "green",
       "rust": "PageContext"
     },
     "selection": {
@@ -287,7 +287,7 @@
     "lab": {
       "names": ["Lab"],
       "icons": ["cube"],
-      "color": "kind-project",
+      "color": "kind_project",
       "code": "",
       "step": "",
       "who": "You",
@@ -298,7 +298,7 @@
     "project": {
       "names": ["Project"],
       "icons": ["cube"],
-      "color": "kind-project",
+      "color": "kind_project",
       "code": "",
       "step": "",
       "who": "You",
@@ -309,7 +309,7 @@
     "question": {
       "names": ["Question"],
       "icons": ["search"],
-      "color": "kind-hypothesis",
+      "color": "kind_question",
       "code": "Q",
       "step": "1",
       "who": "You or the AI",
@@ -320,7 +320,7 @@
     "claim": {
       "names": ["Claim", "Hypothesis"],
       "icons": ["target", "branch"],
-      "color": "kind-claim",
+      "color": "kind_claim",
       "code": "C",
       "step": "2",
       "who": "You or the AI",
@@ -331,7 +331,7 @@
     "experiment": {
       "names": ["Experiment"],
       "icons": ["flask"],
-      "color": "kind-experiment",
+      "color": "kind_experiment",
       "code": "E",
       "step": "3",
       "who": "You or the AI",
@@ -342,7 +342,7 @@
     "run": {
       "names": ["Run"],
       "icons": ["play"],
-      "color": "kind-run",
+      "color": "kind_run",
       "code": "RUN",
       "step": "4",
       "who": "The program",
@@ -353,7 +353,7 @@
     "data": {
       "names": ["Data set", "Part of a data set"],
       "icons": ["grid"],
-      "color": "kind-dataset",
+      "color": "kind_data",
       "code": "",
       "step": "4",
       "who": "The program",
@@ -364,7 +364,7 @@
     "result": {
       "names": ["Result"],
       "icons": ["check", "alert"],
-      "color": "kind-finding",
+      "color": "kind_result",
       "code": "F",
       "step": "5",
       "who": "You or the AI",
@@ -375,7 +375,7 @@
     "decision": {
       "names": ["Decision"],
       "icons": ["branch"],
-      "color": "kind-claim",
+      "color": "kind_claim",
       "code": "D",
       "step": "6",
       "who": "You, or the AI with your yes",
@@ -386,7 +386,7 @@
     "review": {
       "names": ["Review"],
       "icons": ["inbox"],
-      "color": "kind-parameter",
+      "color": "kind_other",
       "code": "",
       "step": "any",
       "who": "You or a second person",
@@ -397,7 +397,7 @@
     "note": {
       "names": ["Your note"],
       "icons": ["enter"],
-      "color": "kind-parameter",
+      "color": "kind_other",
       "code": "N",
       "step": "any",
       "who": "You",
@@ -408,7 +408,7 @@
     "source": {
       "names": ["Source"],
       "icons": ["file"],
-      "color": "kind-parameter",
+      "color": "kind_other",
       "code": "S",
       "step": "",
       "who": "You or the AI",
@@ -419,7 +419,7 @@
     "task": {
       "names": ["Task"],
       "icons": ["check"],
-      "color": "kind-parameter",
+      "color": "kind_other",
       "code": "T",
       "step": "",
       "who": "You or the AI",
@@ -430,7 +430,7 @@
     "paper": {
       "names": ["Paper"],
       "icons": ["file"],
-      "color": "kind-parameter",
+      "color": "kind_other",
       "code": "",
       "step": "",
       "who": "You or the AI",
@@ -441,7 +441,7 @@
     "model": {
       "names": ["Model", "Parameter"],
       "icons": ["code", "gear"],
-      "color": "kind-model",
+      "color": "kind_model",
       "code": "M",
       "step": "",
       "who": "You or the AI",
@@ -452,7 +452,7 @@
     "folder": {
       "names": ["Folder"],
       "icons": ["folder"],
-      "color": "kind-parameter",
+      "color": "kind_other",
       "code": "",
       "step": "",
       "who": "You",
@@ -463,7 +463,7 @@
     "file": {
       "names": ["File"],
       "icons": ["file"],
-      "color": "kind-parameter",
+      "color": "kind_other",
       "code": "",
       "step": "",
       "who": "You or the AI",

@@ -13,7 +13,7 @@
       "type": "ViewPane",
       "props": { "title": "{@repository.kind} · {@repository.repo}", "grow": true },
       "children": [
-        { "type": "Text", "props": { "text": "{@repository.note}", "style": "small", "tone": "mut" }, "origin": "recorded" },
+        { "type": "Text", "props": { "text": "{@repository.note}", "style": "small", "tone": "muted" }, "origin": "recorded" },
         {
           "type": "Repeat",
           "props": { "over": "@repository.groups", "as": "g" },

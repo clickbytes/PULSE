@@ -241,7 +241,7 @@
         "label": "Needs your decision",
         "hint": "A result that disagrees, shared data, an old review. These do not go to zero: each ends in a decision with a reason.",
         "count": 5,
-        "tone": "mark-decision"
+        "tone": "kind_claim"
       }
     },
     "note": "“Made-up test data” is not a problem: it is context, so it is shown as a mark in the title bar.",

@@ -14,7 +14,7 @@
         {
           "id": "back",
           "type": "Button",
-          "props": { "icon": "arrow", "variant": "icon", "hint": "{@w.back_hint}" },
+          "props": { "icon": "back", "variant": "icon", "hint": "{@w.back_hint}" },
           "on": { "click": [{ "do": "toast", "text": "{@w.back_done}" }] },
           "plan": { "phase": "done", "status": "built", "pulse": "src/command.rs Navigate::Back" }
         },

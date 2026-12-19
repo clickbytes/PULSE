@@ -1,0 +1,8 @@
+.peek { position: relative; margin: 8px 14px; border: 1px solid var(--line_strong); border-top: 2px solid var(--ink, var(--kind_claim)); border-radius: 3px; background: var(--panel); box-shadow: var(--lifted); }
+.peek-head { display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-bottom: 1px solid var(--line); background: var(--raised); color: var(--text_2); font-size: 12px; }
+.peek-title { font-weight: 600; }
+.peek-title.acts { cursor: pointer; }
+.peek-title.acts:hover { text-decoration: underline; }
+.peek-close { height: 18px; padding: 2px; color: var(--text_2); line-height: 1; }
+.peek-close:hover { background: var(--line); color: var(--text); }
+.peek-body { padding: 4px 12px 10px; }

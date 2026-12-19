@@ -1,0 +1,1 @@
+.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 22px; padding: 3px 14px; color: var(--text_3); font-size: 12px; }

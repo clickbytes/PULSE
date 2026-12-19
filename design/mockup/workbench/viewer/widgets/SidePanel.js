@@ -2,11 +2,9 @@
 
 import { classes, el } from '../core/dom.js';
 
-const LOOKS = { left: ['wb-sidebar', 'wb-sb'], right: ['wb-properties', 'wb-prop'] };
-
 export default function SidePanel(cx) {
-  const side = cx.text('side'), [box, part] = LOOKS[side];
-  return el('div', { class: box },
-    el('div', { class: part + '-h' }, el('span', { class: classes(part + '-t', 'clip') }, cx.text('title')), el('span', { class: 'wb-tools' }, cx.slot('tools'))),
-    el('div', { class: part + '-b', 'data-scroll': side }, cx.children()));
+  const side = cx.text('side');
+  return el('div', { class: classes('side-panel', side) },
+    el('div', { class: 'side-panel-head' }, el('span', { class: 'side-panel-title clip' }, cx.text('title')), el('span', { class: 'small-tools' }, cx.slot('tools'))),
+    el('div', { class: 'side-panel-body', 'data-scroll': side }, cx.children()));
 }

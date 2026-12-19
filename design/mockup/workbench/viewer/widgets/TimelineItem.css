@@ -1,0 +1,4 @@
+.timeline-item { position: relative; display: flex; justify-content: start; gap: 10px; width: 100%; margin: 3px 0; padding: 10px; text-align: left; }
+.timeline-item::before { content: ''; position: absolute; left: -22px; width: 9px; height: 9px; border-radius: 50%; background: var(--text_disabled); }
+.timeline-item.on { background: var(--accent_soft); color: var(--accent_text); }
+.timeline-item.on::before { background: var(--accent_text); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent_text) 13%, transparent); }

@@ -460,7 +460,7 @@
     }
   },
   "widgets": {
-    "ActivityBar": { "name": "Activity bar" },
+    "ActivityBar": { "name": "Panels on the left" },
     "Dialog": { "close": "Close" },
     "Mark": {
       "missing": "a folder was not found",
@@ -469,7 +469,7 @@
       "changed": "changed since you looked"
     },
     "OriginBadge": {
-      "static": "static",
+      "static": "fixed text",
       "recorded": "from the files",
       "computed": "calculated by PULSE",
       "declared": "only described",
@@ -477,36 +477,36 @@
       "absent": "missing"
     },
     "TreeItem": { "inside": "Inside: ", "shortText": "short text written for the mockup", "exact": "Exact words" },
-    "PaletteList": { "name": "Command palette", "mode": "Palette mode" },
+    "PaletteList": { "name": "Search and commands", "mode": "What you are searching" },
     "CheckItem": {
-      "above": "above threshold",
-      "within": "within threshold",
-      "unavailable": "unavailable",
-      "declared": "declared, not run",
-      "notrun": "not run",
-      "stale": "stale: inputs changed since the run",
+      "above": "over the limit",
+      "within": "within the limit",
+      "unavailable": "cannot be calculated",
+      "declared": "only described, never run",
+      "notrun": "not run yet",
+      "stale": "out of date: the data changed since",
       "disabled": "checks off",
-      "affected": "possibly affected",
+      "affected": "may be affected",
       "run": "Run this check"
     },
     "ProblemRow": {
-      "error": "error",
-      "warning": "warning",
-      "info": "info",
-      "tension": "needs decision",
-      "fixes": "Quick fixes",
-      "fixesHint": "Quick fixes (Ctrl+.)"
+      "error": "broken",
+      "warning": "missing",
+      "info": "good to know",
+      "tension": "needs your decision",
+      "fixes": "What you can do",
+      "fixesHint": "What you can do (Ctrl+.)"
     },
     "TrustItem": {
-      "recorded": "recorded",
-      "computed": "computed",
-      "declared": "declared, not executed",
-      "notrecorded": "not recorded",
-      "na": "not applicable",
+      "recorded": "written in the files",
+      "computed": "calculated by PULSE",
+      "declared": "only described, never run",
+      "notrecorded": "not written down",
+      "na": "does not apply here",
       "warn": "needs attention"
     },
-    "ProvenanceStack": { "name": "Provenance stack", "none": "No provenance recorded." },
-    "Peek": { "close": "Close peek", "closeHint": "Close peek (Esc)" },
-    "Graph": { "name": "Select a node or relation to inspect it", "inspect": "inspect", "fit": "Fit" }
+    "ProvenanceStack": { "name": "Where this comes from", "none": "Nobody wrote down where this comes from." },
+    "Peek": { "close": "Close this preview", "closeHint": "Close this preview (Esc)" },
+    "Graph": { "name": "Pick a thing or a link to see its details", "inspect": "show details", "fit": "Fit" }
   }
 }

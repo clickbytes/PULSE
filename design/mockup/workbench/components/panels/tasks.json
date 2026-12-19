@@ -16,7 +16,7 @@
           "type": "Row",
           "props": { "style": "tools", "wrap": true },
           "children": [
-            { "type": "Text", "props": { "text": "{@tasks.note.text}", "style": "small", "tone": "mut" }, "origin": "recorded" },
+            { "type": "Text", "props": { "text": "{@tasks.note.text}", "style": "small", "tone": "muted" }, "origin": "recorded" },
             { "type": "OriginBadge", "props": { "origin": "{@tasks.note.origin}", "source": "{@tasks.note.source}" } }
           ]
         },
@@ -31,7 +31,7 @@
                 { "type": "Token", "props": { "text": "{@t.id}" } },
                 { "type": "Text", "props": { "text": "{@t.title}", "style": "p" } },
                 { "type": "Spacer" },
-                { "type": "Text", "props": { "text": "{@t.agent} · {@t.project}", "style": "small", "tone": "mut" } },
+                { "type": "Text", "props": { "text": "{@t.agent} · {@t.project}", "style": "small", "tone": "muted" } },
                 { "type": "Pill", "props": { "text": "{@t.label}", "tone": "{@t.tone}" } },
                 { "type": "OriginBadge", "props": { "origin": "{@t.origin}", "source": "{@t.source}" } }
               ]

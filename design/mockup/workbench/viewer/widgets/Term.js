@@ -4,5 +4,5 @@ import { el } from '../core/dom.js';
 
 export default function Term(cx) {
   const meaning = cx.text('meaning');
-  return el('span', { class: 'wb-term', tabindex: '0', title: meaning, 'aria-description': meaning, 'data-meaning': meaning }, cx.text('label'));
+  return el('span', { class: 'term', tabindex: '0', title: meaning, 'aria-description': meaning, 'data-meaning': meaning }, cx.text('label'));
 }

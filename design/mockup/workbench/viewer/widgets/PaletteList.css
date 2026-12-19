@@ -1,0 +1,6 @@
+.palette { display: contents; }
+.palette-bar { display: flex; align-items: center; gap: 8px; padding: 8px 8px 4px; }
+.palette-mode { display: inline-grid; flex: none; place-items: center; min-width: 20px; height: 24px; border-radius: 3px; background: var(--accent_soft); color: var(--accent_text); font: 600 13px var(--mono); }
+.palette-bar input[type=text] { flex: 1; min-width: 0; height: 26px; padding: 0 8px; border-radius: 3px; background: var(--panel); color: var(--text); outline: none; }
+.palette-bar input[type=text]:focus { border-color: var(--accent_text); }
+.palette-list { padding: 2px 0 4px; overflow: auto; }

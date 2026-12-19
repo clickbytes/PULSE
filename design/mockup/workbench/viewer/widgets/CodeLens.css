@@ -1,0 +1,4 @@
+.code-lens { display: flex; flex-wrap: wrap; align-items: center; min-height: 20px; padding: 2px 0; color: var(--text_3); font-size: 11.5px; line-height: 1.5; }
+.code-lens button { height: auto; border-radius: 2px; background: none; font-weight: 400; }
+.code-lens button:hover { background: none; text-decoration: underline; }
+.code-lens-bar { margin: 0 7px; color: var(--text_disabled); }

@@ -7,8 +7,8 @@ const CANNOT_HOLD = new Set(['INPUT', 'SELECT', 'TEXTAREA', 'SVG', 'TR', 'TABLE'
 export function createOrigins({ origins, color: named, origin }, on) {
   const color = (name) => named(origin(name).color);
   function draw() {
-    document.body.classList.toggle('ov', on);
-    document.querySelectorAll('.ov-badge,#ov-legend').forEach((e) => e.remove());
+    document.body.classList.toggle('origins', on);
+    document.querySelectorAll('.origin-note,#origins').forEach((e) => e.remove());
     if (!on) return;
     for (const e of document.querySelectorAll('[data-ov-origin]')) {
       const c = color(e.getAttribute('data-ov-origin'));
@@ -16,11 +16,11 @@ export function createOrigins({ origins, color: named, origin }, on) {
       e.style.outlineOffset = '-2px';
       if (CANNOT_HOLD.has(e.tagName.toUpperCase())) continue;
       if (getComputedStyle(e).position === 'static') e.style.position = 'relative';
-      e.append(el('span', { class: 'ov-badge', style: 'background:' + c }, e.getAttribute('data-ov-badge')));
+      e.append(el('span', { class: 'origin-note', style: 'background:' + c }, e.getAttribute('data-ov-badge')));
     }
-    document.body.append(el('div', { id: 'ov-legend' }, el('b', null, 'Origin overlay'), ' (Alt+O)',
+    document.body.append(el('div', { id: 'origins' }, el('b', null, 'Origin overlay'), ' (Alt+O)',
       Object.keys(origins).map((name) => el('div', null, el('i', { style: 'background:' + color(name) }), name)),
-      el('div', { class: 'ovnote' }, 'solid: own origin · dashed: own plan, inherited origin')));
+      el('p', null, 'solid: own origin · dashed: own plan, inherited origin')));
   }
   return { draw, toggle: () => { on = !on; draw(); } };
 }

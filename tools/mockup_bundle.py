@@ -152,10 +152,12 @@ def bundle(viewer: Path) -> str:
     return "'use strict';\nconst $modules = {};\n" + "".join(out)
 
 
-def styles(viewer: Path) -> str:
-    """The style sheets in the order of their names: base first, then one per widget."""
-    files = sorted((viewer / "style").rglob("*.css"), key=lambda p: (len(p.relative_to(viewer).parts), p.as_posix()))
-    return "\n".join(f"/* {p.relative_to(viewer / 'style').as_posix()} */\n{read_text(p).strip()}" for p in files)
+def styles(folder: Path, colors: dict) -> str:
+    """The colours by name, the ground, one sheet per widget, and last how a place changes its widgets."""
+    viewer = folder / "viewer"
+    names = "".join(f"--{name}:{c['value']};" for name, c in colors.items())
+    files = [viewer / "style" / "base.css", *sorted((viewer / "widgets").rglob("*.css"), key=lambda p: p.as_posix()), viewer / "style" / "places.css", viewer / "style" / "tools.css"]
+    return "\n".join([f":root{{{names}}}", *(f"/* {p.relative_to(viewer).as_posix()} */\n{read_text(p).strip()}" for p in files)])
 
 
 # --- the page ------------------------------------------------------------------------------------
@@ -170,7 +172,7 @@ def render(folder: Path) -> str:
     viewer = folder / "viewer"
     page = read_text(viewer / "page.html")
     title = model["manifest"]["title"].replace("&", "&amp;").replace("<", "&lt;")
-    parts = {"@@TITLE@@": title, "@@CSS@@": styles(viewer), "@@MODEL@@": json_for_script(model), "@@JS@@": bundle(viewer).rstrip("\n")}
+    parts = {"@@TITLE@@": title, "@@CSS@@": styles(folder, model["theme"]["tokens"]["colors"]), "@@MODEL@@": json_for_script(model), "@@JS@@": bundle(viewer).rstrip("\n")}
     pieces = re.split(r"(@@[A-Z]+@@)", page)
     if sorted(p for p in pieces if p in parts) != sorted(parts):
         raise BundleError("viewer/page.html must hold each of " + ", ".join(parts) + " once")

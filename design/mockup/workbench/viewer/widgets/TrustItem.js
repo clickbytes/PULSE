@@ -9,9 +9,9 @@ export default function TrustItem(cx) {
   const state = cx.text('state'), word = cx.word(state), plain = cx.text('stateLabel') || word;
   const label = cx.text('label'), value = cx.text('value'), note = cx.text('note'), acts = cx.hears('click');
   const shown = value || (state === 'notrecorded' || state === 'na' ? plain : '');
-  return cx.clickable(el('div', { class: classes('wb-tr', state, acts && 'act'), role: acts ? 'button' : 'listitem', tabindex: acts ? '0' : null,
+  return cx.clickable(el('div', { class: classes('trust-item', state, acts && 'acts'), role: acts ? 'button' : 'listitem', tabindex: acts ? '0' : null,
     'aria-label': label + ': ' + (plain === word ? word : plain + ' (' + word + ')') + (value ? ', ' + value : '') + (note ? '. ' + note : '') },
-  el('span', { class: 'wb-trg', title: word }, cx.sign(SIGNS[state], 'wb-trgi')), el('span', { class: 'wb-tr-l' }, label),
-  shown ? el('span', { class: classes('wb-tr-v', !value && 'calm') }, shown) : null, el('span', { class: 'grow' }),
-  originBadge(cx, cx.text('origin'), cx.text('source')), note ? el('span', { class: 'wb-tr-n' }, note) : null));
+  el('span', { class: 'sign', title: word }, cx.sign(SIGNS[state])), el('span', { class: 'trust-item-name' }, label),
+  shown ? el('span', { class: 'trust-item-value' }, shown) : null, el('span', { class: 'grow' }),
+  originBadge(cx, cx.text('origin'), cx.text('source')), note ? el('span', { class: 'trust-item-note' }, note) : null));
 }

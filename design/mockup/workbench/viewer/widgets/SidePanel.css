@@ -1,0 +1,7 @@
+.side-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.side-panel-head { display: flex; flex: none; align-items: center; gap: 6px; height: 35px; padding: 0 6px 0 20px; }
+.side-panel-title { flex: 1; min-width: 0; color: var(--text_2); font-size: 11px; font-weight: 500; letter-spacing: .7px; text-transform: uppercase; }
+.side-panel-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.side-panel.right .side-panel-head { padding: 0 8px 0 16px; }
+.side-panel.right .side-panel-body { gap: 6px; padding: 6px 16px 16px; overflow: auto; }
+.side-panel.right .side-panel-body > * { flex: none; }

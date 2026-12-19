@@ -2,4 +2,4 @@
 
 import { el } from '../core/dom.js';
 
-export default () => el('div', { class: 'hairline', style: 'height:1px;background:var(--line)' });
+export default () => el('div', { class: 'hairline' });

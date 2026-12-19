@@ -5,7 +5,7 @@ import { el } from '../core/dom.js';
 const TYPING_PAUSE = 700;
 
 export default function Tree(cx) {
-  const box = el('div', { class: 'wb-tree', role: 'tree', 'data-scroll': 'tree', 'aria-label': cx.text('label') }, cx.children({ tree: true }));
+  const box = el('div', { class: 'tree', role: 'tree', 'data-scroll': 'tree', 'aria-label': cx.text('label') }, cx.children({ tree: true }));
   const rows = [...box.querySelectorAll('[role=treeitem]')];
   const level = (r) => Number(r.getAttribute('aria-level')), open = (r) => r.getAttribute('aria-expanded');
   const stopAt = (r) => rows.forEach((x) => x.setAttribute('tabindex', x === r ? '0' : '-1'));
@@ -19,7 +19,7 @@ export default function Tree(cx) {
     pause = setTimeout(() => { typed = ''; }, TYPING_PAUSE);
     typed += key.toLowerCase();
     const from = i + (typed.length > 1 ? 0 : 1);
-    return [...rows.slice(from), ...rows.slice(0, from)].find((r) => r.querySelector('.wb-ti-l').textContent.toLowerCase().startsWith(typed));
+    return [...rows.slice(from), ...rows.slice(0, from)].find((r) => r.querySelector('.tree-item-name').textContent.toLowerCase().startsWith(typed));
   };
   // each key answers with the row that gets the focus, or with nothing when it folded or opened one
   const KEYS = {

@@ -1,0 +1,9 @@
+.command-center {
+  justify-content: flex-start; gap: 8px; width: min(34vw, 500px); height: 24px; padding: 0 10px;
+  border: 1px solid var(--line_strong); border-radius: 6px; background: var(--overlay); color: var(--text_2); font-size: 12px;
+}
+.command-center:hover { border-color: var(--text_disabled); background: var(--hover); }
+.command-center .glyph { width: 14px; height: 14px; color: var(--text_3); }
+.command-center-text { flex: 1; min-width: 0; padding-right: 14px; text-align: center; }
+.command-center small { font-family: var(--mono); font-size: 10.5px; }
+@media (max-width: 1100px) { .command-center { width: min(30vw, 300px); } }

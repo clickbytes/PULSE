@@ -16,6 +16,7 @@ from pathlib import Path
 
 import mockup_bundle
 import mockup_code
+import mockup_styles
 import mockup_registry
 from mockup_language import MISSING, PathError, Report, check_filter, parse_path, parse_text, schema_validate
 from mockup_registry import SHOWN, walk
@@ -687,6 +688,7 @@ def check_loaded(folder: Path, model: dict, rep: Report) -> None:
     checker.run()
     mockup_registry.check(model, mockup_registry.written(mockup_bundle.read_json(folder / "framework.json")), checker.error)
     mockup_code.check(folder, model, checker.widgets, checker.error)
+    mockup_styles.check(folder, {**model, "widgets": checker.widgets}, checker.error)
 
 
 def check(folder: Path) -> Report:

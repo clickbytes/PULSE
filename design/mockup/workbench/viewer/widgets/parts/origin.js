@@ -4,6 +4,6 @@ import { classes, el } from '../../core/dom.js';
 
 export function originBadge(cx, origin, source) {
   if (!origin) return null;
-  const word = cx.word('OriginBadge.' + origin);
-  return el('span', { class: classes('wb-ob', origin, cx.origin(origin).quiet && 'quiet'), title: origin + (source ? ' · ' + source : ''), 'aria-label': word + (word === origin ? '' : ' (' + origin + ')') }, word);
+  const word = cx.word('OriginBadge.' + origin), { color, quiet } = cx.origin(origin);
+  return el('span', { class: classes('origin-badge tinted', origin, quiet && 'quiet'), style: '--ink:' + cx.color(color), title: origin + (source ? ' · ' + source : ''), 'aria-label': word + (word === origin ? '' : ' (' + origin + ')') }, word);
 }

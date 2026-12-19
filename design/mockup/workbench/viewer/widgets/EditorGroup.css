@@ -1,0 +1,12 @@
+.editor-group { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; border-right: 1px solid var(--line); }
+.editor-group:last-child { border-right: 0; }
+.editor-group-top { display: flex; flex: none; height: 35px; border-bottom: 1px solid var(--line); background: var(--chrome); }
+.editor-group-tabs { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.editor-group-tabs::-webkit-scrollbar { display: none; }
+.editor-group-tools { padding: 0 6px; }
+.editor-group-path { flex: none; min-height: 22px; }
+.editor-group-page { position: relative; flex: 1; min-height: 0; overflow: auto; }
+/* the text of a page is larger than that of a panel */
+.editor-group-page h2 { font-size: 18px; font-weight: 600; line-height: 1.35; letter-spacing: -.3px; }
+.editor-group-page h3 { font-size: 14px; }
+.editor-group-page p { margin: 9px 0 14px; color: var(--text_2); line-height: 1.6; overflow-wrap: anywhere; }

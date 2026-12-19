@@ -20,10 +20,10 @@
             {
               "id": "code",
               "type": "Token",
-              "props": { "text": "{@claim}", "color": "kind-claim" },
+              "props": { "text": "{@claim}", "color": "kind_claim" },
               "on": { "click": [{ "do": "select", "id": "@claim" }] }
             },
-            { "type": "Text", "props": { "text": "{@w.compare_version_1_and}", "style": "small", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@w.compare_version_1_and}", "style": "small", "tone": "muted" } },
             { "type": "Spacer" },
             {
               "id": "claim",
@@ -74,7 +74,7 @@
                   "type": "Row",
                   "props": { "style": "line", "wrap": true },
                   "children": [
-                    { "type": "Text", "props": { "text": "{@d.field}", "style": "small", "tone": "mut" } },
+                    { "type": "Text", "props": { "text": "{@d.field}", "style": "small", "tone": "muted" } },
                     { "type": "Use", "props": { "part": "difference", "args": { "d": "@d" } } }
                   ]
                 }
@@ -99,7 +99,7 @@
                 }
               ]
             },
-            { "type": "Text", "props": { "text": "{@versions.resultsNote}", "style": "small", "tone": "mut" }, "origin": "static" }
+            { "type": "Text", "props": { "text": "{@versions.resultsNote}", "style": "small", "tone": "muted" }, "origin": "static" }
           ],
           "origin": "declared"
         },
@@ -143,7 +143,7 @@
           "props": { "icon": "file", "title": "{@v.chip}", "count": "{@v.rev}" },
           "children": [
             { "type": "KeyValue", "props": { "key": "{@w.step}", "value": "{@v.milestone}" } },
-            { "type": "Text", "props": { "text": "{@v.milestoneText}", "style": "small", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@v.milestoneText}", "style": "small", "tone": "muted" } },
             {
               "type": "KeyValue",
               "props": { "key": "{@w.where_it_applies}", "value": "{@v.scope}" },
@@ -154,7 +154,7 @@
               "props": { "style": "tools", "wrap": true },
               "children": [
                 { "type": "Pill", "props": { "text": "{@v.timing.label}", "tone": "{@v.timing.tone}" } },
-                { "type": "Text", "props": { "text": "{@v.timing.detail}", "style": "small", "tone": "mut" } },
+                { "type": "Text", "props": { "text": "{@v.timing.detail}", "style": "small", "tone": "muted" } },
                 { "type": "OriginBadge", "props": { "origin": "{@v.timing.origin}", "source": "{@v.timing.source}" } }
               ]
             },
@@ -166,7 +166,7 @@
             {
               "type": "Text",
               "when": { "path": "@v.protoStatement", "truthy": true },
-              "props": { "text": "{@v.protoStatement}", "style": "small", "tone": "mut" },
+              "props": { "text": "{@v.protoStatement}", "style": "small", "tone": "muted" },
               "origin": "simulated"
             },
             {
@@ -178,7 +178,7 @@
               "type": "Row",
               "props": { "style": "tools", "wrap": true },
               "children": [
-                { "type": "Pill", "props": { "text": "{@v.criterionTiming.label}", "tone": "mut" } },
+                { "type": "Pill", "props": { "text": "{@v.criterionTiming.label}", "tone": "muted" } },
                 { "type": "OriginBadge", "props": { "origin": "{@v.criterionTiming.origin}", "source": "{@v.criterionTiming.source}" } }
               ]
             },

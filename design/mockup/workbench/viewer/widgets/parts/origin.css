@@ -1,0 +1,5 @@
+.origin-badge { display: inline-flex; flex: none; align-items: center; height: 16px; padding: 0 6px; border-radius: 3px; font-size: 10px; font-weight: 600; letter-spacing: .2px; white-space: nowrap; }
+/* a missing value is not an alarm */
+.origin-badge.absent { --ink: var(--text_3) !important; border-style: dotted; background: transparent; }
+/* the usual origins show only with Alt+O */
+body:not(.origins) .origin-badge.quiet { display: none; }

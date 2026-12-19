@@ -2,4 +2,4 @@
 
 import { el } from '../../core/dom.js';
 
-export const keys = (text) => el('span', { class: 'wb-kbds' }, text.split('+').map((k) => el('kbd', null, k.trim())));
+export const keys = (text) => el('span', { class: 'keys' }, text.split('+').map((k) => el('kbd', null, k.trim())));

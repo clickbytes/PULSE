@@ -2,4 +2,4 @@
 
 import { el } from '../core/dom.js';
 
-export default (cx) => el('div', { class: 'xrow' }, el('span', { class: 'grow' }, cx.text('key')), cx.text('value'), cx.slot('after'));
+export default (cx) => el('div', { class: 'key-value' }, el('span', { class: 'grow' }, cx.text('key')), cx.text('value'), cx.slot('after'));

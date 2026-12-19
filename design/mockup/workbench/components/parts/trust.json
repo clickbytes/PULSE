@@ -13,7 +13,7 @@
       "type": "ViewPane",
       "props": { "title": "{@w.pane}", "count": "{@w.pane_count}" },
       "children": [
-        { "type": "Text", "props": { "text": "{@note}", "style": "small", "tone": "mut" }, "origin": "declared" },
+        { "type": "Text", "props": { "text": "{@note}", "style": "small", "tone": "muted" }, "origin": "declared" },
         {
           "type": "Repeat",
           "props": { "over": "@list.items", "as": "t" },

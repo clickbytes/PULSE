@@ -1,0 +1,4 @@
+table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th { position: sticky; top: 0; background: var(--raised); color: var(--text_3); font-weight: 500; }
+tr:hover, tr.on { background: var(--selected); }

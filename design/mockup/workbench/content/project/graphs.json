@@ -61,6 +61,7 @@
           "a": "F-042",
           "b": "C-017",
           "t": "supports",
+          "side": "for",
           "labelDx": 18,
           "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[0] supports C-017@2, \"sampled subset only\"." }
         },
@@ -68,6 +69,7 @@
           "a": "F-057",
           "b": "C-017",
           "t": "disagrees with",
+          "side": "against",
           "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[1] challenges C-017@2, \"S013\"." }
         },
         {
@@ -82,13 +84,13 @@
         }
       ],
       "legend": [
-        { "label": "Experiment", "color": "kind-experiment" },
-        { "label": "Run", "color": "kind-run" },
-        { "label": "Dataset", "color": "kind-dataset" },
-        { "label": "Finding", "color": "kind-finding" },
-        { "label": "Conflict", "color": "kind-conflict" },
-        { "label": "Claim", "color": "kind-claim" },
-        { "label": "Hypothesis", "color": "kind-hypothesis" }
+        { "label": "Experiment", "color": "kind_experiment" },
+        { "label": "Run", "color": "kind_run" },
+        { "label": "Dataset", "color": "kind_data" },
+        { "label": "Finding", "color": "kind_result" },
+        { "label": "Conflict", "color": "kind_conflict" },
+        { "label": "Claim", "color": "kind_claim" },
+        { "label": "Hypothesis", "color": "kind_question" }
       ]
     },
     "Projects": {
@@ -120,7 +122,7 @@
           "real": { "origin": "absent", "note": "Graph mode Projects has no data in PULSE." }
         }
       ],
-      "legend": [{ "label": "Project", "color": "kind-project" }]
+      "legend": [{ "label": "Project", "color": "kind_project" }]
     },
     "Knowledge": {
       "label": "Ideas and model",
@@ -174,15 +176,16 @@
           "a": "F-057",
           "b": "C-017",
           "t": "disagrees with",
+          "side": "against",
           "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[1] challenges C-017@2, \"S013\"." }
         }
       ],
       "legend": [
-        { "label": "Parameter", "color": "kind-parameter" },
-        { "label": "Model", "color": "kind-model" },
-        { "label": "Claim", "color": "kind-claim" },
-        { "label": "Hypothesis", "color": "kind-hypothesis" },
-        { "label": "Conflict", "color": "kind-conflict" }
+        { "label": "Parameter", "color": "kind_other" },
+        { "label": "Model", "color": "kind_model" },
+        { "label": "Claim", "color": "kind_claim" },
+        { "label": "Hypothesis", "color": "kind_question" },
+        { "label": "Conflict", "color": "kind_conflict" }
       ]
     },
     "Impact": {
@@ -222,12 +225,14 @@
           "a": "F-042",
           "b": "C-017",
           "t": "supports",
+          "side": "for",
           "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[0] supports C-017@2, \"sampled subset only\"." }
         },
         {
           "a": "F-057",
           "b": "C-017",
           "t": "disagrees with",
+          "side": "against",
           "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[1] challenges C-017@2, \"S013\"." }
         },
         {
@@ -248,12 +253,12 @@
         }
       ],
       "legend": [
-        { "label": "Dataset", "color": "kind-dataset" },
-        { "label": "Finding", "color": "kind-finding" },
-        { "label": "Conflict", "color": "kind-conflict" },
-        { "label": "Claim", "color": "kind-claim" },
-        { "label": "Hypothesis", "color": "kind-hypothesis" },
-        { "label": "Project", "color": "kind-project" }
+        { "label": "Dataset", "color": "kind_data" },
+        { "label": "Finding", "color": "kind_result" },
+        { "label": "Conflict", "color": "kind_conflict" },
+        { "label": "Claim", "color": "kind_claim" },
+        { "label": "Hypothesis", "color": "kind_question" },
+        { "label": "Project", "color": "kind_project" }
       ]
     }
   }

@@ -13,7 +13,7 @@
       "type": "Stack",
       "props": { "gap": 2 },
       "children": [
-        { "type": "Text", "props": { "text": "{@w.where_is_used_places}", "style": "small", "tone": "mut" } },
+        { "type": "Text", "props": { "text": "{@w.where_is_used_places}", "style": "small", "tone": "muted" } },
         {
           "type": "Repeat",
           "props": { "over": "@found.groups", "as": "g" },
@@ -40,7 +40,7 @@
             }
           ]
         },
-        { "type": "Text", "props": { "text": "{@w.items_of_another_project}", "style": "small", "tone": "mut" }, "origin": "static" }
+        { "type": "Text", "props": { "text": "{@w.items_of_another_project}", "style": "small", "tone": "muted" }, "origin": "static" }
       ],
       "origin": "computed",
       "plan": {

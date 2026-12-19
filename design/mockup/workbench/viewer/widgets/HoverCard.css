@@ -1,0 +1,7 @@
+.hover-card {
+  position: absolute; top: 46px; left: 24px; z-index: 30; width: min(420px, calc(100% - 48px)); border: 1px solid var(--line_strong); border-left: 3px solid var(--ink, var(--kind_claim)); border-radius: 5px;
+  background: var(--overlay); box-shadow: var(--lifted); font-size: 12.5px;
+}
+.hover-card-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px 6px; border-bottom: 1px solid var(--line); }
+.hover-card-head b { min-width: 0; color: var(--text); font-size: 13px; font-weight: 600; }
+.hover-card-body { display: flex; flex-direction: column; gap: 5px; padding: 8px 12px 10px; color: var(--text_2); }

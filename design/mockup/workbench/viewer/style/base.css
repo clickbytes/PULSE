@@ -1,0 +1,51 @@
+/* The ground every widget stands on: the plain elements, and the few classes that several widgets share.
+   Colours come from theme/tokens.json as var(--name). What belongs to one widget is next to its code in widgets/. */
+:root {
+  color-scheme: dark;
+  --sans: Inter, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', Consolas, 'Cascadia Mono', monospace;
+  --lifted: 0 8px 28px var(--shadow);
+}
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; background: var(--chrome); color: var(--text); font: 13px/1.4 var(--sans); }
+h1, h2, h3, p { margin: 0; }
+h3 { font-size: 13px; }
+h2 { font-size: 13px; font-weight: 650; letter-spacing: -.18px; }
+small { color: var(--text_3); font-size: 12px; }
+button, select, input, textarea { color: inherit; font: inherit; }
+button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; max-width: 100%; padding: 7px 10px;
+  border: 0; border-radius: 4px; background: transparent; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; cursor: pointer;
+}
+button:hover { background: var(--hover); color: var(--text); }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 1px solid var(--accent_text); outline-offset: -1px; }
+select, textarea, input[type=text] { padding: 8px; border: 1px solid var(--line_strong); border-radius: 7px; background: var(--overlay); font-size: 13px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background: var(--line_strong); background-clip: content-box; }
+
+/* a drawing of theme/icons.json */
+.glyph { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* takes the room that is left */
+.grow { flex: 1; min-width: 0; }
+/* one line, cut with three dots */
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a quiet ground and border made of the colour --ink */
+.tinted { border: 1px solid color-mix(in srgb, var(--ink) 38%, transparent); background: color-mix(in srgb, var(--ink) 16%, var(--panel)); color: var(--ink); }
+/* small buttons in the head of a frame */
+.small-tools { display: inline-flex; flex: none; align-items: center; gap: 2px; }
+.small-tools button { height: 22px; border-radius: 4px; color: var(--text_2); }
+.small-tools .button.icon { min-width: 22px; padding: 3px; }
+.small-tools .glyph { width: 15px; height: 15px; }
+/* the arrow that folds a row or a pane, and the same room without it */
+.fold { flex: none; width: 12px; height: 12px; color: var(--text_3); stroke-width: 2.2; }
+.no-fold { display: inline-block; flex: none; width: 12px; }
+/* a sign that stands before a row */
+.sign { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.sign .glyph { width: 15px; height: 15px; stroke-width: 2; }
+/* the kind of a thing above its name */
+.kind { color: var(--ink, var(--kind_claim)); font-size: 10px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; }
+/* a small heading in capitals */
+.caption { color: var(--text_3); font-size: 10px; font-weight: 650; line-height: 1.4; letter-spacing: 1.1px; text-transform: uppercase; }
+/* drawn instead of a node that cannot be drawn */
+.error-box { margin: 4px; padding: 6px 10px; border: 1px solid var(--rose); border-radius: 4px; background: color-mix(in srgb, var(--rose) 25%, var(--panel)); font: 12px/1.4 var(--mono); white-space: pre-wrap; }

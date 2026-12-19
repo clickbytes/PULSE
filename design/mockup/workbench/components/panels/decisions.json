@@ -66,7 +66,7 @@
           ],
           "origin": "computed"
         },
-        { "type": "Text", "props": { "text": "{@w.no_decision_is_written}", "style": "small", "tone": "mut" }, "origin": "recorded" }
+        { "type": "Text", "props": { "text": "{@w.no_decision_is_written}", "style": "small", "tone": "muted" }, "origin": "recorded" }
       ],
       "origin": "computed",
       "plan": {

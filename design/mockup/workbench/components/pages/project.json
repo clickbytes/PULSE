@@ -46,7 +46,7 @@
           "type": "Row",
           "props": { "style": "inline" },
           "children": [
-            { "type": "Text", "props": { "text": "{@w.in_plain_words}", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@w.in_plain_words}", "tone": "muted" } },
             { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@w.short_text_written_for}" } }
           ]
         },
@@ -60,7 +60,7 @@
               "type": "Row",
               "props": { "style": "inline" },
               "children": [
-                { "type": "Text", "props": { "text": "{@w.in_plain_words_2}", "tone": "mut" } },
+                { "type": "Text", "props": { "text": "{@w.in_plain_words_2}", "tone": "muted" } },
                 { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@w.short_text_written_for}" } }
               ]
             },
@@ -75,7 +75,7 @@
         {
           "type": "Text",
           "when": { "not": { "path": "@p.claim", "truthy": true } },
-          "props": { "text": "{@w.pulse_cannot_read_the}", "tone": "mut" }
+          "props": { "text": "{@w.pulse_cannot_read_the}", "tone": "muted" }
         },
         {
           "id": "decisions",
@@ -98,7 +98,7 @@
                       "on": { "click": [{ "do": "go", "to": "@q.opens" }] }
                     },
                     { "type": "Spacer" },
-                    { "type": "Text", "props": { "text": "{@q.location}", "style": "small", "tone": "mut" } }
+                    { "type": "Text", "props": { "text": "{@q.location}", "style": "small", "tone": "muted" } }
                   ]
                 }
               ]
@@ -129,7 +129,7 @@
                     { "type": "Mark", "props": { "mark": "over", "hint": "{@w.over_the_limit}" } },
                     { "type": "Button", "props": { "label": "{@q.text}", "variant": "link" }, "on": { "click": [{ "do": "go", "to": "@q.opens" }] } },
                     { "type": "Spacer" },
-                    { "type": "Text", "props": { "text": "{@q.detail}", "style": "small", "tone": "mut" } }
+                    { "type": "Text", "props": { "text": "{@q.detail}", "style": "small", "tone": "muted" } }
                   ]
                 }
               ]
@@ -150,7 +150,7 @@
                   "type": "Row",
                   "props": { "style": "inline" },
                   "children": [
-                    { "type": "Text", "props": { "text": "{@w.in_plain_words_3}", "tone": "mut" } },
+                    { "type": "Text", "props": { "text": "{@w.in_plain_words_3}", "tone": "muted" } },
                     { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@w.short_text_written_for}" } }
                   ]
                 }
@@ -168,13 +168,13 @@
                       "type": "Row",
                       "props": { "style": "line", "wrap": true },
                       "children": [
-                        { "type": "Icon", "props": { "name": "{@q.icon}", "tone": "mut" } },
+                        { "type": "Icon", "props": { "name": "{@q.icon}", "tone": "muted" } },
                         {
                           "type": "Button",
                           "props": { "label": "{@q.label}", "variant": "link" },
                           "on": { "click": [{ "do": "go", "to": "@q.opens" }] }
                         },
-                        { "type": "Text", "props": { "text": "{@q.detail}", "style": "small", "tone": "mut" } },
+                        { "type": "Text", "props": { "text": "{@q.detail}", "style": "small", "tone": "muted" } },
                         { "type": "Spacer" },
                         { "type": "Text", "props": { "text": "{@q.right}", "style": "small", "tone": "{@q.tone}" } }
                       ]

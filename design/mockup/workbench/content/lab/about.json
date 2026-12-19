@@ -17,7 +17,7 @@
         "count": "5",
         "state": "5 things need your decision",
         "folder": "folder found",
-        "tone": "mut"
+        "tone": "muted"
       },
       {
         "name": "SYNAPSE",
@@ -28,7 +28,7 @@
         "count": "1",
         "state": "1 point is over the limit",
         "folder": "folder found",
-        "tone": "mut"
+        "tone": "muted"
       },
       {
         "name": "SYNAPSE",

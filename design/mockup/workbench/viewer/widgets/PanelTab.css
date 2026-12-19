@@ -1,0 +1,8 @@
+.panel-tab {
+  flex: 0 1 auto; gap: 6px; max-width: 240px; height: 100%; margin-bottom: -1px; padding: 0 9px; overflow: hidden; border-bottom: 1px solid transparent; border-radius: 0;
+  color: var(--text_3); font-size: 11px; letter-spacing: .5px; text-transform: uppercase;
+}
+.panel-tab:hover { background: none; color: var(--text); }
+.panel-tab.on { border-bottom-color: var(--accent_text); color: var(--text); box-shadow: 0 1px 0 var(--accent_text); }
+.panel-tab-name { min-width: 0; }
+.panel-tab .badge { flex: none; }

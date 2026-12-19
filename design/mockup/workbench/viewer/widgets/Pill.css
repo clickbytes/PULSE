@@ -1,0 +1,2 @@
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 12px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.pill:not(.tinted) { --ink: var(--text_2); }

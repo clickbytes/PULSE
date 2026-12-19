@@ -25,7 +25,7 @@
           "props": { "style": "tools", "wrap": true },
           "children": [
             { "type": "OriginBadge", "props": { "origin": "{@thing.origin}", "source": "{@thing.source}" } },
-            { "type": "Text", "props": { "text": "{@thing.statusNote}", "style": "small", "tone": "mut" } }
+            { "type": "Text", "props": { "text": "{@thing.statusNote}", "style": "small", "tone": "muted" } }
           ]
         },
         {

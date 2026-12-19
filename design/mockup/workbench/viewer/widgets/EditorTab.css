@@ -1,0 +1,13 @@
+.editor-tab {
+  position: relative; display: flex; flex: none; align-items: center; gap: 6px; height: 35px; padding: 0 6px 0 12px;
+  border-top: 1px solid transparent; border-right: 1px solid var(--line); color: var(--text_3); font-size: 13px; white-space: nowrap; user-select: none;
+}
+.editor-tab:hover { background: var(--hover); color: var(--text_2); }
+.editor-tab.on { background: var(--panel); color: var(--text); box-shadow: inset 0 2px 0 var(--accent_text); }
+.editor-group:not(.active) .editor-tab.on { color: var(--text_2); box-shadow: inset 0 2px 0 var(--text_disabled); }
+.editor-tab .glyph { width: 15px; height: 15px; }
+.editor-tab-close { display: inline-flex; justify-content: center; width: 20px; }
+.editor-tab-close button { height: 18px; padding: 2px; border-radius: 4px; color: var(--text_2); font-size: 15px; line-height: 1; opacity: 0; }
+.editor-tab-close .glyph { width: 13px; height: 13px; }
+.editor-tab:hover .editor-tab-close button, .editor-tab.on .editor-tab-close button { opacity: 1; }
+.editor-tab-close button:hover { background: var(--line); color: var(--text); }

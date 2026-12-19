@@ -4,6 +4,7 @@ import { el, escape, svg } from '../core/dom.js';
 
 // the inside of the drawing, in the units of its viewBox
 const LEFT = 78, RIGHT = 703, TOP = 22, BOTTOM = 277, STEPS = 5, WORDS_APART = 212;
+const LINES = ['green', 'accent_text', 'amber'];
 const CURVES = { exp: (x, a) => Math.exp(x * a) };
 const short = (x) => Number(Number(x).toPrecision(4));
 
@@ -16,7 +17,7 @@ function values(cx, s, rows, xs) {
 export default function Plot(cx) {
   const rows = cx.value('rows') || [], xs = rows.map((r) => Number(r[cx.raw('x')])), limit = cx.number('limit'), at = cx.value('selected');
   // the first line has the first colour, whatever the others are
-  const series = cx.raw('series').filter((s) => !s.when || cx.holds(s.when)).map((s, k) => ({ name: cx.fill(s.name), color: cx.color('series-' + (k + 1)), values: values(cx, s, rows, xs) }));
+  const series = cx.raw('series').filter((s) => !s.when || cx.holds(s.when)).map((s, k) => ({ name: cx.fill(s.name), color: cx.color(LINES[k]), values: values(cx, s, rows, xs) }));
   const all = series.flatMap((s) => s.values).filter(Number.isFinite), left = Math.min(...xs), right = Math.max(...xs);
   let low = Math.min(...all, ...(limit ? [-limit * 1.2] : [])), high = Math.max(...all, ...(limit ? [limit * 1.2] : []));
   const room = (high - low || 1) * 0.12;
@@ -27,17 +28,17 @@ export default function Plot(cx) {
 
   const grid = Array.from({ length: STEPS }, (_, i) => {
     const y = low + (high - low) * i / (STEPS - 1), x = left + (right - left) * i / (STEPS - 1);
-    return '<path d="M78 ' + Y(y) + 'H703" stroke="' + ink('plot-grid') + '"/><text x="66" y="' + (Y(y) + 4) + '" text-anchor="end">' + short(y) + '</text><text x="' + X(x) + '" y="300" text-anchor="middle">' + short(x) + '</text>';
+    return '<path d="M78 ' + Y(y) + 'H703" stroke="' + ink('line') + '"/><text x="66" y="' + (Y(y) + 4) + '" text-anchor="end">' + short(y) + '</text><text x="' + X(x) + '" y="300" text-anchor="middle">' + short(x) + '</text>';
   });
-  const limits = limit ? [-limit, limit].map((y) => '<path d="M78 ' + Y(y) + 'H703" stroke="' + ink('plot-limit') + '" stroke-dasharray="5 4"/><text fill="' + ink('plot-limit') + '" x="655" y="' + (Y(y) - 6) + '">' + y + '%</text>') : [];
-  const marker = Number.isFinite(xs[at]) ? ['<path d="M' + X(xs[at]) + ' 20V278" stroke="' + ink('plot-marker') + '" stroke-dasharray="4 4"/>'] : [];
+  const limits = limit ? [-limit, limit].map((y) => '<path d="M78 ' + Y(y) + 'H703" stroke="' + ink('amber') + '" stroke-dasharray="5 4"/><text fill="' + ink('amber') + '" x="655" y="' + (Y(y) - 6) + '">' + y + '%</text>') : [];
+  const marker = Number.isFinite(xs[at]) ? ['<path d="M' + X(xs[at]) + ' 20V278" stroke="' + ink('accent_text') + '" stroke-dasharray="4 4"/>'] : [];
   const lines = series.flatMap((s, k) => {
     const points = s.values.map((v, i) => [X(xs[i]), Y(v), i, v]).filter((p) => Number.isFinite(p[1]));
-    const dots = points.map(([x, y, i, v]) => '<circle cx="' + x + '" cy="' + y + '" r="' + (i === at ? 7 : rows.length > 80 ? 2.5 : 4.7) + '" fill="' + (limit && Math.abs(v) > limit ? ink('plot-out') : s.color) + '" stroke="' + (i === at ? 'white' : ink('plot-bg')) + '" stroke-width="1.5" data-pt="' + i + '"><title>' + escape(s.name) + ' · ' + xs[i] + ' → ' + short(v) + '</title></circle>');
+    const dots = points.map(([x, y, i, v]) => '<circle cx="' + x + '" cy="' + y + '" r="' + (i === at ? 7 : rows.length > 80 ? 2.5 : 4.7) + '" fill="' + (limit && Math.abs(v) > limit ? ink('rose') : s.color) + '" stroke="' + (i === at ? ink('text') : ink('chrome')) + '" stroke-width="1.5" data-pt="' + i + '"><title>' + escape(s.name) + ' · ' + xs[i] + ' → ' + short(v) + '</title></circle>');
     return ['<polyline points="' + points.map(([x, y]) => x + ',' + y).join(' ') + '" fill="none" stroke="' + s.color + '" stroke-width="2.3" opacity=".92"/>', ...dots,
       '<text x="' + (80 + k * WORDS_APART) + '" y="330" fill="' + s.color + '">● ' + escape(s.name.slice(0, 24)) + '</text>'];
   });
-  const drawing = svg({ class: 'plot', viewBox: '0 0 740 350', fill: ink('plot-text'), 'font-size': '12' }, [...grid, ...limits, ...marker, ...lines].join(''));
+  const drawing = svg({ class: 'plot', viewBox: '0 0 740 350', fill: ink('text_3'), 'font-size': '12' }, [...grid, ...limits, ...marker, ...lines].join(''));
   drawing.querySelectorAll('[data-pt]').forEach((p) => p.addEventListener('click', () => { const i = Number(p.getAttribute('data-pt')); cx.fire('point', { i, row: rows[i] }); }));
-  return el('div', { class: 'chartwrap' }, drawing);
+  return el('div', null, drawing);
 }

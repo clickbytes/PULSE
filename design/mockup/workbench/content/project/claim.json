@@ -80,7 +80,7 @@
         "what": "criterion",
         "rev": "@2",
         "label": "before data · R-009 → R-014",
-        "tone": "mut",
+        "tone": "muted",
         "short": "before data",
         "detail": "The tolerance was declared at R-009, before the first comparison at R-014.",
         "origin": "declared",
@@ -107,12 +107,12 @@
         "origin": "declared",
         "source": "fixtures/seed/history.json relations[0]; fixtures/seed/expected.json coarse",
         "doc": "F-042",
-        "color": "kind-finding"
+        "color": "kind_result"
       },
       {
         "id": "F-057",
         "role": "disagrees",
-        "tone": "pink",
+        "tone": "rose",
         "icon": "alert",
         "text": "Fine grid: point S013 is 0.34% over the limit of 0.2%.",
         "run": "run RUN-041 (only described)",
@@ -120,7 +120,7 @@
         "origin": "declared",
         "source": "fixtures/seed/history.json relations[1]; fixtures/seed/expected.json fine",
         "doc": "F-057",
-        "color": "kind-conflict"
+        "color": "kind_conflict"
       }
     ],
     "shared": {
@@ -161,7 +161,7 @@
     "header": {
       "line": "Claim C-017, version 2 · current since step R-023",
       "status": "Challenged: a result disagrees",
-      "tone": "pink",
+      "tone": "rose",
       "narrowed": {
         "label": "Range narrowed after a failed test",
         "steps": "steps R-019 → R-023",

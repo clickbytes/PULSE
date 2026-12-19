@@ -97,9 +97,9 @@
           "props": { "style": "strip", "wrap": true },
           "children": [
             { "type": "Token", "props": { "text": "{@thing.chip}", "color": "{@thing.color}" } },
-            { "type": "Text", "props": { "text": "{@w.in}", "style": "small", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@w.in}", "style": "small", "tone": "muted" } },
             { "type": "Spacer" },
-            { "type": "Pill", "props": { "text": "{@thing.status}", "tone": "mut" } }
+            { "type": "Pill", "props": { "text": "{@thing.status}", "tone": "muted" } }
           ]
         },
         {
@@ -112,7 +112,7 @@
               "type": "Row",
               "props": { "style": "inline" },
               "children": [
-                { "type": "Text", "props": { "text": "{@thing.say}", "tone": "mut" } },
+                { "type": "Text", "props": { "text": "{@thing.say}", "tone": "muted" } },
                 {
                   "type": "OriginBadge",
                   "when": { "path": "@thing.sayOrigin", "truthy": true },
@@ -123,8 +123,8 @@
             { "type": "Text", "props": { "text": "{@thing.title}" } },
             { "type": "Hairline" },
             { "type": "KeyValue", "props": { "key": "{@w.version}", "value": "{@thing.rev}" } },
-            { "type": "Text", "props": { "text": "{@thing.revNote}", "style": "small", "tone": "mut" } },
-            { "type": "Text", "props": { "text": "{@thing.statusNote}", "style": "small", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@thing.revNote}", "style": "small", "tone": "muted" } },
+            { "type": "Text", "props": { "text": "{@thing.statusNote}", "style": "small", "tone": "muted" } },
             { "type": "Hairline" }
           ],
           "origin": "computed"
@@ -150,9 +150,9 @@
               "type": "Row",
               "props": { "style": "line", "wrap": true },
               "children": [
-                { "type": "Text", "props": { "text": "{@r.text}", "style": "small", "tone": "mut" } },
+                { "type": "Text", "props": { "text": "{@r.text}", "style": "small", "tone": "muted" } },
                 { "type": "Token", "props": { "text": "{@r.other}" }, "on": { "click": [{ "do": "go", "to": "@r.opens" }] } },
-                { "type": "Text", "props": { "text": "{@r.note}", "style": "small", "tone": "mut" } },
+                { "type": "Text", "props": { "text": "{@r.note}", "style": "small", "tone": "muted" } },
                 { "type": "Spacer" },
                 { "type": "OriginBadge", "props": { "origin": "{@r.origin}", "source": "{@r.source}" } }
               ]
@@ -162,7 +162,7 @@
         },
         { "type": "Hairline" },
         { "type": "Label", "props": { "text": "{@w.where_this_comes_from}" } },
-        { "id": "stack_summary", "type": "Text", "props": { "text": "{@stack.text}", "tone": "mut" }, "origin": "computed" },
+        { "id": "stack_summary", "type": "Text", "props": { "text": "{@stack.text}", "tone": "muted" }, "origin": "computed" },
         {
           "id": "stack_show",
           "type": "Button",

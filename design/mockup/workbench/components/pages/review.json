@@ -24,9 +24,9 @@
           "type": "Row",
           "props": { "style": "strip" },
           "children": [
-            { "type": "Text", "props": { "text": "{@w.to_review}", "style": "small", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@w.to_review}", "style": "small", "tone": "muted" } },
             { "type": "Spacer" },
-            { "type": "Text", "props": { "text": "{@w.waiting_for_your_judgement}", "style": "small", "tone": "mut" }, "origin": "computed" }
+            { "type": "Text", "props": { "text": "{@w.waiting_for_your_judgement}", "style": "small", "tone": "muted" }, "origin": "computed" }
           ]
         },
         {
@@ -39,7 +39,7 @@
               "props": { "style": "strip" },
               "children": [
                 { "type": "Pill", "props": { "text": "{@item.state}", "tone": "amber" } },
-                { "type": "Text", "props": { "text": "{@w.claim}", "style": "small", "tone": "mut" } },
+                { "type": "Text", "props": { "text": "{@w.claim}", "style": "small", "tone": "muted" } },
                 { "type": "Spacer" },
                 { "type": "OriginBadge", "props": { "origin": "{@item.origin}", "source": "{@item.source}" } }
               ],
@@ -74,7 +74,7 @@
                         "note": "Diff, raw data and audit trail side by side: similar to assessing cross-outs on paper."
                       }
                     },
-                    { "type": "Text", "props": { "text": "{@tabNote}", "style": "small", "tone": "mut" }, "origin": "declared" },
+                    { "type": "Text", "props": { "text": "{@tabNote}", "style": "small", "tone": "muted" }, "origin": "declared" },
                     {
                       "id": "sides",
                       "type": "Switch",
@@ -107,7 +107,7 @@
                                     "type": "Row",
                                     "props": { "style": "line", "wrap": true },
                                     "children": [
-                                      { "type": "Text", "props": { "text": "{@e.role}", "style": "small", "tone": "mut" } },
+                                      { "type": "Text", "props": { "text": "{@e.role}", "style": "small", "tone": "muted" } },
                                       { "type": "Text", "props": { "text": "{@e.text}", "style": "small" } },
                                       { "type": "Token", "props": { "text": "{@e.id}" } },
                                       { "type": "Spacer" },
@@ -139,7 +139,7 @@
                               },
                               {
                                 "type": "Text",
-                                "props": { "text": "{@w.these_lines_come_straight}", "style": "small", "tone": "mut" },
+                                "props": { "text": "{@w.these_lines_come_straight}", "style": "small", "tone": "muted" },
                                 "origin": "static"
                               }
                             ],
@@ -157,7 +157,7 @@
                                 "props": { "over": "@item.audit", "as": "x" },
                                 "template": [{ "type": "Use", "props": { "part": "line", "args": { "x": "@x" } } }]
                               },
-                              { "type": "Text", "props": { "text": "{@w.the_file_gives_no}", "style": "small", "tone": "mut" }, "origin": "static" }
+                              { "type": "Text", "props": { "text": "{@w.the_file_gives_no}", "style": "small", "tone": "muted" }, "origin": "static" }
                             ],
                             "origin": "declared"
                           }
@@ -209,7 +209,7 @@
           "type": "Card",
           "props": { "icon": "check", "title": "{@w.form}" },
           "children": [
-            { "type": "Text", "props": { "text": "{@w.your_name_on_it}", "style": "small", "tone": "mut" }, "origin": "static" },
+            { "type": "Text", "props": { "text": "{@w.your_name_on_it}", "style": "small", "tone": "muted" }, "origin": "static" },
             {
               "id": "scope",
               "type": "Row",
@@ -298,7 +298,7 @@
                 }
               ]
             },
-            { "id": "withdraw", "type": "Text", "props": { "text": "{@w.withdraw}", "style": "small", "tone": "mut" }, "origin": "declared" }
+            { "id": "withdraw", "type": "Text", "props": { "text": "{@w.withdraw}", "style": "small", "tone": "muted" }, "origin": "declared" }
           ],
           "origin": "declared",
           "plan": {
@@ -353,14 +353,14 @@
           "type": "Row",
           "props": { "style": "tools", "wrap": true, "gap": 3 },
           "children": [
-            { "type": "Text", "props": { "text": "{@w.clicking_a_button_saves}", "style": "small", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@w.clicking_a_button_saves}", "style": "small", "tone": "muted" } },
             { "type": "Text", "when": { "path": "$meaning", "eq": "reviewed" }, "props": { "text": "{@w.checked}", "style": "small" } },
             { "type": "Text", "when": { "path": "$meaning", "eq": "approved" }, "props": { "text": "{@w.approve}", "style": "small" } },
             { "type": "Text", "when": { "path": "$meaning", "eq": "authored" }, "props": { "text": "{@w.wrote}", "style": "small" } },
             {
               "type": "Text",
               "when": { "not": { "path": "$meaning", "truthy": true } },
-              "props": { "text": "{@w.what_your_signature_means}", "style": "small", "tone": "mut" }
+              "props": { "text": "{@w.what_your_signature_means}", "style": "small", "tone": "muted" }
             },
             { "type": "Text", "when": { "path": "$scope.raw", "truthy": true }, "props": { "text": "{@w.the_original_data}", "style": "small" } },
             { "type": "Text", "when": { "path": "$scope.analysis", "truthy": true }, "props": { "text": "{@w.the_calculation}", "style": "small" } },
@@ -376,14 +376,14 @@
                   ]
                 }
               },
-              "props": { "text": "{@w.nothing_chosen_to_look}", "style": "small", "tone": "mut" }
+              "props": { "text": "{@w.nothing_chosen_to_look}", "style": "small", "tone": "muted" }
             },
             { "type": "Text", "when": { "path": "$result", "eq": "clean" }, "props": { "text": "{@w.found_no_mistake}", "style": "small" } },
             { "type": "Text", "when": { "path": "$result", "eq": "mistake" }, "props": { "text": "{@w.found_a_mistake}", "style": "small" } },
             {
               "type": "Text",
               "when": { "not": { "path": "$result", "truthy": true } },
-              "props": { "text": "{@w.finding_not_chosen}", "style": "small", "tone": "mut" }
+              "props": { "text": "{@w.finding_not_chosen}", "style": "small", "tone": "muted" }
             },
             { "type": "Text", "props": { "text": "{@w.together_with_your_reason}", "style": "small" } }
           ],

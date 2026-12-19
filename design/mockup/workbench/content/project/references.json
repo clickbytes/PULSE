@@ -16,7 +16,7 @@
                 "origin": "recorded",
                 "source": "fixtures/seed/manifest.json claim",
                 "icon": "target",
-                "color": "kind-claim",
+                "color": "kind_claim",
                 "opens": { "doc": "C-017", "select": { "id": "C-017" } }
               }
             ]
@@ -30,7 +30,7 @@
                 "origin": "declared",
                 "source": "fixtures/seed/history.json relations[0]",
                 "icon": "check",
-                "color": "kind-finding",
+                "color": "kind_result",
                 "opens": { "doc": "F-042", "select": { "id": "F-042" } }
               },
               {
@@ -39,7 +39,7 @@
                 "origin": "declared",
                 "source": "fixtures/seed/history.json relations[1]",
                 "icon": "alert",
-                "color": "kind-conflict",
+                "color": "kind_conflict",
                 "opens": { "doc": "F-057", "select": { "id": "F-057" } }
               },
               {
@@ -48,7 +48,7 @@
                 "origin": "declared",
                 "source": "fixtures/seed/history.json relations[2]",
                 "icon": "branch",
-                "color": "kind-hypothesis",
+                "color": "kind_question",
                 "opens": { "doc": "H-03", "select": { "id": "H-03" } }
               }
             ]
@@ -159,7 +159,7 @@
                 "origin": "recorded",
                 "source": "fixtures/seed/seed.csv",
                 "icon": "grid",
-                "color": "kind-dataset",
+                "color": "kind_data",
                 "opens": { "doc": "Data", "select": { "id": "S013", "point": 13 } }
               }
             ]
@@ -173,7 +173,7 @@
                 "origin": "declared",
                 "source": "fixtures/seed/history.json relations[1]",
                 "icon": "alert",
-                "color": "kind-conflict",
+                "color": "kind_conflict",
                 "opens": { "doc": "F-057", "select": { "id": "F-057" } }
               }
             ]

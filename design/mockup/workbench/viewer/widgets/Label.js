@@ -2,4 +2,4 @@
 
 import { el } from '../core/dom.js';
 
-export default (cx) => el('div', { class: 'cap labelx' }, cx.text('text'));
+export default (cx) => el('div', { class: 'label caption' }, cx.text('text'));

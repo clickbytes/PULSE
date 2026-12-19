@@ -11,8 +11,8 @@
       "type": "Row",
       "props": { "style": "strip" },
       "children": [
-        { "type": "Icon", "props": { "name": "{@node.icon}", "tone": "mut" } },
-        { "type": "Text", "props": { "text": "{@node.kind} {@node.where|maybe}", "style": "small", "tone": "mut" } }
+        { "type": "Icon", "props": { "name": "{@node.icon}", "tone": "muted" } },
+        { "type": "Text", "props": { "text": "{@node.kind} {@node.where|maybe}", "style": "small", "tone": "muted" } }
       ]
     },
     { "type": "Text", "props": { "text": "{@node.title}", "style": "bold" } },
@@ -21,7 +21,7 @@
       "when": { "path": "@node.say", "truthy": true },
       "props": { "style": "inline" },
       "children": [
-        { "type": "Text", "props": { "text": "{@node.say}", "tone": "mut" } },
+        { "type": "Text", "props": { "text": "{@node.say}", "tone": "muted" } },
         {
           "type": "OriginBadge",
           "when": { "path": "@node.sayOrigin", "truthy": true },
@@ -52,7 +52,7 @@
           "type": "Row",
           "props": { "style": "line", "wrap": true },
           "children": [
-            { "type": "Text", "props": { "text": "{@l.text}", "style": "small", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@l.text}", "style": "small", "tone": "muted" } },
             { "type": "Button", "props": { "label": "{@l.label}", "variant": "link" }, "on": { "click": [{ "do": "go", "to": "@l.opens" }] } }
           ]
         }

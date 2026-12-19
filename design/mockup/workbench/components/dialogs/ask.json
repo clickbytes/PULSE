@@ -16,7 +16,7 @@
       "children": [
         { "type": "Text", "props": { "text": "{@context}", "style": "p" } },
         { "id": "text", "type": "TextArea", "props": { "value": "$text", "rows": 4, "label": "{@w.text}" } },
-        { "type": "Text", "props": { "text": "{@w.this_creates_a_to}", "style": "small", "tone": "mut" }, "origin": "static" },
+        { "type": "Text", "props": { "text": "{@w.this_creates_a_to}", "style": "small", "tone": "muted" }, "origin": "static" },
         {
           "type": "Row",
           "props": { "style": "tools", "wrap": true },

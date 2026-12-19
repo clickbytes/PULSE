@@ -1,32 +1,22 @@
 /* Colours, icons and signs by name. Nothing else in the viewer holds a colour or a drawing. */
 
-import { svg } from './dom.js';
+import { classes, svg } from './dom.js';
 
 export function createTheme({ tokens, icons }) {
-  const { colors, tones, kinds, classes } = tokens;
+  const { colors, tones, kinds } = tokens;
 
-  /** a colour by its name, by a tone or by the kind of a thing; null when there is none */
+  /** a colour by its name, by a tone or by the kind of a thing; null when there is none. Its value is in the style sheet. */
   function color(name) {
-    if (name === null || name === undefined || name === '') return null;
-    name = String(name);
-    if (colors[name]) return colors[name].value;
-    const other = tones[name] || kinds[name];
-    return other && other !== name ? color(other) : null;
-  }
-  /** class or style that gives a text the colour of a tone */
-  function paint(tone) {
-    if (!tone) return {};
-    if (classes.includes(tone)) return { class: tone };
-    const c = color(tone);
-    return c ? { style: 'color:' + c } : {};
+    const known = colors[name] ? name : tones[name] || kinds[name];
+    return known ? 'var(--' + known + ')' : null;
   }
   const draw = (name, cls, markup) => {
     if (markup === undefined) throw new Error('no drawing ' + name);
-    return svg({ class: 'i ' + (cls || ''), viewBox: '0 0 24 24', 'aria-hidden': 'true' }, markup);
+    return svg({ class: classes('glyph', cls), viewBox: '0 0 24 24', 'aria-hidden': 'true' }, markup);
   };
   const line = (name) => (icons.icons[name] ? '<path d="' + icons.icons[name].path + '"/>' : undefined);
   return {
-    color, paint,
+    color,
     icon: (name, cls) => draw(name, cls, line(name)),
     iconPath: (name) => icons.icons[name].path,
     sign: (name, cls) => draw(name, cls, icons.signs[name]),

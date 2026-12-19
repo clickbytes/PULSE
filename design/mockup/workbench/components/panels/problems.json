@@ -50,7 +50,7 @@
             }
           ]
         },
-        { "type": "Text", "props": { "text": "{@w.missing_information_can_be}", "style": "small", "tone": "mut" }, "origin": "static" }
+        { "type": "Text", "props": { "text": "{@w.missing_information_can_be}", "style": "small", "tone": "muted" }, "origin": "static" }
       ],
       "origin": "computed",
       "plan": {
@@ -85,7 +85,7 @@
           "when": { "path": "@chosen", "eq": "@p.id" },
           "props": { "style": "tools", "wrap": true },
           "children": [
-            { "type": "Text", "props": { "text": "{@p.basis}", "style": "small", "tone": "mut" }, "origin": "computed" },
+            { "type": "Text", "props": { "text": "{@p.basis}", "style": "small", "tone": "muted" }, "origin": "computed" },
             { "type": "Spacer" },
             {
               "id": "where",
@@ -116,14 +116,14 @@
                   "props": { "label": "{@f.label}", "variant": "menu" },
                   "on": { "click": [{ "do": "offerFixes", "problem": null }, { "do": "run", "commands": "@f.do" }] }
                 },
-                { "type": "Text", "props": { "text": "{@f.creates}", "style": "small", "tone": "mut" } }
+                { "type": "Text", "props": { "text": "{@f.creates}", "style": "small", "tone": "muted" } }
               ],
               "origin": "computed"
             },
             {
               "type": "Text",
               "when": { "not": { "path": "@p.fixes", "truthy": true } },
-              "props": { "text": "{@w.nothing_to_do_from}", "style": "small", "tone": "mut" },
+              "props": { "text": "{@w.nothing_to_do_from}", "style": "small", "tone": "muted" },
               "origin": "static"
             }
           ],

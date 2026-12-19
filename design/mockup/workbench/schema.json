@@ -470,7 +470,7 @@
     "tokens": {
       "description": "theme/tokens.json",
       "type": "object",
-      "required": ["doc", "colors", "tones", "kinds", "classes", "marks", "origins"],
+      "required": ["doc", "colors", "tones", "kinds", "marks", "origins"],
       "additionalProperties": false,
       "properties": {
         "$schema": { "type": "string" },
@@ -490,7 +490,6 @@
         },
         "tones": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } },
         "kinds": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } },
-        "classes": { "type": "array", "items": { "type": "string", "pattern": "\\S" } },
         "marks": {
           "type": "object",
           "additionalProperties": {

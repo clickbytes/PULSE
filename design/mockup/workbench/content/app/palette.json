@@ -8,7 +8,7 @@
         "label": "Claim C-017, version 2",
         "detail": "Challenged: a result disagrees · claims",
         "icon": "target",
-        "color": "kind-claim",
+        "color": "kind_claim",
         "origin": "recorded",
         "source": "fixtures/seed/manifest.json",
         "opens": { "doc": "C-017", "select": { "id": "C-017" } }
@@ -17,7 +17,7 @@
         "label": "Result F-042",
         "detail": "supports claim C-017 · only described",
         "icon": "check",
-        "color": "kind-finding",
+        "color": "kind_result",
         "origin": "declared",
         "source": "fixtures/seed/history.json",
         "opens": { "doc": "F-042", "select": { "id": "F-042" } }
@@ -26,7 +26,7 @@
         "label": "Result F-057",
         "detail": "disagrees with claim C-017 · only described",
         "icon": "alert",
-        "color": "kind-conflict",
+        "color": "kind_conflict",
         "origin": "declared",
         "source": "fixtures/seed/history.json",
         "opens": { "doc": "F-057", "select": { "id": "F-057" } }
@@ -35,7 +35,7 @@
         "label": "Run RUN-031",
         "detail": "coarse grid · only described",
         "icon": "play",
-        "color": "kind-run",
+        "color": "kind_run",
         "origin": "declared",
         "source": "fixtures/seed/history.json",
         "opens": { "doc": "R-031", "select": { "id": "R-031" } }
@@ -44,7 +44,7 @@
         "label": "Run RUN-041",
         "detail": "fine grid · only described",
         "icon": "play",
-        "color": "kind-run",
+        "color": "kind_run",
         "origin": "declared",
         "source": "fixtures/seed/history.json",
         "opens": { "doc": "R-041", "select": { "id": "R-041" } }
@@ -53,7 +53,7 @@
         "label": "Data set D-031",
         "detail": "seed.csv · 17 rows · made-up test data",
         "icon": "grid",
-        "color": "kind-dataset",
+        "color": "kind_data",
         "origin": "recorded",
         "source": "fixtures/seed/manifest.json",
         "opens": { "doc": "Data", "select": { "id": "D-031" } }
@@ -62,7 +62,7 @@
         "label": "Experiment EXP-03",
         "detail": "method “grid comparison” · only described",
         "icon": "flask",
-        "color": "kind-experiment",
+        "color": "kind_experiment",
         "origin": "declared",
         "source": "docs/examples/experiments/history.solution.json",
         "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
@@ -71,7 +71,7 @@
         "label": "Hypothesis H-03",
         "detail": "not written down anywhere",
         "icon": "branch",
-        "color": "kind-hypothesis",
+        "color": "kind_question",
         "origin": "declared",
         "source": "fixtures/seed/history.json",
         "opens": { "doc": "H-03", "select": { "id": "H-03" } }
@@ -80,7 +80,7 @@
         "label": "Start",
         "detail": "Start page",
         "icon": "flask",
-        "color": "mut",
+        "color": "muted",
         "origin": "static",
         "source": "design/mockup/workbench",
         "opens": { "doc": "Start", "select": { "id": "SEED" } }
@@ -89,7 +89,7 @@
         "label": "Map of connections",
         "detail": "page",
         "icon": "branch",
-        "color": "mut",
+        "color": "muted",
         "origin": "declared",
         "source": "fixtures/seed/history.json",
         "opens": { "doc": "Graph", "select": { "id": "C-017" } }
@@ -98,7 +98,7 @@
         "label": "History of claim C-017",
         "detail": "page · 8 steps",
         "icon": "clock",
-        "color": "mut",
+        "color": "muted",
         "origin": "declared",
         "source": "fixtures/seed/history.json",
         "opens": { "doc": "Timeline", "select": { "id": "C-017" } }
@@ -107,7 +107,7 @@
         "label": "Compare version 1 and 2 of claim C-017",
         "detail": "page",
         "icon": "panel",
-        "color": "mut",
+        "color": "muted",
         "origin": "declared",
         "source": "fixtures/seed/history.json",
         "opens": { "doc": "Compare", "select": { "id": "C-017" } }
@@ -116,7 +116,7 @@
         "label": "To review",
         "detail": "page · 3 items waiting for your judgement",
         "icon": "inbox",
-        "color": "mut",
+        "color": "muted",
         "origin": "computed",
         "source": "fixtures/seed/history.json",
         "opens": { "doc": "Review", "select": { "id": "C-017" } }
@@ -125,7 +125,7 @@
         "label": "Lab overview",
         "detail": "SEED + SYNAPSE · 2 projects",
         "icon": "folder",
-        "color": "kind-project",
+        "color": "kind_project",
         "origin": "recorded",
         "source": "docs/examples/experiments/history.solution.json",
         "opens": { "doc": "Lab", "select": { "id": "lab" } }
@@ -134,7 +134,7 @@
         "label": "Project SEED",
         "detail": "overview · its claim is challenged",
         "icon": "cube",
-        "color": "kind-project",
+        "color": "kind_project",
         "origin": "recorded",
         "source": "docs/examples/experiments/history.solution.json",
         "opens": { "doc": "SEED", "select": { "id": "SEED" } }
@@ -143,7 +143,7 @@
         "label": "Project SYNAPSE",
         "detail": "overview · 1 point over the limit",
         "icon": "cube",
-        "color": "kind-project",
+        "color": "kind_project",
         "origin": "recorded",
         "source": "docs/examples/experiments/history.solution.json",
         "opens": { "doc": "SYNAPSE", "select": { "id": "SYNAPSE" } }
@@ -152,7 +152,7 @@
         "label": "How the window is built",
         "detail": "contexts, panels, kinds and actions",
         "icon": "cube",
-        "color": "mut",
+        "color": "muted",
         "origin": "static",
         "source": "design/mockup/workbench/data/framework.json",
         "opens": { "doc": "Framework", "select": { "id": "SEED" } }

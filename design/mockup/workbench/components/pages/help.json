@@ -40,9 +40,9 @@
                   "type": "Row",
                   "props": { "style": "line", "wrap": true },
                   "children": [
-                    { "type": "Pill", "props": { "text": "{@h.n}", "tone": "accent" } },
+                    { "type": "Pill", "props": { "text": "{@h.n}", "tone": "accent_text" } },
                     { "type": "Text", "props": { "text": "{@h.q}", "style": "p" } },
-                    { "type": "Text", "props": { "text": "{@h.a}", "style": "small", "tone": "mut" } }
+                    { "type": "Text", "props": { "text": "{@h.a}", "style": "small", "tone": "muted" } }
                   ]
                 }
               ]
@@ -102,7 +102,7 @@
               "props": { "style": "line", "wrap": true },
               "children": [
                 { "type": "Term", "props": { "label": "{@g.term}", "meaning": "{@g.meaning}" } },
-                { "type": "Text", "props": { "text": "{@g.meaning}", "style": "small", "tone": "mut" } }
+                { "type": "Text", "props": { "text": "{@g.meaning}", "style": "small", "tone": "muted" } }
               ]
             }
           ]

@@ -51,7 +51,7 @@ export function createNodes(ui) {
   function errorBox(n, message) {
     const text = (n.id || n.type || '?') + ': ' + message;
     console.error('[mockup] ' + text);
-    return el('div', { class: 'mockup-error', 'data-mockup-error': text }, text);
+    return el('div', { class: 'error-box', 'data-mockup-error': text }, text);
   }
   function node(n, env, frame, i) {
     try {

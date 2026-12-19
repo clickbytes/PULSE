@@ -1,0 +1,16 @@
+.check-item { display: flex; align-items: center; gap: 6px; min-width: 0; height: 22px; padding: 0 12px 0 calc(8px + var(--level, 0) * 14px); color: var(--text_2); font-size: 13px; }
+.check-item:hover { background: var(--hover); }
+.check-item .sign { color: var(--text_disabled); }
+.check-item .sign.above { color: var(--rose); }
+.check-item .sign.within { color: var(--green); }
+.check-item .sign.declared { color: var(--accent_text); }
+.check-item .sign:is(.stale, .affected) { color: var(--amber); }
+.check-item .sign .glyph { stroke-width: 2.2; }
+.check-item .sign.above .glyph { stroke-width: 1; }
+/* the detail gives way first, then the kind, then the name */
+.check-item-name { flex: 0 1 auto; min-width: 0; }
+.check-item-kind { flex: 0 50 auto; min-width: 0; margin-left: 2px; color: var(--text_disabled); font-size: 11px; font-style: italic; }
+.check-item-text { flex: 1 50 0; min-width: 0; color: var(--text_3); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.check-item-run { min-width: 20px; height: 20px; padding: 2px; color: var(--green); opacity: 0; }
+.check-item-run .glyph { width: 13px; height: 13px; }
+.check-item:hover .check-item-run, .check-item-run:focus-visible { opacity: 1; }

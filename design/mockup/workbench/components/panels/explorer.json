@@ -33,7 +33,7 @@
           "props": { "label": "{@lab.name}", "variant": "link", "hint": "{@w.lab_hint}" },
           "on": { "click": [{ "do": "open", "doc": "Lab", "select": { "id": "lab" } }] }
         },
-        { "type": "Text", "props": { "text": "{@lab.counts[@folders]}", "style": "small", "tone": "mut" } },
+        { "type": "Text", "props": { "text": "{@lab.counts[@folders]}", "style": "small", "tone": "muted" } },
         {
           "id": "mode",
           "type": "Segmented",
@@ -79,7 +79,7 @@
           "props": { "gap": 5 },
           "children": [
             { "type": "Mark", "props": { "mark": "decision", "hint": "{@w.needs_your_decision}" } },
-            { "type": "Text", "props": { "text": "{@w.to_decide}", "style": "small", "tone": "mut" } }
+            { "type": "Text", "props": { "text": "{@w.to_decide}", "style": "small", "tone": "muted" } }
           ]
         },
         {
@@ -87,7 +87,7 @@
           "props": { "gap": 5 },
           "children": [
             { "type": "Mark", "props": { "mark": "over", "hint": "{@w.over_the_limit}" } },
-            { "type": "Text", "props": { "text": "{@w.over_the_limit}", "style": "small", "tone": "mut" } }
+            { "type": "Text", "props": { "text": "{@w.over_the_limit}", "style": "small", "tone": "muted" } }
           ]
         },
         {
@@ -95,7 +95,7 @@
           "props": { "gap": 5 },
           "children": [
             { "type": "Mark", "props": { "mark": "missing", "hint": "{@w.a_folder_was_not}" } },
-            { "type": "Text", "props": { "text": "{@w.folder_missing}", "style": "small", "tone": "mut" } }
+            { "type": "Text", "props": { "text": "{@w.folder_missing}", "style": "small", "tone": "muted" } }
           ]
         }
       ],

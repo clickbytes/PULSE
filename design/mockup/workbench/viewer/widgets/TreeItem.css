@@ -1,0 +1,27 @@
+.tree-item {
+  display: flex;
+  justify-content: flex-start; gap: 4px; width: 100%; height: 22px; padding: 0 8px 0 calc(6px + var(--level, 0) * 12px); border-radius: 0;
+  color: var(--text_2); font-size: 13px; font-weight: 400; text-align: left;
+}
+.tree-item.quiet { color: var(--text_disabled); }
+.tree-item:hover { background: var(--hover); color: var(--text); }
+.tree-item.on { background: var(--selected); color: var(--text); }
+.tree-item.strong .tree-item-name { color: var(--text); font-weight: 600; }
+.tree-item-icon { width: 15px; height: 15px; }
+.tree-item-fold { display: grid; flex: none; place-items: center; align-self: stretch; width: 12px; }
+.tree-item-fold:hover .fold { color: var(--text); }
+.tree-item-name { flex: none; max-width: 100%; overflow: visible; }
+.tree-item-code { flex: 0 1 auto; min-width: 0; margin-left: 6px; color: var(--text_disabled); font-size: 11.5px; }
+/* the card that explains a row */
+.tree-card {
+  position: fixed; z-index: 70; width: 330px; padding: 10px 13px 11px; border: 1px solid var(--line_strong); border-radius: 6px; background: var(--overlay); color: var(--text_2);
+  box-shadow: var(--lifted); font-size: 12.5px; line-height: 1.45;
+}
+.tree-card p { margin: 6px 0 0; }
+.tree-card-head { display: flex; align-items: baseline; gap: 8px; }
+.tree-card-head b { color: var(--text); font-size: 13px; font-weight: 600; }
+.tree-card-head .kind { white-space: nowrap; }
+.tree-card-code { color: var(--text_3); font-size: 12px; }
+.tree-card-mark { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.tree-card-label { margin-top: 9px; color: var(--text_3); font-size: 11.5px; font-weight: 600; }
+.tree-card .tree-card-exact { margin-top: 2px; color: var(--text); overflow-wrap: anywhere; }

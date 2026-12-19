@@ -70,7 +70,7 @@
                 ]
               }
             },
-            { "type": "Text", "props": { "text": "{@datatype.formats}", "style": "small", "tone": "mut" } }
+            { "type": "Text", "props": { "text": "{@datatype.formats}", "style": "small", "tone": "muted" } }
           ],
           "origin": "simulated",
           "plan": { "phase": "S2", "status": "planned", "note": "docs/DATA-TYPES-PL.md" }

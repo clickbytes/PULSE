@@ -19,7 +19,7 @@
               "type": "Row",
               "props": { "style": "line" },
               "children": [
-                { "type": "Text", "props": { "text": "[{@l.tag}]", "style": "small", "tone": "mut" } },
+                { "type": "Text", "props": { "text": "[{@l.tag}]", "style": "small", "tone": "muted" } },
                 { "type": "Text", "props": { "text": "{@l.text}", "style": "small" } },
                 { "type": "Spacer" },
                 { "type": "OriginBadge", "props": { "origin": "{@l.origin}", "source": "{@l.source}" } }

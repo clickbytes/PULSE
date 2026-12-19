@@ -18,15 +18,15 @@
           "type": "Row",
           "props": { "style": "strip" },
           "children": [
-            { "type": "Text", "props": { "text": "{@claim.header.line}", "style": "small", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@claim.header.line}", "style": "small", "tone": "muted" } },
             { "type": "Pill", "props": { "text": "{@claim.header.status}", "tone": "{@claim.header.tone}" } },
             { "id": "narrowed", "type": "Pill", "props": { "text": "{@claim.header.narrowed.label}", "tone": "amber" } },
-            { "type": "Text", "props": { "text": "{@claim.header.narrowed.steps}", "style": "small", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@claim.header.narrowed.steps}", "style": "small", "tone": "muted" } },
             { "type": "Spacer" },
             {
               "id": "code",
               "type": "Token",
-              "props": { "text": "{@claim.id}", "color": "kind-claim" },
+              "props": { "text": "{@claim.id}", "color": "kind_claim" },
               "on": { "click": [{ "do": "select", "id": "@claim.id" }] }
             }
           ],
@@ -38,9 +38,9 @@
           "type": "Row",
           "props": { "wrap": true, "style": "inline" },
           "children": [
-            { "type": "Text", "props": { "text": "{@claim.statement.plain.before}", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@claim.statement.plain.before}", "tone": "muted" } },
             { "type": "Term", "props": { "label": "{@claim.statement.plain.term.label}", "meaning": "{@claim.statement.plain.term.meaning}" } },
-            { "type": "Text", "props": { "text": "{@claim.statement.plain.after}", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@claim.statement.plain.after}", "tone": "muted" } },
             { "type": "OriginBadge", "props": { "origin": "{@claim.statement.plain.origin}", "source": "{@claim.statement.plain.source}" } }
           ],
           "origin": "simulated"
@@ -89,7 +89,7 @@
                   "type": "Row",
                   "props": { "style": "line", "wrap": true },
                   "children": [
-                    { "type": "Icon", "props": { "name": "{@r.icon}", "tone": "mut" } },
+                    { "type": "Icon", "props": { "name": "{@r.icon}", "tone": "muted" } },
                     { "type": "Text", "props": { "text": "{@r.text}", "style": "small" } },
                     { "type": "Spacer" },
                     { "type": "OriginBadge", "props": { "origin": "{@r.origin}", "source": "{@r.source}" } }
@@ -207,7 +207,7 @@
                 ]
               }
             },
-            { "type": "Text", "props": { "text": "{@claim.scope.timing.detail}", "style": "small", "tone": "mut" } }
+            { "type": "Text", "props": { "text": "{@claim.scope.timing.detail}", "style": "small", "tone": "muted" } }
           ],
           "origin": "declared"
         },
@@ -226,7 +226,7 @@
                 ]
               }
             },
-            { "type": "Text", "props": { "text": "{@claim.criterion.timing.detail}", "style": "small", "tone": "mut" } }
+            { "type": "Text", "props": { "text": "{@claim.criterion.timing.detail}", "style": "small", "tone": "muted" } }
           ],
           "origin": "recorded"
         },
@@ -246,7 +246,7 @@
               "type": "Row",
               "props": { "style": "line", "wrap": true },
               "children": [
-                { "type": "Text", "props": { "text": "{@claim.assumptions.related}", "style": "small", "tone": "mut" } },
+                { "type": "Text", "props": { "text": "{@claim.assumptions.related}", "style": "small", "tone": "muted" } },
                 { "type": "Spacer" },
                 { "type": "OriginBadge", "props": { "origin": "declared", "source": "{@claim.assumptions.relatedSource}" } }
               ]
@@ -278,7 +278,7 @@
                     { "type": "OriginBadge", "props": { "origin": "{@b.origin}", "source": "{@b.source}" } }
                   ]
                 },
-                { "type": "Text", "props": { "text": "{@b.run} · {@b.coverage}", "style": "small", "tone": "mut" } }
+                { "type": "Text", "props": { "text": "{@b.run} · {@b.coverage}", "style": "small", "tone": "muted" } }
               ]
             },
             {
@@ -287,7 +287,7 @@
               "props": { "tone": "warn", "icon": "alert", "caption": "{@w.shared_caption}", "title": "{@w.shared}", "text": "{@claim.shared.text}" },
               "origin": "computed"
             },
-            { "type": "Text", "props": { "text": "{@w.nobody_has_judged_version}", "style": "small", "tone": "mut" }, "origin": "static" },
+            { "type": "Text", "props": { "text": "{@w.nobody_has_judged_version}", "style": "small", "tone": "muted" }, "origin": "static" },
             {
               "id": "review",
               "type": "Button",
@@ -318,7 +318,7 @@
       "props": { "q": "value" },
       "view": [
         { "type": "Pill", "props": { "text": "{@q.label}", "tone": "{@q.tone}" } },
-        { "type": "Text", "props": { "text": "{@q.text}", "style": "small", "tone": "mut" } },
+        { "type": "Text", "props": { "text": "{@q.text}", "style": "small", "tone": "muted" } },
         { "type": "OriginBadge", "props": { "origin": "{@q.origin}", "source": "{@q.source}" } }
       ]
     },
@@ -334,7 +334,7 @@
         {
           "id": "impact",
           "type": "Peek",
-          "props": { "title": "{@impact.title}", "color": "kind-claim" },
+          "props": { "title": "{@impact.title}", "color": "kind_claim" },
           "on": { "close": [{ "do": "set", "state": "$impact", "value": false }] },
           "children": [
             { "type": "Text", "props": { "text": "{@impact.intro}", "style": "p" } },
@@ -375,7 +375,7 @@
                 }
               ]
             },
-            { "type": "Text", "props": { "text": "{@w.this_saves_a_draft}", "style": "small", "tone": "mut" }, "origin": "static" }
+            { "type": "Text", "props": { "text": "{@w.this_saves_a_draft}", "style": "small", "tone": "muted" }, "origin": "static" }
           ],
           "origin": "declared",
           "plan": {

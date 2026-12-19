@@ -1,0 +1,5 @@
+.page-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 11px 18px; border-bottom: 1px solid var(--line); background: var(--raised); }
+.page-title-text { flex: 1 1 340px; min-width: 240px; }
+.page-title-text .caption { margin-bottom: 3px; }
+.page-title h1 { font-size: 19px; font-weight: 680; line-height: 1.28; letter-spacing: -.3px; }
+.page-title-stats { display: flex; align-items: center; gap: 10px; }

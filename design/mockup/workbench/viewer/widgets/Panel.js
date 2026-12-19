@@ -2,7 +2,7 @@
 
 import { el } from '../core/dom.js';
 
-export default (cx) => el('div', { class: 'wb-panel' },
-  el('div', { class: 'wb-ptabs' }, el('div', { class: 'wb-ptabs-l', role: 'tablist' }, cx.slot('tabs')), el('span', { class: 'grow' }),
-    el('div', { class: 'wb-tools' }, cx.slot('tools'))),
-  el('div', { class: 'wb-pbody', 'data-scroll': 'bottom' }, cx.children()));
+export default (cx) => el('div', { class: 'panel' },
+  el('div', { class: 'panel-head' }, el('div', { class: 'panel-tabs', role: 'tablist' }, cx.slot('tabs')), el('span', { class: 'grow' }),
+    el('div', { class: 'small-tools' }, cx.slot('tools'))),
+  el('div', { class: 'panel-body', 'data-scroll': 'bottom' }, cx.children()));

@@ -1,0 +1,12 @@
+.window { display: flex; flex-direction: column; min-width: 0; height: 100dvh; background: var(--panel); }
+.window-top { flex: none; height: 36px; border-bottom: 1px solid var(--line); background: var(--chrome); }
+.window-middle { display: flex; flex: 1; min-height: 0; }
+.window-icons { display: flex; flex: none; flex-direction: column; width: 64px; min-height: 0; border-right: 1px solid var(--line); background: var(--chrome); }
+.window-left { display: flex; flex: none; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--raised); }
+.window-center { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.window-pages { display: flex; flex: 1; min-width: 0; min-height: 0; background: var(--panel); }
+.window-bottom { display: flex; flex: none; flex-direction: column; min-height: 0; border-top: 1px solid var(--line); background: var(--panel); }
+.window-right { display: flex; flex: none; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--raised); }
+.window-status { flex: none; height: 22px; background: var(--accent); }
+.window.bottom-large .window-pages { display: none; }
+.window.bottom-large .window-bottom { flex: 1; }

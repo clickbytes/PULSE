@@ -32,7 +32,7 @@
           "type": "Card",
           "props": { "icon": "cube", "title": "{@w.contexts}" },
           "children": [
-            { "type": "Text", "props": { "text": "{@w.each_one_lives_inside}", "style": "p", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@w.each_one_lives_inside}", "style": "p", "tone": "muted" } },
             {
               "type": "Repeat",
               "props": { "over": "@framework.contexts", "as": "x" },
@@ -43,8 +43,8 @@
                   "children": [
                     { "type": "Pill", "props": { "text": "{@x.value.name}", "tone": "{@x.value.tone}" } },
                     { "type": "Text", "props": { "text": "{@x.value.what}", "style": "bold" } },
-                    { "type": "Text", "props": { "text": "{@x.value.holds}", "style": "small", "tone": "mut" } },
-                    { "type": "Text", "props": { "text": "{@x.value.many} · {@x.value.lives}", "style": "small", "tone": "mut" } }
+                    { "type": "Text", "props": { "text": "{@x.value.holds}", "style": "small", "tone": "muted" } },
+                    { "type": "Text", "props": { "text": "{@x.value.many} · {@x.value.lives}", "style": "small", "tone": "muted" } }
                   ]
                 }
               ]
@@ -56,7 +56,7 @@
           "type": "Card",
           "props": { "icon": "panel", "title": "{@w.places}" },
           "children": [
-            { "type": "Text", "props": { "text": "{@w.a_panel_says_where}", "style": "p", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@w.a_panel_says_where}", "style": "p", "tone": "muted" } },
             {
               "type": "Table",
               "props": {
@@ -84,7 +84,7 @@
           "type": "Card",
           "props": { "icon": "file", "title": "{@w.pages}" },
           "children": [
-            { "type": "Text", "props": { "text": "{@w.a_page_is_chosen}", "style": "p", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@w.a_page_is_chosen}", "style": "p", "tone": "muted" } },
             {
               "type": "Table",
               "props": {
@@ -111,7 +111,7 @@
           "type": "Card",
           "props": { "icon": "target", "title": "{@w.kinds}" },
           "children": [
-            { "type": "Text", "props": { "text": "{@w.the_order_is_the}", "style": "p", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@w.the_order_is_the}", "style": "p", "tone": "muted" } },
             {
               "type": "Table",
               "props": {
@@ -141,7 +141,7 @@
           "type": "Card",
           "props": { "icon": "link", "title": "{@w.relations}" },
           "children": [
-            { "type": "Text", "props": { "text": "{@w.each_connection_has_a}", "style": "p", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@w.each_connection_has_a}", "style": "p", "tone": "muted" } },
             {
               "type": "Table",
               "props": {
@@ -170,7 +170,7 @@
           "type": "Card",
           "props": { "icon": "play", "title": "{@w.actions}" },
           "children": [
-            { "type": "Text", "props": { "text": "{@w.you_and_the_ai}", "style": "p", "tone": "mut" } },
+            { "type": "Text", "props": { "text": "{@w.you_and_the_ai}", "style": "p", "tone": "muted" } },
             {
               "type": "Table",
               "props": {
