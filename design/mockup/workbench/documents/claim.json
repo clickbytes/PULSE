@@ -457,6 +457,41 @@
               }
             },
             {
+              "id": "claim.history",
+              "type": "Button",
+              "props": {
+                "label": "History",
+                "icon": "clock",
+                "variant": "soft",
+                "hint": "History of this claim"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Timeline"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "claim.map",
+              "type": "Button",
+              "props": {
+                "label": "Map of connections",
+                "icon": "link",
+                "variant": "soft"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "open",
+                    "doc": "Graph"
+                  }
+                ]
+              }
+            },
+            {
               "id": "claim.impact.open",
               "type": "Button",
               "props": {

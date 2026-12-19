@@ -123,7 +123,7 @@
             "tone": "warn",
             "icon": "alert",
             "caption": "Made-up test data",
-            "title": "This study uses made-up test data",
+            "title": "This project uses made-up test data",
             "text": "The data are made up for trying PULSE. Runs RUN-031 and RUN-041 are only described; PULSE never ran them."
           },
           "slots": {
@@ -360,7 +360,7 @@
                                     },
                                     {
                                       "do": "toast",
-                                      "text": "{@r.name} is {@r.kind} on disk. Switching studies and repositories is not modelled.",
+                                      "text": "{@r.name} is {@r.kind} on disk. Switching projects and repositories is not modelled.",
                                       "when": {
                                         "path": "@r.name",
                                         "ne": "SEED"

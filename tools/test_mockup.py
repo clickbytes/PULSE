@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -975,6 +976,42 @@ class RealModelTests(unittest.TestCase):
         self.assertIn("R.Term", js)
         self.assertIn("'aria-description': meaning", js)
         self.assertIn("tabindex: '0'", js)
+
+    def test_viewer_draws_the_lab_tree_with_keys_marks_and_a_card(self):
+        js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
+        tree = js.split("R.Tree = ")[1].split("R.Main = ")[0]
+        for key in ("ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End", "Escape"):
+            self.assertIn(key, tree)
+        self.assertIn("tree: c.tree", js, "the tree context must pass through templates, or the rows lose their level")
+        self.assertIn("row.addEventListener('focus'", js, "the card opens for the keyboard too")
+        marks = js.split("const TREE_MARKS = ")[1].split("};")[0]
+        self.assertEqual(set(re.findall(r"(\w+): \['", marks)), {"missing", "decision", "over", "changed"}, "there is no mark for 'all is well'")
+
+    def test_lab_tree_is_shallow_and_every_row_explains_itself(self):
+        """docs/EXPLORER-PL.md: at most 4 levels, one thing per row, Details for every thing, a card with words for everybody."""
+        data = mockup.VIEWER.parent / "workbench" / "data"
+        lab = json.loads((data / "lab.json").read_text(encoding="utf-8"))
+        known = set(lab["nodes"]["found"]) | set(json.loads((data / "workbench.json").read_text(encoding="utf-8"))["objects"])
+
+        def rows(r, level):
+            self.assertEqual(r["level"], level, r["key"])
+            yield r
+            for child in r["children"]:
+                yield from rows(child, level + 1)
+        for mode, tops in lab["tree"].items():
+            for state in ("found", "missing"):
+                shown = [r for top in tops if top["only"] in ("", state) for r in rows(top, 0)]
+                keys = [r["key"] for r in shown]
+                self.assertEqual(len(keys), len(set(keys)), f"{mode} {state}: a key is used twice")
+                self.assertLessEqual(max(r["level"] for r in shown), 3)
+                for r in shown:
+                    self.assertTrue(r["summary"], f"{r['key']} has no plain sentence for its card")
+                    self.assertTrue(r["sel"] in known or (not r["sel"] and r["children"]), f"{r['key']} leads nowhere")
+                    self.assertIn(r["mark"], ("", "missing", "decision", "over", "changed"))
+        for state in lab["nodes"].values():
+            for key, node in state.items():
+                for x in node["links"] + node["acts"]:
+                    self.assertTrue(not x["sel"] or x["sel"] in known, f"{key} links to {x['sel']!r}, which Details does not know")
 
     def test_viewer_truncates_long_plain_texts_with_a_full_text_tooltip(self):
         js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")

@@ -459,7 +459,7 @@ function useTemplate(name, args, c, n) {
   if ((c.depth || 0) > 40) return [errBox(n, 'templates nest too deep at ' + name)];
   let scope = args || {};
   if (t.file.id === 'dialogs') scope = Object.assign({}, ST.dialogArgs || {}, scope);
-  return renderNode(t.node, { scope, origin: t.file.origin, plan: t.file.plan, depth: (c.depth || 0) + 1, tabKind: null, wb: c.wb });
+  return renderNode(t.node, { scope, origin: t.file.origin, plan: t.file.plan, depth: (c.depth || 0) + 1, tabKind: null, wb: c.wb, tree: c.tree });
 }
 
 /* ---------- catalog types ---------- */
@@ -555,19 +555,112 @@ R.TreeItem = (n, c) => {
 function workbenchTreeItem(n, c, label) {
   const p = P(n);
   const col = p.color ? tok(T(n, 'color', c)) : null;
-  const hasTw = p.twisty === undefined ? p.expanded !== undefined : !!p.twisty;
+  const hasTw = p.twisty === undefined ? p.expanded !== undefined : COND(n, 'twisty', c);
   const open = p.expanded !== undefined && COND(n, 'expanded', c);
   const dec = p.decoration === undefined ? null : sevColor(T(n, 'decoration', c));
-  const cls = ['wb-ti', COND(n, 'selected', c) ? 'on' : '', p.muted ? 'mut' : ''].filter(Boolean).join(' ');
-  return bind(el('button', { type: 'button', class: cls, title: label, style: '--lv:' + (p.level || 0), role: 'treeitem',
-    'aria-expanded': hasTw ? String(open) : null },
-  hasTw ? ico(open ? 'down' : 'chev', 'wb-tw') : el('span', { class: 'wb-tw0' }),
+  const level = Number(typeof p.level === 'string' ? T(n, 'level', c) : p.level || 0);
+  const cls = ['wb-ti', COND(n, 'selected', c) ? 'on' : '', p.muted !== undefined && COND(n, 'muted', c) ? 'mut' : '',
+    p.strong !== undefined && COND(n, 'strong', c) ? 'strong' : ''].filter(Boolean).join(' ');
+  const tip = p.summary !== undefined || p.exact !== undefined;
+  // one mark per row: its own, or while it is folded the first mark of what is inside
+  const own = p.mark === undefined ? '' : T(n, 'mark', c);
+  const mark = own || (hasTw && !open && p.innerMark !== undefined ? T(n, 'innerMark', c) : '');
+  const hint = own ? T(n, 'markHint', c) : mark ? 'Inside: ' + T(n, 'innerHint', c) : '';
+  const tw = hasTw ? el('span', { class: 'wb-twb' }, ico(open ? 'down' : 'chev', 'wb-tw')) : el('span', { class: 'wb-tw0' });
+  const on = n.on || {};
+  const row = bind(el('button', { type: 'button', class: cls, title: tip ? null : label, style: '--lv:' + level, role: 'treeitem',
+    'aria-level': c.tree ? String(level + 1) : null, 'aria-selected': c.tree && p.selected !== undefined ? String(COND(n, 'selected', c)) : null,
+    'aria-expanded': hasTw ? String(open) : null, 'data-key': p.key === undefined ? null : T(n, 'key', c) },
+  tw,
   p.icon ? tinted(ico(T(n, 'icon', c), 'wb-ti-i'), col) : null,
   el('span', { class: 'wb-ti-l clip' }, label),
   p.description === undefined ? null : el('span', { class: 'wb-ti-d clip' }, T(n, 'description', c)),
   el('span', { class: 'grow' }), slotOf(n, 'trail', c),
+  mark ? treeMark(mark, own ? T(n, 'markCount', c) : '', hint) : null,
   dec ? el('i', { class: 'wb-dec', style: 'background:' + dec }) : null), n, c);
+  if (hasTw && on.toggle) {
+    row.wbToggle = () => runActions(on.toggle, c.scope);
+    tw.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); row.wbToggle(); });
+  }
+  if (tip) {
+    const card = () => treeCard(n, c, label, col);
+    bindCard(row, card);
+    if (p.cardOpen !== undefined && COND(n, 'cardOpen', c)) afterRender.push(() => openCard(row, card));
+  }
+  return row;
 }
+/** the marks of a tree row (docs/EXPLORER-PL.md D7): shape, colour and words; there is no mark for "all is well" */
+const TREE_MARKS = { missing: ['missing', '#ffc476', 'a folder was not found'], decision: ['tension', '#b69afa', 'needs your decision'],
+  over: ['above', '#ff7a8f', 'over the limit'], changed: ['changed', '#79baff', 'changed since you looked'] };
+function treeMark(name, count, hint) {
+  const m = TREE_MARKS[name];
+  if (!m) throw new PathError('unknown tree mark ' + name);
+  return el('span', { class: 'wb-tm', style: 'color:' + m[1], title: hint || m[2], 'aria-label': (count ? count + ', ' : '') + (hint || m[2]) },
+    glyph(m[0], 'wb-tmg'), count || null);
+}
+/** the same mark outside the tree, with its words in the tooltip */
+R.Mark = (n, c) => treeMark(T(n, 'mark', c), T(n, 'count', c), T(n, 'hint', c));
+/** the card of a tree row: the short name, what it is in plain words, and the exact words of the record */
+function treeCard(n, c, label, col) {
+  const exact = T(n, 'exact', c), summary = T(n, 'summary', c), so = T(n, 'summaryOrigin', c);
+  return el('div', { class: 'wb-card', role: 'tooltip', style: col ? '--k:' + col : null },
+    el('div', { class: 'wb-card-h' }, el('span', { class: 'wb-kind' }, T(n, 'kind', c)), el('b', null, label), P(n).description === undefined ? null : el('span', { class: 'wb-card-c' }, T(n, 'description', c))),
+    summary ? el('p', null, summary, ' ', so ? originBadge(so, 'short text written for the mockup') : null) : null,
+    exact ? [el('div', { class: 'wb-card-l' }, T(n, 'exactLabel', c) || 'Exact words'), el('p', { class: 'wb-card-x' }, exact)] : null);
+}
+let CARD = null, cardTimer = null;
+function closeCard() { clearTimeout(cardTimer); if (CARD) { CARD.remove(); CARD = null; } }
+function openCard(row, make) {
+  closeCard();
+  CARD = make();
+  document.body.append(CARD);
+  const r = row.getBoundingClientRect(), h = CARD.offsetHeight;
+  CARD.style.left = (r.right + 4) + 'px';
+  CARD.style.top = Math.max(8, Math.min(r.top - 6, innerHeight - h - 8)) + 'px';
+  CARD.addEventListener('mouseenter', () => clearTimeout(cardTimer));
+  CARD.addEventListener('mouseleave', closeCard);
+}
+/** open on hover or keyboard focus, stay open while the pointer is on the card, close on Esc (WCAG 1.4.13) */
+function bindCard(row, make) {
+  const later = (f, ms) => { clearTimeout(cardTimer); cardTimer = setTimeout(f, ms); };
+  row.addEventListener('mouseenter', () => later(() => openCard(row, make), 350));
+  row.addEventListener('mouseleave', () => later(closeCard, 150));
+  row.addEventListener('focus', () => { if (row.matches(':focus-visible')) later(() => openCard(row, make), 350); });
+  row.addEventListener('blur', closeCard);
+}
+/** A tree: one tab stop, arrow keys as in the W3C tree view pattern. Moving the focus does not open anything; Enter does. */
+let typed = '', typedTimer = null;
+R.Tree = (n, c) => {
+  const box = el('div', { class: 'wb-tree', role: 'tree', 'data-scroll': 'tree', 'aria-label': T(n, 'label', c) }, kids(n, Object.assign({}, c, { tree: true })));
+  const rows = () => [...box.querySelectorAll('.wb-ti')];
+  const stop = rows().find((r) => r.classList.contains('on')) || rows()[0];
+  rows().forEach((r) => r.setAttribute('tabindex', r === stop ? '0' : '-1'));
+  const focus = (r) => { if (!r) return; rows().forEach((x) => x.setAttribute('tabindex', x === r ? '0' : '-1')); r.focus(); };
+  box.addEventListener('keydown', (ev) => {
+    if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    const rs = rows(), i = rs.indexOf(ev.target.closest('.wb-ti')), r = rs[i];
+    if (!r) return;
+    const level = (x) => Number(x.getAttribute('aria-level')), open = r.getAttribute('aria-expanded');
+    let to = null;
+    if (ev.key === 'ArrowDown') to = rs[i + 1];
+    else if (ev.key === 'ArrowUp') to = rs[i - 1];
+    else if (ev.key === 'Home') to = rs[0];
+    else if (ev.key === 'End') to = rs[rs.length - 1];
+    else if (ev.key === 'ArrowRight') { if (open === 'false' && r.wbToggle) r.wbToggle(); else if (open === 'true' && rs[i + 1] && level(rs[i + 1]) > level(r)) to = rs[i + 1]; }
+    else if (ev.key === 'ArrowLeft') { if (open === 'true' && r.wbToggle) r.wbToggle(); else to = rs.slice(0, i).reverse().find((x) => level(x) < level(r)); }
+    else if (ev.key === 'Escape' && CARD) { ev.stopPropagation(); closeCard(); }
+    else if (ev.key.length === 1 && /\S/.test(ev.key)) {
+      clearTimeout(typedTimer);
+      typed += ev.key.toLowerCase();
+      typedTimer = setTimeout(() => { typed = ''; }, 700);
+      const from = i + (typed.length > 1 ? 0 : 1);
+      to = [...rs.slice(from), ...rs.slice(0, from)].find((x) => x.querySelector('.wb-ti-l').textContent.toLowerCase().startsWith(typed));
+    } else return;
+    ev.preventDefault();
+    focus(to);
+  });
+  return box;
+};
 R.Main = (n, c) => {
   const all = kids(n, c);
   if (ST.view === 4) {
@@ -1079,6 +1172,8 @@ const GLYPH = {
   affected: '<path d="M12 3l9 9-9 9-9-9Z"/>',
   tension: '<path d="M12 3l9 9-9 9-9-9Z" fill="currentColor"/>',
   na: '<path d="M6 12h12"/>',
+  missing: '<circle cx="12" cy="12" r="11" fill="currentColor" stroke="none"/><path d="M12 5.500v8M12 17.500v.5" stroke="#1c1e26" stroke-width="3"/>',
+  changed: '<circle cx="12" cy="12" r="5.5" fill="currentColor"/>',
   within: '<path d="M4 13l5 5L20 6"/>',
   unavailable: '<path d="M6 12h12"/>',
   declared: '<circle cx="12" cy="12" r="8" stroke-dasharray="3.2 3"/>',
@@ -1462,6 +1557,9 @@ function render() {
   // remember focus and scroll positions of identified elements
   const active = document.activeElement;
   const focusKey = active && active.closest && active.closest('[data-nid]') ? active.closest('[data-nid]').getAttribute('data-nid') : null;
+  const treeRow = active && active.closest ? active.closest('.wb-ti[data-key]') : null;
+  const treeKey = treeRow ? treeRow.getAttribute('data-key') : null;
+  closeCard();
   const sel = active && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
   const scrolls = [];
   document.querySelectorAll('[data-nid],[data-scroll],#views,#docs,main,#tree,#inspect,.xmain,.listmap,.feedlist,.list,#log').forEach((e) => {
@@ -1486,12 +1584,16 @@ function render() {
     const first = pendingModals[0].querySelector('input,textarea');
     if (first && !focusKey) first.focus();
   }
-  const target = pendingFocus || focusKey;
+  const target = pendingFocus || (treeKey === null ? focusKey : null);
   pendingFocus = null;
   if (target) {
     const e = document.querySelector('[data-nid="' + target + '"]');
     const f = e && (e.matches('input,textarea,select,button') ? e : e.querySelector('input,textarea,select'));
     if (f) { f.focus(); if (sel && f === active && f.setSelectionRange) { try { f.setSelectionRange(sel[0], sel[1]); } catch (_) { /* not a text field */ } } }
+  }
+  if (treeKey !== null && !ST.dialog) {
+    const row = [...document.querySelectorAll('.wb-tree .wb-ti[data-key]')].find((r) => r.getAttribute('data-key') === treeKey);
+    if (row) { row.closest('.wb-tree').querySelectorAll('.wb-ti').forEach((r) => r.setAttribute('tabindex', r === row ? '0' : '-1')); row.focus(); }
   }
   for (const f of afterRender) f();
   applyOverlay();

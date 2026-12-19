@@ -20,6 +20,9 @@
     ],
     "independence": [
       "k"
+    ],
+    "node": [
+      "n"
     ]
   },
   "templates": {
@@ -33,7 +36,8 @@
         {
           "type": "Row",
           "props": {
-            "style": "stripx"
+            "style": "stripx",
+            "wrap": true
           },
           "children": [
             {
@@ -46,7 +50,7 @@
             {
               "type": "Text",
               "props": {
-                "text": "{objects[@k].kind}",
+                "text": "{objects[@k].kind} in SEED",
                 "style": "small",
                 "tone": "mut"
               }
@@ -74,8 +78,40 @@
             {
               "type": "Text",
               "props": {
-                "text": "{objects[@k].title}",
+                "text": "{objects[@k].name}",
                 "style": "bold"
+              }
+            },
+            {
+              "type": "Row",
+              "props": {
+                "style": "inline"
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{objects[@k].say}",
+                    "tone": "mut"
+                  }
+                },
+                {
+                  "type": "OriginBadge",
+                  "props": {
+                    "origin": "{objects[@k].sayOrigin}",
+                    "source": "short text written for the mockup"
+                  },
+                  "when": {
+                    "path": "objects[@k].sayOrigin",
+                    "truthy": true
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{objects[@k].title}"
               }
             },
             {
@@ -152,6 +188,107 @@
             "path": "independence[@k]",
             "truthy": true
           }
+        },
+        {
+          "type": "Hairline"
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Links"
+          }
+        },
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "objects[@k].relations",
+            "as": "r"
+          },
+          "template": [
+            {
+              "type": "Row",
+              "props": {
+                "style": "xrow",
+                "wrap": true
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{@r.text}",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                },
+                {
+                  "type": "Token",
+                  "props": {
+                    "text": "{@r.other}"
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "open",
+                        "doc": "@r.doc"
+                      },
+                      {
+                        "do": "set",
+                        "state": "folded['SEED']",
+                        "value": false
+                      },
+                      {
+                        "do": "set",
+                        "state": "folded[@r.group]",
+                        "value": false,
+                        "when": {
+                          "path": "@r.group",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "set",
+                        "state": "folded['SEED/EXP-03']",
+                        "value": false,
+                        "when": {
+                          "path": "@r.group",
+                          "eq": "SEED/e"
+                        }
+                      },
+                      {
+                        "do": "set",
+                        "state": "selection",
+                        "value": "@r.doc",
+                        "when": {
+                          "path": "objects[@r.doc]",
+                          "truthy": true
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{@r.note}",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                },
+                {
+                  "type": "Spacer"
+                },
+                {
+                  "type": "OriginBadge",
+                  "props": {
+                    "origin": "{@r.origin}",
+                    "source": "{@r.source}"
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": "declared",
+          "note": "Each relation carries its origin: declared (history.json), computed or recorded."
         },
         {
           "type": "Hairline"
@@ -251,84 +388,6 @@
             "path": "$folded['props.stack.more']",
             "truthy": true
           }
-        },
-        {
-          "type": "Hairline"
-        },
-        {
-          "type": "Label",
-          "props": {
-            "text": "Links"
-          }
-        },
-        {
-          "type": "Repeat",
-          "props": {
-            "over": "objects[@k].relations",
-            "as": "r"
-          },
-          "template": [
-            {
-              "type": "Row",
-              "props": {
-                "style": "xrow",
-                "wrap": true
-              },
-              "children": [
-                {
-                  "type": "Text",
-                  "props": {
-                    "text": "{@r.text}",
-                    "style": "small",
-                    "tone": "mut"
-                  }
-                },
-                {
-                  "type": "Token",
-                  "props": {
-                    "text": "{@r.other}"
-                  },
-                  "on": {
-                    "click": [
-                      {
-                        "do": "open",
-                        "doc": "@r.doc"
-                      },
-                      {
-                        "do": "set",
-                        "state": "selection",
-                        "value": "@r.doc",
-                        "when": {
-                          "path": "objects[@r.doc]",
-                          "truthy": true
-                        }
-                      }
-                    ]
-                  }
-                },
-                {
-                  "type": "Text",
-                  "props": {
-                    "text": "{@r.note}",
-                    "style": "small",
-                    "tone": "mut"
-                  }
-                },
-                {
-                  "type": "Spacer"
-                },
-                {
-                  "type": "OriginBadge",
-                  "props": {
-                    "origin": "{@r.origin}",
-                    "source": "{@r.source}"
-                  }
-                }
-              ]
-            }
-          ],
-          "origin": "declared",
-          "note": "Each relation carries its origin: declared (history.json), computed or recorded."
         }
       ],
       "slots": {
@@ -834,11 +893,467 @@
         {
           "type": "Use",
           "props": {
+            "template": "properties.node",
+            "args": {
+              "n": "{nodes.missing[$selection]}"
+            }
+          },
+          "when": {
+            "all": [
+              {
+                "path": "$folders",
+                "eq": "missing"
+              },
+              {
+                "path": "nodes.missing[$selection]",
+                "truthy": true
+              }
+            ]
+          },
+          "origin": "recorded"
+        },
+        {
+          "type": "Use",
+          "props": {
+            "template": "properties.node",
+            "args": {
+              "n": "{nodes.found[$selection]}"
+            }
+          },
+          "when": {
+            "all": [
+              {
+                "path": "nodes.found[$selection]",
+                "truthy": true
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "path": "$folders",
+                      "eq": "missing"
+                    },
+                    {
+                      "path": "nodes.missing[$selection]",
+                      "truthy": true
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "origin": "recorded"
+        },
+        {
+          "type": "Use",
+          "props": {
             "template": "properties.other"
-          }
+          },
+          "when": {
+            "not": {
+              "path": "nodes.found[$selection]",
+              "truthy": true
+            }
+          },
+          "origin": "recorded"
         }
       ],
       "note": "One layout for every kind; the selected object chooses the data. Other objects fall to props.other."
+    },
+    "node": {
+      "id": "props.node",
+      "type": "Properties",
+      "props": {
+        "title": "Details"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "style": "stripx"
+          },
+          "children": [
+            {
+              "type": "Icon",
+              "props": {
+                "name": "{@n.icon}",
+                "tone": "mut"
+              }
+            },
+            {
+              "type": "Text",
+              "props": {
+                "text": "{@n.kind} {@n.where}",
+                "style": "small",
+                "tone": "mut"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{@n.title}",
+            "style": "bold"
+          }
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "inline"
+          },
+          "when": {
+            "path": "@n.say",
+            "truthy": true
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "{@n.say}",
+                "tone": "mut"
+              }
+            },
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "{@n.sayOrigin}",
+                "source": "short text written for the mockup"
+              },
+              "when": {
+                "path": "@n.sayOrigin",
+                "truthy": true
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "tools"
+          },
+          "when": {
+            "path": "@n.state",
+            "truthy": true
+          },
+          "children": [
+            {
+              "type": "Pill",
+              "props": {
+                "text": "{@n.state}",
+                "tone": "{@n.tone}"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Exact words"
+          },
+          "when": {
+            "path": "@n.exact",
+            "truthy": true
+          }
+        },
+        {
+          "type": "Text",
+          "props": {
+            "text": "{@n.exact}"
+          },
+          "when": {
+            "path": "@n.exact",
+            "truthy": true
+          }
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "At a glance"
+          },
+          "when": {
+            "path": "@n.rows",
+            "truthy": true
+          }
+        },
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "@n.rows",
+            "as": "v"
+          },
+          "template": [
+            {
+              "type": "KeyValue",
+              "props": {
+                "key": "{@v.k}",
+                "value": "{@v.v}"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Links"
+          },
+          "when": {
+            "path": "@n.links",
+            "truthy": true
+          }
+        },
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "@n.links",
+            "as": "l"
+          },
+          "template": [
+            {
+              "type": "Row",
+              "props": {
+                "style": "xrow",
+                "wrap": true
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "text": "{@l.text}",
+                    "style": "small",
+                    "tone": "mut"
+                  }
+                },
+                {
+                  "type": "Button",
+                  "props": {
+                    "label": "{@l.label}",
+                    "variant": "link"
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "set",
+                        "state": "series",
+                        "value": "Coarse grid",
+                        "when": {
+                          "path": "@l.sel",
+                          "eq": "coarse"
+                        }
+                      },
+                      {
+                        "do": "set",
+                        "state": "point",
+                        "value": 13,
+                        "when": {
+                          "path": "@l.sel",
+                          "eq": "S013"
+                        }
+                      },
+                      {
+                        "do": "open",
+                        "doc": "@l.doc",
+                        "when": {
+                          "path": "@l.doc",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "set",
+                        "state": "folded[@l.project]",
+                        "value": false,
+                        "when": {
+                          "path": "@l.project",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "set",
+                        "state": "folded[@l.group]",
+                        "value": false,
+                        "when": {
+                          "path": "@l.group",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "set",
+                        "state": "treeMode",
+                        "value": "topic",
+                        "when": {
+                          "path": "@l.project",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "set",
+                        "state": "selection",
+                        "value": "@l.sel"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Label",
+          "props": {
+            "text": "Where this comes from"
+          }
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "inline"
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "text": "{@n.from}",
+                "style": "small"
+              }
+            },
+            {
+              "type": "OriginBadge",
+              "props": {
+                "origin": "{@n.origin}",
+                "source": "{@n.source}"
+              }
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "style": "tools",
+            "wrap": true
+          },
+          "when": {
+            "path": "@n.acts",
+            "truthy": true
+          },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": {
+                "over": "@n.acts",
+                "as": "a"
+              },
+              "template": [
+                {
+                  "type": "Button",
+                  "props": {
+                    "label": "{@a.label}",
+                    "variant": "primary"
+                  },
+                  "when": {
+                    "path": "@a.variant",
+                    "eq": "primary"
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "set",
+                        "state": "treeMode",
+                        "value": "files",
+                        "when": {
+                          "path": "@a.files",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "open",
+                        "doc": "@a.doc",
+                        "when": {
+                          "path": "@a.doc",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "set",
+                        "state": "selection",
+                        "value": "@a.sel",
+                        "when": {
+                          "path": "@a.sel",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "toast",
+                        "text": "{@a.toast}",
+                        "when": {
+                          "path": "@a.toast",
+                          "truthy": true
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "Button",
+                  "props": {
+                    "label": "{@a.label}",
+                    "variant": "soft"
+                  },
+                  "when": {
+                    "path": "@a.variant",
+                    "ne": "primary"
+                  },
+                  "on": {
+                    "click": [
+                      {
+                        "do": "set",
+                        "state": "treeMode",
+                        "value": "files",
+                        "when": {
+                          "path": "@a.files",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "open",
+                        "doc": "@a.doc",
+                        "when": {
+                          "path": "@a.doc",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "set",
+                        "state": "selection",
+                        "value": "@a.sel",
+                        "when": {
+                          "path": "@a.sel",
+                          "truthy": true
+                        }
+                      },
+                      {
+                        "do": "toast",
+                        "text": "{@a.toast}",
+                        "when": {
+                          "path": "@a.toast",
+                          "truthy": true
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "origin": "recorded",
+      "plan": {
+        "phase": "S1",
+        "status": "planned",
+        "pulse": "src/solution/manifest.rs Manifest, Node, Binding; ui/src/solution/board.rs browser",
+        "note": "docs/EXPLORER-PL.md"
+      },
+      "note": "Five blocks in a fixed order: what it is, state, at a glance, links, where this comes from with actions. An empty block is not drawn."
     }
   }
 }
