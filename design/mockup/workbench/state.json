@@ -55,9 +55,11 @@
     },
     "folded": {
       "type": "map",
-      "default": {},
-      "doc": "Explorer section index -> folded. Sections: 0 Projects, 1 Knowledge, 2 Workspace, 3 Lab extensions, 4 Research skills (extensions panel), 8 SEED · Research.",
-      "rust": "folded: BTreeSet<u8>"
+      "default": {
+        "SYNAPSE": true
+      },
+      "doc": "Folded rows and panes by key: tree rows use their key (SEED, SEED/c, files/SEED …), panes sb.*, Details props.*, checks ck.*. A key that is not there is open.",
+      "rust": "workbench.folded: BTreeSet<Key>"
     },
     "layout": {
       "type": "list",
@@ -97,7 +99,6 @@
         "Timeline",
         "Data",
         "Formula",
-        "Import",
         "C-017",
         "F-042",
         "F-057",
@@ -108,10 +109,8 @@
         "H-03",
         "M-01",
         "SEED",
-        "SEED-G",
-        "AVED",
-        "MATTER",
-        "BABE",
+        "SYNAPSE",
+        "Lab",
         "Compare",
         "Review",
         "Help"
@@ -287,7 +286,7 @@
     "dialog": {
       "type": "nullable-string",
       "default": null,
-      "doc": "Open dialog: a template name in dialogs (palette, labs, settings, widgets, help, project, probe, job, add, connect, skill, attach, changes, reset, editplan, disabled, ask, csv); null when none.",
+      "doc": "Open dialog: a template name in dialogs (palette, settings, help, ask); null when none.",
       "rust": "dialog: Option<Dialog>"
     },
     "dialogArgs": {
@@ -602,6 +601,39 @@
       "doc": "Finding of the review: no issues found or issues found. Empty until chosen. A new record in the core.",
       "rust": "Assessment.finding: Finding (new)",
       "origin": "simulated"
+    },
+    "treeMode": {
+      "type": "string",
+      "default": "topic",
+      "values": [
+        "topic",
+        "files"
+      ],
+      "doc": "View of the lab tree: things by meaning, or the files on disk.",
+      "rust": "workbench.tree_mode: TreeMode"
+    },
+    "treeCard": {
+      "type": "nullable-string",
+      "default": null,
+      "doc": "Key of the tree row whose card is shown without a pointer. For pictures only.",
+      "rust": "(none; the card opens on hover or focus)"
+    },
+    "folders": {
+      "type": "string",
+      "default": "found",
+      "values": [
+        "found",
+        "missing"
+      ],
+      "doc": "EXAMPLE switch: missing shows the lab as if the folder synapse-data were not found. Both folders exist in the fixtures.",
+      "rust": "(none; computed from view.unavailable)",
+      "origin": "simulated"
+    },
+    "dataAbout": {
+      "type": "bool",
+      "default": false,
+      "doc": "Whether the measurements page shows what is in the file (docs/DATA-TYPES-PL.md).",
+      "rust": "data.about: bool"
     }
   }
 }

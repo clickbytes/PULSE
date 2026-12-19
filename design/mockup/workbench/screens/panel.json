@@ -951,7 +951,7 @@
                   },
                   {
                     "do": "toast",
-                    "text": "Another study: switching studies is not shown here.",
+                    "text": "Another project: switching projects is not shown here.",
                     "when": {
                       "not": {
                         "path": "@c.opens.doc",

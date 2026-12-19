@@ -136,13 +136,13 @@
       },
       "EXP-03": {
         "kind": "Experiment",
-        "title": "Halving the grid spacing",
-        "desc": "Halve the spacing and keep the reference curve and the 0.2% limit fixed.",
+        "title": "Grid comparison",
+        "desc": "Compare the coarse and fine grids of one data set. The limit stays 0.2%.",
         "state": "only described",
         "icon": "flask",
         "color": "kind-experiment",
         "stateTone": "mint",
-        "label": "Halving the grid spacing · EXP-03",
+        "label": "Grid comparison · EXP-03",
         "real": {
           "origin": "declared",
           "id": "EXP-03",
@@ -165,7 +165,8 @@
         "label": "Exponential law (example) · M-01",
         "real": {
           "origin": "absent",
-          "note": "Example only: PULSE has no model object. Only the rule “compare with exp(s), limit 0.2%” exists."
+          "note": "Example only: PULSE has no model object. Only the rule “compare with exp(s), limit 0.2%” exists.",
+          "source": "prototypes/PULSE_SEED.html"
         }
       },
       "s": {
@@ -179,7 +180,8 @@
         "label": "Scan parameter · s",
         "real": {
           "origin": "absent",
-          "note": "Example only: s exists only as a column of seed.csv, from −0.02 to 0.02 in steps of 0.0025."
+          "note": "Example only: s exists only as a column of seed.csv, from −0.02 to 0.02 in steps of 0.0025.",
+          "source": "prototypes/PULSE_SEED.html"
         }
       },
       "a": {
@@ -193,7 +195,8 @@
         "label": "Slope · a",
         "real": {
           "origin": "absent",
-          "note": "Example only: the rule fixes the reference at exp(s)."
+          "note": "Example only: the rule fixes the reference at exp(s).",
+          "source": "prototypes/PULSE_SEED.html"
         }
       },
       "α": {
@@ -207,11 +210,12 @@
         "label": "Normalized α · α",
         "real": {
           "origin": "absent",
-          "note": "Example only: the column “observed” holds the values."
+          "note": "Example only: the column “observed” holds the values.",
+          "source": "prototypes/PULSE_SEED.html"
         }
       },
       "SEED": {
-        "kind": "Study",
+        "kind": "Project",
         "title": "SEED",
         "desc": "Explore a family of unitless quantities that depend on one parameter.",
         "state": "in progress",
@@ -228,7 +232,7 @@
         "project": 4
       },
       "SEED-G": {
-        "kind": "Study",
+        "kind": "Project",
         "title": "SEED-G",
         "desc": "Checks how sensitive the result is to the parameter and to the grid.",
         "state": "in progress",
@@ -238,12 +242,13 @@
         "label": "SEED-G",
         "real": {
           "origin": "absent",
-          "note": "Invented by the old prototype; PULSE has no study of this name."
+          "note": "Invented by the old prototype; PULSE has no study of this name.",
+          "source": "prototypes/PULSE_SEED.html"
         },
         "project": 0
       },
       "AVED": {
-        "kind": "Study",
+        "kind": "Project",
         "title": "AVED",
         "desc": "Studies assumptions about the observer in related models.",
         "state": "in progress",
@@ -253,12 +258,13 @@
         "label": "AVED",
         "real": {
           "origin": "absent",
-          "note": "Invented by the old prototype; PULSE has no study of this name."
+          "note": "Invented by the old prototype; PULSE has no study of this name.",
+          "source": "prototypes/PULSE_SEED.html"
         },
         "project": 1
       },
       "MATTER": {
-        "kind": "Study",
+        "kind": "Project",
         "title": "MATTER",
         "desc": "Checks stability limits using constraints on parameters.",
         "state": "in progress",
@@ -268,12 +274,13 @@
         "label": "MATTER",
         "real": {
           "origin": "absent",
-          "note": "Invented by the old prototype; PULSE has no study of this name."
+          "note": "Invented by the old prototype; PULSE has no study of this name.",
+          "source": "prototypes/PULSE_SEED.html"
         },
         "project": 2
       },
       "BABE": {
-        "kind": "Study",
+        "kind": "Project",
         "title": "BABE",
         "desc": "Provides comparisons of baseline abundance.",
         "state": "in progress",
@@ -283,7 +290,8 @@
         "label": "BABE",
         "real": {
           "origin": "absent",
-          "note": "Invented by the old prototype; PULSE has no study of this name."
+          "note": "Invented by the old prototype; PULSE has no study of this name.",
+          "source": "prototypes/PULSE_SEED.html"
         },
         "project": 3
       }
@@ -319,7 +327,7 @@
       },
       {
         "key": "EXP-03",
-        "label": "Halving the grid spacing · EXP-03"
+        "label": "Grid comparison · EXP-03"
       },
       {
         "key": "M-01",
@@ -618,9 +626,9 @@
             "a": "EXP-03",
             "b": "R-031",
             "t": "describes",
-            "aTitle": "Halving the grid spacing",
+            "aTitle": "Grid comparison",
             "bTitle": "Coarse grid, 9 points",
-            "aDesc": "Halve the spacing and keep the reference curve and the 0.2% limit fixed.",
+            "aDesc": "Compare the coarse and fine grids of one data set. The limit stays 0.2%.",
             "bDesc": "Nine evenly spaced points, spacing 0.005. The measured values are compared with exp(s).",
             "aColor": "kind-experiment",
             "bColor": "kind-run",

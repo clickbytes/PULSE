@@ -1,0 +1,2960 @@
+{
+  "$schema": "../../schema.json#/$defs/dataFile",
+  "id": "lab-data",
+  "origin": "recorded",
+  "doc": "The lab and its projects. Roots: tree (rows of the lab tree: topic and files; a row with only = found or missing shows in that state of $folders; summaries marked simulated are short texts written for the mockup), nodes (what Details says about a node that has no entry in objects; nodes.missing replaces nodes.found while a folder is missing), projects and lab (overview pages), datatype (proposal for a data type declared by the research itself).",
+  "source": "docs/examples/experiments/history.solution.json; fixtures/seed; fixtures/synapse; docs/EXPLORER-PL.md",
+  "tree": {
+    "topic": [
+      {
+        "key": "SEED",
+        "label": "SEED",
+        "code": "",
+        "icon": "cube",
+        "color": "kind-project",
+        "level": 0,
+        "sel": "SEED",
+        "doc": "SEED",
+        "series": "",
+        "kind": "Project",
+        "summary": "Does checking the points in between change the answer?",
+        "summaryOrigin": "simulated",
+        "exact": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
+        "exactLabel": "The question, exact words",
+        "mark": "decision",
+        "markCount": "5",
+        "markHint": "5 things need your decision",
+        "innerMark": "",
+        "innerHint": "",
+        "strong": true,
+        "muted": false,
+        "only": "",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "children": [
+          {
+            "key": "SEED/q",
+            "label": "Questions",
+            "code": "",
+            "icon": "search",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SEED/Q-grid",
+                "label": "Do points in between matter?",
+                "code": "Q-grid",
+                "icon": "search",
+                "color": "",
+                "level": 2,
+                "sel": "Q-grid",
+                "doc": "SEED",
+                "series": "",
+                "kind": "Question",
+                "summary": "Does checking the points in between change the answer?",
+                "summaryOrigin": "simulated",
+                "exact": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "docs/examples/experiments/history.solution.json",
+                "children": []
+              },
+              {
+                "key": "SEED/H-03",
+                "label": "Hypothesis H-03",
+                "code": "not written down",
+                "icon": "branch",
+                "color": "kind-hypothesis",
+                "level": 2,
+                "sel": "H-03",
+                "doc": "H-03",
+                "series": "",
+                "kind": "Hypothesis",
+                "summary": "The history file says that claim C-017 tests H-03, but no file explains what H-03 is.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "declared",
+                "source": "fixtures/seed/history.json",
+                "children": []
+              }
+            ]
+          },
+          {
+            "key": "SEED/c",
+            "label": "Claims",
+            "code": "",
+            "icon": "target",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "decision",
+            "innerHint": "a claim needs your decision",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SEED/C-017",
+                "label": "Follows exp(s) within 0.2%",
+                "code": "C-017 v2",
+                "icon": "target",
+                "color": "kind-claim",
+                "level": 2,
+                "sel": "C-017",
+                "doc": "C-017",
+                "series": "",
+                "kind": "Claim",
+                "summary": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+                "summaryOrigin": "simulated",
+                "exact": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+                "exactLabel": "",
+                "mark": "decision",
+                "markCount": "",
+                "markHint": "A result disagrees: needs your decision",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/seed/manifest.json",
+                "children": []
+              }
+            ]
+          },
+          {
+            "key": "SEED/e",
+            "label": "Experiments",
+            "code": "",
+            "icon": "flask",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SEED/EXP-03",
+                "label": "Grid comparison",
+                "code": "EXP-03",
+                "icon": "flask",
+                "color": "kind-experiment",
+                "level": 2,
+                "sel": "EXP-03",
+                "doc": "EXP-03",
+                "series": "",
+                "kind": "Experiment",
+                "summary": "Compare a check at 9 points with a check at 17 points of the same data.",
+                "summaryOrigin": "simulated",
+                "exact": "Compare the coarse and fine views of one dataset. Check absolute residuals at the points included in each view.",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "declared",
+                "source": "docs/examples/experiments/history.solution.json",
+                "children": [
+                  {
+                    "key": "SEED/R-031",
+                    "label": "Coarse run",
+                    "code": "RUN-031",
+                    "icon": "play",
+                    "color": "kind-run",
+                    "level": 3,
+                    "sel": "R-031",
+                    "doc": "R-031",
+                    "series": "",
+                    "kind": "Run",
+                    "summary": "A check at 9 points. It is only described in the history file: PULSE never ran it.",
+                    "summaryOrigin": "",
+                    "exact": "",
+                    "exactLabel": "",
+                    "mark": "",
+                    "markCount": "",
+                    "markHint": "",
+                    "innerMark": "",
+                    "innerHint": "",
+                    "strong": false,
+                    "muted": false,
+                    "only": "",
+                    "origin": "declared",
+                    "source": "fixtures/seed/history.json",
+                    "children": []
+                  },
+                  {
+                    "key": "SEED/R-041",
+                    "label": "Fine run",
+                    "code": "RUN-041",
+                    "icon": "play",
+                    "color": "kind-run",
+                    "level": 3,
+                    "sel": "R-041",
+                    "doc": "R-041",
+                    "series": "",
+                    "kind": "Run",
+                    "summary": "A check at 17 points: the same 9 as the coarse run and 8 new ones. It is only described: PULSE never ran it.",
+                    "summaryOrigin": "",
+                    "exact": "",
+                    "exactLabel": "",
+                    "mark": "",
+                    "markCount": "",
+                    "markHint": "",
+                    "innerMark": "",
+                    "innerHint": "",
+                    "strong": false,
+                    "muted": false,
+                    "only": "",
+                    "origin": "declared",
+                    "source": "fixtures/seed/history.json",
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "key": "SEED/d",
+            "label": "Data",
+            "code": "",
+            "icon": "grid",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "over",
+            "innerHint": "1 point is over the limit",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SEED/D-031",
+                "label": "seed.csv",
+                "code": "D-031 · 17 points",
+                "icon": "grid",
+                "color": "kind-dataset",
+                "level": 2,
+                "sel": "D-031",
+                "doc": "Data",
+                "series": "Both grids",
+                "kind": "Data set",
+                "summary": "17 measured values for s from −0.02 to 0.02. Made-up test data.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "over",
+                "innerHint": "1 point is over the limit",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/seed/manifest.json",
+                "children": [
+                  {
+                    "key": "SEED/coarse",
+                    "label": "Coarse grid",
+                    "code": "9 points",
+                    "icon": "grid",
+                    "color": "kind-dataset",
+                    "level": 3,
+                    "sel": "coarse",
+                    "doc": "Data",
+                    "series": "Coarse grid",
+                    "kind": "Part of a data set",
+                    "summary": "Every second point. All 9 are within the limit of 0.2%.",
+                    "summaryOrigin": "",
+                    "exact": "",
+                    "exactLabel": "",
+                    "mark": "",
+                    "markCount": "",
+                    "markHint": "",
+                    "innerMark": "",
+                    "innerHint": "",
+                    "strong": false,
+                    "muted": false,
+                    "only": "",
+                    "origin": "computed",
+                    "source": "fixtures/seed/expected.json",
+                    "children": []
+                  },
+                  {
+                    "key": "SEED/fine",
+                    "label": "Fine grid",
+                    "code": "17 points",
+                    "icon": "grid",
+                    "color": "kind-dataset",
+                    "level": 3,
+                    "sel": "fine",
+                    "doc": "Data",
+                    "series": "Fine grid",
+                    "kind": "Part of a data set",
+                    "summary": "All points. Point S013 differs by 0.34%; the limit is 0.2%.",
+                    "summaryOrigin": "",
+                    "exact": "",
+                    "exactLabel": "",
+                    "mark": "over",
+                    "markCount": "1",
+                    "markHint": "1 point is over the limit",
+                    "innerMark": "",
+                    "innerHint": "",
+                    "strong": false,
+                    "muted": false,
+                    "only": "",
+                    "origin": "computed",
+                    "source": "fixtures/seed/expected.json",
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "key": "SEED/r",
+            "label": "Results",
+            "code": "",
+            "icon": "check",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "decision",
+            "innerHint": "a result waits for your judgement",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SEED/F-042",
+                "label": "Coarse grid fits",
+                "code": "F-042",
+                "icon": "check",
+                "color": "kind-finding",
+                "level": 2,
+                "sel": "F-042",
+                "doc": "F-042",
+                "series": "",
+                "kind": "Result",
+                "summary": "At the 9 points of the coarse grid the differences stay within 0.2%. It supports the claim, but only at those points.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "declared",
+                "source": "fixtures/seed/history.json",
+                "children": []
+              },
+              {
+                "key": "SEED/F-057",
+                "label": "Fine grid breaks at S013",
+                "code": "F-057",
+                "icon": "alert",
+                "color": "kind-conflict",
+                "level": 2,
+                "sel": "F-057",
+                "doc": "F-057",
+                "series": "",
+                "kind": "Result",
+                "summary": "At point S013 the difference is 0.34%, more than the limit of 0.2%. It disagrees with the claim.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "decision",
+                "markCount": "",
+                "markHint": "Waiting for your judgement",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "declared",
+                "source": "fixtures/seed/history.json",
+                "children": []
+              }
+            ]
+          },
+          {
+            "key": "SEED/f",
+            "label": "Folders and references",
+            "code": "",
+            "icon": "link",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SEED/seed-data",
+                "label": "seed-data",
+                "code": "main folder, data",
+                "icon": "folder",
+                "color": "",
+                "level": 2,
+                "sel": "folder-seed",
+                "doc": "",
+                "series": "",
+                "kind": "Folder",
+                "summary": "The folder with the files of this project. Its measurements are in the same place.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "docs/examples/experiments/history.solution.json",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "SYNAPSE",
+        "label": "SYNAPSE",
+        "code": "",
+        "icon": "cube",
+        "color": "kind-project",
+        "level": 0,
+        "sel": "SYNAPSE",
+        "doc": "SYNAPSE",
+        "series": "",
+        "kind": "Project",
+        "summary": "Which tasks took longer than they were allowed?",
+        "summaryOrigin": "simulated",
+        "exact": "Which recorded workloads exceed their individual latency budgets?",
+        "exactLabel": "The question, exact words",
+        "mark": "over",
+        "markCount": "1",
+        "markHint": "1 point is over the limit",
+        "innerMark": "",
+        "innerHint": "",
+        "strong": true,
+        "muted": false,
+        "only": "found",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "children": [
+          {
+            "key": "SYNAPSE/q",
+            "label": "Questions",
+            "code": "",
+            "icon": "search",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SYNAPSE/Q-budget",
+                "label": "Which tasks are too slow?",
+                "code": "Q-budget",
+                "icon": "search",
+                "color": "",
+                "level": 2,
+                "sel": "Q-budget",
+                "doc": "SYNAPSE",
+                "series": "",
+                "kind": "Question",
+                "summary": "Which tasks took longer than they were allowed?",
+                "summaryOrigin": "simulated",
+                "exact": "Which recorded workloads exceed their individual latency budgets?",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "docs/examples/experiments/history.solution.json",
+                "children": []
+              }
+            ]
+          },
+          {
+            "key": "SYNAPSE/c",
+            "label": "Claims",
+            "code": "",
+            "icon": "target",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SYNAPSE/C-017",
+                "label": "Within the time budget",
+                "code": "C-017 v2",
+                "icon": "target",
+                "color": "kind-claim",
+                "level": 2,
+                "sel": "SYNAPSE/C-017",
+                "doc": "SYNAPSE",
+                "series": "",
+                "kind": "Claim",
+                "summary": "No task takes longer than the time it was given. Project SEED has a different claim with the same number.",
+                "summaryOrigin": "simulated",
+                "exact": "Each workload stays within its latency budget.",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/synapse/manifest.json",
+                "children": []
+              }
+            ]
+          },
+          {
+            "key": "SYNAPSE/e",
+            "label": "Experiments",
+            "code": "",
+            "icon": "flask",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SYNAPSE/budget",
+                "label": "Budget comparison",
+                "code": "synapse-budget",
+                "icon": "flask",
+                "color": "kind-experiment",
+                "level": 2,
+                "sel": "synapse-budget",
+                "doc": "SYNAPSE",
+                "series": "",
+                "kind": "Experiment",
+                "summary": "Take the measured time and subtract the allowed time. A result above zero is over the limit.",
+                "summaryOrigin": "simulated",
+                "exact": "Subtract the assigned budget from each measured latency. Inspect positive differences.",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "docs/examples/experiments/history.solution.json",
+                "children": []
+              }
+            ]
+          },
+          {
+            "key": "SYNAPSE/d",
+            "label": "Data",
+            "code": "",
+            "icon": "grid",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "over",
+            "innerHint": "1 point is over the limit",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SYNAPSE/D-031",
+                "label": "synapse.csv",
+                "code": "D-031 · 3 points",
+                "icon": "grid",
+                "color": "kind-dataset",
+                "level": 2,
+                "sel": "SYNAPSE/D-031",
+                "doc": "SYNAPSE",
+                "series": "",
+                "kind": "Data set",
+                "summary": "Times of 3 tasks and the time each was allowed. Made-up test data.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "over",
+                "markCount": "1",
+                "markHint": "1 point is over the limit",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/synapse/manifest.json",
+                "children": []
+              }
+            ]
+          },
+          {
+            "key": "SYNAPSE/f",
+            "label": "Folders and references",
+            "code": "",
+            "icon": "link",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SYNAPSE/synapse-data",
+                "label": "synapse-data",
+                "code": "main folder, data",
+                "icon": "folder",
+                "color": "",
+                "level": 2,
+                "sel": "folder-synapse",
+                "doc": "",
+                "series": "",
+                "kind": "Folder",
+                "summary": "The folder with the files of this project. Its measurements are in the same place.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "docs/examples/experiments/history.solution.json",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "SYNAPSE",
+        "label": "SYNAPSE",
+        "code": "",
+        "icon": "cube",
+        "color": "kind-project",
+        "level": 0,
+        "sel": "SYNAPSE",
+        "doc": "SYNAPSE",
+        "series": "",
+        "kind": "Project",
+        "summary": "Which tasks took longer than they were allowed?",
+        "summaryOrigin": "simulated",
+        "exact": "Which recorded workloads exceed their individual latency budgets?",
+        "exactLabel": "The question, exact words",
+        "mark": "missing",
+        "markCount": "",
+        "markHint": "Folder synapse-data was not found",
+        "innerMark": "",
+        "innerHint": "",
+        "strong": true,
+        "muted": false,
+        "only": "missing",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "children": [
+          {
+            "key": "SYNAPSE/q",
+            "label": "Questions",
+            "code": "",
+            "icon": "search",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SYNAPSE/Q-budget",
+                "label": "Which tasks are too slow?",
+                "code": "Q-budget",
+                "icon": "search",
+                "color": "",
+                "level": 2,
+                "sel": "Q-budget",
+                "doc": "SYNAPSE",
+                "series": "",
+                "kind": "Question",
+                "summary": "Which tasks took longer than they were allowed?",
+                "summaryOrigin": "simulated",
+                "exact": "Which recorded workloads exceed their individual latency budgets?",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "docs/examples/experiments/history.solution.json",
+                "children": []
+              }
+            ]
+          },
+          {
+            "key": "SYNAPSE/e",
+            "label": "Experiments",
+            "code": "",
+            "icon": "flask",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SYNAPSE/budget",
+                "label": "Budget comparison",
+                "code": "cannot be read",
+                "icon": "flask",
+                "color": "kind-experiment",
+                "level": 2,
+                "sel": "synapse-budget",
+                "doc": "SYNAPSE",
+                "series": "",
+                "kind": "Experiment",
+                "summary": "Take the measured time and subtract the allowed time. A result above zero is over the limit.",
+                "summaryOrigin": "simulated",
+                "exact": "Subtract the assigned budget from each measured latency. Inspect positive differences.",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": true,
+                "only": "",
+                "origin": "recorded",
+                "source": "docs/examples/experiments/history.solution.json",
+                "children": []
+              }
+            ]
+          },
+          {
+            "key": "SYNAPSE/d",
+            "label": "Data",
+            "code": "",
+            "icon": "grid",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SYNAPSE/D-031",
+                "label": "synapse.csv",
+                "code": "cannot be read",
+                "icon": "grid",
+                "color": "kind-dataset",
+                "level": 2,
+                "sel": "SYNAPSE/D-031",
+                "doc": "SYNAPSE",
+                "series": "",
+                "kind": "Data set",
+                "summary": "The folder of this file was not found, so PULSE cannot read it.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": true,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/synapse/manifest.json",
+                "children": []
+              }
+            ]
+          },
+          {
+            "key": "SYNAPSE/f",
+            "label": "Folders and references",
+            "code": "",
+            "icon": "link",
+            "color": "",
+            "level": 1,
+            "sel": "",
+            "doc": "",
+            "series": "",
+            "kind": "Group",
+            "summary": "A way to find things. It is not a folder on your disk.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "missing",
+            "innerHint": "a folder was not found",
+            "strong": false,
+            "muted": true,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "SYNAPSE/synapse-data",
+                "label": "synapse-data",
+                "code": "not found",
+                "icon": "folder",
+                "color": "",
+                "level": 2,
+                "sel": "folder-synapse",
+                "doc": "",
+                "series": "",
+                "kind": "Folder",
+                "summary": "PULSE looked for this folder and did not find it. Nothing was deleted.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "missing",
+                "markCount": "",
+                "markHint": "This folder was not found",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "docs/examples/experiments/history.solution.json",
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "files": [
+      {
+        "key": "files/SEED",
+        "label": "SEED",
+        "code": "",
+        "icon": "cube",
+        "color": "kind-project",
+        "level": 0,
+        "sel": "SEED",
+        "doc": "SEED",
+        "series": "",
+        "kind": "Project",
+        "summary": "Does checking the points in between change the answer?",
+        "summaryOrigin": "simulated",
+        "exact": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
+        "exactLabel": "The question, exact words",
+        "mark": "decision",
+        "markCount": "5",
+        "markHint": "5 things need your decision",
+        "innerMark": "",
+        "innerHint": "",
+        "strong": true,
+        "muted": false,
+        "only": "",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "children": [
+          {
+            "key": "files/seed-data",
+            "label": "seed-data",
+            "code": "main folder, data",
+            "icon": "folder",
+            "color": "",
+            "level": 1,
+            "sel": "folder-seed",
+            "doc": "",
+            "series": "",
+            "kind": "Folder",
+            "summary": "The folder with the files of this project. Its measurements are in the same place.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": false,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "file:seed/manifest",
+                "label": "manifest.json",
+                "code": "claim, limit, grids",
+                "icon": "file",
+                "color": "",
+                "level": 2,
+                "sel": "file-manifest",
+                "doc": "",
+                "series": "",
+                "kind": "File",
+                "summary": "Says what the project claims, what the limit is and which points belong to which grid.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/seed/manifest.json",
+                "children": []
+              },
+              {
+                "key": "file:seed/csv",
+                "label": "seed.csv",
+                "code": "17 points",
+                "icon": "file",
+                "color": "kind-dataset",
+                "level": 2,
+                "sel": "file-csv",
+                "doc": "",
+                "series": "",
+                "kind": "File",
+                "summary": "The measured values.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/seed/seed.csv",
+                "children": []
+              },
+              {
+                "key": "file:seed/history",
+                "label": "history.json",
+                "code": "8 steps of the claim",
+                "icon": "file",
+                "color": "",
+                "level": 2,
+                "sel": "file-history",
+                "doc": "",
+                "series": "",
+                "kind": "File",
+                "summary": "Somebody wrote these steps down. PULSE did not see them happen.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/seed/history.json",
+                "children": []
+              },
+              {
+                "key": "file:seed/expected",
+                "label": "expected.json",
+                "code": "not used",
+                "icon": "file",
+                "color": "",
+                "level": 2,
+                "sel": "file-expected",
+                "doc": "",
+                "series": "",
+                "kind": "File",
+                "summary": "The file is in the folder, but the lab file does not mention it. It is shown so that nothing is hidden.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": true,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/seed/expected.json",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "files/SYNAPSE",
+        "label": "SYNAPSE",
+        "code": "",
+        "icon": "cube",
+        "color": "kind-project",
+        "level": 0,
+        "sel": "SYNAPSE",
+        "doc": "SYNAPSE",
+        "series": "",
+        "kind": "Project",
+        "summary": "Which tasks took longer than they were allowed?",
+        "summaryOrigin": "simulated",
+        "exact": "Which recorded workloads exceed their individual latency budgets?",
+        "exactLabel": "The question, exact words",
+        "mark": "over",
+        "markCount": "1",
+        "markHint": "1 point is over the limit",
+        "innerMark": "",
+        "innerHint": "",
+        "strong": true,
+        "muted": false,
+        "only": "found",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "children": [
+          {
+            "key": "files/synapse-data",
+            "label": "synapse-data",
+            "code": "main folder, data",
+            "icon": "folder",
+            "color": "",
+            "level": 1,
+            "sel": "folder-synapse",
+            "doc": "",
+            "series": "",
+            "kind": "Folder",
+            "summary": "The folder with the files of this project. Its measurements are in the same place.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "",
+            "markCount": "",
+            "markHint": "",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": false,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": [
+              {
+                "key": "file:syn/manifest",
+                "label": "manifest.json",
+                "code": "claim, limit",
+                "icon": "file",
+                "color": "",
+                "level": 2,
+                "sel": "file-syn-manifest",
+                "doc": "",
+                "series": "",
+                "kind": "File",
+                "summary": "Says what the project claims and what the limit is.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/synapse/manifest.json",
+                "children": []
+              },
+              {
+                "key": "file:syn/csv",
+                "label": "synapse.csv",
+                "code": "3 points",
+                "icon": "file",
+                "color": "kind-dataset",
+                "level": 2,
+                "sel": "file-syn-csv",
+                "doc": "",
+                "series": "",
+                "kind": "File",
+                "summary": "Measured and allowed times of 3 tasks.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": false,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/synapse/synapse.csv",
+                "children": []
+              },
+              {
+                "key": "file:syn/expected",
+                "label": "expected.json",
+                "code": "not used",
+                "icon": "file",
+                "color": "",
+                "level": 2,
+                "sel": "file-syn-expected",
+                "doc": "",
+                "series": "",
+                "kind": "File",
+                "summary": "The file is in the folder, but the lab file does not mention it. It is shown so that nothing is hidden.",
+                "summaryOrigin": "",
+                "exact": "",
+                "exactLabel": "",
+                "mark": "",
+                "markCount": "",
+                "markHint": "",
+                "innerMark": "",
+                "innerHint": "",
+                "strong": false,
+                "muted": true,
+                "only": "",
+                "origin": "recorded",
+                "source": "fixtures/synapse/expected.json",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "files/SYNAPSE",
+        "label": "SYNAPSE",
+        "code": "",
+        "icon": "cube",
+        "color": "kind-project",
+        "level": 0,
+        "sel": "SYNAPSE",
+        "doc": "SYNAPSE",
+        "series": "",
+        "kind": "Project",
+        "summary": "Which tasks took longer than they were allowed?",
+        "summaryOrigin": "simulated",
+        "exact": "Which recorded workloads exceed their individual latency budgets?",
+        "exactLabel": "The question, exact words",
+        "mark": "missing",
+        "markCount": "",
+        "markHint": "Folder synapse-data was not found",
+        "innerMark": "",
+        "innerHint": "",
+        "strong": true,
+        "muted": false,
+        "only": "missing",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "children": [
+          {
+            "key": "files/synapse-data",
+            "label": "synapse-data",
+            "code": "not found",
+            "icon": "folder",
+            "color": "",
+            "level": 1,
+            "sel": "folder-synapse",
+            "doc": "",
+            "series": "",
+            "kind": "Folder",
+            "summary": "PULSE looked for this folder and did not find it. Nothing was deleted.",
+            "summaryOrigin": "",
+            "exact": "",
+            "exactLabel": "",
+            "mark": "missing",
+            "markCount": "",
+            "markHint": "This folder was not found",
+            "innerMark": "",
+            "innerHint": "",
+            "strong": false,
+            "muted": false,
+            "only": "",
+            "origin": "recorded",
+            "source": "docs/examples/experiments/history.solution.json",
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "nodes": {
+    "found": {
+      "lab": {
+        "kind": "Lab",
+        "title": "SEED + SYNAPSE",
+        "where": "",
+        "icon": "cube",
+        "color": "mut",
+        "say": "A lab is a set of projects that you open together. This one has two.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "Projects",
+            "v": "2"
+          },
+          {
+            "k": "Folders found",
+            "v": "2 of 2"
+          },
+          {
+            "k": "Lab file",
+            "v": "history.solution.json"
+          }
+        ],
+        "links": [
+          {
+            "text": "contains",
+            "label": "SEED",
+            "sel": "SEED",
+            "doc": "SEED",
+            "project": "",
+            "group": ""
+          },
+          {
+            "text": "contains",
+            "label": "SYNAPSE",
+            "sel": "SYNAPSE",
+            "doc": "SYNAPSE",
+            "project": "",
+            "group": ""
+          }
+        ],
+        "from": "The lab file. It lists the projects and their folders.",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "acts": [
+          {
+            "label": "Open the lab overview",
+            "doc": "Lab",
+            "sel": "lab",
+            "files": "",
+            "toast": "",
+            "variant": "soft"
+          }
+        ]
+      },
+      "SEED": {
+        "kind": "Project",
+        "title": "SEED",
+        "where": "",
+        "icon": "cube",
+        "color": "kind-project",
+        "say": "Does checking the points in between change the answer?",
+        "sayOrigin": "simulated",
+        "exact": "",
+        "state": "Its claim is challenged",
+        "tone": "pink",
+        "rows": [
+          {
+            "k": "Needs your decision",
+            "v": "5"
+          },
+          {
+            "k": "Missing information",
+            "v": "4"
+          },
+          {
+            "k": "Checks of this project",
+            "v": "1 within the limit, 1 over"
+          },
+          {
+            "k": "Data",
+            "v": "17 points, made-up test data"
+          }
+        ],
+        "links": [
+          {
+            "text": "claims",
+            "label": "Claim C-017, version 2",
+            "sel": "C-017",
+            "doc": "C-017",
+            "project": "SEED",
+            "group": "SEED/c"
+          },
+          {
+            "text": "uses",
+            "label": "Folder seed-data",
+            "sel": "folder-seed",
+            "doc": "",
+            "project": "SEED",
+            "group": "SEED/f"
+          }
+        ],
+        "from": "The lab file",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "acts": [
+          {
+            "label": "Open the overview",
+            "doc": "SEED",
+            "sel": "SEED",
+            "files": "",
+            "toast": "",
+            "variant": "soft"
+          },
+          {
+            "label": "Show its files",
+            "doc": "",
+            "sel": "folder-seed",
+            "files": "y",
+            "toast": "",
+            "variant": "soft"
+          }
+        ]
+      },
+      "SYNAPSE": {
+        "kind": "Project",
+        "title": "SYNAPSE",
+        "where": "",
+        "icon": "cube",
+        "color": "kind-project",
+        "say": "Which tasks took longer than they were allowed?",
+        "sayOrigin": "simulated",
+        "exact": "",
+        "state": "1 point is over the limit",
+        "tone": "pink",
+        "rows": [
+          {
+            "k": "Points",
+            "v": "2 within the limit, 1 over"
+          },
+          {
+            "k": "Data",
+            "v": "made-up test data"
+          }
+        ],
+        "links": [
+          {
+            "text": "claims",
+            "label": "Claim C-017 of SYNAPSE",
+            "sel": "SYNAPSE/C-017",
+            "doc": "SYNAPSE",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/c"
+          },
+          {
+            "text": "uses",
+            "label": "Folder synapse-data",
+            "sel": "folder-synapse",
+            "doc": "",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/f"
+          }
+        ],
+        "from": "The lab file",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "acts": [
+          {
+            "label": "Open the overview",
+            "doc": "SYNAPSE",
+            "sel": "SYNAPSE",
+            "files": "",
+            "toast": "",
+            "variant": "soft"
+          },
+          {
+            "label": "Show its files",
+            "doc": "",
+            "sel": "folder-synapse",
+            "files": "y",
+            "toast": "",
+            "variant": "soft"
+          }
+        ]
+      },
+      "Q-grid": {
+        "kind": "Question",
+        "title": "Do points in between matter?",
+        "where": "in SEED",
+        "icon": "search",
+        "color": "mut",
+        "say": "Does checking the points in between change the answer?",
+        "sayOrigin": "simulated",
+        "exact": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
+        "state": "",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "Answer written down",
+            "v": "none"
+          }
+        ],
+        "links": [
+          {
+            "text": "asked by",
+            "label": "Experiment EXP-03",
+            "sel": "EXP-03",
+            "doc": "EXP-03",
+            "project": "SEED",
+            "group": "SEED/e"
+          }
+        ],
+        "from": "The lab file",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "acts": [
+          {
+            "label": "Edit the question…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens Setup with the question and the method. Saving makes a new lab file; your files are not changed.",
+            "variant": "soft"
+          }
+        ]
+      },
+      "EXP-03": {
+        "kind": "Experiment",
+        "title": "Grid comparison",
+        "where": "in SEED",
+        "icon": "flask",
+        "color": "kind-experiment",
+        "say": "Compare a check at 9 points with a check at 17 points of the same data.",
+        "sayOrigin": "simulated",
+        "exact": "Compare the coarse and fine views of one dataset. Check absolute residuals at the points included in each view.",
+        "state": "Only described",
+        "tone": "amber",
+        "rows": [
+          {
+            "k": "Rule",
+            "v": "compare with exp(s), limit 0.2%"
+          },
+          {
+            "k": "Runs",
+            "v": "2, only described"
+          },
+          {
+            "k": "Name in the lab file",
+            "v": "seed-grid"
+          }
+        ],
+        "links": [
+          {
+            "text": "answers",
+            "label": "Question Q-grid",
+            "sel": "Q-grid",
+            "doc": "SEED",
+            "project": "SEED",
+            "group": "SEED/q"
+          },
+          {
+            "text": "uses",
+            "label": "Data set D-031",
+            "sel": "D-031",
+            "doc": "Data",
+            "project": "SEED",
+            "group": "SEED/d"
+          },
+          {
+            "text": "checks",
+            "label": "Claim C-017",
+            "sel": "C-017",
+            "doc": "C-017",
+            "project": "SEED",
+            "group": "SEED/c"
+          }
+        ],
+        "from": "The lab file, and history.json in folder seed-data",
+        "origin": "declared",
+        "source": "docs/examples/experiments/history.solution.json",
+        "acts": [
+          {
+            "label": "Edit the question and method…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens Setup with the question and the method. Saving makes a new lab file; your files are not changed.",
+            "variant": "soft"
+          }
+        ]
+      },
+      "coarse": {
+        "kind": "Part of a data set",
+        "title": "Coarse grid",
+        "where": "in SEED",
+        "icon": "grid",
+        "color": "kind-dataset",
+        "say": "Every second point of seed.csv.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Within the limit at these points",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "Points",
+            "v": "9 of 17"
+          },
+          {
+            "k": "Largest difference",
+            "v": "0.16%"
+          },
+          {
+            "k": "Limit",
+            "v": "0.2%"
+          }
+        ],
+        "links": [
+          {
+            "text": "part of",
+            "label": "Data set D-031",
+            "sel": "D-031",
+            "doc": "Data",
+            "project": "SEED",
+            "group": "SEED/d"
+          }
+        ],
+        "from": "Calculated by PULSE from seed.csv",
+        "origin": "computed",
+        "source": "fixtures/seed/expected.json coarse",
+        "acts": []
+      },
+      "fine": {
+        "kind": "Part of a data set",
+        "title": "Fine grid",
+        "where": "in SEED",
+        "icon": "grid",
+        "color": "kind-dataset",
+        "say": "All points of seed.csv.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "1 point is over the limit",
+        "tone": "pink",
+        "rows": [
+          {
+            "k": "Points",
+            "v": "17 of 17"
+          },
+          {
+            "k": "Largest difference",
+            "v": "0.34%, at point S013"
+          },
+          {
+            "k": "Limit",
+            "v": "0.2%"
+          }
+        ],
+        "links": [
+          {
+            "text": "part of",
+            "label": "Data set D-031",
+            "sel": "D-031",
+            "doc": "Data",
+            "project": "SEED",
+            "group": "SEED/d"
+          },
+          {
+            "text": "over the limit",
+            "label": "Point S013",
+            "sel": "S013",
+            "doc": "Data",
+            "project": "",
+            "group": ""
+          }
+        ],
+        "from": "Calculated by PULSE from seed.csv",
+        "origin": "computed",
+        "source": "fixtures/seed/expected.json fine",
+        "acts": []
+      },
+      "folder-seed": {
+        "kind": "Folder",
+        "title": "seed-data",
+        "where": "in SEED",
+        "icon": "folder",
+        "color": "mut",
+        "say": "The main folder of the project. Its measurements are in the same place.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Found",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "On this computer",
+            "v": "fixtures/seed"
+          },
+          {
+            "k": "Files",
+            "v": "4, PULSE uses 3"
+          },
+          {
+            "k": "Also used by",
+            "v": "no other project"
+          }
+        ],
+        "links": [
+          {
+            "text": "used by",
+            "label": "SEED",
+            "sel": "SEED",
+            "doc": "SEED",
+            "project": "",
+            "group": ""
+          }
+        ],
+        "from": "The lab file and your list of folders on this computer",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "acts": [
+          {
+            "label": "Show its files",
+            "doc": "",
+            "sel": "",
+            "files": "y",
+            "toast": "",
+            "variant": "soft"
+          },
+          {
+            "label": "Choose another folder…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens Setup, where you can point PULSE at another place.",
+            "variant": "soft"
+          }
+        ]
+      },
+      "folder-synapse": {
+        "kind": "Folder",
+        "title": "synapse-data",
+        "where": "in SYNAPSE",
+        "icon": "folder",
+        "color": "mut",
+        "say": "The main folder of the project. Its measurements are in the same place.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Found",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "On this computer",
+            "v": "fixtures/synapse"
+          },
+          {
+            "k": "Files",
+            "v": "3, PULSE uses 2"
+          },
+          {
+            "k": "Also used by",
+            "v": "no other project"
+          }
+        ],
+        "links": [
+          {
+            "text": "used by",
+            "label": "SYNAPSE",
+            "sel": "SYNAPSE",
+            "doc": "SYNAPSE",
+            "project": "",
+            "group": ""
+          }
+        ],
+        "from": "The lab file and your list of folders on this computer",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "acts": [
+          {
+            "label": "Show its files",
+            "doc": "",
+            "sel": "",
+            "files": "y",
+            "toast": "",
+            "variant": "soft"
+          },
+          {
+            "label": "Choose another folder…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens Setup, where you can point PULSE at another place.",
+            "variant": "soft"
+          }
+        ]
+      },
+      "Q-budget": {
+        "kind": "Question",
+        "title": "Which tasks are too slow?",
+        "where": "in SYNAPSE",
+        "icon": "search",
+        "color": "mut",
+        "say": "Which tasks took longer than they were allowed?",
+        "sayOrigin": "simulated",
+        "exact": "Which recorded workloads exceed their individual latency budgets?",
+        "state": "",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "Answer written down",
+            "v": "none"
+          }
+        ],
+        "links": [
+          {
+            "text": "asked by",
+            "label": "Experiment synapse-budget",
+            "sel": "synapse-budget",
+            "doc": "SYNAPSE",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/e"
+          }
+        ],
+        "from": "The lab file",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "acts": [
+          {
+            "label": "Edit the question…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens Setup with the question and the method. Saving makes a new lab file; your files are not changed.",
+            "variant": "soft"
+          }
+        ]
+      },
+      "SYNAPSE/C-017": {
+        "kind": "Claim",
+        "title": "Within the time budget",
+        "where": "in SYNAPSE",
+        "icon": "target",
+        "color": "kind-claim",
+        "say": "No task takes longer than the time it was given.",
+        "sayOrigin": "simulated",
+        "exact": "Each workload stays within its latency budget.",
+        "state": "1 point is over the limit",
+        "tone": "pink",
+        "rows": [
+          {
+            "k": "Version",
+            "v": "2"
+          },
+          {
+            "k": "Same number elsewhere",
+            "v": "SEED has another claim C-017"
+          }
+        ],
+        "links": [
+          {
+            "text": "checked by",
+            "label": "Experiment synapse-budget",
+            "sel": "synapse-budget",
+            "doc": "SYNAPSE",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/e"
+          }
+        ],
+        "from": "manifest.json in folder synapse-data",
+        "origin": "recorded",
+        "source": "fixtures/synapse/manifest.json",
+        "acts": []
+      },
+      "synapse-budget": {
+        "kind": "Experiment",
+        "title": "Budget comparison",
+        "where": "in SYNAPSE",
+        "icon": "flask",
+        "color": "kind-experiment",
+        "say": "Take the measured time and subtract the allowed time. A result above zero is over the limit.",
+        "sayOrigin": "simulated",
+        "exact": "Subtract the assigned budget from each measured latency. Inspect positive differences.",
+        "state": "1 point is over the limit",
+        "tone": "pink",
+        "rows": [
+          {
+            "k": "Rule",
+            "v": "stay within the time budget"
+          },
+          {
+            "k": "Points",
+            "v": "3"
+          }
+        ],
+        "links": [
+          {
+            "text": "answers",
+            "label": "Question Q-budget",
+            "sel": "Q-budget",
+            "doc": "SYNAPSE",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/q"
+          },
+          {
+            "text": "uses",
+            "label": "Data set synapse.csv",
+            "sel": "SYNAPSE/D-031",
+            "doc": "SYNAPSE",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/d"
+          },
+          {
+            "text": "checks",
+            "label": "Claim C-017 of SYNAPSE",
+            "sel": "SYNAPSE/C-017",
+            "doc": "SYNAPSE",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/c"
+          }
+        ],
+        "from": "The lab file",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json",
+        "acts": [
+          {
+            "label": "Edit the question and method…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens Setup with the question and the method. Saving makes a new lab file; your files are not changed.",
+            "variant": "soft"
+          }
+        ]
+      },
+      "SYNAPSE/D-031": {
+        "kind": "Data set",
+        "title": "synapse.csv",
+        "where": "in SYNAPSE",
+        "icon": "grid",
+        "color": "kind-dataset",
+        "say": "Times of 3 tasks and the time each was allowed. Made-up test data.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "1 point is over the limit",
+        "tone": "pink",
+        "rows": [
+          {
+            "k": "Points",
+            "v": "3"
+          },
+          {
+            "k": "Over the limit",
+            "v": "S002: 16 ms, limit 12 ms"
+          },
+          {
+            "k": "Number",
+            "v": "D-031, version 1"
+          }
+        ],
+        "links": [
+          {
+            "text": "used by",
+            "label": "Experiment synapse-budget",
+            "sel": "synapse-budget",
+            "doc": "SYNAPSE",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/e"
+          },
+          {
+            "text": "is in",
+            "label": "Folder synapse-data",
+            "sel": "folder-synapse",
+            "doc": "",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/f"
+          }
+        ],
+        "from": "synapse.csv in folder synapse-data",
+        "origin": "recorded",
+        "source": "fixtures/synapse/synapse.csv",
+        "acts": []
+      },
+      "file-manifest": {
+        "kind": "File",
+        "title": "manifest.json",
+        "where": "in folder seed-data",
+        "icon": "file",
+        "color": "mut",
+        "say": "PULSE reads the claim, the limit and the two grids from this file.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "Gives",
+            "v": "claim C-017, data set D-031"
+          },
+          {
+            "k": "Limit",
+            "v": "0.2%"
+          }
+        ],
+        "links": [
+          {
+            "text": "gives",
+            "label": "Claim C-017, version 2",
+            "sel": "C-017",
+            "doc": "C-017",
+            "project": "SEED",
+            "group": "SEED/c"
+          }
+        ],
+        "from": "Folder seed-data",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json",
+        "acts": []
+      },
+      "file-csv": {
+        "kind": "File",
+        "title": "seed.csv",
+        "where": "in folder seed-data",
+        "icon": "file",
+        "color": "kind-dataset",
+        "say": "PULSE reads the measured values from this file.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Matches its description",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "Rows",
+            "v": "17"
+          },
+          {
+            "k": "Columns",
+            "v": "id, s, observed, grid"
+          },
+          {
+            "k": "Fingerprint",
+            "v": "4542a486…"
+          }
+        ],
+        "links": [
+          {
+            "text": "is",
+            "label": "Data set D-031",
+            "sel": "D-031",
+            "doc": "Data",
+            "project": "SEED",
+            "group": "SEED/d"
+          }
+        ],
+        "from": "Folder seed-data",
+        "origin": "recorded",
+        "source": "fixtures/seed/seed.csv",
+        "acts": [
+          {
+            "label": "Open the chart and table",
+            "doc": "Data",
+            "sel": "D-031",
+            "files": "",
+            "toast": "",
+            "variant": "soft"
+          }
+        ]
+      },
+      "file-history": {
+        "kind": "File",
+        "title": "history.json",
+        "where": "in folder seed-data",
+        "icon": "file",
+        "color": "mut",
+        "say": "Somebody wrote these steps down. PULSE did not see them happen.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Only described",
+        "tone": "amber",
+        "rows": [
+          {
+            "k": "Gives",
+            "v": "8 steps, 2 runs, 2 results"
+          }
+        ],
+        "links": [
+          {
+            "text": "describes",
+            "label": "Claim C-017, version 2",
+            "sel": "C-017",
+            "doc": "C-017",
+            "project": "SEED",
+            "group": "SEED/c"
+          }
+        ],
+        "from": "Folder seed-data",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json",
+        "acts": [
+          {
+            "label": "Open the history of the claim",
+            "doc": "Timeline",
+            "sel": "C-017",
+            "files": "",
+            "toast": "",
+            "variant": "soft"
+          }
+        ]
+      },
+      "file-expected": {
+        "kind": "File",
+        "title": "expected.json",
+        "where": "in folder seed-data",
+        "icon": "file",
+        "color": "mut",
+        "say": "The file is in the folder, but the lab file does not mention it. It is shown so that nothing is hidden.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Not used",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "Gives",
+            "v": "nothing"
+          }
+        ],
+        "links": [],
+        "from": "Folder seed-data",
+        "origin": "recorded",
+        "source": "fixtures/seed/expected.json",
+        "acts": []
+      },
+      "file-syn-manifest": {
+        "kind": "File",
+        "title": "manifest.json",
+        "where": "in folder synapse-data",
+        "icon": "file",
+        "color": "mut",
+        "say": "PULSE reads the claim and the limit from this file.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "Gives",
+            "v": "claim C-017 and data set D-031 of SYNAPSE"
+          }
+        ],
+        "links": [
+          {
+            "text": "gives",
+            "label": "Claim C-017 of SYNAPSE",
+            "sel": "SYNAPSE/C-017",
+            "doc": "SYNAPSE",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/c"
+          }
+        ],
+        "from": "Folder synapse-data",
+        "origin": "recorded",
+        "source": "fixtures/synapse/manifest.json",
+        "acts": []
+      },
+      "file-syn-csv": {
+        "kind": "File",
+        "title": "synapse.csv",
+        "where": "in folder synapse-data",
+        "icon": "file",
+        "color": "kind-dataset",
+        "say": "PULSE reads the times from this file.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Matches its description",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "Rows",
+            "v": "3"
+          },
+          {
+            "k": "Columns",
+            "v": "id, workload, latency_ms, limit_ms"
+          }
+        ],
+        "links": [
+          {
+            "text": "is",
+            "label": "Data set synapse.csv",
+            "sel": "SYNAPSE/D-031",
+            "doc": "SYNAPSE",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/d"
+          }
+        ],
+        "from": "Folder synapse-data",
+        "origin": "recorded",
+        "source": "fixtures/synapse/synapse.csv",
+        "acts": []
+      },
+      "file-syn-expected": {
+        "kind": "File",
+        "title": "expected.json",
+        "where": "in folder synapse-data",
+        "icon": "file",
+        "color": "mut",
+        "say": "The file is in the folder, but the lab file does not mention it. It is shown so that nothing is hidden.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Not used",
+        "tone": "mut",
+        "rows": [
+          {
+            "k": "Gives",
+            "v": "nothing"
+          }
+        ],
+        "links": [],
+        "from": "Folder synapse-data",
+        "origin": "recorded",
+        "source": "fixtures/synapse/expected.json",
+        "acts": []
+      }
+    },
+    "missing": {
+      "lab": {
+        "kind": "Lab",
+        "title": "SEED + SYNAPSE",
+        "where": "",
+        "icon": "cube",
+        "color": "mut",
+        "say": "A lab is a set of projects that you open together. This one has two.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "1 folder was not found",
+        "tone": "amber",
+        "rows": [
+          {
+            "k": "Projects",
+            "v": "2"
+          },
+          {
+            "k": "Folders found",
+            "v": "1 of 2"
+          },
+          {
+            "k": "Lab file",
+            "v": "history.solution.json"
+          }
+        ],
+        "links": [
+          {
+            "text": "contains",
+            "label": "SEED",
+            "sel": "SEED",
+            "doc": "SEED",
+            "project": "",
+            "group": ""
+          },
+          {
+            "text": "contains",
+            "label": "SYNAPSE",
+            "sel": "SYNAPSE",
+            "doc": "SYNAPSE",
+            "project": "",
+            "group": ""
+          }
+        ],
+        "from": "The lab file. It lists the projects and their folders.",
+        "origin": "simulated",
+        "source": "EXAMPLE STATE: state variable folders = missing. Both folders exist in the fixtures. Real field: view.unavailable (src/solution).",
+        "acts": [
+          {
+            "label": "Open the lab overview",
+            "doc": "Lab",
+            "sel": "lab",
+            "files": "",
+            "toast": "",
+            "variant": "soft"
+          }
+        ]
+      },
+      "SYNAPSE": {
+        "kind": "Project",
+        "title": "SYNAPSE",
+        "where": "",
+        "icon": "cube",
+        "color": "kind-project",
+        "say": "Which tasks took longer than they were allowed?",
+        "sayOrigin": "simulated",
+        "exact": "",
+        "state": "Cannot be read: a folder is missing",
+        "tone": "amber",
+        "rows": [
+          {
+            "k": "Folder",
+            "v": "synapse-data was not found"
+          },
+          {
+            "k": "Claim and data",
+            "v": "cannot be read"
+          },
+          {
+            "k": "Question and method",
+            "v": "still here, from the lab file"
+          }
+        ],
+        "links": [
+          {
+            "text": "uses",
+            "label": "Folder synapse-data",
+            "sel": "folder-synapse",
+            "doc": "",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/f"
+          }
+        ],
+        "from": "The lab file",
+        "origin": "simulated",
+        "source": "EXAMPLE STATE: state variable folders = missing. Both folders exist in the fixtures. Real field: view.unavailable (src/solution).",
+        "acts": [
+          {
+            "label": "Find the folder…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files.",
+            "variant": "primary"
+          }
+        ]
+      },
+      "folder-synapse": {
+        "kind": "Folder",
+        "title": "synapse-data",
+        "where": "in SYNAPSE",
+        "icon": "folder",
+        "color": "mut",
+        "say": "PULSE looked for the folder synapse-data and did not find it. Nothing was deleted: point PULSE at the new place.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Not found",
+        "tone": "amber",
+        "rows": [
+          {
+            "k": "Looked in",
+            "v": "fixtures/synapse"
+          },
+          {
+            "k": "What stops working",
+            "v": "claim, data and checks of SYNAPSE"
+          }
+        ],
+        "links": [
+          {
+            "text": "used by",
+            "label": "SYNAPSE",
+            "sel": "SYNAPSE",
+            "doc": "SYNAPSE",
+            "project": "",
+            "group": ""
+          }
+        ],
+        "from": "The lab file and your list of folders on this computer",
+        "origin": "simulated",
+        "source": "EXAMPLE STATE: state variable folders = missing. Both folders exist in the fixtures. Real field: view.unavailable (src/solution).",
+        "acts": [
+          {
+            "label": "Find the folder…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files.",
+            "variant": "primary"
+          }
+        ]
+      },
+      "synapse-budget": {
+        "kind": "Experiment",
+        "title": "Budget comparison",
+        "where": "in SYNAPSE",
+        "icon": "flask",
+        "color": "kind-experiment",
+        "say": "Take the measured time and subtract the allowed time. A result above zero is over the limit.",
+        "sayOrigin": "simulated",
+        "exact": "Subtract the assigned budget from each measured latency. Inspect positive differences.",
+        "state": "Cannot be calculated: a folder is missing",
+        "tone": "amber",
+        "rows": [
+          {
+            "k": "Rule",
+            "v": "cannot be read"
+          }
+        ],
+        "links": [
+          {
+            "text": "answers",
+            "label": "Question Q-budget",
+            "sel": "Q-budget",
+            "doc": "SYNAPSE",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/q"
+          },
+          {
+            "text": "uses",
+            "label": "Folder synapse-data",
+            "sel": "folder-synapse",
+            "doc": "",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/f"
+          }
+        ],
+        "from": "The lab file",
+        "origin": "simulated",
+        "source": "EXAMPLE STATE: state variable folders = missing. Both folders exist in the fixtures. Real field: view.unavailable (src/solution).",
+        "acts": [
+          {
+            "label": "Edit the question and method…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens Setup with the question and the method. Saving makes a new lab file; your files are not changed.",
+            "variant": "soft"
+          }
+        ]
+      },
+      "SYNAPSE/D-031": {
+        "kind": "Data set",
+        "title": "synapse.csv",
+        "where": "in SYNAPSE",
+        "icon": "grid",
+        "color": "kind-dataset",
+        "say": "PULSE looked for the folder synapse-data and did not find it. Nothing was deleted: point PULSE at the new place.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Cannot be read",
+        "tone": "amber",
+        "rows": [],
+        "links": [
+          {
+            "text": "is in",
+            "label": "Folder synapse-data",
+            "sel": "folder-synapse",
+            "doc": "",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/f"
+          }
+        ],
+        "from": "The lab file names this file",
+        "origin": "simulated",
+        "source": "EXAMPLE STATE: state variable folders = missing. Both folders exist in the fixtures. Real field: view.unavailable (src/solution).",
+        "acts": [
+          {
+            "label": "Find the folder…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files.",
+            "variant": "primary"
+          }
+        ]
+      },
+      "SYNAPSE/C-017": {
+        "kind": "Claim",
+        "title": "Within the time budget",
+        "where": "in SYNAPSE",
+        "icon": "target",
+        "color": "kind-claim",
+        "say": "PULSE looked for the folder synapse-data and did not find it. Nothing was deleted: point PULSE at the new place.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Cannot be read",
+        "tone": "amber",
+        "rows": [],
+        "links": [
+          {
+            "text": "is in",
+            "label": "Folder synapse-data",
+            "sel": "folder-synapse",
+            "doc": "",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/f"
+          }
+        ],
+        "from": "The lab file names this file",
+        "origin": "simulated",
+        "source": "EXAMPLE STATE: state variable folders = missing. Both folders exist in the fixtures. Real field: view.unavailable (src/solution).",
+        "acts": [
+          {
+            "label": "Find the folder…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files.",
+            "variant": "primary"
+          }
+        ]
+      },
+      "file-syn-manifest": {
+        "kind": "File",
+        "title": "manifest.json",
+        "where": "in folder synapse-data",
+        "icon": "file",
+        "color": "mut",
+        "say": "PULSE looked for the folder synapse-data and did not find it. Nothing was deleted: point PULSE at the new place.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Cannot be read",
+        "tone": "amber",
+        "rows": [],
+        "links": [
+          {
+            "text": "is in",
+            "label": "Folder synapse-data",
+            "sel": "folder-synapse",
+            "doc": "",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/f"
+          }
+        ],
+        "from": "The lab file names this file",
+        "origin": "simulated",
+        "source": "EXAMPLE STATE: state variable folders = missing. Both folders exist in the fixtures. Real field: view.unavailable (src/solution).",
+        "acts": [
+          {
+            "label": "Find the folder…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files.",
+            "variant": "primary"
+          }
+        ]
+      },
+      "file-syn-csv": {
+        "kind": "File",
+        "title": "synapse.csv",
+        "where": "in folder synapse-data",
+        "icon": "file",
+        "color": "kind-dataset",
+        "say": "PULSE looked for the folder synapse-data and did not find it. Nothing was deleted: point PULSE at the new place.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Cannot be read",
+        "tone": "amber",
+        "rows": [],
+        "links": [
+          {
+            "text": "is in",
+            "label": "Folder synapse-data",
+            "sel": "folder-synapse",
+            "doc": "",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/f"
+          }
+        ],
+        "from": "The lab file names this file",
+        "origin": "simulated",
+        "source": "EXAMPLE STATE: state variable folders = missing. Both folders exist in the fixtures. Real field: view.unavailable (src/solution).",
+        "acts": [
+          {
+            "label": "Find the folder…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files.",
+            "variant": "primary"
+          }
+        ]
+      },
+      "file-syn-expected": {
+        "kind": "File",
+        "title": "expected.json",
+        "where": "in folder synapse-data",
+        "icon": "file",
+        "color": "mut",
+        "say": "PULSE looked for the folder synapse-data and did not find it. Nothing was deleted: point PULSE at the new place.",
+        "sayOrigin": "",
+        "exact": "",
+        "state": "Cannot be read",
+        "tone": "amber",
+        "rows": [],
+        "links": [
+          {
+            "text": "is in",
+            "label": "Folder synapse-data",
+            "sel": "folder-synapse",
+            "doc": "",
+            "project": "SYNAPSE",
+            "group": "SYNAPSE/f"
+          }
+        ],
+        "from": "The lab file names this file",
+        "origin": "simulated",
+        "source": "EXAMPLE STATE: state variable folders = missing. Both folders exist in the fixtures. Real field: view.unavailable (src/solution).",
+        "acts": [
+          {
+            "label": "Find the folder…",
+            "doc": "",
+            "sel": "",
+            "files": "",
+            "toast": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files.",
+            "variant": "primary"
+          }
+        ]
+      }
+    }
+  },
+  "projects": {
+    "SEED": {
+      "name": "SEED",
+      "state": "Its claim is challenged",
+      "tone": "pink",
+      "question": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
+      "questionSay": "Does checking the points in between change the answer?",
+      "claim": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+      "claimSay": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+      "claimRef": "Claim C-017, version 2",
+      "claimDoc": "C-017",
+      "claimSel": "C-017",
+      "method": "Compare the coarse and fine views of one dataset. Check absolute residuals at the points included in each view.",
+      "methodSay": "Compare a check at 9 points with a check at 17 points of the same data.",
+      "lost": "",
+      "decisions": "y",
+      "says": [],
+      "parts": [
+        {
+          "label": "seed.csv",
+          "detail": "17 measured points",
+          "icon": "grid",
+          "color": "kind-dataset",
+          "sel": "D-031",
+          "doc": "Data",
+          "right": "found",
+          "tone": "mut"
+        },
+        {
+          "label": "seed-data",
+          "detail": "fixtures/seed",
+          "icon": "folder",
+          "color": "mut",
+          "sel": "folder-seed",
+          "doc": "",
+          "right": "found",
+          "tone": "mut"
+        }
+      ],
+      "origin": "recorded",
+      "source": "docs/examples/experiments/history.solution.json; fixtures/seed/manifest.json"
+    },
+    "SYNAPSE": {
+      "name": "SYNAPSE",
+      "state": "1 point is over the limit",
+      "tone": "pink",
+      "question": "Which recorded workloads exceed their individual latency budgets?",
+      "questionSay": "Which tasks took longer than they were allowed?",
+      "claim": "Each workload stays within its latency budget.",
+      "claimSay": "No task takes longer than the time it was given.",
+      "claimRef": "Claim C-017 of SYNAPSE, version 2",
+      "claimDoc": "SYNAPSE",
+      "claimSel": "SYNAPSE/C-017",
+      "method": "Subtract the assigned budget from each measured latency. Inspect positive differences.",
+      "methodSay": "Take the measured time and subtract the allowed time. A result above zero is over the limit.",
+      "lost": "",
+      "decisions": "",
+      "says": [
+        {
+          "text": "Point S002 took 16 ms. It was allowed 12 ms.",
+          "detail": "over by 4 ms; the other 2 points are within the limit",
+          "sel": "SYNAPSE/D-031"
+        }
+      ],
+      "parts": [
+        {
+          "label": "synapse.csv",
+          "detail": "3 measured points",
+          "icon": "grid",
+          "color": "kind-dataset",
+          "sel": "SYNAPSE/D-031",
+          "doc": "",
+          "right": "found",
+          "tone": "mut"
+        },
+        {
+          "label": "synapse-data",
+          "detail": "fixtures/synapse",
+          "icon": "folder",
+          "color": "mut",
+          "sel": "folder-synapse",
+          "doc": "",
+          "right": "found",
+          "tone": "mut"
+        }
+      ],
+      "origin": "recorded",
+      "source": "docs/examples/experiments/history.solution.json; fixtures/synapse/manifest.json"
+    },
+    "SYNAPSE-missing": {
+      "name": "SYNAPSE",
+      "state": "Cannot be read: a folder is missing",
+      "tone": "amber",
+      "question": "Which recorded workloads exceed their individual latency budgets?",
+      "questionSay": "Which tasks took longer than they were allowed?",
+      "claim": "",
+      "claimSay": "",
+      "claimRef": "",
+      "claimDoc": "",
+      "claimSel": "",
+      "method": "Subtract the assigned budget from each measured latency. Inspect positive differences.",
+      "methodSay": "Take the measured time and subtract the allowed time. A result above zero is over the limit.",
+      "lost": "The claim, the data and the checks of this project are in that folder, so PULSE cannot show them. The question and the method are in the lab file and are still here. Nothing was deleted.",
+      "decisions": "",
+      "says": [],
+      "parts": [
+        {
+          "label": "synapse-data",
+          "detail": "looked in fixtures/synapse",
+          "icon": "folder",
+          "color": "mut",
+          "sel": "folder-synapse",
+          "doc": "",
+          "right": "not found",
+          "tone": "amber"
+        }
+      ],
+      "origin": "simulated",
+      "source": "EXAMPLE STATE: folders = missing"
+    }
+  },
+  "lab": {
+    "name": "SEED + SYNAPSE",
+    "counts": {
+      "found": "2 projects · 2 folders found",
+      "missing": "2 projects · 1 of 2 folders found"
+    },
+    "status": {
+      "found": "2 of 2 folders found",
+      "missing": "1 of 2 folders found"
+    },
+    "projects": [
+      {
+        "name": "SEED",
+        "only": "",
+        "question": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
+        "say": "Does checking the points in between change the answer?",
+        "mark": "decision",
+        "count": "5",
+        "state": "5 things need your decision",
+        "folder": "folder found",
+        "tone": "mut"
+      },
+      {
+        "name": "SYNAPSE",
+        "only": "found",
+        "question": "Which recorded workloads exceed their individual latency budgets?",
+        "say": "Which tasks took longer than they were allowed?",
+        "mark": "over",
+        "count": "1",
+        "state": "1 point is over the limit",
+        "folder": "folder found",
+        "tone": "mut"
+      },
+      {
+        "name": "SYNAPSE",
+        "only": "missing",
+        "question": "Which recorded workloads exceed their individual latency budgets?",
+        "say": "Which tasks took longer than they were allowed?",
+        "mark": "missing",
+        "count": "",
+        "state": "cannot be read",
+        "folder": "folder not found",
+        "tone": "amber"
+      }
+    ],
+    "sameNumbers": "Both projects have a claim C-017 and a data set D-031. They are different things: a number only counts inside its own project.",
+    "origin": "recorded",
+    "source": "docs/examples/experiments/history.solution.json",
+    "checks": {
+      "found": "",
+      "missing": "Lab checks: 1 within the limit, 1 over · project SYNAPSE cannot be checked"
+    }
+  },
+  "datatype": {
+    "name": "grid-scan",
+    "text": "The program that makes the file would also write down what is in it. PULSE would read that description and choose the table and the chart from it. PULSE would not run the program.",
+    "columns": [
+      {
+        "name": "id",
+        "title": "name of the point",
+        "kind": "text",
+        "unit": "–",
+        "empty": "never"
+      },
+      {
+        "name": "s",
+        "title": "scan parameter, goes across",
+        "kind": "number",
+        "unit": "plain number",
+        "empty": "never"
+      },
+      {
+        "name": "observed",
+        "title": "measured value, goes up",
+        "kind": "number",
+        "unit": "plain number (1 = the value at s = 0)",
+        "empty": "never"
+      },
+      {
+        "name": "grid",
+        "title": "which grid the point belongs to",
+        "kind": "one of a short list",
+        "unit": "–",
+        "empty": "never"
+      }
+    ],
+    "formats": "The same kind of description fits other files too, for example Parquet or HDF5. Today PULSE reads two kinds: CSV, with two built-in rules, and a simple JSON list of numbers.",
+    "origin": "simulated",
+    "source": "Proposal: docs/DATA-TYPES-PL.md. No such description exists in fixtures/seed."
+  }
+}

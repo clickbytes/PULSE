@@ -20,10 +20,11 @@ The prototype's data is simulated. A picture of the mockup shows a layout, never
 The workbench shares v1's tokens, icons, SEED data and document templates through `../model/...` paths in its `files`. It adds:
 - its own state;
 - the data roots `docinfo`, `problems`, `checks`, `changes`, `reviews`, `impact`, `stacks` and others in `workbench/data/workbench.json`;
+- the lab tree, the nodes Details knows and the overview pages in `workbench/data/lab.json` ([docs/EXPLORER-PL.md](../../docs/EXPLORER-PL.md));
 - the views, panels and documents of the workbench.
 
 Two features exist only in the workbench viewer:
-- **Scenarios**, the walkthroughs S-A to S-E: `workbench.html#scenario=problem`, or Alt+S to pick one. Each step has a Polish caption.
+- **Scenarios**, the walkthroughs S-A to S-E, S-G and S-H: `workbench.html#scenario=problem`, or Alt+S to pick one. Each step has a Polish caption.
 - **Shots**, which cover every scenario step besides the named states.
 
 The layout is a proposal. The owner decides after seeing it (docs/RESEARCH-MODEL-PL.md §9).
@@ -63,7 +64,7 @@ A node is `{"type": ..., "props": {...}, "children": [...]}` with optional field
 | `id` | Stable dotted id, unique in the model. It becomes the egui id salt and the test name, so every interactive node outside a Repeat has one. |
 | `slots` | Named child lists, e.g. a Card's `actions` and `body`. |
 | `when` | A condition. The node is drawn only if it holds. |
-| `on` | Event → action list: `click`, `dblclick`, `change`, `enter`, `select`. |
+| `on` | Event → action list: `click`, `dblclick`, `change`, `enter`, `select`, `toggle`. |
 | `origin` | Where the node's data comes from. |
 | `plan` | Status and phase in the plan. |
 | `a11y` | Role and accessible name, when they differ from the label. |

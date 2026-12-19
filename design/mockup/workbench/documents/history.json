@@ -176,6 +176,33 @@
                   }
                 ]
               }
+            },
+            {
+              "id": "history.asof",
+              "type": "Button",
+              "props": {
+                "label": "Show the project as it was then",
+                "variant": "soft",
+                "hint": "In the mockup only the status bar shows this"
+              },
+              "on": {
+                "click": [
+                  {
+                    "do": "set",
+                    "state": "asOf",
+                    "value": "{timeline[$version].rid}"
+                  },
+                  {
+                    "do": "toast",
+                    "text": "As of {timeline[$version].rid}: the status bar shows the cut. The mockup does not hide later records."
+                  }
+                ]
+              },
+              "plan": {
+                "phase": "S4",
+                "status": "planned",
+                "pulse": "src/retro.rs; journal sequence cut"
+              }
             }
           ]
         }

@@ -89,7 +89,7 @@
               "id": "graph.mode.projects",
               "type": "Button",
               "props": {
-                "label": "Other studies",
+                "label": "Other projects",
                 "active": {
                   "path": "$mode",
                   "eq": "Projects"

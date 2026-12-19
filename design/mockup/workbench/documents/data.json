@@ -59,28 +59,114 @@
               }
             },
             {
-              "id": "data.import",
+              "id": "data.about",
               "type": "Button",
               "props": {
-                "label": "Open the data file",
-                "variant": "soft"
+                "label": "What is in this file?",
+                "variant": "soft",
+                "active": {
+                  "path": "$dataAbout",
+                  "truthy": true
+                }
               },
               "on": {
                 "click": [
                   {
-                    "do": "dialog",
-                    "id": "csv"
+                    "do": "toggle",
+                    "state": "dataAbout"
                   }
                 ]
               },
-              "origin": "absent",
+              "origin": "simulated",
               "plan": {
-                "phase": "out",
-                "status": "out",
-                "note": "Local CSV outside a study is not read; PULSE reads data through a solution."
+                "phase": "S2",
+                "status": "planned",
+                "pulse": "src/rules.rs Method; src/solution/source.rs preview",
+                "note": "docs/DATA-TYPES-PL.md: a data type declared by the research itself."
               }
             }
           ]
+        },
+        {
+          "id": "data.type",
+          "type": "Card",
+          "props": {
+            "icon": "grid",
+            "title": "What is in this file"
+          },
+          "when": {
+            "path": "$dataAbout",
+            "truthy": true
+          },
+          "slots": {
+            "actions": [
+              {
+                "type": "OriginBadge",
+                "props": {
+                  "origin": "simulated",
+                  "source": "{datatype.source}"
+                }
+              }
+            ],
+            "body": [
+              {
+                "type": "Text",
+                "props": {
+                  "text": "{datatype.text}",
+                  "style": "p"
+                }
+              },
+              {
+                "id": "data.type.columns",
+                "type": "Table",
+                "props": {
+                  "rows": "datatype.columns",
+                  "as": "v",
+                  "columns": [
+                    {
+                      "label": "Column",
+                      "text": "{@v.name}",
+                      "align": "left"
+                    },
+                    {
+                      "label": "What it is",
+                      "text": "{@v.title}",
+                      "align": "left"
+                    },
+                    {
+                      "label": "Kind of value",
+                      "text": "{@v.kind}",
+                      "align": "left"
+                    },
+                    {
+                      "label": "Unit",
+                      "text": "{@v.unit}",
+                      "align": "left"
+                    },
+                    {
+                      "label": "May be empty",
+                      "text": "{@v.empty}",
+                      "align": "left"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "Text",
+                "props": {
+                  "text": "{datatype.formats}",
+                  "style": "small",
+                  "tone": "mut"
+                }
+              }
+            ]
+          },
+          "origin": "simulated",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "note": "docs/DATA-TYPES-PL.md"
+          }
         },
         {
           "type": "Text",

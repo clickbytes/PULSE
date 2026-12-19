@@ -206,6 +206,7 @@
               "dblclick",
               "change",
               "enter",
+              "toggle",
               "select"
             ]
           },

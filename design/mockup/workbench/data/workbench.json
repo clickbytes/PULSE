@@ -10,7 +10,7 @@
       "icon": "flask",
       "color": "mut",
       "crumb": "Start page",
-      "rev": "Study SEED",
+      "rev": "Project SEED",
       "selects": "SEED",
       "problem": ""
     },
@@ -18,8 +18,8 @@
       "label": "Map of connections",
       "icon": "branch",
       "color": "mut",
-      "crumb": "Map of connections",
-      "rev": "Study SEED",
+      "crumb": "SEED › Map of connections",
+      "rev": "Project SEED",
       "selects": "C-017",
       "problem": ""
     },
@@ -27,7 +27,7 @@
       "label": "History of claim C-017",
       "icon": "clock",
       "color": "mut",
-      "crumb": "Claim C-017 › history",
+      "crumb": "SEED › Claim C-017 › history",
       "rev": "History of claim C-017",
       "selects": "C-017",
       "problem": ""
@@ -36,7 +36,7 @@
       "label": "Measurements · D-031",
       "icon": "grid",
       "color": "kind-dataset",
-      "crumb": "Data set D-031 › measurements",
+      "crumb": "SEED › Data set D-031 › measurements",
       "rev": "Data set D-031",
       "selects": "D-031",
       "problem": ""
@@ -45,25 +45,16 @@
       "label": "Formula (example)",
       "icon": "code",
       "color": "kind-model",
-      "crumb": "Formula M-01 (example only)",
+      "crumb": "SEED › Formula M-01 (example only)",
       "rev": "Formula M-01 (example only)",
       "selects": "M-01",
-      "problem": ""
-    },
-    "Import": {
-      "label": "Table viewer (old prototype)",
-      "icon": "file",
-      "color": "mut",
-      "crumb": "Table from a local file (old prototype)",
-      "rev": "no version",
-      "selects": "D-031",
       "problem": ""
     },
     "C-017": {
       "label": "Claim C-017",
       "icon": "target",
       "color": "kind-claim",
-      "crumb": "Claim C-017 › version 2",
+      "crumb": "SEED › Claim C-017 › version 2",
       "rev": "Claim C-017, version 2",
       "selects": "C-017",
       "problem": ""
@@ -72,7 +63,7 @@
       "label": "Result F-042",
       "icon": "check",
       "color": "kind-finding",
-      "crumb": "Results › F-042",
+      "crumb": "SEED › Results › F-042",
       "rev": "Result F-042 (only described)",
       "selects": "F-042",
       "problem": ""
@@ -81,7 +72,7 @@
       "label": "Result F-057",
       "icon": "alert",
       "color": "kind-conflict",
-      "crumb": "Results › F-057",
+      "crumb": "SEED › Results › F-057",
       "rev": "Result F-057 (only described)",
       "selects": "F-057",
       "problem": ""
@@ -90,7 +81,7 @@
       "label": "Run RUN-031",
       "icon": "play",
       "color": "kind-run",
-      "crumb": "Runs › RUN-031 (only described)",
+      "crumb": "SEED › Runs › RUN-031 (only described)",
       "rev": "Run RUN-031 (only described)",
       "selects": "R-031",
       "problem": ""
@@ -99,7 +90,7 @@
       "label": "Run RUN-041",
       "icon": "play",
       "color": "kind-run",
-      "crumb": "Runs › RUN-041 (only described)",
+      "crumb": "SEED › Runs › RUN-041 (only described)",
       "rev": "Run RUN-041 (only described)",
       "selects": "R-041",
       "problem": ""
@@ -108,7 +99,7 @@
       "label": "Data set D-031",
       "icon": "grid",
       "color": "kind-dataset",
-      "crumb": "Data sets › D-031",
+      "crumb": "SEED › Data sets › D-031",
       "rev": "Data set D-031",
       "selects": "D-031",
       "problem": ""
@@ -117,7 +108,7 @@
       "label": "Experiment EXP-03",
       "icon": "flask",
       "color": "kind-experiment",
-      "crumb": "Methods › EXP-03",
+      "crumb": "SEED › Methods › EXP-03",
       "rev": "Experiment EXP-03 (only described)",
       "selects": "EXP-03",
       "problem": ""
@@ -126,7 +117,7 @@
       "label": "Hypothesis H-03",
       "icon": "branch",
       "color": "kind-hypothesis",
-      "crumb": "Hypotheses › H-03",
+      "crumb": "SEED › Hypotheses › H-03",
       "rev": "Hypothesis H-03 (no record of it)",
       "selects": "H-03",
       "problem": ""
@@ -135,61 +126,25 @@
       "label": "Formula M-01",
       "icon": "code",
       "color": "kind-model",
-      "crumb": "Formula M-01 (example only)",
+      "crumb": "SEED › Formula M-01 (example only)",
       "rev": "Formula M-01 (example only)",
       "selects": "M-01",
       "problem": ""
     },
     "SEED": {
-      "label": "Study SEED",
+      "label": "Project SEED",
       "icon": "cube",
       "color": "kind-project",
-      "crumb": "Study SEED",
-      "rev": "Study SEED",
+      "crumb": "SEED › overview",
+      "rev": "Project SEED",
       "selects": "SEED",
-      "problem": ""
-    },
-    "SEED-G": {
-      "label": "Study SEED-G",
-      "icon": "cube",
-      "color": "kind-project",
-      "crumb": "Other studies (old prototype) › SEED-G",
-      "rev": "old prototype only",
-      "selects": "SEED-G",
-      "problem": ""
-    },
-    "AVED": {
-      "label": "Study AVED",
-      "icon": "cube",
-      "color": "kind-project",
-      "crumb": "Other studies (old prototype) › AVED",
-      "rev": "old prototype only",
-      "selects": "AVED",
-      "problem": ""
-    },
-    "MATTER": {
-      "label": "Study MATTER",
-      "icon": "cube",
-      "color": "kind-project",
-      "crumb": "Other studies (old prototype) › MATTER",
-      "rev": "old prototype only",
-      "selects": "MATTER",
-      "problem": ""
-    },
-    "BABE": {
-      "label": "Study BABE",
-      "icon": "cube",
-      "color": "kind-project",
-      "crumb": "Other studies (old prototype) › BABE",
-      "rev": "old prototype only",
-      "selects": "BABE",
       "problem": ""
     },
     "Compare": {
       "label": "Compare version 1 and 2",
       "icon": "panel",
       "color": "kind-claim",
-      "crumb": "Claim C-017 › compare version 1 and version 2",
+      "crumb": "SEED › Claim C-017 › compare version 1 and version 2",
       "rev": "Claim C-017, versions 1 and 2",
       "selects": "C-017",
       "problem": ""
@@ -198,7 +153,7 @@
       "label": "To review",
       "icon": "inbox",
       "color": "mut",
-      "crumb": "To review › waiting for your judgement",
+      "crumb": "SEED › To review › waiting for your judgement",
       "rev": "Claim C-017, version 2 · waiting for your judgement",
       "selects": "C-017",
       "problem": ""
@@ -210,6 +165,24 @@
       "crumb": "Help",
       "rev": "Help",
       "selects": "SEED",
+      "problem": ""
+    },
+    "SYNAPSE": {
+      "label": "Project SYNAPSE",
+      "icon": "cube",
+      "color": "kind-project",
+      "crumb": "SYNAPSE › overview",
+      "rev": "Project SYNAPSE",
+      "selects": "SYNAPSE",
+      "problem": ""
+    },
+    "Lab": {
+      "label": "Lab overview",
+      "icon": "folder",
+      "color": "mut",
+      "crumb": "Overview",
+      "rev": "Lab SEED + SYNAPSE",
+      "selects": "lab",
       "problem": ""
     }
   },
@@ -616,7 +589,7 @@
         "note": "The numbers count checks that gave an answer. Runs that are only described and checks not run yet are counted apart: they gave no answer. Within the limit at the points checked does not prove it holds everywhere.",
         "origin": "computed",
         "source": "fixtures/seed/expected.json; fixtures/synapse/expected.json",
-        "statusText": "Checks: 1 within the limit, 2 over, 4 not done · from the files, not a saved run",
+        "statusText": "Lab checks: 1 within the limit, 2 over, 4 not done · from the files, not a saved run",
         "statusHint": "PULSE terms: within threshold, above threshold, stale. PULSE works the checks out again whenever it reads the files and saves no check run, so there is no time of a last check. “Not done” counts checks that cannot be calculated, runs that are only described and checks not run yet.",
         "attentionHint": "2 over the limit"
       },
@@ -630,11 +603,11 @@
         "total": 4,
         "attention": 3,
         "line": "0 within the limit · 1 over the limit · 2 out of date · 1 cannot be calculated · 2 only described · 1 not run yet",
-        "coverage": "Example only: after the data file changed, the two checks on study SEED are out of date. Study SYNAPSE is not affected. The old values are kept; the mockup calculates no new ones.",
+        "coverage": "Example only: after the data file changed, the two checks on project SEED are out of date. Project SYNAPSE is not affected. The old values are kept; the mockup calculates no new ones.",
         "note": "Out of date means the data changed after the check, not that the answer is wrong. Within the limit at the points checked does not prove it holds everywhere.",
         "origin": "simulated",
         "source": "HYPOTHETICAL: no newer seed.csv exists in fixtures/seed. Rule it would follow: Observation.input_hash and FrozenInput.hash (src/verification.rs) compared with the hash of the current file. Switch: state seedCsv.",
-        "statusText": "Checks: 1 over the limit, 2 out of date, 4 not done · from the files, not a saved run",
+        "statusText": "Lab checks: 1 over the limit, 2 out of date, 4 not done · from the files, not a saved run",
         "statusHint": "PULSE terms: within threshold, above threshold, stale. PULSE works the checks out again whenever it reads the files and saves no check run, so there is no time of a last check. “Not done” counts checks that cannot be calculated, runs that are only described and checks not run yet.",
         "attentionHint": "1 over the limit, 2 out of date"
       }
@@ -661,12 +634,12 @@
         "anc": "",
         "level": 0,
         "state": "above",
-        "label": "Study SEED · the rule “compare with exp(s), limit 0.2%”",
+        "label": "Project SEED · the rule “compare with exp(s), limit 0.2%”",
         "detail": "2 claim versions, 1 over the limit",
         "origin": "computed",
         "source": "fixtures/seed/expected.json",
         "leaf": false,
-        "flat": "Study SEED · the rule “compare with exp(s), limit 0.2%”",
+        "flat": "Project SEED · the rule “compare with exp(s), limit 0.2%”",
         "rerun": false,
         "kind": "",
         "mode": "recorded"
@@ -698,7 +671,7 @@
         "origin": "computed",
         "source": "fixtures/seed/expected.json coarse.count 9, maximum_abs 0.16, no exceedance",
         "leaf": true,
-        "flat": "Study SEED · coarse grid",
+        "flat": "Project SEED · coarse grid",
         "rerun": true,
         "kind": "compares values with the limit at the points of the claim",
         "mode": "recorded",
@@ -719,7 +692,7 @@
         "origin": "computed",
         "source": "fixtures/seed/expected.json fine.exceeds [S013], sample S013 = 0.34",
         "leaf": true,
-        "flat": "Study SEED · fine grid",
+        "flat": "Project SEED · fine grid",
         "rerun": true,
         "kind": "compares values with the limit at the points of the claim",
         "mode": "recorded",
@@ -736,12 +709,12 @@
         "anc": "",
         "level": 0,
         "state": "stale",
-        "label": "Study SEED · the rule “compare with exp(s), limit 0.2%”",
+        "label": "Project SEED · the rule “compare with exp(s), limit 0.2%”",
         "detail": "2 checks out of date (example only)",
         "origin": "simulated",
         "source": "HYPOTHETICAL: no newer seed.csv exists in fixtures/seed. Rule it would follow: Observation.input_hash and FrozenInput.hash (src/verification.rs) compared with the hash of the current file. Switch: state seedCsv.",
         "leaf": false,
-        "flat": "Study SEED · the rule “compare with exp(s), limit 0.2%”",
+        "flat": "Project SEED · the rule “compare with exp(s), limit 0.2%”",
         "rerun": false,
         "kind": "",
         "mode": "reimported"
@@ -773,7 +746,7 @@
         "origin": "simulated",
         "source": "HYPOTHETICAL: no newer seed.csv exists in fixtures/seed. Rule it would follow: Observation.input_hash and FrozenInput.hash (src/verification.rs) compared with the hash of the current file. Switch: state seedCsv.",
         "leaf": true,
-        "flat": "Study SEED · coarse grid",
+        "flat": "Project SEED · coarse grid",
         "rerun": true,
         "kind": "compares values with the limit at the points of the claim",
         "mode": "reimported",
@@ -794,7 +767,7 @@
         "origin": "simulated",
         "source": "HYPOTHETICAL: no newer seed.csv exists in fixtures/seed. Rule it would follow: Observation.input_hash and FrozenInput.hash (src/verification.rs) compared with the hash of the current file. Switch: state seedCsv.",
         "leaf": true,
-        "flat": "Study SEED · fine grid",
+        "flat": "Project SEED · fine grid",
         "rerun": true,
         "kind": "compares values with the limit at the points of the claim",
         "mode": "reimported",
@@ -816,7 +789,7 @@
         "origin": "computed",
         "source": "fixtures/seed/history.json revision_history[0] records only the scope 'sampled points'; no threshold for @1",
         "leaf": true,
-        "flat": "Study SEED · claim C-017, version 1",
+        "flat": "Project SEED · claim C-017, version 1",
         "rerun": false,
         "kind": "compares values with the limit at the points of the claim",
         "mode": "both",
@@ -836,7 +809,7 @@
         "origin": "declared",
         "source": "fixtures/seed/history.json relations[2] 'one observable only'; H-03 has no record",
         "leaf": true,
-        "flat": "Study SEED · hypothesis H-03",
+        "flat": "Project SEED · hypothesis H-03",
         "rerun": false,
         "kind": "",
         "mode": "both",
@@ -872,7 +845,7 @@
         "origin": "declared",
         "source": "fixtures/seed/history.json runs[0]",
         "leaf": true,
-        "flat": "Study SEED · run RUN-031",
+        "flat": "Project SEED · run RUN-031",
         "rerun": false,
         "kind": "",
         "mode": "both",
@@ -892,7 +865,7 @@
         "origin": "declared",
         "source": "fixtures/seed/history.json runs[1]",
         "leaf": true,
-        "flat": "Study SEED · run RUN-041",
+        "flat": "Project SEED · run RUN-041",
         "rerun": false,
         "kind": "",
         "mode": "both",
@@ -912,10 +885,14 @@
         "origin": "computed",
         "source": "fixtures/synapse/expected.json",
         "leaf": false,
-        "flat": "Study SYNAPSE · rule “stay within the time budget”",
+        "flat": "Project SYNAPSE · rule “stay within the time budget”",
         "rerun": false,
         "kind": "",
-        "mode": "both"
+        "mode": "both",
+        "opens": {
+          "doc": "SYNAPSE",
+          "selection": "SYNAPSE"
+        }
       },
       {
         "key": "ck.synb",
@@ -931,7 +908,11 @@
         "flat": "Claim C-017 of SYNAPSE · time budget",
         "rerun": false,
         "kind": "",
-        "mode": "both"
+        "mode": "both",
+        "opens": {
+          "doc": "SYNAPSE",
+          "selection": "SYNAPSE"
+        }
       },
       {
         "key": "ck.synall",
@@ -947,7 +928,11 @@
         "flat": "SYNAPSE project · all points",
         "rerun": true,
         "kind": "compares values with the limit at the points of the claim",
-        "mode": "both"
+        "mode": "both",
+        "opens": {
+          "doc": "SYNAPSE",
+          "selection": "SYNAPSE"
+        }
       }
     ],
     "origin": "computed",
@@ -1696,11 +1681,41 @@
         "selection": "C-017",
         "origin": "computed",
         "source": "fixtures/seed/history.json"
+      },
+      {
+        "label": "Lab overview",
+        "detail": "SEED + SYNAPSE · 2 projects",
+        "icon": "folder",
+        "color": "kind-project",
+        "doc": "Lab",
+        "selection": "lab",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json"
+      },
+      {
+        "label": "Project SEED",
+        "detail": "overview · its claim is challenged",
+        "icon": "cube",
+        "color": "kind-project",
+        "doc": "SEED",
+        "selection": "SEED",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json"
+      },
+      {
+        "label": "Project SYNAPSE",
+        "detail": "overview · 1 point over the limit",
+        "icon": "cube",
+        "color": "kind-project",
+        "doc": "SYNAPSE",
+        "selection": "SYNAPSE",
+        "origin": "recorded",
+        "source": "docs/examples/experiments/history.solution.json"
       }
     ],
     "run": [
       {
-        "label": "Show the study",
+        "label": "Show the project",
         "shortcut": "Ctrl+Shift+E",
         "icon": "folder",
         "cmd": "explorer",
@@ -1950,6 +1965,56 @@
       {
         "label": "How to read this screen",
         "icon": "flask"
+      }
+    ],
+    "SEED": [
+      {
+        "label": "The question",
+        "icon": "search"
+      },
+      {
+        "label": "What is claimed",
+        "icon": "target"
+      },
+      {
+        "label": "Needs your decision",
+        "icon": "alert"
+      },
+      {
+        "label": "How it is tested",
+        "icon": "flask"
+      },
+      {
+        "label": "What it is built from",
+        "icon": "folder"
+      }
+    ],
+    "SYNAPSE": [
+      {
+        "label": "The question",
+        "icon": "search"
+      },
+      {
+        "label": "What is claimed",
+        "icon": "target"
+      },
+      {
+        "label": "How it is tested",
+        "icon": "flask"
+      },
+      {
+        "label": "What it is built from",
+        "icon": "folder"
+      }
+    ],
+    "Lab": [
+      {
+        "label": "SEED",
+        "icon": "cube"
+      },
+      {
+        "label": "SYNAPSE",
+        "icon": "cube"
       }
     ]
   },
@@ -2336,6 +2401,9 @@
   "objects": {
     "C-017": {
       "chip": "C-017",
+      "name": "Follows exp(s) within 0.2%",
+      "say": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+      "sayOrigin": "simulated",
       "color": "kind-claim",
       "kind": "Claim",
       "icon": "target",
@@ -2354,7 +2422,8 @@
           "note": "only some of the points",
           "origin": "declared",
           "source": "fixtures/seed/history.json relations[0]",
-          "doc": "F-042"
+          "doc": "F-042",
+          "group": "SEED/r"
         },
         {
           "text": "← disagrees with",
@@ -2362,7 +2431,8 @@
           "note": "point S013",
           "origin": "declared",
           "source": "fixtures/seed/history.json relations[1]",
-          "doc": "F-057"
+          "doc": "F-057",
+          "group": "SEED/r"
         },
         {
           "text": "is tested by",
@@ -2370,7 +2440,8 @@
           "note": "one observable only",
           "origin": "declared",
           "source": "fixtures/seed/history.json relations[2]",
-          "doc": "H-03"
+          "doc": "H-03",
+          "group": "SEED/q"
         },
         {
           "text": "← earlier version",
@@ -2378,12 +2449,16 @@
           "note": "applied to sampled points",
           "origin": "declared",
           "source": "fixtures/seed/history.json revision_history[0]",
-          "doc": "Compare"
+          "doc": "Compare",
+          "group": ""
         }
       ]
     },
     "F-042": {
       "chip": "F-042",
+      "name": "Coarse grid fits",
+      "say": "At the 9 points of the coarse grid the differences stay within the limit.",
+      "sayOrigin": "",
       "color": "kind-finding",
       "kind": "Result",
       "icon": "check",
@@ -2402,7 +2477,8 @@
           "note": "only some of the points",
           "origin": "declared",
           "source": "fixtures/seed/history.json relations[0]",
-          "doc": "C-017"
+          "doc": "C-017",
+          "group": "SEED/c"
         },
         {
           "text": "← came from",
@@ -2410,7 +2486,8 @@
           "note": "only described",
           "origin": "declared",
           "source": "fixtures/seed/history.json runs[0]",
-          "doc": "R-031"
+          "doc": "R-031",
+          "group": "SEED/e"
         },
         {
           "text": "uses the same data as",
@@ -2418,12 +2495,16 @@
           "note": "9 points (RUN-031 is part of RUN-041)",
           "origin": "computed",
           "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views",
-          "doc": "F-057"
+          "doc": "F-057",
+          "group": "SEED/r"
         }
       ]
     },
     "F-057": {
       "chip": "F-057",
+      "name": "Fine grid breaks at S013",
+      "say": "One of the 17 points of the fine grid is over the limit.",
+      "sayOrigin": "",
       "color": "kind-conflict",
       "kind": "Result",
       "icon": "alert",
@@ -2442,7 +2523,8 @@
           "note": "point S013",
           "origin": "declared",
           "source": "fixtures/seed/history.json relations[1]",
-          "doc": "C-017"
+          "doc": "C-017",
+          "group": "SEED/c"
         },
         {
           "text": "← came from",
@@ -2450,7 +2532,8 @@
           "note": "only described",
           "origin": "declared",
           "source": "fixtures/seed/history.json runs[1]",
-          "doc": "R-041"
+          "doc": "R-041",
+          "group": "SEED/e"
         },
         {
           "text": "at point",
@@ -2458,12 +2541,16 @@
           "note": "+0.34%",
           "origin": "computed",
           "source": "fixtures/seed/expected.json",
-          "doc": "Data"
+          "doc": "Data",
+          "group": "SEED/d"
         }
       ]
     },
     "R-031": {
       "chip": "RUN-031",
+      "name": "Coarse run",
+      "say": "A check at 9 points.",
+      "sayOrigin": "",
       "color": "kind-run",
       "kind": "Run",
       "icon": "play",
@@ -2482,7 +2569,8 @@
           "note": "",
           "origin": "declared",
           "source": "fixtures/seed/history.json runs[0].finding",
-          "doc": "F-042"
+          "doc": "F-042",
+          "group": "SEED/r"
         },
         {
           "text": "reads the grid",
@@ -2490,7 +2578,8 @@
           "note": "9 of 17 points",
           "origin": "recorded",
           "source": "fixtures/seed/manifest.json views.coarse",
-          "doc": "Data"
+          "doc": "Data",
+          "group": "SEED/d"
         },
         {
           "text": "uses the same data as",
@@ -2498,12 +2587,16 @@
           "note": "9 points",
           "origin": "computed",
           "source": "fixtures/seed/history.json runs[1].shared_inputs",
-          "doc": "R-041"
+          "doc": "R-041",
+          "group": "SEED/e"
         }
       ]
     },
     "R-041": {
       "chip": "RUN-041",
+      "name": "Fine run",
+      "say": "A check at 17 points: the same 9 as the coarse run and 8 new ones.",
+      "sayOrigin": "",
       "color": "kind-run",
       "kind": "Run",
       "icon": "play",
@@ -2522,7 +2615,8 @@
           "note": "S013",
           "origin": "declared",
           "source": "fixtures/seed/history.json runs[1].finding",
-          "doc": "F-057"
+          "doc": "F-057",
+          "group": "SEED/r"
         },
         {
           "text": "reads the grid",
@@ -2530,7 +2624,8 @@
           "note": "all 17 points",
           "origin": "recorded",
           "source": "fixtures/seed/manifest.json views.fine",
-          "doc": "Data"
+          "doc": "Data",
+          "group": "SEED/d"
         },
         {
           "text": "uses the same data as",
@@ -2538,12 +2633,16 @@
           "note": "9 points: not separate confirmations",
           "origin": "declared",
           "source": "fixtures/seed/history.json runs[1].shared_inputs",
-          "doc": "R-031"
+          "doc": "R-031",
+          "group": "SEED/e"
         }
       ]
     },
     "D-031": {
       "chip": "D-031",
+      "name": "seed.csv",
+      "say": "17 measured values for s from −0.02 to 0.02.",
+      "sayOrigin": "",
       "color": "kind-dataset",
       "kind": "Data set",
       "icon": "grid",
@@ -2562,7 +2661,8 @@
           "note": "9 points",
           "origin": "recorded",
           "source": "fixtures/seed/manifest.json views.coarse",
-          "doc": "Data"
+          "doc": "Data",
+          "group": "SEED/d"
         },
         {
           "text": "→ grid",
@@ -2570,7 +2670,8 @@
           "note": "17 points",
           "origin": "recorded",
           "source": "fixtures/seed/manifest.json views.fine",
-          "doc": "Data"
+          "doc": "Data",
+          "group": "SEED/d"
         },
         {
           "text": "→ read by run",
@@ -2578,7 +2679,8 @@
           "note": "only described",
           "origin": "declared",
           "source": "fixtures/seed/history.json runs[0]",
-          "doc": "R-031"
+          "doc": "R-031",
+          "group": "SEED/e"
         },
         {
           "text": "→ read by run",
@@ -2586,12 +2688,16 @@
           "note": "only described",
           "origin": "declared",
           "source": "fixtures/seed/history.json runs[1]",
-          "doc": "R-041"
+          "doc": "R-041",
+          "group": "SEED/e"
         }
       ]
     },
     "S013": {
       "chip": "S013",
+      "name": "Point S013",
+      "say": "The one point where the measured value is too far from exp(s).",
+      "sayOrigin": "",
       "color": "kind-dataset",
       "kind": "Point",
       "icon": "target",
@@ -2610,7 +2716,8 @@
           "note": "17 points",
           "origin": "recorded",
           "source": "fixtures/seed/manifest.json views.fine",
-          "doc": "Data"
+          "doc": "Data",
+          "group": "SEED/d"
         },
         {
           "text": "← result disagrees with claim C-017",
@@ -2618,7 +2725,8 @@
           "note": "reason given: point S013",
           "origin": "declared",
           "source": "fixtures/seed/history.json relations[1]",
-          "doc": "F-057"
+          "doc": "F-057",
+          "group": "SEED/r"
         },
         {
           "text": "checked with",
@@ -2626,12 +2734,16 @@
           "note": "",
           "origin": "computed",
           "source": "fixtures/seed/manifest.json",
-          "doc": "Data"
+          "doc": "Data",
+          "group": "SEED/d"
         }
       ]
     },
     "H-03": {
       "chip": "H-03",
+      "name": "Hypothesis H-03",
+      "say": "The history file says that claim C-017 tests H-03, but no file explains what H-03 is.",
+      "sayOrigin": "",
       "color": "kind-hypothesis",
       "kind": "Hypothesis",
       "icon": "branch",
@@ -2650,7 +2762,8 @@
           "note": "one observable only",
           "origin": "declared",
           "source": "fixtures/seed/history.json relations[2]",
-          "doc": "C-017"
+          "doc": "C-017",
+          "group": "SEED/c"
         }
       ]
     }
@@ -3013,7 +3126,7 @@
         "doc": "Review"
       },
       {
-        "group": "Other studies",
+        "group": "Other projects",
         "icon": "cube",
         "label": "No claim of another project is known to depend on it",
         "detail": "PULSE has no ‘depends on’ link from claim C-017 to another project. The old prototype draws one; that is an example only.",
@@ -3022,7 +3135,7 @@
         "doc": "Graph"
       },
       {
-        "group": "Other studies",
+        "group": "Other projects",
         "icon": "cube",
         "label": "The SYNAPSE project has its own claim C-017",
         "detail": "“Each workload stays within its latency budget.” Same name, another project: not a dependent",
@@ -3036,7 +3149,7 @@
   },
   "refs": {
     "C-017": {
-      "count": "11 references in 5 groups, and 1 result of another study with the same alias",
+      "count": "11 references in 5 groups, and 1 result of another project with the same alias",
       "groups": [
         {
           "label": "Where it is written",
@@ -3186,15 +3299,15 @@
           ]
         },
         {
-          "label": "Another study (not the same claim)",
+          "label": "Another project (not the same claim)",
           "icon": "cube",
           "color": "",
           "items": [
             {
               "label": "SYNAPSE · claim C-017",
               "detail": "a different claim with the same name: “Each workload stays within its latency budget.”",
-              "doc": "Start",
-              "selection": "SEED",
+              "doc": "SYNAPSE",
+              "selection": "SYNAPSE/C-017",
               "origin": "recorded",
               "source": "fixtures/synapse/manifest.json",
               "icon": "cube",
@@ -3205,7 +3318,7 @@
       ]
     },
     "S013": {
-      "count": "4 references in 4 groups, and 1 result of another study with the same id",
+      "count": "4 references in 4 groups, and 1 result of another project with the same id",
       "groups": [
         {
           "label": "Where it is written",
@@ -3279,15 +3392,15 @@
           ]
         },
         {
-          "label": "Another study (not the same point)",
+          "label": "Another project (not the same point)",
           "icon": "cube",
           "color": "",
           "items": [
             {
               "label": "SYNAPSE · point S013",
               "detail": "a different point with the same name: small, 4 ms, budget 5 ms",
-              "doc": "Start",
-              "selection": "SEED",
+              "doc": "SYNAPSE",
+              "selection": "SYNAPSE/D-031",
               "origin": "recorded",
               "source": "fixtures/synapse/synapse.csv; fixtures/synapse/expected.json",
               "icon": "cube",
@@ -3457,7 +3570,7 @@
       {
         "name": "SEED",
         "detail": "Physics · made-up test data",
-        "kind": "study",
+        "kind": "project",
         "icon": "cube",
         "path": "fixtures/seed",
         "open": true,
@@ -3467,7 +3580,7 @@
       {
         "name": "SYNAPSE",
         "detail": "Systems · made-up test data · 1 check over the limit",
-        "kind": "study",
+        "kind": "project",
         "icon": "cube",
         "path": "fixtures/synapse",
         "open": false,
@@ -3495,8 +3608,8 @@
         "source": "fixtures/real/expected_registry.json"
       }
     ],
-    "recentNote": "PULSE keeps registrations and bookmarks, not a list of recent studies; this list is an example only. (src/solution/startup.rs)",
-    "headline": "Your study: SEED — made-up test data for trying PULSE",
+    "recentNote": "PULSE keeps registrations and bookmarks, not a list of recent projects; this list is an example only. (src/solution/startup.rs)",
+    "headline": "Your project: SEED — made-up test data for trying PULSE",
     "continue": {
       "label": "Continue where you left off",
       "detail": "Opens claim C-017 at point S013",
@@ -3539,7 +3652,7 @@
     },
     {
       "keys": "Ctrl+Shift+E",
-      "text": "Show the study",
+      "text": "Show the project",
       "modelled": true
     },
     {
@@ -4308,7 +4421,7 @@
       "count": 6
     },
     "C-017": {
-      "text": "Written in the study’s description file, and rewritten once; checked with the rule ‘compare with exp(s), limit 0.2%’.",
+      "text": "Written in the project’s description file, and rewritten once; checked with the rule ‘compare with exp(s), limit 0.2%’.",
       "count": 5
     },
     "F-042": {
@@ -4328,7 +4441,7 @@
       "count": 5
     },
     "D-031": {
-      "text": "The file seed.csv with 17 rows, listed in the study’s description file.",
+      "text": "The file seed.csv with 17 rows, listed in the project’s description file.",
       "count": 3
     },
     "H-03": {
@@ -4351,7 +4464,7 @@
       },
       {
         "term": "claim",
-        "meaning": "A sentence about nature that the study wants to support, for example claim C-017."
+        "meaning": "A sentence about nature that the project wants to support, for example claim C-017."
       },
       {
         "term": "version",
@@ -4367,7 +4480,7 @@
       },
       {
         "term": "only described",
-        "meaning": "Written in the study’s history file; PULSE has not run or checked it."
+        "meaning": "Written in the project’s history file; PULSE has not run or checked it."
       },
       {
         "term": "data set",
@@ -4391,7 +4504,7 @@
       },
       {
         "term": "hypothesis",
-        "meaning": "An idea the claim is meant to test, for example H-03. This study has no record of it."
+        "meaning": "An idea the claim is meant to test, for example H-03. This project has no record of it."
       },
       {
         "term": "check",
@@ -4423,7 +4536,7 @@
       },
       {
         "term": "from the files",
-        "meaning": "Written in a file of the study; PULSE only reads it."
+        "meaning": "Written in a file of the project; PULSE only reads it."
       },
       {
         "term": "example only",
@@ -4431,7 +4544,23 @@
       },
       {
         "term": "made-up test data",
-        "meaning": "The data of study SEED are invented for trying PULSE; they are not real measurements."
+        "meaning": "The data of project SEED are invented for trying PULSE; they are not real measurements."
+      },
+      {
+        "term": "◆ in the list on the left",
+        "meaning": "Something here needs your decision."
+      },
+      {
+        "term": "▲ in the list on the left",
+        "meaning": "A point is over the limit."
+      },
+      {
+        "term": "! in the list on the left",
+        "meaning": "A folder was not found on this computer. Nothing was deleted."
+      },
+      {
+        "term": "lab",
+        "meaning": "A set of projects that you open together."
       }
     ],
     "questions": [

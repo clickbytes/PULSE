@@ -14,6 +14,7 @@
     "../model/data/labs.json",
     "data/seed.json",
     "data/workbench.json",
+    "data/lab.json",
     "screens/workbench.json",
     "screens/sidebar.json",
     "screens/panel.json",
@@ -28,7 +29,8 @@
     "documents/history.json",
     "documents/data.json",
     "documents/formula.json",
-    "documents/record.json"
+    "documents/record.json",
+    "documents/project.json"
   ],
   "root": "workbench.app",
   "viewport": {
@@ -528,6 +530,73 @@
         "C-017",
         "Help"
       ]
+    },
+    "lab": {
+      "doc": "Lab",
+      "docs": [
+        "Start",
+        "C-017",
+        "Lab"
+      ],
+      "selection": "lab"
+    },
+    "project": {
+      "doc": "SEED",
+      "docs": [
+        "Start",
+        "C-017",
+        "SEED"
+      ],
+      "selection": "SEED",
+      "panelOpen": false
+    },
+    "project-synapse": {
+      "doc": "SYNAPSE",
+      "docs": [
+        "Start",
+        "C-017",
+        "SYNAPSE"
+      ],
+      "selection": "SYNAPSE",
+      "folded": {
+        "SEED": true
+      },
+      "panelOpen": false
+    },
+    "folder": {
+      "selection": "folder-seed"
+    },
+    "files": {
+      "treeMode": "files",
+      "selection": "file-csv"
+    },
+    "missing": {
+      "folders": "missing",
+      "doc": "SYNAPSE",
+      "docs": [
+        "Start",
+        "C-017",
+        "SYNAPSE"
+      ],
+      "selection": "folder-synapse",
+      "folded": {
+        "SEED": true
+      },
+      "panelOpen": false
+    },
+    "tree-card": {
+      "treeCard": "SEED/C-017"
+    },
+    "datatype": {
+      "doc": "Data",
+      "docs": [
+        "Start",
+        "C-017",
+        "Data"
+      ],
+      "selection": "D-031",
+      "dataAbout": true,
+      "panelOpen": false
     }
   },
   "scenarios": {
@@ -536,7 +605,7 @@
       "doc": "Strona startowa, widok „What changed” i przycisk „I have seen these”. Punkt odniesienia to krok R-031; w makiecie nie ma zapisanej wizyty, więc jest oznaczony jako przykład. „Widziałem” nie znaczy „oceniłem”.",
       "steps": [
         {
-          "caption": "Strona startowa. Pierwszy wiersz mówi, co to jest: „Your study: SEED — made-up test data for trying PULSE”. Główny przycisk to „Continue where you left off”. „Where you left off” to przykład w makiecie: PULSE tego jeszcze nie zapisuje (część wierszy brzmi „not written down”). „Since you last looked” pochodzi z pliku historii.",
+          "caption": "Strona startowa. Pierwszy wiersz mówi, co to jest: „Your project: SEED — made-up test data for trying PULSE”. Główny przycisk to „Continue where you left off”. „Where you left off” to przykład w makiecie: PULSE tego jeszcze nie zapisuje (część wierszy brzmi „not written down”). „Since you last looked” pochodzi z pliku historii.",
           "state": {
             "doc": "Start",
             "docs": [
@@ -874,6 +943,70 @@
             "doc": "C-017",
             "activity": "checks",
             "panelTab": "checks"
+          }
+        }
+      ]
+    },
+    "lab": {
+      "title": "S-H · Co jest w labie i czego brakuje",
+      "doc": "Drzewo labu i Details dla każdego wiersza (docs/EXPLORER-PL.md). Brak folderu to przykład: oba foldery w danych testowych istnieją.",
+      "steps": [
+        {
+          "caption": "Lab to dwa projekty otwarte razem. Kliknięcie nazwy labu otwiera tę stronę: pytanie każdego projektu, jego stan i to, czy folder się znalazł.",
+          "state": {
+            "doc": "Lab",
+            "docs": [
+              "Start",
+              "C-017",
+              "Lab"
+            ],
+            "selection": "lab",
+            "panelOpen": false
+          }
+        },
+        {
+          "caption": "Projekt rozwija się w drzewie, a po kliknięciu pokazuje przegląd: o co pyta, co twierdzi, co wymaga decyzji, jak to sprawdzono i z czego się składa. Ten sam projekt streszcza panel Details po prawej.",
+          "state": {
+            "doc": "SEED",
+            "docs": [
+              "Start",
+              "C-017",
+              "SEED"
+            ],
+            "selection": "SEED",
+            "panelOpen": false
+          }
+        },
+        {
+          "caption": "W drzewie stoi krótka nazwa. Po najechaniu myszą widać, co to dokładnie jest: najpierw prostym zdaniem, potem dokładnymi słowami z pliku.",
+          "state": {
+            "treeCard": "SEED/C-017",
+            "panelOpen": false
+          }
+        },
+        {
+          "caption": "Widok „Files” pokazuje prawdziwe pliki i to, co PULSE z nich czyta. Plik, którego PULSE nie używa, też jest widoczny, z dopiskiem „not used”.",
+          "state": {
+            "treeMode": "files",
+            "selection": "file-csv",
+            "panelOpen": false
+          }
+        },
+        {
+          "caption": "Przykład: folder projektu SYNAPSE zniknął. Znak „!” stoi przy projekcie i przy folderze. Pytanie i metoda zostają, bo są w pliku labu. PULSE mówi, gdzie szukał i że nic nie zostało usunięte.",
+          "state": {
+            "folders": "missing",
+            "doc": "SYNAPSE",
+            "docs": [
+              "Start",
+              "C-017",
+              "SYNAPSE"
+            ],
+            "selection": "folder-synapse",
+            "folded": {
+              "SEED": true
+            },
+            "panelOpen": false
           }
         }
       ]

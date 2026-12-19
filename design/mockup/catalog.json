@@ -152,18 +152,31 @@
     },
     "TreeItem": {
       "kind": "content",
-      "doc": "Row in the explorer: icon, label, optional trailing nodes (dot, count, small text).",
+      "doc": "Row in the explorer: icon, label, optional trailing nodes (dot, count, small text). In a Tree: mark is missing, decision, over or changed (one per row); innerMark shows while the row is folded; on.toggle folds it, on.click selects and opens it. summary and exact open a card on hover or focus: the plain sentence, then the exact words of the record.",
       "props": {
         "icon": "icon",
         "label": "text",
         "level": "int",
         "selected": "cond",
-        "muted": "bool",
+        "muted": "cond",
         "description": "text",
         "decoration": "tone",
         "expanded": "cond",
-        "twisty": "bool",
-        "color": "color"
+        "twisty": "cond",
+        "color": "color",
+        "key": "text",
+        "strong": "cond",
+        "mark": "text",
+        "markCount": "text",
+        "markHint": "text",
+        "innerMark": "text",
+        "innerHint": "text",
+        "kind": "text",
+        "summary": "text",
+        "summaryOrigin": "text",
+        "exact": "text",
+        "exactLabel": "text",
+        "cardOpen": "cond"
       },
       "slots": [
         "trail"
@@ -172,6 +185,31 @@
       "egui": {
         "now": "ui/src/widgets.rs tree_row",
         "target": "widgets::tree_row"
+      }
+    },
+    "Tree": {
+      "kind": "content",
+      "doc": "A tree of TreeItem rows with one tab stop. Right opens, Left closes or goes to the parent, Up, Down, Home and End move, letters find a name, Enter selects (W3C tree view pattern). Moving the focus opens nothing.",
+      "props": {
+        "label": "text"
+      },
+      "children": true,
+      "egui": {
+        "now": null,
+        "target": "widgets::tree"
+      }
+    },
+    "Mark": {
+      "kind": "content",
+      "doc": "The state mark of the lab tree, used on a page: missing, decision, over or changed. The hint is its tooltip and its name for a screen reader.",
+      "props": {
+        "mark": "text",
+        "count": "text",
+        "hint": "text"
+      },
+      "egui": {
+        "now": null,
+        "target": "widgets::mark"
       }
     },
     "Main": {

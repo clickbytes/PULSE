@@ -37,7 +37,7 @@
           "path": "$panelMax",
           "truthy": true
         },
-        "sidebarWidth": 272,
+        "sidebarWidth": 300,
         "propertiesWidth": 320,
         "panelHeight": 230,
         "panelAlign": "center"
@@ -248,7 +248,7 @@
           "type": "CommandCenter",
           "props": {
             "label": "Search or type a command",
-            "hint": "Study SEED"
+            "hint": "Lab SEED + SYNAPSE"
           },
           "on": {
             "click": [
@@ -368,7 +368,7 @@
           "type": "ActivityItem",
           "props": {
             "icon": "folder",
-            "label": "Study",
+            "label": "Lab",
             "shortcut": "Ctrl+Shift+E",
             "active": {
               "path": "$activity",
@@ -794,7 +794,7 @@
               {
                 "type": "Text",
                 "props": {
-                  "text": "{labs[$lab].area} › Study SEED › {docinfo[$doc].crumb}"
+                  "text": "{lab.name} › {docinfo[$doc].crumb}"
                 },
                 "origin": "recorded"
               }
@@ -934,7 +934,7 @@
               {
                 "type": "Text",
                 "props": {
-                  "text": "{labs[$lab].area} › Study SEED › {docinfo[$doc2].crumb}"
+                  "text": "{lab.name} › {docinfo[$doc2].crumb}"
                 },
                 "origin": "recorded"
               }
@@ -1135,11 +1135,12 @@
           {
             "type": "Use",
             "props": {
-              "template": "record.body",
+              "template": "project.body",
               "args": {
-                "k": "SEED"
+                "p": "{projects.SEED}"
               }
-            }
+            },
+            "origin": "recorded"
           }
         ],
         "Help": [
@@ -1147,6 +1148,44 @@
             "type": "Use",
             "props": {
               "template": "help.body"
+            }
+          }
+        ],
+        "SYNAPSE": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "project.body",
+              "args": {
+                "p": "{projects.SYNAPSE}"
+              }
+            },
+            "when": {
+              "path": "$folders",
+              "eq": "found"
+            },
+            "origin": "recorded"
+          },
+          {
+            "type": "Use",
+            "props": {
+              "template": "project.body",
+              "args": {
+                "p": "{projects['SYNAPSE-missing']}"
+              }
+            },
+            "when": {
+              "path": "$folders",
+              "eq": "missing"
+            },
+            "origin": "simulated"
+          }
+        ],
+        "Lab": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "project.lab"
             }
           }
         ]
@@ -1277,7 +1316,7 @@
               "options": [
                 {
                   "value": "all",
-                  "label": "Whole study"
+                  "label": "Whole lab"
                 },
                 {
                   "value": "current",
@@ -1483,7 +1522,38 @@
             "phase": "S2",
             "status": "planned"
           },
-          "note": "No “1/4” ratio that could be read as a success rate; the counts say what they count. The results are worked out from the files each time; no check run is saved."
+          "note": "No “1/4” ratio that could be read as a success rate; the counts say what they count. The results are worked out from the files each time; no check run is saved.",
+          "when": {
+            "path": "$folders",
+            "eq": "found"
+          }
+        },
+        {
+          "id": "wb.status.checks.missing",
+          "type": "StatusItem",
+          "props": {
+            "text": "{lab.checks.missing}",
+            "hint": "Example: the folder of project SYNAPSE was not found."
+          },
+          "on": {
+            "click": [
+              {
+                "do": "set",
+                "state": "activity",
+                "value": "checks"
+              }
+            ]
+          },
+          "origin": "simulated",
+          "plan": {
+            "phase": "S2",
+            "status": "planned"
+          },
+          "note": "No “1/4” ratio that could be read as a success rate; the counts say what they count. The results are worked out from the files each time; no check run is saved.",
+          "when": {
+            "path": "$folders",
+            "eq": "missing"
+          }
         },
         {
           "type": "Spacer"
@@ -1505,8 +1575,8 @@
           "type": "StatusItem",
           "props": {
             "icon": "folder",
-            "text": "{workspace.sources}",
-            "hint": "Folders of the study that PULSE found. (PULSE term: sources)"
+            "text": "{lab.status[$folders]}",
+            "hint": "Folders of the project that PULSE found. (PULSE term: sources)"
           },
           "origin": "recorded",
           "plan": {

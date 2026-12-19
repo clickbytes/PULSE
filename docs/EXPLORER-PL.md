@@ -1,8 +1,10 @@
 # Drzewo labu, panel Details i strony zamiast okienek
 
-Propozycja z 2026-12-19. Nic z niej nie jest jeszcze w makiecie ani w oknie.
+Propozycja z 2026-12-19, przyjęta tego samego dnia (O31–O33). **Część pierwsza jest w makiecie v2. W prawdziwym oknie nie ma jeszcze nic.**
 
-**Szkic do klikania:** [`design/sketches/explorer.html`](../design/sketches/explorer.html). Otwórz plik w przeglądarce. Poszczególne stany otwiera końcówka adresu: `#project`, `#lab`, `#claim`, `#files`, `#missing`, `#csv`, `#add`, `#parts`.
+**Makieta:** otwórz `design/mockup/workbench.html#scenario=lab&step=1`. Pięć kroków pokazuje lab, projekt, dymek z pełną treścią, pliki i brakujący folder.
+
+**Wcześniejszy szkic do klikania:** [`design/sketches/explorer.html`](../design/sketches/explorer.html). Otwórz plik w przeglądarce. Poszczególne stany otwiera końcówka adresu: `#project`, `#lab`, `#claim`, `#files`, `#missing`, `#csv`, `#add`, `#parts`.
 
 Punktem wyjścia są uwagi właściciela: projekty powinny być drzewem i się rozwijać, po prawej brakuje inspektora, a wzorem jest Solution Explorer z plikami i referencjami.
 
@@ -71,8 +73,9 @@ SEED + SYNAPSE                       [+] [pokaż otwartą stronę] [zwiń]
 | D3 | Najwyżej 4 poziomy. Grupy projektów (`Kind::Group`) dodają poziom tylko wtedy, gdy ktoś je założył. | VS Code: unikać głębokiego zagnieżdżania | jest | P1 |
 | D4 | Grupy w kolejności badania: pytania, tezy, eksperymenty, dane, wyniki, foldery. Pustej grupy nie widać. | RESEARCH-MODEL-PL §1 | jest | P1 |
 | D5 | Wiersz to zawsze **rzecz**. Mapa, historia i porównanie wychodzą z drzewa i są otwierane z tezy. Akcje są pod „+” i w menu. | VS Code: elementy drzewa to nie przyciski | – | P1 |
-| D6 | Najpierw opis, potem szary kod. | PLAIN-LANGUAGE-PL §4.2 | patrz E3 | P1 |
-| D7 | Jeden znak w wierszu: `!` folderu nie ma, `◆` wymaga decyzji, `▲` ponad limit, `●` zmienione od wizyty. Pierwszy pasujący wygrywa. Zwinięty wiersz pokazuje znak tego, co ma w środku. **Nie ma znaku zielonego.** | WORKBENCH-LAB-PL §5 | wyliczalne | P1 |
+| D6 | Najpierw krótka nazwa, potem szary kod. Gdy brakuje miejsca, ucinany jest kod, nie nazwa. | PLAIN-LANGUAGE-PL §4.2 | patrz E3 | P1 |
+| D6a | Po najechaniu myszą albo wejściu klawiszem otwiera się dymek: rodzaj, nazwa, kod, jedno proste zdanie, powód znaku i dokładne słowa z pliku. Dymek zostaje, gdy najedzie się na niego myszą. Esc go zamyka. | Właściciel, O33 | patrz E3 | P1 |
+| D7 | Jeden znak w wierszu: `!` folderu nie ma, `◆` wymaga decyzji, `▲` ponad limit, `●` zmienione od wizyty. Pierwszy pasujący wygrywa. Zwinięty wiersz pokazuje znak tego, co ma w środku. **Nie ma znaku zielonego.** Znaki są objaśnione pod drzewem, w dymku i w Help. | WORKBENCH-LAB-PL §5 | wyliczalne | P1 |
 | D8 | Przełącznik „By topic / Files”. | VS: Switch Views (widok Solution i Folder) | jest | P1 |
 | D9 | „Files” pokazuje też pliki, których PULSE nie używa, z dopiskiem „not used”. | Nic nie jest ukryte | jest | P2 |
 | D10 | Filtr drzewa. | VS: pole wyszukiwania nad drzewem | – | P2 |
@@ -136,7 +139,7 @@ Reguła: okienko tylko wtedy, gdy program nie może iść dalej bez odpowiedzi. 
 | Okienko prototypu | Co się z nim dzieje |
 |---|---|
 | `project` (zrzut SEED-G) | Strona **SEED overview** i panel Details |
-| `csv` (zrzut Open numeric CSV) | Strona **Look at a CSV file** (§7) |
+| `csv` (zrzut Open numeric CSV) | Na stronie pomiarów: **What is in this file?** (§7) |
 | `labs` | Strona **Lab overview** |
 | `settings`, `help` | Strony |
 | `add`, `editplan`, `ask` | Formularz na stronie projektu albo tezy, obok tego, czego dotyczy |
@@ -145,7 +148,7 @@ Reguła: okienko tylko wtedy, gdy program nie może iść dalej bez odpowiedzi. 
 | `widgets` | Poza tą propozycją. Prawdziwy odpowiednik jest w Setup („Edit dashboard”) |
 | `probe`, `connect`, `job`, `attach`, `skill`, `disabled`, `reset` | Znikają. Opisują agentów, LINKZ i dane demo, których PULSE nie ma (O7) |
 
-W makiecie v2 znikają więc cztery resztki prototypu: `job`, `probe`, `connect` i `disabled`. Piąta, `csv`, staje się stroną.
+Z makiety v2 zniknęło pięć resztek prototypu: `job`, `probe`, `connect`, `disabled` i `csv`.
 
 **Strona projektu** odpowiada po kolei na pytania czytelnika: jakie jest pytanie, co się twierdzi, co wymaga decyzji, jak to sprawdzono, z czego projekt się składa.
 
@@ -157,6 +160,8 @@ W makiecie v2 znikają więc cztery resztki prototypu: `job`, `probe`, `connect`
 | Tasks, + New task, Dev | Znikają (O7) |
 
 ## 7. Look at a CSV file
+
+**Zastąpione 2026-12-19 (O34 → O35).** Właściciel: CSV to jeden z wielu formatów, a badanie samo powinno określać format danych. Nowy projekt jest w [DATA-TYPES-PL.md](DATA-TYPES-PL.md). Ustalenia C2–C6 zostają w mocy dla podglądu pliku, który nie ma opisu.
 
 PULSE ma dwie różne potrzeby, które prototyp łączy:
 
@@ -209,18 +214,18 @@ Powód jest praktyczny: polski Excel zapisuje CSV ze średnikami i przecinkiem d
 
 Wpisane do [OWNER-DECISIONS.md](OWNER-DECISIONS.md) jako O31–O34.
 
-| Nr | Pytanie | Rekomendacja |
+| Nr | Pytanie | Decyzja z 2026-12-19 |
 |---|---|---|
-| E1 = O31 | Drzewo labu, Details dla każdego węzła i strony zamiast okienek (§3–§6)? | Tak |
-| E2 = O32 | Słowo „Project” zamiast „Study”? Słownik ma dziś „Study”, a właściciel i VS mówią „projekt”. | „Project” |
-| E3 = O33 | Krótkie nazwy rzeczy („Within 0.2% of exp(s)”)? Pliki ich dziś nie mają. Szkic używa przykładowych. | Tak, jako pole nieobowiązkowe. Bez niego drzewo pokazuje początek pełnej treści. To zmiana formatu: plik labu odrzuca nieznane pola. |
-| E4 = O34 | Strona „Look at a CSV file”? To nowa funkcja poza zapisem badań. | Tak, ale po drzewie i Details |
+| E1 = O31 | Drzewo labu, Details dla każdego węzła i strony zamiast okienek (§3–§6)? | **Tak** |
+| E2 = O32 | Słowo „Project” zamiast „Study”? | **„Project”**, czyli projekt badawczy. Oba słowa znaczą to samo. |
+| E3 = O33 | Krótkie nazwy rzeczy („Within 0.2% of exp(s)”)? Pliki ich dziś nie mają. Szkic używa przykładowych. | **Tak, a po najechaniu dokładnie co to jest i streszczenie zrozumiałe dla każdego.** Oba pola są nieobowiązkowe. Bez nich drzewo pokazuje początek pełnej treści. To zmiana formatu: plik labu odrzuca nieznane pola. |
+| E4 = O34 | Strona „Look at a CSV file”? To nowa funkcja poza zapisem badań. | **Inaczej:** typ danych opisuje samo badanie (O35) |
 
 ## 11. Kolejność
 
-1. **Makieta v2, część pierwsza:** D1–D8, D12, D15, R1–R3, S1–S4, strony projektu i labu, usunięcie czterech resztek prototypu.
-2. **Test czytelnika** tym samym zestawem pytań co w PLAIN-LANGUAGE-PL §8. Dochodzi pytanie „Jakie projekty są w labie i czy czegoś brakuje?”, poza progiem, żeby wynik dał się porównać.
-3. **Makieta v2, część druga:** pozostałe P2 i strona CSV.
+1. **Zrobione 2026-12-19. Makieta v2, część pierwsza:** D1–D8, D12, D15, R1–R3, S1–S4, strony projektu i labu, bez pięciu okienek prototypu. Przy okazji weszły D9 (pliki nieużywane), S5, S6 i S7.
+2. **Zrobione 2026-12-19. Test czytelnika:** 6 z 7 dobrych odpowiedzi, wynik w PLAIN-LANGUAGE-PL §8. Pytania o drzewo stały poza progiem, żeby wynik dał się porównać z poprzednimi.
+3. **Makieta v2, część druga:** pozostałe P2, czyli filtr drzewa, „pokaż otwartą stronę”, karta podglądu, menu i „+”, „Show only this project”.
 4. **Prawdziwe okno:** projekcja drzewa w `src/solution/`, potem lewy pasek zamiast `browser` w `board.rs`, potem Details.
 
 ## 12. Poprawki do wcześniejszej wypowiedzi
