@@ -1,4 +1,5 @@
 use eframe::egui;
+use egui_kittest::kittest::NodeT;
 use egui_kittest::{kittest::Queryable, Harness};
 use pulse_ui::PulseApp;
 use std::{fs, path::Path, time::Duration};
@@ -54,10 +55,17 @@ fn press(h: &mut Harness<'_, PulseApp>, caption: &str) {
 fn narrow_study_back_returns_to_the_browser_row_and_forward_to_content() {
     let (_temp, mut h) = workspace(650., 0);
     press(&mut h, "Browse");
-    press(&mut h, "SEED");
+    h.query_all_by_label("SEED")
+        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
+        .expect("project in the tree")
+        .focus();
+    h.run();
+    assert!(h.query_all_by_label("SEED").any(|node| node.is_focused()));
+    h.key_press(egui::Key::Enter);
+    h.run();
     assert!(h.query_by_role(egui::accesskit::Role::TextInput).is_none());
     press(&mut h, "Back");
-    assert!(h.query_by_role(egui::accesskit::Role::TextInput).is_some());
+    assert!(h.query_by_label("Search research").is_some());
     assert!(h.query_all_by_label("SEED").any(|node| node.is_focused()));
     h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowRight);
     h.run();
@@ -79,7 +87,7 @@ fn keyboard_search_keeps_query_and_reopens_exact_experiment_sample() {
     h.run();
     h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowLeft);
     h.run();
-    assert!(h.get_by_role(egui::accesskit::Role::TextInput).is_focused());
+    assert!(h.get_by_label("Search research").is_focused());
     h.key_press(egui::Key::Escape);
     h.run();
     assert!(h.query_by_role(egui::accesskit::Role::TextInput).is_none());
@@ -87,9 +95,7 @@ fn keyboard_search_keeps_query_and_reopens_exact_experiment_sample() {
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run();
     assert_eq!(
-        h.get_by_role(egui::accesskit::Role::TextInput)
-            .value()
-            .as_deref(),
+        h.get_by_label("Search research").value().as_deref(),
         Some("S013")
     );
     let result = "seed-grid · fine · S013";

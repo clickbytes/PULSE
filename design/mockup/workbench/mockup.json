@@ -112,6 +112,14 @@
     "datatype": {
       "do": [{ "do": "open", "doc": "Data", "select": { "id": "D-031" }, "view": { "about": true } }, { "do": "togglePlace", "place": "bottom" }]
     },
+    "work": { "do": [{ "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } }, { "do": "show", "panel": "work" }] },
+    "steer": {
+      "do": [
+        { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+        { "do": "show", "panel": "work" },
+        { "do": "steer", "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points.", "reason": "broken" }
+      ]
+    },
     "framework": { "do": [{ "do": "open", "doc": "Framework" }, { "do": "togglePlace", "place": "bottom" }] },
     "frames": { "do": [{ "do": "showParts" }] }
   },
@@ -319,6 +327,60 @@
             { "do": "fold", "row": "SEED" },
             { "do": "reveal", "rows": ["SYNAPSE"] },
             { "do": "togglePlace", "place": "bottom" }
+          ]
+        }
+      ]
+    },
+    "steer": {
+      "title": "S-J · A i B wyszły źle, Ty mówisz AI, co zmienić",
+      "doc": "AI sama zaplanowała dwa eksperymenty i oba wyszły ponad limit. Człowiek pisze jedno zdanie, AI planuje z niego eksperyment C, a decyzję podejmuje człowiek. Wszystko jest przykładem: PULSE nie uruchamia żadnego AI (O40).",
+      "steps": [
+        {
+          "caption": "Na dole jest zakładka „AI at work”. Cyfra 1 znaczy, że coś czeka na Ciebie. A i B są skończone, oba ponad limit, a AI nie wie, co dalej.",
+          "do": [
+            { "do": "show", "panel": "work" }
+          ]
+        },
+        {
+          "caption": "„Compare the experiments” pokazuje A i B obok siebie: co zmierzono, z jaką linią odniesienia („Baseline”) i co wyszło. Widać, że oba użyły tej samej, starej linii odniesienia.",
+          "do": [
+            { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+            { "do": "show", "panel": "work" }
+          ]
+        },
+        {
+          "caption": "„Write to the AI”: zapisujesz podejrzenie („The measurement may be wrong”) i co chcesz sprawdzić w kolejnym pomiarze.",
+          "do": [
+            { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+            { "do": "show", "panel": "work" },
+            { "do": "dialog", "id": "steer", "args": { "about": "Experiments A and B, both over the limit" }, "view": { "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points." } }
+          ]
+        },
+        {
+          "caption": "AI planuje C z Twojej uwagi. W porównaniu z B widzisz te same trzy punkty i ten sam limit oraz nową linię odniesienia.",
+          "do": [
+            { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+            { "do": "show", "panel": "work" },
+            { "do": "steer", "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points.", "reason": "broken" }
+          ]
+        },
+        {
+          "caption": "C mieści się w limicie. To powód, by sprawdzić starą linię odniesienia. Ocena wiarygodności A i B wymaga dodatkowych danych.",
+          "do": [
+            { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+            { "do": "show", "panel": "work" },
+            { "do": "steer", "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points.", "reason": "broken" },
+            { "do": "showStage", "stage": "measured" }
+          ]
+        },
+        {
+          "caption": "Odkładasz ocenę A i B do czasu sprawdzenia dziennika kalibracji. Powód i trzy pomiary są widoczne na stronie. „Resume review” pozwala wrócić do oceny.",
+          "do": [
+            { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+            { "do": "show", "panel": "work" },
+            { "do": "steer", "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points.", "reason": "broken" },
+            { "do": "showStage", "stage": "measured" },
+            { "do": "deferReview", "reason": "Check the calibration log for the old baseline before assessing A and B." }
           ]
         }
       ]

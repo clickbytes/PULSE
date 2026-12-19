@@ -14,6 +14,7 @@ mod lineage;
 mod lists;
 mod navigation;
 mod pins;
+mod records;
 mod reviews;
 mod routes;
 mod startup;
@@ -22,6 +23,8 @@ mod testkit;
 mod visits;
 mod widgets;
 mod wizard;
+mod workbench_layout;
+mod workbench_palette;
 use crate::theme;
 use eframe::egui::{self, Ui};
 use pulse::git::{Error, Result};
@@ -73,6 +76,16 @@ pub(crate) struct Preferences {
     /// Claim drafts that survive a restart; an entry this build cannot read is kept as it is.
     drafts: Vec<SavedEntry<pulse::solution::draft::saved::SavedDraft>>,
     visits: std::collections::BTreeMap<String, Visit>,
+    layouts: std::collections::BTreeMap<String, SavedEntry<workbench_layout::Layout>>,
+    resume: std::collections::BTreeMap<String, SavedEntry<board::SavedResume>>,
+    last_live: Option<LiveLaunch>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LiveLaunch {
+    manifest: PathBuf,
+    mapping: Option<PathBuf>,
 }
 #[derive(Default)]
 pub(crate) struct Studio {
@@ -89,7 +102,12 @@ pub(crate) struct Studio {
     checks: checks::Checks,
     reviews: reviews::Reviews,
     routes: routes::Routes,
-    pub inspect: Option<(String, String, String)>,
+    pub inspect: Option<records::Target>,
+    records_return: Option<records::Return>,
+    workbench: board::Workbench,
+    resume_requested: bool,
+    resume_pending: bool,
+    resume_fallback: Option<pulse::command::Location>,
     pub active: bool,
     pub prefs: Preferences,
     /// Saved preference fields this build could not read or does not know (see `restore`).
@@ -102,6 +120,7 @@ pub(crate) struct Studio {
     editor: String,
     wizard: Option<wizard::Wizard>,
     settings: bool,
+    setup_source: Option<String>,
     keep: bool,
     confirm: bool,
     basis: Basis,
@@ -207,6 +226,7 @@ enum Outcome {
 impl Studio {
     pub fn open_mapped(&mut self, p: &Path, map: &Path) {
         self.active = true;
+        self.resume_requested = true;
         self.file = p.display().to_string();
         let p = p.to_owned();
         let map = map.to_owned();
@@ -270,12 +290,53 @@ impl Studio {
         }
         let mut value = serde_json::json!(self.prefs);
         if let Some(object) = value.as_object_mut() {
+            if !self.active
+                || self.workspace.is_none()
+                || self.settings
+                || self.startup.shown
+                || self.wizard.is_some()
+                || self.drafts.shown
+                || self.inbox.shown
+                || self.checks.shown
+                || self.inspect.is_some()
+            {
+                object.insert("last_live".into(), serde_json::Value::Null);
+            }
             for (name, kept) in &self.kept {
                 object.insert(name.clone(), kept.clone());
             }
         }
         value
     }
+
+    pub(crate) fn has_last_live(&self) -> bool {
+        self.prefs
+            .last_live
+            .as_ref()
+            .is_some_and(|last| last.manifest.is_absolute() && is_manifest(&last.manifest))
+    }
+
+    pub(crate) fn reopen_last_live(&mut self) {
+        // The embedding caller can choose a workspace before the first window frame.
+        // Keep that choice and any preference-read diagnostic intact.
+        if self.active || self.workspace.is_some() || self.pending.is_some() || self.failed {
+            return;
+        }
+        let Some(last) = self
+            .prefs
+            .last_live
+            .clone()
+            .filter(|_| self.has_last_live())
+        else {
+            return;
+        };
+        if let Some(mapping) = &last.mapping {
+            self.open_mapped(&last.manifest, mapping);
+        } else {
+            self.open(&last.manifest);
+        }
+    }
+
     pub fn open(&mut self, p: &Path) {
         self.active = true;
         self.file = p.display().to_string();
@@ -322,6 +383,7 @@ impl Studio {
         });
     }
     fn load(&mut self, replay: bool) {
+        self.resume_requested = !replay;
         let file = if replay {
             self.save_path.clone()
         } else {
@@ -453,8 +515,12 @@ impl Studio {
             Ok(Outcome::Checks(path, tasks, id)) => self.loaded_store(path, tasks, id),
             Ok(Outcome::Reviews(page)) => self.reviewed(page),
             Ok(Outcome::CreatedManifest(path)) => self.manifest_created(path),
-            Err(e) => self.error(e),
+            Err(e) => {
+                self.resume_requested = false;
+                self.error(e);
+            }
             Ok(Outcome::Invalid(raw, e)) => {
+                self.resume_requested = false;
                 self.error(e);
                 self.editor = raw;
                 self.settings = true;
@@ -544,6 +610,12 @@ impl Studio {
         self.wizard = None;
         let was_live = self.replay.is_none();
         let same_origin = self.opened_from.manifest_path() == origin.manifest_path();
+        let resume_requested = std::mem::take(&mut self.resume_requested);
+        self.resume_pending = !replay
+            && origin.manifest_path().is_some()
+            && (resume_requested || self.resume_pending || self.resume_fallback.is_some())
+            && focus.is_none();
+        self.resume_fallback = None;
         self.startup.installed();
         if let Some(path) = origin.manifest_path() {
             self.file = path.display().to_string();
@@ -589,7 +661,13 @@ impl Studio {
                 && old.manifest.solution_id == w.manifest.solution_id
                 && old.manifest.lab_id == w.manifest.lab_id
         }) {
-            let missing = self.nav.reconcile(old, &w);
+            let mut missing = self.nav.reconcile(old, &w);
+            if let Some(reason) =
+                self.workbench
+                    .unavailable_pin(old, &w, widgets::Lang(self.prefs.pl))
+            {
+                missing.push(reason);
+            }
             if !missing.is_empty() {
                 self.error(missing.join("\n"));
             }
@@ -644,8 +722,17 @@ impl Studio {
             self.prefs.recent.insert(0, self.file.clone());
             self.prefs.recent.truncate(10);
         }
+        if let OpenedFrom::Manifest { path, mapping } = &self.opened_from {
+            self.prefs.last_live = std::path::absolute(path).ok().map(|manifest| LiveLaunch {
+                manifest,
+                mapping: mapping
+                    .as_ref()
+                    .and_then(|path| std::path::absolute(path).ok()),
+            });
+        }
         self.editor = w.receipt.manifest.clone();
         self.settings = !w.view.unavailable.is_empty();
+        self.records_return = None;
         self.workspace = Some(Arc::from(w));
     }
     pub fn draw(&mut self, ui: &mut Ui) {

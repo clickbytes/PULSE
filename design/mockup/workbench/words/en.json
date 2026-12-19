@@ -93,6 +93,7 @@
       "needs_a": "{@d.object} · {@d.state} · needs a {@d.needs}",
       "no_decision_is_written": "No decision is written down yet. A decision is saved only with your name and a reason."
     },
+    "panels.work": { "example": "An example. PULSE runs no AI yet.", "open": "Compare the experiments", "waiting_hint": "Waits for you" },
     "panels.details": {
       "open_hint": "Go to this item (F12)",
       "peek_hint": "Quick look (Alt+F12)",
@@ -189,6 +190,13 @@
       "reset": "Reset layout",
       "help": "Keyboard shortcuts"
     },
+    "dialogs.steer": {
+      "box": "Write to the AI",
+      "what": "What should change?",
+      "kept": "A and B stay in the record. The AI reads your note before it plans the next experiment.",
+      "save": "Save the note",
+      "cancel": "Cancel"
+    },
     "dialogs.ask": {
       "box": "Ask for a check on separate data · {@about}",
       "text": "What should be checked?",
@@ -196,6 +204,21 @@
       "create": "Create the to-do",
       "create_does": "Queue a local verification task for the frozen sample (verification::Action::Queue)",
       "cancel": "Cancel"
+    },
+    "pages.followups": {
+      "waits": "Waits for you",
+      "note": "Your note",
+      "change": "What your note changed in experiment C",
+      "about": "Experiments A and B, both over the limit",
+      "write": "Write to the AI",
+      "correct": "Correct your note",
+      "yes": "Mark A and B as invalid",
+      "review_reason": "Why are you deferring the review?",
+      "defer": "Defer review",
+      "deferred_reason": "Why you deferred the review",
+      "resume": "Resume review",
+      "next": "Show the result of C (example)",
+      "claim": "Open the claim"
     },
     "pages.start": {
       "start": "Start",

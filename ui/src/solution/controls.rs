@@ -16,15 +16,6 @@ impl Studio {
             }
             self.review_button(ui, l);
             if let Some(w) = w {
-                if let Some((path, revision, id)) = self.inspector_target(w) {
-                    if ui
-                        .button(l.t("Inspect Git record", "Otwórz rekord Git"))
-                        .on_hover_text(l.t("Return with Ctrl+Shift+O", "Powrót przez Ctrl+Shift+O"))
-                        .clicked()
-                    {
-                        self.inspect = Some((path, revision, id));
-                    }
-                }
                 if ui.button(l.t("Setup", "Konfiguracja")).clicked() {
                     self.drafts.shown = false;
                     self.settings = true
@@ -86,23 +77,6 @@ impl Studio {
             }
         });
     }
-    // The original inspector resolves aliases at the root of a single committed tree.
-    fn inspector_target(&self, w: &SolutionView) -> Option<(String, String, String)> {
-        let doc = w.view.documents.get(self.nav.current.document.as_ref()?)?;
-        if doc.kind == "markdown" || doc.path != format!("{}/{}.md", doc.kind, doc.id) {
-            return None;
-        }
-        let v = w.receipt.versions.get(&doc.repo)?;
-        if v.provider != Provider::Git {
-            return None;
-        }
-        let sha = v.revision.split_once(':')?.1;
-        Some((
-            w.mapping.get(&doc.repo)?.path.to_str()?.to_owned(),
-            sha.into(),
-            doc.id.clone(),
-        ))
-    }
     pub(super) fn setup(&mut self, ui: &mut Ui, l: Lang, w: Option<&SolutionView>) {
         ui.add_enabled_ui(self.pending.is_none(), |ui| {
             card(ui, l.t("Open solution", "Otwórz rozwiązanie"), |ui| {
@@ -133,13 +107,14 @@ impl Studio {
         });
     }
     fn mapping_form(&mut self, ui: &mut Ui, l: Lang, w: &SolutionView) {
+        let target = self.setup_source.take();
         card(ui, l.t("Local copies", "Lokalne kopie"), |ui| {
             ui.weak(l.t(
                 "Git reads commits. Folder reads files under listed roots.",
                 "Git czyta zatwierdzone wersje. Katalog obejmuje pliki w podanych zakresach.",
             ));
             for r in &w.manifest.repositories {
-                ui.push_id(&r.id, |ui| {
+                let source = ui.push_id(&r.id, |ui| {
                     wizard::source_row(
                         ui,
                         l,
@@ -150,6 +125,9 @@ impl Studio {
                     );
                     ui.separator();
                 });
+                if target.as_ref() == Some(&r.id) {
+                    source.response.scroll_to_me(Some(egui::Align::Center));
+                }
             }
             if ui
                 .button(l.t("Apply mappings", "Zastosuj powiązania"))

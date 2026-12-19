@@ -240,6 +240,7 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                         let (dr, _) = ui.allocate_exact_size(egui::vec2(1.0, 20.0), Sense::hover());
                         ui.painter().rect_filled(dr, 0.0, LINE());
                         ui.add_space(4.0);
+                        m.solution.records_back_button(ui);
                         let rev_text = if m.session.is_some() {
                             format!("{} \u{b7} {}", m.revision_label(), m.short_commit())
                         } else {

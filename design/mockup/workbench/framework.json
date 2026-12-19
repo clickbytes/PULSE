@@ -187,11 +187,10 @@
       "label": "AI at work",
       "icon": "play",
       "key": "",
-      "component": "",
+      "component": "panels.work",
       "hint": "What the AI is doing now, what it plans next, and what waits for your yes",
-      "state": "planned",
-      "pulse": "none: PULSE runs no AI yet",
-      "reads": ["lab", "project"]
+      "state": "shown",
+      "pulse": "none: PULSE runs no AI yet"
     },
     "details": {
       "place": "right",
@@ -258,6 +257,13 @@
       "state": "shown"
     },
     "compare": { "label": "Compare", "component": "pages.compare", "what": "Two versions next to each other", "one": false, "state": "shown" },
+    "followups": {
+      "label": "Experiments side by side",
+      "component": "pages.followups",
+      "what": "Follow-up experiments next to each other, your note and what it changed",
+      "one": false,
+      "state": "shown"
+    },
     "graph": { "label": "Map of connections", "component": "pages.graph", "what": "What is connected with what", "one": false, "state": "shown" },
     "review": {
       "label": "To review",
@@ -664,7 +670,7 @@
       "makes": "note",
       "who": "You",
       "yes": "no",
-      "state": "planned",
+      "state": "shown",
       "key": ""
     },
     "run": {

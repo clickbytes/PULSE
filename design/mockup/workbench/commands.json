@@ -83,6 +83,23 @@
       "args": { "version": "text" },
       "changes": ["project"]
     },
+    "steer": {
+      "doc": "Saves the person's note about an experiment. The AI reads it before its next step.",
+      "args": { "text": "text", "reason": "text" },
+      "changes": ["project"],
+      "runs": ["showStage"]
+    },
+    "deferReview": {
+      "doc": "EXAMPLE: records why the person deferred the review of A and B.",
+      "args": { "reason": "text" },
+      "changes": ["project"],
+      "runs": ["showStage"]
+    },
+    "showStage": {
+      "doc": "EXAMPLE: shows the follow-up experiments at another stage, as if the AI had worked in between.",
+      "args": { "stage": "text" },
+      "changes": ["project"]
+    },
     "toast": { "doc": "Shows a short message at the bottom.", "args": { "text": "words" }, "changes": ["app"], "runs": ["clearToast"] },
     "clearToast": { "doc": "Takes the message away.", "args": {}, "changes": ["app"] },
     "simulate": {

@@ -31,6 +31,14 @@ fn caption(l: Lang, c: Category) -> String {
 
 impl Board<'_> {
     pub(super) fn relationships(&mut self, ui: &mut Ui, kind: EntityKind, key: &str) {
+        self.relationships_view(ui, kind, key, false);
+    }
+
+    pub(super) fn relationships_page(&mut self, ui: &mut Ui, kind: EntityKind, key: &str) {
+        self.relationships_view(ui, kind, key, true);
+    }
+
+    fn relationships_view(&mut self, ui: &mut Ui, kind: EntityKind, key: &str, page: bool) {
         let graph = self.graph;
         let Some(endpoint) = graph.endpoints(kind, key).next() else {
             return;
@@ -45,128 +53,133 @@ impl Board<'_> {
             EntityKind::Measurement => l.t("Measurement relationships", "Relacje pomiaru"),
         };
         ui.push_id(("links", kind as u8, key, &endpoint.revision), |ui| {
-            ui.collapsing(format!("{label} · {}", counts.total), |ui| {
-                if !self.w.view.unavailable.is_empty() || !self.w.view.problems.is_empty() {
-                    ui.colored_label(
-                        theme::AMBER(),
-                        if self.w.view.unavailable.is_empty() {
-                            l.t(
-                                "Source warnings · see provenance",
-                                "Ostrzeżenia dotyczące źródeł · sprawdź pochodzenie",
-                            )
-                        } else {
-                            l.t(
-                                "Partial index · see provenance",
-                                "Niepełny indeks · sprawdź pochodzenie",
-                            )
-                        },
-                    );
-                }
-                self.routes.selector(ui, l, endpoint);
-                let id = ui.make_persistent_id("category");
-                let mut filter = ui.data(|d| d.get_temp::<Category>(id));
-                if !counts.categories.iter().any(|g| Some(g.category) == filter) {
-                    filter = None;
-                }
-                ui.horizontal_wrapped(|ui| {
-                    ui.selectable_value(&mut filter, None, l.t("All", "Wszystkie"));
-                    for group in &counts.categories {
-                        ui.selectable_value(
-                            &mut filter,
-                            Some(group.category),
-                            format!("{} · {}", caption(l, group.category), group.total),
+            egui::CollapsingHeader::new(format!("{label} · {}", counts.total))
+                .default_open(page)
+                .show(ui, |ui| {
+                    if !self.w.view.unavailable.is_empty() || !self.w.view.problems.is_empty() {
+                        ui.colored_label(
+                            theme::AMBER(),
+                            if self.w.view.unavailable.is_empty() {
+                                l.t(
+                                    "Source warnings · see provenance",
+                                    "Ostrzeżenia dotyczące źródeł · sprawdź pochodzenie",
+                                )
+                            } else {
+                                l.t(
+                                    "Partial index · see provenance",
+                                    "Niepełny indeks · sprawdź pochodzenie",
+                                )
+                            },
                         );
                     }
-                });
-                ui.data_mut(|d| {
-                    if let Some(c) = filter {
-                        d.insert_temp(id, c);
-                    } else {
-                        d.remove::<Category>(id)
+                    self.routes.selector(ui, l, endpoint);
+                    let id = ui.make_persistent_id("category");
+                    let mut filter = ui.data(|d| d.get_temp::<Category>(id));
+                    if !counts.categories.iter().any(|g| Some(g.category) == filter) {
+                        filter = None;
                     }
-                });
-                let mode = ui.make_persistent_id("relationship-view");
-                let mut graph_mode = ui.data(|d| d.get_temp::<bool>(mode)).unwrap_or_default();
-                ui.horizontal_wrapped(|ui| {
-                    ui.selectable_value(&mut graph_mode, false, l.t("Table", "Tabela"));
-                    ui.selectable_value(&mut graph_mode, true, l.t("Graph", "Graf"));
-                });
-                ui.data_mut(|d| d.insert_temp(mode, graph_mode));
-                let matching: usize = counts
-                    .categories
-                    .iter()
-                    .filter(|group| filter.is_none_or(|f| f == group.category))
-                    .map(|group| group.total)
-                    .sum();
-                ui.weak(format!(
-                    "{matching} / {} {}",
-                    counts.total,
-                    l.t("relationships match the filter", "relacji pasuje do filtra"),
-                ));
-                let selection = ui.make_persistent_id("inspected-relationship");
-                let mut inspected = ui.data(|d| d.get_temp::<(Direction, Relationship)>(selection));
-                let mut selected_visible = false;
-                let mut inspect_requested = false;
-                for group in &counts.categories {
-                    let c = group.category;
-                    if filter.is_some_and(|f| f != c) {
-                        continue;
-                    }
-                    ui.separator();
-                    ui.strong(caption(l, c));
-                    let category_key = format!("{c:?}");
-                    let range = widgets::page(ui, l, &category_key, group.total);
-                    let Some(slice) = graph.neighbors(endpoint, Some(c), range.start, range.len())
-                    else {
-                        continue;
-                    };
-                    ui.weak(format!(
-                        "{}–{} / {}",
-                        range.start + 1,
-                        range.end,
-                        group.total
-                    ));
-                    let rows = &slice
+                    ui.horizontal_wrapped(|ui| {
+                        ui.selectable_value(&mut filter, None, l.t("All", "Wszystkie"));
+                        for group in &counts.categories {
+                            ui.selectable_value(
+                                &mut filter,
+                                Some(group.category),
+                                format!("{} · {}", caption(l, group.category), group.total),
+                            );
+                        }
+                    });
+                    ui.data_mut(|d| {
+                        if let Some(c) = filter {
+                            d.insert_temp(id, c);
+                        } else {
+                            d.remove::<Category>(id)
+                        }
+                    });
+                    let mode = ui.make_persistent_id("relationship-view");
+                    let mut graph_mode = ui.data(|d| d.get_temp::<bool>(mode)).unwrap_or(page);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.selectable_value(&mut graph_mode, false, l.t("Table", "Tabela"));
+                        ui.selectable_value(&mut graph_mode, true, l.t("Graph", "Graf"));
+                    });
+                    ui.data_mut(|d| d.insert_temp(mode, graph_mode));
+                    let matching: usize = counts
                         .categories
                         .iter()
-                        .find(|group| group.category == c)
-                        .expect("category came from this index")
-                        .rows;
-                    let clicked = if graph_mode {
-                        let focus = self.endpoint_name(endpoint);
-                        graph::show(ui, l, &focus, c, rows, inspected.as_ref(), |end| {
-                            self.endpoint_name(end)
-                        })
-                    } else {
-                        let mut clicked = None;
-                        for edge in rows {
-                            let row = ui.push_id(("edge", &category_key, edge_key(edge)), |ui| {
-                                self.relationship_row(ui, c, edge)
-                            });
-                            if row.inner {
-                                clicked = Some(edge.as_ref());
-                            }
+                        .filter(|group| filter.is_none_or(|f| f == group.category))
+                        .map(|group| group.total)
+                        .sum();
+                    ui.weak(format!(
+                        "{matching} / {} {}",
+                        counts.total,
+                        l.t("relationships match the filter", "relacji pasuje do filtra"),
+                    ));
+                    let selection = ui.make_persistent_id("inspected-relationship");
+                    let mut inspected =
+                        ui.data(|d| d.get_temp::<(Direction, Relationship)>(selection));
+                    let mut selected_visible = false;
+                    let mut inspect_requested = false;
+                    for group in &counts.categories {
+                        let c = group.category;
+                        if filter.is_some_and(|f| f != c) {
+                            continue;
                         }
-                        clicked
-                    };
-                    if let Some(edge) = clicked {
-                        inspected = Some((c.direction, edge.clone()));
-                        inspect_requested = true;
+                        ui.separator();
+                        ui.strong(caption(l, c));
+                        let category_key = format!("{c:?}");
+                        let range = widgets::page(ui, l, &category_key, group.total);
+                        let Some(slice) =
+                            graph.neighbors(endpoint, Some(c), range.start, range.len())
+                        else {
+                            continue;
+                        };
+                        ui.weak(format!(
+                            "{}–{} / {}",
+                            range.start + 1,
+                            range.end,
+                            group.total
+                        ));
+                        let rows = &slice
+                            .categories
+                            .iter()
+                            .find(|group| group.category == c)
+                            .expect("category came from this index")
+                            .rows;
+                        let clicked = if graph_mode {
+                            let focus = self.endpoint_name(endpoint);
+                            graph::show(ui, l, &focus, c, rows, inspected.as_ref(), |end| {
+                                self.endpoint_name(end)
+                            })
+                        } else {
+                            let mut clicked = None;
+                            for edge in rows {
+                                let row = ui
+                                    .push_id(("edge", &category_key, edge_key(edge)), |ui| {
+                                        self.relationship_row(ui, c, edge)
+                                    });
+                                if row.inner {
+                                    clicked = Some(edge.as_ref());
+                                }
+                            }
+                            clicked
+                        };
+                        if let Some(edge) = clicked {
+                            inspected = Some((c.direction, edge.clone()));
+                            inspect_requested = true;
+                        }
+                        selected_visible |= inspected.as_ref().is_some_and(|(direction, edge)| {
+                            *direction == c.direction && rows.iter().any(|row| row.as_ref() == edge)
+                        });
                     }
-                    selected_visible |= inspected.as_ref().is_some_and(|(direction, edge)| {
-                        *direction == c.direction && rows.iter().any(|row| row.as_ref() == edge)
-                    });
-                }
-                if let Some((direction, edge)) = inspected.filter(|_| selected_visible) {
-                    if inspect_requested {
-                        ui.scroll_to_cursor(Some(egui::Align::Min));
+                    if let Some((direction, edge)) = inspected.filter(|_| selected_visible) {
+                        if inspect_requested {
+                            ui.scroll_to_cursor(Some(egui::Align::Min));
+                        }
+                        self.inspect_relationship(ui, &edge, direction);
+                        ui.data_mut(|d| d.insert_temp(selection, (direction, edge)));
+                    } else {
+                        ui.data_mut(|d| d.remove::<(Direction, Relationship)>(selection));
                     }
-                    self.inspect_relationship(ui, &edge, direction);
-                    ui.data_mut(|d| d.insert_temp(selection, (direction, edge)));
-                } else {
-                    ui.data_mut(|d| d.remove::<(Direction, Relationship)>(selection));
-                }
-            });
+                });
         });
     }
 

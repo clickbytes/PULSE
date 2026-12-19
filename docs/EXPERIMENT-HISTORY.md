@@ -53,6 +53,12 @@ The general CLI query gives `pin`, `history` and `recomputed`. History status is
 
 With `--run RUN-041`, the result separates the authored milestone, declaration and finding relations from the recomputed view, sample and overlap with the explicitly named shared-input view. `RUN-031` has no selected sample. A null sample leaves all nine coarse points available through the view. The window shows **Show declared history** alongside the protocol. Opening a declared view does not create an attempt, assessment or evidence edge.
 
+## Follow a claim in Research
+
+The Research tree in a solution with a history declaration exposes the bound claim revision under its project. Select a row by clicking it or moving focus with the arrow keys to update **Details**. Double-click the row or press Enter to open its tab. The claim text and revision come from the evaluated contract. The finding and run pages show the authored relation and run declaration, and the sample page shows the independently recomputed observation and its CSV source. For SEED, follow **C-017@2 → F-057 → RUN-041 → fine / S013**. Switch to **coarse** to see that S013 is absent, then return to **fine** to see the same observation. **Back** returns through those views and pages.
+
+This Workbench slice covers the Research tree, Details, claim tabs, and the read-only path to an exact sample. Research also opens canonical Git records in the existing Records inspector and returns to the originating card. The SEED claim comes from an experiment contract, so its path ends in the sample and CSV source in Research. Broader Workbench tree and page types, a unified Records and Research view, and AI at work remain to be ported.
+
 ## Replay in a new process
 
 ```powershell

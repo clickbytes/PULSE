@@ -1,6 +1,7 @@
 //! Portable solution contract. Local paths belong exclusively to the user's mapping.
 mod archive;
 pub mod compare;
+pub mod data_schema;
 pub mod draft;
 mod draft_cli;
 pub mod evidence;

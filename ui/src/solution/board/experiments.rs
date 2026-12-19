@@ -16,6 +16,115 @@ use pulse::command::ExperimentFocus;
 mod tests;
 
 impl Board<'_> {
+    pub(super) fn workbench_sample(
+        &self,
+        ui: &mut Ui,
+        target: &lineage::HistoryTarget,
+        location: &pulse::command::Location,
+        restore_view: Option<&str>,
+    ) -> Option<ExperimentFocus> {
+        let l = self.l;
+        let Some((exp, cursor)) = self
+            .w
+            .view
+            .experiments
+            .get(&target.experiment)
+            .zip(location.experiment.as_ref())
+            .filter(|(exp, cursor)| {
+                exp.node == target.node && exp.id == cursor.id && target.focus(exp).is_some()
+            })
+        else {
+            ui.label(l.t(
+                "Exact view or sample unavailable",
+                "Dokładny widok lub próbka są niedostępne",
+            ));
+            return None;
+        };
+        let e = &exp.evaluation;
+        crate::widgets::record_title(
+            ui,
+            if cursor.sample.is_some() {
+                l.t("Recomputed observation", "Przeliczona obserwacja")
+            } else {
+                l.t("Recomputed view", "Przeliczony widok")
+            },
+        );
+        ui.label(format!(
+            "{} · {} · {}",
+            self.title(&exp.node),
+            exp.id,
+            cursor.sample.as_deref().unwrap_or(&cursor.view)
+        ));
+        ui.weak(format!(
+            "{} · {}",
+            l.t(
+                "Opened from declared run",
+                "Otwarto z zadeklarowanego przebiegu"
+            ),
+            target.run
+        ));
+        let mut next = cursor.clone();
+        ui.horizontal_wrapped(|ui| {
+            for (name, view) in &e.views {
+                let response = reveal_focus(ui.selectable_value(
+                    &mut next.view,
+                    name.clone(),
+                    format!("{name} · {}", view.ids.len()),
+                ));
+                if restore_view == Some(name) {
+                    response.request_focus();
+                    response.scroll_to_me(None);
+                }
+            }
+        });
+        if let Some(view) = e.views.get(&cursor.view) {
+            if let (Some(n), Some(total)) = (
+                view.coverage.grid_points_in_view,
+                view.coverage.grid_points_declared,
+            ) {
+                ui.label(format!(
+                    "{} · {n} / {total}",
+                    l.t("Grid coverage", "Pokrycie siatki")
+                ));
+            }
+            if let Some(id) = &cursor.sample {
+                if let Some(sample) = cursor.visible_sample().and_then(|id| e.samples.get(id)) {
+                    let (unit, threshold) = match e.method {
+                        Method::ExpV1 => ("%", format!("±{}%", e.threshold)),
+                        Method::BudgetV1 => ("ms", format!("{} ms", e.threshold)),
+                    };
+                    ui.label(format!("{} · {threshold}", l.t("Threshold", "Próg")));
+                    details(ui, l, e, sample, unit);
+                } else {
+                    ui.colored_label(
+                        theme::AMBER(),
+                        format!(
+                            "{} · {id}",
+                            l.t("Absent from this view", "Brak w tym widoku")
+                        ),
+                    );
+                }
+            }
+        } else {
+            ui.label(l.t(
+                "Exact view or sample unavailable",
+                "Dokładny widok lub próbka są niedostępne",
+            ));
+        }
+        card(ui, l.t("Data source", "Źródło danych"), |ui| {
+            ui.label(format!("{} / {}", exp.repo, exp.dataset.path));
+            if let Some(version) = self.w.receipt.versions.get(&exp.repo) {
+                identifier(
+                    ui,
+                    l.t("Source revision", "Wersja źródła"),
+                    &version.revision,
+                );
+            }
+            identifier(ui, "CSV SHA-256", &e.dataset.sha256);
+        });
+        (next.view != cursor.view).then_some(next)
+    }
+
     pub(super) fn experiments(&mut self, ui: &mut Ui) -> bool {
         let l = self.l;
         let refs: Vec<_> = self
@@ -120,7 +229,7 @@ impl Board<'_> {
     }
 }
 
-fn experiment(
+pub(super) fn experiment(
     ui: &mut Ui,
     l: Lang,
     exp: &Experiment,

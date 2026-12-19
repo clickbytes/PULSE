@@ -58,6 +58,7 @@ pub struct PulseApp {
     deferred: Vec<control::UiRequest>,
     /// The tab the dock last reported as focused, to notice clicks on tabs.
     last_dock_focus: TabId,
+    reopen_research: bool,
 }
 
 /// How often an idle window asks whether HEAD moved.
@@ -91,6 +92,7 @@ impl PulseApp {
             control: None,
             deferred: Vec::new(),
             last_dock_focus: Tab::Queue.into(),
+            reopen_research: false,
         }
     }
 
@@ -98,6 +100,22 @@ impl PulseApp {
     /// filter and layout come back. An unreadable state is not used and says so; the file is then
     /// left alone, never overwritten.
     pub fn with_state(repo: Option<&Path>, state_path: Option<PathBuf>) -> PulseApp {
+        Self::with_launch(repo, None, state_path)
+    }
+
+    pub fn with_mapped_solution_state(
+        manifest: &Path,
+        mapping: &Path,
+        state_path: Option<PathBuf>,
+    ) -> PulseApp {
+        Self::with_launch(Some(manifest), Some(mapping), state_path)
+    }
+
+    fn with_launch(
+        repo: Option<&Path>,
+        mapping: Option<&Path>,
+        state_path: Option<PathBuf>,
+    ) -> PulseApp {
         let mut note: Option<(String, bool)> = None;
         let mut store = None;
         let mut saved = UiState::default();
@@ -133,9 +151,16 @@ impl PulseApp {
         app.autosave = state_path.is_some();
         app.model.store = store;
         if let Some(path) = solution {
-            app.model.solution.open(path);
-        } else if repo_path.is_none() {
-            app.model.solution.start_if_registered();
+            if let Some(mapping) = mapping {
+                app.model.solution.open_mapped(path, mapping);
+            } else {
+                app.model.solution.open(path);
+            }
+        } else if repo.is_none() {
+            app.reopen_research = app.model.solution.has_last_live();
+            if !app.reopen_research && repo_path.is_none() {
+                app.model.solution.start_if_registered();
+            }
         }
         if had_saved && (same_repo || solution.is_some()) {
             app.model.ui = UiState {
@@ -392,26 +417,29 @@ impl PulseApp {
         let ctx = ui.ctx().clone();
         self.model.bind_ctx(&ctx);
         self.service_control(&ctx);
+        if std::mem::take(&mut self.reopen_research) {
+            self.model.solution.reopen_last_live();
+        }
         theme::apply(&ctx);
-        if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL | Modifiers::SHIFT, Key::O)) {
-            self.model.solution.active = true;
+        if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL | Modifiers::SHIFT, Key::O))
+            || (self.model.solution.can_return_from_records()
+                && !ctx.any_popup_open()
+                && !ctx.text_edit_focused()
+                && ctx.input_mut(|i| i.consume_key(Modifiers::ALT, Key::ArrowLeft)))
+        {
+            self.model.solution.resume_research();
         }
         if self.model.solution.active {
             self.model.solution.draw(ui);
-            if let Some((path, sha, id)) = self.model.solution.inspect.take() {
+            if let Some(target) = self.model.solution.inspect.take() {
                 let result = self
                     .model
-                    .install(&path)
-                    .and_then(|_| {
-                        self.model
-                            .try_run(Command::SetRevision(RevSpec::Commit(sha)))
-                    })
-                    .and_then(|_| self.model.try_run(Command::Select(id.clone())));
+                    .install_record(target.path, target.revision, &target.id);
                 match result {
                     Ok(()) => {
                         self.model.open_dialog = false;
-                        self.model.solution.active = false;
-                        self.open_record_tab(&id);
+                        self.model.solution.entered_records();
+                        self.open_record_tab(&target.id);
                     }
                     Err(e) => self.model.solution.error(e),
                 }
@@ -454,6 +482,11 @@ impl PulseApp {
             return;
         }
         panels::top_bar(ui, &mut self.model, &mut out);
+        if self.model.solution.active {
+            self.finish_frame(&ctx, t0, Vec::new());
+            ctx.request_repaint();
+            return;
+        }
         panels::status_bar(ui, &self.model, &self.last_dock_focus);
         panels::rail(ui, &mut self.model);
         panels::breadcrumbs(ui, &mut self.model, &self.last_dock_focus);

@@ -1,0 +1,528 @@
+use super::{
+    workbench::{ClaimKey, TreeTarget},
+    *,
+};
+use crate::solution::workbench_layout::PageKind;
+use pulse::command::Location;
+use std::{collections::BTreeMap, sync::Weak};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(in crate::solution) enum Page {
+    Claim(ClaimKey),
+    Finding(ClaimKey, String),
+    Run(ClaimKey, lineage::HistoryTarget),
+    Sample(Location, lineage::HistoryTarget),
+    Explorer(TreeTarget, Location),
+    Workspace(PageKind, Location),
+}
+
+impl Page {
+    pub fn kind(&self) -> PageKind {
+        match self {
+            Self::Claim(_) => PageKind::Claim,
+            Self::Finding(..) => PageKind::Finding,
+            Self::Run(..) => PageKind::Run,
+            Self::Sample(..) => PageKind::Data,
+            Self::Explorer(..) => PageKind::Object,
+            Self::Workspace(kind, _) => *kind,
+        }
+    }
+
+    pub fn node(&self) -> &str {
+        match self {
+            Self::Claim(key) | Self::Finding(key, _) | Self::Run(key, _) => &key.node,
+            Self::Workspace(_, location) | Self::Explorer(_, location) => &location.node,
+            Self::Sample(location, _) => &location.node,
+        }
+    }
+
+    pub fn title(&self, l: Lang, w: &SolutionView) -> String {
+        match self {
+            Self::Claim(key) => key.label(),
+            Self::Finding(_, id) => id.clone(),
+            Self::Run(_, run) => run.run.clone(),
+            Self::Sample(location, _) => location.experiment.as_ref().map_or_else(
+                || PageKind::Data.title(l).into(),
+                |focus| focus.sample.as_deref().unwrap_or(&focus.view).into(),
+            ),
+            Self::Explorer(target @ TreeTarget::DeclaredData(node, _), _) => {
+                format!(
+                    "{} · {}",
+                    explorer::title(l, w, target),
+                    explorer::title(l, w, &TreeTarget::Study(node.clone()))
+                )
+            }
+            Self::Explorer(target, _) => explorer::title(l, w, target),
+            Self::Workspace(kind, location) => {
+                let id = match kind {
+                    PageKind::Formula => {
+                        location.experiment.as_ref().map(|focus| focus.id.as_str())
+                    }
+                    PageKind::Data => location
+                        .experiment
+                        .as_ref()
+                        .and_then(|e| e.sample.as_deref().or(Some(&e.view))),
+                    PageKind::Record => location
+                        .document
+                        .as_ref()
+                        .and_then(|key| w.view.documents.get(key))
+                        .map(|d| d.id.as_str()),
+                    _ => None,
+                };
+                let title = kind.title(l);
+                id.map_or_else(|| title.to_owned(), |id| format!("{title} · {id}"))
+            }
+        }
+    }
+
+    fn normalize(&mut self) {
+        if let Self::Workspace(kind, location) = self {
+            if matches!(kind, PageKind::Record | PageKind::Graph | PageKind::History) {
+                location.sample = None;
+                if *kind == PageKind::Record {
+                    location.experiment = None;
+                } else if let Some(experiment) = &mut location.experiment {
+                    experiment.view.clear();
+                    experiment.sample = None;
+                    experiment.rank = None;
+                }
+            }
+            if matches!(
+                kind,
+                PageKind::Lab
+                    | PageKind::Project
+                    | PageKind::Review
+                    | PageKind::Help
+                    | PageKind::Start
+                    | PageKind::Followups
+            ) {
+                location.document = None;
+                location.sample = None;
+                location.experiment = None;
+            }
+            if *kind == PageKind::Formula {
+                location.document = None;
+                location.sample = None;
+                if let Some(experiment) = &mut location.experiment {
+                    experiment.view.clear();
+                    experiment.sample = None;
+                    experiment.rank = None;
+                }
+            }
+        }
+    }
+
+    pub fn same_tab(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Sample(a, run), Self::Sample(b, other_run)) => {
+                run == other_run
+                    && a.experiment.as_ref().and_then(|e| e.sample.as_ref())
+                        == b.experiment.as_ref().and_then(|e| e.sample.as_ref())
+            }
+            _ => self == other,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(super) enum ReturnFocus {
+    Tree(explorer::TreeReturn),
+    Button(egui::Id),
+    WorkPanel,
+    Link,
+    View(String),
+}
+
+#[derive(Clone, Default)]
+struct Visit {
+    page: Option<Page>,
+    run: Option<lineage::HistoryTarget>,
+    selection: Option<TreeTarget>,
+    focus: Option<ReturnFocus>,
+    tree: Option<explorer::TreeReturn>,
+}
+
+// Each native location can contain a sequence of projected pages. Native
+// navigation still validates and stores the experiment view and sample cursor.
+#[derive(Clone, Default)]
+pub(super) struct Segment {
+    current: Visit,
+    back: Vec<Visit>,
+    forward: Vec<Visit>,
+}
+
+impl Segment {
+    pub fn page(&self) -> Option<&Page> {
+        self.current.page.as_ref()
+    }
+    pub fn selection(&self) -> Option<&TreeTarget> {
+        self.current.selection.as_ref()
+    }
+    pub fn run(&self) -> Option<&lineage::HistoryTarget> {
+        self.current.run.as_ref()
+    }
+    pub fn select(&mut self, target: TreeTarget) {
+        self.current.selection = Some(target);
+    }
+    pub fn set_focus(&mut self, focus: ReturnFocus) {
+        self.current.focus = Some(focus);
+    }
+    pub fn can_step(&self, forward: bool) -> bool {
+        if forward {
+            !self.forward.is_empty()
+        } else {
+            !self.back.is_empty()
+        }
+    }
+
+    fn open(
+        &mut self,
+        page: Option<Page>,
+        run: Option<lineage::HistoryTarget>,
+        origin: Option<ReturnFocus>,
+    ) -> bool {
+        if self.current.page == page && self.current.run == run {
+            return false;
+        }
+        self.current.focus = origin;
+        let next = Visit {
+            page,
+            run,
+            selection: self.current.selection.clone(),
+            focus: None,
+            tree: None,
+        };
+        self.back.push(std::mem::replace(&mut self.current, next));
+        self.forward.clear();
+        true
+    }
+
+    fn step(&mut self, forward: bool) -> bool {
+        let (from, to) = if forward {
+            (&mut self.forward, &mut self.back)
+        } else {
+            (&mut self.back, &mut self.forward)
+        };
+        let Some(next) = from.pop() else { return false };
+        to.push(std::mem::replace(&mut self.current, next));
+        true
+    }
+}
+
+#[derive(Default)]
+pub(in crate::solution) struct Workbench {
+    workspace: Weak<SolutionView>,
+    position: Option<(usize, Location)>,
+    prior: BTreeMap<usize, Segment>,
+    pub(super) segment: Segment,
+    projects: BTreeMap<String, (Location, Visit)>,
+    pub tabs: Vec<Page>,
+    pub(super) split: Option<SplitPane>,
+    pub(super) explorer: explorer::State,
+    pub preview: Option<Page>,
+    pub(super) preview_return: Option<egui::Id>,
+    pub(super) preview_tree_return: Option<explorer::TreeReturn>,
+    pub(super) palette_items: Vec<workbench_palette::Item>,
+    pub(super) comparisons: Vec<(Location, comparison::ComparisonPanel)>,
+    pub show_parts: bool,
+    pub(super) focus: Option<ReturnFocus>,
+}
+
+#[derive(Clone)]
+pub(super) struct SplitPane {
+    pub current: Page,
+    pub focus: Option<egui::Id>,
+    back: Vec<(Page, Option<egui::Id>)>,
+    forward: Vec<(Page, Option<egui::Id>)>,
+}
+
+impl SplitPane {
+    pub fn new(current: Page) -> Self {
+        Self {
+            current,
+            focus: None,
+            back: Vec::new(),
+            forward: Vec::new(),
+        }
+    }
+
+    pub fn open(&mut self, next: Page, origin: Option<egui::Id>) {
+        if self.current != next {
+            self.back
+                .push((std::mem::replace(&mut self.current, next), origin));
+            self.forward.clear();
+        }
+    }
+
+    pub fn can_step(&self, forward: bool) -> bool {
+        if forward {
+            !self.forward.is_empty()
+        } else {
+            !self.back.is_empty()
+        }
+    }
+
+    pub fn step(&mut self, forward: bool) {
+        let (from, to) = if forward {
+            (&mut self.forward, &mut self.back)
+        } else {
+            (&mut self.back, &mut self.forward)
+        };
+        if let Some((page, focus)) = from.pop() {
+            to.push((
+                std::mem::replace(&mut self.current, page),
+                self.focus.take(),
+            ));
+            self.focus = focus;
+        }
+    }
+}
+
+impl Workbench {
+    pub(super) fn resumable_page(&self, _w: &SolutionView, current: &Location) -> Option<Page> {
+        match self.segment.page() {
+            Some(Page::Workspace(PageKind::Start, _)) => self
+                .segment
+                .back
+                .iter()
+                .rev()
+                .filter_map(|visit| visit.page.as_ref())
+                .find(|page| page.kind() != PageKind::Start)
+                .cloned()
+                .or_else(|| Some(super::pages::native_page(current))),
+            Some(page) => Some(page.clone()),
+            None => self
+                .segment
+                .run()
+                .map(|run| Page::Sample(current.clone(), run.clone()))
+                .or_else(|| Some(super::pages::native_page(current))),
+        }
+    }
+
+    pub(super) fn restore_resume(
+        &mut self,
+        page: Option<Page>,
+        selection: Option<TreeTarget>,
+        run: Option<lineage::HistoryTarget>,
+        w: &Arc<SolutionView>,
+        nav: &Navigation,
+    ) {
+        self.reconcile(w, nav);
+        if let Some(page) = page {
+            self.open(page, None);
+        }
+        self.segment.current.run = run;
+        self.segment.current.selection = selection;
+    }
+
+    pub fn unavailable_pin(
+        &self,
+        old: &SolutionView,
+        new: &SolutionView,
+        l: Lang,
+    ) -> Option<String> {
+        let current = self.segment.page();
+        let run = match current {
+            Some(Page::Sample(_, run)) => Some(run),
+            _ => self.segment.run(),
+        };
+        let sample_run = run.and_then(|run| {
+            let exp = old.view.experiments.get(&run.experiment)?;
+            Some(TreeTarget::Run(ClaimKey::new(exp), run.clone()))
+        });
+        let active =
+            current.map(|page| explorer::active_target(old, Some(page), &Location::default()));
+        let target = sample_run
+            .as_ref()
+            .into_iter()
+            .chain(active.as_ref())
+            .chain(self.segment.selection())
+            .find(|target| explorer::lost_pin(old, new, target))?;
+        Some(format!(
+            "{} · {}",
+            l.t("Pinned version unavailable", "Przypięta wersja niedostępna"),
+            explorer::title(l, old, target)
+        ))
+    }
+
+    pub(in crate::solution) fn remember_comparison(
+        &mut self,
+        location: &Location,
+        panel: &comparison::ComparisonPanel,
+    ) {
+        if let Some((_, held)) = self.comparisons.iter_mut().find(|(loc, _)| loc == location) {
+            *held = panel.clone();
+        } else {
+            self.comparisons.push((location.clone(), panel.clone()));
+        }
+    }
+
+    pub(in crate::solution) fn active_compare_location(&self) -> Option<&Location> {
+        match self.segment.page() {
+            Some(Page::Workspace(PageKind::Compare, location)) => Some(location),
+            _ => None,
+        }
+    }
+
+    pub fn reconcile(&mut self, w: &Arc<SolutionView>, nav: &Navigation) {
+        if self.workspace.as_ptr() != Arc::as_ptr(w) {
+            *self = Self {
+                workspace: Arc::downgrade(w),
+                ..Self::default()
+            };
+        } else if self
+            .position
+            .as_ref()
+            .is_some_and(|(i, loc)| *i != nav.history.len() || loc != &nav.current)
+        {
+            self.prior.clear();
+            self.segment = Segment::default();
+            self.focus = None;
+        }
+        self.position = Some((nav.history.len(), nav.current.clone()));
+    }
+
+    pub(super) fn open(&mut self, mut page: Page, origin: Option<ReturnFocus>) -> bool {
+        page.normalize();
+        self.tab(page.clone());
+        self.capture_tree(origin.as_ref());
+        let opened = self.segment.open(Some(page), None, origin);
+        self.capture_tree(None);
+        opened
+    }
+
+    pub(super) fn capture_tree(&mut self, origin: Option<&ReturnFocus>) {
+        let snapshot = match origin {
+            Some(ReturnFocus::Tree(snapshot)) => snapshot.clone(),
+            _ => self.explorer.origin(),
+        };
+        self.segment.current.tree = Some(snapshot);
+    }
+
+    fn restore_tree_context(&mut self) {
+        if let Some(snapshot) = self.segment.current.tree.clone() {
+            self.explorer.restore_context(snapshot);
+        }
+    }
+
+    pub(super) fn tab(&mut self, page: Page) {
+        if let Some(old) = self.tabs.iter_mut().find(|old| old.same_tab(&page)) {
+            *old = page;
+        } else {
+            self.tabs.push(page);
+        }
+    }
+
+    pub(super) fn show_native(
+        &mut self,
+        run: Option<lineage::HistoryTarget>,
+        origin: Option<ReturnFocus>,
+    ) -> bool {
+        let origin = origin.or_else(|| run.as_ref().map(|_| ReturnFocus::Link));
+        self.capture_tree(origin.as_ref());
+        let opened = self.segment.open(None, run, origin);
+        self.capture_tree(None);
+        opened
+    }
+
+    pub fn step(&mut self, forward: bool) -> bool {
+        self.capture_tree(None);
+        if !self.segment.step(forward) {
+            return false;
+        }
+        if let Some(page) = self.segment.page().cloned() {
+            self.tab(page);
+        }
+        self.restore_tree_context();
+        self.focus = self.segment.current.focus.clone();
+        true
+    }
+
+    pub fn moved(
+        &mut self,
+        nav: &Navigation,
+        step: Option<HistoryStep>,
+        run: Option<lineage::HistoryTarget>,
+    ) {
+        let Some((previous, location)) = self
+            .position
+            .replace((nav.history.len(), nav.current.clone()))
+        else {
+            return;
+        };
+        let index = nav.history.len();
+        if location == nav.current && previous == index {
+            return;
+        }
+        let next = if step.is_some() {
+            self.prior.remove(&index).unwrap_or_default()
+        } else {
+            self.prior.split_off(&index);
+            self.segment.forward.clear();
+            Segment {
+                current: Visit {
+                    run,
+                    selection: self.segment.current.selection.clone(),
+                    ..Visit::default()
+                },
+                ..Segment::default()
+            }
+        };
+        let old = std::mem::replace(&mut self.segment, next);
+        self.prior.insert(previous, old);
+        self.restore_tree_context();
+        self.focus = self.segment.current.focus.clone();
+    }
+
+    pub fn project_target(&mut self, current: &Location, node: &str) -> Option<Navigate> {
+        let current_node = self
+            .segment
+            .page()
+            .map_or(current.node.as_str(), Page::node);
+        if current_node == node {
+            return None;
+        }
+        let mut visit = self.segment.current.clone();
+        if matches!(&visit.selection, Some(TreeTarget::Study(study)) if study == node) {
+            visit.selection = match &visit.page {
+                Some(Page::Claim(key) | Page::Finding(key, _) | Page::Run(key, _)) => {
+                    Some(TreeTarget::Claim(key.clone()))
+                }
+                _ => Some(TreeTarget::Study(current_node.into())),
+            };
+        }
+        self.projects
+            .insert(current_node.into(), (current.clone(), visit));
+        let (location, _) = self.projects.get(node)?;
+        Some(if let Some(focus) = &location.experiment {
+            Navigate::Experiment {
+                node: location.node.clone(),
+                focus: focus.clone(),
+            }
+        } else if let Some(document) = &location.document {
+            if let Some(sample) = &location.sample {
+                Navigate::DocumentSample {
+                    document: document.clone(),
+                    sample: sample.clone(),
+                }
+            } else {
+                Navigate::Document(document.clone())
+            }
+        } else {
+            Navigate::Node(location.node.clone())
+        })
+    }
+
+    pub fn restore_project(&mut self, node: &str) {
+        if let Some((_, visit)) = self.projects.get(node) {
+            self.segment.current = visit.clone();
+            self.focus = visit
+                .focus
+                .clone()
+                .filter(|focus| !matches!(focus, ReturnFocus::Tree(_)));
+            self.restore_tree_context();
+        } else {
+            self.segment.select(TreeTarget::Study(node.into()));
+        }
+    }
+}

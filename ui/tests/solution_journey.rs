@@ -107,10 +107,10 @@ fn a16_claim_to_recipient_and_fresh_window() {
     let temp = tempfile::tempdir().unwrap();
     let db = temp.path().join("journey.sqlite");
     let mut h = open(&db);
-    h.query_all_by_label("C-0013 · Opóźnienia · papers")
-        .next()
-        .unwrap()
-        .click();
+    let claim = "C-0013 · Opóźnienia · papers";
+    h.query_all_by_label(claim).next().unwrap().scroll_to_me();
+    h.run();
+    h.query_all_by_label(claim).next().unwrap().click();
     settle(&mut h);
     h.get_by_label("3 / 4");
     press(&mut h, "Samples · absolute magnitude");

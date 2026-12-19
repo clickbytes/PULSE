@@ -52,7 +52,7 @@ fn press(h: &mut Harness<'_, PulseApp>, label: &str) {
 }
 
 fn search(h: &mut Harness<'_, PulseApp>, query: &str) {
-    h.get_by_role(egui::accesskit::Role::TextInput).focus();
+    h.get_by_label("Search research").focus();
     h.run();
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.event(egui::Event::Text(query.into()));
@@ -80,9 +80,7 @@ fn keyboard_finds_distinct_claims_and_opens_exact_sample_in_each_study() {
     press(&mut h, "Back");
     h.get_by_label("physics/seed/D-031@1#S013");
     assert_eq!(
-        h.get_by_role(egui::accesskit::Role::TextInput)
-            .value()
-            .as_deref(),
+        h.get_by_label("Search research").value().as_deref(),
         Some("S013")
     );
 }

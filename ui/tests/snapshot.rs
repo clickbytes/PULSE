@@ -2,13 +2,163 @@
 //! `UPDATE_SNAPSHOTS=1` writes new images; they land in `ui/tests/snapshots/`.
 #![cfg(feature = "snapshots")]
 mod support;
-use eframe::egui::Key;
-use egui_kittest::kittest::Queryable;
-use pulse_ui::DockExt;
+use eframe::egui::{self, Key};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness, Node,
+};
+use pulse_ui::{DockExt, PulseApp};
+use std::{fs, path::Path, time::Duration};
 use support::window_stable;
 
 fn win(name: &str) -> support::Win {
     window_stable(name, eframe::egui::vec2(1280.0, 800.0))
+}
+
+type WorkbenchWindow = Harness<'static, PulseApp>;
+
+fn workbench_snapshot(mount_synapse: bool, ready: &str) -> WorkbenchWindow {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let examples = root.join("docs/examples/experiments");
+    let mut mapping: pulse::solution::Mapping =
+        serde_json::from_slice(&fs::read(examples.join("local.json")).unwrap()).unwrap();
+    for entry in mapping.values_mut() {
+        entry.path = root.join(&entry.path);
+    }
+    if !mount_synapse {
+        assert!(mapping.remove("synapse-data").is_some());
+    }
+    let map = tempfile::NamedTempFile::new().unwrap();
+    serde_json::to_writer(map.as_file(), &mapping).unwrap();
+    let mut app = PulseApp::new(None);
+    app.open_solution(&examples.join("history.solution.json"), map.path());
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1440., 900.))
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+    for _ in 0..400 {
+        h.step();
+        if h.query_by_label(ready).is_some() {
+            h.run();
+            return h;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    panic!("Workbench did not render {ready}");
+}
+
+fn tree_buttons<'a>(h: &'a WorkbenchWindow, label: &'a str) -> impl Iterator<Item = Node<'a>> + 'a {
+    h.query_all_by_label(label)
+        .filter(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
+        .filter(|node| node.rect().left() < 260.)
+}
+
+fn seed_claim(h: &WorkbenchWindow) -> Node<'_> {
+    // Both projects declare C-017@2. SEED is first in manifest order.
+    tree_buttons(h, "C-017@2")
+        .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        .expect("SEED claim tree row")
+}
+
+fn capture_workbench(h: &mut WorkbenchWindow, name: &str) {
+    h.event(egui::Event::PointerGone);
+    h.run();
+    h.snapshot(name);
+}
+
+#[test]
+fn snapshot_workbench_tree_topic() {
+    let mut h = workbench_snapshot(true, "Experiment results · 3");
+    h.get_by_label("By topic");
+    seed_claim(&h).focus();
+    h.run();
+    h.get_by_label("Details");
+    assert!(h
+        .query_all_by_label(
+            "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%."
+        )
+        .any(|node| node.rect().left() > h.ctx.content_rect().center().x));
+    capture_workbench(&mut h, "workbench_tree_topic_1440");
+}
+
+#[test]
+fn snapshot_workbench_tree_files() {
+    let mut h = workbench_snapshot(true, "Experiment results · 3");
+    h.get_by_label("Files").click();
+    h.run();
+    tree_buttons(&h, "seed.csv")
+        .next()
+        .expect("SEED dataset file tree row")
+        .focus();
+    h.run();
+    h.get_by_label("Source available in this read");
+    h.get_by_label("seed · seed-data / seed.csv");
+    h.get_by_label("Dataset · D-031@1");
+    assert!(h
+        .query_all_by_label_contains("File stamp · ")
+        .next()
+        .is_some());
+    capture_workbench(&mut h, "workbench_tree_files_1440");
+}
+
+#[test]
+fn snapshot_workbench_tree_unmapped() {
+    let mut h = workbench_snapshot(false, "1 / 2 sources");
+    h.query_all_by_label("Research")
+        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
+        .expect("Research toolbar button")
+        .click();
+    h.run();
+    if let Some(seed) = h.query_by_label("Collapse SEED") {
+        seed.click();
+        h.run();
+    }
+    h.get_by_label("Q-budget");
+    h.get_by_label("synapse-budget");
+    tree_buttons(&h, "synapse-data")
+        .next()
+        .expect("SYNAPSE binding tree row")
+        .focus();
+    h.run();
+    h.get_by_label("Source is not mapped");
+    h.get_by_label("synapse · synapse-data / .");
+    capture_workbench(&mut h, "workbench_tree_unmapped_1440");
+}
+
+#[test]
+fn snapshot_workbench_history() {
+    let mut h = workbench_snapshot(true, "Experiment results · 3");
+    seed_claim(&h).focus();
+    h.run();
+    h.key_press(Key::Enter);
+    h.run();
+    h.get_by_label("Revision 2");
+    h.snapshot("workbench_claim_1440");
+    h.query_all_by_label("F-057")
+        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Link)
+        .expect("F-057 link on the SEED claim card")
+        .click();
+    h.run();
+    for link in ["Open run · RUN-041", "Open sample · fine · S013"] {
+        h.get_by_label(link).click();
+        h.run();
+    }
+    h.get_by_label("Recomputed observation");
+    h.get_by_label("SEED · seed-grid · S013");
+    h.get_by_label("Grid coverage · 17 / 17");
+    h.get_by_label("Over limit · +0.34 %");
+    for _ in 0..400 {
+        h.step();
+        if h.query_by_label("Experiment results · 2").is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    h.get_by_label("Experiment results · 2");
+    h.event(eframe::egui::Event::PointerGone);
+    h.run();
+    h.snapshot("workbench_sample_1440");
 }
 
 fn open_c0013_from_suggestion_with_q0001_selected(w: &mut support::Win) {

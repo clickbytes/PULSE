@@ -42,13 +42,13 @@ fn keyboard_history_restores_the_document_tab_and_survives_reload() {
     h.query_all_by_label(replication).next().unwrap().click();
     h.run();
 
-    h.get_by_role(egui::accesskit::Role::TextInput).focus();
+    h.get_by_label("Search research").focus();
     h.run();
     h.event(egui::Event::Text("C-0013".into()));
     h.run();
     h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowLeft);
     h.run();
-    assert!(h.get_by_role(egui::accesskit::Role::TextInput).is_focused());
+    assert!(h.get_by_label("Search research").is_focused());
     assert!(h
         .query_all_by_label_contains("Selected sample")
         .next()
@@ -73,9 +73,7 @@ fn keyboard_history_restores_the_document_tab_and_survives_reload() {
     assert!(h.query_all_by_label(paper).any(|node| node.is_focused()));
     h.get_by_label_contains("Selected sample  ·  A-02");
     assert_eq!(
-        h.get_by_role(egui::accesskit::Role::TextInput)
-            .value()
-            .as_deref(),
+        h.get_by_label("Search research").value().as_deref(),
         Some("C-0013")
     );
 
@@ -149,7 +147,7 @@ fn press(h: &mut Harness<'_, PulseApp>, label: &str) {
 }
 
 fn search(h: &mut Harness<'_, PulseApp>, query: &str) {
-    h.get_by_role(egui::accesskit::Role::TextInput).focus();
+    h.get_by_label("Search research").focus();
     h.run();
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.event(egui::Event::Text(query.into()));

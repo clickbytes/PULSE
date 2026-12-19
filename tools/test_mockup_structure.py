@@ -70,6 +70,15 @@ class CommittedModel(unittest.TestCase):
     def test_it_has_no_errors(self):
         self.assertEqual(mockup_contracts.check(FOLDER).errors, [])
 
+    def test_deferring_followup_review_keeps_the_three_measured_experiments(self):
+        stages = MODEL["content"]["project"]["followups"]["stages"]
+        measured, deferred = stages["measured"], stages["deferred"]
+        self.assertEqual(measured["cards"], ["A", "B", "C-measured"])
+        self.assertEqual(deferred["cards"], measured["cards"])
+        self.assertEqual(measured["answer"], "review")
+        self.assertEqual(deferred["answer"], "resume")
+        self.assertFalse(deferred["waiting"])
+
     def test_the_summary_lists_what_is_planned(self):
         s = mockup_contracts.summary(MODEL)
         self.assertGreater(s["nodes"], 500)
@@ -175,7 +184,7 @@ class Commands(Breaking):
         self.broken(add("panels.tasks", button({"do": "open"})), "the command open needs doc")
         self.broken(add("panels.tasks", button({"do": "open", "doc": "Data", "how": 1})), "has no argument 'how'")
         self.broken(add("panels.tasks", button({"do": "open", "doc": "Nothing"})), "has no page 'Nothing'")
-        self.broken(add("panels.tasks", button({"do": "show", "panel": "work"})), "shows no panel 'work'")
+        self.broken(add("panels.tasks", button({"do": "show", "panel": "missing-panel"})), "shows no panel 'missing-panel'")
         self.broken(add("panels.tasks", button({"do": "togglePlace", "place": "middle"})), "there is no place 'middle'")
         self.broken(add("panels.tasks", button({"do": "dialog", "id": "nothing"})), "there is no dialog 'nothing'")
         self.broken(add("panels.tasks", button({"do": "open", "doc": "Data", "view": {"zoom": 1}})), "pages.data has no state 'zoom'")
@@ -191,7 +200,7 @@ class Commands(Breaking):
 
     def test_keys_shots_and_scenarios_are_commands_too(self):
         self.broken(lambda m: m["manifest"]["keys"].append({"key": "F9", "do": [{"do": "explode"}]}), "mockup.json key F9", "explode")
-        self.broken(lambda m: m["manifest"]["shots"].update(bad={"do": [{"do": "show", "panel": "work"}]}), "shot bad", "work")
+        self.broken(lambda m: m["manifest"]["shots"].update(bad={"do": [{"do": "show", "panel": "missing-panel"}]}), "shot bad", "missing-panel")
         self.broken(lambda m: m["manifest"]["scenarios"]["morning"]["steps"][0]["do"].append({"do": "open", "doc": "Nothing"}), "scenario morning, step 1", "Nothing")
 
     def test_a_command_that_nobody_runs(self):
@@ -251,7 +260,7 @@ class Registry(Breaking):
         self.registry(lambda r: r["panels"]["search"].update(place="middle"), "search", "'middle'")
         self.registry(lambda r: r["panels"]["search"].update(icon="nothing"), "search", "'nothing'")
         self.registry(lambda r: r["panels"]["search"].update(component="pages.data"), "search", "not a component of the kind panel")
-        self.registry(lambda r: r["panels"]["work"].update(component="panels.tasks"), "work is planned")
+        self.registry(lambda r: r["pages"]["paper"].update(component="pages.project"), "the page paper is planned")
         self.registry(lambda r: r["panels"]["details"].update(key="F5"), "details", "F5")
         self.broken(lambda m: m["content"]["lab"]["documents"]["Data"].update(page="nothing"), "documents.json", "nothing")
 

@@ -149,6 +149,15 @@
       "rev": "Claim C-017, versions 1 and 2",
       "selects": "C-017"
     },
+    "Follow-ups": {
+      "page": "followups",
+      "label": "Follow-ups A, B, C",
+      "icon": "flask",
+      "color": "kind_experiment",
+      "crumb": "SEED › Experiments › follow-ups to EXP-03 (example only)",
+      "rev": "Follow-ups to EXP-03 (example only)",
+      "selects": "EXP-03"
+    },
     "Review": {
       "page": "review",
       "label": "To review",

@@ -223,6 +223,19 @@ fn browse(h: &mut Harness<'_, PulseApp>) {
     }
 }
 
+fn open_study(h: &mut Harness<'_, PulseApp>, caption: &str) {
+    browse(h);
+    type_into(h, "Filter tree", caption);
+    h.query_all_by_label(caption)
+        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
+        .expect("project in filtered tree")
+        .focus();
+    h.run();
+    assert!(h.query_all_by_label(caption).any(|node| node.is_focused()));
+    h.key_press(egui::Key::Enter);
+    h.run();
+}
+
 fn exercise(corpus: &Corpus, width: f32) {
     let mut h = corpus.open(width);
     let started = Instant::now();
@@ -233,11 +246,9 @@ fn exercise(corpus: &Corpus, width: f32) {
     settle(&mut h, "Graph through entry #1 · 1 / 1");
     let journal_ms = started.elapsed().as_secs_f64() * 1_000.;
 
-    browse(&mut h);
-    press(&mut h, "Isolated study");
+    open_study(&mut h, "Isolated study");
     h.get_by_label("Study relationships · 0");
-    browse(&mut h);
-    press(&mut h, "Adversarial study");
+    open_study(&mut h, "Adversarial study");
     browse(&mut h);
     type_into(&mut h, "Search research", "C-0001");
     press(&mut h, FROM_ANCHOR);

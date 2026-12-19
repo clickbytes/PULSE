@@ -272,6 +272,8 @@ class Checker:
                 self.error(place.label, f"expected a path to {'the own state, such as $name' if kind == 'state' else 'a value, such as @name'}, got {value!r}")
             else:
                 self.path(value, place)
+        elif kind in ("options", "columns", "series") and not (isinstance(value, list) and all(isinstance(x, dict) for x in value)):
+            self.error(place.label, f"expected a list written in the view, got {value!r}")
         elif kind == "options":
             for option in value:
                 self.text(option["label"], place)

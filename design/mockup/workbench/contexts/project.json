@@ -7,6 +7,14 @@
       "default": "recorded",
       "doc": "EXAMPLE switch: \"reimported\" shows what PULSE would say after seed.csv was read again with new values."
     },
-    "asOf": { "type": "text?", "default": null, "doc": "The step of the history the person looks at; null is now." }
+    "asOf": { "type": "text?", "default": null, "doc": "The step of the history the person looks at; null is now." },
+    "followup": {
+      "type": "text",
+      "default": "stuck",
+      "doc": "EXAMPLE switch: how far the follow-up experiments got: stuck, noted, measured, deferred or agreed."
+    },
+    "note": { "type": "text", "default": "", "doc": "What the person wrote to the AI about experiments A and B." },
+    "reason": { "type": "text", "default": "broken", "doc": "What the person wants to investigate: the measurement, the claim or something else." },
+    "deferredReason": { "type": "text", "default": "", "doc": "The person's reason for deferring the review of A and B in this example." }
   }
 }

@@ -23,6 +23,12 @@
       { "label": "How it is tested", "icon": "check" },
       { "label": "Results that differ", "icon": "link" }
     ],
+    "Follow-ups": [
+      { "label": "Waits for you", "icon": "alert" },
+      { "label": "Your note", "icon": "enter" },
+      { "label": "Experiments", "icon": "flask" },
+      { "label": "What your note changed", "icon": "branch" }
+    ],
     "Review": [
       { "label": "Waiting for your judgement", "icon": "inbox" },
       { "label": "What changed", "icon": "branch" },

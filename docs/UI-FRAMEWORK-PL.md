@@ -108,6 +108,8 @@ Każde połączenie ma nazwę w obie strony i mówi, skąd PULSE o nim wie.
 
 To **propozycja** na później. Decyzja z 2026-12-19 (O40): na razie powstaje sam interfejs, bez podłączania modeli. To, co robi AI, pokazujemy jako przykład i oznaczamy „example”. PULSE nie uruchamia dziś żadnego AI.
 
+Scena S-J w panelu **AI at work** pokazuje, jak wynik C uzasadnia sprawdzenie starej linii odniesienia. Badacz może odłożyć ocenę A i B, podać powód i wrócić do tej samej oceny. Trzy pomiary pozostają widoczne na każdym etapie oceny. Stan tej sceny jest przechowywany w pamięci makiety.
+
 **Dlaczego tak:** AI może dużo liczyć, ale nie może po cichu przesunąć celu. „Zły wynik” to dwie różne rzeczy:
 - **pomiar się zepsuł:** powtarzamy eksperyment, teza zostaje;
 - **pomiar jest dobry, a teza nie pasuje:** to jest wynik i trzeba podjąć decyzję.
@@ -185,5 +187,5 @@ Każda z tych zasad ma test, który psuje makietę i sprawdza, czy narzędzie to
 
 ## 11. Czego jeszcze nie ma
 
-- **Planowane wpisy są tylko nazwane.** Nie mają ekranu: AI at work, Paper, Decision, Your note i większość działań.
+- **Planowane wpisy są tylko nazwane.** Nie mają osobnego ekranu: Paper, Decision, Your note i większość działań.
 - **Kod `D` ma dwa znaczenia.** W przykładzie SEED to zbiór danych (D-031), a w boilerplate decyzja. Trzeba wybrać przed nowym układem plików.

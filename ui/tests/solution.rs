@@ -38,10 +38,10 @@ fn committed_record_opens_existing_inspector() {
     }
     h.run();
     h.get_by_label("1 / 1 sources");
-    h.query_all_by_label_contains("C-0001 · Obserwacje")
-        .next()
-        .unwrap()
-        .click();
+    let record = "C-0001 · Obserwacje · notebook";
+    h.get_by_label(record).scroll_to_me();
+    h.run();
+    h.get_by_label(record).click();
     h.run();
     h.get_by_label("Inspect Git record").click();
     h.step();
@@ -51,6 +51,151 @@ fn committed_record_opens_existing_inspector() {
         pulse::view::RevSpec::Commit(sha)
     );
     assert_eq!(h.state().model.ui.selected.as_deref(), Some("C-0001"));
+}
+
+#[test]
+fn records_round_trip_uses_the_project_and_captured_commit_even_with_a_shared_alias() {
+    let (first_temp, first) = support::clone_bundle_as("half-life-3", "first");
+    let (_second_temp, second) = support::clone_bundle_as("half-life-3", "second");
+    let git = pulse::git::Git::open(&second).unwrap();
+    let latest = git.commit("HEAD").unwrap();
+    let captured = git.commit("HEAD~1").unwrap();
+    let checkout = |reference: &str| {
+        let output = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&second)
+            .args(["checkout", "--quiet", reference])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    checkout(&captured);
+
+    let manifest = first_temp.path().join("research.solution.json");
+    let mapping = first_temp.path().join("local.json");
+    std::fs::write(
+        &manifest,
+        serde_json::json!({
+            "formatVersion": 1, "framework": "research-boilerplate",
+            "labId": "lab", "solutionId": "records-round-trip", "entry": "group",
+            "repositories": [{"id": "first", "name": "First"}, {"id": "second", "name": "Second"}],
+            "nodes": [
+                {"id": "group", "kind": "group", "name": "Lab", "children": ["a", "b"]},
+                {"id": "a", "kind": "research", "name": "First study",
+                 "bindings": [{"repo": "first", "role": "main", "root": "."}]},
+                {"id": "b", "kind": "research", "name": "Second study",
+                 "bindings": [{"repo": "second", "role": "main", "root": "."}]}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    std::fs::write(
+        &mapping,
+        serde_json::json!({
+            "first": {"provider": "git", "path": first},
+            "second": {"provider": "git", "path": second}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut app = PulseApp::new(None);
+    app.open_solution(&manifest, &mapping);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1440., 960.))
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+
+    let open_alias = |h: &mut Harness<'_, PulseApp>, key: &str, caption: &str| {
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+        h.run();
+        h.get_by_label("Search research").focus();
+        h.run();
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        h.event(egui::Event::Text(key.into()));
+        for _ in 0..800 {
+            h.step();
+            if h.query_by_label(caption).is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        h.get_by_label(caption).click();
+        h.run();
+    };
+    let assert_record = |h: &mut Harness<'_, PulseApp>, revision: &str| {
+        let expected = pulse::view::RevSpec::Commit(revision.to_owned());
+        for _ in 0..800 {
+            h.step();
+            if let Some((loaded, answer)) = h.state().model.records.get("C-0001") {
+                assert_eq!(loaded, &expected);
+                let record = answer.as_ref().unwrap();
+                assert_eq!(record.commit, pulse::git::Git::short(revision));
+                assert!(matches!(record.presence, pulse::view::Presence::Present));
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("Records did not load C-0001 at {revision}");
+    };
+    for _ in 0..800 {
+        h.step();
+        if h.query_by_label("2 / 2 sources").is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    h.get_by_label("2 / 2 sources");
+    h.get_by_label("Whole solution").click();
+    h.run();
+    open_alias(
+        &mut h,
+        "lab/b/second/claims/C-0001.md",
+        "C-0001 · Second study · second",
+    );
+    h.get_by_label("second / claims/C-0001.md");
+    checkout("main");
+    assert_eq!(git.commit("HEAD").unwrap(), latest);
+    assert_ne!(latest, captured);
+
+    h.get_by_label("Inspect Git record").click();
+    h.run_steps(2);
+    assert_eq!(h.state().model.repo.as_deref(), Some(second.as_path()));
+    assert_eq!(
+        h.state().model.ui.revision,
+        pulse::view::RevSpec::Commit(captured.clone())
+    );
+    assert_eq!(h.state().model.ui.selected.as_deref(), Some("C-0001"));
+    assert_record(&mut h, &captured);
+    h.get_by_label("Back to Research").click();
+    h.run();
+    h.get_by_label("second / claims/C-0001.md");
+    assert!(h.get_by_label("Inspect Git record").is_focused());
+
+    open_alias(
+        &mut h,
+        "lab/a/first/claims/C-0001.md",
+        "C-0001 · First study · first",
+    );
+    h.get_by_label("first / claims/C-0001.md");
+    h.get_by_label("Inspect Git record").click();
+    h.run_steps(2);
+    assert_eq!(h.state().model.repo.as_deref(), Some(first.as_path()));
+    assert_eq!(
+        h.state().model.ui.revision,
+        pulse::view::RevSpec::Commit(latest.clone())
+    );
+    assert_eq!(h.state().model.ui.selected.as_deref(), Some("C-0001"));
+    assert_record(&mut h, &latest);
+    h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowLeft);
+    h.run();
+    h.get_by_label("first / claims/C-0001.md");
+    assert!(h.get_by_label("Inspect Git record").is_focused());
 }
 
 fn demo(width: f32) -> Harness<'static, PulseApp> {
@@ -158,6 +303,9 @@ fn temporary_setup_and_widgets_are_reversible() {
 fn narrow_drawer() {
     let mut h = demo(560.);
     h.get_by_label("Browse").click();
+    h.run();
+    h.get_by_label_contains("C-0013 · Replikacja")
+        .scroll_to_me();
     h.run();
     h.get_by_label_contains("C-0013 · Replikacja").click();
     h.run();

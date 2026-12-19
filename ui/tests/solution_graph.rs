@@ -1,5 +1,8 @@
 use eframe::egui;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use pulse_ui::PulseApp;
 use std::{path::Path, time::Duration};
 
@@ -38,6 +41,17 @@ fn solution(
     panic!("solution did not finish loading");
 }
 
+fn open_study(h: &mut Harness<'_, PulseApp>, title: &str) {
+    h.query_all_by_label(title)
+        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
+        .expect("study in the tree")
+        .focus();
+    h.run();
+    assert!(h.query_all_by_label(title).any(|node| node.is_focused()));
+    h.key_press(egui::Key::Enter);
+    h.run();
+}
+
 #[test]
 fn narrow_graph_keeps_both_directions_discoverable_and_opens_exact_edge() {
     let (_temp, mut h) = solution(egui::vec2(650., 950.), |_, manifest, _| {
@@ -57,14 +71,15 @@ fn narrow_graph_keeps_both_directions_discoverable_and_opens_exact_edge() {
     });
     h.get_by_label("Browse").click();
     h.run();
-    h.get_by_label("Isolated study").click();
-    h.run();
+    open_study(&mut h, "Isolated study");
     h.get_by_label("Study relationships · 0");
     h.get_by_label("Browse").click();
     h.run();
-    h.get_by_label("Opóźnienia").click();
-    h.run();
+    open_study(&mut h, "Opóźnienia");
     h.get_by_label("Browse").click();
+    h.run();
+    h.get_by_label("C-0013 · Opóźnienia · papers")
+        .scroll_to_me();
     h.run();
     h.get_by_label("C-0013 · Opóźnienia · papers").click();
     h.run();

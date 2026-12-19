@@ -4,7 +4,7 @@
 #origins i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
 #origins p { margin-top: 4px; color: var(--text_3); }
 #player, #scenarios { position: fixed; right: 12px; bottom: 30px; z-index: 80; width: 340px; padding: 10px 12px; border: 1px solid var(--accent_text); border-radius: 8px; background: var(--chrome); box-shadow: var(--lifted); font-size: 12.5px; line-height: 1.45; }
-:is(#player, #scenarios) button { padding: 3px 10px; border: 1px solid var(--line_strong); background: var(--overlay); }
+:is(#player, #scenarios) button { padding: 3px 10px; color: var(--text); border: 1px solid var(--line_strong); background: var(--overlay); }
 :is(#player, #scenarios) button:hover:not(:disabled) { background: var(--hover); }
 .player-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: var(--accent_text); font-size: 12px; }
 .player-head b { font-weight: 600; }

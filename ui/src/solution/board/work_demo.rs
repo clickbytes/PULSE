@@ -1,0 +1,447 @@
+//! Fictional follow-up workflow from the Workbench mockup (O40).
+use super::*;
+use pulse::command::Location;
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Concern {
+    #[default]
+    Measurement,
+    Claim,
+    Other,
+}
+
+impl Concern {
+    fn label(self, l: Lang) -> &'static str {
+        match self {
+            Self::Measurement => l.t("The measurement may be wrong", "Pomiar może być błędny"),
+            Self::Claim => l.t("The claim may need review", "Teza może wymagać oceny"),
+            Self::Other => l.t("Try something else", "Spróbuj czegoś innego"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Form {
+    Note,
+    Defer,
+}
+
+#[derive(Clone)]
+struct Editor {
+    form: Form,
+    origin: egui::Id,
+    owner: egui::Id,
+    text: String,
+    concern: Concern,
+    focus_input: bool,
+}
+
+#[derive(Clone, Default)]
+struct Demo {
+    note: Option<(Concern, String)>,
+    measured: bool,
+    deferred: Option<String>,
+    editor: Option<Editor>,
+    focus_next: Option<egui::Id>,
+}
+
+impl Demo {
+    fn waiting(&self) -> bool {
+        self.note.is_none() || (self.measured && self.deferred.is_none())
+    }
+
+    fn save(&mut self, form: Form, concern: Concern, text: &str) -> bool {
+        let text = text.trim();
+        if text.is_empty() {
+            return false;
+        }
+        match form {
+            Form::Note if self.note.is_none() => self.note = Some((concern, text.to_owned())),
+            Form::Defer if self.measured => self.deferred = Some(text.to_owned()),
+            _ => return false,
+        }
+        true
+    }
+
+    fn next_step(&self, l: Lang) -> &'static str {
+        if self.deferred.is_some() {
+            l.t("Review deferred", "Ocenę odroczono")
+        } else if self.measured {
+            l.t("A and B await your review", "A i B czekają na Twoją ocenę")
+        } else if self.note.is_some() {
+            l.t(
+                "Next in the example: measure C",
+                "Następny krok przykładu: pomiar C",
+            )
+        } else {
+            l.t(
+                "Waiting for your note about A and B",
+                "Oczekiwanie na Twoją notatkę o A i B",
+            )
+        }
+    }
+}
+
+fn state_id(w: &SolutionView, project: &str) -> egui::Id {
+    egui::Id::unique((
+        "work-example",
+        &w.manifest.lab_id,
+        &w.manifest.solution_id,
+        &w.receipt.manifest_hash,
+        project,
+    ))
+}
+
+pub(super) fn waiting(ui: &Ui, w: &SolutionView, project: &str) -> bool {
+    ui.data(|data| data.get_temp::<Demo>(state_id(w, project)))
+        .unwrap_or_default()
+        .waiting()
+}
+
+fn example(ui: &mut Ui, l: Lang) {
+    ui.weak(l.t(
+        "Example · simulated activity",
+        "Przykład · działanie symulowane",
+    ));
+}
+
+pub(super) fn panel(
+    ui: &mut Ui,
+    l: Lang,
+    w: &SolutionView,
+    loc: &Location,
+    restore_focus: bool,
+) -> Option<(Page, egui::Id)> {
+    let demo = ui
+        .data(|data| data.get_temp::<Demo>(state_id(w, &loc.node)))
+        .unwrap_or_default();
+    example(ui, l);
+    if waiting(ui, w, &loc.node) {
+        ui.colored_label(
+            theme::AMBER(),
+            l.t("1 needs your decision", "1 wymaga Twojej decyzji"),
+        );
+    }
+    ui.strong(demo.next_step(l));
+    ui.label(l.t(
+        "A and B · finished above the 0.2% limit",
+        "A i B · zakończone powyżej progu 0,2%",
+    ));
+    if demo.measured {
+        ui.label(l.t("C · example result 0.08%", "C · przykładowy wynik 0,08%"));
+    }
+    let open =
+        widgets::reveal_focus(ui.button(l.t("Compare the experiments", "Porównaj eksperymenty")));
+    if restore_focus {
+        open.request_focus();
+        open.scroll_to_me(None);
+    }
+    open.clicked().then(|| {
+        (
+            Page::Workspace(
+                PageKind::Followups,
+                Location {
+                    node: loc.node.clone(),
+                    ..Default::default()
+                },
+            ),
+            open.id,
+        )
+    })
+}
+
+pub(super) fn page(ui: &mut Ui, l: Lang, w: &SolutionView, loc: &Location) {
+    let id = state_id(w, &loc.node);
+    let mut demo = ui
+        .data_mut(|data| data.remove_temp::<Demo>(id))
+        .unwrap_or_default();
+    followups(ui, l, &mut demo);
+    ui.data_mut(|data| data.insert_temp(id, demo));
+}
+
+fn followups(ui: &mut Ui, l: Lang, demo: &mut Demo) {
+    let owner = ui.make_persistent_id("followups");
+    example(ui, l);
+    crate::widgets::record_title(
+        ui,
+        l.t("Experiments side by side", "Eksperymenty obok siebie"),
+    );
+    ui.label(l.t(
+        "Is point S013 really over the limit?",
+        "Czy punkt S013 rzeczywiście przekracza próg?",
+    ));
+    if ui.available_width() >= 440. {
+        ui.columns(2, |panes| {
+            measured_pair(&mut panes[0], l, true);
+            measured_pair(&mut panes[1], l, false);
+        });
+    } else {
+        measured_pair(ui, l, true);
+        measured_pair(ui, l, false);
+    }
+    ui.label(l.t(
+        "A and B used the same reference baseline.",
+        "A i B użyły tej samej linii odniesienia.",
+    ));
+    if let Some((concern, note)) = &demo.note {
+        card(ui, l.t("Your note", "Twoja notatka"), |ui| {
+            ui.weak(concern.label(l));
+            ui.label(note);
+        });
+        experiment_c(ui, l, demo.measured);
+    }
+    if let Some(reason) = &demo.deferred {
+        card(ui, l.t("Review deferred", "Ocenę odroczono"), |ui| {
+            ui.label(reason);
+        });
+    }
+    let (form, label) = if demo.note.is_none() {
+        (Some(Form::Note), l.t("Write to the AI", "Napisz do AI"))
+    } else if demo.measured && demo.deferred.is_none() {
+        (Some(Form::Defer), l.t("Defer review", "Odłóż ocenę"))
+    } else if !demo.measured {
+        (
+            None,
+            l.t("Show example result for C", "Pokaż przykładowy wynik C"),
+        )
+    } else {
+        (None, l.t("Reopen review", "Wznów ocenę"))
+    };
+    let trigger = widgets::reveal_focus(ui.button(label));
+    if demo.focus_next == Some(owner) {
+        trigger.request_focus();
+        demo.focus_next = None;
+    }
+    if trigger.clicked() {
+        if let Some(form) = form {
+            demo.editor = Some(Editor {
+                form,
+                origin: trigger.id,
+                owner,
+                text: String::new(),
+                concern: Concern::default(),
+                focus_input: true,
+            });
+        } else if !demo.measured {
+            demo.measured = true;
+            demo.focus_next = Some(owner);
+        } else {
+            demo.deferred = None;
+            demo.focus_next = Some(owner);
+        }
+    }
+    if demo
+        .editor
+        .as_ref()
+        .is_some_and(|editor| editor.owner == owner)
+    {
+        edit(ui, l, demo, owner);
+    }
+}
+
+fn measured_pair(ui: &mut Ui, l: Lang, first: bool) {
+    let (heading, points, largest) = if first {
+        (
+            l.t("A · Measure S013 again", "A · Zmierz ponownie S013"),
+            l.t("S013, three times", "S013, trzy razy"),
+            l.t("0.35%", "0,35%"),
+        )
+    } else {
+        (
+            l.t(
+                "B · Measure the neighbouring points",
+                "B · Zmierz sąsiednie punkty",
+            ),
+            "S012, S013, S014",
+            l.t("0.34%", "0,34%"),
+        )
+    };
+    card(ui, heading, |ui| {
+        metric(ui, l.t("Points", "Punkty"), points.into());
+        metric(
+            ui,
+            l.t("Baseline", "Linia odniesienia"),
+            l.t("Previous", "Poprzednia").into(),
+        );
+        metric(ui, l.t("Limit", "Próg"), l.t("0.2%", "0,2%").into());
+        metric(
+            ui,
+            l.t("Largest difference", "Największa różnica"),
+            largest.into(),
+        );
+        ui.colored_label(theme::AMBER(), l.t("Over the limit", "Powyżej progu"));
+    });
+}
+
+fn experiment_c(ui: &mut Ui, l: Lang, measured: bool) {
+    card(
+        ui,
+        l.t(
+            "C · Measure the baseline first",
+            "C · Najpierw zmierz linię odniesienia",
+        ),
+        |ui| {
+            ui.label(l.t(
+            "The example replaces the old baseline. The points and limit stay the same as in B.",
+            "Przykład używa nowej linii odniesienia. Punkty i próg są takie same jak w B.",
+        ));
+            metric(ui, l.t("Points", "Punkty"), "S012, S013, S014".into());
+            metric(ui, l.t("Limit", "Próg"), l.t("0.2%", "0,2%").into());
+            if measured {
+                metric(
+                    ui,
+                    l.t("Example result", "Przykładowy wynik"),
+                    l.t("0.08%", "0,08%").into(),
+                );
+                ui.label(l.t(
+                    "Within the limit. A and B still await an assessment.",
+                    "W granicach progu. A i B nadal czekają na ocenę.",
+                ));
+            } else {
+                ui.strong(l.t(
+                    "Proposal for the next measurement",
+                    "Propozycja kolejnego pomiaru",
+                ));
+            }
+        },
+    );
+}
+
+fn edit(ui: &mut Ui, l: Lang, demo: &mut Demo, owner: egui::Id) {
+    let Some(mut editor) = demo.editor.take() else {
+        return;
+    };
+    let response = egui::Modal::new(owner.with("edit")).show(ui.ctx(), |ui| {
+        let label = match editor.form {
+            Form::Note => l.t(
+                "Steer the next experiment",
+                "Wskaż kierunek kolejnego eksperymentu",
+            ),
+            Form::Defer => l.t("Why defer the review?", "Dlaczego odłożyć ocenę?"),
+        };
+        ui.heading(label);
+        example(ui, l);
+        ui.set_width((ui.ctx().content_rect().width() - 48.0).clamp(120.0, 460.0));
+        if editor.form == Form::Note {
+            for concern in [Concern::Measurement, Concern::Claim, Concern::Other] {
+                ui.radio_value(&mut editor.concern, concern, concern.label(l));
+            }
+        }
+        let input = widgets::reveal_focus(
+            ui.add(
+                egui::TextEdit::multiline(&mut editor.text)
+                    .desired_rows(3)
+                    .desired_width(f32::INFINITY),
+            ),
+        )
+        .accessible_name(match editor.form {
+            Form::Note => l.t("Steering note", "Notatka o kierunku"),
+            Form::Defer => l.t("Reason for deferring the review", "Powód odroczenia oceny"),
+        });
+        if editor.focus_input {
+            input.request_focus();
+            editor.focus_input = false;
+        }
+        let mut save = false;
+        let mut cancel = false;
+        ui.horizontal_wrapped(|ui| {
+            save = widgets::reveal_focus(ui.add_enabled(
+                !editor.text.trim().is_empty(),
+                egui::Button::new(match editor.form {
+                    Form::Note => l.t(
+                        "Save note and show proposal",
+                        "Zapisz notatkę i pokaż propozycję",
+                    ),
+                    Form::Defer => l.t("Save reason and defer", "Zapisz powód i odłóż ocenę"),
+                }),
+            ))
+            .clicked();
+            cancel = widgets::reveal_focus(ui.button(l.t("Cancel", "Anuluj"))).clicked();
+        });
+        (save, cancel)
+    });
+    let (save, cancel) = response.inner;
+    if save && demo.save(editor.form, editor.concern, &editor.text) {
+        demo.focus_next = Some(owner);
+        ui.ctx().request_repaint();
+    } else if cancel || response.should_close() {
+        ui.memory_mut(|memory| memory.request_focus(editor.origin));
+    } else {
+        demo.editor = Some(editor);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::{kittest::Queryable, Harness};
+
+    #[test]
+    fn empty_notes_and_deferrals_before_measurement_leave_the_demo_unchanged() {
+        let mut demo = Demo::default();
+        assert!(demo.waiting());
+        assert!(!demo.save(Form::Note, Concern::Measurement, "  "));
+        assert!(!demo.save(Form::Defer, Concern::Other, "Need more data"));
+        assert!(demo.note.is_none());
+        assert!(demo.deferred.is_none());
+    }
+
+    #[test]
+    fn followups_retains_all_example_experiments_when_the_review_is_deferred() {
+        let mut demo = Demo::default();
+        assert!(demo.save(Form::Note, Concern::Measurement, "Check the baseline first"));
+        let mut h = Harness::builder()
+            .with_context_setup(theme::apply)
+            .with_size(egui::vec2(740., 1100.))
+            .build_ui_state(|ui, demo| followups(ui, Lang(false), demo), demo);
+        h.get_by_label("A · Measure S013 again");
+        h.get_by_label("B · Measure the neighbouring points");
+        h.get_by_label("C · Measure the baseline first");
+        h.get_by_label("Proposal for the next measurement");
+        h.get_by_label("Show example result for C").click();
+        h.run();
+        assert!(h.state().measured);
+        h.get_by_label("Defer review").click();
+        h.run();
+        h.get_by_label("Reason for deferring the review").focus();
+        h.run();
+        h.event(egui::Event::Text("Compare another baseline".into()));
+        h.run();
+        h.get_by_label("Save reason and defer").click();
+        h.run();
+        assert_eq!(
+            h.state().deferred.as_deref(),
+            Some("Compare another baseline")
+        );
+        h.get_by_label("A · Measure S013 again");
+        h.get_by_label("B · Measure the neighbouring points");
+        h.get_by_label("C · Measure the baseline first");
+        assert!(h.get_by_label("Reopen review").is_focused());
+        h.get_by_label("Reopen review").click();
+        h.run();
+        assert!(h.state().waiting());
+        assert!(h.get_by_label("Defer review").is_focused());
+    }
+
+    #[test]
+    fn steering_note_opens_a_proposal_without_measuring_it() {
+        let mut h = Harness::builder()
+            .with_context_setup(theme::apply)
+            .with_size(egui::vec2(740., 800.))
+            .build_ui_state(|ui, demo| followups(ui, Lang(false), demo), Demo::default());
+        h.get_by_label("Write to the AI").click();
+        h.run();
+        assert!(h.get_by_label("Steering note").is_focused());
+        h.event(egui::Event::Text("Check the baseline first".into()));
+        h.run();
+        h.get_by_label("Save note and show proposal").click();
+        h.run();
+        assert_eq!(
+            h.state().note.as_ref().map(|(_, text)| text.as_str()),
+            Some("Check the baseline first")
+        );
+        assert!(!h.state().measured);
+        assert!(!h.state().waiting());
+        assert!(h.get_by_label("Show example result for C").is_focused());
+    }
+}
