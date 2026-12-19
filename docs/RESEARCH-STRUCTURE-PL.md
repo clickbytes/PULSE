@@ -31,23 +31,24 @@ Zestawienie kolumn jest moje. Standardy nie odsyłają do siebie nawzajem.
 
 | Krok | Rzecz w projekcie | Octopus | W pracy (IMRaD) | Kto zapisuje | Czy boilerplate to ma |
 |---|---|---|---|---|---|
-| 1 | **Question** `Q` | Research Problem | Introduction | człowiek | tak |
-| 2 | **Claim** `C`, przed wynikiem nazywana hipotezą | Rationale / Hypothesis | Introduction | człowiek | tak |
-| 3 | **Experiment** `E`: metoda, przewidywanie, limit | Method | Methods | człowiek, przed wynikiem | tylko jako część iteracji |
+| 1 | **Question** `Q` | Research Problem | Introduction | Ty albo AI | tak |
+| 2 | **Claim** `C`, przed wynikiem nazywana hipotezą | Rationale / Hypothesis | Introduction | Ty albo AI | tak |
+| 3 | **Experiment** `E`: metoda, przewidywanie, limit | Method | Methods | Ty albo AI, przed wynikiem | tylko jako część iteracji |
 | 4 | **Run** `RUN` i jego **dane** | Results | Results | **program, sam** | nie |
-| 5 | **Finding** `F`: co dane mówią o tezie | Analysis | Results | człowiek, na podstawie obliczeń | tylko jako część iteracji |
-| 6 | **Decision** `D`: co z tego wynika dla tezy | Interpretation | Discussion | człowiek | tak |
-| 7 | Nowe pytanie | Applications / Implications | Discussion | człowiek | jako „What it opens” |
+| 5 | **Finding** `F`: co dane mówią o tezie | Analysis | Results | Ty albo AI, na podstawie obliczeń | tylko jako część iteracji |
+| 6 | **Decision** `D`: co z tego wynika dla tezy | Interpretation | Discussion | AI proponuje, Ty zatwierdzasz (O40) | tak |
+| 7 | Nowe pytanie | Applications / Implications | Discussion | Ty albo AI | jako „What it opens” |
 | – | **Review**, do każdego kroku | Peer Review | – | druga osoba | folder, bez stałego układu |
 
 Obok łańcucha stoją: **Source** (literatura), **Task** (do zrobienia) i **Paper** (tekst pracy).
 
 **Iteracja** z boilerplate'u zostaje jako runda: jedno pytanie przeprowadzone przez cały łańcuch. Nie trzyma już metody ani wyniku, bo mają własne miejsce.
 
-**Trzy zasady:**
+**Cztery zasady:**
 1. Każdy krok wskazuje poprzedni. Wynik bez metody jest widoczny jako brak.
 2. Hipoteza i teza to jedna rzecz w różnym wieku. Treść się nie zmienia, zmienia się stan. Nowe brzmienie to nowa wersja.
-3. Przebieg i dane zapisuje program, a nie człowiek. Dzięki temu wiadomo, że naprawdę się wykonał.
+3. Przebieg i dane zapisuje program, a nie człowiek ani AI. Dzięki temu wiadomo, że naprawdę się wykonał.
+4. Każdy krok pokazuje, kto go zapisał: Ty, AI czy program. Możesz wejść w dowolny krok i dopisać swoją uwagę ([UI-FRAMEWORK-PL.md](UI-FRAMEWORK-PL.md) §5 i §7).
 
 ### Przykład SEED
 

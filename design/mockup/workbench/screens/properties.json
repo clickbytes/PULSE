@@ -443,14 +443,8 @@
             "on": {
               "click": [
                 {
-                  "do": "set",
-                  "state": "activity",
-                  "value": "search"
-                },
-                {
-                  "do": "set",
-                  "state": "sidebar",
-                  "value": true
+                  "do": "show",
+                  "panel": "search"
                 },
                 {
                   "do": "set",

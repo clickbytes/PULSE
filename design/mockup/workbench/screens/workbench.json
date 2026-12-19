@@ -14,6 +14,9 @@
   "params": {
     "doc": [
       "d"
+    ],
+    "panelbody": [
+      "id"
     ]
   },
   "templates": {
@@ -61,60 +64,26 @@
         ],
         "sidebar": [
           {
-            "id": "wb.sidebar",
-            "type": "Switch",
-            "props": {
-              "on": "$activity"
+            "type": "Use",
+            "when": {
+              "path": "$frames",
+              "truthy": true
             },
-            "cases": {
-              "explorer": [
-                {
-                  "type": "Use",
-                  "props": {
-                    "template": "sidebar.explorer"
-                  }
-                }
-              ],
-              "search": [
-                {
-                  "type": "Use",
-                  "props": {
-                    "template": "sidebar.search"
-                  }
-                }
-              ],
-              "history": [
-                {
-                  "type": "Use",
-                  "props": {
-                    "template": "sidebar.history"
-                  }
-                }
-              ],
-              "checks": [
-                {
-                  "type": "Use",
-                  "props": {
-                    "template": "sidebar.checks"
-                  }
-                }
-              ],
-              "review": [
-                {
-                  "type": "Use",
-                  "props": {
-                    "template": "sidebar.review"
-                  }
-                }
-              ],
-              "records": [
-                {
-                  "type": "Use",
-                  "props": {
-                    "template": "sidebar.records"
-                  }
-                }
-              ]
+            "props": {
+              "template": "framework.tag",
+              "args": {
+                "p": "{framework.panels[$activity]}"
+              }
+            },
+            "origin": "computed"
+          },
+          {
+            "type": "Use",
+            "props": {
+              "template": "workbench.panelbody",
+              "args": {
+                "id": "$activity"
+              }
             }
           }
         ],
@@ -127,6 +96,20 @@
           }
         ],
         "properties": [
+          {
+            "type": "Use",
+            "when": {
+              "path": "$frames",
+              "truthy": true
+            },
+            "props": {
+              "template": "framework.tag",
+              "args": {
+                "p": "{framework.panels.details}"
+              }
+            },
+            "origin": "computed"
+          },
           {
             "type": "Use",
             "props": {
@@ -364,195 +347,48 @@
       },
       "children": [
         {
-          "id": "wb.activity.explorer",
-          "type": "ActivityItem",
-          "props": {
-            "icon": "folder",
-            "label": "Lab",
-            "shortcut": "Ctrl+Shift+E",
-            "active": {
-              "path": "$activity",
-              "eq": "explorer"
-            }
-          },
-          "on": {
-            "click": [
-              {
-                "do": "set",
-                "state": "activity",
-                "value": "explorer"
-              },
-              {
-                "do": "set",
-                "state": "sidebar",
-                "value": true
-              }
-            ]
-          },
-          "note": "The tree of the study (PULSE term: Explorer)"
-        },
-        {
-          "id": "wb.activity.search",
-          "type": "ActivityItem",
-          "props": {
-            "icon": "search",
-            "label": "Find",
-            "shortcut": "Ctrl+Shift+F",
-            "active": {
-              "path": "$activity",
-              "eq": "search"
-            }
-          },
-          "on": {
-            "click": [
-              {
-                "do": "set",
-                "state": "activity",
-                "value": "search"
-              },
-              {
-                "do": "set",
-                "state": "sidebar",
-                "value": true
-              }
-            ]
-          },
-          "note": "Search and references"
-        },
-        {
-          "id": "wb.activity.history",
-          "type": "ActivityItem",
-          "props": {
-            "icon": "branch",
-            "label": "What changed",
-            "shortcut": "Ctrl+Shift+G",
-            "badge": "{changes.items|count}",
-            "active": {
-              "path": "$activity",
-              "eq": "history"
-            }
-          },
-          "on": {
-            "click": [
-              {
-                "do": "set",
-                "state": "activity",
-                "value": "history"
-              },
-              {
-                "do": "set",
-                "state": "sidebar",
-                "value": true
-              }
-            ]
-          },
-          "origin": "recorded",
-          "plan": {
-            "phase": "S4",
-            "status": "planned",
-            "pulse": "src/solution/startup.rs; ui/src/solution visits"
-          },
-          "note": "Changes since you last looked (PULSE term: History)"
-        },
-        {
-          "id": "wb.activity.checks",
-          "type": "ActivityItem",
-          "props": {
-            "icon": "check",
-            "label": "Checks",
-            "active": {
-              "path": "$activity",
-              "eq": "checks"
-            }
-          },
-          "on": {
-            "click": [
-              {
-                "do": "set",
-                "state": "activity",
-                "value": "checks"
-              },
-              {
-                "do": "set",
-                "state": "sidebar",
-                "value": true
-              }
-            ]
-          },
+          "type": "Repeat",
           "origin": "computed",
-          "plan": {
-            "phase": "S2",
-            "status": "planned",
-            "pulse": "src/verification.rs CheckResult; ui/src/solution/checks.rs"
-          },
-          "note": "Checks against limits. No badge: only “What changed” and “To review” count things to do."
-        },
-        {
-          "id": "wb.activity.review",
-          "type": "ActivityItem",
+          "note": "One item for each panel of framework.panels that lives on the left. Name, icon, key and badge are written there once.",
           "props": {
-            "icon": "inbox",
-            "label": "To review",
-            "badge": "{reviews.items|count}",
-            "active": {
-              "path": "$activity",
-              "eq": "review"
+            "over": "framework.panels",
+            "as": "p",
+            "where": {
+              "all": [
+                {
+                  "path": "@p.value.place",
+                  "eq": "left"
+                },
+                {
+                  "path": "@p.value.state",
+                  "eq": "shown"
+                }
+              ]
             }
           },
-          "on": {
-            "click": [
-              {
-                "do": "set",
-                "state": "activity",
-                "value": "review"
+          "template": [
+            {
+              "type": "ActivityItem",
+              "props": {
+                "icon": "{@p.value.icon}",
+                "label": "{@p.value.label}",
+                "shortcut": "{@p.value.key}",
+                "badge": "{@p.value.badge|text}",
+                "active": {
+                  "path": "$activity",
+                  "eq": "@p.key"
+                }
               },
-              {
-                "do": "set",
-                "state": "sidebar",
-                "value": true
+              "on": {
+                "click": [
+                  {
+                    "do": "show",
+                    "panel": "@p.key"
+                  }
+                ]
               }
-            ]
-          },
-          "origin": "recorded",
-          "plan": {
-            "phase": "S4",
-            "status": "planned",
-            "pulse": "src/verification/inbox.rs; src/solution/evidence.rs"
-          },
-          "note": "Items waiting for your judgement (PULSE term: Review)"
-        },
-        {
-          "id": "wb.activity.records",
-          "type": "ActivityItem",
-          "props": {
-            "icon": "file",
-            "label": "Repository",
-            "active": {
-              "path": "$activity",
-              "eq": "records"
             }
-          },
-          "on": {
-            "click": [
-              {
-                "do": "set",
-                "state": "activity",
-                "value": "records"
-              },
-              {
-                "do": "set",
-                "state": "sidebar",
-                "value": true
-              }
-            ]
-          },
-          "origin": "recorded",
-          "plan": {
-            "phase": "S1",
-            "status": "partial",
-            "pulse": "ui/src/explorer.rs (classic window)"
-          },
-          "note": "Classic records (questions, claims, decisions, tasks)"
+          ]
         }
       ],
       "slots": {
@@ -811,15 +647,16 @@
                   "truthy": true
                 },
                 {
-                  "path": "$doc",
-                  "ne": "C-017"
+                  "path": "docinfo[$doc].page",
+                  "ne": "claim"
                 }
               ]
             },
             "props": {
               "template": "claim.peek"
             },
-            "note": "Peek over any document; the claim editor draws its own."
+            "note": "Peek over any document; the claim editor draws its own.",
+            "origin": "recorded"
           },
           {
             "type": "Use",
@@ -830,14 +667,29 @@
                   "truthy": true
                 },
                 {
-                  "path": "$doc",
-                  "ne": "C-017"
+                  "path": "docinfo[$doc].page",
+                  "ne": "claim"
                 }
               ]
             },
             "props": {
               "template": "claim.hover"
-            }
+            },
+            "origin": "recorded"
+          },
+          {
+            "type": "Use",
+            "when": {
+              "path": "$frames",
+              "truthy": true
+            },
+            "props": {
+              "template": "framework.pagetag",
+              "args": {
+                "p": "{framework.pages[docinfo[$doc].page]}"
+              }
+            },
+            "origin": "computed"
           },
           {
             "type": "Use",
@@ -949,6 +801,28 @@
           {
             "type": "Use",
             "when": {
+              "all": [
+                {
+                  "path": "$frames",
+                  "truthy": true
+                },
+                {
+                  "path": "$doc2",
+                  "truthy": true
+                }
+              ]
+            },
+            "props": {
+              "template": "framework.pagetag",
+              "args": {
+                "p": "{framework.pages[docinfo[$doc2].page]}"
+              }
+            },
+            "origin": "computed"
+          },
+          {
+            "type": "Use",
+            "when": {
               "path": "$doc2",
               "truthy": true
             },
@@ -978,11 +852,11 @@
       "id": "wb.doc",
       "type": "Switch",
       "props": {
-        "on": "@d"
+        "on": "docinfo[@d].page"
       },
       "note": "Document key -> editor. v1 document templates are reused for the graph, history, data, formula and other records; the claim, start, compare and review editors are new.",
       "cases": {
-        "Start": [
+        "start": [
           {
             "type": "Use",
             "props": {
@@ -990,179 +864,26 @@
             }
           }
         ],
-        "C-017": [
+        "lab": [
           {
             "type": "Use",
             "props": {
-              "template": "claim.body",
-              "args": {
-                "k": "C-017"
-              }
+              "template": "project.lab"
             }
           }
         ],
-        "Compare": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "compare.body"
-            }
-          }
-        ],
-        "Review": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "review.body"
-            }
-          }
-        ],
-        "Graph": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "graph.body"
-            }
-          }
-        ],
-        "Timeline": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "history.body"
-            }
-          }
-        ],
-        "Data": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "data.body"
-            }
-          }
-        ],
-        "D-031": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "data.body"
-            }
-          }
-        ],
-        "Formula": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "formula.body"
-            }
-          }
-        ],
-        "M-01": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "formula.body"
-            }
-          }
-        ],
-        "F-042": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "record.body",
-              "args": {
-                "k": "F-042"
-              }
-            }
-          }
-        ],
-        "F-057": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "record.body",
-              "args": {
-                "k": "F-057"
-              }
-            }
-          }
-        ],
-        "R-031": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "record.body",
-              "args": {
-                "k": "R-031"
-              }
-            }
-          }
-        ],
-        "R-041": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "record.body",
-              "args": {
-                "k": "R-041"
-              }
-            }
-          }
-        ],
-        "EXP-03": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "record.body",
-              "args": {
-                "k": "EXP-03"
-              }
-            }
-          }
-        ],
-        "H-03": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "record.body",
-              "args": {
-                "k": "H-03"
-              }
-            }
-          }
-        ],
-        "SEED": [
+        "project": [
           {
             "type": "Use",
             "props": {
               "template": "project.body",
               "args": {
-                "p": "{projects.SEED}"
-              }
-            },
-            "origin": "recorded"
-          }
-        ],
-        "Help": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "help.body"
-            }
-          }
-        ],
-        "SYNAPSE": [
-          {
-            "type": "Use",
-            "props": {
-              "template": "project.body",
-              "args": {
-                "p": "{projects.SYNAPSE}"
+                "p": "{projects[docinfo[@d].data[$folders]]}"
               }
             },
             "when": {
-              "path": "$folders",
-              "eq": "found"
+              "path": "docinfo[@d].data[$folders]",
+              "eq": "@d"
             },
             "origin": "recorded"
           },
@@ -1171,21 +892,100 @@
             "props": {
               "template": "project.body",
               "args": {
-                "p": "{projects['SYNAPSE-missing']}"
+                "p": "{projects[docinfo[@d].data[$folders]]}"
               }
             },
             "when": {
-              "path": "$folders",
-              "eq": "missing"
+              "path": "docinfo[@d].data[$folders]",
+              "ne": "@d"
             },
-            "origin": "simulated"
+            "origin": "simulated",
+            "note": "The example of a project whose folder is missing."
           }
         ],
-        "Lab": [
+        "claim": [
           {
             "type": "Use",
             "props": {
-              "template": "project.lab"
+              "template": "claim.body",
+              "args": {
+                "k": "@d"
+              }
+            }
+          }
+        ],
+        "record": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "record.body",
+              "args": {
+                "k": "@d"
+              }
+            }
+          }
+        ],
+        "data": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "data.body"
+            }
+          }
+        ],
+        "formula": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "formula.body"
+            }
+          }
+        ],
+        "history": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "history.body"
+            }
+          }
+        ],
+        "compare": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "compare.body"
+            }
+          }
+        ],
+        "graph": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "graph.body"
+            }
+          }
+        ],
+        "review": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "review.body"
+            }
+          }
+        ],
+        "help": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "help.body"
+            }
+          }
+        ],
+        "framework": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "framework.body"
             }
           }
         ]
@@ -1197,7 +997,8 @@
             "text": "Nothing open. Use the search box at the top to open a page."
           }
         }
-      ]
+      ],
+      "origin": "recorded"
     },
     "panel": {
       "id": "wb.panel",
@@ -1210,97 +1011,48 @@
       "slots": {
         "tabs": [
           {
-            "id": "wb.panel.problems",
-            "type": "PanelTab",
-            "props": {
-              "label": "Needs attention",
-              "count": "{problemsTotal.count}",
-              "countTone": "amber",
-              "active": {
-                "path": "$panelTab",
-                "eq": "problems"
-              },
-              "countHint": "{problemsTotal.hint}"
-            },
-            "on": {
-              "click": [
-                {
-                  "do": "set",
-                  "state": "panelTab",
-                  "value": "problems"
-                }
-              ]
-            },
+            "type": "Repeat",
             "origin": "computed",
-            "note": "One number: everything that needs attention. The hint says how it splits: missing information and things that need your decision. The two sections inside keep their own counts."
-          },
-          {
-            "id": "wb.panel.checks",
-            "type": "PanelTab",
+            "note": "One tab for each panel of framework.panels that lives at the bottom.",
             "props": {
-              "label": "Checks",
-              "count": "{checks.summary[$seedCsv].attention}",
-              "active": {
-                "path": "$panelTab",
-                "eq": "checks"
-              },
-              "countHint": "{checks.summary[$seedCsv].attentionHint}"
-            },
-            "on": {
-              "click": [
-                {
-                  "do": "set",
-                  "state": "panelTab",
-                  "value": "checks"
-                }
-              ]
-            },
-            "origin": "computed",
-            "note": "The number counts only checks that need attention (over the limit or out of date), not all lines of the list."
-          },
-          {
-            "id": "wb.panel.decisions",
-            "type": "PanelTab",
-            "props": {
-              "label": "Decisions",
-              "active": {
-                "path": "$panelTab",
-                "eq": "decisions"
+              "over": "framework.panels",
+              "as": "p",
+              "where": {
+                "all": [
+                  {
+                    "path": "@p.value.place",
+                    "eq": "bottom"
+                  },
+                  {
+                    "path": "@p.value.state",
+                    "eq": "shown"
+                  }
+                ]
               }
             },
-            "on": {
-              "click": [
-                {
-                  "do": "set",
-                  "state": "panelTab",
-                  "value": "decisions"
+            "template": [
+              {
+                "type": "PanelTab",
+                "props": {
+                  "label": "{@p.value.label}",
+                  "count": "{@p.value.badge|text}",
+                  "countTone": "{@p.value.badgeTone}",
+                  "countHint": "{@p.value.badgeHint|text}",
+                  "active": {
+                    "path": "$panelTab",
+                    "eq": "@p.key"
+                  }
+                },
+                "on": {
+                  "click": [
+                    {
+                      "do": "show",
+                      "panel": "@p.key"
+                    }
+                  ]
                 }
-              ]
-            },
-            "origin": "recorded"
-          },
-          {
-            "id": "wb.panel.tasks",
-            "type": "PanelTab",
-            "props": {
-              "label": "To do",
-              "count": "{tasks|count}",
-              "active": {
-                "path": "$panelTab",
-                "eq": "tasks"
               }
-            },
-            "on": {
-              "click": [
-                {
-                  "do": "set",
-                  "state": "panelTab",
-                  "value": "tasks"
-                }
-              ]
-            },
-            "origin": "recorded",
-            "note": "PULSE term: local tasks."
+            ]
           }
         ],
         "actions": [
@@ -1368,52 +1120,26 @@
         ],
         "body": [
           {
-            "id": "wb.panel.body",
-            "type": "Switch",
-            "props": {
-              "on": "$panelTab"
+            "type": "Use",
+            "when": {
+              "path": "$frames",
+              "truthy": true
             },
-            "cases": {
-              "problems": [
-                {
-                  "type": "Use",
-                  "props": {
-                    "template": "panel.problems"
-                  }
-                }
-              ],
-              "checks": [
-                {
-                  "type": "Use",
-                  "props": {
-                    "template": "panel.checks"
-                  }
-                }
-              ],
-              "decisions": [
-                {
-                  "type": "Use",
-                  "props": {
-                    "template": "panel.decisions"
-                  }
-                }
-              ],
-              "tasks": [
-                {
-                  "type": "Use",
-                  "props": {
-                    "template": "panel.tasks"
-                  }
-                }
-              ],
-              "output": [
-                {
-                  "type": "Use",
-                  "props": {
-                    "template": "panel.output"
-                  }
-                }
-              ]
+            "props": {
+              "template": "framework.tag",
+              "args": {
+                "p": "{framework.panels[$panelTab]}"
+              }
+            },
+            "origin": "computed"
+          },
+          {
+            "type": "Use",
+            "props": {
+              "template": "workbench.panelbody",
+              "args": {
+                "id": "$panelTab"
+              }
             }
           }
         ]
@@ -1483,14 +1209,8 @@
           "on": {
             "click": [
               {
-                "do": "set",
-                "state": "panelOpen",
-                "value": true
-              },
-              {
-                "do": "set",
-                "state": "panelTab",
-                "value": "problems"
+                "do": "show",
+                "panel": "problems"
               }
             ]
           },
@@ -1511,9 +1231,8 @@
           "on": {
             "click": [
               {
-                "do": "set",
-                "state": "activity",
-                "value": "checks"
+                "do": "show",
+                "panel": "checks"
               }
             ]
           },
@@ -1538,9 +1257,8 @@
           "on": {
             "click": [
               {
-                "do": "set",
-                "state": "activity",
-                "value": "checks"
+                "do": "show",
+                "panel": "checks"
               }
             ]
           },
@@ -1586,6 +1304,104 @@
           }
         }
       ]
+    },
+    "panelbody": {
+      "id": "wb.panels",
+      "type": "Switch",
+      "note": "The content of every panel of the left and the bottom place. Where a panel lives is written once, in framework.panels.",
+      "props": {
+        "on": "@id"
+      },
+      "cases": {
+        "explorer": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "sidebar.explorer"
+            }
+          }
+        ],
+        "search": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "sidebar.search"
+            }
+          }
+        ],
+        "history": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "sidebar.history"
+            }
+          }
+        ],
+        "checks": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "sidebar.checks"
+            }
+          }
+        ],
+        "review": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "sidebar.review"
+            }
+          }
+        ],
+        "records": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "sidebar.records"
+            }
+          }
+        ],
+        "problems": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "panel.problems"
+            }
+          }
+        ],
+        "results": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "panel.checks"
+            }
+          }
+        ],
+        "decisions": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "panel.decisions"
+            }
+          }
+        ],
+        "tasks": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "panel.tasks"
+            }
+          }
+        ],
+        "output": [
+          {
+            "type": "Use",
+            "props": {
+              "template": "panel.output"
+            }
+          }
+        ]
+      }
     }
   }
 }

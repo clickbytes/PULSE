@@ -187,7 +187,7 @@ function interpolate(s, scope, raw) {
     let v = resolveAst(p.ref, scope);
     if (v === MISSING && !p.filters.length) throw new PathError('{' + p.src + '} has no value');
     if (v === MISSING) v = null;
-    for (const [n, a] of p.filters) v = applyFilter(n, a, v);
+    for (const [n, a] of p.filters) v = n === 'text' ? (v ? interpolate(toText(v), scope) : '') : applyFilter(n, a, v);
     out += toText(v);
   }
   return out;
@@ -221,6 +221,20 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 function resetState() {
   for (const [k, d] of Object.entries(STATE_DEFS)) ST[k] = clone(d.default === undefined ? null : d.default);
 }
+/** choose a panel and open the place it lives in; only the registry framework.panels knows that place */
+function showPanel(id) {
+  const F = readPath('framework', {});
+  const panel = F && F.panels && F.panels[id];
+  if (!panel) throw new PathError('framework.panels has no ' + id);
+  const place = F.places[panel.place];
+  if (place.chosen) ST[place.chosen] = id;
+  if (place.open) ST[place.open] = true;
+}
+/** the state of a shot or a scenario step: "show" names panels, the rest are state variables */
+function applyState(over) {
+  for (const id of over.show || []) showPanel(id);
+  for (const [k, v] of Object.entries(over)) if (k !== 'show') ST[k] = clone(v);
+}
 const SCEN = M.scenarios || {};
 let PLAY = null;      // the scenario being played: {name, step}
 let LISTING = false;  // the Alt+S list of scenarios is open
@@ -230,7 +244,7 @@ function playStep(name, n) {
   if (!sc || !sc.steps.length) { console.error('unknown scenario', name); return false; }
   n = Math.max(1, Math.min(sc.steps.length, Number(n) || 1));
   resetState();
-  for (const [k, v] of Object.entries(sc.steps[n - 1].state || {})) ST[k] = clone(v);
+  applyState(sc.steps[n - 1].state || {});
   PLAY = { name, step: n };
   LISTING = false;
   try { history.replaceState(null, '', '#scenario=' + encodeURIComponent(name) + '&step=' + n); } catch (_) { /* a file URL may refuse */ }
@@ -243,7 +257,7 @@ function initState() {
   if (shot) {
     const over = (M.shots || {})[shot];
     if (!over) console.error('unknown shot', shot);
-    else for (const [k, v] of Object.entries(over)) ST[k] = clone(v);
+    else applyState(over);
   }
   if (params.get('scenario')) playStep(params.get('scenario'), params.get('step') || 1);
   if (params.get('state')) {
@@ -355,6 +369,7 @@ function doAction(a, scope) {
     }
     case 'set': setPath(a.state, argv(a.value, scope), scope); break;
     case 'toggle': setPath(a.state, !truthy(readPath(String(a.state).startsWith('$') ? a.state : '$' + a.state, scope)), scope); break;
+    case 'show': showPanel(String(argv(a.panel, scope))); break;
     case 'open': {
       const o = M.open;
       if (!o) throw new PathError('this model has no "open" block in mockup.json');
@@ -892,7 +907,8 @@ R.Progress = (n, c) => {
 };
 R.Table = (n, c) => {
   const p = P(n);
-  const src = readPath(p.rows, c.scope) || [];
+  const rows = readPath(p.rows, c.scope) || [];
+  const src = Array.isArray(rows) ? rows : Object.entries(rows).map(([key, value]) => ({ key, value }));
   const as = p.as || 'row';
   const sc = (r, i) => Object.assign({}, c.scope, { [as]: r, [as + '_i']: i, i, row: r });
   const cols = p.columns || [];
@@ -909,7 +925,7 @@ R.Table = (n, c) => {
       let color = null;
       if (col.tone) { const t = txt(col.tone, s); color = tok(t); }
       if (col.when && !evalCond(col.when, s)) color = null;
-      return el('td', { style: [col.align ? 'text-align:' + col.align : '', color ? 'color:' + color : ''].filter(Boolean).join(';') || null }, String(v));
+      return el('td', { style: [col.align ? 'text-align:' + col.align : '', col.wrap ? 'white-space:normal' : '', color ? 'color:' + color : ''].filter(Boolean).join(';') || null }, String(v));
     }));
     if (n.on && n.on.click) { tr.style.cursor = 'pointer'; tr.addEventListener('click', () => runActions(n.on.click, s)); }
     body.append(tr);

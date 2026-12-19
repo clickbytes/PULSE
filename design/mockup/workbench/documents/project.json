@@ -324,14 +324,8 @@
                 "on": {
                   "click": [
                     {
-                      "do": "set",
-                      "state": "panelOpen",
-                      "value": true
-                    },
-                    {
-                      "do": "set",
-                      "state": "panelTab",
-                      "value": "problems"
+                      "do": "show",
+                      "panel": "problems"
                     }
                   ]
                 }
@@ -592,14 +586,8 @@
                     "value": "files"
                   },
                   {
-                    "do": "set",
-                    "state": "sidebar",
-                    "value": true
-                  },
-                  {
-                    "do": "set",
-                    "state": "activity",
-                    "value": "explorer"
+                    "do": "show",
+                    "panel": "explorer"
                   }
                 ]
               }

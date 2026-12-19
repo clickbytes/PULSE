@@ -6,6 +6,7 @@
   "source": "fixtures/seed (manifest.json, history.json, expected.json, seed.csv); fixtures/synapse; fixtures/real/expected*.json; docs/examples/experiments/*.json",
   "docinfo": {
     "Start": {
+      "page": "start",
       "label": "Start",
       "icon": "flask",
       "color": "mut",
@@ -15,6 +16,7 @@
       "problem": ""
     },
     "Graph": {
+      "page": "graph",
       "label": "Map of connections",
       "icon": "branch",
       "color": "mut",
@@ -24,6 +26,7 @@
       "problem": ""
     },
     "Timeline": {
+      "page": "history",
       "label": "History of claim C-017",
       "icon": "clock",
       "color": "mut",
@@ -33,6 +36,7 @@
       "problem": ""
     },
     "Data": {
+      "page": "data",
       "label": "Measurements · D-031",
       "icon": "grid",
       "color": "kind-dataset",
@@ -42,6 +46,7 @@
       "problem": ""
     },
     "Formula": {
+      "page": "formula",
       "label": "Formula (example)",
       "icon": "code",
       "color": "kind-model",
@@ -51,6 +56,7 @@
       "problem": ""
     },
     "C-017": {
+      "page": "claim",
       "label": "Claim C-017",
       "icon": "target",
       "color": "kind-claim",
@@ -60,6 +66,7 @@
       "problem": ""
     },
     "F-042": {
+      "page": "record",
       "label": "Result F-042",
       "icon": "check",
       "color": "kind-finding",
@@ -69,6 +76,7 @@
       "problem": ""
     },
     "F-057": {
+      "page": "record",
       "label": "Result F-057",
       "icon": "alert",
       "color": "kind-conflict",
@@ -78,6 +86,7 @@
       "problem": ""
     },
     "R-031": {
+      "page": "record",
       "label": "Run RUN-031",
       "icon": "play",
       "color": "kind-run",
@@ -87,6 +96,7 @@
       "problem": ""
     },
     "R-041": {
+      "page": "record",
       "label": "Run RUN-041",
       "icon": "play",
       "color": "kind-run",
@@ -96,6 +106,7 @@
       "problem": ""
     },
     "D-031": {
+      "page": "data",
       "label": "Data set D-031",
       "icon": "grid",
       "color": "kind-dataset",
@@ -105,6 +116,7 @@
       "problem": ""
     },
     "EXP-03": {
+      "page": "record",
       "label": "Experiment EXP-03",
       "icon": "flask",
       "color": "kind-experiment",
@@ -114,6 +126,7 @@
       "problem": ""
     },
     "H-03": {
+      "page": "record",
       "label": "Hypothesis H-03",
       "icon": "branch",
       "color": "kind-hypothesis",
@@ -123,6 +136,7 @@
       "problem": ""
     },
     "M-01": {
+      "page": "formula",
       "label": "Formula M-01",
       "icon": "code",
       "color": "kind-model",
@@ -132,15 +146,21 @@
       "problem": ""
     },
     "SEED": {
+      "page": "project",
       "label": "Project SEED",
       "icon": "cube",
       "color": "kind-project",
       "crumb": "SEED › overview",
       "rev": "Project SEED",
       "selects": "SEED",
-      "problem": ""
+      "problem": "",
+      "data": {
+        "found": "SEED",
+        "missing": "SEED"
+      }
     },
     "Compare": {
+      "page": "compare",
       "label": "Compare version 1 and 2",
       "icon": "panel",
       "color": "kind-claim",
@@ -150,6 +170,7 @@
       "problem": ""
     },
     "Review": {
+      "page": "review",
       "label": "To review",
       "icon": "inbox",
       "color": "mut",
@@ -159,6 +180,7 @@
       "problem": ""
     },
     "Help": {
+      "page": "help",
       "label": "Help",
       "icon": "flask",
       "color": "mut",
@@ -168,21 +190,37 @@
       "problem": ""
     },
     "SYNAPSE": {
+      "page": "project",
       "label": "Project SYNAPSE",
       "icon": "cube",
       "color": "kind-project",
       "crumb": "SYNAPSE › overview",
       "rev": "Project SYNAPSE",
       "selects": "SYNAPSE",
-      "problem": ""
+      "problem": "",
+      "data": {
+        "found": "SYNAPSE",
+        "missing": "SYNAPSE-missing"
+      }
     },
     "Lab": {
+      "page": "lab",
       "label": "Lab overview",
       "icon": "folder",
       "color": "mut",
       "crumb": "Overview",
       "rev": "Lab SEED + SYNAPSE",
       "selects": "lab",
+      "problem": ""
+    },
+    "Framework": {
+      "page": "framework",
+      "label": "How the window is built",
+      "icon": "cube",
+      "color": "mut",
+      "crumb": "How the window is built",
+      "rev": "How the window is built",
+      "selects": "SEED",
       "problem": ""
     }
   },
@@ -1711,6 +1749,16 @@
         "selection": "SYNAPSE",
         "origin": "recorded",
         "source": "docs/examples/experiments/history.solution.json"
+      },
+      {
+        "label": "How the window is built",
+        "detail": "contexts, panels, kinds and actions",
+        "icon": "cube",
+        "color": "mut",
+        "doc": "Framework",
+        "selection": "SEED",
+        "origin": "static",
+        "source": "design/mockup/workbench/data/framework.json"
       }
     ],
     "run": [
@@ -1837,7 +1885,7 @@
         "label": "Show the log",
         "shortcut": "",
         "icon": "file",
-        "cmd": "log",
+        "cmd": "output",
         "detail": "The technical log of what PULSE read and calculated"
       }
     ]
@@ -2014,6 +2062,32 @@
       },
       {
         "label": "SYNAPSE",
+        "icon": "cube"
+      }
+    ],
+    "Framework": [
+      {
+        "label": "Five contexts",
+        "icon": "cube"
+      },
+      {
+        "label": "Places and panels",
+        "icon": "cube"
+      },
+      {
+        "label": "Pages",
+        "icon": "cube"
+      },
+      {
+        "label": "Kinds of things",
+        "icon": "cube"
+      },
+      {
+        "label": "Connections",
+        "icon": "cube"
+      },
+      {
+        "label": "What you and the AI can do",
         "icon": "cube"
       }
     ]
@@ -3704,6 +3778,11 @@
       "keys": "Ctrl+W / Ctrl+Tab",
       "text": "Close a page, switch pages (not in the mockup)",
       "modelled": false
+    },
+    {
+      "keys": "Alt+F",
+      "text": "Show what each part of the window follows",
+      "modelled": true
     }
   ],
   "timing": {

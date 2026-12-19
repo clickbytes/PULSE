@@ -676,7 +676,7 @@
     },
     "Table": {
       "kind": "content",
-      "doc": "Rows from a list with typed columns; a row may be selected and clickable.",
+      "doc": "Rows from a list with typed columns; a row may be selected and clickable. A map gives rows with key and value, as in Repeat. A column with wrap breaks long texts over several lines.",
       "props": {
         "rows": "path",
         "as": "string",
@@ -1410,6 +1410,13 @@
       "doc": "Flip a boolean state variable.",
       "egui": "state field write"
     },
+    "show": {
+      "args": {
+        "panel": "text"
+      },
+      "doc": "Show a panel of framework.panels: choose it and open the place it lives in. Nothing else in the model knows the place.",
+      "egui": "Command::ShowPanel"
+    },
     "open": {
       "args": {
         "doc": "text"
@@ -1464,6 +1471,6 @@
     "doc": "A condition is an object. Leaves compare a path with a value: {\"path\": \"$view\", \"eq\": 4}, also ne, in (list), gt, lt, truthy (bool). Composites: {\"all\": [...]}, {\"any\": [...]}, {\"not\": {...}}. Paths: $name is a state variable, @name a template or repeat variable, anything else starts at the data root (labs, seed, ...). Brackets index lists and maps: labs[$lab].jobs[@i], seed.records['C-017']."
   },
   "text": {
-    "doc": "In text props, {path} inserts a value. Filters after a bar: {path|count} list length, {path|count:s!=done} items whose field s differs from done (also =), {path|fixed:4} decimals, {path|upper}, {path|lower}, {path|join:, }, {path|on_off} for a boolean (on/off), {path|pct} percent with one decimal. Field values compare as text, so count:on=true matches true. A literal brace is {{ or }}."
+    "doc": "In text props, {path} inserts a value. Filters after a bar: {path|count} list length, {path|count:s!=done} items whose field s differs from done (also =), {path|fixed:4} decimals, {path|upper}, {path|lower}, {path|join:, }, {path|on_off} for a boolean (on/off), {path|pct} percent with one decimal, {path|text} when the value is itself a text with {paths} to fill in. Field values compare as text, so count:on=true matches true. A literal brace is {{ or }}."
   }
 }

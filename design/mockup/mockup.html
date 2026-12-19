@@ -143,6 +143,8 @@ body.wbody{margin:0;overflow:hidden;background:#15171d;color:#e4e6ef;font:13px/1
 .wb-tree .wb-ti-d{flex:0 9999 auto;text-overflow:clip}
 .wb-tree .wb-ti.strong .wb-ti-l{font-weight:600;color:#eceef6}
 .wb-tree .wb-ti:focus-visible{outline:1px solid var(--acc);outline-offset:-1px}
+.wb-tag{flex:none;align-items:center;padding:5px 12px;background:#26243a;border-bottom:1px dashed #6f5bd0;font-size:11.5px}.wb-tag .pill{font-size:10.5px;padding:1px 7px}
+.wb-ctx{padding:9px 12px;border-left:3px solid #6f5bd0;margin:0 0 6px;background:#22242e}.wb-ctx~.wb-ctx{margin-left:22px}.wb-ctx~.wb-ctx~.wb-ctx{margin-left:44px}.wb-ctx~.wb-ctx~.wb-ctx~.wb-ctx{margin-left:66px}.wb-ctx~.wb-ctx~.wb-ctx~.wb-ctx~.wb-ctx{margin-left:88px}
 .wb-marks{flex:none;gap:2px 11px;padding:5px 12px 6px 20px;border-top:1px solid #2c2f3a;font-size:11.5px}.wb-marks .small,.wb-marks small{font-size:11.5px;white-space:nowrap}
 .wb-card-m{display:flex;gap:6px;align-items:center;margin-top:8px}
 .wb-twb{display:grid;place-items:center;width:12px;align-self:stretch;flex:none}
@@ -622,7 +624,7 @@ function interpolate(s, scope, raw) {
     let v = resolveAst(p.ref, scope);
     if (v === MISSING && !p.filters.length) throw new PathError('{' + p.src + '} has no value');
     if (v === MISSING) v = null;
-    for (const [n, a] of p.filters) v = applyFilter(n, a, v);
+    for (const [n, a] of p.filters) v = n === 'text' ? (v ? interpolate(toText(v), scope) : '') : applyFilter(n, a, v);
     out += toText(v);
   }
   return out;
@@ -656,6 +658,20 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 function resetState() {
   for (const [k, d] of Object.entries(STATE_DEFS)) ST[k] = clone(d.default === undefined ? null : d.default);
 }
+/** choose a panel and open the place it lives in; only the registry framework.panels knows that place */
+function showPanel(id) {
+  const F = readPath('framework', {});
+  const panel = F && F.panels && F.panels[id];
+  if (!panel) throw new PathError('framework.panels has no ' + id);
+  const place = F.places[panel.place];
+  if (place.chosen) ST[place.chosen] = id;
+  if (place.open) ST[place.open] = true;
+}
+/** the state of a shot or a scenario step: "show" names panels, the rest are state variables */
+function applyState(over) {
+  for (const id of over.show || []) showPanel(id);
+  for (const [k, v] of Object.entries(over)) if (k !== 'show') ST[k] = clone(v);
+}
 const SCEN = M.scenarios || {};
 let PLAY = null;      // the scenario being played: {name, step}
 let LISTING = false;  // the Alt+S list of scenarios is open
@@ -665,7 +681,7 @@ function playStep(name, n) {
   if (!sc || !sc.steps.length) { console.error('unknown scenario', name); return false; }
   n = Math.max(1, Math.min(sc.steps.length, Number(n) || 1));
   resetState();
-  for (const [k, v] of Object.entries(sc.steps[n - 1].state || {})) ST[k] = clone(v);
+  applyState(sc.steps[n - 1].state || {});
   PLAY = { name, step: n };
   LISTING = false;
   try { history.replaceState(null, '', '#scenario=' + encodeURIComponent(name) + '&step=' + n); } catch (_) { /* a file URL may refuse */ }
@@ -678,7 +694,7 @@ function initState() {
   if (shot) {
     const over = (M.shots || {})[shot];
     if (!over) console.error('unknown shot', shot);
-    else for (const [k, v] of Object.entries(over)) ST[k] = clone(v);
+    else applyState(over);
   }
   if (params.get('scenario')) playStep(params.get('scenario'), params.get('step') || 1);
   if (params.get('state')) {
@@ -790,6 +806,7 @@ function doAction(a, scope) {
     }
     case 'set': setPath(a.state, argv(a.value, scope), scope); break;
     case 'toggle': setPath(a.state, !truthy(readPath(String(a.state).startsWith('$') ? a.state : '$' + a.state, scope)), scope); break;
+    case 'show': showPanel(String(argv(a.panel, scope))); break;
     case 'open': {
       const o = M.open;
       if (!o) throw new PathError('this model has no "open" block in mockup.json');
@@ -1327,7 +1344,8 @@ R.Progress = (n, c) => {
 };
 R.Table = (n, c) => {
   const p = P(n);
-  const src = readPath(p.rows, c.scope) || [];
+  const rows = readPath(p.rows, c.scope) || [];
+  const src = Array.isArray(rows) ? rows : Object.entries(rows).map(([key, value]) => ({ key, value }));
   const as = p.as || 'row';
   const sc = (r, i) => Object.assign({}, c.scope, { [as]: r, [as + '_i']: i, i, row: r });
   const cols = p.columns || [];
@@ -1344,7 +1362,7 @@ R.Table = (n, c) => {
       let color = null;
       if (col.tone) { const t = txt(col.tone, s); color = tok(t); }
       if (col.when && !evalCond(col.when, s)) color = null;
-      return el('td', { style: [col.align ? 'text-align:' + col.align : '', color ? 'color:' + color : ''].filter(Boolean).join(';') || null }, String(v));
+      return el('td', { style: [col.align ? 'text-align:' + col.align : '', col.wrap ? 'white-space:normal' : '', color ? 'color:' + color : ''].filter(Boolean).join(';') || null }, String(v));
     }));
     if (n.on && n.on.click) { tr.style.cursor = 'pointer'; tr.addEventListener('click', () => runActions(n.on.click, s)); }
     body.append(tr);
