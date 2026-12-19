@@ -2,6 +2,8 @@
 
 Propozycja z 2026-12-19. Odpowiada na uwagę właściciela: CSV to jeden z wielu formatów, a badanie, na przykład w Pythonie, powinno samo określać format danych wyjściowych.
 
+**Zmiana z 2026-12-19:** właściciel zdecydował, że zaczynamy bez starych plików i bez przenoszenia, a inne formaty to najwyżej eksport. Opis danych jest częścią nowej struktury badania: [RESEARCH-STRUCTURE-PL.md](RESEARCH-STRUCTURE-PL.md).
+
 **Stan:** PULSE tego nie ma. W makiecie jest tylko obraz z napisem „example only”: `design/mockup/workbench.html#shot=datatype`.
 
 ## 1. W skrócie
@@ -10,7 +12,7 @@ Propozycja z 2026-12-19. Odpowiada na uwagę właściciela: CSV to jeden z wielu
 2. Opis mówi, co jest w danych: kolumny, rodzaj wartości, jednostka, zwykłe słowa, co oznacza puste pole i jak to narysować.
 3. PULSE czyta opis i dobiera do niego tabelę oraz wykres. **Nie uruchamia programu.**
 4. Typ jest więc danymi, a nie kodem PULSE. Nowe badanie z nowym rodzajem wyniku nie wymaga zmiany w PULSE. To jest ten „dynamiczny typ”.
-5. Format pliku (CSV, Parquet, HDF5) to osobna sprawa. Opis wygląda tak samo dla każdego.
+5. Dane leżą w CSV. Inne formaty to eksport, a opis wygląda dla nich tak samo.
 
 ## 2. Co jest dziś
 
@@ -25,7 +27,7 @@ Badanie, które mierzy coś innego, na przykład mapę temperatury albo dwie wie
 
 ## 3. Opis danych
 
-Plik leży obok danych i nazywa się tak samo, z końcówką `.data.json`. Przykład dla danych testowych SEED:
+Plik leży obok danych i nazywa się tak samo, z końcówką `.data.json`. Przykład dla danych testowych SEED (klucz `pulse` dostanie neutralną nazwę, bo format będzie należał do `research-kit`, a nie do PULSE):
 
 ```json
 {
@@ -126,26 +128,25 @@ T6 zastępuje osobną stronę „Look at a CSV file”. Plik bez opisu otwiera s
 
 | Miejsce | Zmiana |
 |---|---|
-| Plik labu | Eksperyment wskazuje opis danych. To **zmiana formatu**: plik labu odrzuca dziś nieznane pola. Stare pliki działają dalej. |
+| Projekt | Dane i opis leżą w folderze przebiegu, `runs/RUN-0001/`. To nowy układ plików, bez zgodności ze starym. |
 | Rdzeń | Nowy moduł, który czyta opis i sprawdza z nim plik (T2–T4) |
 | Drzewo i Details | Przy zbiorze danych: kształt, kolumny z jednostkami, „same as described” albo lista niezgodności |
 | Strona danych | Tabela i wykres z opisu zamiast wpisanych na stałe |
 
 **Kolejność:**
 
-1. Opis dla CSV i JSON: czytanie, sprawdzanie, tabela i wykres.
-2. Mały plik pomocniczy dla Pythona z §4 i przykład w `docs/examples`.
-3. Parquet. Ma oficjalną bibliotekę w czystym Ruście.
-4. HDF5 i netCDF. Biblioteka dla Rusta wymaga biblioteki C, więc najpierw opis i wyciąg danych zapisany przez program badawczy, a bezpośredni odczyt później.
+1. Plik pomocniczy dla Pythona z §4 w `research-kit`, razem ze schematem i przykładem.
+2. PULSE czyta opis, porównuje go z plikiem i pokazuje tabelę oraz wykres.
+3. Inne formaty dopiero wtedy, gdy będzie ich wymagać konkretna sytuacja. Parquet ma oficjalną bibliotekę w czystym Ruście, a HDF5 wymaga biblioteki C.
 
 ## 8. Pytania do właściciela
 
-Wpisane do [OWNER-DECISIONS.md](OWNER-DECISIONS.md) jako O35 i O36.
+Wpisane do [OWNER-DECISIONS.md](OWNER-DECISIONS.md).
 
 | Nr | Pytanie | Rekomendacja |
 |---|---|---|
 | O35 | Czy badanie ma zapisywać opis danych obok danych, w standardzie Table Schema z dodaną jednostką i kształtem? | Tak |
-| O36 | Który format po CSV i JSON: Parquet czy HDF5? | Parquet. Zmieni się to, jeśli badania właściciela już dziś zapisują HDF5. |
+| O36 | Który format po CSV i JSON: Parquet czy HDF5? | **Rozstrzygnięte:** na razie żaden. Formaty to możliwy eksport, zależny od sytuacji. |
 
 ## 9. Źródła
 
