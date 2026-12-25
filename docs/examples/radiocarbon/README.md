@@ -19,6 +19,17 @@ Run it from the PULSE folder. After that, `cargo run -p pulse-ui --release` open
 
 The rule `exp-v1` compares a measured fraction with exp(s), where s is minus the age over the mean life. For the tree rings the difference it calculates is the quantity published as Delta 14C, in percent.
 
+## The files of an experiment
+
+| File | What it holds |
+|---|---|
+| `<name>.csv` | One row for each point: `id`, `age` in years, `s`, `observed` and, when there are two views, `grid` |
+| `<name>.json` | The contract: the claim, the rule, the limit, the views and the digest of the CSV |
+| `<name>.data.json` | What the columns are. A chart can label its horizontal axis with `age`; rules and verdicts read only the contract and its `s` and `observed` |
+| `<name>.history.json` | Only for two experiments: the steps, the versions of the claim's scope, the runs and the results. Each scope says `covers: range` |
+
+`age` is the known age of the wood in the 1949 data and the calendar age before 1950 in the tree rings.
+
 ## Sources
 
 - J. R. Arnold and W. F. Libby, "Age Determinations by Radiocarbon Content: Checks with Samples of Known Age", Science 110, 678-680, 23 December 1949, [doi:10.1126/science.110.2869.678](https://doi.org/10.1126/science.110.2869.678). Table 1 was typed from an [online copy of the text](http://www.pereplet.ru/gorm/fomenko/libby.htm), not from the printed page.

@@ -44,13 +44,28 @@ def as_json(value):
     return json.dumps(value, indent=1, ensure_ascii=False) + "\n"
 
 
-def bundle(folder, name, project, claim, alias, rows, views, grid=None, history=None):
-    """One contract, its CSV and, if given, its history. Returns the declaration's file fields."""
+def description(name, data, title, age_title, several):
+    """What the CSV's columns are. A chart labels its horizontal axis from shape.x; no rule reads it."""
+    fields = [{"name": "id", "type": "string"},
+              {"name": "age", "type": "integer", "unit": "years", "title": age_title},
+              {"name": "s", "type": "number"},
+              {"name": "observed", "type": "number"}]
+    if several:
+        fields.append({"name": "grid", "type": "string"})
+    return {"pulse": "data-v1", "name": name, "title": title, "path": f"{name}.csv", "format": "csv",
+            "hash": f"sha256:{data}", "schema": {"fields": fields},
+            "shape": {"kind": "series", "x": "age", "y": ["observed"]}}
+
+
+def bundle(folder, name, project, claim, alias, rows, views, titles, grid=None, history=None):
+    """One contract, its CSV with the description of its columns and, if given, its history.
+    Returns the declaration's file fields."""
     several = len(views) > 1
-    lines = ["id,s,observed" + (",grid" if several else "")]
-    for key, s, observed, token in rows:
-        lines.append(f"{key},{s!r},{observed!r}" + (f",{token}" if several else ""))
+    lines = ["id,age,s,observed" + (",grid" if several else "")]
+    for key, age, s, observed, token in rows:
+        lines.append(f"{key},{age},{s!r},{observed!r}" + (f",{token}" if several else ""))
     data = write(HERE / folder / f"{name}.csv", "\n".join(lines) + "\n")
+    write(HERE / folder / f"{name}.data.json", as_json(description(name, data, *titles, several)))
     contract = {
         "contract": 1,
         "synthetic": False,
@@ -80,12 +95,13 @@ def known_age(half_life, name, claim, alias, history=None):
     rows, averages, counts = [], [], []
     for key, age, average, singles in KNOWN:
         averages.append(key)
-        rows.append((key, s(age), round(average / ZERO_AGE, 6), "averages"))
+        rows.append((key, age, s(age), round(average / ZERO_AGE, 6), "averages"))
         for n, value in enumerate(singles, 1):
             counts.append(f"{key}-{n}")
-            rows.append((f"{key}-{n}", s(age), round(value / ZERO_AGE, 6), "counts"))
+            rows.append((f"{key}-{n}", age, s(age), round(value / ZERO_AGE, 6), "counts"))
     return bundle("known-age", name, "known-age", claim, alias, rows,
-                  {"averages": averages, "counts": counts}, history=history)
+                  {"averages": averages, "counts": counts},
+                  ("Wood of known age", "Known age"), history=history)
 
 
 def tree_rings(curve, end, step, coarse, name, claim, alias, history=None):
@@ -93,12 +109,13 @@ def tree_rings(curve, end, step, coarse, name, claim, alias, history=None):
     rows = []
     for age in ages:
         both = coarse and age % coarse == 0
-        rows.append((f"BP{age:05}", -age / MEAN_LIFE, round(math.exp(-curve[age] / LIBBY_MEAN_LIFE), 6),
+        rows.append((f"BP{age:05}", age, -age / MEAN_LIFE, round(math.exp(-curve[age] / LIBBY_MEAN_LIFE), 6),
                      "both" if both else f"every-{step}"))
     views = {f"every-{step}": [r[0] for r in rows]}
     if coarse:
-        views[f"every-{coarse}"] = [r[0] for r in rows if r[3] == "both"]
+        views[f"every-{coarse}"] = [r[0] for r in rows if r[4] == "both"]
     return bundle("tree-rings", name, "tree-rings", claim, alias, rows, views,
+                  ("IntCal20 at chosen years", "Calendar age before 1950"),
                   grid=(-end / MEAN_LIFE, step / MEAN_LIFE, 0.0), history=history)
 
 
@@ -128,7 +145,7 @@ def main():
             ["EX-2", "Supported", "All six averages are within the limit."],
             ["EX-3", "Contested", "Two of the 18 single counts are over the limit, both from the tombs of Zoser and Sneferu."],
         ],
-        "revision_history": [{"revision": 1, "from": "1949-12-23", "scope": "wood up to 4600 years old"}],
+        "revision_history": [{"revision": 1, "from": "1949-12-23", "scope": "wood up to 4600 years old", "covers": "range"}],
         "runs": [
             {"id": "RUN-101", "at": "EX-2", "view": "averages", "finding": "F-101"},
             {"id": "RUN-102", "at": "EX-3", "view": "counts", "finding": "F-102", "sample": "ZoserSneferu-5", "shared_inputs": "RUN-101"},
@@ -151,8 +168,8 @@ def main():
             ["EX-3", "Contested", "Every 50th year shows a peak over the limit that the 500-year steps miss."],
         ],
         "revision_history": [
-            {"revision": 1, "from": "1949-12-23", "scope": "the last 20,000 years"},
-            {"revision": 2, "from": "EX-1", "scope": "the last 9,000 years"},
+            {"revision": 1, "from": "1949-12-23", "scope": "the last 20,000 years", "covers": "range"},
+            {"revision": 2, "from": "EX-1", "scope": "the last 9,000 years", "covers": "range"},
         ],
         "runs": [
             {"id": "RUN-201", "at": "EX-2", "view": "every-500", "finding": "F-201"},
