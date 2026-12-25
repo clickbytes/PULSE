@@ -10,6 +10,7 @@ Makieta zawiera 41 stanów widoku i 9 scenariuszy. Poniżej jest 40 prac wdroże
 - **Naprawione.** Tekst w pustym panelu Records, 8 kroków w Files, paski nakładki bez nakładania, całe nazwy zakładek, podwójny wpis w palecie, znak F-057, Details historii, „Where is this used?” w Find, wiersze podglądu, wąskie okno, liczenie nieaktualnych sprawdzeń, oznaczenie zmyślonych danych także po zmianie pliku danych.
 - **Porównanie obrazów.** Z 41 stanów: 4 pasują, 3 są celowo inne, 33 się różnią (10 w drobnych sprawach), 1 bez obrazu. Pełna lista: [audyt](docs/WORKBENCH-MOCKUP-GAPS-PL.md).
 - **Testy.** Pełny przebieg z porównaniem obrazów: 1160 zaliczonych, 22 pominięte, 1 różnica obrazu `stale` (wróciło oznaczenie „Made-up test data”), przyjęta jako nowy wzorzec. Clippy z `-D warnings` bez uwag.
+- **Dalszy plan.** Przyczyny różnic w układzie, pomiary i etapy: [analiza układu](docs/PLAN-LAYOUT-WORKBENCH-PL.md).
 - **Znane i otwarte.** Panele Log, Decisions i Tasks budują listy w każdej klatce. Zakres tezy jako przedział jest zgadywany po słowie „point”. Nowy wygląd działa tylko dla labu; zwykłe repozytorium otwiera się w starym oknie. „Where is this used?” nie rozpoznaje H-03 ani identyfikatorów pytań.
 
 ### Batch 1 · Przegląd laboratorium i projektu
