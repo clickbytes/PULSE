@@ -15,7 +15,7 @@
   "revision": 1,
   "file": "curve-of-knowns.csv",
   "key": "id",
-  "sha256": "f5b1b2cce3d66d2bca16b8101768054f7b31c5ec145ff9cf95ef1ec0a8483449",
+  "sha256": "3aa4fe0641df4c0c7fc15abdab9fc4b72df1fa42e65c897eaedb6f0818ad127e",
   "required_ids": [
    "TreeRing",
    "TreeRing-1",

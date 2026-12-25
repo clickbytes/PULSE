@@ -15,7 +15,7 @@
   "revision": 1,
   "file": "modern-half-life.csv",
   "key": "id",
-  "sha256": "63e11d365c4a2eb01891955d53a6a818257d716be66f71f546fa939949361e1f",
+  "sha256": "35b597bd31da70131c12ea13d3890ae1151cd7d5ee81d76297c3e984d8d4803b",
   "required_ids": [
    "TreeRing",
    "TreeRing-1",

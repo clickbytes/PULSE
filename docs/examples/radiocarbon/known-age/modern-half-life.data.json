@@ -1,0 +1,41 @@
+{
+ "pulse": "data-v1",
+ "name": "modern-half-life",
+ "title": "Wood of known age, half-life 5730 years",
+ "path": "modern-half-life.csv",
+ "format": "csv",
+ "hash": "sha256:35b597bd31da70131c12ea13d3890ae1151cd7d5ee81d76297c3e984d8d4803b",
+ "schema": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "string"
+   },
+   {
+    "name": "age",
+    "type": "integer",
+    "unit": "years",
+    "title": "Known age"
+   },
+   {
+    "name": "s",
+    "type": "number"
+   },
+   {
+    "name": "observed",
+    "type": "number"
+   },
+   {
+    "name": "grid",
+    "type": "string"
+   }
+  ]
+ },
+ "shape": {
+  "kind": "series",
+  "x": "age",
+  "y": [
+   "observed"
+  ]
+ }
+}

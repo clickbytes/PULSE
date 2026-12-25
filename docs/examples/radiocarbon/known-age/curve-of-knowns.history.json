@@ -28,7 +28,8 @@
   {
    "revision": 1,
    "from": "1949-12-23",
-   "scope": "wood up to 4600 years old"
+   "scope": "wood up to 4600 years old",
+   "covers": "range"
   }
  ],
  "runs": [
