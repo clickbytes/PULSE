@@ -212,6 +212,8 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, whose: &str) {
             "No declared findings for this revision.",
             "Brak zadeklarowanych wyników dla tej rewizji.",
         ));
+        // What the claim tests does not depend on a result.
+        around(b, ui, experiment, &paths, &claim_label);
         return;
     }
     ui.weak(l.t(

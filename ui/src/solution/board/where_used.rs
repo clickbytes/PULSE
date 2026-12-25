@@ -166,7 +166,13 @@ fn things<'a>(w: &'a SolutionView, typed: &str) -> Vec<Thing<'a>> {
         let listed = things.iter().any(
             |thing| matches!(thing, Thing::Question(held) if held.node == reference.node),
         );
-        if !listed && asked(reference).is_some_and(|question| is(&question.id)) {
+        // A question written down as a record is found below, as that record.
+        let written = w
+            .view
+            .documents
+            .values()
+            .any(|doc| doc.node == reference.node && is(&doc.id));
+        if !listed && !written && asked(reference).is_some_and(|question| is(&question.id)) {
             things.push(Thing::Question(reference));
         }
     }
@@ -317,6 +323,29 @@ fn links(l: Lang, w: &SolutionView, tasks: Option<&[Task]>, thing: &Thing<'_>) -
         );
         claim_item(exp, name, relation.qualification.clone())
     };
+    // The experiments of a project that ask the question of that id, each with its claim.
+    let asking_items = |items: &mut Vec<Item>, node: &str, id: &str| {
+        let asking = w.manifest.experiments.iter().filter(|reference| {
+            reference.node == node
+                && asked(reference).is_some_and(|question| question.id.eq_ignore_ascii_case(id))
+        });
+        for reference in asking {
+            let target = TreeTarget::Experiment(reference.id.clone());
+            items.push(Item {
+                sign: Sign::Declared,
+                ink: Ink::Muted,
+                name: format!("{} {}", l.t("Experiment", "Eksperyment"), reference.id),
+                second: l.t("asks this question", "stawia to pytanie").into(),
+                described: true,
+                open: explorer::open_page(w, &target),
+            });
+            if let Some(exp) = w.view.experiments.get(&reference.id) {
+                let claim = &exp.evaluation.claim;
+                let name = format!("{} {}", l.t("Claim", "Teza"), claim.alias);
+                items.push(claim_item(exp, name, claim.text.clone()));
+            }
+        }
+    };
     match thing {
         Thing::Claim(exp) => {
             let key = ClaimKey::new(exp);
@@ -406,35 +435,14 @@ fn links(l: Lang, w: &SolutionView, tasks: Option<&[Task]>, thing: &Thing<'_>) -
             for (exp, relation) in testing(w, &doc.node, &doc.id) {
                 items.push(tests_item(exp, relation));
             }
+            asking_items(&mut items, &doc.node, &doc.id);
         }
         Thing::Hypothesis(node, id) => {
             for (exp, relation) in testing(w, node, id) {
                 items.push(tests_item(exp, relation));
             }
         }
-        Thing::Question(first) => {
-            let id = thing.id(w);
-            let asking = w.manifest.experiments.iter().filter(|reference| {
-                reference.node == first.node
-                    && asked(reference).is_some_and(|question| question.id.eq_ignore_ascii_case(id))
-            });
-            for reference in asking {
-                let target = TreeTarget::Experiment(reference.id.clone());
-                items.push(Item {
-                    sign: Sign::Declared,
-                    ink: Ink::Muted,
-                    name: format!("{} {}", l.t("Experiment", "Eksperyment"), reference.id),
-                    second: l.t("asks this question", "stawia to pytanie").into(),
-                    described: true,
-                    open: explorer::open_page(w, &target),
-                });
-                if let Some(exp) = w.view.experiments.get(&reference.id) {
-                    let claim = &exp.evaluation.claim;
-                    let name = format!("{} {}", l.t("Claim", "Teza"), claim.alias);
-                    items.push(claim_item(exp, name, claim.text.clone()));
-                }
-            }
-        }
+        Thing::Question(first) => asking_items(&mut items, &first.node, thing.id(w)),
     }
     items
 }
