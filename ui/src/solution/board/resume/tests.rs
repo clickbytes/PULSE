@@ -496,7 +496,7 @@ fn a_page_whose_source_changed_is_not_listed() {
         .unwrap()
         .revision = "replacement".into();
     let w = open_manifest(&mut restarted, changed);
-    assert_eq!(restarted.recent_pages(&w), [budget.clone()]);
+    assert_eq!(restarted.recent_pages(&w), std::slice::from_ref(&budget));
     // The entry is not thrown away: with the source back the page is listed again.
     let w = open_manifest(&mut restarted, seed());
     assert_eq!(restarted.recent_pages(&w), [budget, grid]);
@@ -513,7 +513,7 @@ fn a_page_the_window_opens_by_itself_is_not_listed_as_recent() {
     let grid = formula(&w, "seed-grid");
     editor.open(grid.clone(), None);
     studio.remember_workbench(&w, &editor);
-    assert_eq!(studio.recent_pages(&w), [grid.clone()]);
+    assert_eq!(studio.recent_pages(&w), std::slice::from_ref(&grid));
     editor.open(claim.clone(), None);
     studio.remember_workbench(&w, &editor);
     assert_eq!(studio.recent_pages(&w), [claim, grid]);
