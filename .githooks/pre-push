@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs before `git push` the three checks of the quick level that take seconds: the checkout,
+# the formatting and the handoff baseline. A check that fails stops the push.
+#
+# Turn it on, once per clone:   git config core.hooksPath .githooks
+# Turn it off again:            git config --unset core.hooksPath
+#
+# The longer checks are not run here. Run them yourself with `python tools/ci.py quick` or
+# `python tools/ci.py full`; see docs/LOCAL-CI.md.
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if python3 -c "" >/dev/null 2>&1; then
+    python=python3
+else
+    python=python
+fi
+exec "$python" tools/ci.py quick --only checkout,format,baseline
