@@ -19,10 +19,9 @@ pub(super) struct Picks {
 /// is marked as the map marks it.
 pub(super) fn page_look(w: &SolutionView, page: &Page) -> (Icon, Ink) {
     let disagrees = match page {
-        Page::Finding(key, finding) => key.resolve(w).is_some_and(|experiment| {
-            lineage::claim_findings(experiment)
-                .any(|row| row.role == "challenges" && row.source == *finding)
-        }),
+        Page::Finding(key, finding) => key
+            .resolve(w)
+            .is_some_and(|experiment| lineage::disagrees(experiment, finding)),
         _ => false,
     };
     if disagrees {

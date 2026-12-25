@@ -464,6 +464,16 @@ mod tests {
         assert!(detail("C-017@2").ends_with("a result disagrees"));
         assert!(detail("F-042").ends_with("supports"));
         assert!(detail("F-057").ends_with("disagrees"));
+        let sign = |title| {
+            items
+                .iter()
+                .find(|item| item.title == title)
+                .unwrap()
+                .look()
+                .0
+        };
+        assert_eq!(sign("F-057"), crate::icons::Icon::Conflicts);
+        assert_eq!(sign("F-042"), crate::icons::Icon::Check);
         assert!(detail("RUN-041").ends_with("only described"));
         assert!(items.iter().any(|item| item.action == Action::OpenSettings));
         assert!(items.iter().any(|item| item.action == Action::Reload));

@@ -11,6 +11,15 @@ pub(super) use history::{
 #[cfg(test)]
 mod tests;
 
+/// Whether a declared result of the experiment disagrees with its claim.
+pub(super) fn disagrees(
+    experiment: &pulse::solution::experiment::Experiment,
+    finding: &str,
+) -> bool {
+    claim_findings(experiment)
+        .any(|relation| relation.source == finding && relation.role == "challenges")
+}
+
 #[derive(Default)]
 pub(super) struct Panel {
     request: Option<Request>,

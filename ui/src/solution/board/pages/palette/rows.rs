@@ -17,6 +17,7 @@ fn shown(label: String, detail: String, described: bool) -> Shown {
         label,
         detail,
         described,
+        disagrees: false,
     }
 }
 
@@ -69,11 +70,15 @@ pub(super) fn page(l: Lang, experiment: &Experiment, page: &Page, project: &str)
             } else {
                 l.t("disagrees with claim", "nie zgadza się z tezą")
             };
-            Some(shown(
+            let row = shown(
                 format!("{} {finding}", l.t("Result", "Wynik")),
                 format!("{verb} {}", claim.alias),
                 true,
-            ))
+            );
+            Some(Shown {
+                disagrees: lineage::disagrees(experiment, finding),
+                ..row
+            })
         }
         Page::Run(_, target) => {
             let (_, run) = target.declared_run(experiment)?;

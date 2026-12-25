@@ -56,10 +56,9 @@ pub(in crate::solution::board::explorer) fn icon_in(
     target: &TreeTarget,
 ) -> crate::icons::Icon {
     if let TreeTarget::Finding(key, finding) = target {
-        let disagrees = key.resolve(w).is_some_and(|experiment| {
-            lineage::claim_findings(experiment)
-                .any(|relation| &relation.source == finding && relation.role == "challenges")
-        });
+        let disagrees = key
+            .resolve(w)
+            .is_some_and(|experiment| lineage::disagrees(experiment, finding));
         if disagrees {
             return crate::icons::Icon::Conflicts;
         }

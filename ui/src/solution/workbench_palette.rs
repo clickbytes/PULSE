@@ -58,6 +58,20 @@ pub(super) struct Shown {
     pub label: String,
     pub detail: String,
     pub described: bool,
+    /// A result that disagrees with its claim: the row has the warning sign.
+    pub disagrees: bool,
+}
+
+impl Item {
+    /// The picture of its row and the colour of it.
+    pub(super) fn look(&self) -> (crate::icons::Icon, Ink) {
+        let (icon, ink) = looks::row(&self.action);
+        if self.shown.as_ref().is_some_and(|shown| shown.disagrees) {
+            (crate::icons::Icon::Conflicts, ink)
+        } else {
+            (icon, ink)
+        }
+    }
 }
 
 struct Binding {
@@ -397,7 +411,7 @@ impl Palette {
                         let keys = formatted
                             .contains(&item.detail)
                             .then_some(item.detail.as_str());
-                        let (icon, ink) = looks::row(&item.action);
+                        let (icon, ink) = item.look();
                         let response =
                             palette_list::row(
                                 ui,
