@@ -211,24 +211,27 @@ impl Board<'_> {
                                 data_schema::show(ui, l, self.w, &source);
                             });
                         }
-                        if !exp.evaluation.views.contains_key(&focus.view) {
-                            ui.label(l.t("Select a data view", "Wybierz widok danych"));
-                            for name in exp.evaluation.views.keys() {
-                                if widgets::reveal_focus(ui.button(name)).clicked() {
-                                    self.out = Some(Navigate::Experiment {
-                                        node: exp.node.clone(),
-                                        focus: pulse::command::ExperimentFocus {
-                                            id: exp.id.clone(),
-                                            view: name.clone(),
-                                            ..Default::default()
-                                        },
-                                    });
-                                }
+                        // A data set opened as a whole names no view: its measurements show at
+                        // once, in the view with the most points. The page and its row in the
+                        // tree stay as they are.
+                        let views = &exp.evaluation.views;
+                        let mut shown = focus.clone();
+                        if !views.contains_key(&shown.view) {
+                            if let Some((name, view)) =
+                                views.iter().max_by_key(|(_, view)| view.ids.len())
+                            {
+                                shown.view.clone_from(name);
+                                shown.rank = shown
+                                    .sample
+                                    .as_ref()
+                                    .and_then(|id| view.ids.iter().position(|row| row == id));
                             }
-                            return;
+                        }
+                        if views.is_empty() {
+                            ui.label(l.t("Measurements unavailable", "Pomiary niedostępne"));
                         }
                         let revision = &self.w.receipt.versions[&exp.repo].revision;
-                        let mut cursor = focus.clone();
+                        let mut cursor = shown.clone();
                         if super::experiments::experiment(ui, l, exp, revision, &mut cursor, false)
                         {
                             self.out = Some(Navigate::Experiment {
@@ -237,7 +240,7 @@ impl Board<'_> {
                             });
                         }
                         // The point's own page answers this, as claim and result pages do.
-                        trust::focus_section(self, ui, focus, trust::Room::Page);
+                        trust::focus_section(self, ui, &shown, trust::Room::Page);
                         return;
                     }
                 }
