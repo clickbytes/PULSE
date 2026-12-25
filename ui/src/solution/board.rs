@@ -1,14 +1,64 @@
 mod comparison_actions;
 pub(super) use comparison_actions::Actions as ComparisonActions;
+mod checks_overview;
+mod claim_compare;
+mod claim_impact;
+mod claim_page;
 mod dashboard;
+mod data_schema;
+mod decisions;
 mod document;
+mod editor_strip;
 mod experiments;
+mod explorer;
+mod figures;
+mod formula;
+mod help_page;
+mod history_page;
+mod independence;
+mod lab_overview;
+mod map_page;
+mod measurements;
+mod missing_folder;
+mod old_results;
+mod page_sections;
+mod pages;
+mod parts_overlay;
+mod problems;
+mod project_head;
+mod project_overview;
+mod project_status;
 mod provenance;
+mod record_page;
 mod relationships;
+mod resume;
+mod start_summary;
+pub(super) use start_summary::says_made_up;
+mod review_page;
+mod review_queue;
+pub(super) use resume::SavedResume;
+mod thing_card;
+mod todo;
+mod trust;
+mod visit_changes;
+mod where_used;
+mod window_guide;
+mod work_demo;
+mod work_log;
+mod workbench;
+mod workbench_navigation;
+use super::controls::TopRequest;
+use super::look::{command_center, logo, title_bar};
 use super::*;
 use navigation::{BoardState, BrowserTarget, Focus, HistoryStep};
+use parts_overlay::PartId;
 use std::collections::BTreeSet;
 use widgets::{action, card, identifier, metric, series, Lang};
+use workbench::TreeTarget;
+use workbench_layout::{LayoutCommand, PageKind, Panel, Place};
+pub(super) use workbench_navigation::{Page, Workbench};
+use workbench_navigation::{ReturnFocus, SplitPane};
+use workbench_palette::{Action as PaletteAction, Palette};
 
 struct Board<'a> {
     w: &'a SolutionView,
@@ -21,14 +71,192 @@ struct Board<'a> {
     has_editorial: bool,
     links: Option<(inbox::Selection, Option<String>)>,
     scope: BTreeSet<String>,
+    scope_node: String,
     browser_focus: Option<BrowserTarget>,
     browser_origin: Option<BrowserTarget>,
     browser_search: Option<egui::Id>,
     history_focus: Option<lineage::HistoryTarget>,
     history_origin: Option<lineage::HistoryTarget>,
     experiment_result_focus: bool,
+    tree_action: Option<explorer::Intent>,
+    tree_selection: Option<TreeTarget>,
+    /// The page in front, which Details follows when nothing is selected in the tree.
+    open_page: Option<Page>,
+    detail_action: Option<(TreeTarget, explorer::Action)>,
+    page_out: Option<(Page, egui::Id)>,
+    page_panel: Option<Panel>,
+    restore_utility: Option<(Panel, Page)>,
+    resume_target: Option<Page>,
+    start_changes: Option<&'a Changes>,
+    start_basis: &'a Basis,
+    acknowledge_visit: bool,
+    can_acknowledge_visit: bool,
+    restore_work_focus: bool,
+    tasks: Option<&'a checks::state::Tasks>,
+    requester: &'a str,
+    store_action: Option<pulse::verification::Action>,
+    /// Another action is still running, so a new one would be dropped.
+    busy: bool,
+    open_checks: bool,
+    staleness: Option<&'a pulse::solution::staleness::Staleness>,
+    layout: &'a workbench_layout::Layout,
+    show_parts_request: bool,
+    /// Record issues and items that need a decision, as the status bar counts them.
+    attention: (usize, usize),
+    /// A panel a page asks the window to show.
+    panel_request: Option<Panel>,
+    draft_request: bool,
+    draft_sample: Option<pulse::verification::FrozenSample>,
+    /// Study and scope for a claim draft, from a narrower range typed on a page.
+    draft_scope: Option<(String, String)>,
+    /// Completed reads of the check database, and which review journal is attached.
+    reads: (u64, u64),
 }
+
+#[allow(clippy::large_enum_variant)] // one value per frame; boxing buys nothing
+enum SplitAction {
+    Activate,
+    Open(Page, Option<egui::Id>),
+    Step(bool),
+    Close,
+}
+pub(super) fn attention_counts(
+    w: &SolutionView,
+    tasks: Option<&[pulse::verification::Task]>,
+    staleness: Option<&pulse::solution::staleness::Staleness>,
+) -> (usize, usize) {
+    problems::counts(w, tasks, staleness)
+}
+
+/// Over the limit among the checks the panel lists: its scope, its database, its freshness.
+fn over_limit(b: &Board<'_>, ui: &Ui) -> usize {
+    let tasks = b.tasks.map(|tasks| tasks.all());
+    let made = (
+        problems::made(b.w, tasks, b.staleness, b.l),
+        b.scope.clone(),
+    );
+    *review_queue::kept(ui, egui::Id::unique("checks-over-count"), made, || {
+        checks_overview::over_now(&checks_overview::collect(b.w, tasks, &b.scope, b.staleness))
+    })
+}
+
+/// The open tasks of the scope, counted once per read.
+fn open_tasks(b: &Board<'_>, ui: &Ui) -> usize {
+    let tasks = b.tasks.map(|tasks| tasks.all());
+    let made = (
+        problems::made(b.w, tasks, b.staleness, b.l),
+        b.scope.clone(),
+    );
+    *review_queue::kept(ui, egui::Id::unique("open-tasks-count"), made, || {
+        todo::open(b.l, b.w, tasks.unwrap_or_default(), &b.scope)
+    })
+}
+
+/// The lab's checks as the files alone answer them, for the status bar.
+pub(super) fn lab_checks(ui: &Ui, w: &SolutionView, l: Lang) -> Option<String> {
+    let made = problems::made(w, None, None, l);
+    let line = review_queue::kept(ui, egui::Id::unique("lab-checks-line"), made, || {
+        let scope = w.manifest.scope(&w.manifest.entry);
+        let rows = checks_overview::collect(w, None, &scope, None);
+        (!rows.is_empty()).then(|| {
+            format!(
+                "{}: {} · {}",
+                l.t("Lab checks", "Sprawdzenia laboratorium"),
+                checks_overview::counted_words(l, &rows),
+                l.t(
+                    "from the files, not a saved run",
+                    "z plików, nie z zapisanego przebiegu"
+                ),
+            )
+        })
+    });
+    (*line).clone()
+}
+
+/// What the history file says against a claim, for as many results as say it.
+pub(super) fn disagreeing(l: Lang, results: usize) -> String {
+    match results {
+        1 => l
+            .t("a result disagrees", "jeden wynik się nie zgadza")
+            .into(),
+        n if l.0 => format!("wyniki się nie zgadzają: {n}"),
+        n => format!("{n} results disagree"),
+    }
+}
+
+/// A tab's id comes from the page it shows, so closing a neighbour moves neither focus nor hover.
+fn tab_id(tab: &Page) -> egui::Id {
+    // The same parts as `Page::same_tab`.
+    let shown = match tab {
+        Page::Sample(location, run) => format!(
+            "{run:?} {:?}",
+            location
+                .experiment
+                .as_ref()
+                .and_then(|focus| focus.sample.as_ref())
+        ),
+        other => format!("{other:?}"),
+    };
+    egui::Id::unique(("editor-tab", "workbench", shown))
+}
+
 impl Studio {
+    /// The part of the top bar that moves through the research; `board_contents` takes up what
+    /// was asked in the same frame.
+    pub(super) fn board_items(&mut self, ui: &mut Ui, l: Lang, w: &SolutionView, narrow: bool) {
+        use crate::icons::Icon;
+        let can_back = !self.nav.history.is_empty() || self.workbench.segment.can_step(false);
+        let can_forward = !self.nav.forward.is_empty() || self.workbench.segment.can_step(true);
+        let back = ui
+            .add_enabled_ui(can_back, |ui| {
+                title_bar::tool(ui, Icon::Back, l.t("Back", "Wstecz"), false)
+            })
+            .inner
+            .on_hover_text("Alt+←");
+        if back.clicked() {
+            let keyboard = !back.clicked_by(egui::PointerButton::Primary);
+            self.top_request = Some(TopRequest::Back { keyboard });
+        }
+        let forward = ui
+            .add_enabled_ui(can_forward, |ui| {
+                title_bar::tool(ui, Icon::Forward, l.t("Forward", "Dalej"), false)
+            })
+            .inner
+            .on_hover_text("Alt+→");
+        if forward.clicked() {
+            self.top_request = Some(TopRequest::Forward);
+        }
+        logo::show(ui, !narrow);
+        if narrow {
+            let words = l.t("Browse", "Przeglądaj");
+            let browse = title_bar::button(ui, Icon::Explorer, words, words, false)
+                .on_hover_text(l.t("Search research · Ctrl+K", "Szukaj w badaniach · Ctrl+K"));
+            self.browse_id = Some(browse.id);
+            if browse.clicked() {
+                self.top_request = Some(TopRequest::Browse);
+            }
+        }
+        let palette = l.t("Palette", "Paleta");
+        let search = if narrow {
+            title_bar::tool(ui, Icon::Search, palette, false)
+        } else {
+            let room = ui.available_width() - title_bar::trailing_width(ui) - 12.;
+            let width = command_center::width_for(ui.ctx().content_rect().width())
+                .min(room)
+                .max(120.);
+            ui.add_space(((room - width) / 2.).max(0.));
+            let words = l.t("Search or type a command", "Szukaj lub wpisz polecenie");
+            let entry = &w.manifest.entry;
+            let node = w.manifest.nodes.iter().find(|n| &n.id == entry);
+            let title = node.map_or(entry.as_str(), |n| &n.name);
+            let lab = format!("{} {title}", l.t("Lab", "Lab"));
+            command_center::show(ui, words, &lab, palette, width)
+        };
+        if search.on_hover_text("Ctrl+P").clicked() {
+            self.top_request = Some(TopRequest::Palette);
+        }
+    }
+
     pub(super) fn board(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
         self.routes.poll(ui);
         let scope = ui.make_persistent_id((
@@ -44,10 +272,108 @@ impl Studio {
     }
 
     fn board_contents(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
+        let changed_sources = self.changes.as_ref().map_or(0, |changes| {
+            changes
+                .repositories
+                .len()
+                .max(usize::from(changes.manifest_changed))
+        });
         let state_id = ui.make_persistent_id("solution-navigation");
+        let restore_records_focus = self.take_records_focus();
         let mut state = BoardState::take(ui, w, &self.nav, state_id);
-        let narrow = ui.available_width() < crate::NARROW_WIDTH;
-        state.search_keys(ui, narrow, &mut self.drawer);
+        let mut workbench = std::mem::take(&mut self.workbench);
+        workbench.reconcile(w, &self.nav);
+        self.resume_workbench(w, &mut workbench);
+        let layout_key = format!("{}/{}", w.manifest.lab_id, w.manifest.solution_id);
+        let palette_id = ui.make_persistent_id("workbench-palette");
+        let mut window = self
+            .prefs
+            .layouts
+            .get(&layout_key)
+            .and_then(SavedEntry::known)
+            .cloned()
+            .unwrap_or_default();
+        let initial_layout = window.clone();
+        let mut palette = ui
+            .data_mut(|d| d.remove_temp::<Palette>(palette_id))
+            .unwrap_or_default();
+        let mut previous_panels = (
+            window.visible(Place::Left),
+            window.active(Place::Left),
+            window.visible(Place::Right),
+            window.visible(Place::Bottom),
+            window.active(Place::Bottom),
+        );
+        let mut command = palette.shortcut(ui.ctx());
+        let narrow = ui.available_width() < workbench_layout::NARROW;
+        if !palette.is_open() {
+            if let Some(action) = workbench_layout::layout_shortcut(ui) {
+                if narrow && action == LayoutCommand::Toggle(Place::Left) {
+                    state.toggle_drawer(&mut self.drawer);
+                    if self.drawer != window.visible(Place::Left) {
+                        window.apply(action);
+                    }
+                } else if hidden_bottom(narrow, action, &window) {
+                    self.drawer = false;
+                    window.apply(LayoutCommand::Enlarge(Place::Bottom));
+                } else {
+                    window.apply(action);
+                    if let (true, LayoutCommand::Show(panel)) = (narrow, action) {
+                        self.drawer = panel.place() == Place::Left;
+                        if !self.drawer && window.enlarged() != Some(panel.place()) {
+                            window.apply(LayoutCommand::Enlarge(panel.place()));
+                        }
+                    }
+                }
+            }
+        }
+        let page = workbench.segment.page().cloned();
+        let scope_node = page
+            .as_ref()
+            .map_or(self.nav.current.node.as_str(), Page::node)
+            .to_owned();
+        let run = workbench.segment.run().cloned();
+        let active_tab = page.clone().or_else(|| {
+            run.as_ref()
+                .map(|target| Page::Sample(self.nav.current.clone(), target.clone()))
+        });
+        if let Some(tab @ Page::Sample(..)) = &active_tab {
+            workbench.tab(tab.clone());
+        }
+        let return_focus = workbench.focus.take();
+        if let Some(ReturnFocus::Tree(origin)) = &return_focus {
+            workbench.explorer.restore(origin.clone());
+            window.apply(LayoutCommand::Show(Panel::Lab));
+            self.drawer = narrow;
+        }
+        let restore_work_focus = matches!(return_focus, Some(ReturnFocus::WorkPanel));
+        if let Some(ReturnFocus::UtilityPanel(panel, _)) = &return_focus {
+            window.apply(LayoutCommand::Show(*panel));
+            if narrow {
+                self.drawer = panel.place() == Place::Left;
+                if !self.drawer && window.enlarged() != Some(panel.place()) {
+                    window.apply(LayoutCommand::Enlarge(panel.place()));
+                }
+            }
+        }
+        if restore_work_focus {
+            window.apply(LayoutCommand::Show(Panel::Work));
+            if narrow && window.enlarged() != Some(Place::Bottom) {
+                window.apply(LayoutCommand::Enlarge(Place::Bottom));
+            }
+        }
+        let tree_selection = workbench.segment.selection().cloned();
+        let tree_active = explorer::active_target(w, active_tab.as_ref(), &self.nav.current);
+        if !palette.is_open()
+            && workbench.preview.is_none()
+            && state.search_keys(ui, narrow, &mut self.drawer, &mut window)
+        {
+            previous_panels.0 = window.visible(Place::Left);
+            previous_panels.1 = window.active(Place::Left);
+        }
+        if matches!(state.focus, Some(Focus::Browser(BrowserTarget::Search))) {
+            window.apply(LayoutCommand::Show(Panel::Find));
+        }
         let focus = state.focus.take();
         let restore_dashboard = matches!(focus, Some(Focus::Dashboard));
         let mut recovered_dashboard = false;
@@ -57,13 +383,31 @@ impl Studio {
             _ => None,
         };
         let experiment_result_focus = matches!(focus, Some(Focus::ExperimentResult));
-        let browser_focus = match focus {
+        let mut browser_focus = match focus {
             Some(Focus::Browser(target)) => Some(target),
             Some(Focus::Content) if !narrow && self.nav.current.document.is_none() => {
                 Some(BrowserTarget::location(&self.nav.current))
             }
             _ => None,
         };
+        if window.active(Place::Left) == Panel::Lab && return_focus.is_none() {
+            if let Some(BrowserTarget::Study(node)) = &browser_focus {
+                let target = explorer::active_target(w, None, &self.nav.current);
+                if matches!(&target, TreeTarget::Study(project) if project == node)
+                    && workbench.explorer.reveal(w, &target, l).is_some()
+                {
+                    browser_focus = None;
+                }
+            }
+        }
+        let can_acknowledge_visit = self.can_acknowledge_workbench_visit(w);
+        if let Err(e) = self
+            .attention
+            .update(w, self.checks.reading(), self.checks.read_tasks())
+        {
+            self.error(e);
+        }
+        let attention = self.attention.counts();
         let mut b = Board {
             graph: self.reviews.graph(w),
             routes: &mut self.routes,
@@ -73,208 +417,1010 @@ impl Studio {
             nav: &self.nav,
             has_editorial: self.inbox.has_editorial(),
             links: None,
-            out: super::navigation::history_shortcut(ui),
-            scope: w.manifest.scope(&self.nav.current.node),
+            out: (!palette.is_open() && workbench.preview.is_none())
+                .then(|| super::navigation::history_shortcut(ui))
+                .flatten(),
+            scope: w.manifest.scope(&scope_node),
+            scope_node,
             browser_focus,
             browser_origin: None,
             browser_search: None,
             history_focus,
             history_origin: None,
             experiment_result_focus,
+            tree_action: None,
+            tree_selection,
+            open_page: active_tab.clone(),
+            detail_action: None,
+            page_out: None,
+            page_panel: None,
+            restore_utility: match &return_focus {
+                Some(ReturnFocus::UtilityPanel(panel, page)) => Some((*panel, page.clone())),
+                _ => None,
+            },
+            resume_target: self
+                .resume_fallback
+                .is_none()
+                .then(|| workbench.resumable_page(w, &self.nav.current))
+                .flatten(),
+            start_changes: self.changes.as_ref(),
+            start_basis: &self.basis,
+            acknowledge_visit: false,
+            can_acknowledge_visit,
+            restore_work_focus,
+            tasks: self.checks.read_tasks(),
+            reads: (self.checks.reading(), self.reviews.serial()),
+            staleness: self.attention.staleness(),
+            requester: self.checks.requester(),
+            store_action: None,
+            busy: self.pending.is_some(),
+            open_checks: false,
+            layout: &initial_layout,
+            show_parts_request: false,
+            attention,
+            panel_request: None,
+            draft_request: false,
+            draft_sample: None,
+            draft_scope: None,
         };
+        let counts = workbench_layout::Counts {
+            changed: changed_sources,
+            review: review_queue::judgeable(&review_queue::listed(&b, ui)),
+            attention: attention.0 + attention.1,
+            over: over_limit(&b, ui),
+            open_tasks: open_tasks(&b, ui),
+        };
+        let mut open_settings = false;
+        let mut next_page = None;
+        let mut close_page = None;
+        let mut open_sample = None;
+        let mut sample_view_origin = None;
+        let mut tree_native_origin = None;
+        let mut tree_destination = None;
         let mut restore_drawer = true;
-        ui.horizontal_wrapped(|ui| {
-            let back = ui
-                .add_enabled(
-                    !self.nav.history.is_empty(),
-                    egui::Button::new(l.t("Back", "Wstecz")),
-                )
-                .on_hover_text("Alt+←");
-            if back.clicked() {
-                b.out = Some(Navigate::Back);
-                restore_drawer = !back.clicked_by(egui::PointerButton::Primary);
-            }
-            if ui
-                .add_enabled(
-                    !self.nav.forward.is_empty(),
-                    egui::Button::new(l.t("Forward", "Dalej")),
-                )
-                .on_hover_text("Alt+→")
-                .clicked()
-            {
-                b.out = Some(Navigate::Forward)
-            }
-            if narrow {
-                let browse = widgets::reveal_focus(ui.button(l.t("Browse", "Przeglądaj")))
-                    .on_hover_text(l.t("Search research · Ctrl+K", "Szukaj w badaniach · Ctrl+K"));
-                if restore_content && self.nav.current.document.is_none() {
-                    browse.request_focus();
-                }
-                if browse.clicked() {
-                    state.toggle_drawer(&mut self.drawer);
-                }
-            }
-            ui.strong(b.title(&self.nav.current.node));
-            for key in &self.nav.tabs {
+        const PANELS: &[Panel] = &[
+            Panel::Lab,
+            Panel::Find,
+            Panel::Changes,
+            Panel::Checks,
+            Panel::Review,
+            Panel::Records,
+            Panel::Problems,
+            Panel::Results,
+            Panel::Work,
+            Panel::Decisions,
+            Panel::Tasks,
+            Panel::Log,
+            Panel::Details,
+        ];
+        let draw_tabs = |ui: &mut Ui, b: &mut Board<'_>, picks: &mut editor_strip::Picks| {
+            for key in &b.nav.tabs {
                 if let Some(d) = w.view.documents.get(key) {
-                    let active = self.nav.current.document.as_ref() == Some(key);
-                    let tab = ui.make_persistent_id(("tab", key));
-                    let response = ui
-                        .scope_builder(egui::UiBuilder::new().scope_id(tab), |ui| {
-                            ui.selectable_label(active, b.label(d))
-                        })
-                        .inner;
+                    let active = page.is_none() && b.nav.current.document.as_ref() == Some(key);
+                    let label = b.label(d);
+                    let shown = editor_strip::tab(
+                        ui,
+                        l,
+                        egui::Id::unique(("editor-tab", key)),
+                        crate::solution::workbench_palette::kind_look(PageKind::Record),
+                        &label,
+                        &label,
+                        active,
+                    );
                     if active && restore_content {
-                        response.request_focus();
+                        shown.response.request_focus();
                     }
-                    if response.clicked() {
+                    if shown.response.clicked() {
                         b.out = Some(Navigate::Document(key.clone()));
                     }
-                    if ui
-                        .small_button("×")
-                        .on_hover_text(l.t("Close", "Zamknij"))
-                        .clicked()
-                    {
+                    if shown.close.is_some_and(|close| close.clicked()) {
                         b.out = Some(Navigate::Close(key.clone()))
                     }
                 }
             }
-        });
-        let mut compare = None;
-        let mut content = |ui: &mut Ui, b: &mut Board<'_>, lists: &mut lists::Lists| {
-            let current = &b.nav.current;
-            let key = (
-                "content",
-                &current.node,
-                &current.document,
-                current
-                    .experiment
+            for tab in &workbench.tabs {
+                let title = tab.title(l, w);
+                let name = format!(
+                    "{} · {title}",
+                    if tab.kind() == PageKind::Claim {
+                        l.t("Claim tab", "Karta tezy")
+                    } else {
+                        l.t("Tab", "Karta")
+                    }
+                );
+                let active = active_tab
                     .as_ref()
-                    .map(|experiment| (&experiment.id, &experiment.view)),
-            );
-            scroll(ui, key, |ui| {
-                b.path_report(ui);
-                if let Some(cmd) = self.reviews.display(ui, l, w) {
-                    b.out = Some(cmd)
+                    .is_some_and(|active| active.same_tab(tab));
+                // Two versions of one claim keep the number that tells them apart.
+                let spoken = match tab {
+                    Page::Claim(_) => {
+                        let (claim, _) = editor_strip::spoken(l, &title);
+                        let shared = workbench.tabs.iter().any(|other| {
+                            other != tab
+                                && matches!(other, Page::Claim(_))
+                                && editor_strip::spoken(l, &other.title(l, w)).0 == claim
+                        });
+                        (!shared).then_some(claim)
+                    }
+                    _ => None,
+                };
+                let shown = editor_strip::tab(
+                    ui,
+                    l,
+                    tab_id(tab),
+                    editor_strip::page_look(w, tab),
+                    spoken.as_deref().unwrap_or(&title),
+                    &name,
+                    active,
+                );
+                if active && restore_content && return_focus.is_none() {
+                    shown.response.request_focus();
                 }
-                if let Some(d) = b
-                    .nav
-                    .current
-                    .document
-                    .as_ref()
-                    .and_then(|k| w.view.documents.get(k))
-                {
-                    Board::document_title(ui, d);
-                    match self.comparison_actions.show(
+                if shown.response.clicked() && active_tab.as_ref() != Some(tab) {
+                    picks.open = Some((tab.clone(), Some(ReturnFocus::Button(shown.response.id))));
+                }
+                if shown.close.is_some_and(|close| close.clicked()) {
+                    picks.close = Some(tab.clone());
+                }
+            }
+        };
+        let mut picks = editor_strip::Picks::default();
+        let mut parts: Vec<(PartId, egui::Rect)> = Vec::new();
+        let home = |kind| {
+            Page::Workspace(
+                kind,
+                pulse::command::Location {
+                    node: w.manifest.entry.clone(),
+                    ..Default::default()
+                },
+            )
+        };
+        match self.top_request.take() {
+            Some(TopRequest::Back { keyboard }) => {
+                b.out = Some(Navigate::Back);
+                restore_drawer = keyboard;
+            }
+            Some(TopRequest::Forward) => b.out = Some(Navigate::Forward),
+            Some(TopRequest::Browse) => {
+                state.toggle_drawer(&mut self.drawer);
+                if self.drawer && !window.visible(Place::Left) {
+                    window.apply(LayoutCommand::Show(window.active(Place::Left)));
+                }
+            }
+            Some(TopRequest::Palette) => palette.open(ui.ctx(), workbench_palette::Mode::Pages),
+            Some(TopRequest::Help(id)) => b.page_out = Some((home(PageKind::Help), id)),
+            Some(TopRequest::Attention) => b.panel_request = Some(Panel::Problems),
+            Some(TopRequest::Details) => window.apply(LayoutCommand::Toggle(Place::Right)),
+            Some(TopRequest::Bottom) => {
+                let toggle = LayoutCommand::Toggle(Place::Bottom);
+                if hidden_bottom(narrow, toggle, &window) {
+                    self.drawer = false;
+                    window.apply(LayoutCommand::Enlarge(Place::Bottom));
+                } else {
+                    window.apply(toggle);
+                    if narrow && window.visible(Place::Bottom) {
+                        self.drawer = false;
+                        window.apply(LayoutCommand::Enlarge(Place::Bottom));
+                    }
+                }
+            }
+            Some(TopRequest::Parts) => command = Some(PaletteAction::ShowParts),
+            Some(TopRequest::Start(id)) => b.page_out = Some((home(PageKind::Start), id)),
+            Some(TopRequest::Split) => command = Some(PaletteAction::Split),
+            Some(TopRequest::Reset) => window.apply(LayoutCommand::Reset),
+            None => {}
+        }
+        if let Some(id) = self
+            .browse_id
+            .filter(|_| restore_content && self.nav.current.document.is_none())
+        {
+            ui.memory_mut(|memory| memory.request_focus(id));
+        }
+        let area = ui.available_rect_before_wrap();
+        let places = frame_of(area, &window, workbench.split.is_some());
+        let heading = b
+            .title(
+                page.as_ref()
+                    .map_or(self.nav.current.node.as_str(), Page::node),
+            )
+            .to_string();
+        if narrow {
+            tab_row(ui, |ui| {
+                ui.strong(&heading);
+                draw_tabs(ui, &mut b, &mut picks);
+            });
+        } else {
+            look::workbench::paint(ui.painter(), &places);
+        }
+        if narrow {
+            let row = egui::Rect::from_min_size(
+                ui.cursor().min,
+                egui::vec2(ui.available_width(), look::workbench::RAIL_ROW),
+            );
+            ui.painter().rect_filled(row, 0.0, theme::CHROME());
+        }
+        if narrow {
+            ui.allocate_ui_with_layout(
+                egui::vec2(ui.available_width(), 26.),
+                egui::Layout::left_to_right(egui::Align::Min),
+                |ui| {
+                    workbench_layout::compact_rail(
                         ui,
                         l,
-                        current,
-                        self.pending.is_none(),
-                        &self.prefs,
-                        &self.save_path,
-                    ) {
-                        Some(comparison_actions::Action::Compare(path)) => compare = Some(path),
-                        Some(comparison_actions::Action::Changed)
-                            if self.comparison.as_ref().is_some_and(|c| c.matches(current)) =>
-                        {
-                            self.comparison = None;
-                        }
-                        _ => {}
-                    }
-                    if self
-                        .comparison
-                        .as_ref()
-                        .is_some_and(|c| c.matches(&b.nav.current) && c.show(ui, l))
-                    {
-                        self.comparison = None;
-                        self.comparison_actions.closed(ui);
-                    }
-                    b.document(ui, d)
-                } else {
-                    let m = &w.manifest;
-                    b.relationships(
-                        ui,
-                        relations::EntityKind::Study,
-                        &format!("{}/{}/{}", m.lab_id, m.solution_id, b.nav.current.node),
-                    );
-                    let rows = lists.dashboard(w, &b.nav.current.node, &b.scope);
-                    let mut shown = false;
-                    for kind in layout::visible(
-                        &w.manifest.widgets,
-                        &self.prefs.hidden,
-                        b.nav.current.experiment.is_some(),
-                        self.basis != Basis::Previous,
-                    ) {
-                        let focus_heading = restore_dashboard && !shown;
-                        shown = true;
-                        ui.push_id(kind as u8, |ui| {
-                            let title = if kind == Widget::Changes {
-                                self.basis.title(l)
-                            } else {
-                                l.title(kind)
-                            };
-                            widgets::dashboard_card(ui, title, focus_heading, |ui| {
-                                if kind == Widget::Changes && self.changes.is_none() {
-                                    if self.basis == Basis::Unavailable {
-                                        ui.weak(l.t(
-                                            "Check the saved snapshot in Setup.",
-                                            "Sprawdź zapis w konfiguracji.",
-                                        ));
-                                    } else {
-                                        ui.weak(l.t("First load", "Pierwszy odczyt"));
-                                    }
-                                } else {
-                                    b.widget(ui, kind, self.changes.as_ref(), rows);
-                                }
-                            });
-                        });
-                    }
-                    if !shown && layout::empty(ui, l) {
-                        layout::restore(&mut self.prefs.hidden, &w.manifest.widgets);
-                        recovered_dashboard = true;
-                        ui.ctx().request_repaint();
-                    }
-                }
-                if narrow {
-                    b.provenance(ui)
-                }
-            });
-        };
-        if narrow {
-            if self.drawer {
-                scroll(ui, "drawer", |ui| {
-                    b.browser(ui, w, &mut self.query, &mut self.global, &mut self.lists)
-                });
-            } else {
-                content(ui, &mut b, &mut self.lists)
+                        &mut window,
+                        &[
+                            Panel::Lab,
+                            Panel::Find,
+                            Panel::Changes,
+                            Panel::Records,
+                            Panel::Problems,
+                            Panel::Work,
+                            Panel::Details,
+                        ],
+                        &mut self.drawer,
+                        &counts,
+                    )
+                },
+            );
+            let (left, active, right, bottom, active_bottom) = previous_panels;
+            if (left, active) != (window.visible(Place::Left), window.active(Place::Left)) {
+                self.drawer = window.visible(Place::Left);
             }
-        } else {
-            let size = ui.available_size();
-            let side = (size.x * 0.24).clamp(212., 310.);
-            ui.horizontal_top(|ui| {
-                let mut pane = |width, f: &mut dyn FnMut(&mut Ui)| {
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(width, size.y),
-                        egui::Layout::top_down(egui::Align::Min),
-                        |ui| {
-                            ui.set_max_width(width);
-                            f(ui);
-                        },
-                    );
+            if (bottom, active_bottom)
+                != (window.visible(Place::Bottom), window.active(Place::Bottom))
+                && window.visible(Place::Bottom)
+            {
+                self.drawer = false;
+                if window.enlarged() != Some(Place::Bottom) {
+                    window.apply(LayoutCommand::Enlarge(Place::Bottom));
+                }
+            } else if right != window.visible(Place::Right) && window.visible(Place::Right) {
+                self.drawer = false;
+                if window.enlarged() != Some(Place::Right) {
+                    window.apply(LayoutCommand::Enlarge(Place::Right));
+                }
+            }
+        }
+        if let Some(ReturnFocus::Button(id)) = &return_focus {
+            ui.memory_mut(|memory| memory.request_focus(*id));
+        }
+        let mut compare = None;
+        let mut pin_comparison = false;
+        let mut inspect_record = None;
+        let inline_details = narrow && window.visible(Place::Right);
+        let comparisons = &workbench.comparisons;
+        let tab_comparison = |location: &pulse::command::Location| {
+            comparisons
+                .iter()
+                .find(|(loc, _)| loc == location)
+                .map(|(_, panel)| panel)
+        };
+        let mut content =
+            |ui: &mut Ui,
+             b: &mut Board<'_>,
+             lists: &mut lists::Lists,
+             comparison: &mut Option<Box<comparison::ComparisonPanel>>| {
+                let current = &b.nav.current;
+                let explorer_scroll = match &page {
+                    Some(Page::Explorer(target, _)) => format!("{target:?}"),
+                    _ => String::new(),
                 };
-                pane(side, &mut |ui| {
-                    scroll(ui, "browser", |ui| {
-                        b.browser(ui, w, &mut self.query, &mut self.global, &mut self.lists)
+                let key = (
+                    "content",
+                    &current.node,
+                    &current.document,
+                    page.as_ref().map(|page| match page {
+                        Page::Claim(key) => (key.experiment.as_str(), "claim", ""),
+                        Page::ClaimCompare(key) => (key.experiment.as_str(), "claim-compare", ""),
+                        Page::ClaimImpact(key) => (key.experiment.as_str(), "claim-impact", ""),
+                        Page::Review(key) => (key.task.as_str(), "review", key.finding.as_str()),
+                        Page::Finding(key, finding) => {
+                            (key.experiment.as_str(), "finding", finding.as_str())
+                        }
+                        Page::Run(key, target) => {
+                            (key.experiment.as_str(), "run", target.run.as_str())
+                        }
+                        Page::Sample(location, target) => {
+                            (location.node.as_str(), "sample", target.run.as_str())
+                        }
+                        Page::Explorer(_, location) => {
+                            (location.node.as_str(), "object", explorer_scroll.as_str())
+                        }
+                        Page::Workspace(kind, location) => (
+                            location.node.as_str(),
+                            kind.title(Lang(false)),
+                            location.document.as_deref().unwrap_or(""),
+                        ),
+                    }),
+                    current
+                        .experiment
+                        .as_ref()
+                        .map(|experiment| (&experiment.id, &experiment.view)),
+                );
+                scroll(ui, key, |ui| {
+                    look::stack::page(ui, |ui| {
+                        let restore_link = matches!(return_focus, Some(ReturnFocus::Link));
+                        match &page {
+                            Some(Page::Claim(key)) => {
+                                if let Some((finding, id)) = claim_page::show(b, ui, key) {
+                                    next_page = Some((
+                                        Page::Finding(key.clone(), finding),
+                                        Some(ReturnFocus::Button(id)),
+                                    ));
+                                }
+                                trust::section(b, ui, &TreeTarget::Claim(key.clone()));
+                                return;
+                            }
+                            Some(Page::Review(key)) => {
+                                review_page::show(b, ui, key);
+                                return;
+                            }
+                            Some(Page::ClaimImpact(key)) => {
+                                claim_impact::show(b, ui, key);
+                                return;
+                            }
+                            Some(Page::ClaimCompare(key)) => {
+                                claim_compare::show(b, ui, key);
+                                return;
+                            }
+                            Some(Page::Finding(key, finding)) => {
+                                if let Some(exp) = key.resolve(w) {
+                                    if let Some(target) =
+                                        lineage::finding_page(ui, l, exp, finding, restore_link)
+                                    {
+                                        next_page = Some((
+                                            Page::Run(key.clone(), target),
+                                            Some(ReturnFocus::Link),
+                                        ));
+                                    }
+                                    record_page::section(b, ui, key, finding);
+                                    independence::section(b, ui, key, finding);
+                                    trust::section(
+                                        b,
+                                        ui,
+                                        &TreeTarget::Finding(key.clone(), finding.clone()),
+                                    );
+                                } else {
+                                    ui.label(l.t(
+                                        "Declared finding unavailable",
+                                        "Zadeklarowany wynik niedostępny",
+                                    ));
+                                }
+                                return;
+                            }
+                            Some(Page::Run(key, target)) => {
+                                if let Some(exp) = key.resolve(w) {
+                                    if let Some(focus) =
+                                        lineage::run_page(ui, l, exp, target, restore_link)
+                                    {
+                                        open_sample = Some(target.clone());
+                                        b.out = Some(Navigate::Experiment {
+                                            node: target.node.clone(),
+                                            focus,
+                                        });
+                                    }
+                                    record_page::run_section(b, ui, key, target);
+                                } else {
+                                    ui.label(l.t(
+                                        "Declared run unavailable",
+                                        "Zadeklarowany przebieg niedostępny",
+                                    ));
+                                }
+                                return;
+                            }
+                            Some(Page::Sample(location, target)) => {
+                                let restore_view = match &return_focus {
+                                    Some(ReturnFocus::View(view)) => Some(view.as_str()),
+                                    _ => None,
+                                };
+                                if let Some(focus) =
+                                    b.workbench_sample(ui, target, location, restore_view)
+                                {
+                                    sample_view_origin =
+                                        Some(ReturnFocus::View(focus.view.clone()));
+                                    open_sample = Some(target.clone());
+                                    b.out = Some(Navigate::Experiment {
+                                        node: target.node.clone(),
+                                        focus,
+                                    });
+                                }
+                                return;
+                            }
+                            Some(Page::Explorer(target, _)) => {
+                                b.draw_explorer_details(ui, target, explorer::Surface::Page);
+                                return;
+                            }
+                            Some(Page::Workspace(kind, location)) => {
+                                match kind {
+                                    PageKind::Compare => {
+                                        if let Some(panel) =
+                                            tab_comparison(location).or_else(|| {
+                                                comparison
+                                                    .as_deref()
+                                                    .filter(|c| c.matches(location))
+                                            })
+                                        {
+                                            if panel.show(ui, l) {
+                                                close_page = page.clone();
+                                            }
+                                        } else {
+                                            ui.label(l.t(
+                                                "Choose a saved comparison from a document.",
+                                                "Wybierz zapis do porównania na karcie dokumentu.",
+                                            ));
+                                        }
+                                    }
+                                    PageKind::Review => {
+                                        crate::widgets::record_title(ui, kind.title(l));
+                                        if let Some(cmd) = self.reviews.display(ui, l, w) {
+                                            b.out = Some(cmd);
+                                        }
+                                    }
+                                    _ => b.workspace_page(ui, *kind, location),
+                                }
+                                return;
+                            }
+                            None => {}
+                        }
+                        if let Some(target) = &run {
+                            let restore_view = match &return_focus {
+                                Some(ReturnFocus::View(view)) => Some(view.as_str()),
+                                _ => None,
+                            };
+                            if let Some(focus) =
+                                b.workbench_sample(ui, target, current, restore_view)
+                            {
+                                sample_view_origin = Some(ReturnFocus::View(focus.view.clone()));
+                                open_sample = Some(target.clone());
+                                b.out = Some(Navigate::Experiment {
+                                    node: target.node.clone(),
+                                    focus,
+                                });
+                            }
+                            return;
+                        }
+                        b.path_report(ui);
+                        if let Some(cmd) = self.reviews.display(ui, l, w) {
+                            b.out = Some(cmd)
+                        }
+                        if let Some(d) = b
+                            .nav
+                            .current
+                            .document
+                            .as_ref()
+                            .and_then(|k| w.view.documents.get(k))
+                        {
+                            Board::document_title(ui, d);
+                            let records = widgets::reveal_focus(
+                                ui.button(l.t("Open in Records", "Otwórz w rekordach")),
+                            );
+                            if records.clicked() {
+                                next_page = Some((
+                                    Page::Workspace(PageKind::Record, current.clone()),
+                                    Some(ReturnFocus::Button(records.id)),
+                                ));
+                            }
+                            if let Some(target) = records::Target::resolve(w, d) {
+                                if records::button(ui, l, restore_records_focus) {
+                                    inspect_record = Some(target);
+                                }
+                            }
+                            match self.comparison_actions.show(
+                                ui,
+                                l,
+                                current,
+                                self.pending.is_none(),
+                                &self.prefs,
+                                &self.save_path,
+                            ) {
+                                Some(comparison_actions::Action::Compare(path)) => {
+                                    compare = Some(path)
+                                }
+                                Some(comparison_actions::Action::Changed)
+                                    if comparison.as_ref().is_some_and(|c| c.matches(current)) =>
+                                {
+                                    *comparison = None;
+                                }
+                                _ => {}
+                            }
+                            if comparison
+                                .as_ref()
+                                .is_some_and(|c| c.matches(&b.nav.current) && c.show(ui, l))
+                            {
+                                *comparison = None;
+                                self.comparison_actions.closed(ui);
+                            }
+                            if comparison.as_ref().is_some_and(|c| c.matches(current)) {
+                                let button = widgets::reveal_focus(ui.button(
+                                    l.t("Open comparison in tab", "Otwórz porównanie w karcie"),
+                                ));
+                                if button.clicked() {
+                                    pin_comparison = true;
+                                    next_page = Some((
+                                        Page::Workspace(PageKind::Compare, current.clone()),
+                                        Some(ReturnFocus::Button(button.id)),
+                                    ));
+                                }
+                            }
+                            b.document(ui, d)
+                        } else {
+                            let m = &w.manifest;
+                            b.relationships(
+                                ui,
+                                relations::EntityKind::Study,
+                                &format!("{}/{}/{}", m.lab_id, m.solution_id, b.nav.current.node),
+                            );
+                            let rows = lists.dashboard(w, &b.nav.current.node, &b.scope);
+                            let mut shown = false;
+                            for kind in layout::visible(
+                                &w.manifest.widgets,
+                                &self.prefs.hidden,
+                                b.nav.current.experiment.is_some(),
+                                self.basis != Basis::Previous,
+                            ) {
+                                let focus_heading = restore_dashboard && !shown;
+                                shown = true;
+                                ui.push_id(kind as u8, |ui| {
+                                    let title = if kind == Widget::Changes {
+                                        self.basis.title(l)
+                                    } else {
+                                        l.title(kind)
+                                    };
+                                    widgets::dashboard_card(ui, title, focus_heading, |ui| {
+                                        if kind == Widget::Changes && self.changes.is_none() {
+                                            if self.basis == Basis::Unavailable {
+                                                ui.weak(l.t(
+                                                    "Check the saved snapshot in Setup.",
+                                                    "Sprawdź zapis w konfiguracji.",
+                                                ));
+                                            } else {
+                                                ui.weak(l.t("First load", "Pierwszy odczyt"));
+                                            }
+                                        } else {
+                                            b.widget(ui, kind, self.changes.as_ref(), rows);
+                                        }
+                                    });
+                                });
+                            }
+                            if !shown && layout::empty(ui, l) {
+                                layout::restore(&mut self.prefs.hidden, &w.manifest.widgets);
+                                recovered_dashboard = true;
+                                ui.ctx().request_repaint();
+                            }
+                        }
+                        if inline_details {
+                            look::label(ui, l.t("Details", "Szczegóły"));
+                            explorer::pane(b, ui)
+                        }
                     })
                 });
-                pane(size.x - 2. * side - 18., &mut |ui| {
-                    content(ui, &mut b, &mut self.lists)
+            };
+        let right = window.visible(Place::Right);
+        let bottom = window.visible(Place::Bottom);
+        let enlarged = window.enlarged();
+        let left_panel = window.active(Place::Left);
+        let bottom_panel = window.active(Place::Bottom);
+        let mut utility_page = None;
+        let mut split_action = None;
+        let workbench_preview_open = workbench.preview.is_some();
+        let render_left = |ui: &mut Ui,
+                           b: &mut Board<'_>,
+                           query: &mut String,
+                           global: &mut bool,
+                           lists: &mut lists::Lists,
+                           tree: &mut explorer::State,
+                           utility_page: &mut Option<Page>| {
+            match left_panel {
+                Panel::Lab => {
+                    if workbench_preview_open {
+                        ui.disable();
+                    }
+                    let tasks = b.tasks.map(|tasks| tasks.all());
+                    let problems = problems::cached(ui, b.w, tasks, b.staleness, l);
+                    tree.attention = explorer::Attention::new(&problems);
+                    b.tree_action = tree.draw(
+                        ui,
+                        l,
+                        w,
+                        b.tree_selection.as_ref(),
+                        &tree_active,
+                        b.start_changes,
+                    );
+                    if inline_details && b.tree_selection.is_some() {
+                        explorer::pane(b, ui);
+                    }
+                }
+                Panel::Find => {
+                    b.browser(ui, w, query, global, lists, |ui, b| {
+                        if workbench_preview_open {
+                            ui.disable();
+                        }
+                        crate::solution::look::label(ui, l.t("In the tree", "W drzewie"));
+                        let found = tree.find(ui, l, w, b.tree_selection.as_ref(), b.start_changes);
+                        if found.is_some() {
+                            b.tree_action = found;
+                        }
+                    });
+                }
+                Panel::Records => b.record_list(ui, lists, utility_page),
+                Panel::Changes => visit_changes::show(b, ui),
+                Panel::Checks => checks_overview::show_panel(b, ui),
+                Panel::Review => {
+                    review_queue::show(b, ui);
+                    ui.separator();
+                    if ui
+                        .button(l.t("Open review page", "Otwórz stronę ocen"))
+                        .clicked()
+                    {
+                        *utility_page =
+                            Some(Page::Workspace(PageKind::Review, b.nav.current.clone()));
+                    }
+                    if let Some(cmd) = self.reviews.display(ui, l, w) {
+                        b.out = Some(cmd);
+                    }
+                }
+                _ => {}
+            }
+        };
+        let split_focus = workbench
+            .split
+            .as_mut()
+            .and_then(|split| split.focus.take());
+        let mut render_secondary =
+            |ui: &mut Ui,
+             b: &mut Board<'_>,
+             split: &SplitPane,
+             comparison: Option<&comparison::ComparisonPanel>| {
+                let item = &split.current;
+                if let Some(action) = editor_strip::split_head(ui, b, split) {
+                    split_action = Some(action);
+                }
+                scroll(ui, "split", |ui| {
+                    look::stack::page(ui, |ui| {
+                        if let Some(id) = split_focus {
+                            ui.memory_mut(|m| m.request_focus(id));
+                        }
+                        let primary = b.out.take();
+                        let primary_page = b.page_out.take();
+                        let next = match item {
+                            Page::Workspace(PageKind::Compare, loc) => {
+                                if let Some(panel) = tab_comparison(loc)
+                                    .or_else(|| comparison.filter(|panel| panel.matches(loc)))
+                                {
+                                    if panel.show(ui, l) {
+                                        split_action = Some(SplitAction::Close);
+                                    }
+                                } else {
+                                    ui.label(
+                                        l.t("Comparison unavailable", "Porównanie niedostępne"),
+                                    );
+                                }
+                                None
+                            }
+                            Page::Workspace(PageKind::Review, _) => {
+                                b.out = self.reviews.display(ui, l, w);
+                                None
+                            }
+                            _ => pages::secondary(ui, b, item),
+                        };
+                        if let Some((page, origin)) = next {
+                            split_action = Some(SplitAction::Open(page, origin));
+                        } else if let Some((page, id)) = b.page_out.take() {
+                            split_action = Some(SplitAction::Open(page, Some(id)));
+                        } else if let Some(action) = b.out.take() {
+                            let mut nav = Navigation::default();
+                            nav.current = pages::context(w, item, &b.nav.current);
+                            if nav.apply(w, action).is_ok() {
+                                split_action = Some(SplitAction::Open(
+                                    pages::native_page(&nav.current),
+                                    ui.memory(|m| m.focused()),
+                                ));
+                            }
+                        }
+                        b.out = primary;
+                        b.page_out = primary_page;
+                    })
                 });
-                pane(side, &mut |ui| {
-                    scroll(ui, "provenance", |ui| b.provenance(ui))
+            };
+        parts.push((
+            PartId::TopBar,
+            self.title_rect.unwrap_or(egui::Rect::NOTHING),
+        ));
+        let center_kind = active_tab
+            .as_ref()
+            .map_or_else(|| pages::native_page(&self.nav.current).kind(), Page::kind);
+        help_page::track(ui.ctx(), center_kind, b.tree_selection.as_ref());
+        // With no tab in front a project shows its measurements, and the window parts name those.
+        let shown_kind = if active_tab.is_none() && center_kind == PageKind::Project {
+            PageKind::Data
+        } else {
+            center_kind
+        };
+        if narrow {
+            let size = ui.available_size();
+            // The status line stands under the part, one gap further down.
+            let gap = ui.spacing().item_spacing.y;
+            let height = (size.y - look::workbench::STATUS - gap).max(20.);
+            let part = if self.drawer {
+                PartId::Panel(window.active(Place::Left))
+            } else if bottom && enlarged == Some(Place::Bottom) {
+                PartId::Panel(bottom_panel)
+            } else if right && enlarged == Some(Place::Right) {
+                PartId::Panel(window.active(Place::Right))
+            } else {
+                PartId::Page(shown_kind)
+            };
+            let area = ui.allocate_ui_with_layout(
+                egui::vec2(size.x, height),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    ui.set_max_height(height);
+                    if self.drawer {
+                        workbench_layout::panel_controls(
+                            ui,
+                            l,
+                            &mut window,
+                            Place::Left,
+                            PANELS,
+                            &counts,
+                            |_| {},
+                        );
+                        self.drawer &= window.visible(Place::Left);
+                        padded(ui, |ui| {
+                            scroll(ui, "drawer", |ui| {
+                                render_left(
+                                    ui,
+                                    &mut b,
+                                    &mut self.query,
+                                    &mut self.global,
+                                    &mut self.lists,
+                                    &mut workbench.explorer,
+                                    &mut utility_page,
+                                )
+                            })
+                        });
+                    } else if bottom && enlarged == Some(Place::Bottom) {
+                        workbench_layout::panel_controls(
+                            ui,
+                            l,
+                            &mut window,
+                            Place::Bottom,
+                            PANELS,
+                            &counts,
+                            |ui| {
+                                if bottom_panel == Panel::Problems {
+                                    problems::scope_switch(ui, l, w);
+                                }
+                            },
+                        );
+                        padded(ui, |ui| {
+                            scroll(ui, "workbench-bottom", |ui| {
+                                b.bottom_panel(ui, bottom_panel)
+                            })
+                        });
+                    } else if right && enlarged == Some(Place::Right) {
+                        workbench_layout::panel_controls(
+                            ui,
+                            l,
+                            &mut window,
+                            Place::Right,
+                            PANELS,
+                            &counts,
+                            |_| {},
+                        );
+                        padded(ui, |ui| {
+                            scroll(ui, "compact-details", |ui| explorer::pane(&mut b, ui))
+                        });
+                    } else {
+                        editor_strip::path_line(ui, &b, page.as_ref());
+                        page_sections::primary(ui, |ui| {
+                            content(ui, &mut b, &mut self.lists, &mut self.comparison)
+                        });
+                    }
+                },
+            );
+            parts.push((part, area.response.rect));
+        } else {
+            let (left_panel, right_panel) =
+                (window.active(Place::Left), window.active(Place::Right));
+            let mut rail = region(ui, "rail", places.rail, egui::Vec2::ZERO);
+            egui::ScrollArea::vertical()
+                .id_salt("activity-rail")
+                .show(&mut rail, |ui| {
+                    open_settings |= workbench_layout::rail(ui, l, &mut window, PANELS, &counts);
                 });
-            });
+            parts.push((PartId::Rail, places.rail));
+            if let Some(rect) = places.left {
+                let mut side = region(ui, "left", rect, egui::Vec2::ZERO);
+                workbench_layout::panel_controls(
+                    &mut side,
+                    l,
+                    &mut window,
+                    Place::Left,
+                    PANELS,
+                    &counts,
+                    |_| {},
+                );
+                padded(&mut side, |ui| {
+                    scroll(ui, "browser", |ui| {
+                        render_left(
+                            ui,
+                            &mut b,
+                            &mut self.query,
+                            &mut self.global,
+                            &mut self.lists,
+                            &mut workbench.explorer,
+                            &mut utility_page,
+                        )
+                    })
+                });
+                parts.push((PartId::Panel(left_panel), rect));
+            }
+            if let Some(center) = places.center {
+                let body = center;
+                let (first, second) = if workbench.split.is_some() {
+                    let middle = body.center().x;
+                    (
+                        body.with_max_x(middle - 0.5),
+                        Some(body.with_min_x(middle + 0.5)),
+                    )
+                } else {
+                    (body, None)
+                };
+                let mut main = region(ui, "page", first, egui::Vec2::ZERO);
+                let shown = window.visible(Place::Right);
+                let ((), (split, details)) = look::editor_group::top(
+                    &mut main,
+                    "editor",
+                    |ui| draw_tabs(ui, &mut b, &mut picks),
+                    |ui| {
+                        let split = editor_strip::split_tool(ui, l, workbench.split.is_some());
+                        (split, editor_strip::details_tool(ui, l, shown))
+                    },
+                );
+                picks.split |= split;
+                if details {
+                    window.apply(LayoutCommand::Toggle(Place::Right));
+                    ui.ctx().request_repaint();
+                }
+                editor_strip::path_line(&mut main, &b, page.as_ref());
+                page_sections::primary(&mut main, |ui| {
+                    content(ui, &mut b, &mut self.lists, &mut self.comparison)
+                });
+                parts.push((PartId::Page(shown_kind), first));
+                if let (Some(rect), Some(item)) = (second, &workbench.split) {
+                    ui.painter().vline(
+                        rect.left() - 0.5,
+                        rect.y_range(),
+                        egui::Stroke::new(1.0, theme::LINE()),
+                    );
+                    let mut beside = region(ui, "beside", rect, egui::Vec2::ZERO);
+                    render_secondary(&mut beside, &mut b, item, self.comparison.as_deref());
+                    parts.push((PartId::Page(item.current.kind()), rect));
+                }
+            }
+            if let Some(rect) = places.right {
+                let mut side = region(ui, "right", rect, egui::Vec2::ZERO);
+                workbench_layout::panel_controls(
+                    &mut side,
+                    l,
+                    &mut window,
+                    Place::Right,
+                    PANELS,
+                    &counts,
+                    |_| {},
+                );
+                padded(&mut side, |ui| {
+                    scroll(ui, "provenance", |ui| explorer::pane(&mut b, ui))
+                });
+                parts.push((PartId::Panel(right_panel), rect));
+            }
+            if let Some(rect) = places.bottom {
+                let mut low = region(ui, "bottom", rect, egui::Vec2::ZERO);
+                workbench_layout::panel_controls(
+                    &mut low,
+                    l,
+                    &mut window,
+                    Place::Bottom,
+                    PANELS,
+                    &counts,
+                    |ui| {
+                        if bottom_panel == Panel::Problems {
+                            problems::scope_switch(ui, l, w);
+                        }
+                    },
+                );
+                padded(&mut low, |ui| {
+                    scroll(ui, "workbench-bottom", |ui| {
+                        b.bottom_panel(ui, bottom_panel)
+                    })
+                });
+                parts.push((PartId::Panel(bottom_panel), rect));
+            }
         }
+        if picks.split {
+            command = Some(PaletteAction::Split);
+        }
+        if let Some(open) = picks.open.take() {
+            next_page = Some(open);
+        }
+        if picks.close.is_some() {
+            close_page = picks.close.take();
+        }
+        match (split_action, workbench.split.as_mut()) {
+            (Some(SplitAction::Activate), Some(split)) => {
+                let current = active_tab
+                    .clone()
+                    .unwrap_or_else(|| pages::native_page(&self.nav.current));
+                next_page = Some((std::mem::replace(&mut split.current, current), None));
+            }
+            (Some(SplitAction::Open(page, origin)), Some(split)) => split.open(page, origin),
+            (Some(SplitAction::Step(forward)), Some(split)) => split.step(forward),
+            (Some(SplitAction::Close), _) => workbench.split = None,
+            _ => {}
+        }
+        if let Some((item, origin)) = b.page_out.take() {
+            let focus = if let Some(panel) = b.page_panel {
+                ReturnFocus::UtilityPanel(panel, item.clone())
+            } else if item.kind() == PageKind::Followups && bottom_panel == Panel::Work {
+                ReturnFocus::WorkPanel
+            } else {
+                ReturnFocus::Button(origin)
+            };
+            next_page = Some((item, Some(focus)));
+        }
+        if let Some(item) = utility_page {
+            next_page = Some((item, None));
+        }
+        let selected_title = b.tree_selection.as_ref().map(|target| {
+            let title = explorer::title(l, w, target);
+            match target {
+                TreeTarget::Claim(_) => {
+                    let (claim, version) = editor_strip::spoken(l, &title);
+                    version.map_or(claim.clone(), |version| format!("{claim}, {version}"))
+                }
+                _ => title,
+            }
+        });
+        let show_work_status = bottom && bottom_panel == Panel::Work
+            || page
+                .as_ref()
+                .is_some_and(|page| page.kind() == PageKind::Followups);
+        let work_waiting = show_work_status && work_demo::waiting(ui, w, &b.scope_node);
+        let mut foot = (!narrow).then(|| region(ui, "status", places.status, egui::Vec2::ZERO));
+        let status = foot.as_mut().unwrap_or(ui).scope(|ui| {
+            workbench_layout::status(ui, l, w, &counts, attention, work_waiting, selected_title)
+        });
+        parts.push((PartId::Status, status.response.rect));
+        if !narrow {
+            ui.advance_cursor_after_rect(area);
+        }
+        if let Some(panel) = status.inner {
+            window.apply(LayoutCommand::Show(panel));
+            if narrow {
+                self.drawer = panel.place() == Place::Left;
+                if !self.drawer && window.enlarged() != Some(panel.place()) {
+                    window.apply(LayoutCommand::Enlarge(panel.place()));
+                }
+            }
+            ui.ctx().request_repaint();
+        }
+        if let Some(panel) = b.panel_request.take() {
+            window.apply(LayoutCommand::Show(panel));
+            if narrow {
+                self.drawer = panel.place() == Place::Left;
+                if !self.drawer && window.enlarged() != Some(panel.place()) {
+                    window.apply(LayoutCommand::Enlarge(panel.place()));
+                }
+            }
+            ui.ctx().request_repaint();
+        }
+        if open_settings {
+            self.drafts.shown = false;
+            self.settings = true;
+            ui.ctx().request_repaint();
+        }
+        self.inspect = inspect_record;
         state.search_field = b.browser_search;
         if state.search_field.is_some() {
             state.focus = b.browser_focus.take().map(Focus::Browser);
@@ -282,36 +1428,509 @@ impl Studio {
         if recovered_dashboard {
             state.focus = Some(Focus::Dashboard);
         }
+        let tree_intent = b.tree_action.take().or_else(|| {
+            b.detail_action.take().map(|(target, action)| {
+                explorer::Intent::Invoke(target, action, workbench.explorer.origin())
+            })
+        });
+        if let Some(intent) = tree_intent {
+            match intent {
+                explorer::Intent::Select(target) => workbench.segment.select(target),
+                explorer::Intent::Invoke(target, action, origin) => {
+                    use explorer::Dispatch;
+                    match explorer::dispatch(w, &target, action) {
+                        Some(Dispatch::Navigate(cmd)) => {
+                            tree_native_origin = Some(ReturnFocus::Tree(origin));
+                            tree_destination = Some(target);
+                            b.out = Some(cmd);
+                        }
+                        Some(Dispatch::Page(page)) => {
+                            next_page = Some((page, Some(ReturnFocus::Tree(origin))));
+                            tree_destination = Some(target);
+                        }
+                        Some(Dispatch::Peek(page)) => {
+                            workbench.preview = Some(page);
+                            workbench.preview_return = None;
+                            workbench.preview_tree_return = Some(origin);
+                        }
+                        Some(Dispatch::Source(file, page)) => {
+                            workbench.explorer.reveal(w, &file, l);
+                            window.apply(LayoutCommand::Show(Panel::Lab));
+                            next_page = Some((page, Some(ReturnFocus::Tree(origin))));
+                            tree_destination = Some(file);
+                        }
+                        Some(Dispatch::Setup(repo)) => {
+                            workbench.focus = Some(ReturnFocus::Tree(origin));
+                            self.setup_source = Some(repo);
+                            self.settings = true;
+                        }
+                        None => {}
+                    }
+                }
+            }
+            ui.ctx().request_repaint();
+        }
+        let current = self.nav.current.clone();
+        let selected = workbench
+            .segment
+            .selection()
+            .filter(|target| !matches!(target, TreeTarget::Study(node) if node == &current.node))
+            .and_then(|target| explorer::open_page(w, target))
+            .or_else(|| active_tab.clone())
+            .unwrap_or_else(|| pages::native_page(&current));
+        if palette.is_open() {
+            if workbench.palette_items.is_empty() {
+                workbench.palette_items = pages::palette_items(w, l, &current, &selected);
+                for section in page_sections::list(ui.ctx()) {
+                    workbench.palette_items.push(workbench_palette::Item {
+                        title: section.title.clone(),
+                        detail: String::new(),
+                        aliases: String::new(),
+                        action: PaletteAction::Part(section.title),
+                        shown: None,
+                    });
+                }
+                if can_acknowledge_visit {
+                    workbench.palette_items.push(workbench_palette::Item {
+                        title: l
+                            .t("I have seen these changes", "Widziałem te zmiany")
+                            .into(),
+                        detail: String::new(),
+                        aliases: l
+                            .t("Widziałem te zmiany", "I have seen these changes")
+                            .into(),
+                        action: PaletteAction::SeenChanges,
+                        shown: None,
+                    });
+                }
+            }
+            command = palette.draw(ui.ctx(), l, &workbench.palette_items);
+        } else {
+            workbench.palette_items.clear();
+        }
+        let mut reload = false;
+        if let Some(action) = command {
+            let origin = ui.memory(|m| m.focused()).map(ReturnFocus::Button);
+            match action {
+                PaletteAction::OpenDocument(key) => b.out = Some(Navigate::Document(key)),
+                PaletteAction::Part(title) => page_sections::go(ui.ctx(), &title),
+                PaletteAction::OpenProjected(page) | PaletteAction::OpenPoint(page) => {
+                    next_page = Some((page, origin))
+                }
+                PaletteAction::OpenPage(
+                    PageKind::Claim
+                    | PageKind::Impact
+                    | PageKind::Finding
+                    | PageKind::Run
+                    | PageKind::Object,
+                ) => {
+                    if !matches!(selected, Page::Workspace(..)) {
+                        next_page = Some((selected.clone(), origin));
+                    }
+                }
+                PaletteAction::OpenPage(kind) => {
+                    let mut location = pages::context(w, &selected, &current);
+                    if matches!(kind, PageKind::Lab | PageKind::Start) {
+                        location.node.clone_from(&w.manifest.entry);
+                    }
+                    pin_comparison = kind == PageKind::Compare;
+                    next_page = Some((Page::Workspace(kind, location), origin));
+                }
+                PaletteAction::Layout(action) => {
+                    if narrow && action == LayoutCommand::Toggle(Place::Left) {
+                        state.toggle_drawer(&mut self.drawer);
+                        if self.drawer != window.visible(Place::Left) {
+                            window.apply(action);
+                        }
+                    } else if hidden_bottom(narrow, action, &window) {
+                        self.drawer = false;
+                        window.apply(LayoutCommand::Enlarge(Place::Bottom));
+                    } else {
+                        window.apply(action);
+                    }
+                    if narrow {
+                        match action {
+                            LayoutCommand::Show(panel) if panel.place() == Place::Left => {
+                                self.drawer = true
+                            }
+                            LayoutCommand::Toggle(Place::Left) => {
+                                self.drawer = window.visible(Place::Left)
+                            }
+                            LayoutCommand::Show(panel) => {
+                                self.drawer = false;
+                                if window.enlarged() != Some(panel.place()) {
+                                    window.apply(LayoutCommand::Enlarge(panel.place()));
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                PaletteAction::Split => {
+                    if narrow {
+                        self.message = l
+                            .t(
+                                "Splitting needs a wider window.",
+                                "Podział wymaga szerszego okna.",
+                            )
+                            .into();
+                        self.failed = false;
+                    } else if workbench.split.is_some() {
+                        workbench.split = None;
+                    } else {
+                        workbench.split = Some(SplitPane::new(
+                            active_tab
+                                .clone()
+                                .unwrap_or_else(|| pages::native_page(&current)),
+                        ));
+                    }
+                }
+                PaletteAction::OpenSelected => next_page = Some((selected.clone(), origin)),
+                PaletteAction::PeekSelected => {
+                    workbench.preview_tree_return = None;
+                    workbench.preview_return = ui.memory(|m| m.focused());
+                    workbench.preview = Some(selected.clone());
+                }
+                PaletteAction::FindSelected => {
+                    next_page = Some((
+                        Page::Workspace(PageKind::Graph, pages::context(w, &selected, &current)),
+                        origin,
+                    ))
+                }
+                PaletteAction::FixSelected => {
+                    problems::offer_fixes(ui.ctx());
+                    window.apply(LayoutCommand::Show(Panel::Problems));
+                    if narrow && window.enlarged() != Some(Place::Bottom) {
+                        window.apply(LayoutCommand::Enlarge(Place::Bottom));
+                        self.drawer = false;
+                    }
+                }
+                PaletteAction::ShowParts => workbench.show_parts = !workbench.show_parts,
+                PaletteAction::OpenSettings => {
+                    self.drafts.shown = false;
+                    self.settings = true;
+                }
+                PaletteAction::Reload => reload = true,
+                PaletteAction::SeenChanges => b.acknowledge_visit = true,
+                PaletteAction::Back => b.out = Some(Navigate::Back),
+                PaletteAction::Forward => b.out = Some(Navigate::Forward),
+                PaletteAction::ClosePage => {
+                    close_page = active_tab.clone();
+                    if close_page.is_none() {
+                        b.out = current.document.clone().map(Navigate::Close);
+                    }
+                }
+            }
+            ui.ctx().request_repaint();
+        }
+        if let Some(item) = &workbench.preview {
+            let chosen = editor_strip::quick_look(ui, l, w, item, &parts);
+            if chosen == editor_strip::Quick::Open {
+                next_page = Some((
+                    item.clone(),
+                    workbench.preview_return.take().map(ReturnFocus::Button),
+                ));
+                workbench.preview = None;
+                workbench.preview_tree_return = None;
+                ui.ctx().request_repaint();
+            } else if chosen == editor_strip::Quick::Close
+                || (!palette.is_open() && ui.input(|input| input.key_pressed(egui::Key::Escape)))
+            {
+                workbench.preview = None;
+                if let Some(id) = workbench.preview_return.take() {
+                    ui.memory_mut(|m| m.request_focus(id));
+                }
+                if let Some(origin) = workbench.preview_tree_return.take() {
+                    workbench.explorer.restore(origin);
+                    ui.ctx().request_repaint();
+                }
+            }
+        }
+        if b.show_parts_request {
+            workbench.show_parts = true;
+        }
+        if workbench.show_parts {
+            if parts_overlay::show(ui, l, &parts) {
+                workbench.show_parts = false;
+            }
+        } else {
+            parts_overlay::closed(ui.ctx());
+        }
+        if let Some(tab) = close_page {
+            if page.as_ref().is_some_and(|active| active.same_tab(&tab)) {
+                workbench.step(false);
+            } else if active_tab
+                .as_ref()
+                .is_some_and(|active| active.same_tab(&tab))
+            {
+                b.out = Some(Navigate::Node(current.node.clone()));
+            }
+            workbench.tabs.retain(|other| !other.same_tab(&tab));
+            ui.ctx().request_repaint();
+        }
+        let Board {
+            links,
+            out,
+            history_origin,
+            browser_origin,
+            acknowledge_visit,
+            store_action,
+            open_checks,
+            draft_request,
+            draft_sample,
+            draft_scope,
+            ..
+        } = b;
+        if let Some((page, origin)) = next_page {
+            if narrow {
+                if let Some(place) = window.enlarged() {
+                    window.apply(LayoutCommand::Enlarge(place));
+                }
+            }
+            if pin_comparison {
+                if let Page::Workspace(PageKind::Compare, loc) = &page {
+                    if let Some(panel) = self.comparison.as_ref().filter(|panel| panel.matches(loc))
+                    {
+                        workbench.remember_comparison(loc, panel);
+                    }
+                }
+            }
+            if workbench.open(page, origin) {
+                self.nav.forward.clear();
+            }
+            if let Some(target) = tree_destination.take() {
+                workbench.segment.select(target);
+            }
+            self.drawer = false;
+            ui.ctx().request_repaint();
+        }
+        if widgets::content_asked(ui) && narrow {
+            if let Some(place) = window.enlarged() {
+                window.apply(LayoutCommand::Enlarge(place));
+            }
+        }
+        if acknowledge_visit {
+            self.acknowledge_workbench_visit(w);
+        }
+        if reload && self.pending.is_none() {
+            self.reload();
+        }
+        if let Some(action) = store_action {
+            self.run_store(w, Some(action));
+        }
+        if open_checks {
+            self.drafts.shown = false;
+            self.settings = false;
+            self.inbox.close();
+            self.checks.shown = true;
+        }
+        if draft_request && self.replay.is_none() {
+            self.drafts.shown = true;
+            self.settings = false;
+            self.checks.shown = false;
+            self.inbox.close();
+        }
+        if let Some((study, scope)) = draft_scope.filter(|_| self.replay.is_none()) {
+            if let Err(e) = self.draft_with_scope(w, &study, &scope) {
+                self.error(e)
+            }
+        }
+        if let Some(sample) = draft_sample {
+            if let Err(e) = self.draft_from_finding(w, &sample) {
+                self.error(e)
+            }
+        }
         if let Some(path) = compare {
             self.compare_archive(w, path);
-        } else if let Some((selection, experiment)) = b.links {
+        } else if let Some((selection, experiment)) = links {
             if let Err(e) = self.inspect_links(w, l, selection, experiment.as_deref()) {
                 self.error(e)
             }
-        } else if let Some(cmd) = b.out {
+        } else if let Some(mut cmd) = out {
             let history_step = match cmd {
                 Navigate::Back => Some(HistoryStep::Back { restore_drawer }),
                 Navigate::Forward => Some(HistoryStep::Forward),
                 _ => None,
             };
-            let origin = b.history_origin.map(Focus::ExperimentHistory).or_else(|| {
+            if history_step.is_some() && workbench.step(matches!(cmd, Navigate::Forward)) {
+                self.drawer = narrow && matches!(workbench.focus, Some(ReturnFocus::Tree(_)));
+                if narrow && workbench.segment.page().is_some() {
+                    if let Some(place) = window.enlarged() {
+                        window.apply(LayoutCommand::Enlarge(place));
+                    }
+                }
+                ui.ctx().request_repaint();
+                ui.data_mut(|data| {
+                    data.insert_temp(state_id, state);
+                    data.insert_temp(palette_id, palette);
+                });
+                if window != initial_layout {
+                    self.prefs
+                        .layouts
+                        .insert(layout_key, SavedEntry::Known(window));
+                }
+                self.remember_workbench(w, &workbench);
+                self.workbench = workbench;
+                return;
+            }
+            let origin = history_origin.map(Focus::ExperimentHistory).or_else(|| {
                 if narrow {
-                    b.browser_origin.map(Focus::Browser)
+                    browser_origin.map(Focus::Browser)
                 } else {
                     None
                 }
             });
             let previous = self.nav.current.clone();
+            workbench.capture_tree(tree_native_origin.as_ref());
+            let switch = match &cmd {
+                Navigate::Node(node)
+                    if page.as_ref().map_or(previous.node.as_str(), Page::node) != node =>
+                {
+                    Some(node.clone())
+                }
+                _ => None,
+            };
+            if let Some(node) = &switch {
+                if let Some(target) = workbench.project_target(&previous, node) {
+                    cmd = target;
+                }
+            }
+            let sample_run = open_sample;
+            let activates_native = matches!(
+                cmd,
+                Navigate::Node(_) | Navigate::Document(_) | Navigate::Experiment { .. }
+            );
             if let Err(e) = self.nav.apply(w, cmd) {
                 self.error(e)
             } else if previous != self.nav.current || history_step.is_none() {
+                let changed_location = previous != self.nav.current;
+                if !changed_location
+                    && activates_native
+                    && workbench.show_native(sample_run.clone(), tree_native_origin.clone())
+                {
+                    self.nav.forward.clear();
+                }
                 self.drawer = state.moved(&self.nav, previous, history_step, origin) && narrow;
+                {
+                    if changed_location
+                        && matches!(page, Some(Page::Run(..)))
+                        && sample_run.is_some()
+                    {
+                        workbench.segment.set_focus(ReturnFocus::Link);
+                    } else if let Some(origin) = sample_view_origin {
+                        workbench.segment.set_focus(origin);
+                    } else if changed_location {
+                        if let Some(origin) = tree_native_origin {
+                            workbench.segment.set_focus(origin);
+                        }
+                    }
+                    workbench.moved(&self.nav, history_step, sample_run);
+                    if let Some(node) = switch {
+                        workbench.restore_project(&node);
+                        if let Some(target) = workbench.segment.selection().cloned() {
+                            workbench.explorer.reveal(w, &target, l);
+                            workbench.explorer.cancel_focus();
+                        }
+                    } else if let Some(target) = tree_destination.take() {
+                        workbench.segment.select(target);
+                    }
+                    workbench.capture_tree(None);
+                    self.drawer |= narrow && matches!(workbench.focus, Some(ReturnFocus::Tree(_)));
+                }
                 ui.ctx().request_repaint();
             }
         }
-        ui.data_mut(|data| data.insert_temp(state_id, state));
+        ui.data_mut(|data| {
+            data.insert_temp(state_id, state);
+            data.insert_temp(palette_id, palette);
+        });
+        if window != initial_layout {
+            self.prefs
+                .layouts
+                .insert(layout_key, SavedEntry::Known(window));
+        }
+        self.remember_workbench(w, &workbench);
+        self.workbench = workbench;
     }
 }
+
+/// Where the places of the research window stand, for what the layout shows.
+fn frame_of(
+    area: egui::Rect,
+    window: &workbench_layout::Layout,
+    split: bool,
+) -> look::workbench::Frame {
+    let size = area.size();
+    let enlarged = window.enlarged();
+    let width = |place| {
+        window.visible(place).then(|| match place {
+            _ if enlarged == Some(place) => size.x * 0.40,
+            Place::Right => (size.x * 0.223).clamp(212., 320.),
+            _ => (size.x * 0.21).clamp(212., 300.),
+        })
+    };
+    let bottom = window.visible(Place::Bottom).then(|| {
+        if enlarged == Some(Place::Bottom) {
+            size.y * 0.57
+        } else {
+            (size.y * 0.27).clamp(110., 230.)
+        }
+    });
+    look::workbench::frame(
+        area,
+        &look::workbench::Open {
+            status: look::workbench::STATUS,
+            left: width(Place::Left),
+            right: width(Place::Right),
+            bottom,
+            center_least: if split { 540. } else { 320. },
+            ..Default::default()
+        },
+    )
+}
+
+/// In a narrow window an open bottom panel shows only when it takes the page.
+fn hidden_bottom(narrow: bool, action: LayoutCommand, window: &workbench_layout::Layout) -> bool {
+    narrow
+        && action == LayoutCommand::Toggle(Place::Bottom)
+        && window.visible(Place::Bottom)
+        && window.enlarged() != Some(Place::Bottom)
+}
+
+/// A place of the window: ids of its own, drawn and clipped inside `rect`.
+fn region(ui: &mut Ui, salt: &str, rect: egui::Rect, margin: egui::Vec2) -> Ui {
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .scope_id(ui.scope_id().with(("place", salt)))
+            .max_rect(rect.shrink2(margin))
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
+    child.set_clip_rect(rect.intersect(ui.clip_rect()));
+    child
+}
+
+/// The body of a panel inside its margin.
+fn padded(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(8, 6))
+        .show(ui, add);
+}
+
+/// The open pages in one row that scrolls sideways.
+fn tab_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    egui::ScrollArea::horizontal()
+        .id_salt("compact-tabs")
+        .max_height(crate::solution::look::editor_tab::HEIGHT)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                // The row is as tall as a tab from the start, so what comes first sits level with it.
+                ui.set_min_height(crate::solution::look::editor_tab::HEIGHT);
+                add(ui)
+            });
+        });
+}
+
 fn scroll(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, draw: impl FnOnce(&mut Ui)) {
     egui::ScrollArea::vertical()
         .id_salt(id)
@@ -320,6 +1939,46 @@ fn scroll(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, draw: impl Fn
 }
 
 impl Board<'_> {
+    fn utility_link(&mut self, ui: &mut Ui, panel: Panel, label: &str, page: Page) {
+        let response = widgets::reveal_focus(ui.link(label));
+        self.utility_follow(response, panel, page);
+    }
+
+    /// What a link or an entry that leads to a page does, however it is drawn.
+    fn utility_follow(&mut self, response: egui::Response, panel: Panel, page: Page) {
+        if self
+            .restore_utility
+            .as_ref()
+            .is_some_and(|(source, target)| *source == panel && target.same_tab(&page))
+        {
+            self.restore_utility = None;
+            response.request_focus();
+            response.scroll_to_me(None);
+        }
+        if response.clicked() {
+            self.page_out = Some((page, response.id));
+            self.page_panel = Some(panel);
+        }
+    }
+
+    fn draw_explorer_details(
+        &mut self,
+        ui: &mut Ui,
+        target: &TreeTarget,
+        surface: explorer::Surface,
+    ) {
+        if surface == explorer::Surface::Page {
+            if let TreeTarget::DeclaredData(_, key) = target {
+                if data_schema::show(ui, self.l, self.w, key) {
+                    return;
+                }
+            }
+        }
+        if let Some((target, action, _)) = explorer::details(ui, self.l, self.w, target, surface) {
+            self.detail_action = Some((target, action));
+        }
+    }
+
     fn title(&self, id: &str) -> String {
         self.w
             .manifest
@@ -338,22 +1997,21 @@ impl Board<'_> {
     fn document_row(&mut self, ui: &mut Ui, key: &str, browser: bool) {
         let d = &self.w.view.documents[key];
         let label = self.label(d);
+        let title = d.fields.get("title").cloned();
         ui.push_id(key, |ui| {
             let selected = self.nav.current.document.as_deref() == Some(key);
             let command = Navigate::Document(key.to_owned());
             if browser {
-                self.browser_action(
-                    ui,
-                    selected,
-                    &label,
-                    command,
-                    BrowserTarget::Document(key.into()),
-                );
+                let mut row = look::result_row::ResultRow::new(&label);
+                row.icon = Some((crate::icons::Icon::Evidence, look::Ink::Other));
+                row.detail = title.as_deref().unwrap_or_default();
+                row.selected = selected;
+                self.browser_action(ui, &row, command, BrowserTarget::Document(key.into()));
             } else {
                 action(ui, selected, &label, command, &mut self.out);
-            }
-            if let Some(title) = d.fields.get("title") {
-                ui.weak(title);
+                if let Some(title) = &title {
+                    ui.weak(title);
+                }
             }
         });
     }
@@ -364,30 +2022,9 @@ impl Board<'_> {
         q: &mut String,
         all: &mut bool,
         lists: &mut lists::Lists,
+        tree: impl FnOnce(&mut Ui, &mut Self),
     ) {
         let l = self.l;
-        card(ui, l.t("Research", "Badania"), |ui| {
-            let mut seen = BTreeSet::new();
-            let mut stack = vec![(&self.w.manifest.entry, 0)];
-            while let Some((id, level)) = stack.pop() {
-                let Some(n) = self.w.manifest.nodes.iter().find(|n| &n.id == id) else {
-                    continue;
-                };
-                ui.horizontal_wrapped(|ui| {
-                    ui.add_space(level.min(5) as f32 * 9.);
-                    self.browser_action(
-                        ui,
-                        self.nav.current.node == n.id && self.nav.current.document.is_none(),
-                        &n.name,
-                        Navigate::Node(n.id.clone()),
-                        BrowserTarget::Study(n.id.clone()),
-                    );
-                });
-                if seen.insert(id) {
-                    stack.extend(n.children.iter().rev().map(|k| (k, level + 1)))
-                }
-            }
-        });
         let search = widgets::reveal_focus(ui.add(
             egui::TextEdit::singleline(q)
                 .hint_text(l.t("Search…", "Szukaj…"))
@@ -407,6 +2044,8 @@ impl Board<'_> {
         if search.changed() || scope_changed {
             self.browser_focus = None;
         }
+        where_used::show(self, ui, q);
+        tree(ui, self);
         let scope = if *all {
             &self.w.manifest.entry
         } else {
@@ -428,11 +2067,14 @@ impl Board<'_> {
         };
         if !self.w.manifest.experiments.is_empty() {
             let hits = &hits.experiments;
-            ui.weak(format!(
-                "{} · {}",
-                l.t("Experiment results", "Wyniki eksperymentów"),
-                hits.len()
-            ));
+            crate::solution::look::label(
+                ui,
+                &format!(
+                    "{} · {}",
+                    l.t("Experiment results", "Wyniki eksperymentów"),
+                    hits.len()
+                ),
+            );
             let page = ("experiment-results", scope, q.trim());
             if let Some(BrowserTarget::Experiment(id, view, sample)) = &self.browser_focus {
                 if let Some(rank) = hits.iter().position(|hit| {
@@ -453,11 +2095,10 @@ impl Board<'_> {
             }
         }
         let hits = &hits.documents;
-        ui.weak(format!(
-            "{} · {}",
-            l.t("Documents", "Dokumenty"),
-            hits.len()
-        ));
+        crate::solution::look::label(
+            ui,
+            &format!("{} · {}", l.t("Documents", "Dokumenty"), hits.len()),
+        );
         let page = (&scope, q.as_str());
         if let Some(BrowserTarget::Document(key)) = &self.browser_focus {
             if let Some(rank) = hits.iter().position(|hit| hit == key) {
@@ -495,10 +2136,13 @@ impl Board<'_> {
             focus.id == hit.experiment && focus.view == hit.view && focus.sample == hit.sample
         });
         ui.push_id((&hit.experiment, &hit.view, &hit.sample), |ui| {
+            let mut row = look::result_row::ResultRow::new(&label);
+            row.icon = Some((crate::icons::Icon::Experiments, look::Ink::Experiment));
+            row.detail = &detail;
+            row.selected = selected;
             self.browser_action(
                 ui,
-                selected,
-                &label,
+                &row,
                 Navigate::Experiment {
                     node: hit.node.clone(),
                     focus: ExperimentFocus {
@@ -514,19 +2158,17 @@ impl Board<'_> {
                     hit.sample.clone(),
                 ),
             );
-            ui.weak(detail);
         });
     }
 
     fn browser_action(
         &mut self,
         ui: &mut Ui,
-        selected: bool,
-        label: &str,
+        row: &look::result_row::ResultRow<'_>,
         command: Navigate,
         target: BrowserTarget,
     ) {
-        let response = widgets::reveal_focus(ui.selectable_label(selected, label));
+        let response = look::result_row::result_row(ui, row);
         if self.browser_focus.as_ref() == Some(&target) {
             Self::restore_browser_focus(response.clone());
             self.browser_focus = None;

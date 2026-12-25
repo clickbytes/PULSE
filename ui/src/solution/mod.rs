@@ -1,4 +1,5 @@
 //! Solution shell. Views emit navigation commands and never perform source I/O.
+mod attention;
 mod authoring;
 mod board;
 mod bookmarks;
@@ -12,8 +13,10 @@ mod inbox;
 mod layout;
 mod lineage;
 mod lists;
+mod look;
 mod navigation;
 mod pins;
+mod records;
 mod reviews;
 mod routes;
 mod startup;
@@ -22,6 +25,8 @@ mod testkit;
 mod visits;
 mod widgets;
 mod wizard;
+mod workbench_layout;
+mod workbench_palette;
 use crate::theme;
 use eframe::egui::{self, Ui};
 use pulse::git::{Error, Result};
@@ -73,6 +78,16 @@ pub(crate) struct Preferences {
     /// Claim drafts that survive a restart; an entry this build cannot read is kept as it is.
     drafts: Vec<SavedEntry<pulse::solution::draft::saved::SavedDraft>>,
     visits: std::collections::BTreeMap<String, Visit>,
+    layouts: std::collections::BTreeMap<String, SavedEntry<workbench_layout::Layout>>,
+    resume: std::collections::BTreeMap<String, SavedEntry<board::SavedResume>>,
+    last_live: Option<LiveLaunch>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LiveLaunch {
+    manifest: PathBuf,
+    mapping: Option<PathBuf>,
 }
 #[derive(Default)]
 pub(crate) struct Studio {
@@ -87,9 +102,15 @@ pub(crate) struct Studio {
     startup: startup::Panel,
     editorial: editorial::Editor,
     checks: checks::Checks,
+    attention: attention::Attention,
     reviews: reviews::Reviews,
     routes: routes::Routes,
-    pub inspect: Option<(String, String, String)>,
+    pub inspect: Option<records::Target>,
+    records_return: Option<records::Return>,
+    workbench: board::Workbench,
+    resume_requested: bool,
+    resume_pending: bool,
+    resume_fallback: Option<pulse::command::Location>,
     pub active: bool,
     pub prefs: Preferences,
     /// Saved preference fields this build could not read or does not know (see `restore`).
@@ -102,6 +123,8 @@ pub(crate) struct Studio {
     editor: String,
     wizard: Option<wizard::Wizard>,
     settings: bool,
+    setup_source: Option<String>,
+    workbench_visit_dir: Option<PathBuf>,
     keep: bool,
     confirm: bool,
     basis: Basis,
@@ -114,6 +137,11 @@ pub(crate) struct Studio {
     message: String,
     failed: bool,
     drawer: bool,
+    /// What the top bar asked of the research window, in this frame.
+    top_request: Option<controls::TopRequest>,
+    /// The button that opens the browser of a narrow window.
+    browse_id: Option<egui::Id>,
+    title_rect: Option<egui::Rect>,
     replay: Option<String>,
     opened_from: OpenedFrom,
     pending: Option<mpsc::Receiver<Result<Outcome>>>,
@@ -198,6 +226,7 @@ enum Outcome {
     DocumentDiff(Box<comparison::ComparisonPanel>),
     ArchiveComparisonFailed(Box<comparison::ArchiveFailure>),
     Compared(Changes),
+    WorkbenchVisit(Box<visits::WorkbenchVisit>),
     Captured(
         String,
         Option<Visit>,
@@ -207,6 +236,7 @@ enum Outcome {
 impl Studio {
     pub fn open_mapped(&mut self, p: &Path, map: &Path) {
         self.active = true;
+        self.resume_requested = true;
         self.file = p.display().to_string();
         let p = p.to_owned();
         let map = map.to_owned();
@@ -270,12 +300,53 @@ impl Studio {
         }
         let mut value = serde_json::json!(self.prefs);
         if let Some(object) = value.as_object_mut() {
+            if !self.active
+                || self.workspace.is_none()
+                || self.settings
+                || self.startup.shown
+                || self.wizard.is_some()
+                || self.drafts.shown
+                || self.inbox.shown
+                || self.checks.shown
+                || self.inspect.is_some()
+            {
+                object.insert("last_live".into(), serde_json::Value::Null);
+            }
             for (name, kept) in &self.kept {
                 object.insert(name.clone(), kept.clone());
             }
         }
         value
     }
+
+    pub(crate) fn has_last_live(&self) -> bool {
+        self.prefs
+            .last_live
+            .as_ref()
+            .is_some_and(|last| last.manifest.is_absolute() && is_manifest(&last.manifest))
+    }
+
+    pub(crate) fn reopen_last_live(&mut self) {
+        // The embedding caller can choose a workspace before the first window frame.
+        // Keep that choice and any preference-read diagnostic intact.
+        if self.active || self.workspace.is_some() || self.pending.is_some() || self.failed {
+            return;
+        }
+        let Some(last) = self
+            .prefs
+            .last_live
+            .clone()
+            .filter(|_| self.has_last_live())
+        else {
+            return;
+        };
+        if let Some(mapping) = &last.mapping {
+            self.open_mapped(&last.manifest, mapping);
+        } else {
+            self.open(&last.manifest);
+        }
+    }
+
     pub fn open(&mut self, p: &Path) {
         self.active = true;
         self.file = p.display().to_string();
@@ -322,6 +393,7 @@ impl Studio {
         });
     }
     fn load(&mut self, replay: bool) {
+        self.resume_requested = !replay;
         let file = if replay {
             self.save_path.clone()
         } else {
@@ -453,8 +525,12 @@ impl Studio {
             Ok(Outcome::Checks(path, tasks, id)) => self.loaded_store(path, tasks, id),
             Ok(Outcome::Reviews(page)) => self.reviewed(page),
             Ok(Outcome::CreatedManifest(path)) => self.manifest_created(path),
-            Err(e) => self.error(e),
+            Err(e) => {
+                self.resume_requested = false;
+                self.error(e);
+            }
             Ok(Outcome::Invalid(raw, e)) => {
+                self.resume_requested = false;
                 self.error(e);
                 self.editor = raw;
                 self.settings = true;
@@ -476,6 +552,7 @@ impl Studio {
                     .t("Included in startup review", "Dodano do przeglądu")
                     .into();
             }
+            Ok(Outcome::WorkbenchVisit(visit)) => self.install_workbench_visit(*visit),
             Ok(Outcome::Captured(s, visit, registration)) => {
                 if let Some(reg) = registration {
                     self.registered(reg);
@@ -544,6 +621,12 @@ impl Studio {
         self.wizard = None;
         let was_live = self.replay.is_none();
         let same_origin = self.opened_from.manifest_path() == origin.manifest_path();
+        let resume_requested = std::mem::take(&mut self.resume_requested);
+        self.resume_pending = !replay
+            && origin.manifest_path().is_some()
+            && (resume_requested || self.resume_pending || self.resume_fallback.is_some())
+            && focus.is_none();
+        self.resume_fallback = None;
         self.startup.installed();
         if let Some(path) = origin.manifest_path() {
             self.file = path.display().to_string();
@@ -589,7 +672,13 @@ impl Studio {
                 && old.manifest.solution_id == w.manifest.solution_id
                 && old.manifest.lab_id == w.manifest.lab_id
         }) {
-            let missing = self.nav.reconcile(old, &w);
+            let mut missing = self.nav.reconcile(old, &w);
+            if let Some(reason) =
+                self.workbench
+                    .unavailable_pin(old, &w, widgets::Lang(self.prefs.pl))
+            {
+                missing.push(reason);
+            }
             if !missing.is_empty() {
                 self.error(missing.join("\n"));
             }
@@ -644,8 +733,17 @@ impl Studio {
             self.prefs.recent.insert(0, self.file.clone());
             self.prefs.recent.truncate(10);
         }
+        if let OpenedFrom::Manifest { path, mapping } = &self.opened_from {
+            self.prefs.last_live = std::path::absolute(path).ok().map(|manifest| LiveLaunch {
+                manifest,
+                mapping: mapping
+                    .as_ref()
+                    .and_then(|path| std::path::absolute(path).ok()),
+            });
+        }
         self.editor = w.receipt.manifest.clone();
         self.settings = !w.view.unavailable.is_empty();
+        self.records_return = None;
         self.workspace = Some(Arc::from(w));
     }
     pub fn draw(&mut self, ui: &mut Ui) {
@@ -660,11 +758,14 @@ impl Studio {
             self.reload()
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::CHROME()).inner_margin(14))
+            .frame(egui::Frame::new().fill(theme::CHROME()))
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(8., 7.);
+                ui.spacing_mut().item_spacing.y = 0.;
                 if self.wizard.is_some() {
-                    self.wizard_toolbar(ui, lang);
+                    egui::Frame::new()
+                        .inner_margin(14)
+                        .show(ui, |ui| self.wizard_toolbar(ui, lang));
                 } else {
                     self.toolbar(ui, lang, w.as_deref());
                 }
@@ -676,63 +777,76 @@ impl Studio {
                 {
                     self.inbox.cancel_attachment();
                 }
-                if self.pending.is_some() {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(lang.t("Reading…", "Odczyt…"));
-                    });
-                }
-                if !self.message.is_empty() {
-                    ui.colored_label(
-                        if self.failed {
-                            theme::ROSE()
-                        } else {
-                            theme::GREEN()
-                        },
-                        &self.message,
-                    );
-                }
-                ui.separator();
-                if self.wizard.is_some() {
-                    self.draw_wizard(ui, lang);
-                } else if self.startup.shown {
-                    egui::ScrollArea::vertical()
-                        .id_salt("startup-review")
+                if self.pending.is_some() || !self.message.is_empty() {
+                    egui::Frame::new()
+                        .inner_margin(egui::Margin::symmetric(14, 4))
                         .show(ui, |ui| {
-                            ui.add_enabled_ui(self.pending.is_none(), |ui| {
-                                self.review_list(ui, lang)
-                            });
+                            if self.pending.is_some() {
+                                ui.horizontal(|ui| {
+                                    ui.spinner();
+                                    ui.label(lang.t("Reading…", "Odczyt…"));
+                                });
+                            }
+                            if !self.message.is_empty() {
+                                ui.colored_label(
+                                    if self.failed {
+                                        theme::ROSE()
+                                    } else {
+                                        theme::GREEN()
+                                    },
+                                    &self.message,
+                                );
+                            }
                         });
-                } else if self.settings || w.is_none() {
-                    egui::ScrollArea::vertical()
-                        .id_salt("setup")
-                        .show(ui, |ui| self.setup(ui, lang, w.as_deref()));
-                } else if let Some(w) = w {
-                    if self.drafts.shown {
-                        self.draft_view(ui, lang, &w);
-                    } else if self.inbox.shown {
-                        egui::ScrollArea::vertical()
-                            .id_salt(("inbox", self.inbox.detail_open()))
-                            .show(ui, |ui| self.inbox_view(ui, lang, &w));
-                    } else if self.checks.shown {
-                        egui::ScrollArea::vertical()
-                            .id_salt(("local-checks", self.inbox.focus.is_some()))
-                            .show(ui, |ui| {
-                                self.checks_panel(ui, lang, &w);
-                                if self.inbox.focus.is_none() || self.inbox.handoff().is_some() {
-                                    self.exchange_panel(ui, lang, &w);
-                                }
-                                if self.inbox.focus.is_none() || self.inbox.editorial().is_some() {
-                                    self.editorial_panel(ui, lang, &w);
-                                }
-                                if self.inbox.requested {
-                                    self.load_inbox(&w, None);
-                                }
-                            });
-                    } else {
-                        self.board(ui, lang, &w);
-                    }
                 }
+                // The research window draws to the edges; every other view keeps a margin.
+                let margin: i8 = if self.board_shown() { 0 } else { 14 };
+                egui::Frame::new().inner_margin(margin).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(8., 7.);
+                    if self.wizard.is_some() {
+                        self.draw_wizard(ui, lang);
+                    } else if self.startup.shown {
+                        egui::ScrollArea::vertical()
+                            .id_salt("startup-review")
+                            .show(ui, |ui| {
+                                ui.add_enabled_ui(self.pending.is_none(), |ui| {
+                                    self.review_list(ui, lang)
+                                });
+                            });
+                    } else if self.settings || w.is_none() {
+                        egui::ScrollArea::vertical()
+                            .id_salt("setup")
+                            .show(ui, |ui| self.setup(ui, lang, w.as_deref()));
+                    } else if let Some(w) = w {
+                        if self.drafts.shown {
+                            self.draft_view(ui, lang, &w);
+                        } else if self.inbox.shown {
+                            egui::ScrollArea::vertical()
+                                .id_salt(("inbox", self.inbox.detail_open()))
+                                .show(ui, |ui| self.inbox_view(ui, lang, &w));
+                        } else if self.checks.shown {
+                            egui::ScrollArea::vertical()
+                                .id_salt(("local-checks", self.inbox.focus.is_some()))
+                                .show(ui, |ui| {
+                                    self.checks_panel(ui, lang, &w);
+                                    if self.inbox.focus.is_none() || self.inbox.handoff().is_some()
+                                    {
+                                        self.exchange_panel(ui, lang, &w);
+                                    }
+                                    if self.inbox.focus.is_none()
+                                        || self.inbox.editorial().is_some()
+                                    {
+                                        self.editorial_panel(ui, lang, &w);
+                                    }
+                                    if self.inbox.requested {
+                                        self.load_inbox(&w, None);
+                                    }
+                                });
+                        } else {
+                            self.board(ui, lang, &w);
+                        }
+                    }
+                });
             });
     }
 }

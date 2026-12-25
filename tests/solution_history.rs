@@ -34,11 +34,16 @@ fn read(raw: &str, map: &Mapping) -> Workspace {
 
 fn unavailable(workspace: &Workspace, expected: &str) {
     let e = &workspace.view.experiments["seed-grid"];
-    let Some(HistoryProjection::Unavailable { reason }) = &e.history else {
+    let Some(HistoryProjection::Unavailable { reason, .. }) = &e.history else {
         panic!("expected unavailable history, found {:?}", e.history);
     };
     assert!(reason.contains(expected), "{reason}");
     assert_eq!(e.evaluation.views["coarse"].ids.len(), 9);
+}
+
+fn says_synthetic(workspace: &Workspace) -> bool {
+    let history = workspace.view.experiments["seed-grid"].history.as_ref();
+    history.unwrap().says_synthetic()
 }
 
 #[test]
@@ -173,8 +178,18 @@ fn both_bundle_byte_digests_are_required_and_binding_format_is_strict() {
     for field in ["contract_sha256", "dataset_sha256"] {
         let mut changed = baseline.clone();
         changed["experiments"][0]["history"][field] = json!("f".repeat(64));
-        unavailable(&read(&changed.to_string(), &map), "bundle digest mismatch");
+        let workspace = read(&changed.to_string(), &map);
+        unavailable(&workspace, "bundle digest mismatch");
+        assert!(says_synthetic(&workspace), "the intact file still says so");
     }
+    let mut changed = baseline.clone();
+    changed["experiments"][0]["history"]["sha256"] = json!("f".repeat(64));
+    let workspace = read(&changed.to_string(), &map);
+    unavailable(&workspace, "artifact digest mismatch");
+    assert!(
+        !says_synthetic(&workspace),
+        "a changed file is not believed"
+    );
     for (key, value) in [
         ("format", json!("generic-history")),
         ("path", json!("../history.json")),

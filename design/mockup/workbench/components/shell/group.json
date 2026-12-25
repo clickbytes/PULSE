@@ -1,0 +1,108 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "shell.group",
+  "kind": "shell",
+  "doc": "One group of pages: its tabs, the path of the page in front, and that page.",
+  "props": { "at": "value" },
+  "input": {
+    "group": "lab.groups[@at]",
+    "focused": "lab.group",
+    "split": "lab.split",
+    "documents": "lab.documents",
+    "page": "app.framework.pages[lab.documents[lab.groups[@at].doc].page]",
+    "details": "app.places.right.open",
+    "lab": "lab.about",
+    "parts": "app.parts",
+    "peek": "selection.peek",
+    "hover": "selection.hover"
+  },
+  "commands": ["activate", "close", "split", "togglePlace"],
+  "view": [
+    {
+      "id": "group",
+      "type": "EditorGroup",
+      "props": { "key": "{@at}", "active": { "path": "@focused", "eq": "@at" } },
+      "on": { "focus": [{ "do": "activate", "group": "@at" }] },
+      "slots": {
+        "tabs": [
+          {
+            "type": "Repeat",
+            "props": { "over": "@group.docs", "as": "t" },
+            "template": [
+              {
+                "type": "EditorTab",
+                "props": {
+                  "icon": "{@documents[@t].icon}",
+                  "label": "{@documents[@t].label}",
+                  "color": "{@documents[@t].color}",
+                  "active": { "path": "@group.doc", "eq": "@t" }
+                },
+                "on": { "click": [{ "do": "activate", "group": "@at", "doc": "@t", "select": { "id": "@documents[@t].selects" } }] },
+                "slots": {
+                  "close": [
+                    {
+                      "type": "Button",
+                      "props": { "icon": "x", "variant": "icon", "hint": "{@w.close_this_page_ctrl}" },
+                      "on": { "click": [{ "do": "close", "doc": "@t" }] }
+                    }
+                  ]
+                }
+              }
+            ],
+            "origin": "recorded"
+          }
+        ],
+        "tools": [
+          {
+            "id": "split",
+            "type": "Button",
+            "when": { "path": "@at", "eq": 0 },
+            "props": { "icon": "panel", "variant": "icon", "hint": "{@w.split_hint}", "active": { "path": "@split", "truthy": true } },
+            "on": { "click": [{ "do": "split" }] }
+          },
+          {
+            "id": "details",
+            "type": "Button",
+            "when": { "path": "@at", "eq": 0 },
+            "props": { "icon": "expand", "variant": "icon", "hint": "{@w.details_hint}", "active": { "path": "@details", "truthy": true } },
+            "on": { "click": [{ "do": "togglePlace", "place": "right" }] }
+          }
+        ],
+        "path": [
+          {
+            "id": "path",
+            "type": "Breadcrumb",
+            "when": { "path": "@group.doc", "truthy": true },
+            "children": [{ "type": "Text", "props": { "text": "{@lab.name} › {@documents[@group.doc].crumb}" }, "origin": "recorded" }]
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "Use",
+          "when": { "all": [{ "path": "@peek", "truthy": true }, { "path": "@focused", "eq": "@at" }] },
+          "props": { "component": "parts.peek" },
+          "origin": "recorded"
+        },
+        {
+          "type": "Use",
+          "when": { "all": [{ "path": "@hover", "truthy": true }, { "path": "@focused", "eq": "@at" }] },
+          "props": { "component": "parts.hover" },
+          "origin": "recorded"
+        },
+        {
+          "type": "Use",
+          "when": { "all": [{ "path": "@parts", "truthy": true }, { "path": "@group.doc", "truthy": true }] },
+          "props": { "component": "parts.follows", "args": { "title": "{@w.page}", "reads": "@page.reads" } },
+          "origin": "computed"
+        },
+        {
+          "type": "Use",
+          "when": { "path": "@group.doc", "truthy": true },
+          "props": { "component": "{@page.component}", "args": { "doc": "@group.doc" } }
+        },
+        { "type": "Empty", "when": { "not": { "path": "@group.doc", "truthy": true } }, "props": { "text": "{@w.drag_a_page_here}" } }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The history of the claim, step by step.",
+  "origin": "declared",
+  "source": "fixtures/seed/history.json",
+  "content": {
+    "items": [
+      {
+        "i": 0,
+        "rid": "R-003",
+        "state": "Proposed",
+        "why": "“One parameter may explain the scan.”",
+        "prev": 0,
+        "next": 1,
+        "real": {
+          "origin": "declared",
+          "id": "R-003",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-003 (Proposed) of fixtures/seed/history.json says: \"One parameter may explain the scan.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-003 of the history file (Proposed). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 1,
+        "rid": "R-005",
+        "state": "Written precisely",
+        "why": "“Reference fixed at exp(s).”",
+        "prev": 0,
+        "next": 2,
+        "real": {
+          "origin": "declared",
+          "id": "R-005",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-005 (Formalized) of fixtures/seed/history.json says: \"Reference fixed at exp(s).\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-005 of the history file (Written precisely). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 2,
+        "rid": "R-009",
+        "state": "Preliminary",
+        "why": "“Tolerance declared before comparison.”",
+        "prev": 1,
+        "next": 3,
+        "real": {
+          "origin": "declared",
+          "id": "R-009",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-009 (Preliminary) of fixtures/seed/history.json says: \"Tolerance declared before comparison.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-009 of the history file (Preliminary). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 3,
+        "rid": "R-014",
+        "state": "Supported by results",
+        "why": "“Coarse scan within tolerance on sampled points.”",
+        "prev": 2,
+        "next": 4,
+        "real": {
+          "origin": "declared",
+          "id": "R-014",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-014 (Supported) of fixtures/seed/history.json says: \"Coarse scan within tolerance on sampled points.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. Scope revision @1 starts here: \"sampled points\", the only claim text the file records. No dates in the file.",
+          "note": "Step R-014 of the history file (Supported by results). The note is the file’s own wording, in quotes. The file records where the claim applies only at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 4,
+        "rid": "R-019",
+        "state": "Challenged: a result disagrees",
+        "why": "“Wider scan reported a violation outside the later domain. Raw file unavailable.”",
+        "prev": 3,
+        "next": 5,
+        "real": {
+          "origin": "declared",
+          "id": "R-019",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-019 (Contested) of fixtures/seed/history.json says: \"Wider scan reported a violation outside the later domain. Raw file unavailable.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-019 of the history file (Challenged: a result disagrees). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 5,
+        "rid": "R-023",
+        "state": "Rewritten",
+        "why": "“Scope restricted to the interval [-0.02, 0.02].”",
+        "prev": 4,
+        "next": 6,
+        "real": {
+          "origin": "declared",
+          "id": "R-023",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-023 (Revised) of fixtures/seed/history.json says: \"Scope restricted to the interval [-0.02, 0.02].\". The prototype's wording differs, and so does its claim text for every milestone except R-003. Scope revision @2 starts here: \"entire restricted interval\", the only claim text the file records. No dates in the file.",
+          "note": "Step R-023 of the history file (Rewritten). The note is the file’s own wording, in quotes. The file records where the claim applies only at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 6,
+        "rid": "R-031",
+        "state": "Supported by results",
+        "why": "“Coarse samples satisfy tolerance. Coverage is finite.”",
+        "prev": 5,
+        "next": 7,
+        "real": {
+          "origin": "declared",
+          "id": "R-031",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-031 (Supported) of fixtures/seed/history.json says: \"Coarse samples satisfy tolerance. Coverage is finite.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-031 of the history file (Supported by results). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      },
+      {
+        "i": 7,
+        "rid": "R-041",
+        "state": "Challenged: a result disagrees",
+        "why": "“Additional midpoint exceeds the threshold.”",
+        "prev": 6,
+        "next": 7,
+        "real": {
+          "origin": "declared",
+          "id": "R-041",
+          "source": "fixtures/seed/history.json · technical note: Milestone R-041 (Contested) of fixtures/seed/history.json says: \"Additional midpoint exceeds the threshold.\". The prototype's wording differs, and so does its claim text for every milestone except R-003. No statement is recorded for this milestone: the UI says \"no statement recorded\" and the claim text above is the prototype's. No dates in the file.",
+          "note": "Step R-041 of the history file (Challenged: a result disagrees). The note is the file’s own wording, in quotes. The file records no wording of the claim at this step. The file gives no dates."
+        }
+      }
+    ],
+    "last": 7
+  }
+}

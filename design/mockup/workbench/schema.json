@@ -1,0 +1,527 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The files of the structured mockup",
+  "description": "One form per folder; tools/mockup_contracts.py checks what a form cannot say.",
+  "$defs": {
+    "manifest": {
+      "description": "mockup.json",
+      "type": "object",
+      "required": ["title", "doc", "source", "root", "viewport", "keys", "shots", "scenarios"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "title": { "type": "string", "pattern": "\\S" },
+        "doc": { "type": "string", "pattern": "\\S" },
+        "source": {
+          "type": "object",
+          "required": ["file", "sha256"],
+          "additionalProperties": false,
+          "properties": { "file": { "type": "string", "pattern": "\\S" }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+        },
+        "root": { "type": "string", "pattern": "\\S" },
+        "viewport": {
+          "type": "object",
+          "required": ["width", "height"],
+          "additionalProperties": false,
+          "properties": { "width": { "type": "number" }, "height": { "type": "number" } }
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "do"],
+            "additionalProperties": false,
+            "properties": {
+              "key": { "type": "string", "pattern": "\\S" },
+              "do": { "$ref": "#/$defs/commandList" },
+              "doc": { "type": "string", "pattern": "\\S" }
+            }
+          }
+        },
+        "shots": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["do"],
+            "additionalProperties": false,
+            "properties": { "do": { "$ref": "#/$defs/commandList" } }
+          }
+        },
+        "scenarios": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["title", "doc", "steps"],
+            "additionalProperties": false,
+            "properties": {
+              "title": { "type": "string", "pattern": "\\S" },
+              "doc": { "type": "string", "pattern": "\\S" },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["caption", "do"],
+                  "additionalProperties": false,
+                  "properties": { "caption": { "type": "string", "pattern": "\\S" }, "do": { "$ref": "#/$defs/commandList" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "commandList": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+    "action": {
+      "description": "A command of commands.json with its arguments, or set, toggle, reset, run in a view.",
+      "type": "object",
+      "required": ["do"],
+      "properties": {
+        "do": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+        "when": { "type": ["object", "boolean"] },
+        "state": { "type": ["string", "object"] },
+        "commands": { "type": "string", "pattern": "^@" }
+      }
+    },
+    "context": {
+      "description": "contexts/*.json: what one context remembers. Only commands change it.",
+      "type": "object",
+      "required": ["doc", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "doc": { "type": "string", "pattern": "\\S" },
+        "state": {
+          "type": "object",
+          "additionalProperties": {
+            "description": "One variable: its type, its first value and what it means. A type that ends with ? may be null.",
+            "type": "object",
+            "required": ["type", "default", "doc"],
+            "additionalProperties": false,
+            "properties": {
+              "type": { "type": "string", "pattern": "\\S" },
+              "default": {},
+              "doc": { "type": "string", "pattern": "\\S" },
+              "from": { "type": "string", "pattern": "^@" }
+            }
+          },
+          "propertyNames": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+        }
+      }
+    },
+    "content": {
+      "description": "content/<context>/*.json: what the files of the example say. Nothing changes it.",
+      "type": "object",
+      "required": ["doc", "origin", "content"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "doc": { "type": "string", "pattern": "\\S" },
+        "origin": { "enum": ["static", "recorded", "computed", "declared", "simulated", "absent"] },
+        "source": { "type": "string", "pattern": "\\S" },
+        "content": { "type": ["object", "array"] }
+      }
+    },
+    "framework": {
+      "description": "framework.json: the registry of the window, docs/UI-FRAMEWORK-PL.md",
+      "type": "object",
+      "required": ["doc", "contexts", "places", "panels", "pages", "kinds", "relations", "actions"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "doc": { "type": "string", "pattern": "\\S" },
+        "contexts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["name", "what", "holds", "many", "lives", "saved", "tone", "rust"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "pattern": "\\S" },
+              "what": { "type": "string", "pattern": "\\S" },
+              "holds": { "type": "string", "pattern": "\\S" },
+              "many": { "type": "string", "pattern": "\\S" },
+              "lives": { "type": "string", "pattern": "\\S" },
+              "saved": { "type": "string", "pattern": "\\S" },
+              "tone": { "type": "string", "pattern": "\\S" },
+              "rust": { "type": "string", "pattern": "\\S" }
+            }
+          }
+        },
+        "places": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["name", "use", "rust"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "pattern": "\\S" },
+              "use": { "type": "string", "pattern": "\\S" },
+              "rust": { "type": "string", "pattern": "\\S" }
+            }
+          }
+        },
+        "panels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["place", "label", "icon", "key", "component", "hint", "state", "pulse"],
+            "additionalProperties": false,
+            "properties": {
+              "place": { "type": "string", "pattern": "\\S" },
+              "label": { "type": "string", "pattern": "\\S" },
+              "icon": { "type": "string", "pattern": "\\S" },
+              "key": { "type": "string" },
+              "component": { "type": "string" },
+              "hint": { "type": "string", "pattern": "\\S" },
+              "state": { "enum": ["shown", "by command", "planned"] },
+              "pulse": { "type": "string" },
+              "reads": { "type": "array", "items": { "type": "string", "pattern": "\\S" } }
+            }
+          }
+        },
+        "pages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["label", "component", "what", "one", "state"],
+            "additionalProperties": false,
+            "properties": {
+              "label": { "type": "string", "pattern": "\\S" },
+              "component": { "type": "string" },
+              "what": { "type": "string", "pattern": "\\S" },
+              "one": { "type": "boolean" },
+              "state": { "enum": ["shown", "by command", "planned"] },
+              "reads": { "type": "array", "items": { "type": "string", "pattern": "\\S" } }
+            }
+          }
+        },
+        "kinds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["names", "icons", "color", "code", "step", "who", "group", "page", "state"],
+            "additionalProperties": false,
+            "properties": {
+              "names": { "type": "array", "items": { "type": "string", "pattern": "\\S" } },
+              "icons": { "type": "array", "items": { "type": "string", "pattern": "\\S" } },
+              "color": { "type": "string", "pattern": "\\S" },
+              "code": { "type": "string" },
+              "step": { "type": "string" },
+              "who": { "type": "string" },
+              "group": { "type": "string" },
+              "page": { "type": "string", "pattern": "\\S" },
+              "state": { "type": "string" }
+            }
+          }
+        },
+        "relations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["a", "b", "forward", "back", "known", "state", "effect"],
+            "additionalProperties": false,
+            "properties": {
+              "a": { "type": "array", "items": { "type": "string", "pattern": "\\S" } },
+              "b": { "type": "array", "items": { "type": "string", "pattern": "\\S" } },
+              "forward": { "type": "string" },
+              "back": { "type": "string" },
+              "known": { "type": "string" },
+              "state": { "type": "string" },
+              "effect": { "type": "string" }
+            }
+          }
+        },
+        "actions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["label", "needs", "on", "makes", "who", "yes", "state", "key"],
+            "additionalProperties": false,
+            "properties": {
+              "label": { "type": "string", "pattern": "\\S" },
+              "needs": { "type": "string", "pattern": "\\S" },
+              "on": { "type": "array", "items": { "type": "string", "pattern": "\\S" } },
+              "makes": { "type": "string" },
+              "who": { "type": "string", "pattern": "\\S" },
+              "yes": { "type": "string" },
+              "state": { "type": "string" },
+              "key": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "commands": {
+      "description": "commands.json",
+      "type": "object",
+      "required": ["doc", "commands"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "doc": { "type": "string", "pattern": "\\S" },
+        "commands": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["doc", "args", "changes"],
+            "additionalProperties": false,
+            "properties": {
+              "doc": { "type": "string", "pattern": "\\S" },
+              "args": {
+                "type": "object",
+                "additionalProperties": {
+                  "enum": [
+                    "document",
+                    "document?",
+                    "selection",
+                    "selection?",
+                    "view",
+                    "view?",
+                    "flag",
+                    "flag?",
+                    "target",
+                    "target?",
+                    "number",
+                    "number?",
+                    "text",
+                    "text?",
+                    "words",
+                    "words?",
+                    "panel",
+                    "panel?",
+                    "place",
+                    "place?",
+                    "dialog",
+                    "dialog?",
+                    "args",
+                    "args?",
+                    "list",
+                    "list?"
+                  ]
+                },
+                "propertyNames": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+              },
+              "changes": { "type": "array", "items": { "enum": ["app", "lab", "project", "selection", "page"] } },
+              "runs": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" } }
+            }
+          },
+          "propertyNames": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+        }
+      }
+    },
+    "widgets": {
+      "description": "widgets.json",
+      "type": "object",
+      "required": ["doc", "types", "widgets"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "doc": { "type": "string", "pattern": "\\S" },
+        "types": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } },
+        "widgets": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["props"],
+            "additionalProperties": false,
+            "properties": {
+              "props": {
+                "type": "object",
+                "additionalProperties": { "type": "string", "pattern": "\\S" },
+                "propertyNames": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+              },
+              "slots": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" } },
+              "events": {
+                "type": "object",
+                "additionalProperties": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" } },
+                "propertyNames": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+              },
+              "children": { "type": "boolean" }
+            }
+          },
+          "propertyNames": { "type": "string", "pattern": "^[A-Z]" }
+        }
+      }
+    },
+    "component": {
+      "description": "components/<folder>/<name>.json: one panel, page, dialog, bar or reusable part. Its id is folder.name.",
+      "type": "object",
+      "required": ["id", "kind", "doc", "view"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "id": { "type": "string", "pattern": "^[a-z]+\\.[a-z_]+$" },
+        "kind": { "enum": ["shell", "panel", "page", "dialog", "part"] },
+        "doc": { "type": "string", "pattern": "\\S" },
+        "origin": { "enum": ["static", "recorded", "computed", "declared", "simulated", "absent"] },
+        "props": {
+          "description": "what whoever draws it must give",
+          "type": "object",
+          "additionalProperties": { "type": "string", "pattern": "\\S" },
+          "propertyNames": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+        },
+        "input": {
+          "description": "what it reads from the contexts, by the name its view uses",
+          "type": "object",
+          "additionalProperties": { "type": "string", "pattern": "^(app|lab|project|selection)\\." },
+          "propertyNames": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+        },
+        "state": {
+          "description": "what only this component remembers",
+          "type": "object",
+          "additionalProperties": {
+            "description": "One variable: its type, its first value and what it means. A type that ends with ? may be null.",
+            "type": "object",
+            "required": ["type", "default", "doc"],
+            "additionalProperties": false,
+            "properties": {
+              "type": { "type": "string", "pattern": "\\S" },
+              "default": {},
+              "doc": { "type": "string", "pattern": "\\S" },
+              "from": { "type": "string", "pattern": "^@" }
+            }
+          },
+          "propertyNames": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+        },
+        "commands": {
+          "description": "every command its view may run",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+        },
+        "badge": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "tools": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "view": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "parts": {
+          "description": "pieces of the view used more than once, or worth a name",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["view"],
+            "additionalProperties": false,
+            "properties": {
+              "props": {
+                "type": "object",
+                "additionalProperties": { "type": "string", "pattern": "\\S" },
+                "propertyNames": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+              },
+              "view": { "type": "array", "items": { "$ref": "#/$defs/node" } }
+            }
+          },
+          "propertyNames": { "type": "string", "pattern": "^[a-z_]+$" }
+        }
+      }
+    },
+    "node": {
+      "description": "One widget, or Switch, Repeat, Use.",
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "type": { "type": "string", "pattern": "^[A-Z]" },
+        "when": { "type": ["object", "boolean"] },
+        "props": { "type": "object" },
+        "on": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/commandList" },
+          "propertyNames": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+        },
+        "slots": {
+          "type": "object",
+          "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+          "propertyNames": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" }
+        },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "cases": { "type": "object", "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/node" } } },
+        "template": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "default": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "origin": { "type": "string", "pattern": "\\S" },
+        "plan": { "$ref": "#/$defs/plan" }
+      }
+    },
+    "plan": {
+      "description": "Where the part stands in PULSE.",
+      "type": "object",
+      "required": ["phase", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "phase": { "enum": ["done", "S0", "S1", "S2", "S3", "S4", "S5", "out"] },
+        "status": { "enum": ["built", "partial", "planned", "out"] },
+        "pulse": { "type": "string", "pattern": "\\S" },
+        "note": { "type": "string", "pattern": "\\S" },
+        "target": { "type": "string", "pattern": "\\S" }
+      }
+    },
+    "words": {
+      "description": "words/<language>.json",
+      "type": "object",
+      "required": ["doc", "components", "widgets"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "doc": { "type": "string", "pattern": "\\S" },
+        "components": {
+          "type": "object",
+          "additionalProperties": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } }
+        },
+        "widgets": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } } }
+      }
+    },
+    "tokens": {
+      "description": "theme/tokens.json",
+      "type": "object",
+      "required": ["doc", "colors", "tones", "kinds", "marks", "origins"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "doc": { "type": "string", "pattern": "\\S" },
+        "colors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["value"],
+            "additionalProperties": false,
+            "properties": {
+              "value": { "type": "string", "pattern": "^#[0-9a-f]{6}([0-9a-f]{2})?$" },
+              "theme": { "type": ["string", "null"] },
+              "doc": { "type": "string", "pattern": "\\S" }
+            }
+          }
+        },
+        "tones": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } },
+        "kinds": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } },
+        "marks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["sign", "color"],
+            "additionalProperties": false,
+            "properties": { "sign": { "type": "string", "pattern": "\\S" }, "color": { "type": "string", "pattern": "\\S" } }
+          }
+        },
+        "origins": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["color"],
+            "additionalProperties": false,
+            "properties": { "color": { "type": "string", "pattern": "\\S" }, "quiet": { "type": "boolean" } }
+          },
+          "propertyNames": { "enum": ["static", "recorded", "computed", "declared", "simulated", "absent"] }
+        }
+      }
+    },
+    "icons": {
+      "description": "theme/icons.json",
+      "type": "object",
+      "required": ["doc", "icons", "signs"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "doc": { "type": "string", "pattern": "\\S" },
+        "icons": { "type": "object", "additionalProperties": { "type": "object", "required": ["path"] } },
+        "signs": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } }
+      }
+    }
+  }
+}

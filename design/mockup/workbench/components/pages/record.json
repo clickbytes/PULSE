@@ -1,0 +1,190 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.record",
+  "kind": "page",
+  "doc": "A result, a run, an experiment or a hypothesis.",
+  "origin": "declared",
+  "props": { "doc": "value" },
+  "input": { "record": "project.records[@doc]", "records": "project.records", "claim": "project.claim", "steps": "project.steps" },
+  "commands": ["go", "open"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "strip" },
+          "children": [
+            { "type": "Token", "props": { "text": "{@doc}", "color": "{@record.color}" } },
+            { "type": "Text", "props": { "text": "{@record.kind}", "style": "grow" } },
+            { "type": "Token", "props": { "text": "{@record.state}" } }
+          ]
+        },
+        { "type": "Text", "props": { "text": "{@record.title}", "style": "h2" } },
+        { "type": "Text", "props": { "text": "{@record.desc}", "style": "p" } },
+        { "type": "Use", "when": { "not": { "path": "@record.made", "truthy": true } }, "props": { "part": "evidence" } },
+        { "type": "Use", "when": { "path": "@record.made", "truthy": true }, "props": { "part": "made" } }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "ui/src/solution/board/experiments.rs; ui/src/solution/lineage/history.rs",
+        "note": "Detail of a claim, run, finding, conflict, experiment or project."
+      }
+    }
+  ],
+  "parts": {
+    "evidence": {
+      "view": [
+        {
+          "id": "evidence",
+          "type": "Stack",
+          "children": [
+            {
+              "type": "Row",
+              "props": { "style": "line" },
+              "children": [
+                { "type": "Text", "props": { "text": "{@w.tested_by}" } },
+                { "type": "Spacer" },
+                {
+                  "id": "tested_by",
+                  "type": "Button",
+                  "props": { "label": "{@claim.id}", "variant": "link" },
+                  "on": { "click": [{ "do": "open", "doc": "@claim.id" }] }
+                }
+              ],
+              "origin": "declared"
+            },
+            { "type": "Label", "props": { "text": "{@w.for_and_against}" } },
+            {
+              "type": "Repeat",
+              "props": { "over": "@claim.balance", "as": "b" },
+              "template": [
+                {
+                  "type": "Shade",
+                  "children": [
+                    {
+                      "type": "Row",
+                      "children": [
+                        { "type": "Token", "props": { "text": "{@b.id}", "color": "{@records[@b.id].color}" } },
+                        { "type": "Text", "props": { "text": "{@records[@b.id].state}" } }
+                      ]
+                    },
+                    { "type": "Text", "props": { "text": "{@records[@b.id].desc}", "style": "p" } },
+                    {
+                      "type": "Button",
+                      "props": { "label": "{@w.look_at_the_result}", "variant": "link" },
+                      "on": { "click": [{ "do": "open", "doc": "@b.id" }] }
+                    }
+                  ]
+                }
+              ]
+            },
+            { "type": "Text", "props": { "text": "{@w.both_scans_use_the}", "style": "p" }, "origin": "computed" },
+            {
+              "type": "Row",
+              "children": [
+                {
+                  "id": "map",
+                  "type": "Button",
+                  "props": { "label": "{@w.map}", "variant": "soft" },
+                  "on": { "click": [{ "do": "open", "doc": "Graph", "view": { "mode": "Evidence" }, "fresh": true }] }
+                },
+                {
+                  "id": "impact",
+                  "type": "Button",
+                  "props": { "label": "{@w.impact}" },
+                  "on": { "click": [{ "do": "open", "doc": "Graph", "view": { "mode": "Impact" }, "fresh": true }] },
+                  "origin": "computed",
+                  "plan": { "phase": "S3", "status": "planned" }
+                },
+                {
+                  "id": "history",
+                  "type": "Button",
+                  "props": { "label": "{@w.history}", "variant": "outline" },
+                  "on": { "click": [{ "do": "open", "doc": "Timeline" }] }
+                }
+              ]
+            }
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/board/experiments.rs claim header",
+            "note": "Claim C-017@2 with its evidence balance; the cards come from relations declared in history.json, ratings recorded in the review journal count separately."
+          }
+        }
+      ]
+    },
+    "made": {
+      "view": [
+        {
+          "id": "made",
+          "type": "Stack",
+          "children": [
+            { "type": "Label", "props": { "text": "{@w.where_this_comes_from}" } },
+            {
+              "type": "Repeat",
+              "props": { "over": "@record.made", "as": "m" },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": { "style": "line" },
+                  "children": [
+                    { "type": "Text", "props": { "text": "{@m.label}" } },
+                    { "type": "Spacer" },
+                    { "type": "Button", "props": { "label": "{@m.text}", "variant": "link" }, "on": { "click": [{ "do": "go", "to": "@m.opens" }] } }
+                  ]
+                }
+              ]
+            },
+            { "type": "Label", "props": { "text": "{@w.how_to_repeat_it}" } },
+            {
+              "id": "repeat",
+              "type": "Shade",
+              "children": [{ "type": "Text", "props": { "text": "{@record.repro}" } }],
+              "origin": "computed",
+              "plan": {
+                "phase": "S2",
+                "status": "planned",
+                "pulse": "ui/src/solution/board/experiments.rs",
+                "note": "Built from the Method (exp-v1) and the view, not stored as prose."
+              }
+            },
+            { "type": "Label", "props": { "text": "{@w.what_it_cannot_show}" } },
+            { "type": "Text", "props": { "text": "{@w.made_up_points_no}", "style": "p" }, "origin": "declared" },
+            {
+              "type": "Row",
+              "children": [
+                {
+                  "id": "locate",
+                  "type": "Button",
+                  "when": { "path": "@record.locate", "truthy": true },
+                  "props": { "label": "{@w.locate}", "variant": "soft" },
+                  "on": { "click": [{ "do": "go", "to": "@record.locate" }] }
+                },
+                {
+                  "id": "map_run",
+                  "type": "Button",
+                  "props": { "label": "{@w.map}" },
+                  "on": { "click": [{ "do": "open", "doc": "Graph", "view": { "mode": "Evidence" }, "fresh": true }] }
+                }
+              ]
+            }
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/board/experiments.rs; ui/src/solution/board/document.rs",
+            "note": "Provenance: protocol, dataset D-031@1 with its hash, view, reuse of RUN-031. The runs are declared, not executed."
+          }
+        }
+      ]
+    }
+  }
+}

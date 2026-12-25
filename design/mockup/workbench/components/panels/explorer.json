@@ -1,0 +1,137 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.explorer",
+  "kind": "panel",
+  "doc": "The tree of the lab: every project with its questions, claims, experiments, data and files, and the parts of the page in front.",
+  "origin": "declared",
+  "input": {
+    "lab": "lab.about",
+    "folders": "lab.folders",
+    "mode": "lab.tree.mode",
+    "rows": "lab.rows[lab.tree.mode]",
+    "outline": "lab.outline[lab.groups[lab.group].doc]"
+  },
+  "state": { "card": { "type": "text?", "default": null, "doc": "The row whose card is shown without a pointer; for pictures only." } },
+  "commands": ["open", "reveal", "simulate", "toast"],
+  "tools": [
+    {
+      "id": "reload",
+      "type": "Button",
+      "props": { "icon": "arrow", "variant": "icon", "hint": "{@w.reload_hint}" },
+      "on": { "click": [{ "do": "simulate", "effect": "{@w.reload_does}" }] },
+      "plan": { "phase": "done", "status": "built", "pulse": "ui/src/solution/controls.rs reload" }
+    }
+  ],
+  "view": [
+    {
+      "type": "Stack",
+      "props": { "style": "head" },
+      "children": [
+        {
+          "id": "lab",
+          "type": "Button",
+          "props": { "label": "{@lab.name}", "variant": "link", "hint": "{@w.lab_hint}" },
+          "on": { "click": [{ "do": "open", "doc": "Lab", "select": { "id": "lab" } }] }
+        },
+        { "type": "Text", "props": { "text": "{@lab.counts[@folders]}", "style": "small", "tone": "muted" } },
+        {
+          "id": "mode",
+          "type": "Segmented",
+          "props": {
+            "value": "@mode",
+            "options": [{ "value": "topic", "label": "{@w.mode_topic}" }, { "value": "files", "label": "{@w.mode_files}" }]
+          },
+          "on": { "change": [{ "do": "reveal", "mode": "@event.value" }] }
+        }
+      ],
+      "origin": "recorded"
+    },
+    {
+      "id": "tree",
+      "type": "Tree",
+      "props": { "label": "{@w.tree}" },
+      "children": [
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "@rows",
+            "as": "r",
+            "where": { "any": [{ "not": { "path": "@r.only", "truthy": true } }, { "path": "@r.only", "eq": "@folders" }] }
+          },
+          "template": [{ "type": "Use", "props": { "component": "parts.tree_row", "args": { "row": "@r", "card": "$card" } } }]
+        }
+      ],
+      "origin": "recorded",
+      "plan": {
+        "phase": "S1",
+        "status": "planned",
+        "pulse": "src/solution/manifest.rs Manifest, Node, Binding; ui/src/solution/board.rs browser",
+        "note": "docs/EXPLORER-PL.md"
+      }
+    },
+    {
+      "id": "marks",
+      "type": "Row",
+      "props": { "style": "marks", "wrap": true },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "gap": 5 },
+          "children": [
+            { "type": "Mark", "props": { "mark": "decision", "hint": "{@w.needs_your_decision}" } },
+            { "type": "Text", "props": { "text": "{@w.to_decide}", "style": "small", "tone": "muted" } }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": { "gap": 5 },
+          "children": [
+            { "type": "Mark", "props": { "mark": "over", "hint": "{@w.over_the_limit}" } },
+            { "type": "Text", "props": { "text": "{@w.over_the_limit}", "style": "small", "tone": "muted" } }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": { "gap": 5 },
+          "children": [
+            { "type": "Mark", "props": { "mark": "missing", "hint": "{@w.a_folder_was_not}" } },
+            { "type": "Text", "props": { "text": "{@w.folder_missing}", "style": "small", "tone": "muted" } }
+          ]
+        }
+      ],
+      "origin": "static"
+    },
+    {
+      "id": "outline",
+      "type": "ViewPane",
+      "props": { "title": "{@w.outline}", "count": "{@outline|count}" },
+      "children": [
+        {
+          "type": "Repeat",
+          "props": { "over": "@outline", "as": "o" },
+          "template": [
+            {
+              "type": "TreeItem",
+              "props": { "icon": "{@o.icon}", "label": "{@o.label}" },
+              "on": { "click": [{ "do": "toast", "text": "{@w.go_to_on_the_done}" }] }
+            }
+          ],
+          "origin": "computed"
+        },
+        {
+          "type": "Empty",
+          "when": { "not": { "path": "@outline", "truthy": true } },
+          "props": { "text": "{@w.no_parts_for_this}" },
+          "origin": "computed"
+        }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S1",
+        "status": "planned",
+        "pulse": "ui/src/solution/board/document.rs",
+        "note": "Outline analogue: the parts of the open document."
+      }
+    }
+  ]
+}

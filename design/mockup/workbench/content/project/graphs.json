@@ -1,0 +1,265 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The maps of connections: things, links, the legend and what is in front at first.",
+  "origin": "declared",
+  "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*",
+  "content": {
+    "Evidence": {
+      "label": "Results and data",
+      "origin": "declared",
+      "focus": "C-017",
+      "nodes": [
+        { "id": "EXP-03", "x": 112, "y": 83 },
+        { "id": "R-031", "x": 305, "y": 83 },
+        { "id": "R-041", "x": 305, "y": 355 },
+        { "id": "D-031", "x": 112, "y": 355 },
+        { "id": "F-042", "x": 493, "y": 83 },
+        { "id": "F-057", "x": 493, "y": 355 },
+        { "id": "C-017", "x": 645, "y": 217 },
+        { "id": "H-03", "x": 651, "y": 45 }
+      ],
+      "edges": [
+        {
+          "a": "EXP-03",
+          "b": "R-031",
+          "t": "describes",
+          "real": {
+            "origin": "declared",
+            "source": "docs/examples/experiments/history.solution.json",
+            "note": "history.artifact_experiment EXP-03 and runs[RUN-031]; defines is declared."
+          }
+        },
+        {
+          "a": "D-031",
+          "b": "R-041",
+          "t": "is read by",
+          "real": { "origin": "computed", "source": "fixtures/seed/manifest.json", "note": "views.fine of dataset D-031: all 17 ids." }
+        },
+        {
+          "a": "D-031",
+          "b": "R-031",
+          "t": "is a part of",
+          "real": {
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json",
+            "note": "views.coarse of dataset D-031: 9 of the 17 ids (the 9 shared rows)."
+          }
+        },
+        {
+          "a": "R-031",
+          "b": "F-042",
+          "t": "gave",
+          "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "runs[RUN-031].finding." }
+        },
+        {
+          "a": "R-041",
+          "b": "F-057",
+          "t": "gave",
+          "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "runs[RUN-041].finding." }
+        },
+        {
+          "a": "F-042",
+          "b": "C-017",
+          "t": "supports",
+          "side": "for",
+          "labelDx": 18,
+          "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[0] supports C-017@2, \"sampled subset only\"." }
+        },
+        {
+          "a": "F-057",
+          "b": "C-017",
+          "t": "disagrees with",
+          "side": "against",
+          "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[1] challenges C-017@2, \"S013\"." }
+        },
+        {
+          "a": "C-017",
+          "b": "H-03",
+          "t": "tests",
+          "real": {
+            "origin": "declared",
+            "source": "fixtures/seed/history.json",
+            "note": "relations[2] tests H-03, \"one observable only\"; H-03 is target unavailable."
+          }
+        }
+      ],
+      "legend": [
+        { "label": "Experiment", "color": "kind_experiment" },
+        { "label": "Run", "color": "kind_run" },
+        { "label": "Dataset", "color": "kind_data" },
+        { "label": "Finding", "color": "kind_result" },
+        { "label": "Conflict", "color": "kind_conflict" },
+        { "label": "Claim", "color": "kind_claim" },
+        { "label": "Hypothesis", "color": "kind_question" }
+      ]
+    },
+    "Projects": {
+      "label": "Other projects",
+      "origin": "absent",
+      "focus": "SEED",
+      "nodes": [
+        { "id": "SEED", "x": 393, "y": 210 },
+        { "id": "SEED-G", "x": 150, "y": 95 },
+        { "id": "AVED", "x": 650, "y": 95 },
+        { "id": "MATTER", "x": 150, "y": 340 },
+        { "id": "BABE", "x": 650, "y": 340 }
+      ],
+      "edges": [
+        { "a": "SEED", "b": "SEED-G", "t": "informs", "real": { "origin": "absent", "note": "Graph mode Projects has no data in PULSE." } },
+        { "a": "SEED", "b": "AVED", "t": "shares a model with", "real": { "origin": "absent", "note": "Graph mode Projects has no data in PULSE." } },
+        { "a": "SEED-G", "b": "MATTER", "t": "limits", "real": { "origin": "absent", "note": "Graph mode Projects has no data in PULSE." } },
+        {
+          "a": "BABE",
+          "b": "MATTER",
+          "t": "is the baseline for",
+          "real": { "origin": "absent", "note": "Graph mode Projects has no data in PULSE." }
+        },
+        {
+          "a": "SEED",
+          "b": "MATTER",
+          "t": "bounds",
+          "labelDy": 12,
+          "real": { "origin": "absent", "note": "Graph mode Projects has no data in PULSE." }
+        }
+      ],
+      "legend": [{ "label": "Project", "color": "kind_project" }]
+    },
+    "Knowledge": {
+      "label": "Ideas and model",
+      "origin": "absent",
+      "focus": "C-017",
+      "nodes": [
+        { "id": "s", "x": 115, "y": 97 },
+        { "id": "a", "x": 115, "y": 339 },
+        { "id": "M-01", "x": 350, "y": 205 },
+        { "id": "α", "x": 350, "y": 50 },
+        { "id": "C-017", "x": 630, "y": 205 },
+        { "id": "H-03", "x": 630, "y": 50 },
+        { "id": "F-057", "x": 630, "y": 360 }
+      ],
+      "edges": [
+        {
+          "a": "s",
+          "b": "M-01",
+          "t": "is read by",
+          "real": { "origin": "absent", "note": "No such object or relation in PULSE (s or M-01 is absent from the fixtures)." }
+        },
+        {
+          "a": "a",
+          "b": "M-01",
+          "t": "sets the slope of",
+          "real": { "origin": "absent", "note": "No such object or relation in PULSE (a or M-01 is absent from the fixtures)." }
+        },
+        {
+          "a": "M-01",
+          "b": "α",
+          "t": "predicts",
+          "real": { "origin": "absent", "note": "No such object or relation in PULSE (M-01 or α is absent from the fixtures)." }
+        },
+        {
+          "a": "M-01",
+          "b": "C-017",
+          "t": "is the reference for",
+          "real": { "origin": "absent", "note": "No such object or relation in PULSE (M-01 or C-017 is absent from the fixtures)." }
+        },
+        {
+          "a": "C-017",
+          "b": "H-03",
+          "t": "tests",
+          "real": {
+            "origin": "declared",
+            "source": "fixtures/seed/history.json",
+            "note": "relations[2] tests H-03, \"one observable only\"; H-03 is target unavailable."
+          }
+        },
+        {
+          "a": "F-057",
+          "b": "C-017",
+          "t": "disagrees with",
+          "side": "against",
+          "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[1] challenges C-017@2, \"S013\"." }
+        }
+      ],
+      "legend": [
+        { "label": "Parameter", "color": "kind_other" },
+        { "label": "Model", "color": "kind_model" },
+        { "label": "Claim", "color": "kind_claim" },
+        { "label": "Hypothesis", "color": "kind_question" },
+        { "label": "Conflict", "color": "kind_conflict" }
+      ]
+    },
+    "Impact": {
+      "label": "What affects what",
+      "origin": "computed",
+      "focus": "C-017",
+      "nodes": [
+        { "id": "D-031", "x": 95, "y": 205 },
+        { "id": "F-042", "x": 280, "y": 78 },
+        { "id": "F-057", "x": 280, "y": 335 },
+        { "id": "C-017", "x": 470, "y": 205 },
+        { "id": "H-03", "x": 673, "y": 78 },
+        { "id": "SEED-G", "x": 673, "y": 335 }
+      ],
+      "edges": [
+        {
+          "a": "D-031",
+          "b": "F-042",
+          "t": "affects",
+          "real": {
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json",
+            "note": "Consumers of dataset D-031: the findings of the runs that read it."
+          }
+        },
+        {
+          "a": "D-031",
+          "b": "F-057",
+          "t": "affects",
+          "real": {
+            "origin": "computed",
+            "source": "fixtures/seed/manifest.json",
+            "note": "Consumers of dataset D-031: the findings of the runs that read it."
+          }
+        },
+        {
+          "a": "F-042",
+          "b": "C-017",
+          "t": "supports",
+          "side": "for",
+          "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[0] supports C-017@2, \"sampled subset only\"." }
+        },
+        {
+          "a": "F-057",
+          "b": "C-017",
+          "t": "disagrees with",
+          "side": "against",
+          "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[1] challenges C-017@2, \"S013\"." }
+        },
+        {
+          "a": "C-017",
+          "b": "H-03",
+          "t": "tests",
+          "real": {
+            "origin": "declared",
+            "source": "fixtures/seed/history.json",
+            "note": "relations[2] tests H-03, \"one observable only\"; H-03 is target unavailable."
+          }
+        },
+        {
+          "a": "C-017",
+          "b": "SEED-G",
+          "t": "is judged in",
+          "real": { "origin": "absent", "note": "No such object or relation in PULSE (C-017 or SEED-G is absent from the fixtures)." }
+        }
+      ],
+      "legend": [
+        { "label": "Dataset", "color": "kind_data" },
+        { "label": "Finding", "color": "kind_result" },
+        { "label": "Conflict", "color": "kind_conflict" },
+        { "label": "Claim", "color": "kind_claim" },
+        { "label": "Hypothesis", "color": "kind_question" },
+        { "label": "Project", "color": "kind_project" }
+      ]
+    }
+  }
+}

@@ -8,6 +8,8 @@ pub struct Projection {
     pub problems: Vec<String>,
     pub documents: BTreeMap<String, Document>,
     pub series: BTreeMap<String, Series>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub declared_data: BTreeMap<String, data_schema::DeclaredData>,
     pub consumers: BTreeMap<String, Vec<String>>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub experiments: BTreeMap<String, Experiment>,
@@ -135,6 +137,8 @@ impl Projection {
     }
 
     pub(super) fn index(&mut self, m: &Manifest, repo: &str, out: source::Readout) {
+        self.declared_data
+            .extend(data_schema::project(m, repo, &out));
         for reference in m.experiments.iter().filter(|e| e.repo == repo) {
             match Experiment::from_readout(reference, &out) {
                 Ok(experiment) => {

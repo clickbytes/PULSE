@@ -1,0 +1,7 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The project whose pages are open.",
+  "origin": "recorded",
+  "source": "docs/examples/experiments/research.solution.json",
+  "content": { "name": "SEED" }
+}

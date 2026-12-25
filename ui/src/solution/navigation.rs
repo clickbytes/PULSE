@@ -1,6 +1,7 @@
 use super::*;
 use pulse::command::Location;
 use std::{collections::BTreeMap, sync::Weak};
+use workbench_layout::{Layout, LayoutCommand, Panel, Place};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum BrowserTarget {
@@ -49,6 +50,8 @@ struct Departure {
 struct SearchReturn {
     focused: Option<egui::Id>,
     drawer: bool,
+    panel: Panel,
+    visible: bool,
 }
 
 #[derive(Clone, Default)]
@@ -85,10 +88,16 @@ impl BoardState {
         state
     }
 
-    pub fn search_keys(&mut self, ui: &Ui, narrow: bool, drawer: &mut bool) {
+    pub fn search_keys(
+        &mut self,
+        ui: &Ui,
+        narrow: bool,
+        drawer: &mut bool,
+        window: &mut Layout,
+    ) -> bool {
         let ctx = ui.ctx();
         if ctx.any_popup_open() {
-            return;
+            return false;
         }
         let editing = ctx.text_edit_focused();
         let focused = ctx.memory(|memory| memory.focused());
@@ -96,24 +105,36 @@ impl BoardState {
         if !editing
             && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::K))
         {
-            self.search_return = Some(SearchReturn {
+            self.search_return.get_or_insert(SearchReturn {
                 focused,
                 drawer: *drawer,
+                panel: window.active(Place::Left),
+                visible: window.visible(Place::Left),
             });
+            window.apply(LayoutCommand::Show(Panel::Find));
             *drawer |= narrow;
             self.focus = Some(Focus::Browser(BrowserTarget::Search));
+            return true;
         } else if (!editing || search_focused)
             && (self.search_return.is_some() || (narrow && *drawer))
             && ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
         {
             let origin = self.search_return.take();
             *drawer = origin.is_some_and(|origin| origin.drawer);
+            if let Some(origin) = origin {
+                window.apply(LayoutCommand::Show(origin.panel));
+                if !origin.visible {
+                    window.apply(LayoutCommand::Toggle(Place::Left));
+                }
+            }
             if let Some(id) = origin.and_then(|origin| origin.focused) {
                 ctx.memory_mut(|memory| memory.request_focus(id));
             } else {
                 self.focus = Some(Focus::Content);
             }
+            return true;
         }
+        false
     }
 
     pub fn toggle_drawer(&mut self, drawer: &mut bool) {

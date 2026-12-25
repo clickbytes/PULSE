@@ -57,6 +57,7 @@ fn setup_comparison_closes_hidden_desks_only_while_setup_is_visible() {
         CLAIM.into(),
         Some("A-02".into()),
         Entry::Setup,
+        None,
     );
     finish(&mut studio);
     assert!(!studio.settings && !studio.inbox.shown && !studio.checks.shown);
@@ -119,6 +120,7 @@ fn callback_keeps_the_current_desk_and_only_arms_focus_for_the_exact_research_vi
         CLAIM.into(),
         Some("A-02".into()),
         Entry::Setup,
+        None,
     );
     studio.settings = false;
     studio.checks.shown = true;
@@ -177,6 +179,7 @@ fn archive_action_requires_retention_and_does_not_borrow_local_sources() {
         CLAIM.into(),
         None,
         Entry::Setup,
+        None,
     );
     // The Setup command retains existing mapping behavior.
     finish(&mut studio);
@@ -251,6 +254,7 @@ fn archive_error_leaves_other_desks_alone_and_drops_stale_selection_or_workspace
         location: studio.nav.current.clone(),
         file,
         reason: Error("stale archive error".into()),
+        resume: false,
     };
     studio.install(Box::new(crate::solution::testkit::workspace()), false);
     let remount = studio.workspace.clone().unwrap();
@@ -328,6 +332,7 @@ fn comparing_snapshots_keeps_the_active_sample_and_never_appears_on_an_alias() {
         .with_size(egui::vec2(690., 950.))
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     h.run();
+    crate::solution::testkit::reveal(&mut h, "Setup");
     h.get_by_label("Setup").click();
     h.run();
     h.get_by_label("Compare selected document").scroll_to_me();

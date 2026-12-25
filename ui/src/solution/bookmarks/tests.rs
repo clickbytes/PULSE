@@ -182,7 +182,12 @@ fn pin_overrides_receipt_experiment_and_filtered_focus_is_unavailable() {
     assert!(h.state().model.solution.save_path.is_empty());
     click(&mut h, "Setup");
     assert!(h.query_by_label("Pin selection").is_none());
+    // The menu is where a draft would be offered.
+    click(&mut h, "More");
+    h.get_by_label("Projects");
     assert!(h.query_by_label("Draft claim").is_none());
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
     click(&mut h, "Single research");
     h.key_press(egui::Key::F5);
     settle(&mut h);

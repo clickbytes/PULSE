@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.output",
+  "kind": "panel",
+  "doc": "The technical log.",
+  "origin": "computed",
+  "input": { "log": "app.log" },
+  "view": [
+    {
+      "id": "list",
+      "type": "Stack",
+      "props": { "scroll": true },
+      "children": [
+        {
+          "type": "Repeat",
+          "props": { "over": "@log", "as": "l" },
+          "template": [
+            {
+              "type": "Row",
+              "props": { "style": "line" },
+              "children": [
+                { "type": "Text", "props": { "text": "[{@l.tag}]", "style": "small", "tone": "muted" } },
+                { "type": "Text", "props": { "text": "{@l.text}", "style": "small" } },
+                { "type": "Spacer" },
+                { "type": "OriginBadge", "props": { "origin": "{@l.origin}", "source": "{@l.source}" } }
+              ]
+            }
+          ],
+          "origin": "computed"
+        }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/verification.rs; ui/src/solution/checks.rs",
+        "note": "Output: the local check log."
+      }
+    }
+  ]
+}

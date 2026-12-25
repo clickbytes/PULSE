@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "What each column of the data file means.",
+  "origin": "simulated",
+  "source": "Proposal: docs/DATA-TYPES-PL.md. No such description exists in fixtures/seed.",
+  "content": {
+    "name": "grid-scan",
+    "text": "The program that makes the file would also write down what is in it. PULSE would read that description and choose the table and the chart from it. PULSE would not run the program.",
+    "columns": [
+      { "name": "id", "title": "name of the point", "kind": "text", "unit": "–", "empty": "never" },
+      { "name": "s", "title": "scan parameter, goes across", "kind": "number", "unit": "plain number", "empty": "never" },
+      { "name": "observed", "title": "measured value, goes up", "kind": "number", "unit": "plain number (1 = the value at s = 0)", "empty": "never" },
+      { "name": "grid", "title": "which grid the point belongs to", "kind": "one of a short list", "unit": "–", "empty": "never" }
+    ],
+    "formats": "The same kind of description fits other files too, for example Parquet or HDF5. Today PULSE reads two kinds: CSV, with two built-in rules, and a simple JSON list of numbers.",
+    "origin": "simulated",
+    "source": "Proposal: docs/DATA-TYPES-PL.md. No such description exists in fixtures/seed."
+  }
+}

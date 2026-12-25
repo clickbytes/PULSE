@@ -38,7 +38,12 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import mockup_framework  # noqa: E402
+import mockup_bundle  # noqa: E402
+import mockup_contracts  # noqa: E402
+from mockup_language import (  # noqa: E402, F401  (the tests and the checker read them here)
+    IDENT, MISSING, PathError, Report, apply_filter, check_filter, eval_cond, interpolate, parse_path,
+    parse_text, read, resolve, same, schema_validate, switch_key, to_text, truthy,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 MOCKUP = ROOT / "design" / "mockup"
@@ -51,7 +56,6 @@ V1_FOLDER = "model"  # the folder of mockup v1; its page and pictures keep the p
 
 # Names that are not data roots in a data file (README: "Data").
 DATA_META = {"$schema", "id", "doc", "origin", "source"}
-FILTERS = {"count", "fixed", "pct", "on_off", "upper", "lower", "join", "text"}
 
 # Scope names the viewer adds on top of Repeat, Use and dialog arguments.
 # (type, "on"|prop name) -> names readable as @name inside those actions.
@@ -68,415 +72,8 @@ IMPLICIT_SCOPE = {
 }
 
 # ---------------------------------------------------------------------------
-# Paths, text, conditions (the Python reference of what viewer.js implements)
-# ---------------------------------------------------------------------------
-
-
-class PathError(Exception):
-    """A path, text template or condition that cannot be read."""
-
-
-class _Missing:
-    def __repr__(self) -> str:
-        return "MISSING"
-
-    def __bool__(self) -> bool:
-        return False
-
-
-MISSING = _Missing()
-
-_IDENT = re.compile(r"[^\W\d]\w*")
-_FIELD = re.compile(r"\w+")
-_INT = re.compile(r"-?\d+")
-
-
-class _PathParser:
-    def __init__(self, src: str) -> None:
-        self.s = src
-        self.i = 0
-
-    def peek(self) -> str:
-        return self.s[self.i] if self.i < len(self.s) else ""
-
-    def fail(self, msg: str):
-        raise PathError(f"{msg} in path {self.s!r}")
-
-    def ident(self, rx=_IDENT) -> str:
-        m = rx.match(self.s, self.i)
-        if not m:
-            self.fail(f"expected a name at position {self.i}")
-        self.i = m.end()
-        return m.group(0)
-
-    def path(self):
-        c = self.peek()
-        if c == "$":
-            self.i += 1
-            head = ("state", self.ident())
-        elif c == "@":
-            self.i += 1
-            head = ("scope", self.ident())
-        else:
-            head = ("data", self.ident())
-        steps = []
-        while True:
-            c = self.peek()
-            if c == ".":
-                self.i += 1
-                steps.append(("key", self.ident(_FIELD)))
-            elif c == "[":
-                self.i += 1
-                steps.append(("index", self.index()))
-                if self.peek() != "]":
-                    self.fail("expected ']'")
-                self.i += 1
-            else:
-                break
-        return head, steps
-
-    def index(self):
-        c = self.peek()
-        if c in ("'", '"'):
-            j = self.s.find(c, self.i + 1)
-            if j < 0:
-                self.fail("unclosed quote")
-            lit = self.s[self.i + 1:j]
-            self.i = j + 1
-            return ("lit", lit)
-        m = _INT.match(self.s, self.i)
-        if m:
-            self.i = m.end()
-            return ("lit", int(m.group(0)))
-        return ("path", self.path())
-
-
-def parse_path(src: str):
-    """Parse a path into (head, steps). head = (kind, name), kind state|scope|data."""
-    if not isinstance(src, str) or not src.strip():
-        raise PathError(f"empty path {src!r}")
-    p = _PathParser(src.strip())
-    ast = p.path()
-    if p.i != len(p.s):
-        p.fail(f"unexpected {p.s[p.i:]!r}")
-    return ast
-
-
-def _get(v, key):
-    if v is MISSING or v is None:
-        return MISSING
-    if isinstance(v, dict):
-        if key in v:
-            return v[key]
-        if str(key) in v:
-            return v[str(key)]
-        return MISSING
-    if isinstance(v, list):
-        if isinstance(key, str) and _INT.fullmatch(key):
-            key = int(key)
-        if isinstance(key, int) and not isinstance(key, bool) and -len(v) <= key < len(v):
-            return v[key]
-        return MISSING
-    return MISSING
-
-
-def resolve(ast, ctx: dict):
-    """Read a parsed path. ctx = {"state": {...}, "scope": {...}, "data": {...}}.
-
-    Returns MISSING for an absent key or index. Raises PathError for an unknown
-    state variable, scope variable or data root."""
-    (kind, name), steps = ast
-    if kind == "state":
-        space, what = ctx["state"], "state variable"
-    elif kind == "scope":
-        space, what = ctx.get("scope", {}), "scope variable"
-    else:
-        space, what = ctx.get("data", {}), "data root"
-    if name not in space:
-        raise PathError(f"unknown {what} {name!r}")
-    v = space[name]
-    for typ, step in steps:
-        if typ == "key":
-            v = _get(v, step)
-        else:
-            if step[0] == "lit":
-                idx = step[1]
-            else:
-                idx = resolve(step[1], ctx)
-                if idx is MISSING:
-                    return MISSING
-            v = _get(v, idx)
-    return v
-
-
-def read(src: str, ctx: dict, strict: bool = False):
-    """Value of a path string; absent values read as None unless strict."""
-    v = resolve(parse_path(src), ctx)
-    if v is MISSING:
-        if strict:
-            raise PathError(f"{src!r} has no value")
-        return None
-    return v
-
-
-def truthy(v) -> bool:
-    """Set and not empty. Numbers (also 0) and True count as set."""
-    if v is MISSING or v is None or v is False:
-        return False
-    if isinstance(v, (str, list, dict)) and len(v) == 0:
-        return False
-    return True
-
-
-def to_text(v) -> str:
-    if v is MISSING or v is None:
-        return ""
-    if v is True:
-        return "true"
-    if v is False:
-        return "false"
-    if isinstance(v, float) and v.is_integer():
-        return str(int(v))
-    if isinstance(v, (list, dict)):
-        return json.dumps(v, ensure_ascii=False)
-    return str(v)
-
-
-def parse_text(s: str):
-    """Split a text template into literal strings and ('ref', path_ast, filters, src)."""
-    parts, buf, i, n = [], [], 0, len(s)
-    while i < n:
-        c = s[i]
-        if c == "{":
-            if s[i + 1:i + 2] == "{":
-                buf.append("{")
-                i += 2
-                continue
-            j = s.find("}", i + 1)
-            if j < 0:
-                raise PathError(f"unclosed '{{' in text {s!r}")
-            if buf:
-                parts.append("".join(buf))
-                buf = []
-            inner = s[i + 1:j]
-            pieces = inner.split("|")
-            src = pieces[0].strip()
-            filters = []
-            for f in pieces[1:]:
-                name, _, arg = f.partition(":")
-                filters.append((name.strip(), arg))
-            parts.append(("ref", parse_path(src), filters, src))
-            i = j + 1
-        elif c == "}":
-            if s[i + 1:i + 2] == "}":
-                buf.append("}")
-                i += 2
-                continue
-            raise PathError(f"stray '}}' in text {s!r}; write '}}}}' for a literal brace")
-        else:
-            buf.append(c)
-            i += 1
-    if buf:
-        parts.append("".join(buf))
-    return parts
-
-
-def check_filter(name: str, arg: str) -> str | None:
-    """Error message for a filter spec, or None."""
-    if name not in FILTERS:
-        return f"unknown filter {name!r}"
-    if name == "fixed" and not re.fullmatch(r"\d+", arg or ""):
-        return "filter fixed needs a digit count, e.g. fixed:4"
-    if name == "count" and arg and not re.fullmatch(r"\w+(!=|=).*", arg):
-        return "filter count takes field=value or field!=value"
-    return None
-
-
-def apply_filter(name: str, arg: str, v):
-    if name == "count":
-        items = list(v.values()) if isinstance(v, dict) else v if isinstance(v, list) else []
-        if not arg:
-            return len(items)
-        m = re.fullmatch(r"(\w+)(!=|=)(.*)", arg)
-        field, op, want = m.group(1), m.group(2), m.group(3)
-        return sum(1 for it in items if (to_text(_get(it, field)) == want) == (op == "="))
-    if name == "fixed":
-        return f"{float(v):.{int(arg)}f}"
-    if name == "pct":
-        return f"{float(v):.1f}%"
-    if name == "on_off":
-        return "on" if truthy(v) else "off"
-    if name == "upper":
-        return to_text(v).upper()
-    if name == "lower":
-        return to_text(v).lower()
-    if name == "join":
-        sep = arg if arg != "" else ", "
-        return sep.join(to_text(x) for x in (v if isinstance(v, list) else []))
-    raise PathError(f"unknown filter {name!r}")
-
-
-def interpolate(s: str, ctx: dict, raw: bool = False):
-    """Fill {path|filter} references. With raw, a text that is one bare {path}
-    returns the value itself (used for action and Use arguments)."""
-    parts = parse_text(s)
-    if raw and len(parts) == 1 and isinstance(parts[0], tuple) and not parts[0][2]:
-        v = resolve(parts[0][1], ctx)
-        return None if v is MISSING else v
-    out = []
-    for p in parts:
-        if isinstance(p, str):
-            out.append(p)
-            continue
-        v = resolve(p[1], ctx)
-        if v is MISSING and not p[2]:
-            raise PathError(f"{p[3]!r} has no value")
-        if v is MISSING:
-            v = None
-        for name, arg in p[2]:
-            v = (interpolate(to_text(v), ctx) if truthy(v) else "") if name == "text" else apply_filter(name, arg, v)
-        out.append(to_text(v))
-    return "".join(out)
-
-
-def _same(a, b) -> bool:
-    if isinstance(a, bool) or isinstance(b, bool):
-        return a is b
-    return a == b
-
-
-def eval_cond(c, ctx: dict) -> bool:
-    """Evaluate a condition object (a bool is itself)."""
-    if isinstance(c, bool):
-        return c
-    if not isinstance(c, dict) or not c:
-        raise PathError(f"bad condition {c!r}")
-    ok = True
-
-    def operand(x):
-        # a string operand that starts with $ or @ is a path, e.g. {"path": "$devFile", "eq": "@f.i"}
-        return read(x, ctx) if isinstance(x, str) and x[:1] in ("$", "@") else x
-
-    if "all" in c:
-        ok = ok and all(eval_cond(x, ctx) for x in c["all"])
-    if "any" in c:
-        ok = ok and any(eval_cond(x, ctx) for x in c["any"])
-    if "not" in c:
-        ok = ok and not eval_cond(c["not"], ctx)
-    if "path" in c:
-        v = read(c["path"], ctx)
-        if "eq" in c:
-            ok = ok and _same(v, operand(c["eq"]))
-        if "ne" in c:
-            ok = ok and not _same(v, operand(c["ne"]))
-        if "in" in c:
-            ok = ok and any(_same(v, operand(x)) for x in c["in"])
-        if "gt" in c:
-            g = operand(c["gt"])
-            ok = ok and isinstance(v, (int, float)) and not isinstance(v, bool) and v > g
-        if "lt" in c:
-            g = operand(c["lt"])
-            ok = ok and isinstance(v, (int, float)) and not isinstance(v, bool) and v < g
-        if "truthy" in c:
-            ok = ok and truthy(v) == bool(c["truthy"])
-    return ok
-
-
-def switch_key(v) -> str:
-    """Key under which a Switch looks up the value at its 'on' path."""
-    if v is MISSING or v is None:
-        return "null"
-    return to_text(v)
-
-
-# ---------------------------------------------------------------------------
-# A small JSON Schema validator (the subset schema.json uses)
-# ---------------------------------------------------------------------------
-
-
-def _type_ok(v, t: str) -> bool:
-    if t == "object":
-        return isinstance(v, dict)
-    if t == "array":
-        return isinstance(v, list)
-    if t == "string":
-        return isinstance(v, str)
-    if t == "boolean":
-        return isinstance(v, bool)
-    if t == "null":
-        return v is None
-    if t == "integer":
-        return isinstance(v, int) and not isinstance(v, bool)
-    if t == "number":
-        return isinstance(v, (int, float)) and not isinstance(v, bool)
-    return True
-
-
-def schema_validate(value, schema: dict, root: dict, ptr: str = "") -> list[str]:
-    """Return messages 'ptr: problem'. Handles $ref, type, enum, const, pattern,
-    required, properties, additionalProperties, items, minProperties, propertyNames."""
-    errs: list[str] = []
-    if "$ref" in schema:
-        ref = schema["$ref"]
-        if not ref.startswith("#/"):
-            return [f"{ptr}: unsupported $ref {ref}"]
-        target = root
-        for part in ref[2:].split("/"):
-            target = target[part]
-        return schema_validate(value, target, root, ptr)
-    where = ptr
-    t = schema.get("type")
-    if t is not None:
-        types = t if isinstance(t, list) else [t]
-        if not any(_type_ok(value, x) for x in types):
-            return [f"{where}: expected {' or '.join(types)}, got {type(value).__name__}"]
-    if "const" in schema and not _same(value, schema["const"]):
-        errs.append(f"{where}: must be {schema['const']!r}")
-    if "enum" in schema and not any(_same(value, x) for x in schema["enum"]):
-        shown = ", ".join(json.dumps(x) for x in schema["enum"])
-        errs.append(f"{where}: {json.dumps(value)} is not one of {shown}")
-    if isinstance(value, str) and "pattern" in schema and not re.search(schema["pattern"], value):
-        errs.append(f"{where}: {value!r} does not match {schema['pattern']}")
-    if isinstance(value, dict):
-        if "minProperties" in schema and len(value) < schema["minProperties"]:
-            errs.append(f"{where}: needs at least {schema['minProperties']} key(s)")
-        for k in schema.get("required", []):
-            if k not in value:
-                errs.append(f"{where}: missing required key {k!r}")
-        props = schema.get("properties", {})
-        addl = schema.get("additionalProperties", True)
-        if "propertyNames" in schema:
-            for k in value:
-                errs += schema_validate(k, schema["propertyNames"], root, f"{ptr}/{k}")
-        for k, v in value.items():
-            if k in props:
-                errs += schema_validate(v, props[k], root, f"{ptr}/{k}")
-            elif addl is False:
-                errs.append(f"{ptr}: unexpected key {k!r}")
-            elif isinstance(addl, dict):
-                errs += schema_validate(v, addl, root, f"{ptr}/{k}")
-    if isinstance(value, list) and "items" in schema:
-        for i, v in enumerate(value):
-            errs += schema_validate(v, schema["items"], root, f"{ptr}/{i}")
-    return errs
-
-
-# ---------------------------------------------------------------------------
 # Loading
 # ---------------------------------------------------------------------------
-
-
-class Report:
-    def __init__(self) -> None:
-        self.errors: list[str] = []
-        self.warnings: list[str] = []
-        self.summary: dict = {}
-
-    def error(self, msg: str) -> None:
-        self.errors.append(msg)
-
-    def warn(self, msg: str) -> None:
-        self.warnings.append(msg)
 
 
 def load_json(path: Path, rep: Report, label: str):
@@ -650,7 +247,7 @@ class Model:
             for name, var in self.state.items():
                 if isinstance(var, dict) and "values" in var and "default" in var:
                     d = var["default"]
-                    if var.get("type") != "list" and not any(_same(d, x) for x in var["values"]):
+                    if var.get("type") != "list" and not any(same(d, x) for x in var["values"]):
                         rep.error(f"state.json: variable {name!r} default {d!r} is not in its values")
         tok = self.files.get(self.single.get("tokens.json", ""))
         if isinstance(tok, dict):
@@ -938,7 +535,7 @@ class Checker:
                     if (var is not None and not steps and "values" in var
                             and not isinstance(val, (dict, list))
                             and not (isinstance(val, str) and (val[:1] in "$@" or "{" in val))
-                            and not any(_same(val, x) for x in var["values"])):
+                            and not any(same(val, x) for x in var["values"])):
                         self.err(c, node, f"action set: {val!r} is not in the values of state variable {a['state']!r}: {var['values']}")
             elif do == "dialog":
                 did = a.get("id")
@@ -1102,7 +699,7 @@ class Checker:
             # Table and ProjectMap name the item they draw (as, probeAs) for their own props and actions
             for key in ("as", "probeAs"):
                 nm = props.get(key)
-                if isinstance(nm, str) and _IDENT.fullmatch(nm):
+                if isinstance(nm, str) and IDENT.fullmatch(nm):
                     node_scope_extra |= {nm, nm + "_i"}
         cc = c.copy(scope=c.scope | node_scope_extra) if node_scope_extra else c
         for key, val in props.items():
@@ -1159,7 +756,7 @@ class Checker:
             for need in ("over", "as"):
                 if need not in props:
                     self.err(c, n, f"Repeat needs prop {need!r}")
-            if as_name and not _IDENT.fullmatch(as_name):
+            if as_name and not IDENT.fullmatch(as_name):
                 self.err(c, n, f"Repeat 'as' {as_name!r} is not a plain name")
         elif typ == "Use":
             self.use_ok(n, c, props)
@@ -1367,18 +964,14 @@ class Checker:
         cur = (self.m.mockup.get("open") or {}).get("current") if isinstance(self.m.mockup.get("open"), dict) else None
         cur_values = (self.state_var(cur) or {}).get("values") if isinstance(cur, str) else None
         for var, val in over.items():
-            if var == "show":  # names of panels, checked against the registry by mockup_framework
-                if "framework" not in self.m.data_roots or not isinstance(val, list):
-                    rep.error(f"mockup.json: {label}: show is a list of panels of framework.panels")
-                continue
             spec = self.state_var(var)
             if spec is None:
                 rep.error(f"mockup.json: {label} sets {var!r}, which is not a state variable")
-            elif "values" in spec and spec.get("type") != "list" and not any(_same(val, x) for x in spec["values"]):
+            elif "values" in spec and spec.get("type") != "list" and not any(same(val, x) for x in spec["values"]):
                 rep.error(f"mockup.json: {label} sets {var}={val!r}, not in {spec['values']}")
             elif var == tabs and isinstance(val, list) and cur_values is not None:
                 for item in val:
-                    if not any(_same(item, x) for x in cur_values):
+                    if not any(same(item, x) for x in cur_values):
                         rep.error(f"mockup.json: {label} sets {var} with {item!r}, which is not an allowed value of {cur}: {cur_values}")
 
     def open_config(self) -> None:
@@ -1400,10 +993,10 @@ class Checker:
             rep.error(f"mockup.json: open.tabs {cfg['tabs']!r} must be a list variable")
         if values is not None:
             for k in cfg.get("pinned") or []:
-                if not any(_same(k, x) for x in values):
+                if not any(same(k, x) for x in values):
                     rep.error(f"mockup.json: open.pinned {k!r} is not an allowed value of {cur}: {values}")
             for src, dst in (cfg.get("redirect") or {}).items():
-                if not any(_same(dst, x) for x in values):
+                if not any(same(dst, x) for x in values):
                     rep.error(f"mockup.json: open.redirect sends {src!r} to {dst!r}, which is not an allowed value of {cur}: {values}")
         view = cfg.get("view")
         vv = (self.state_var("view") or {}).get("values")
@@ -1445,13 +1038,23 @@ class Checker:
                 self.rep.warn(f"{t['rel']}: template {full} is not reached from {root}")
 
 
+def structured(directory: Path) -> bool:
+    """Whether the folder is a structured mockup: one part per file, with its own viewer (mockup_contracts.py)."""
+    return (directory / "components").is_dir()
+
+
+def manifest_of(directory: Path) -> dict:
+    return json.loads(_read_text(directory / "mockup.json"))
+
+
 def check_model(directory: Path | None = None, root: Path | None = None) -> Report:
     """Run every check; the returned Report holds errors, warnings and the summary."""
+    if directory is not None and structured(Path(directory)):
+        return mockup_contracts.check(Path(directory))
     model = Model(directory if directory is not None else DEFAULT_MODEL, root if root is not None else ROOT)
     if model.load():
         chk = Checker(model)
         chk.run()
-        mockup_framework.check(model)
         model.rep.summary = {
             "nodes": chk.counts["nodes"],
             "types": dict(sorted(chk.counts["types"].items())),
@@ -1533,6 +1136,8 @@ def render_html(model_dir: Path) -> str:
     after the last model/ or <model>/ folder, which is how the viewer finds tokens, icons,
     state, data, screens and documents."""
     model_dir = Path(model_dir)
+    if structured(model_dir):
+        return mockup_bundle.render(model_dir)
     mock = json.loads((model_dir / "mockup.json").read_text(encoding="utf-8"))
     siblings = frozenset(d.name for d in model_dir.parent.iterdir() if (d / "mockup.json").is_file())
     bundle = {"mockup.json": mock}
@@ -1683,7 +1288,7 @@ def cmd_shots(args) -> int:
                 print(f"error: [{d.name}] {e}", file=sys.stderr)
             print(f"shots stopped: fix the model {d.name} first", file=sys.stderr)
             return 1
-        checked.append((d, rep.model.mockup))
+        checked.append((d, manifest_of(d)))
     scenarios = list(args.scenario or [])
     plan, unknown = [], set(args.names) | set(n for n in scenarios if n != "all")
     for d, mock in checked:

@@ -1,0 +1,150 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "dialogs.palette",
+  "kind": "dialog",
+  "doc": "The search box: pages, commands, parts of the page and points.",
+  "origin": "recorded",
+  "input": {
+    "palette": "app.palette",
+    "doc": "lab.groups[lab.group].doc",
+    "documents": "lab.documents",
+    "outline": "lab.outline",
+    "scan": "project.scan"
+  },
+  "state": {
+    "mode": { "type": "text", "default": "", "doc": "What is searched: \"\" pages, \">\" commands, \"parts\" parts of the page, \":\" points." },
+    "query": { "type": "text", "default": "", "doc": "What the person typed." }
+  },
+  "commands": ["go", "hide", "open", "toast"],
+  "view": [
+    {
+      "id": "box",
+      "type": "Dialog",
+      "props": { "title": "{@w.box}", "kind": "search" },
+      "on": { "close": [{ "do": "hide" }] },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            {
+              "id": "go",
+              "type": "Button",
+              "props": { "label": "{@w.go}", "variant": "soft", "active": { "path": "$mode", "eq": "" } },
+              "on": { "click": [{ "do": "set", "state": "$mode", "value": "" }] }
+            },
+            {
+              "id": "commands",
+              "type": "Button",
+              "props": { "label": "{@w.commands}", "variant": "soft", "active": { "path": "$mode", "eq": ">" } },
+              "on": { "click": [{ "do": "set", "state": "$mode", "value": ">" }] }
+            },
+            {
+              "id": "parts",
+              "type": "Button",
+              "props": { "label": "{@w.parts}", "variant": "soft", "active": { "path": "$mode", "eq": "parts" } },
+              "on": { "click": [{ "do": "set", "state": "$mode", "value": "parts" }] }
+            },
+            {
+              "id": "points",
+              "type": "Button",
+              "props": { "label": "{@w.points}", "variant": "soft", "active": { "path": "$mode", "eq": ":" } },
+              "on": { "click": [{ "do": "set", "state": "$mode", "value": ":" }] }
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "type": "PaletteList",
+          "props": { "value": "$query", "mode": "{$mode}", "placeholder": "{@w.list_placeholder}" },
+          "on": { "enter": [{ "do": "toast", "text": "{@w.list_done}" }] },
+          "children": [
+            {
+              "id": "modes",
+              "type": "Switch",
+              "props": { "on": "$mode" },
+              "cases": {
+                "": [
+                  {
+                    "type": "Repeat",
+                    "props": { "over": "@palette.go", "as": "r" },
+                    "template": [
+                      {
+                        "type": "ResultRow",
+                        "props": {
+                          "icon": "{@r.icon}",
+                          "label": "{@r.label}",
+                          "detail": "{@r.detail}",
+                          "color": "{@r.color}",
+                          "origin": "{@r.origin}",
+                          "source": "{@r.source}"
+                        },
+                        "on": { "click": [{ "do": "hide" }, { "do": "go", "to": "@r.opens" }] }
+                      }
+                    ],
+                    "origin": "recorded"
+                  }
+                ],
+                ">": [
+                  {
+                    "type": "Repeat",
+                    "props": { "over": "@palette.run", "as": "r" },
+                    "template": [
+                      {
+                        "type": "ResultRow",
+                        "props": { "icon": "{@r.icon}", "label": "{@r.label}", "detail": "{@r.detail}", "right": "{@r.shortcut}" },
+                        "on": { "click": [{ "do": "hide" }, { "do": "run", "commands": "@r.do" }] }
+                      }
+                    ],
+                    "origin": "declared"
+                  }
+                ],
+                "parts": [
+                  {
+                    "type": "Repeat",
+                    "props": { "over": "@outline[@doc]", "as": "r" },
+                    "template": [
+                      {
+                        "type": "ResultRow",
+                        "props": { "icon": "{@r.icon}", "label": "{@r.label}", "detail": "{@w.part_of}" },
+                        "on": { "click": [{ "do": "hide" }, { "do": "toast", "text": "{@w.go_to_on_the_done}" }] }
+                      }
+                    ],
+                    "origin": "computed"
+                  },
+                  {
+                    "type": "Empty",
+                    "when": { "not": { "path": "@outline[@doc]", "truthy": true } },
+                    "props": { "text": "{@w.this_page_has_no}" },
+                    "origin": "computed"
+                  }
+                ],
+                ":": [
+                  {
+                    "type": "Repeat",
+                    "props": { "over": "@scan", "as": "s" },
+                    "template": [
+                      {
+                        "type": "ResultRow",
+                        "props": { "icon": "target", "label": "{@w.point_s}", "detail": "{@w.difference}", "right": "{@s.grid}" },
+                        "on": { "click": [{ "do": "hide" }, { "do": "open", "doc": "Data", "select": { "point": "@s.i", "id": "@s.id" } }] }
+                      }
+                    ],
+                    "origin": "recorded"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "recorded",
+      "plan": {
+        "phase": "S1",
+        "status": "partial",
+        "pulse": "ui/src/suggest.rs; ui/src/solution/navigation.rs search_keys",
+        "note": "Command palette with four modes: records and documents, > commands with shortcuts, parts of the open document (mode parts), : samples."
+      }
+    }
+  ]
+}

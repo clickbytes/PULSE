@@ -63,6 +63,7 @@ fn accepted(store: &mut VerificationStore, w: &Workspace, id: &str) -> AcceptedF
                 decision: Decision::Accept,
                 reviewer: "reviewer".into(),
                 reason: "checked recorded sample".into(),
+                record: Default::default(),
             },
         )
         .unwrap();

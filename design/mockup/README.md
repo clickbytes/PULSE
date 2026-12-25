@@ -17,31 +17,90 @@ The prototype's data is simulated. A picture of the mockup shows a layout, never
 | `model/` | v1: a faithful copy of the prototype, kept as the reference | `mockup.html` |
 | `workbench/` | v2: the IDE-style workbench proposed in [docs/RESEARCH-MODEL-PL.md](../../docs/RESEARCH-MODEL-PL.md) | `workbench.html` |
 
-The workbench shares v1's tokens, icons, SEED data and document templates through `../model/...` paths in its `files`. It adds:
-- its own state;
-- the data roots `docinfo`, `problems`, `checks`, `changes`, `reviews`, `impact`, `stacks` and others in `workbench/data/workbench.json`;
-- the lab tree, the nodes Details knows and the overview pages in `workbench/data/lab.json` ([docs/EXPLORER-PL.md](../../docs/EXPLORER-PL.md));
-- the registry of the window (contexts, places, panels, pages, kinds, relations, actions) in `workbench/data/framework.json` ([docs/UI-FRAMEWORK-PL.md](../../docs/UI-FRAMEWORK-PL.md)). The bars, the panels and the choice of a page read it, and `tools/mockup_framework.py` checks the rest of the model against it;
-- the views, panels and documents of the workbench.
+`mockup.html` and `workbench.html` are build output. They hold everything in one file on purpose, so they open without a server. Never edit them.
 
-Two features exist only in the workbench viewer:
+The two models do not share files. v1 is frozen, with its own viewer (`viewer/`), [schema.json](schema.json) and [catalog.json](catalog.json). Everything from "Files of v1" down describes v1.
+
+Two features exist only in the workbench:
 - **Scenarios**, the walkthroughs S-A to S-E and S-G to S-I: `workbench.html#scenario=problem`, or Alt+S to pick one. Each step has a Polish caption.
 - **Shots**, which cover every scenario step besides the named states.
 
+## The workbench: one part per file
+
+The window is made of parts that know only what they are given. Why, and how the window in Rust follows, is in [docs/UI-FRAMEWORK-PL.md](../../docs/UI-FRAMEWORK-PL.md) §9.
+
+| Path in `workbench/` | Holds |
+|---|---|
+| `mockup.json` | Title, keys, shots and scenarios; all three are lists of commands |
+| `framework.json` | The registry: contexts, places, panels, pages, kinds, relations, actions |
+| `contexts/<name>.json` | The shared state: `app`, `lab`, `project`, `selection` |
+| `commands.json` + `viewer/commands/` | The only way to change a context: arguments, contexts touched, commands run in turn |
+| `widgets.json` + `viewer/widgets/` | What each widget takes (props, slots, events); for each one file of code and, next to it, its style sheet |
+| `components/{shell,panels,pages,dialogs,parts}/` | What is drawn: one component per file |
+| `content/<context>/` | The example data, one file per name; `lab.tasks` is `content/lab/tasks.json` |
+| `words/en.json` | Every text a person reads |
+| `theme/` | Every colour and icon by name. Grounds, lines and texts are named as in `ui/theme.json`; `theme` says which colour of the window plays the same part. |
+| `viewer/style/` | What widgets share (`base.css`), how they sit in a narrower place (`places.css`), the tools of the mockup (`tools.css`) |
+| `viewer/core/` | Reading paths, drawing nodes, the store, the context object of a widget |
+| `viewer/tools/` | Keys, the origin overlay, the scenario player, the hooks for tests |
+| `schema.json` | The form of every file above |
+
+### A component
+
+```json
+{
+  "id": "panels.tasks", "kind": "panel", "doc": "Things to do.", "origin": "simulated",
+  "input": { "tasks": "lab.tasks" },
+  "badge": [ ... ],
+  "view": [ ... ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `props` | What the one who draws it must give. A page gets `doc`. |
+| `input` | What it follows, each with a name. **This is the only place that names a context.** |
+| `state` | Its own state, kept apart for every open page |
+| `commands` | The commands its view may run |
+| `parts` | Pieces of the view used more than once. A part sees the props and inputs, and what it is given, but not the loops around it. |
+| `title`, `tools`, `badge` | What the frame of a panel draws for it |
+| `view` | The nodes |
+
+In a view, `@name` reads a prop, an input or a loop variable, `$name` reads the own state and `@w.key` reads a text of `words/en.json`. `@event.x` exists inside the actions of an event.
+
+Local actions are `set`, `toggle` and `reset` for the own state, and `run` for actions kept in the content. Everything else is a command.
+
+### A widget
+
+A widget is one function that gets one object, its context (`viewer/core/cx.js`). Through it the widget reads its props, draws its slots and children, takes colours and icons by name, and fires its events. It imports nothing but the drawing helpers. It never reaches a context, a command, the page or another widget.
+
+Its style sheet has the same name and styles only what the widget draws. The classes begin with the name of the widget: `tree-item`, `tree-item-name`. A sheet says `var(--green)`, never a value. A colour that comes from the data is handed over as `--ink`.
+
+### What `check` refuses
+
+- a component that reads or runs something it did not declare, or declares something it does not use;
+- a widget whose code and entry in `widgets.json` disagree, and a command whose code and entry in `commands.json` disagree;
+- a text, a colour or a code of the example (C-017, SEED) written into a view or into the viewer;
+- a style rule for something its widget does not draw, or with a colour that has no name;
+- a path, page, panel, icon, word or row that does not exist;
+- a word, a content file, a widget, a command, a component, a colour or an icon that nothing uses.
+
+Each rule has a change that breaks it in `tools/test_mockup_structure.py`.
+
 The layout is a proposal. The owner decides after seeing it (docs/RESEARCH-MODEL-PL.md §9).
 
-## Files
+## Files of v1
 
 | File | Holds |
 |---|---|
-| [schema.json](schema.json) | JSON Schema of every file in this folder |
+| [schema.json](schema.json) | JSON Schema of the files of v1 |
 | [catalog.json](catalog.json) | Component types with their props, actions, conditions, text filters, and the egui code each type translates into |
 | [model/mockup.json](model/mockup.json) | Entry point: files in load order, root template, viewport, keys, named start states for screenshots |
 | [model/state.json](model/state.json) | Every state variable, with a default and the window field it becomes |
 | `model/tokens.json`, `model/icons.json` | Colours, tones, kind colours, fonts and sizes (with names from `ui/src/theme.rs`); the prototype's icon paths (with `ui/src/icons.rs` variants) |
 | `model/data/*.json` | Prototype data, each item tagged with what stands for it in PULSE |
 | `model/screens/*.json`, `model/documents/*.json` | Templates: the frame, the views, the SEED desk documents, the dialogs |
-| `viewer/` | A page that draws the model, built into one file by `tools/mockup.py build` |
+| `viewer/` | The page that draws v1, built into one file by `tools/mockup.py build` |
 
 ## Commands
 
@@ -54,7 +113,9 @@ py -3 tools/mockup.py shots --model design/mockup/workbench --scenario all   # o
 py -3 tools/mockup.py shots --errors   # lists error boxes instead of writing pictures
 ```
 
-## Model conventions
+## Conventions of v1
+
+The workbench kept the conditions, the text filters, the origins and the plan fields below.
 
 ### Nodes
 
@@ -92,7 +153,7 @@ In text props, `{path}` inserts a value. Filters:
 - `{path|count}` counts the items in a list;
 - `{path|count:s=done}` and `{path|count:s!=done}` count the items whose field matches or does not match;
 - `{path|fixed:4}`, `{path|pct}`, `{path|on_off}`, `{path|upper}`, `{path|lower}`, `{path|join:, }` format a value;
-- `{path|text}` fills in a value that is itself a text with `{paths}`, such as a badge of `data/framework.json`.
+- `{path|text}` fills in a value that is itself a text with `{paths}`.
 
 A literal brace is written `{{` or `}}`.
 
@@ -107,8 +168,6 @@ A literal brace is written `{{` or `}}`.
 ### Actions
 
 Every action comes from the vocabulary in [catalog.json](catalog.json). Arguments that start with `$` or `@` are paths; text arguments are interpolated. An action may carry `when`.
-
-**`show` opens a panel by its name.** It takes the place from `framework.panels`, so a panel can move without other changes. Shots and scenario steps have the same: `"show": ["history"]`. Setting the place directly is an error.
 
 **`simulate` is special.** It marks a prototype behaviour that changes simulated data, such as queuing an agent task, finishing a run, approving or enabling a probe. The viewer only shows a toast, and the translation drops it.
 

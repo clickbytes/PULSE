@@ -1,0 +1,59 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.work",
+  "kind": "panel",
+  "doc": "What the AI did, what it does next and what waits for the person.",
+  "origin": "simulated",
+  "input": { "all": "project.followups", "now": "project.followups.stages[project.followup]" },
+  "commands": ["open"],
+  "badge": [
+    { "type": "Badge", "when": { "path": "@now.waiting", "truthy": true }, "props": { "text": "{@now.waiting}", "hint": "{@w.waiting_hint}" } }
+  ],
+  "view": [
+    {
+      "id": "list",
+      "type": "Stack",
+      "props": { "scroll": true },
+      "plan": {
+        "phase": "S5",
+        "status": "planned",
+        "pulse": "none: PULSE runs no AI yet",
+        "note": "What the AI does is an example (O40). A yes is needed where docs/UI-FRAMEWORK-PL.md §7 says so."
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.example}", "style": "small", "tone": "muted" } },
+            { "type": "Spacer" },
+            {
+              "id": "open",
+              "type": "Button",
+              "props": { "label": "{@w.open}", "variant": "soft" },
+              "on": { "click": [{ "do": "open", "doc": "@all.page", "select": { "id": "@all.experiment" } }] }
+            }
+          ]
+        },
+        {
+          "type": "Repeat",
+          "props": { "over": "@now.jobs", "as": "j" },
+          "template": [
+            {
+              "type": "Row",
+              "props": { "style": "line" },
+              "children": [
+                { "type": "Icon", "props": { "name": "{@j.icon}", "tone": "{@j.iconTone}" } },
+                { "type": "Text", "props": { "text": "{@j.title}", "style": "p" } },
+                { "type": "Spacer" },
+                { "type": "Text", "props": { "text": "{@j.who}", "style": "small", "tone": "muted" } },
+                { "type": "Pill", "props": { "text": "{@j.label}", "tone": "{@j.tone}" } },
+                { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@all.source}" } }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

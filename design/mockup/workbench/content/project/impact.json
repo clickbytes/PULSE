@@ -1,0 +1,76 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "What a narrower claim would touch.",
+  "origin": "declared",
+  "source": "fixtures/seed/history.json relations; fixtures/seed/manifest.json",
+  "content": {
+    "title": "What changes if you narrow claim C-017?",
+    "intro": "A narrower claim becomes a draft of version 3. Nothing is saved from here. The links below belong to version 2; each would need a decision for version 3.",
+    "draft": "The new range is not chosen yet; it will be narrower than “the whole range from −0.02 to 0.02”.",
+    "items": [
+      {
+        "icon": "check",
+        "label": "Result F-042 supports claim C-017",
+        "detail": "stays with version 2; for version 3 it needs a new link and a reason",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[0]",
+        "opens": { "doc": "F-042" },
+        "group": "Links"
+      },
+      {
+        "icon": "alert",
+        "label": "Result F-057 disagrees at point S013",
+        "detail": "point S013 (s = 0.0125) may fall outside a narrower range; it would be marked “outside the range” or judged again",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[1]",
+        "opens": { "doc": "F-057" },
+        "group": "Links"
+      },
+      {
+        "icon": "branch",
+        "label": "Claim C-017 is tested by hypothesis H-03",
+        "detail": "“one observable only”; H-03 is not written down, so other things that depend on it cannot be listed",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[2]",
+        "opens": { "doc": "H-03" },
+        "group": "Links"
+      },
+      {
+        "icon": "clock",
+        "label": "Version 3 would start with no results behind it",
+        "detail": "Its state follows from its results and judgements; it has none yet",
+        "origin": "computed",
+        "source": "docs/RESEARCH-MODEL-PL.md section 3",
+        "opens": { "doc": "Timeline" },
+        "group": "Follows from these"
+      },
+      {
+        "icon": "inbox",
+        "label": "“Supported” at step R-031 stays with version 2",
+        "detail": "It is not carried over to version 3; there is no judgement to move",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[6]",
+        "opens": { "doc": "Review" },
+        "group": "Follows from these"
+      },
+      {
+        "icon": "cube",
+        "label": "No claim of another project is known to depend on it",
+        "detail": "PULSE has no ‘depends on’ link from claim C-017 to another project. The old prototype draws one; that is an example only.",
+        "origin": "absent",
+        "source": "src/solution/relations.rs; design/mockup/model/data/seed.json graphs.Impact edge 5",
+        "opens": { "doc": "Graph" },
+        "group": "Other projects"
+      },
+      {
+        "icon": "cube",
+        "label": "The SYNAPSE project has its own claim C-017",
+        "detail": "“Each workload stays within its latency budget.” Same name, another project: not a dependent",
+        "origin": "recorded",
+        "source": "fixtures/synapse/manifest.json",
+        "opens": { "doc": "Start" },
+        "group": "Other projects"
+      }
+    ]
+  }
+}

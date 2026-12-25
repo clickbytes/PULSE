@@ -1,0 +1,88 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "What the start page says: where you left off and what is recent.",
+  "origin": "simulated",
+  "source": "docs/WORKBENCH-LAB-PL.md 6.9; research of Parnin and DeLine (resumption cues)",
+  "content": {
+    "headline": "Your project: SEED — made-up test data for trying PULSE",
+    "continue": {
+      "label": "Continue where you left off",
+      "detail": "Opens claim C-017 at point S013",
+      "origin": "simulated",
+      "source": "PULSE records no session position; this uses the example below",
+      "opens": { "doc": "C-017", "select": { "id": "S013" } }
+    },
+    "recent": [
+      {
+        "name": "SEED",
+        "detail": "Physics · made-up test data",
+        "icon": "cube",
+        "origin": "simulated",
+        "source": "docs/examples/experiments/research.solution.json",
+        "do": [{ "do": "show", "panel": "explorer" }, { "do": "open", "doc": "C-017", "select": { "id": "C-017" } }]
+      },
+      {
+        "name": "SYNAPSE",
+        "detail": "Systems · made-up test data · 1 check over the limit",
+        "icon": "cube",
+        "origin": "simulated",
+        "source": "docs/examples/experiments/research.solution.json",
+        "do": [{ "do": "toast", "text": "SYNAPSE is project on disk. Switching projects and repositories is not modelled." }]
+      },
+      {
+        "name": "half-life-3",
+        "detail": "repository · classic records",
+        "icon": "folder",
+        "origin": "simulated",
+        "source": "fixtures/real/expected_view.json",
+        "do": [{ "do": "toast", "text": "half-life-3 is repository on disk. Switching projects and repositories is not modelled." }]
+      },
+      {
+        "name": "time-matters-paradox-studies",
+        "detail": "repository · classic records",
+        "icon": "folder",
+        "origin": "simulated",
+        "source": "fixtures/real/expected_registry.json",
+        "do": [{ "do": "toast", "text": "time-matters-paradox-studies is repository on disk. Switching projects and repositories is not modelled." }]
+      }
+    ],
+    "recentNote": "PULSE keeps registrations and bookmarks, not a list of recent projects; this list is an example only. (src/solution/startup.rs)",
+    "leftOff": {
+      "items": [
+        {
+          "icon": "target",
+          "label": "Last page",
+          "text": "Claim C-017 · where it applies · point S013 selected",
+          "origin": "simulated",
+          "source": "PULSE records no session position; src/solution/startup.rs StartupStatus holds registrations only",
+          "opens": { "doc": "C-017", "select": { "id": "S013" } }
+        },
+        {
+          "icon": "check",
+          "label": "Last check",
+          "text": "not written down",
+          "origin": "absent",
+          "source": "src/verification.rs: the Observation of an attempt has no time the window keeps"
+        },
+        {
+          "icon": "file",
+          "label": "Open pages",
+          "text": "Start · claim C-017 · measurements D-031",
+          "origin": "simulated",
+          "source": "no stored tab list in PULSE",
+          "opens": { "doc": "Data", "select": { "id": "S013" } }
+        },
+        {
+          "icon": "inbox",
+          "label": "A decision you started but did not finish",
+          "text": "Decide about point S013 (over the limit by 0.34%)",
+          "origin": "simulated",
+          "source": "the decision is open (computed, the review journal is empty); which one you left last is not recorded",
+          "opens": { "doc": "Data", "select": { "id": "S013" } }
+        }
+      ],
+      "note": "PULSE does not write any of this down yet: every line is an example or says “not written down”."
+    },
+    "madeUp": "The data are made up for trying PULSE. Runs RUN-031 and RUN-041 are only described; PULSE never ran them."
+  }
+}

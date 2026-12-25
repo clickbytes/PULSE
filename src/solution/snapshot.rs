@@ -206,6 +206,10 @@ pub struct Workspace {
 pub struct Changes {
     pub reasons: BTreeMap<String, Vec<Impact>>,
     pub repositories: Vec<String>,
+    #[serde(skip)]
+    pub added_sources: BTreeSet<String>,
+    #[serde(skip)]
+    pub removed_sources: BTreeSet<String>,
     pub files: BTreeMap<String, Vec<String>>,
     pub affected: Vec<String>,
     pub manifest_changed: bool,
@@ -481,10 +485,20 @@ pub(super) fn compare_inventories(
         }
     }
     let affected = evidence.keys().cloned().collect();
+    let before_sources: BTreeSet<_> = prior.repositories.iter().map(|repo| &repo.id).collect();
+    let after_sources: BTreeSet<_> = m.repositories.iter().map(|repo| &repo.id).collect();
     Ok(Changes {
         reasons: evidence,
         files,
         repositories,
+        added_sources: after_sources
+            .difference(&before_sources)
+            .map(|id| (*id).clone())
+            .collect(),
+        removed_sources: before_sources
+            .difference(&after_sources)
+            .map(|id| (*id).clone())
+            .collect(),
         affected,
         manifest_changed: old.manifest_hash != manifest_hash,
     })

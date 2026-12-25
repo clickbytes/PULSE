@@ -1,0 +1,22 @@
+.row { display: flex; align-items: center; gap: 10px; }
+.row.line { flex-wrap: wrap; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.row.line button { text-align: left; white-space: normal; }
+.row.line > .grow { min-width: 110px; }
+.row.strip { flex-wrap: wrap; gap: 6px; }
+.row.head { flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--raised); }
+.row.head button { padding: 6px 9px; }
+/* what the marks of the tree mean, under the tree */
+.row.marks { flex: none; gap: 2px 11px; padding: 5px 12px 6px 20px; border-top: 1px solid var(--line); font-size: 11.5px; }
+.row.marks small { font-size: 11.5px; white-space: nowrap; }
+/* Alt+F: the name of a part of the window */
+.row.tag { flex: none; padding: 5px 12px; border-bottom: 1px dashed var(--accent_text); background: var(--accent_soft); font-size: 11.5px; }
+.row.tag .pill { padding: 1px 7px; font-size: 10.5px; }
+/* contexts, one inside the other */
+.row.context { margin: 0 0 6px; padding: 9px 12px; border-left: 3px solid var(--accent_text); background: var(--raised); }
+.row.context ~ .row.context { margin-left: 22px; }
+.row.context ~ .row.context ~ .row.context { margin-left: 44px; }
+.row.context ~ .row.context ~ .row.context ~ .row.context { margin-left: 66px; }
+.row.context ~ .row.context ~ .row.context ~ .row.context ~ .row.context { margin-left: 88px; }
+/* one paragraph: words and codes follow each other */
+.row-inline { display: block; min-width: 0; line-height: 1.7; overflow-wrap: anywhere; }
+.row-inline .origin-badge { vertical-align: 1px; }

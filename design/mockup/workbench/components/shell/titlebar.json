@@ -1,0 +1,69 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "shell.titlebar",
+  "kind": "shell",
+  "doc": "The top bar: back and forward, search, the warning about made-up data, help.",
+  "input": { "lab": "lab.about" },
+  "state": { "bell": { "type": "flag", "default": false, "doc": "The list of what needs attention is open." } },
+  "commands": ["dialog", "open", "toast"],
+  "view": [
+    {
+      "id": "bar",
+      "type": "TitleBar",
+      "children": [
+        {
+          "id": "back",
+          "type": "Button",
+          "props": { "icon": "back", "variant": "icon", "hint": "{@w.back_hint}" },
+          "on": { "click": [{ "do": "toast", "text": "{@w.back_done}" }] },
+          "plan": { "phase": "done", "status": "built", "pulse": "src/command.rs Navigate::Back" }
+        },
+        {
+          "id": "forward",
+          "type": "Button",
+          "props": { "icon": "arrow", "variant": "icon", "hint": "{@w.forward_hint}" },
+          "on": { "click": [{ "do": "toast", "text": "{@w.forward_done}" }] },
+          "plan": { "phase": "done", "status": "built", "pulse": "src/command.rs Navigate::Forward" }
+        },
+        {
+          "id": "logo",
+          "type": "Logo",
+          "props": { "text": "{@w.logo}" },
+          "plan": { "phase": "done", "status": "built", "pulse": "ui/src/panels.rs logo" }
+        },
+        { "type": "Spacer" },
+        {
+          "id": "command",
+          "type": "CommandCenter",
+          "props": { "label": "{@w.command}", "hint": "{@w.command_hint}" },
+          "on": { "click": [{ "do": "dialog", "id": "palette" }] },
+          "origin": "recorded",
+          "plan": { "phase": "S1", "status": "partial", "pulse": "ui/src/suggest.rs; ui/src/solution/navigation.rs search_keys" }
+        },
+        { "type": "Spacer" },
+        {
+          "id": "synthetic",
+          "type": "StatusItem",
+          "props": { "icon": "alert", "text": "{@w.synthetic}", "tone": "amber", "hint": "{@w.synthetic_hint}" },
+          "origin": "recorded",
+          "plan": { "phase": "S1", "status": "planned", "pulse": "fixtures/seed/manifest.json synthetic: true" }
+        },
+        {
+          "id": "bell",
+          "type": "Button",
+          "props": { "icon": "inbox", "variant": "icon", "hint": "{@w.bell_hint}", "active": { "path": "$bell", "truthy": true } },
+          "on": { "click": [{ "do": "toggle", "state": "$bell" }] },
+          "plan": { "phase": "S4", "status": "planned", "pulse": "src/inbox.rs InboxSnapshot" }
+        },
+        {
+          "id": "help",
+          "type": "Button",
+          "props": { "label": "{@w.help}", "variant": "ghost", "hint": "{@w.help_hint}", "icon": "flask" },
+          "on": { "click": [{ "do": "open", "doc": "Help" }] },
+          "plan": { "phase": "done", "status": "built", "pulse": "ui/src/panels.rs F1 help overlay" }
+        }
+      ],
+      "plan": { "phase": "S1", "status": "partial", "pulse": "ui/src/panels.rs top_bar" }
+    }
+  ]
+}

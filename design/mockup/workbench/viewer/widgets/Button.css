@@ -1,0 +1,8 @@
+.button.primary { padding: 7px 13px; background: var(--accent); color: var(--text); }
+.button.primary:hover { background: color-mix(in srgb, var(--accent) 84%, var(--text)); }
+.button.outline { padding: 6px 10px; border: 1px solid var(--line_strong); background: var(--overlay); }
+.button.outline:hover { background: var(--hover); }
+.button.soft, .button:is(.plain, .ghost).on { background: var(--accent_soft); color: var(--accent_text); }
+.button.soft:hover, .button:is(.plain, .ghost).on:hover { background: color-mix(in srgb, var(--accent_soft) 88%, var(--text)); color: var(--text); }
+.button.link { justify-content: start; padding: 5px 0; color: var(--accent_text); text-align: left; white-space: normal; }
+.breadcrumb .button.link { padding: 3px 4px; }

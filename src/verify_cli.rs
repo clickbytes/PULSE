@@ -3,6 +3,7 @@
 mod editorial;
 mod inbox;
 mod retained;
+mod review_args;
 use pulse::git::{Error, Result};
 use pulse::solution::{Mapping, Workspace};
 use pulse::verification::{paths, Action, Decision, FrozenSample, VerificationStore};
@@ -151,6 +152,7 @@ pub fn run(args: &[String]) -> Result<Value> {
                 },
                 reviewer: take(&mut args, "--actor")?,
                 reason: take(&mut args, "--reason")?,
+                record: review_args::take(&mut args)?,
             },
             _ => return Err(Error(format!("unknown verification operation {action}"))),
         };

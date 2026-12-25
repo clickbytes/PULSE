@@ -1,0 +1,8 @@
+.graph { position: relative; overflow: hidden; background: radial-gradient(var(--line) .8px, transparent 1px) 0 0 / 18px 18px var(--chrome); }
+.graph > svg { display: block; width: 100%; height: clamp(355px, 48vh, 640px); cursor: grab; touch-action: none; }
+.graph text { user-select: none; }
+.graph g[role=button] { cursor: pointer; }
+.graph g[role=button]:hover .halo, .graph g:focus .halo { stroke-width: 3; }
+.graph-zoom { position: absolute; right: 9px; bottom: 9px; border: 1px solid var(--line_strong); border-radius: 5px; background: var(--raised); }
+.graph-zoom button { padding: 5px 9px; }
+@media (min-width: 1450px) { .graph > svg { height: 52vh; } }

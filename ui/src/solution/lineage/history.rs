@@ -1,19 +1,194 @@
 use super::*;
+use crate::solution::look::{self, Ink};
 use experiment::{
-    history::{AuthoredHistory, AuthoredRun, HistoryProjection},
+    history::{AuthoredHistory, AuthoredRelation, AuthoredRun, HistoryProjection},
     Experiment,
 };
 use widgets::{card, disclosure, excerpt, page, show_item};
 
-#[derive(Clone)]
+#[cfg(test)]
+mod tests;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(in crate::solution) struct HistoryTarget {
-    experiment: String,
-    run: String,
+    pub node: String,
+    pub experiment: String,
+    pub run: String,
+    repo: String,
+    contract_digest: String,
+    dataset_digest: String,
+    history_digest: String,
+    claim: pulse::solution::ExperimentRevision,
+}
+
+impl HistoryTarget {
+    fn new(experiment: &Experiment, record: &AuthoredHistory, run: &str) -> Self {
+        Self {
+            node: experiment.node.clone(),
+            experiment: experiment.id.clone(),
+            run: run.into(),
+            repo: experiment.repo.clone(),
+            contract_digest: record.provenance.contract.sha256.clone(),
+            dataset_digest: record.provenance.dataset.sha256.clone(),
+            history_digest: record.provenance.history.sha256.clone(),
+            claim: pulse::solution::ExperimentRevision {
+                alias: experiment.evaluation.claim.alias.clone(),
+                revision: experiment.evaluation.claim.revision,
+            },
+        }
+    }
+
+    fn matches(&self, experiment: &Experiment, record: &AuthoredHistory) -> bool {
+        self.node == experiment.node
+            && self.experiment == experiment.id
+            && self.repo == experiment.repo
+            && self.contract_digest == record.provenance.contract.sha256
+            && self.dataset_digest == record.provenance.dataset.sha256
+            && self.history_digest == record.provenance.history.sha256
+            && self.claim.alias == experiment.evaluation.claim.alias
+            && self.claim.revision == experiment.evaluation.claim.revision
+    }
+
+    pub(in crate::solution) fn declared_run<'a>(
+        &self,
+        experiment: &'a Experiment,
+    ) -> Option<(&'a AuthoredHistory, &'a AuthoredRun)> {
+        let record = declared_history(experiment)?;
+        if !self.matches(experiment, record) {
+            return None;
+        }
+        let run = record.runs.iter().find(|run| run.id == self.run)?;
+        Some((record, run))
+    }
+
+    pub(in crate::solution) fn focus(&self, experiment: &Experiment) -> Option<ExperimentFocus> {
+        let (_, run) = self.declared_run(experiment)?;
+        run_focus(experiment, run).map(|(_, focus)| focus)
+    }
 }
 
 pub(in crate::solution) struct Pick {
     pub target: HistoryTarget,
     pub focus: ExperimentFocus,
+}
+
+fn declared_history(experiment: &Experiment) -> Option<&AuthoredHistory> {
+    match experiment.history.as_ref()? {
+        HistoryProjection::Available(record) => Some(record),
+        HistoryProjection::Unavailable { .. } => None,
+    }
+}
+
+fn claim_identity(experiment: &Experiment) -> String {
+    let claim = &experiment.evaluation.claim;
+    format!("{}@{}", claim.alias, claim.revision)
+}
+
+pub(in crate::solution) fn claim_findings(
+    experiment: &Experiment,
+) -> impl Iterator<Item = &AuthoredRelation> {
+    let claim = claim_identity(experiment);
+    declared_history(experiment)
+        .into_iter()
+        .flat_map(|record| record.runs.iter().map(move |run| (record, run)))
+        .filter_map(move |(record, run)| {
+            record
+                .relations
+                .iter()
+                .find(|relation| relation.source == run.finding && relation.target == claim)
+        })
+}
+
+pub(in crate::solution) fn experiment_runs(
+    experiment: &Experiment,
+) -> impl Iterator<Item = (&AuthoredRun, HistoryTarget)> {
+    declared_history(experiment)
+        .into_iter()
+        .flat_map(move |record| {
+            record
+                .runs
+                .iter()
+                .map(move |run| (run, HistoryTarget::new(experiment, record, &run.id)))
+        })
+}
+
+pub(in crate::solution) fn finding_page(
+    ui: &mut Ui,
+    l: Lang,
+    experiment: &Experiment,
+    finding: &str,
+    restore_focus: bool,
+) -> Option<HistoryTarget> {
+    let caption = l.t("Declared finding", "Zadeklarowany wynik");
+    look::page_title(ui, caption, finding, |_| {});
+    let Some((record, run)) = declared_history(experiment).and_then(|record| {
+        let run = record.runs.iter().find(|run| run.finding == finding)?;
+        Some((record, run))
+    }) else {
+        look::notice(
+            ui,
+            Ink::Amber,
+            "",
+            l.t("Finding unavailable", "Wynik niedostępny"),
+        );
+        return None;
+    };
+    for relation in record
+        .relations
+        .iter()
+        .filter(|relation| relation.source == finding)
+    {
+        let (role, ink) = if relation.role == "supports" {
+            (l.t("Supports", "Wspiera"), Ink::Green)
+        } else {
+            (l.t("Challenges", "Podważa"), Ink::Rose)
+        };
+        look::pill(ui, &format!("{role} · {}", relation.target), ink);
+        ui.label(&relation.qualification);
+    }
+    ui.weak(format!(
+        "{} / {}",
+        experiment.repo, record.provenance.history.path
+    ));
+    let words = format!("{} · {}", l.t("Open run", "Otwórz przebieg"), run.id);
+    let action = look::button(ui, &words, look::ButtonStyle::Soft);
+    if restore_focus {
+        action.request_focus();
+        action.scroll_to_me(None);
+    }
+    action
+        .clicked()
+        .then(|| HistoryTarget::new(experiment, record, &run.id))
+}
+
+pub(in crate::solution) fn run_page(
+    ui: &mut Ui,
+    l: Lang,
+    experiment: &Experiment,
+    target: &HistoryTarget,
+    restore_focus: bool,
+) -> Option<ExperimentFocus> {
+    let caption = l.t("Declared run", "Zadeklarowany przebieg");
+    look::page_title(ui, caption, &target.run, |_| {});
+    let Some((record, run)) = target.declared_run(experiment) else {
+        look::notice(
+            ui,
+            Ink::Amber,
+            "",
+            l.t("Run unavailable", "Przebieg niedostępny"),
+        );
+        return None;
+    };
+    ui.label(format!("{} · {}", experiment.id, run.finding));
+    if let Some(milestone) = record.milestones.iter().find(|row| row.id == run.at) {
+        ui.label(format!("{} · {}", milestone.id, milestone.text));
+    }
+    shared_inputs(ui, l, run);
+    ui.weak(format!(
+        "{} / {}",
+        experiment.repo, record.provenance.history.path
+    ));
+    run_destination(ui, l, experiment, run, restore_focus)
 }
 
 pub(in crate::solution) fn history(
@@ -24,11 +199,13 @@ pub(in crate::solution) fn history(
     focus: Option<&HistoryTarget>,
 ) -> Option<Pick> {
     let history = experiment.history.as_ref()?;
-    let focus = focus.filter(|target| target.experiment == experiment.id);
     let digest = match history {
         HistoryProjection::Available(record) => record.provenance.history.sha256.as_str(),
         HistoryProjection::Unavailable { .. } => "",
     };
+    let focus = focus.filter(|target| {
+        declared_history(experiment).is_some_and(|record| target.matches(experiment, record))
+    });
     ui.push_id(
         (
             "experiment-history",
@@ -62,7 +239,7 @@ pub(in crate::solution) fn history(
                         HistoryProjection::Available(record) => {
                             selected = available(ui, l, experiment, revision, record, focus);
                         }
-                        HistoryProjection::Unavailable { reason } => {
+                        HistoryProjection::Unavailable { reason, .. } => {
                             ui.colored_label(
                                 theme::AMBER(),
                                 l.t(
@@ -75,13 +252,7 @@ pub(in crate::solution) fn history(
                     },
                 );
             }
-            selected.map(|(run, focus)| Pick {
-                target: HistoryTarget {
-                    experiment: experiment.id.clone(),
-                    run,
-                },
-                focus,
-            })
+            selected
         },
     )
     .inner
@@ -94,7 +265,7 @@ fn available(
     revision: &str,
     record: &AuthoredHistory,
     focus: Option<&HistoryTarget>,
-) -> Option<(String, ExperimentFocus)> {
+) -> Option<Pick> {
     let e = &experiment.evaluation;
     ui.strong(l.t("Synthetic history", "Historia syntetyczna"));
     ui.weak(l.t(
@@ -191,7 +362,10 @@ fn available(
                 ui.push_id(&run.id, |ui| {
                     let restore = focus.is_some_and(|target| target.run == run.id);
                     if let Some(next) = run_row(ui, l, experiment, run, restore) {
-                        selected = Some((run.id.clone(), next));
+                        selected = Some(Pick {
+                            target: HistoryTarget::new(experiment, record, &run.id),
+                            focus: next,
+                        });
                     }
                 });
             }
@@ -229,14 +403,27 @@ fn run_row(
     restore_focus: bool,
 ) -> Option<ExperimentFocus> {
     ui.label(format!("{} · {} · {}", run.id, run.finding, run.view));
+    shared_inputs(ui, l, run);
+    run_destination(ui, l, experiment, run, restore_focus)
+}
+
+fn shared_inputs(ui: &mut Ui, l: Lang, run: &AuthoredRun) {
     if let Some(shared) = &run.shared_inputs {
         ui.weak(format!(
             "{} · {shared}",
             l.t("Declared shared inputs", "Zadeklarowane wspólne wejścia")
         ));
     }
+}
 
-    let Some(view) = experiment.evaluation.views.get(&run.view) else {
+fn run_destination(
+    ui: &mut Ui,
+    l: Lang,
+    experiment: &Experiment,
+    run: &AuthoredRun,
+    restore_focus: bool,
+) -> Option<ExperimentFocus> {
+    let Some((view, focus)) = run_focus(experiment, run) else {
         unavailable_view(ui, l);
         return None;
     };
@@ -266,28 +453,36 @@ fn run_row(
     } else {
         format!("{} · {}", l.t("Open view", "Otwórz widok"), run.view)
     };
-    let action = reveal_focus(ui.button(label));
+    let action = look::button(ui, &label, look::ButtonStyle::Soft);
     if restore_focus {
         action.request_focus();
         action.scroll_to_me(None);
     }
-    if !action.clicked() {
-        return None;
-    }
-    let rank = run
-        .sample
-        .as_ref()
-        .and_then(|id| view.ids.iter().position(|candidate| candidate == id));
-    if run.sample.is_some() && rank.is_none() {
-        unavailable_view(ui, l);
-        return None;
-    }
-    Some(ExperimentFocus {
-        id: experiment.id.clone(),
-        view: run.view.clone(),
-        sample: run.sample.clone(),
-        rank,
-    })
+    action.clicked().then_some(focus)
+}
+
+fn run_focus<'a>(
+    experiment: &'a Experiment,
+    run: &AuthoredRun,
+) -> Option<(&'a pulse::rules::View, ExperimentFocus)> {
+    let e = &experiment.evaluation;
+    let view = e.views.get(&run.view)?;
+    let rank = match &run.sample {
+        Some(id) => {
+            e.samples.get(id)?;
+            Some(view.ids.iter().position(|candidate| candidate == id)?)
+        }
+        None => None,
+    };
+    Some((
+        view,
+        ExperimentFocus {
+            id: experiment.id.clone(),
+            view: run.view.clone(),
+            sample: run.sample.clone(),
+            rank,
+        },
+    ))
 }
 
 fn unavailable_view(ui: &mut Ui, l: Lang) {

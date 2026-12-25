@@ -58,6 +58,7 @@ fn action(store: &VerificationStore, phase: &str) -> Action {
             decision: Decision::Accept,
             reviewer: "Reviewer".into(),
             reason: "Frozen observation checked.".into(),
+            record: Default::default(),
         },
         _ => panic!("unknown test phase {phase}"),
     }

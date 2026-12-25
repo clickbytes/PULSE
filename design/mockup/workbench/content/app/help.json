@@ -1,0 +1,98 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The help page: what the words, codes and stages mean.",
+  "origin": "simulated",
+  "source": "Written for this mockup from docs/PLAIN-LANGUAGE-PL.md; not a record of the study",
+  "content": {
+    "title": "Help",
+    "caption": "Plain words for the screens of PULSE",
+    "origin": "simulated",
+    "source": "Written for this mockup from docs/PLAIN-LANGUAGE-PL.md; not a record of the study",
+    "glossary": [
+      { "term": "limit", "meaning": "The largest difference we accept. For claim C-017 it is 0.2%." },
+      { "term": "claim", "meaning": "A sentence about nature that the project wants to support, for example claim C-017." },
+      { "term": "version", "meaning": "A claim can be rewritten. Each rewrite is a new version; the old one is kept." },
+      { "term": "result", "meaning": "What a run found, for example result F-057. It can support a claim or disagree with it." },
+      { "term": "run", "meaning": "One go of a calculation or an experiment, for example run RUN-041." },
+      { "term": "only described", "meaning": "Written in the project’s history file; PULSE has not run or checked it." },
+      { "term": "data set", "meaning": "A file of measurements, for example data set D-031 (the file seed.csv)." },
+      { "term": "point", "meaning": "One row of the data: one value of s and what was measured there, for example point S013." },
+      { "term": "grid", "meaning": "A chosen set of points. The coarse grid has 9 points, the fine grid has 17." },
+      { "term": "rule", "meaning": "How a point is judged: compare with exp(s), and the difference must stay within 0.2%." },
+      { "term": "method", "meaning": "The way the test is done, here the “grid comparison”." },
+      { "term": "hypothesis", "meaning": "An idea the claim is meant to test, for example H-03. This project has no record of it." },
+      { "term": "check", "meaning": "PULSE compares the measured values with the limit, at the points of the claim." },
+      { "term": "within the limit at the points checked", "meaning": "Within the limit at the points checked does not prove it holds everywhere." },
+      { "term": "out of date", "meaning": "The data changed after the check. The old answer is kept but may no longer fit." },
+      {
+        "term": "separate confirmation",
+        "meaning": "A second result that does not rely on the same data points, people, program or way of judging."
+      },
+      {
+        "term": "range narrowed after a failed test",
+        "meaning": "The range of the claim was made smaller after a test failed. The limit was not changed."
+      },
+      { "term": "your judgement", "meaning": "What you decide about a result, with a reason. PULSE never decides it for you." },
+      { "term": "calculated by PULSE", "meaning": "PULSE worked it out from the files. It does not hold a saved record of it." },
+      { "term": "from the files", "meaning": "Written in a file of the project; PULSE only reads it." },
+      { "term": "example only", "meaning": "Made up for this picture to show what a screen could look like." },
+      { "term": "made-up test data", "meaning": "The data of project SEED are invented for trying PULSE; they are not real measurements." },
+      { "term": "◆ in the list on the left", "meaning": "Something here needs your decision." },
+      { "term": "▲ in the list on the left", "meaning": "A point is over the limit." },
+      { "term": "! in the list on the left", "meaning": "A folder was not found on this computer. Nothing was deleted." },
+      { "term": "lab", "meaning": "A set of projects that you open together." }
+    ],
+    "questions": [
+      {
+        "n": "1",
+        "q": "What am I looking at?",
+        "a": "The title says what it is. The grey id after it (for example C-017) is only its name in the files."
+      },
+      {
+        "n": "2",
+        "q": "Can I rely on this?",
+        "a": "Look at the words under “Can I rely on this?” in Details. A grey line means it is not written down."
+      },
+      {
+        "n": "3",
+        "q": "What is wrong or missing?",
+        "a": "Open “Needs attention” at the bottom. Things that are missing can be fixed; things that need your decision need a reason."
+      },
+      {
+        "n": "4",
+        "q": "What should I do now?",
+        "a": "“Continue where you left off” on the Start page, or “To review” on the left: what is waiting for your judgement."
+      },
+      {
+        "n": "5",
+        "q": "What happens if I click?",
+        "a": "A button says what it does. Nothing is final until you give a reason; a draft can always be thrown away."
+      }
+    ],
+    "codes": [
+      { "term": "C", "meaning": "claim, for example C-017" },
+      { "term": "R", "meaning": "a step in the history of a claim, for example R-023" },
+      { "term": "F", "meaning": "result, for example F-057" },
+      { "term": "H", "meaning": "hypothesis, for example H-03" },
+      { "term": "D", "meaning": "data set, for example D-031" },
+      { "term": "RUN", "meaning": "run, for example RUN-041" },
+      { "term": "EXP", "meaning": "experiment, for example EXP-03" },
+      { "term": "S", "meaning": "point, for example S013" },
+      { "term": "v1", "meaning": "version 1 of a claim (v2 is version 2)" }
+    ],
+    "stages": [
+      { "term": "Proposed", "meaning": "The idea is written down. Nothing has been tested yet." },
+      { "term": "Written precisely", "meaning": "The claim is stated so that a test could show it wrong." },
+      { "term": "Preliminary", "meaning": "A limit is set, but no result has been compared with it yet." },
+      { "term": "Supported by results", "meaning": "The results so far agree with the claim." },
+      { "term": "Challenged: a result disagrees", "meaning": "At least one result disagrees with the claim." },
+      { "term": "Rewritten", "meaning": "The claim was changed, for example narrowed to a smaller range." }
+    ],
+    "grid": [
+      {
+        "term": "Grid",
+        "meaning": "The values of s where it was measured: from −0.02 to 0.02 in steps of 0.0025, which is 17 points (S000 to S016). The coarse grid takes every second one: 9 points."
+      }
+    ]
+  }
+}

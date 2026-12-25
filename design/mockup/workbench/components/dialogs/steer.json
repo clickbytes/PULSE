@@ -1,0 +1,67 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "dialogs.steer",
+  "kind": "dialog",
+  "doc": "The person tells the AI what was wrong with its experiments and what to change.",
+  "origin": "simulated",
+  "props": { "about": "value" },
+  "input": { "reasons": "project.followups.reasons", "page": "project.followups.page" },
+  "state": {
+    "reason": { "type": "text", "default": "broken", "doc": "What is wrong: broken, claim or other." },
+    "text": { "type": "text", "default": "", "doc": "The note in the words of the person." }
+  },
+  "commands": ["hide", "open", "show", "steer"],
+  "view": [
+    {
+      "id": "box",
+      "type": "Dialog",
+      "props": { "title": "{@w.box}" },
+      "on": { "close": [{ "do": "hide" }] },
+      "plan": {
+        "phase": "S5",
+        "status": "planned",
+        "pulse": "none: PULSE runs no AI yet",
+        "note": "What the AI does is an example (O40). A yes is needed where docs/UI-FRAMEWORK-PL.md §7 says so."
+      },
+      "children": [
+        { "type": "Text", "props": { "text": "{@about}", "style": "p" } },
+        {
+          "id": "reason",
+          "type": "Segmented",
+          "props": {
+            "value": "$reason",
+            "options": [
+              { "value": "broken", "label": "{@reasons.broken}" },
+              { "value": "claim", "label": "{@reasons.claim}" },
+              { "value": "other", "label": "{@reasons.other}" }
+            ]
+          },
+          "on": { "change": [{ "do": "set", "state": "$reason", "value": "@event.value" }] }
+        },
+        { "type": "Text", "props": { "text": "{@w.what}", "style": "p" } },
+        { "id": "text", "type": "TextArea", "props": { "value": "$text", "rows": 4, "label": "{@w.what}" } },
+        { "type": "Text", "props": { "text": "{@w.kept}", "style": "small", "tone": "muted" } },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            {
+              "id": "save",
+              "type": "Button",
+              "props": { "label": "{@w.save}", "variant": "primary", "disabled": { "not": { "path": "$text", "truthy": true } } },
+              "on": {
+                "click": [
+                  { "do": "steer", "text": "$text", "reason": "$reason" },
+                  { "do": "hide" },
+                  { "do": "show", "panel": "work" },
+                  { "do": "open", "doc": "@page" }
+                ]
+              }
+            },
+            { "id": "cancel", "type": "Button", "props": { "label": "{@w.cancel}", "variant": "outline" }, "on": { "click": [{ "do": "hide" }] } }
+          ]
+        }
+      ]
+    }
+  ]
+}

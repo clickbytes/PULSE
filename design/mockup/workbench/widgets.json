@@ -1,0 +1,206 @@
+{
+  "$schema": "schema.json#/$defs/widgets",
+  "doc": "What a component may ask of each widget: its props, slots and events. A type that ends with ! must be given. What a widget may read and do is its context, viewer/core/cx.js.",
+  "types": {
+    "text": "a text for people; its letters come from words/en.json",
+    "cond": "a condition",
+    "flag": "true or false",
+    "number": "a number, or a path to one",
+    "path": "a path to a value",
+    "state": "a path to the own state of the component; the widget changes it",
+    "icon": "a name of theme/icons.json",
+    "color": "a colour, a tone or a kind of theme/tokens.json",
+    "mark": "a mark of theme/tokens.json",
+    "origin": "an origin of theme/tokens.json",
+    "name": "a fixed name, or {a path} to one",
+    "a|b|c": "one of these names, or {a path} to one",
+    "list": "a fixed list",
+    "options": "[{value, label}]",
+    "columns": "[{title, text, align, wrap, tone, when}]",
+    "series": "[{name, field or curve, a, every, when}]"
+  },
+  "widgets": {
+    "Workbench": {
+      "props": {
+        "showLeft": "cond!",
+        "showRight": "cond!",
+        "showBottom": "cond!",
+        "bottomLarge": "cond!",
+        "leftWidth": "number!",
+        "rightWidth": "number!",
+        "bottomHeight": "number!"
+      },
+      "slots": ["top", "rail", "left", "center", "bottom", "right", "status", "overlay"]
+    },
+    "TitleBar": { "props": {}, "children": true },
+    "StatusBar": { "props": {}, "children": true },
+    "ActivityBar": { "props": {}, "slots": ["bottom"], "children": true },
+    "ActivityItem": {
+      "props": { "icon": "icon!", "label": "text!", "shortcut": "text", "active": "cond" },
+      "slots": ["badge"],
+      "events": { "click": [] }
+    },
+    "SidePanel": { "props": { "side": "left|right!", "title": "text!" }, "slots": ["tools"], "children": true },
+    "Panel": { "props": {}, "slots": ["tabs", "tools"], "children": true },
+    "PanelTab": { "props": { "label": "text!", "active": "cond" }, "slots": ["badge"], "events": { "click": [] } },
+    "PanelSection": { "props": { "label": "text!", "count": "text", "countTone": "color", "hint": "text" } },
+    "EditorArea": { "props": {}, "children": true },
+    "EditorGroup": { "props": { "key": "name!", "active": "cond" }, "slots": ["tabs", "tools", "path"], "children": true, "events": { "focus": [] } },
+    "EditorTab": {
+      "props": { "icon": "icon!", "label": "text!", "color": "color", "active": "cond" },
+      "slots": ["close"],
+      "events": { "click": [] }
+    },
+    "Breadcrumb": { "props": {}, "children": true },
+    "ViewPane": { "props": { "title": "text!", "count": "text", "folded": "state", "grow": "flag" }, "children": true },
+    "Dialog": { "props": { "title": "text!", "kind": "form|search" }, "children": true, "events": { "close": [] } },
+    "Toast": { "props": { "text": "text!" } },
+    "Stack": { "props": { "style": "page|feed|head", "gap": "number", "scroll": "flag", "maxHeight": "number" }, "children": true },
+    "Row": {
+      "props": { "style": "tools|line|strip|head|inline|marks|tag|context", "align": "center|baseline", "gap": "number", "wrap": "flag" },
+      "children": true
+    },
+    "Columns": { "props": { "widths": "list!", "gap": "number!" }, "children": true },
+    "Spacer": { "props": {} },
+    "Hairline": { "props": {} },
+    "Card": { "props": { "icon": "icon!", "title": "text!", "count": "text" }, "slots": ["tools"], "children": true },
+    "Shade": { "props": {}, "children": true },
+    "Text": { "props": { "text": "text!", "style": "h2|p|small|bold|grow", "tone": "color" } },
+    "Label": { "props": { "text": "text!" } },
+    "Term": { "props": { "label": "text!", "meaning": "text!" } },
+    "Formula": { "props": { "text": "text!" } },
+    "Diff": { "props": { "kind": "minus|plus|same!", "text": "text!" } },
+    "Empty": { "props": { "text": "text!" } },
+    "Kbd": { "props": { "keys": "text!" } },
+    "KeyValue": { "props": { "key": "text!", "value": "text!" }, "slots": ["after"] },
+    "Notice": { "props": { "tone": "warn|info|ok", "icon": "icon!", "caption": "text!", "title": "text!", "text": "text!" }, "slots": ["tools"] },
+    "PageTitle": { "props": { "caption": "text!", "title": "text!" }, "slots": ["stats", "tools"] },
+    "Stat": { "props": { "tone": "color", "value": "text!", "label": "text!" } },
+    "Legend": { "props": { "items": "path!" } },
+    "Logo": { "props": { "text": "text!" } },
+    "Icon": { "props": { "name": "icon!", "tone": "color" } },
+    "Token": { "props": { "text": "text!", "color": "color" }, "events": { "click": [] } },
+    "Pill": { "props": { "text": "text!", "tone": "color" } },
+    "Count": { "props": { "value": "text!" } },
+    "Badge": { "props": { "text": "text!", "hint": "text" } },
+    "Mark": { "props": { "mark": "mark!", "hint": "text" } },
+    "OriginBadge": { "props": { "origin": "origin!", "source": "text" } },
+    "Button": {
+      "props": {
+        "label": "text",
+        "hint": "text",
+        "icon": "icon",
+        "variant": "plain|primary|outline|soft|ghost|link|icon|menu",
+        "active": "cond",
+        "disabled": "cond"
+      },
+      "events": { "click": [] }
+    },
+    "TextInput": { "props": { "value": "state!", "placeholder": "text", "label": "text" }, "events": { "change": ["value"] } },
+    "TextArea": { "props": { "value": "state!", "rows": "number!", "placeholder": "text", "label": "text" }, "events": { "change": ["value"] } },
+    "Select": { "props": { "value": "path!", "options": "options!", "label": "text" }, "events": { "change": ["value"] } },
+    "Segmented": { "props": { "value": "path!", "options": "options!" }, "events": { "change": ["value"] } },
+    "Slider": {
+      "props": { "value": "path!", "min": "number!", "max": "number!", "step": "number!", "label": "text" },
+      "events": { "change": ["value"] }
+    },
+    "CommandCenter": { "props": { "label": "text!", "hint": "text" }, "events": { "click": [] } },
+    "StatusItem": { "props": { "text": "text!", "icon": "icon", "tone": "color", "hint": "text" }, "events": { "click": [] } },
+    "Tree": { "props": { "label": "text!" }, "children": true },
+    "TreeItem": {
+      "props": {
+        "icon": "icon!",
+        "label": "text!",
+        "level": "number",
+        "description": "text",
+        "color": "color",
+        "key": "name",
+        "strong": "cond",
+        "muted": "cond",
+        "twisty": "cond",
+        "expanded": "cond",
+        "selected": "cond",
+        "mark": "mark",
+        "markCount": "text",
+        "markHint": "text",
+        "innerMark": "mark",
+        "innerHint": "text",
+        "kind": "text",
+        "summary": "text",
+        "summaryOrigin": "origin",
+        "exact": "text",
+        "exactLabel": "text",
+        "cardOpen": "cond"
+      },
+      "slots": ["after"],
+      "events": { "click": [], "fold": [] }
+    },
+    "Table": {
+      "props": { "rows": "path!", "as": "name!", "columns": "columns!", "selected": "cond", "where": "cond", "maxHeight": "number" },
+      "events": { "click": ["row", "i"] }
+    },
+    "ResultRow": {
+      "props": {
+        "icon": "icon!",
+        "label": "text!",
+        "detail": "text",
+        "color": "color",
+        "right": "text",
+        "level": "number",
+        "selected": "cond",
+        "origin": "origin",
+        "source": "text"
+      },
+      "events": { "click": [] }
+    },
+    "PaletteList": {
+      "props": { "value": "state!", "mode": "text", "placeholder": "text" },
+      "children": true,
+      "events": { "change": ["value"], "enter": ["value"] }
+    },
+    "CheckItem": {
+      "props": { "state": "name!", "label": "text!", "detail": "text", "kind": "text", "level": "number", "expanded": "cond" },
+      "events": { "click": [], "run": [] }
+    },
+    "ProblemRow": {
+      "props": { "severity": "error|warning|info|tension!", "message": "text!", "location": "text", "origin": "origin", "selected": "cond" },
+      "events": { "click": [], "dblclick": [], "fixes": [] }
+    },
+    "TrustItem": {
+      "props": {
+        "state": "recorded|computed|declared|notrecorded|na|warn!",
+        "label": "text!",
+        "value": "text",
+        "origin": "origin",
+        "source": "text",
+        "note": "text",
+        "stateLabel": "text"
+      },
+      "events": { "click": [] }
+    },
+    "Timeline": { "props": {}, "children": true },
+    "TimelineItem": { "props": { "token": "text!", "title": "text!", "text": "text!", "selected": "cond" }, "events": { "click": [] } },
+    "ProvenanceStack": { "props": { "frames": "path!", "selected": "path" }, "events": { "click": ["frame", "i"], "dblclick": ["frame", "i"] } },
+    "HoverCard": { "props": { "title": "text!", "kind": "text", "color": "color" }, "children": true },
+    "Peek": { "props": { "title": "text!", "color": "color" }, "children": true, "events": { "open": [], "close": [] } },
+    "QuickFix": { "props": { "title": "text!" }, "children": true },
+    "CodeLens": { "props": {}, "children": true },
+    "Plot": {
+      "props": { "rows": "path!", "x": "name!", "series": "series!", "selected": "path", "limit": "number" },
+      "events": { "point": ["row", "i"] }
+    },
+    "Graph": {
+      "props": {
+        "graph": "path!",
+        "records": "path",
+        "focus": "path",
+        "edge": "path",
+        "isolated": "cond",
+        "zoom": "state!",
+        "panX": "state!",
+        "panY": "state!"
+      },
+      "events": { "node": ["id"], "edge": ["i"] }
+    }
+  }
+}

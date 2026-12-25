@@ -1,0 +1,12 @@
+.quick-fix {
+  position: fixed; bottom: 30px; left: 336px; z-index: 40; width: min(560px, 56vw); max-height: 62vh; overflow: auto;
+  border: 1px solid var(--line_strong); border-radius: 5px; background: var(--overlay); box-shadow: var(--lifted); font-size: 12.5px;
+}
+.quick-fix-head { display: flex; align-items: center; gap: 7px; padding: 6px 10px; border-bottom: 1px solid var(--line); color: var(--text_2); font-size: 11px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; }
+.quick-fix-head .glyph { width: 15px; height: 15px; color: var(--amber); }
+/* each thing to do is a name with a line of explanation under it */
+.quick-fix-body { display: flex; flex-direction: column; padding: 2px 0; }
+.quick-fix-body > button { display: block; width: 100%; padding: 8px 14px 0; border-radius: 0; background: none; color: var(--text); font-size: 13px; font-weight: 600; text-align: left; white-space: normal; }
+.quick-fix-body > small { display: block; padding: 2px 14px 8px; line-height: 1.4; }
+.quick-fix-body > button:hover, .quick-fix-body > button:hover + small { background: var(--selected); }
+.quick-fix-body > small + button { border-top: 1px solid var(--line); }

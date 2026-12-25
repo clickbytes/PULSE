@@ -1,0 +1,34 @@
+/* How the same widgets sit in a narrower place. The place decides this, the widget does not know where it stands. */
+
+/* a pane at the side: rows wrap, loose lines get the inset of a tree row */
+.view-pane-body > span, .view-pane-body > small { display: block; margin: 3px 12px; line-height: 1.4; }
+.view-pane-body > p, .view-pane-body > .stack > .text { margin: 3px 12px; }
+.view-pane-body > .row.tools, .view-pane-body > .row.line, .view-pane-body > .key-value { flex-wrap: wrap; gap: 6px 8px; margin: 4px 12px; }
+.view-pane-body .label { margin: 8px 12px 2px; }
+.view-pane-body > button { margin: 4px 12px; }
+.view-pane-body > .origin-badge { display: flex; width: max-content; margin: 3px 12px; }
+.view-pane-body > .stack { overflow: visible !important; }
+.view-pane-body input[type=text] { display: block; width: calc(100% - 24px); margin: 6px 12px; }
+.window-left .result-row { flex-wrap: wrap; align-items: flex-start; row-gap: 0; padding-top: 4px; padding-bottom: 4px; }
+.window-left .result-row-name { flex: 1 1 calc(100% - 40px); white-space: normal; }
+.window-left .result-row-text { flex: 1 1 100%; padding-left: 23px; white-space: normal; }
+.window-left .pill { max-width: 100%; line-height: 1.3; white-space: normal; }
+
+/* Details */
+.window-right .view-pane-body > * { overflow-wrap: anywhere; }
+.window-right .view-pane-body > b, .window-right .view-pane-body > .row-inline { display: block; margin: 3px 12px; }
+.window-right .token { padding: 2px 6px; border-radius: 3px; letter-spacing: normal; }
+.side-panel.right .hairline { margin: 4px 0; }
+.side-panel.right .label { margin: 8px 0 0; font-weight: 700; line-height: 1.4; letter-spacing: .7px; }
+.side-panel.right .row.line, .side-panel.right .key-value { padding: 5px 0; font-size: 12.5px; }
+
+/* the panel at the bottom */
+.panel-body > .stack { display: flex; flex-direction: column; overflow: visible !important; }
+.panel-body > .stack > p, .panel-body > .stack > small { display: block; margin: 3px 12px; line-height: 1.4; }
+.panel-body .row.line, .panel-body .key-value { gap: 10px; padding: 6px 0; }
+.panel-body > .stack > .row.line { flex-wrap: wrap; margin: 3px 12px; }
+.panel-body .row.line p { margin: 0; }
+.panel-body .row.tools { gap: 8px; padding: 3px 12px 6px 36px; }
+.panel-body > .stack > .row.tools { margin: 3px 12px; }
+.panel-body .card { padding: 2px 14px 8px; border: 0; border-radius: 0; background: none; }
+.panel-body .card-head { gap: 8px; padding: 6px 0; }

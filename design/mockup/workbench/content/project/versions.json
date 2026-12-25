@@ -1,0 +1,183 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The versions of the claim, what differs between them, and the order of events.",
+  "origin": "declared",
+  "source": "fixtures/seed/history.json",
+  "content": {
+    "title": "Claim C-017 · version 1 ↔ version 2",
+    "items": [
+      {
+        "chip": "Claim C-017, version 1",
+        "rev": "version 1",
+        "milestone": "step R-014 · Supported (described)",
+        "milestoneText": "Coarse scan within tolerance on sampled points.",
+        "scope": "sampled points",
+        "scopeSource": "fixtures/seed/history.json revision_history[0]",
+        "statement": "No statement is written down for version 1. The file records only where it applies.",
+        "statementOrigin": "absent",
+        "statementSource": "fixtures/seed/history.json revision_history[0]",
+        "protoStatement": "Example wording for this mockup: Relative deviation is at most 0.2% over all sampled s.",
+        "criterion": "The limit was written down at step R-009; its value is not written down for version 1.",
+        "criterionOrigin": "declared",
+        "criterionSource": "fixtures/seed/history.json milestones[2]",
+        "evidence": "No result is linked to version 1: the links in the history file refer to version 2.",
+        "evidenceOrigin": "absent",
+        "evidenceSource": "fixtures/seed/history.json relations",
+        "timing": {
+          "id": "t-scope1",
+          "what": "scope",
+          "rev": "@1",
+          "label": "order declared",
+          "tone": "muted",
+          "short": "order declared",
+          "detail": "Scope @1 (R-014) comes from the declared history only; the file does not say which result it followed.",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json revision_history[0]",
+          "doc": "Timeline"
+        },
+        "criterionTiming": {
+          "label": "Decided before the results were seen · steps R-009 → R-014",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json milestones[2], [3]"
+        }
+      },
+      {
+        "chip": "Claim C-017, version 2",
+        "rev": "version 2",
+        "milestone": "step R-023 · Rewritten (described)",
+        "milestoneText": "Scope restricted to the interval [-0.02, 0.02].",
+        "scope": "the whole range from −0.02 to 0.02",
+        "scopeSource": "fixtures/seed/history.json revision_history[1]",
+        "statement": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+        "statementOrigin": "recorded",
+        "statementSource": "fixtures/seed/manifest.json claim.text",
+        "protoStatement": "",
+        "criterion": "the difference from exp(s) is at most 0.2% (rule ‘compare with exp(s), limit 0.2%’)",
+        "criterionOrigin": "recorded",
+        "criterionSource": "fixtures/seed/manifest.json rule, threshold, comparison",
+        "evidence": "F-042 supports it (only some of the points); F-057 disagrees (point S013).",
+        "evidenceOrigin": "declared",
+        "evidenceSource": "fixtures/seed/history.json relations[0], [1]",
+        "timing": {
+          "id": "t-scope2",
+          "what": "scope",
+          "rev": "@2",
+          "label": "after data · R-019 → R-023",
+          "tone": "amber",
+          "short": "after data",
+          "detail": "Scope @2 (R-023) was written after R-019, a result that showed a violation outside the later domain. Raw file unavailable.",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json milestones[4], milestones[5], revision_history[1] (the order is declared, not recorded by PULSE)",
+          "doc": "Timeline"
+        },
+        "criterionTiming": {
+          "label": "Decided before the results were seen · steps R-009 → R-014",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json milestones[2], [3]"
+        }
+      }
+    ],
+    "diff": [
+      {
+        "kind": "minus",
+        "text": "Removed: sampled points",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json revision_history[0]",
+        "field": "Where it applies",
+        "about": "text"
+      },
+      {
+        "kind": "plus",
+        "text": "Added: the whole range from −0.02 to 0.02",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json revision_history[1]",
+        "field": "Where it applies",
+        "about": "text"
+      },
+      {
+        "kind": "minus",
+        "text": "Removed: (no statement is written down for version 1)",
+        "origin": "absent",
+        "source": "fixtures/seed/history.json revision_history[0]",
+        "field": "What it says",
+        "about": "text"
+      },
+      {
+        "kind": "plus",
+        "text": "Added: For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json claim.text",
+        "field": "What it says",
+        "about": "text"
+      },
+      {
+        "kind": "minus",
+        "text": "Removed: limit written down at step R-009, value not written down for version 1",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[2]",
+        "field": "How it is tested",
+        "about": "text"
+      },
+      {
+        "kind": "plus",
+        "text": "Added: the difference from exp(s) is at most 0.2% (rule ‘compare with exp(s), limit 0.2%’)",
+        "origin": "recorded",
+        "source": "fixtures/seed/manifest.json rule",
+        "field": "How it is tested",
+        "about": "text"
+      },
+      {
+        "kind": "plus",
+        "text": "Added: F-042 supports it (only some of the points)",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[0]",
+        "field": "Results",
+        "about": "results"
+      },
+      {
+        "kind": "plus",
+        "text": "Added: F-057 disagrees (point S013)",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[1]",
+        "field": "Results",
+        "about": "results"
+      }
+    ],
+    "resultsNote": "Each result is linked to one version. Results F-042 and F-057 belong to version 2. Whether they say anything about version 1 is for a person to decide.",
+    "short": [
+      { "token": "version 2", "text": "the whole range · since step R-023 · current", "tone": "", "compare": true },
+      {
+        "timing": {
+          "label": "Range narrowed after a failed test (steps R-019 → R-023)",
+          "tone": "amber",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json milestones[4], milestones[5], revision_history[1] (the order is declared, not recorded by PULSE)"
+        },
+        "text": "where it applies, version 2",
+        "tone": "muted"
+      },
+      {
+        "timing": {
+          "label": "Decided before the results were seen · steps R-009 → R-014",
+          "tone": "muted",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json milestones[2], milestones[3] (the order is declared)"
+        },
+        "text": "how it is tested (step R-009)",
+        "tone": "muted"
+      },
+      {
+        "token": "version 1",
+        "timing": {
+          "label": "Order only described",
+          "tone": "muted",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json revision_history[0]"
+        },
+        "text": "sampled points · since step R-014",
+        "tone": ""
+      }
+    ],
+    "rule": "“Range narrowed after a failed test” means: the range of the claim was made smaller after a test failed. The limit was not changed (it was set at step R-009, before the first comparison). PULSE would work this out from the order in which things were saved; for SEED only the order described in the history file exists, so it is shown as described."
+  }
+}

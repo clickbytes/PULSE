@@ -1,0 +1,16 @@
+.problem-row { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 24px; padding: 2px 12px 2px 36px; color: var(--text_2); font-size: 13px; }
+.problem-row:hover { background: var(--hover); }
+.problem-row.on { background: var(--selected); color: var(--text); }
+.problem-row-sign { display: inline-flex; flex: none; }
+.problem-row-sign .glyph { width: 15px; height: 15px; }
+.problem-row-sign.error { color: var(--rose); }
+.problem-row-sign.warning { color: var(--amber); }
+.problem-row-sign.info { color: var(--blue); }
+.problem-row-sign.tension { color: var(--kind_claim); }
+.problem-row-sign.tension .glyph { stroke-width: 1; }
+/* the place gives way before the message does */
+.problem-row-text { flex: 0 1 auto; min-width: 0; }
+.problem-row-place { flex: 0 100 auto; min-width: 0; color: var(--text_3); font: 11.5px var(--mono); }
+.problem-row-fixes { min-width: 20px; height: 20px; padding: 2px; border-radius: 3px; color: var(--amber); opacity: 0; }
+.problem-row-fixes .glyph { width: 15px; height: 15px; }
+.problem-row:hover .problem-row-fixes, .problem-row.on .problem-row-fixes, .problem-row-fixes:focus-visible { opacity: 1; }

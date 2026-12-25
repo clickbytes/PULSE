@@ -1,0 +1,105 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.history",
+  "kind": "panel",
+  "doc": "What changed since the last look, and the versions of the claim.",
+  "origin": "declared",
+  "input": { "changes": "lab.changes", "seen": "lab.seenAt", "claim": "project.claim.id", "versions": "project.versions", "steps": "project.steps" },
+  "commands": ["go", "markSeen", "open"],
+  "badge": [{ "type": "Badge", "props": { "text": "{@changes.items|count}" } }],
+  "view": [
+    {
+      "id": "changes",
+      "type": "ViewPane",
+      "props": { "title": "{@w.changes}", "count": "{@changes.items|count}" },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            {
+              "id": "mark",
+              "type": "Button",
+              "props": { "label": "{@w.mark}", "variant": "primary", "hint": "{@w.mark_hint}" },
+              "on": { "click": [{ "do": "markSeen" }] },
+              "origin": "recorded",
+              "plan": { "phase": "S4", "status": "planned", "pulse": "ui/src/solution/visits.rs Visit::from_snapshot" }
+            },
+            { "type": "Text", "props": { "text": "{@w.you_last_looked_at}", "style": "small", "tone": "muted" }, "origin": "simulated" }
+          ]
+        },
+        { "type": "Text", "props": { "text": "{@w.compared_with}", "style": "small", "tone": "muted" }, "origin": "simulated" },
+        { "type": "OriginBadge", "props": { "origin": "{@changes.since.origin}", "source": "{@changes.since.note}" }, "origin": "simulated" },
+        {
+          "type": "Repeat",
+          "props": { "over": "@changes.items", "as": "c" },
+          "template": [
+            {
+              "type": "ResultRow",
+              "props": { "icon": "{@c.icon}", "label": "{@c.text}", "detail": "{@c.detail}", "origin": "{@c.origin}", "source": "{@c.source}" },
+              "on": { "click": [{ "do": "go", "to": "@c.opens" }] }
+            }
+          ],
+          "origin": "declared"
+        }
+      ],
+      "origin": "declared"
+    },
+    {
+      "id": "versions",
+      "type": "ViewPane",
+      "props": { "title": "{@w.versions}", "count": "{@versions.items|count}" },
+      "children": [
+        {
+          "type": "Repeat",
+          "props": { "over": "@versions.short", "as": "v" },
+          "template": [
+            {
+              "type": "Row",
+              "props": { "style": "line", "wrap": true },
+              "children": [
+                { "type": "Token", "when": { "path": "@v.token", "truthy": true }, "props": { "text": "{@v.token}", "color": "kind_claim" } },
+                {
+                  "type": "Pill",
+                  "when": { "all": [{ "path": "@v.timing", "truthy": true }, { "not": { "path": "@v.token", "truthy": true } }] },
+                  "props": { "text": "{@v.timing.label}", "tone": "{@v.timing.tone}" }
+                },
+                { "type": "Text", "props": { "text": "{@v.text}", "style": "small", "tone": "{@v.tone}" } },
+                { "type": "Spacer" },
+                {
+                  "id": "compare",
+                  "type": "Button",
+                  "when": { "path": "@v.compare", "truthy": true },
+                  "props": { "label": "{@w.compare}", "variant": "soft" },
+                  "on": { "click": [{ "do": "open", "doc": "Compare", "select": { "id": "@claim" } }] },
+                  "origin": "declared",
+                  "plan": { "phase": "S3", "status": "planned", "pulse": "src/solution/compare.rs; ui/src/solution/comparison.rs" }
+                },
+                {
+                  "type": "Pill",
+                  "when": { "all": [{ "path": "@v.timing", "truthy": true }, { "path": "@v.token", "truthy": true }] },
+                  "props": { "text": "{@v.timing.label}", "tone": "{@v.timing.tone}" }
+                },
+                {
+                  "type": "OriginBadge",
+                  "when": { "path": "@v.timing", "truthy": true },
+                  "props": { "origin": "{@v.timing.origin}", "source": "{@v.timing.source}" }
+                }
+              ],
+              "origin": "declared"
+            }
+          ]
+        },
+        { "type": "Text", "props": { "text": "{@versions.rule}", "style": "small", "tone": "muted" }, "origin": "declared" },
+        {
+          "id": "timeline",
+          "type": "Button",
+          "props": { "label": "{@w.timeline}", "variant": "link" },
+          "on": { "click": [{ "do": "open", "doc": "Timeline", "select": { "id": "@claim" } }] },
+          "origin": "declared"
+        }
+      ],
+      "origin": "declared"
+    }
+  ]
+}

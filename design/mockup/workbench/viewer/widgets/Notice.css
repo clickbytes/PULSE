@@ -1,0 +1,6 @@
+.notice { padding: 12px 15px; border-bottom: 1px solid var(--line); }
+.notice.warn { background: color-mix(in srgb, var(--amber) 11%, var(--panel)); }
+.notice .caption { display: flex; align-items: center; gap: 6px; color: var(--ink); }
+.notice h3 { margin: 7px 0 4px; }
+.notice p { color: var(--text_2); font-size: 12px; }
+.notice-tools { display: flex; align-items: center; gap: 6px; margin-top: 11px; }

@@ -1,0 +1,2 @@
+.key-value { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.key-value > .grow { min-width: 110px; }

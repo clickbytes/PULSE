@@ -1,0 +1,1 @@
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 10px 14px; border-block: 1px solid var(--line); color: var(--text_3); font-size: 11px; }

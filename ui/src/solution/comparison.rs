@@ -8,15 +8,27 @@ use widgets::{card, identifier, reveal_focus, Lang};
 enum Entry {
     Setup,
     Research,
+    Resume,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(in crate::solution) struct RetainedComparison {
+    path: PathBuf,
+    session: String,
+    receipt_hash: String,
+}
+
+#[derive(Clone)]
 pub(super) struct ComparisonPanel {
     file: String,
     session: String,
     workspace_session: String,
-    diff: DocumentComparison,
+    diff: Arc<DocumentComparison>,
     entry: Entry,
     focus_close: Cell<Option<u64>>,
+    retained: Option<RetainedComparison>,
+    applied_at: Option<(std::sync::Weak<SolutionView>, pulse::command::Location)>,
 }
 
 pub(super) struct ArchiveFailure {
@@ -24,6 +36,7 @@ pub(super) struct ArchiveFailure {
     location: pulse::command::Location,
     file: String,
     reason: Error,
+    resume: bool,
 }
 
 impl Studio {
@@ -45,7 +58,7 @@ impl Studio {
             return;
         }
         let file = self.save_path.trim().to_owned();
-        self.read_comparison(w, file, key, sample, Entry::Setup);
+        self.read_comparison(w, file, key, sample, Entry::Setup, None);
     }
 
     pub(super) fn compare_archive(&mut self, w: &Arc<SolutionView>, file: String) {
@@ -76,6 +89,26 @@ impl Studio {
             key.clone(),
             selection.sample.clone(),
             Entry::Research,
+            None,
+        );
+    }
+
+    pub(super) fn resume_archive_comparison(
+        &mut self,
+        w: &Arc<SolutionView>,
+        location: pulse::command::Location,
+        saved: RetainedComparison,
+    ) {
+        let Some(key) = location.document.clone() else {
+            return;
+        };
+        self.read_comparison(
+            w,
+            saved.path.display().to_string(),
+            key,
+            location.sample.clone(),
+            Entry::Resume,
+            Some((location, saved)),
         );
     }
 
@@ -86,19 +119,28 @@ impl Studio {
         key: String,
         sample: Option<String>,
         entry: Entry,
+        restore: Option<(pulse::command::Location, RetainedComparison)>,
     ) {
         let current = w.clone();
         let maps = (entry == Entry::Setup).then(|| self.prefs.maps.clone());
-        let archive_location = (entry == Entry::Research).then(|| self.nav.current.clone());
+        let archive_location = restore
+            .as_ref()
+            .map(|(loc, _)| loc.clone())
+            .or_else(|| (entry == Entry::Research).then(|| self.nav.current.clone()));
         self.comparison = None;
         self.run(move || {
             let empty = Mapping::default();
+            let mut retained = None;
+            let authorized_path = match &restore {
+                Some((_, saved)) => saved.path.clone(),
+                None => std::path::absolute(&file)?,
+            };
             let result = current.compare_document_receipt_with(
-                Path::new(&file),
+                &authorized_path,
                 &key,
                 sample.as_deref(),
                 |r| {
-                    if entry == Entry::Research && !r.retained {
+                    if entry != Entry::Setup && !r.retained {
                         return Err(Error(
                             "document archive comparison requires a retained receipt".into(),
                         ));
@@ -108,6 +150,18 @@ impl Studio {
                         || m.solution_id != current.manifest.solution_id
                     {
                         return Err(Error("different solution identity".into()));
+                    }
+                    if r.retained {
+                        retained = Some(RetainedComparison {
+                            path: authorized_path.clone(),
+                            session: r.session.clone(),
+                            receipt_hash: digest(&serde_json::to_vec(r)?),
+                        });
+                    }
+                    if let Some((_, saved)) = &restore {
+                        if retained.as_ref() != Some(saved) {
+                            return Err(Error("the comparison archive changed".into()));
+                        }
                     }
                     Ok(maps
                         .as_ref()
@@ -123,6 +177,7 @@ impl Studio {
                         location,
                         file,
                         reason,
+                        resume: entry == Entry::Resume,
                     })));
                 }
                 (Err(reason), None) => return Err(reason),
@@ -131,9 +186,11 @@ impl Studio {
                 file,
                 session,
                 workspace_session: current.receipt.session.clone(),
-                diff,
+                diff: Arc::new(diff),
                 entry,
                 focus_close: Cell::new(None),
+                retained,
+                applied_at: restore.map(|(location, _)| (Arc::downgrade(&current), location)),
             })))
         })
     }
@@ -156,6 +213,28 @@ impl Studio {
         failure: ArchiveFailure,
         ctx: &egui::Context,
     ) {
+        if failure.resume {
+            if self
+                .workspace
+                .as_ref()
+                .is_some_and(|workspace| Arc::as_ptr(workspace) == failure.workspace.as_ptr())
+                && self.workbench.active_compare_location() == Some(&failure.location)
+            {
+                let l = Lang(self.prefs.pl);
+                let reason = format!(
+                    "{} · {}",
+                    l.t(
+                        "Could not reopen the pinned comparison archive",
+                        "Nie można otworzyć przypiętego archiwum porównania",
+                    ),
+                    failure.reason.0,
+                );
+                let mut workbench = std::mem::take(&mut self.workbench);
+                self.resume_unavailable(reason, &mut workbench);
+                self.workbench = workbench;
+            }
+            return;
+        }
         if self.nav.current != failure.location
             || !self
                 .workspace
@@ -172,6 +251,18 @@ impl Studio {
     }
 
     pub(super) fn compared_document(&mut self, panel: Box<ComparisonPanel>, ctx: &egui::Context) {
+        if let Some((pin, location)) = &panel.applied_at {
+            if self
+                .workspace
+                .as_ref()
+                .is_some_and(|w| Arc::as_ptr(w) == pin.as_ptr())
+                && self.workbench.active_compare_location() == Some(location)
+            {
+                self.workbench.remember_comparison(location, &panel);
+                self.comparison = Some(panel);
+            }
+            return;
+        }
         if !self
             .workspace
             .as_ref()
@@ -207,14 +298,31 @@ impl ComparisonPanel {
         sample: Option<&str>,
     ) -> Result<Outcome> {
         let diff = current.compare_document(&prior, key, sample)?;
+        let retained = prior
+            .receipt
+            .retained
+            .then(|| -> Result<_> {
+                Ok(RetainedComparison {
+                    path: std::path::absolute(&file)?,
+                    session: prior.receipt.session.clone(),
+                    receipt_hash: digest(&serde_json::to_vec(&prior.receipt)?),
+                })
+            })
+            .transpose()?;
         Ok(Outcome::DocumentDiff(Box::new(Self {
             file,
             session: prior.receipt.session,
             workspace_session: current.receipt.session.clone(),
-            diff,
+            diff: Arc::new(diff),
             entry: Entry::Setup,
             focus_close: Cell::new(None),
+            retained,
+            applied_at: None,
         })))
+    }
+
+    pub(super) fn retained_pin(&self) -> Option<RetainedComparison> {
+        self.retained.clone()
     }
 
     pub fn matches(&self, loc: &pulse::command::Location) -> bool {
@@ -285,6 +393,12 @@ impl ComparisonPanel {
             )
         });
         close
+    }
+}
+
+impl RetainedComparison {
+    pub(super) fn usable(&self) -> bool {
+        self.path.is_absolute()
     }
 }
 

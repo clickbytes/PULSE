@@ -1,0 +1,49 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.results",
+  "kind": "panel",
+  "doc": "Every check with its result, one under another.",
+  "origin": "computed",
+  "input": { "data": "project.data", "checks": "lab.checks", "summary": "lab.checks.summary[project.data]" },
+  "commands": ["go"],
+  "badge": [{ "type": "Badge", "props": { "text": "{@summary.attention}", "hint": "{@summary.attentionHint}" } }],
+  "view": [
+    {
+      "id": "list",
+      "type": "Stack",
+      "props": { "scroll": true },
+      "children": [
+        { "type": "Text", "props": { "text": "{@summary.line}", "style": "p" }, "origin": "computed" },
+        { "type": "Text", "props": { "text": "{@summary.coverage}", "style": "small", "tone": "muted" }, "origin": "computed" },
+        { "type": "Use", "when": { "path": "@data", "eq": "reimported" }, "props": { "component": "parts.old_results" }, "origin": "simulated" },
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "@checks.tree",
+            "as": "c",
+            "where": {
+              "all": [{ "path": "@c.leaf", "truthy": true }, { "any": [{ "path": "@c.mode", "eq": "both" }, { "path": "@c.mode", "eq": "@data" }] }]
+            }
+          },
+          "template": [
+            {
+              "type": "CheckItem",
+              "props": { "state": "{@c.state}", "label": "{@c.flat}", "detail": "{@c.detail}", "kind": "{@c.kind}" },
+              "on": { "click": [{ "do": "go", "to": "@c.opens" }] }
+            }
+          ],
+          "origin": "computed"
+        },
+        { "type": "Text", "props": { "text": "{@checks.kindNote}", "style": "small", "tone": "muted" }, "origin": "declared" },
+        { "type": "Text", "props": { "text": "{@summary.note}", "style": "small", "tone": "muted" }, "origin": "computed" }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/verification.rs CheckResult; ui/src/solution/checks.rs",
+        "note": "Flat results of the Checks tree: state (shape, word, colour), type of check, coverage. Never 'green = done'."
+      }
+    }
+  ]
+}

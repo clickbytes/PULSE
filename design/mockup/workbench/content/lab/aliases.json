@@ -1,0 +1,6 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "Things that open on the page of another thing.",
+  "origin": "static",
+  "content": { "M-01": "Formula", "s": "Formula", "a": "Formula", "α": "Formula" }
+}

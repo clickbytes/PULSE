@@ -1,3 +1,4 @@
+mod menu_line;
 use eframe::egui;
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -170,7 +171,7 @@ impl Corpus {
             .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
         settle(
             &mut h,
-            &format!("{} / {} sources", self.targets, self.targets),
+            &format!("{} of {} folders found", self.targets, self.targets),
         );
         println!(
             "width={width:.0} open_ms={:.2}",
@@ -198,7 +199,27 @@ fn press(h: &mut Harness<'_, PulseApp>, caption: &str) {
     h.run();
 }
 
+/// "Next" of the pager under `range`; other lists on screen have a pager of their own. The next
+/// range is then read back, so turning the wrong one fails the test.
+fn next_of(h: &mut Harness<'_, PulseApp>, range: &str) {
+    let at = h.get_by_label(range).rect().center();
+    fn nearest<'a>(h: &'a Harness<'_, PulseApp>, at: egui::Pos2) -> egui_kittest::Node<'a> {
+        h.query_all_by_label("Next")
+            .min_by(|a, b| {
+                let far = |node: &egui_kittest::Node<'_>| (node.rect().center().y - at.y).abs();
+                far(a).total_cmp(&far(b))
+            })
+            .expect("a pager")
+    }
+    nearest(h, at).focus();
+    h.run();
+    assert!(nearest(h, at).is_focused(), "Next under {range}");
+    h.key_press(egui::Key::Enter);
+    h.run();
+}
+
 fn submit(h: &mut Harness<'_, PulseApp>, caption: &str) {
+    menu_line::reveal(h, caption);
     h.get_by_label(caption).focus();
     h.run();
     assert!(h.get_by_label(caption).is_focused(), "{caption}");
@@ -223,6 +244,23 @@ fn browse(h: &mut Harness<'_, PulseApp>) {
     }
 }
 
+fn open_study(h: &mut Harness<'_, PulseApp>, caption: &str) {
+    browse(h);
+    // The tree filter lives in Find, with the matching rows under it.
+    if h.query_by_label("Filter tree").is_none() {
+        press(h, "Find panel");
+    }
+    type_into(h, "Filter tree", caption);
+    h.query_all_by_label(caption)
+        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
+        .expect("project in filtered tree")
+        .focus();
+    h.run();
+    assert!(h.query_all_by_label(caption).any(|node| node.is_focused()));
+    h.key_press(egui::Key::Enter);
+    h.run();
+}
+
 fn exercise(corpus: &Corpus, width: f32) {
     let mut h = corpus.open(width);
     let started = Instant::now();
@@ -233,11 +271,10 @@ fn exercise(corpus: &Corpus, width: f32) {
     settle(&mut h, "Graph through entry #1 · 1 / 1");
     let journal_ms = started.elapsed().as_secs_f64() * 1_000.;
 
-    browse(&mut h);
-    press(&mut h, "Isolated study");
-    h.get_by_label("Study relationships · 0");
-    browse(&mut h);
-    press(&mut h, "Adversarial study");
+    open_study(&mut h, "Isolated study");
+    // A study with no links has no fold for them.
+    assert!(h.query_by_label_contains("Study relationships").is_none());
+    open_study(&mut h, "Adversarial study");
     browse(&mut h);
     type_into(&mut h, "Search research", "C-0001");
     press(&mut h, FROM_ANCHOR);
@@ -263,7 +300,10 @@ fn exercise(corpus: &Corpus, width: f32) {
         if upper == corpus.targets {
             break;
         }
-        press(&mut h, "Next");
+        next_of(
+            &mut h,
+            &format!("{}–{} / {}", offset + 1, upper, corpus.targets),
+        );
         offset = upper;
     }
     let paging_ms = start.elapsed().as_secs_f64() * 1_000.;

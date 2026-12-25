@@ -1,0 +1,82 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.formula",
+  "kind": "page",
+  "doc": "The formula the data are compared with, with a slope to try.",
+  "origin": "absent",
+  "props": { "doc": "value" },
+  "input": { "formula": "project.formula", "scan": "project.scan", "point": "selection.point" },
+  "state": { "slope": { "type": "number", "default": 1, "doc": "The slope of the preview." } },
+  "commands": ["open"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "children": [
+        { "type": "Label", "props": { "text": "{@w.formula_try_it_example}" } },
+        {
+          "id": "text",
+          "type": "Formula",
+          "props": { "text": "{@formula.text}" },
+          "origin": "static",
+          "plan": {
+            "phase": "S2",
+            "status": "partial",
+            "pulse": "docs/examples/experiments (rule exp-v1)",
+            "note": "PULSE shows the fixed formula of the rule exp-v1 as a static document."
+          }
+        },
+        {
+          "type": "Row",
+          "props": { "style": "strip" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.slope_a}" } },
+            {
+              "id": "slope",
+              "type": "Slider",
+              "props": { "label": "{@w.slope}", "value": "$slope", "min": -2, "max": 3, "step": 0.05 },
+              "origin": "absent",
+              "plan": { "phase": "out", "status": "out", "note": "No model with a slope parameter in PULSE; the slider would need one." }
+            },
+            { "type": "Text", "props": { "text": "{$slope|fixed:2}", "style": "bold" } },
+            {
+              "id": "reset",
+              "type": "Button",
+              "props": { "label": "{@w.reset}" },
+              "on": { "click": [{ "do": "reset" }] },
+              "origin": "absent",
+              "plan": { "phase": "out", "status": "out", "note": "Preview only." }
+            }
+          ]
+        },
+        {
+          "id": "curve",
+          "type": "Plot",
+          "props": {
+            "rows": "@scan",
+            "x": "s",
+            "selected": "@point",
+            "series": [
+              { "name": "{@w.line_model_a_exp}", "curve": "exp", "a": "$slope" },
+              { "name": "{@w.line_observed_observed}", "field": "observed" }
+            ]
+          },
+          "on": {
+            "point": [{ "do": "open", "doc": "Data", "select": { "point": "@event.i" }, "view": { "series": "both", "chart": "difference" } }]
+          },
+          "origin": "absent",
+          "plan": { "phase": "out", "status": "out", "note": "The model curve needs the parameter a, which PULSE does not have." }
+        },
+        { "type": "Text", "props": { "text": "{@w.across_s_up_relative}", "style": "small" }, "origin": "absent" }
+      ],
+      "origin": "absent",
+      "plan": {
+        "phase": "S2",
+        "status": "partial",
+        "pulse": "docs/examples/experiments (rule exp-v1)",
+        "note": "Static formula of exp-v1 only; the interactive model is out."
+      }
+    }
+  ]
+}

@@ -103,6 +103,7 @@ fn run(
                     decision,
                     reviewer: "source reviewer".into(),
                     reason: "sample scoped".into(),
+                    record: Default::default(),
                 },
             )
             .unwrap();

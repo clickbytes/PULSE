@@ -1,0 +1,6 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The formula the data are compared with.",
+  "origin": "absent",
+  "content": { "id": "M-01", "text": "α(s) / α₀ = e^(as)" }
+}

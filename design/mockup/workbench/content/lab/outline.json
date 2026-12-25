@@ -1,0 +1,65 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The parts of each page, for the list \"On this page\".",
+  "origin": "computed",
+  "content": {
+    "Start": [
+      { "label": "Where you left off", "icon": "folder" },
+      { "label": "Recent", "icon": "folder" },
+      { "label": "Since you last looked", "icon": "clock" },
+      { "label": "Get started", "icon": "play" }
+    ],
+    "C-017": [
+      { "label": "What it says", "icon": "file" },
+      { "label": "Where it applies", "icon": "target" },
+      { "label": "How it is tested", "icon": "check" },
+      { "label": "Assumptions", "icon": "alert" },
+      { "label": "For and against", "icon": "link" },
+      { "label": "Versions", "icon": "branch" }
+    ],
+    "Compare": [
+      { "label": "Where it applies", "icon": "target" },
+      { "label": "What it says", "icon": "file" },
+      { "label": "How it is tested", "icon": "check" },
+      { "label": "Results that differ", "icon": "link" }
+    ],
+    "Follow-ups": [
+      { "label": "Waits for you", "icon": "alert" },
+      { "label": "Your note", "icon": "enter" },
+      { "label": "Experiments", "icon": "flask" },
+      { "label": "What your note changed", "icon": "branch" }
+    ],
+    "Review": [
+      { "label": "Waiting for your judgement", "icon": "inbox" },
+      { "label": "What changed", "icon": "branch" },
+      { "label": "Results", "icon": "link" },
+      { "label": "Your judgement", "icon": "check" }
+    ],
+    "Timeline": [{ "label": "Steps R-003 … R-041", "icon": "clock" }, { "label": "State of the selected version", "icon": "file" }],
+    "Data": [{ "label": "Differences from exp(s)", "icon": "grid" }, { "label": "Points S000–S016", "icon": "file" }],
+    "Graph": [{ "label": "Map of connections", "icon": "branch" }, { "label": "Summary", "icon": "file" }],
+    "Help": [{ "label": "What do these words mean?", "icon": "flask" }, { "label": "How to read this screen", "icon": "flask" }],
+    "SEED": [
+      { "label": "The question", "icon": "search" },
+      { "label": "What is claimed", "icon": "target" },
+      { "label": "Needs your decision", "icon": "alert" },
+      { "label": "How it is tested", "icon": "flask" },
+      { "label": "What it is built from", "icon": "folder" }
+    ],
+    "SYNAPSE": [
+      { "label": "The question", "icon": "search" },
+      { "label": "What is claimed", "icon": "target" },
+      { "label": "How it is tested", "icon": "flask" },
+      { "label": "What it is built from", "icon": "folder" }
+    ],
+    "Lab": [{ "label": "SEED", "icon": "cube" }, { "label": "SYNAPSE", "icon": "cube" }],
+    "Framework": [
+      { "label": "Five contexts", "icon": "cube" },
+      { "label": "Places and panels", "icon": "cube" },
+      { "label": "Pages", "icon": "cube" },
+      { "label": "Kinds of things", "icon": "cube" },
+      { "label": "Connections", "icon": "cube" },
+      { "label": "What you and the AI can do", "icon": "cube" }
+    ]
+  }
+}

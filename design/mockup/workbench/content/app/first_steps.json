@@ -1,0 +1,14 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The few keys the start page teaches.",
+  "origin": "static",
+  "content": [
+    { "keys": "Ctrl+P", "text": "Search or go to a page", "do": [{ "do": "dialog", "id": "palette" }] },
+    { "keys": "Ctrl+Shift+P", "text": "Type a command", "do": [{ "do": "dialog", "id": "palette", "view": { "mode": ">" } }] },
+    { "keys": "F12", "text": "Go to the selected item" },
+    { "keys": "Shift+F12", "text": "Where is this used?" },
+    { "keys": "Ctrl+.", "text": "What you can do about the selected problem" },
+    { "keys": "Ctrl+J", "text": "Show or hide the bottom panel" },
+    { "keys": "F4", "text": "Show or hide Details" }
+  ]
+}

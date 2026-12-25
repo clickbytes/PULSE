@@ -1,0 +1,76 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.checks",
+  "kind": "panel",
+  "doc": "The checks as a tree: rule, claim, points.",
+  "origin": "computed",
+  "input": { "data": "project.data", "checks": "lab.checks", "summary": "lab.checks.summary[project.data]" },
+  "state": { "folded": { "type": "map", "default": {}, "doc": "Rows of the tree that are folded, by their key." } },
+  "commands": ["go", "simulate"],
+  "tools": [
+    {
+      "id": "run",
+      "type": "Button",
+      "props": { "icon": "play", "variant": "icon", "hint": "{@w.run_hint}" },
+      "on": { "click": [{ "do": "simulate", "effect": "{@w.run_does}" }] },
+      "plan": { "phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Queue, Action::Run" }
+    },
+    {
+      "id": "rerun",
+      "type": "Button",
+      "props": { "icon": "arrow", "variant": "icon", "hint": "{@w.rerun_hint}" },
+      "on": { "click": [{ "do": "simulate", "effect": "{@w.rerun_does}" }] },
+      "plan": { "phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Retry" }
+    }
+  ],
+  "view": [
+    {
+      "id": "tree",
+      "type": "ViewPane",
+      "props": { "title": "{@w.tree}", "grow": true },
+      "children": [
+        { "type": "Text", "props": { "text": "{@summary.line}", "style": "p" }, "origin": "computed" },
+        { "type": "Text", "props": { "text": "{@summary.coverage}", "style": "small", "tone": "muted" }, "origin": "computed" },
+        { "type": "Use", "when": { "path": "@data", "eq": "reimported" }, "props": { "component": "parts.old_results" }, "origin": "simulated" },
+        { "type": "Text", "props": { "text": "{@w.within_the_limit_at}", "style": "small", "tone": "amber" }, "origin": "static" },
+        {
+          "type": "Repeat",
+          "props": {
+            "over": "@checks.tree",
+            "as": "c",
+            "where": {
+              "all": [
+                { "not": { "path": "$folded[@c.parent]", "truthy": true } },
+                { "not": { "path": "$folded[@c.anc]", "truthy": true } },
+                { "any": [{ "path": "@c.mode", "eq": "both" }, { "path": "@c.mode", "eq": "@data" }] }
+              ]
+            }
+          },
+          "template": [
+            {
+              "type": "CheckItem",
+              "props": {
+                "state": "{@c.state}",
+                "label": "{@c.label}",
+                "detail": "{@c.detail}",
+                "kind": "{@c.kind}",
+                "level": "{@c.level}",
+                "expanded": { "not": { "path": "$folded[@c.key]", "truthy": true } }
+              },
+              "on": {
+                "click": [
+                  { "do": "toggle", "state": "$folded[@c.key]", "when": { "not": { "path": "@c.leaf", "truthy": true } } },
+                  { "do": "go", "to": "@c.opens", "when": { "path": "@c.leaf", "truthy": true } }
+                ],
+                "run": [{ "do": "simulate", "effect": "{@w.re_run_this_check_does}", "when": { "path": "@c.rerun", "truthy": true } }]
+              }
+            }
+          ],
+          "origin": "computed"
+        },
+        { "type": "Text", "props": { "text": "{@checks.kindNote}", "style": "small", "tone": "muted" }, "origin": "declared" }
+      ],
+      "origin": "computed"
+    }
+  ]
+}

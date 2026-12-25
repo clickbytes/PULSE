@@ -1,0 +1,261 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "EXAMPLE: the follow-up experiments A, B and C, and what the AI does at each stage. \"stages\" says what is shown at one stage, \"cards\" holds the experiments.",
+  "origin": "simulated",
+  "source": "an example written for the mockup; PULSE runs no AI (O40)",
+  "content": {
+    "source": "an example written for the mockup; PULSE runs no AI (O40)",
+    "page": "Follow-ups",
+    "experiment": "EXP-03",
+    "kicker": "Follow-ups to experiment EXP-03",
+    "title": "Is point S013 really over the limit?",
+    "reasons": { "broken": "The measurement may be wrong", "claim": "The claim may need review", "other": "Try something else" },
+    "suggestion": "A and B used the same old baseline. Measure a new baseline first, then the same three points.",
+    "change": [
+      { "kind": "minus", "text": "Baseline: the old one, used by A and B" },
+      { "kind": "plus", "text": "Baseline: a new one, measured before the points" },
+      { "kind": "same", "text": "Points: S012, S013 and S014 (same as B)" },
+      { "kind": "same", "text": "Limit: 0.2%" }
+    ],
+    "cards": {
+      "A": {
+        "name": "A · Measure S013 again",
+        "by": "planned by the AI",
+        "why": "One high reading may be chance, so the AI asked for the same point three more times.",
+        "facts": [
+          { "key": "Points", "value": "S013, three times" },
+          { "key": "Baseline", "value": "the old one" },
+          { "key": "Limit", "value": "0.2%" },
+          { "key": "Largest difference", "value": "0.35%" }
+        ],
+        "verdict": "Over the limit",
+        "tone": "rose",
+        "note": "All three readings are high."
+      },
+      "B": {
+        "name": "B · Measure the points next to it",
+        "by": "planned by the AI",
+        "why": "If only S013 is high, its neighbours should fit.",
+        "facts": [
+          { "key": "Points", "value": "S012, S013 and S014" },
+          { "key": "Baseline", "value": "the old one" },
+          { "key": "Limit", "value": "0.2%" },
+          { "key": "Largest difference", "value": "0.34%" }
+        ],
+        "verdict": "Over the limit",
+        "tone": "rose",
+        "note": "All three points are high by about the same amount."
+      },
+      "C-planned": {
+        "name": "C · New baseline first, then the same points",
+        "by": "planned by the AI from your note",
+        "why": "Your note says the old baseline may have moved.",
+        "facts": [
+          { "key": "Points", "value": "S012, S013 and S014" },
+          { "key": "Baseline", "value": "a new one, measured first" },
+          { "key": "Limit", "value": "0.2%, not changed" },
+          { "key": "Largest difference", "value": "not measured yet" }
+        ],
+        "verdict": "Planned",
+        "tone": "amber",
+        "note": "It may start without asking you: the claim and the limit stay as they are."
+      },
+      "C-measured": {
+        "name": "C · New baseline first, then the same points",
+        "by": "planned by the AI from your note",
+        "why": "Your note says the old baseline may have moved.",
+        "facts": [
+          { "key": "Points", "value": "S012, S013 and S014" },
+          { "key": "Baseline", "value": "a new one, measured first" },
+          { "key": "Limit", "value": "0.2%, not changed" },
+          { "key": "Largest difference", "value": "0.08%" }
+        ],
+        "verdict": "Within the limit",
+        "tone": "green",
+        "note": "All three points fit in this new run. Comparing B and C makes the old baseline worth checking. It takes more evidence to decide whether A and B were invalid."
+      }
+    },
+    "stages": {
+      "stuck": {
+        "headline": "A and B are both over the limit. The AI does not know what to try next.",
+        "cards": ["A", "B"],
+        "planned": false,
+        "next": "",
+        "question": "What should the AI change before it measures again?",
+        "text": "A and B gave the same answer. You may know something the AI does not.",
+        "answer": "note",
+        "waiting": "1",
+        "jobs": [
+          {
+            "icon": "clock",
+            "iconTone": "amber",
+            "title": "Waits for your note before the next experiment",
+            "who": "AI",
+            "label": "waits for you",
+            "tone": "amber"
+          },
+          {
+            "icon": "check",
+            "iconTone": "green",
+            "title": "A · Measure S013 again",
+            "who": "AI",
+            "label": "finished: over the limit",
+            "tone": "rose"
+          },
+          {
+            "icon": "check",
+            "iconTone": "green",
+            "title": "B · Measure the points next to it",
+            "who": "AI",
+            "label": "finished: over the limit",
+            "tone": "rose"
+          }
+        ]
+      },
+      "noted": {
+        "headline": "You wrote a note. The AI planned experiment C from it.",
+        "cards": ["A", "B", "C-planned"],
+        "planned": true,
+        "next": "measured",
+        "question": "",
+        "text": "",
+        "answer": "",
+        "waiting": "",
+        "jobs": [
+          {
+            "icon": "play",
+            "iconTone": "blue",
+            "title": "C · New baseline first, then the same points",
+            "who": "AI",
+            "label": "planned, starts next",
+            "tone": "blue"
+          },
+          { "icon": "enter", "iconTone": "accent_text", "title": "Your note about A and B", "who": "You", "label": "saved", "tone": "green" },
+          {
+            "icon": "check",
+            "iconTone": "green",
+            "title": "A · Measure S013 again",
+            "who": "AI",
+            "label": "finished: over the limit",
+            "tone": "rose"
+          },
+          {
+            "icon": "check",
+            "iconTone": "green",
+            "title": "B · Measure the points next to it",
+            "who": "AI",
+            "label": "finished: over the limit",
+            "tone": "rose"
+          }
+        ]
+      },
+      "measured": {
+        "headline": "C is within the limit with a new baseline. A and B exceeded the same limit with the old one.",
+        "cards": ["A", "B", "C-measured"],
+        "planned": true,
+        "next": "",
+        "question": "How should A and B count as evidence?",
+        "text": "You can mark them invalid if you have enough evidence, or defer the review and record what you still need to check.",
+        "answer": "review",
+        "waiting": "1",
+        "jobs": [
+          {
+            "icon": "clock",
+            "iconTone": "amber",
+            "title": "Asks how A and B should count as evidence",
+            "who": "AI",
+            "label": "awaiting review",
+            "tone": "amber"
+          },
+          {
+            "icon": "check",
+            "iconTone": "green",
+            "title": "C · New baseline first, then the same points",
+            "who": "AI",
+            "label": "finished: within the limit",
+            "tone": "green"
+          },
+          { "icon": "enter", "iconTone": "accent_text", "title": "Your note about A and B", "who": "You", "label": "saved", "tone": "green" },
+          {
+            "icon": "check",
+            "iconTone": "green",
+            "title": "A · Measure S013 again",
+            "who": "AI",
+            "label": "finished: over the limit",
+            "tone": "rose"
+          },
+          {
+            "icon": "check",
+            "iconTone": "green",
+            "title": "B · Measure the points next to it",
+            "who": "AI",
+            "label": "finished: over the limit",
+            "tone": "rose"
+          }
+        ]
+      },
+      "deferred": {
+        "headline": "You deferred the review. A and B still await an assessment.",
+        "cards": ["A", "B", "C-measured"],
+        "planned": true,
+        "next": "",
+        "question": "Review deferred",
+        "text": "You can reopen the review when you have more evidence.",
+        "answer": "resume",
+        "waiting": "",
+        "jobs": [
+          { "icon": "clock", "iconTone": "amber", "title": "Review of A and B", "who": "You", "label": "deferred", "tone": "amber" },
+          { "icon": "check", "iconTone": "green", "title": "C · New baseline first, then the same points", "who": "AI", "label": "finished: within the limit", "tone": "green" },
+          { "icon": "enter", "iconTone": "accent_text", "title": "Your note about A and B", "who": "You", "label": "saved", "tone": "green" },
+          { "icon": "check", "iconTone": "green", "title": "A · Measure S013 again", "who": "AI", "label": "finished: over the limit", "tone": "rose" },
+          { "icon": "check", "iconTone": "green", "title": "B · Measure the points next to it", "who": "AI", "label": "finished: over the limit", "tone": "rose" }
+        ]
+      },
+      "agreed": {
+        "headline": "You marked A and B as invalid. Their readings remain visible in the experiment record.",
+        "cards": ["A", "B", "C-measured"],
+        "planned": true,
+        "next": "",
+        "question": "",
+        "text": "",
+        "answer": "",
+        "waiting": "",
+        "jobs": [
+          {
+            "icon": "check",
+            "iconTone": "green",
+            "title": "Decision: mark A and B as invalid",
+            "who": "You",
+            "label": "decision recorded",
+            "tone": "green"
+          },
+          {
+            "icon": "check",
+            "iconTone": "green",
+            "title": "C · New baseline first, then the same points",
+            "who": "AI",
+            "label": "finished: within the limit",
+            "tone": "green"
+          },
+          { "icon": "enter", "iconTone": "accent_text", "title": "Your note about A and B", "who": "You", "label": "saved", "tone": "green" },
+          {
+            "icon": "check",
+            "iconTone": "green",
+            "title": "A · Measure S013 again",
+            "who": "AI",
+            "label": "finished: over the limit",
+            "tone": "rose"
+          },
+          {
+            "icon": "check",
+            "iconTone": "green",
+            "title": "B · Measure the points next to it",
+            "who": "AI",
+            "label": "finished: over the limit",
+            "tone": "rose"
+          }
+        ]
+      }
+    }
+  }
+}

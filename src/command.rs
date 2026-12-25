@@ -8,7 +8,7 @@ use crate::view::{next_row, prev_row, QueueFilter, RevSpec, Session, UiState};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Location {
     pub node: String,
     pub document: Option<String>,
@@ -16,7 +16,7 @@ pub struct Location {
     pub experiment: Option<ExperimentFocus>,
 }
 
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ExperimentFocus {
     pub id: String,
     pub view: String,

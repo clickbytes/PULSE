@@ -1,0 +1,13 @@
+{
+  "$schema": "../schema.json#/$defs/context",
+  "doc": "The one thing the person points at.",
+  "state": {
+    "id": { "type": "text", "default": "C-017", "doc": "The selected thing; Details shows it." },
+    "point": { "type": "number", "default": 13, "doc": "The selected point of the data set." },
+    "problem": { "type": "text?", "default": null, "doc": "The selected problem." },
+    "review": { "type": "number", "default": 0, "doc": "The selected item of the list to review." },
+    "hover": { "type": "text?", "default": null, "doc": "The thing whose card is open over the page." },
+    "peek": { "type": "text?", "default": null, "doc": "The thing shown as a quick look." },
+    "fixes": { "type": "text?", "default": null, "doc": "The problem whose list of actions is open." }
+  }
+}

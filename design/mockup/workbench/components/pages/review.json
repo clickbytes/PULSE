@@ -1,0 +1,395 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.review",
+  "kind": "page",
+  "doc": "One item and the form for the person's judgement.",
+  "origin": "static",
+  "props": { "doc": "value" },
+  "input": { "items": "lab.reviews.items", "item": "lab.reviews.items[selection.review]", "tabNote": "lab.reviews.tabNote" },
+  "state": {
+    "tab": { "type": "text", "default": "diff", "doc": "Which side of the item is shown: \"diff\", \"raw\" or \"audit\"." },
+    "scope": { "type": "map", "default": {}, "doc": "What the person looked at: raw, analysis, conclusion." },
+    "meaning": { "type": "text", "default": "", "doc": "What the signature means: reviewed, approved or authored; empty until chosen." },
+    "result": { "type": "text", "default": "", "doc": "What the person found: clean or mistake; empty until chosen." },
+    "reason": { "type": "text", "default": "", "doc": "Why, in the person's words. Nothing can be saved without it." }
+  },
+  "commands": ["open", "simulate", "toast"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "strip" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.to_review}", "style": "small", "tone": "muted" } },
+            { "type": "Spacer" },
+            { "type": "Text", "props": { "text": "{@w.waiting_for_your_judgement}", "style": "small", "tone": "muted" }, "origin": "computed" }
+          ]
+        },
+        {
+          "id": "item",
+          "type": "Stack",
+          "props": { "gap": 12 },
+          "children": [
+            {
+              "type": "Row",
+              "props": { "style": "strip" },
+              "children": [
+                { "type": "Pill", "props": { "text": "{@item.state}", "tone": "amber" } },
+                { "type": "Text", "props": { "text": "{@w.claim}", "style": "small", "tone": "muted" } },
+                { "type": "Spacer" },
+                { "type": "OriginBadge", "props": { "origin": "{@item.origin}", "source": "{@item.source}" } }
+              ],
+              "origin": "computed"
+            },
+            { "type": "Text", "props": { "text": "{@item.title}", "style": "h2" }, "origin": "computed" },
+            { "type": "Text", "props": { "text": "{@item.why}", "style": "p" }, "origin": "declared" },
+            {
+              "id": "columns",
+              "type": "Columns",
+              "props": { "widths": ["minmax(0,1fr)", "300px"], "gap": 16 },
+              "children": [
+                {
+                  "type": "Stack",
+                  "props": { "gap": 10 },
+                  "children": [
+                    {
+                      "id": "tabs",
+                      "type": "Segmented",
+                      "props": {
+                        "value": "$tab",
+                        "options": [
+                          { "value": "diff", "label": "{@w.tabs_diff}" },
+                          { "value": "raw", "label": "{@w.tabs_raw}" },
+                          { "value": "audit", "label": "{@w.tabs_audit}" }
+                        ]
+                      },
+                      "plan": {
+                        "phase": "S4",
+                        "status": "planned",
+                        "pulse": "ui/src/solution/reviews.rs; docs/WORKBENCH-LAB-PL.md 6.13",
+                        "note": "Diff, raw data and audit trail side by side: similar to assessing cross-outs on paper."
+                      }
+                    },
+                    { "type": "Text", "props": { "text": "{@tabNote}", "style": "small", "tone": "muted" }, "origin": "declared" },
+                    {
+                      "id": "sides",
+                      "type": "Switch",
+                      "props": { "on": "$tab" },
+                      "cases": {
+                        "diff": [
+                          {
+                            "id": "changed",
+                            "type": "Card",
+                            "props": { "icon": "branch", "title": "{@w.tabs_diff}" },
+                            "children": [
+                              {
+                                "type": "Repeat",
+                                "props": { "over": "@item.diff", "as": "d" },
+                                "template": [{ "type": "Diff", "props": { "kind": "{@d.kind}", "text": "{@d.text}" } }]
+                              }
+                            ],
+                            "origin": "declared"
+                          },
+                          {
+                            "id": "evidence",
+                            "type": "Card",
+                            "props": { "icon": "link", "title": "{@w.evidence}", "count": "{@item.evidence|count}" },
+                            "children": [
+                              {
+                                "type": "Repeat",
+                                "props": { "over": "@item.evidence", "as": "e" },
+                                "template": [
+                                  {
+                                    "type": "Row",
+                                    "props": { "style": "line", "wrap": true },
+                                    "children": [
+                                      { "type": "Text", "props": { "text": "{@e.role}", "style": "small", "tone": "muted" } },
+                                      { "type": "Text", "props": { "text": "{@e.text}", "style": "small" } },
+                                      { "type": "Token", "props": { "text": "{@e.id}" } },
+                                      { "type": "Spacer" },
+                                      { "type": "OriginBadge", "props": { "origin": "{@e.origin}", "source": "{@e.source}" } }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "open",
+                                "type": "Button",
+                                "props": { "label": "{@w.open}", "variant": "link" },
+                                "on": { "click": [{ "do": "open", "doc": "@item.doc" }] }
+                              }
+                            ],
+                            "origin": "declared"
+                          }
+                        ],
+                        "raw": [
+                          {
+                            "id": "raw",
+                            "type": "Card",
+                            "props": { "icon": "grid", "title": "{@w.tabs_raw}", "count": "{@item.raw|count}" },
+                            "children": [
+                              {
+                                "type": "Repeat",
+                                "props": { "over": "@item.raw", "as": "x" },
+                                "template": [{ "type": "Use", "props": { "part": "line", "args": { "x": "@x" } } }]
+                              },
+                              {
+                                "type": "Text",
+                                "props": { "text": "{@w.these_lines_come_straight}", "style": "small", "tone": "muted" },
+                                "origin": "static"
+                              }
+                            ],
+                            "origin": "declared"
+                          }
+                        ],
+                        "audit": [
+                          {
+                            "id": "audit",
+                            "type": "Card",
+                            "props": { "icon": "clock", "title": "{@w.tabs_audit}", "count": "{@item.audit|count}" },
+                            "children": [
+                              {
+                                "type": "Repeat",
+                                "props": { "over": "@item.audit", "as": "x" },
+                                "template": [{ "type": "Use", "props": { "part": "line", "args": { "x": "@x" } } }]
+                              },
+                              { "type": "Text", "props": { "text": "{@w.the_file_gives_no}", "style": "small", "tone": "muted" }, "origin": "static" }
+                            ],
+                            "origin": "declared"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                { "type": "Stack", "props": { "gap": 10 }, "children": [{ "type": "Use", "props": { "part": "form" } }] }
+              ]
+            }
+          ]
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "S4",
+        "status": "planned",
+        "pulse": "ui/src/solution/reviews.rs; src/verification/inbox.rs; src/solution/evidence.rs",
+        "note": "Review: the diff of a revision with raw data and audit trail, then an assessment with scope, meaning, finding and reason."
+      }
+    }
+  ],
+  "parts": {
+    "line": {
+      "props": { "x": "value" },
+      "view": [
+        {
+          "type": "Row",
+          "props": { "style": "line", "wrap": true },
+          "children": [
+            { "type": "Text", "props": { "text": "{@x.text}", "style": "small" } },
+            { "type": "Spacer" },
+            { "type": "OriginBadge", "props": { "origin": "{@x.origin}", "source": "{@x.source}" } },
+            {
+              "type": "Button",
+              "when": { "path": "@x.doc", "truthy": true },
+              "props": { "label": "{@w.open_2}", "variant": "link" },
+              "on": { "click": [{ "do": "open", "doc": "@x.doc" }] }
+            }
+          ]
+        }
+      ]
+    },
+    "form": {
+      "view": [
+        {
+          "id": "form",
+          "type": "Card",
+          "props": { "icon": "check", "title": "{@w.form}" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.your_name_on_it}", "style": "small", "tone": "muted" }, "origin": "static" },
+            {
+              "id": "scope",
+              "type": "Row",
+              "props": { "style": "tools", "wrap": true },
+              "children": [
+                { "type": "Label", "props": { "text": "{@w.what_did_you_look}" } },
+                {
+                  "id": "raw_seen",
+                  "type": "Button",
+                  "props": { "label": "{@w.raw_seen}", "variant": "ghost", "active": { "path": "$scope.raw", "truthy": true } },
+                  "on": { "click": [{ "do": "toggle", "state": "$scope.raw" }] }
+                },
+                {
+                  "id": "analysis_seen",
+                  "type": "Button",
+                  "props": { "label": "{@w.analysis_seen}", "variant": "ghost", "active": { "path": "$scope.analysis", "truthy": true } },
+                  "on": { "click": [{ "do": "toggle", "state": "$scope.analysis" }] }
+                },
+                {
+                  "id": "conclusion_seen",
+                  "type": "Button",
+                  "props": { "label": "{@w.conclusion_seen}", "variant": "ghost", "active": { "path": "$scope.conclusion", "truthy": true } },
+                  "on": { "click": [{ "do": "toggle", "state": "$scope.conclusion" }] }
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": { "style": "tools", "wrap": true },
+              "children": [
+                { "type": "Label", "props": { "text": "{@w.your_signature_means}" } },
+                {
+                  "id": "meaning",
+                  "type": "Segmented",
+                  "props": {
+                    "value": "$meaning",
+                    "options": [
+                      { "value": "reviewed", "label": "{@w.meaning_reviewed}" },
+                      { "value": "approved", "label": "{@w.meaning_approved}" },
+                      { "value": "authored", "label": "{@w.meaning_authored}" }
+                    ]
+                  }
+                }
+              ]
+            },
+            { "type": "Label", "props": { "text": "{@item.form.title}" } },
+            {
+              "type": "Row",
+              "props": { "style": "tools", "wrap": true },
+              "children": [
+                { "type": "Label", "props": { "text": "{@item.form.question}" } },
+                {
+                  "id": "result",
+                  "type": "Segmented",
+                  "props": {
+                    "value": "$result",
+                    "options": [{ "value": "clean", "label": "{@w.result_clean}" }, { "value": "mistake", "label": "{@w.result_mistake}" }]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "reason",
+              "type": "TextArea",
+              "props": { "value": "$reason", "rows": 3, "label": "{@w.reason}", "placeholder": "{@w.reason_placeholder}" }
+            },
+            { "id": "caution", "type": "Text", "props": { "text": "{@item.caution}", "style": "small", "tone": "amber" }, "origin": "computed" },
+            { "type": "Use", "props": { "part": "saves" } },
+            {
+              "type": "Row",
+              "props": { "style": "tools", "wrap": true },
+              "children": [
+                { "type": "Use", "props": { "part": "judge", "args": { "label": "@item.form.accept", "look": "primary", "decision": "accept" } } },
+                { "type": "Use", "props": { "part": "judge", "args": { "label": "@item.form.dismiss", "look": "outline", "decision": "dismiss" } } },
+                {
+                  "id": "undecided",
+                  "type": "Button",
+                  "props": { "label": "{@w.undecided}", "variant": "outline", "disabled": { "not": { "path": "$reason", "truthy": true } } },
+                  "on": {
+                    "click": [
+                      { "do": "simulate", "effect": "{@w.undecided_does}" },
+                      { "do": "set", "state": "$reason", "value": "" },
+                      { "do": "toast", "text": "{@w.undecided_done}" }
+                    ]
+                  }
+                }
+              ]
+            },
+            { "id": "withdraw", "type": "Text", "props": { "text": "{@w.withdraw}", "style": "small", "tone": "muted" }, "origin": "declared" }
+          ],
+          "origin": "declared",
+          "plan": {
+            "phase": "S4",
+            "status": "planned",
+            "pulse": "src/verification.rs Assessment, Decision; src/solution/evidence.rs RecordedAssessment",
+            "note": "Accept or dismiss with a reason. Scope reviewed, Meaning and the finding of the review are new records (owner decision O27)."
+          }
+        }
+      ]
+    },
+    "judge": {
+      "props": { "label": "value", "look": "value", "decision": "value" },
+      "view": [
+        {
+          "id": "judge",
+          "type": "Button",
+          "props": {
+            "label": "{@label}",
+            "variant": "{@look}",
+            "disabled": {
+              "any": [
+                { "not": { "path": "$reason", "truthy": true } },
+                {
+                  "not": {
+                    "any": [
+                      { "path": "$scope.raw", "truthy": true },
+                      { "path": "$scope.analysis", "truthy": true },
+                      { "path": "$scope.conclusion", "truthy": true }
+                    ]
+                  }
+                },
+                { "not": { "path": "$meaning", "truthy": true } },
+                { "not": { "path": "$result", "truthy": true } }
+              ]
+            }
+          },
+          "on": {
+            "click": [
+              { "do": "simulate", "effect": "{@w.judge_does}" },
+              { "do": "reset", "state": { "tab": "$tab" } },
+              { "do": "toast", "text": "{@w.judge_done}" }
+            ]
+          }
+        }
+      ]
+    },
+    "saves": {
+      "view": [
+        {
+          "id": "saves",
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true, "gap": 3 },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.clicking_a_button_saves}", "style": "small", "tone": "muted" } },
+            { "type": "Text", "when": { "path": "$meaning", "eq": "reviewed" }, "props": { "text": "{@w.checked}", "style": "small" } },
+            { "type": "Text", "when": { "path": "$meaning", "eq": "approved" }, "props": { "text": "{@w.approve}", "style": "small" } },
+            { "type": "Text", "when": { "path": "$meaning", "eq": "authored" }, "props": { "text": "{@w.wrote}", "style": "small" } },
+            {
+              "type": "Text",
+              "when": { "not": { "path": "$meaning", "truthy": true } },
+              "props": { "text": "{@w.what_your_signature_means}", "style": "small", "tone": "muted" }
+            },
+            { "type": "Text", "when": { "path": "$scope.raw", "truthy": true }, "props": { "text": "{@w.the_original_data}", "style": "small" } },
+            { "type": "Text", "when": { "path": "$scope.analysis", "truthy": true }, "props": { "text": "{@w.the_calculation}", "style": "small" } },
+            { "type": "Text", "when": { "path": "$scope.conclusion", "truthy": true }, "props": { "text": "{@w.the_conclusion}", "style": "small" } },
+            {
+              "type": "Text",
+              "when": {
+                "not": {
+                  "any": [
+                    { "path": "$scope.raw", "truthy": true },
+                    { "path": "$scope.analysis", "truthy": true },
+                    { "path": "$scope.conclusion", "truthy": true }
+                  ]
+                }
+              },
+              "props": { "text": "{@w.nothing_chosen_to_look}", "style": "small", "tone": "muted" }
+            },
+            { "type": "Text", "when": { "path": "$result", "eq": "clean" }, "props": { "text": "{@w.found_no_mistake}", "style": "small" } },
+            { "type": "Text", "when": { "path": "$result", "eq": "mistake" }, "props": { "text": "{@w.found_a_mistake}", "style": "small" } },
+            {
+              "type": "Text",
+              "when": { "not": { "path": "$result", "truthy": true } },
+              "props": { "text": "{@w.finding_not_chosen}", "style": "small", "tone": "muted" }
+            },
+            { "type": "Text", "props": { "text": "{@w.together_with_your_reason}", "style": "small" } }
+          ],
+          "origin": "computed"
+        }
+      ]
+    }
+  }
+}

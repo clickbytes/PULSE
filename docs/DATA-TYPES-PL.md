@@ -4,7 +4,7 @@ Propozycja z 2026-12-19. Odpowiada na uwagę właściciela: CSV to jeden z wielu
 
 **Zmiana z 2026-12-19:** właściciel zdecydował, że zaczynamy bez starych plików i bez przenoszenia, a inne formaty to najwyżej eksport. Opis danych jest częścią nowej struktury badania: [RESEARCH-STRUCTURE-PL.md](RESEARCH-STRUCTURE-PL.md).
 
-**Stan:** PULSE tego nie ma. W makiecie jest tylko obraz z napisem „example only”: `design/mockup/workbench.html#shot=datatype`.
+**Stan:** Workbench pokazuje opis przypiętego CSV, tabelę podglądu i niezgodności. Odczytywane są także deklaracje kształtu i osi. Wykresy generowane z deklaracji należą do dalszej pracy. Przykład w makiecie jest dostępny pod `design/mockup/workbench.html#shot=datatype`.
 
 ## 1. W skrócie
 
@@ -14,7 +14,7 @@ Propozycja z 2026-12-19. Odpowiada na uwagę właściciela: CSV to jeden z wielu
 4. Typ jest więc danymi, a nie kodem PULSE. Nowe badanie z nowym rodzajem wyniku nie wymaga zmiany w PULSE. To jest ten „dynamiczny typ”.
 5. Dane leżą w CSV. Inne formaty to eksport, a opis wygląda dla nich tak samo.
 
-## 2. Co jest dziś
+## 2. Kształty używane przez reguły sprawdzeń
 
 PULSE zna dwa kształty danych, oba wpisane w kod:
 
@@ -23,7 +23,7 @@ PULSE zna dwa kształty danych, oba wpisane w kod:
 | CSV i plik z opisem tezy | `src/rules.rs` | Dwie reguły: `exp-v1` (porównanie z exp(s), w procentach) i `budget-v1` (pomiar minus limit, w ms). Jednostka i sposób porównania są częścią reguły. |
 | `*.samples.json` | `src/solution/projection.rs` | Jedna jednostka, jeden próg i lista liczb. |
 
-Badanie, które mierzy coś innego, na przykład mapę temperatury albo dwie wielkości naraz, nie ma dziś jak powiedzieć PULSE, co zapisało.
+Inne wyniki, na przykład mapa temperatury, mogą zadeklarować kolumny, jednostki i osie we własnym opisie danych.
 
 ## 3. Opis danych
 
@@ -125,6 +125,8 @@ T6 zastępuje osobną stronę „Look at a CSV file”. Plik bez opisu otwiera s
 **Sprawdzanie tezy to osobna rzecz.** Opis mówi, że kolumna `observed` jest liczbą. Nie mówi, że ma być bliska exp(s) z dokładnością 0,2%. Dziś takie reguły są dwie i są w kodzie. Opis danych przygotowuje grunt, bo reguła mogłaby wskazać kolumny po nazwie i sprawdzić jednostkę. Otwarcie listy reguł wymaga jednak osobnej decyzji, bo dotyka tego, co PULSE liczy samodzielnie.
 
 ## 7. Co zmienia się w PULSE
+
+Obecna implementacja odczytuje jawny opis `.data.json` i CSV z tego samego przypięcia Folder albo Git. Widok pokazuje kolejność kolumn z deklaracji, typy, jednostki, kształt, przypięte źródła i rozbieżności z numerem rekordu CSV lub nazwą kolumny. Obsługiwane typy podstawowe to `string`, `number`, `integer`, `boolean` i `any`. Jednostki zachowują brzmienie deklaracji. Widok dla innych formatów pokazuje opis i stan dostępności, a tabela CSV korzysta z zadeklarowanego separatora i zapisu liczb.
 
 | Miejsce | Zmiana |
 |---|---|

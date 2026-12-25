@@ -18,7 +18,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mockup  # noqa: E402
-import mockup_framework  # noqa: E402
 from mockup import MISSING, PathError  # noqa: E402
 
 PROTO_TEXT = "<html>prototype</html>"
@@ -924,6 +923,11 @@ class CliTests(unittest.TestCase):
             rep = mockup.check_model(Path(tmp) / "no-such-model", root=Path(tmp))
             self.assertTrue(rep.errors)
 
+    def test_text_filter_fills_a_text_kept_in_data(self):
+        ctx = {"state": {}, "data": {"badge": "{items|count} new", "items": [1, 2], "none": ""}, "scope": {}}
+        self.assertEqual(mockup.interpolate("{badge|text}", ctx), "2 new")
+        self.assertEqual(mockup.interpolate("{none|text}", ctx), "")
+
 
 class RealModelTests(unittest.TestCase):
     """The committed models must pass (skipped while a model's files are still being written)."""
@@ -988,32 +992,6 @@ class RealModelTests(unittest.TestCase):
         marks = js.split("const TREE_MARKS = ")[1].split("};")[0]
         self.assertEqual(set(re.findall(r"(\w+): \['", marks)), {"missing", "decision", "over", "changed"}, "there is no mark for 'all is well'")
 
-    def test_lab_tree_is_shallow_and_every_row_explains_itself(self):
-        """docs/EXPLORER-PL.md: at most 4 levels, one thing per row, Details for every thing, a card with words for everybody."""
-        data = mockup.VIEWER.parent / "workbench" / "data"
-        lab = json.loads((data / "lab.json").read_text(encoding="utf-8"))
-        known = set(lab["nodes"]["found"]) | set(json.loads((data / "workbench.json").read_text(encoding="utf-8"))["objects"])
-
-        def rows(r, level):
-            self.assertEqual(r["level"], level, r["key"])
-            yield r
-            for child in r["children"]:
-                yield from rows(child, level + 1)
-        for mode, tops in lab["tree"].items():
-            for state in ("found", "missing"):
-                shown = [r for top in tops if top["only"] in ("", state) for r in rows(top, 0)]
-                keys = [r["key"] for r in shown]
-                self.assertEqual(len(keys), len(set(keys)), f"{mode} {state}: a key is used twice")
-                self.assertLessEqual(max(r["level"] for r in shown), 3)
-                for r in shown:
-                    self.assertTrue(r["summary"], f"{r['key']} has no plain sentence for its card")
-                    self.assertTrue(r["sel"] in known or (not r["sel"] and r["children"]), f"{r['key']} leads nowhere")
-                    self.assertIn(r["mark"], ("", "missing", "decision", "over", "changed"))
-        for state in lab["nodes"].values():
-            for key, node in state.items():
-                for x in node["links"] + node["acts"]:
-                    self.assertTrue(not x["sel"] or x["sel"] in known, f"{key} links to {x['sel']!r}, which Details does not know")
-
     def test_viewer_truncates_long_plain_texts_with_a_full_text_tooltip(self):
         js = (mockup.VIEWER / "viewer.js").read_text(encoding="utf-8")
         css = (mockup.VIEWER / "viewer.css").read_text(encoding="utf-8")
@@ -1064,92 +1042,6 @@ class RealModelTests(unittest.TestCase):
         for needle in ("M.open", "playStep(", "#scenario=", "Scenario player", "'@canon'"):
             self.assertIn(needle, js)
         self.assertNotIn("ST.docs", js, "document tabs are named by the manifest's open block, not hard-coded")
-
-
-class FrameworkTest(unittest.TestCase):
-    """tools/mockup_framework.py: the registry of the window and one breaking case for each rule."""
-
-    def errors(self, change=None):
-        model = mockup.Model(mockup.MOCKUP / "workbench")
-        self.assertTrue(model.load())
-        before = len(model.rep.errors)
-        if change:
-            change(model, model.files["data/framework.json"]["framework"])
-        mockup_framework.check(model)
-        return model.rep.errors[before:]
-
-    def broken(self, change, *words):
-        found = self.errors(change)
-        self.assertTrue(any(all(w in e for w in words) for e in found), found)
-
-    def test_the_committed_model_agrees_with_its_registry(self):
-        self.assertEqual(self.errors(), [])
-
-    def test_a_model_without_a_registry_is_left_alone(self):
-        model = mockup.Model(mockup.DEFAULT_MODEL)
-        self.assertTrue(model.load())
-        before = len(model.rep.errors)
-        mockup_framework.check(model)
-        self.assertEqual(len(model.rep.errors), before)
-
-    def test_state(self):
-        self.broken(lambda m, r: m.state["point"].pop("context"), "point", "needs a context")
-        self.broken(lambda m, r: m.state.update(leftover={"context": "app"}), "leftover", "not used")
-
-    def test_panels_and_pages(self):
-        self.broken(lambda m, r: r["panels"]["search"].update(place="middle"), "search", "middle")
-        self.broken(lambda m, r: r["panels"]["search"].update(icon="nope"), "search", "nope")
-        self.broken(lambda m, r: r["panels"]["search"].update(template="sidebar.nope"), "search", "does not exist")
-        self.broken(lambda m, r: r["pages"]["data"].update(state="soon"), "data", "soon")
-        self.broken(lambda m, r: r["pages"]["data"]["reads"].remove("selection"), "data", "says reads")
-        self.broken(lambda m, r: r["panels"]["tasks"]["writes"].append("project"), "tasks", "says writes")
-
-    def test_a_new_dependency_of_a_template_must_be_declared(self):
-        def change(m, r):
-            m.templates["panel.tasks"]["node"].setdefault("children", []).append({"type": "Text", "props": {"text": "{$point}"}})
-        self.broken(change, "tasks", "selection")
-
-    def test_data_roots(self):
-        self.broken(lambda m, r: r["data"].pop("checks"), "checks", "needs a context")
-        self.broken(lambda m, r: r["data"].update(leftover="app"), "leftover", "no template reads")
-
-        def change(m, r):
-            m.templates["panel.tasks"]["node"].setdefault("children", []).append({"type": "Text", "props": {"text": "{seed.dataset}"}})
-        self.broken(change, "tasks", "project")
-
-    def test_the_frame_draws_what_the_registry_lists(self):
-        self.broken(lambda m, r: r["panels"].pop("records"), "wb.panels", "records")
-        self.broken(lambda m, r: r["panels"]["work"].update(state="shown", template="panel.tasks"), "wb.panels has no case", "work")
-        self.broken(lambda m, r: r["pages"].pop("formula"), "wb.doc", "formula")
-
-    def test_moving_a_panel_is_one_line(self):
-        self.assertEqual(self.errors(lambda m, r: r["panels"]["history"].update(place="bottom")), [])
-
-    def test_panels_are_shown_by_name(self):
-        self.broken(lambda m, r: m.mockup["keys"].append({"key": "F9", "do": [{"do": "show", "panel": "work"}]}), "shows the panel", "work")
-        self.broken(lambda m, r: m.mockup["keys"].append({"key": "F9", "do": [{"do": "set", "state": "activity", "value": "search"}]}), "use show")
-        self.broken(lambda m, r: m.mockup["shots"].update(bad={"activity": "search"}), "shot 'bad'", "use show")
-        self.broken(lambda m, r: m.mockup["shots"].update(bad={"show": ["work"]}), "shot 'bad'", "work")
-        self.broken(lambda m, r: m.state["activity"].update(default="problems"), "state.json", "'left'")
-
-    def test_names_used_by_other_parts(self):
-        self.broken(lambda m, r: r["panels"]["details"].update(key="F5"), "details", "F5")
-        self.broken(lambda m, r: m.files["data/workbench.json"]["docinfo"]["C-017"].update(page="nope"), "C-017", "nope")
-        self.broken(lambda m, r: r["kinds"]["run"].update(page="nope"), "run", "nope")
-        self.broken(lambda m, r: r["kinds"]["run"].update(color="nope"), "run", "nope")
-        self.broken(lambda m, r: r["relations"]["gave"].update(b=["nope"]), "gave", "nope")
-        self.broken(lambda m, r: r["relations"]["gave"].update(back=""), "gave", "both directions")
-        self.broken(lambda m, r: r["actions"]["ask"].update(makes="nope"), "ask", "nope")
-        self.broken(lambda m, r: r["actions"]["ask"].update(needs="nope"), "ask", "nope")
-
-    def test_the_tree_and_details_use_the_words_and_icons_of_the_kinds(self):
-        self.broken(lambda m, r: r["kinds"]["claim"].update(names=["Claim"]), "Hypothesis", "not a name in kinds")
-        self.broken(lambda m, r: r["kinds"]["run"].update(icons=["clock"]), "'play'", "Run")
-
-    def test_text_filter_fills_a_text_kept_in_data(self):
-        ctx = {"state": {}, "data": {"badge": "{items|count} new", "items": [1, 2], "none": ""}, "scope": {}}
-        self.assertEqual(mockup.interpolate("{badge|text}", ctx), "2 new")
-        self.assertEqual(mockup.interpolate("{none|text}", ctx), "")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,12 @@
+.provenance-stack { margin: 2px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); font-size: 12px; }
+.provenance-step { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; min-width: 0; min-height: 26px; padding: 3px 8px; border-bottom: 1px solid var(--line); }
+.provenance-step:last-child { border-bottom: 0; }
+.provenance-step:hover { background: var(--hover); }
+.provenance-step.on { background: var(--selected); box-shadow: inset 2px 0 0 var(--accent_text); }
+.provenance-step.none { color: var(--text_disabled); }
+.provenance-step .origin-badge { margin-left: auto; }
+.provenance-step-at { flex: none; width: 14px; color: var(--text_disabled); font: 11px var(--mono); text-align: center; }
+.provenance-step.on .provenance-step-at { color: var(--accent_text); }
+.provenance-step .kind { flex: none; letter-spacing: .5px; }
+.provenance-step-code { flex: none; color: var(--text); font: 600 11.5px var(--mono); }
+.provenance-step-name { flex: 1 1 70px; min-width: 0; color: var(--text_3); }

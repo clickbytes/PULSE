@@ -1,0 +1,47 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "dialogs.settings",
+  "kind": "dialog",
+  "doc": "What PULSE does with the files, and the layout of the window.",
+  "origin": "static",
+  "commands": ["dialog", "hide", "resetLayout"],
+  "view": [
+    {
+      "id": "box",
+      "type": "Dialog",
+      "props": { "title": "{@w.box}" },
+      "on": { "close": [{ "do": "hide" }] },
+      "children": [
+        { "type": "KeyValue", "props": { "key": "{@w.where}", "value": "{@w.on_this_computer_your}" } },
+        { "type": "KeyValue", "props": { "key": "{@w.made_up_data}", "value": "{@w.made_up_test_data}" } },
+        { "type": "KeyValue", "props": { "key": "{@w.what_pulse_writes}", "value": "{@w.pulse_writes_only_its}" } },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            {
+              "id": "reset",
+              "type": "Button",
+              "props": { "label": "{@w.reset}", "variant": "soft" },
+              "on": { "click": [{ "do": "resetLayout" }] },
+              "plan": { "phase": "S1", "status": "planned", "pulse": "src/command.rs" }
+            },
+            {
+              "id": "help",
+              "type": "Button",
+              "props": { "label": "{@w.help}", "variant": "soft" },
+              "on": { "click": [{ "do": "dialog", "id": "help" }] }
+            }
+          ]
+        }
+      ],
+      "origin": "static",
+      "plan": {
+        "phase": "S1",
+        "status": "partial",
+        "pulse": "ui/src/solution/controls.rs Setup",
+        "note": "Setup of the research toolbar; the layout reset is the workbench's."
+      }
+    }
+  ]
+}

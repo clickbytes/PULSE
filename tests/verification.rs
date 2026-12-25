@@ -95,6 +95,7 @@ fn observation_proposal_and_dismissal_survive_restart_and_retry() {
         decision: Decision::Dismiss,
         reviewer: "reviewer".into(),
         reason: "out of scope".into(),
+        record: Default::default(),
     };
     let dismissed = store.execute("dismiss", &assess).unwrap();
     let retry = Action::Retry {
@@ -165,6 +166,7 @@ fn rollback_leaves_no_assessment_then_32_replays_commit_one_decision() {
         decision: Decision::Accept,
         reviewer: "reviewer".into(),
         reason: "scope confirmed".into(),
+        record: Default::default(),
     };
     let raw = rusqlite::Connection::open(&db).unwrap();
     raw.execute_batch(
@@ -216,6 +218,7 @@ fn rollback_leaves_no_assessment_then_32_replays_commit_one_decision() {
         decision: Decision::Dismiss,
         reviewer: "reviewer".into(),
         reason: "changed mind".into(),
+        record: Default::default(),
     };
     assert!(store
         .execute("decision", &conflict)

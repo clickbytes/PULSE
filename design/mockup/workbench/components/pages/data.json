@@ -1,0 +1,210 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.data",
+  "kind": "page",
+  "doc": "The chart and the table of a data set.",
+  "origin": "recorded",
+  "props": { "doc": "value" },
+  "input": { "dataset": "project.dataset", "datatype": "project.datatype", "scan": "project.scan", "point": "selection.point" },
+  "state": {
+    "chart": { "type": "text", "default": "difference", "doc": "What the chart shows: \"difference\" from the formula, or the measured \"values\"." },
+    "series": { "type": "text", "default": "both", "doc": "Which grid is shown: \"both\", \"coarse\" or \"fine\"." },
+    "about": { "type": "flag", "default": false, "doc": "What is in the file is shown." }
+  },
+  "commands": ["select", "simulate"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "strip" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@dataset.file}", "style": "h2" } },
+            { "type": "Spacer" },
+            {
+              "id": "download",
+              "type": "Button",
+              "props": { "label": "{@w.download}", "variant": "outline" },
+              "on": { "click": [{ "do": "simulate", "effect": "{@w.download_does}" }] },
+              "origin": "absent",
+              "plan": { "phase": "out", "status": "out", "note": "No export of the scan in PULSE." }
+            },
+            {
+              "id": "about",
+              "type": "Button",
+              "props": { "label": "{@w.about}", "variant": "soft", "active": { "path": "$about", "truthy": true } },
+              "on": { "click": [{ "do": "toggle", "state": "$about" }] },
+              "origin": "simulated",
+              "plan": {
+                "phase": "S2",
+                "status": "planned",
+                "pulse": "src/rules.rs Method; src/solution/source.rs preview",
+                "note": "docs/DATA-TYPES-PL.md: a data type declared by the research itself."
+              }
+            }
+          ]
+        },
+        {
+          "id": "type",
+          "type": "Card",
+          "when": { "path": "$about", "truthy": true },
+          "props": { "icon": "grid", "title": "{@w.type}" },
+          "slots": { "tools": [{ "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@datatype.source}" } }] },
+          "children": [
+            { "type": "Text", "props": { "text": "{@datatype.text}", "style": "p" } },
+            {
+              "id": "columns",
+              "type": "Table",
+              "props": {
+                "rows": "@datatype.columns",
+                "as": "v",
+                "columns": [
+                  { "title": "{@w.col_column}", "text": "{@v.name}", "align": "left" },
+                  { "title": "{@w.col_what_it_is}", "text": "{@v.title}", "align": "left" },
+                  { "title": "{@w.col_kind_of_value}", "text": "{@v.kind}", "align": "left" },
+                  { "title": "{@w.col_unit}", "text": "{@v.unit}", "align": "left" },
+                  { "title": "{@w.col_may_be_empty}", "text": "{@v.empty}", "align": "left" }
+                ]
+              }
+            },
+            { "type": "Text", "props": { "text": "{@datatype.formats}", "style": "small", "tone": "muted" } }
+          ],
+          "origin": "simulated",
+          "plan": { "phase": "S2", "status": "planned", "note": "docs/DATA-TYPES-PL.md" }
+        },
+        { "type": "Text", "when": { "path": "$series", "eq": "coarse" }, "props": { "text": "{@w.data_set_made_up}", "style": "p" } },
+        { "type": "Text", "when": { "path": "$series", "ne": "coarse" }, "props": { "text": "{@w.data_set_made_up_2}", "style": "p" } },
+        {
+          "type": "Row",
+          "props": { "style": "strip" },
+          "children": [
+            {
+              "id": "difference",
+              "type": "Button",
+              "props": { "label": "{@w.difference}", "active": { "path": "$chart", "eq": "difference" } },
+              "on": { "click": [{ "do": "set", "state": "$chart", "value": "difference" }] }
+            },
+            {
+              "id": "values",
+              "type": "Button",
+              "props": { "label": "{@w.values}", "active": { "path": "$chart", "eq": "values" } },
+              "on": { "click": [{ "do": "set", "state": "$chart", "value": "values" }] }
+            },
+            { "type": "Spacer" },
+            {
+              "id": "grid",
+              "type": "Select",
+              "props": {
+                "label": "{@w.grid}",
+                "value": "$series",
+                "options": [
+                  { "value": "both", "label": "{@w.grid_both}" },
+                  { "value": "coarse", "label": "{@w.grid_coarse}" },
+                  { "value": "fine", "label": "{@w.grid_fine}" }
+                ]
+              },
+              "plan": {
+                "phase": "S2",
+                "status": "planned",
+                "pulse": "src/solution/views.rs coarse and fine views",
+                "note": "Views coarse (9 ids) and fine (17 ids) of dataset D-031@1."
+              }
+            }
+          ]
+        },
+        {
+          "id": "plot_difference",
+          "type": "Plot",
+          "when": { "path": "$chart", "eq": "difference" },
+          "props": {
+            "rows": "@scan",
+            "x": "s",
+            "selected": "@point",
+            "limit": "{@dataset.limit}",
+            "series": [
+              { "name": "{@w.line_run_residual}", "field": "residual", "when": { "path": "$series", "ne": "coarse" } },
+              { "name": "{@w.line_run_residual_2}", "field": "residual", "every": 2, "when": { "path": "$series", "ne": "fine" } }
+            ]
+          },
+          "on": { "point": [{ "do": "select", "point": "@event.i" }] },
+          "origin": "computed",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/widgets/residuals.rs",
+            "target": "egui_plot::Plot",
+            "note": "Today the points sit by rank, not by s; S2 moves the x axis to s and shares the selected sample with table and Inspector."
+          }
+        },
+        {
+          "id": "plot_values",
+          "type": "Plot",
+          "when": { "path": "$chart", "eq": "values" },
+          "props": {
+            "rows": "@scan",
+            "x": "s",
+            "selected": "@point",
+            "series": [
+              { "name": "{@w.line_run_residual}", "field": "observed", "when": { "path": "$series", "ne": "coarse" } },
+              { "name": "{@w.line_run_residual_2}", "field": "observed", "every": 2, "when": { "path": "$series", "ne": "fine" } },
+              { "name": "{@w.line_exp_s_expected}", "field": "expected" }
+            ]
+          },
+          "on": { "point": [{ "do": "select", "point": "@event.i" }] },
+          "origin": "computed",
+          "plan": {
+            "phase": "S2",
+            "status": "planned",
+            "pulse": "ui/src/solution/widgets/residuals.rs",
+            "target": "egui_plot::Plot",
+            "note": "Today the points sit by rank, not by s; S2 moves the x axis to s and shares the selected sample with table and Inspector."
+          }
+        },
+        { "type": "Text", "when": { "path": "$chart", "eq": "difference" }, "props": { "text": "{@w.across_s_the_scan}", "style": "small" } },
+        { "type": "Text", "when": { "path": "$chart", "eq": "values" }, "props": { "text": "{@w.across_s_the_scan_2}", "style": "small" } },
+        {
+          "id": "table_box",
+          "type": "Stack",
+          "props": { "scroll": true, "maxHeight": 255 },
+          "children": [
+            {
+              "id": "table",
+              "type": "Table",
+              "props": {
+                "rows": "@scan",
+                "as": "r",
+                "selected": { "path": "@r.i", "eq": "@point" },
+                "where": { "any": [{ "path": "$series", "ne": "coarse" }, { "path": "@r.coarse", "truthy": true }] },
+                "maxHeight": 255,
+                "columns": [
+                  { "title": "{@w.col_s}", "text": "{@r.s|fixed:4}" },
+                  { "title": "{@w.col_measured}", "text": "{@r.observed|fixed:6}" },
+                  { "title": "{@w.line_exp_s_expected}", "text": "{@r.expected|fixed:6}" },
+                  { "title": "{@w.col_difference}", "text": "{@r.residual|fixed:3}", "tone": "{@r.tone}" }
+                ]
+              },
+              "on": { "click": [{ "do": "select", "point": "@event.row.i" }] },
+              "origin": "computed",
+              "plan": {
+                "phase": "S2",
+                "status": "planned",
+                "pulse": "ui/src/solution/widgets/samples.rs; ui/src/solution/board/experiments.rs",
+                "note": "Sample tiles today; S2 adds the experiment table with one selected sample for chart, table and Inspector."
+              }
+            }
+          ]
+        }
+      ],
+      "origin": "recorded",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "ui/src/solution/widgets/residuals.rs; ui/src/solution/widgets/samples.rs",
+        "note": "Data explorer: rows of seed.csv are recorded; exp(s), the residual and the limit check are computed by exp-v1."
+      }
+    }
+  ]
+}

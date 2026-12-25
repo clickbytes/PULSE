@@ -1,0 +1,85 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "Decisions that are still open, and whether the claim can be handed over.",
+  "origin": "computed",
+  "source": "problems; reviews",
+  "content": {
+    "handoff": {
+      "title": "Ready to hand over? · Claim C-017, version 2",
+      "lines": [
+        {
+          "icon": "alert",
+          "tone": "amber",
+          "text": "5 things need your decision (points S013, shared data, whole range, old review, narrowing). None has a decision with a reason written down.",
+          "origin": "computed",
+          "source": "fixtures/seed/expected.json"
+        },
+        {
+          "icon": "alert",
+          "tone": "amber",
+          "text": "4 gaps in the record stay visible in the package.",
+          "origin": "computed",
+          "source": "problems (family record)"
+        },
+        {
+          "icon": "clock",
+          "tone": "muted",
+          "text": "The package would hold results F-042 and F-057. Both runs are only described.",
+          "origin": "declared",
+          "source": "fixtures/seed/history.json"
+        },
+        {
+          "icon": "file",
+          "tone": "muted",
+          "text": "The package itself is planned (phase S5) and does not exist in PULSE yet.",
+          "origin": "absent",
+          "source": "src/verification/handoff.rs; docs/EXPERIMENT-HANDOFF.md"
+        }
+      ],
+      "ready": false,
+      "state": "not ready"
+    },
+    "items": [
+      {
+        "id": "DEC-1",
+        "title": "Decide about point S013 (over the limit by 0.34%) and write down why",
+        "state": "open",
+        "object": "Claim C-017, version 2",
+        "needs": "reason",
+        "origin": "computed",
+        "source": "fixtures/seed/expected.json; handoff rule: every tension has a decision recorded with a reason (docs/WORKBENCH-LAB-PL.md 6.17; docs/EXPERIMENT-HANDOFF.md)",
+        "opens": { "doc": "Review", "select": { "id": "C-017", "problem": "P1", "review": 0 } }
+      },
+      {
+        "id": "DEC-2",
+        "title": "Judge result F-057 against claim C-017",
+        "state": "open",
+        "object": "Claim C-017, version 2",
+        "needs": "reason",
+        "origin": "computed",
+        "source": "fixtures/seed/history.json relations[1]; the review journal is empty",
+        "opens": { "doc": "Review", "select": { "id": "C-017", "problem": "P7", "review": 0 } }
+      },
+      {
+        "id": "DEC-4",
+        "title": "Decide about the claim narrowed after a failed test (steps R-019 → R-023)",
+        "state": "open",
+        "object": "Claim C-017, version 2",
+        "needs": "reason",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[4], [5]; the review journal is empty",
+        "opens": { "doc": "Review", "select": { "id": "C-017", "problem": "P8", "review": 2 } }
+      },
+      {
+        "id": "DEC-3",
+        "title": "Judge the old “Supported” (step R-031)",
+        "state": "open",
+        "object": "Claim C-017, version 2",
+        "needs": "reason",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[6], [7]",
+        "opens": { "doc": "Review", "select": { "id": "C-017", "problem": "P7", "review": 1 } }
+      }
+    ]
+  }
+}

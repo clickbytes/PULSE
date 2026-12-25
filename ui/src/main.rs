@@ -56,9 +56,7 @@ fn main() -> eframe::Result {
         let manifest = repo
             .as_deref()
             .unwrap_or_else(|| refuse_start("--map requires a solution file"));
-        let mut app = PulseApp::with_state(None, state);
-        app.open_solution(manifest, &path);
-        app
+        PulseApp::with_mapped_solution_state(manifest, &path, state)
     } else {
         PulseApp::with_state(repo.as_deref(), state)
     };

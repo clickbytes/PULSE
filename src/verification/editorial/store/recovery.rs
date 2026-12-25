@@ -92,6 +92,7 @@ fn accepted(store: &mut VerificationStore, target: FrozenSample) -> (String, Str
                 decision: Decision::Accept,
                 reviewer: "reviewer".into(),
                 reason: "checked frozen sample".into(),
+                record: Default::default(),
             },
         )
         .unwrap();

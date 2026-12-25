@@ -1,0 +1,83 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "What changed since the last look.",
+  "origin": "declared",
+  "source": "fixtures/seed/history.json",
+  "content": {
+    "since": {
+      "label": "step R-031",
+      "basis": "your last confirmed visit",
+      "origin": "simulated",
+      "note": "PULSE term: confirmed visit. The fixtures hold no recorded visit, so the mockup uses the described step R-031 as the starting point (ui/src/solution/visits.rs, src/solution/startup.rs)."
+    },
+    "seenAt": "R-041",
+    "items": [
+      {
+        "id": "ch1",
+        "kind": "change",
+        "icon": "alert",
+        "text": "Claim C-017 is now challenged (it was supported)",
+        "detail": "at step R-041 · “Additional midpoint exceeds the threshold.”",
+        "object": "C-017",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json",
+        "opens": { "doc": "C-017", "select": { "id": "C-017" } }
+      },
+      {
+        "id": "ch2",
+        "kind": "change",
+        "icon": "play",
+        "text": "Run RUN-041 was added: 17 points on the fine grid",
+        "detail": "only described · uses the same 9 points as run RUN-031",
+        "object": "R-041",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json runs[1]",
+        "opens": { "doc": "R-041", "select": { "id": "R-041" } }
+      },
+      {
+        "id": "ch3",
+        "kind": "change",
+        "icon": "link",
+        "text": "Result F-057 disagrees with claim C-017",
+        "detail": "at point S013",
+        "object": "F-057",
+        "origin": "declared",
+        "source": "fixtures/seed/history.json relations[1]",
+        "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+      },
+      {
+        "id": "ch4",
+        "kind": "problem",
+        "icon": "alert",
+        "text": "Needs your decision: point S013 is over the limit",
+        "detail": "Claim C-017, version 2 · fine grid · point S013",
+        "object": "P1",
+        "origin": "computed",
+        "source": "fixtures/seed/seed.csv by exp-v1; fixtures/seed/expected.json",
+        "opens": { "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }
+      },
+      {
+        "id": "ch5",
+        "kind": "problem",
+        "icon": "alert",
+        "text": "Needs your decision: two results use the same 9 points",
+        "detail": "not separate confirmations",
+        "object": "P2",
+        "origin": "computed",
+        "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views",
+        "opens": { "doc": "R-041", "select": { "id": "R-041", "problem": "P2" } }
+      },
+      {
+        "id": "ch6",
+        "kind": "decision",
+        "icon": "inbox",
+        "text": "Waiting for your judgement: result F-057 against claim C-017",
+        "detail": "no judgement of version 2 is written down",
+        "object": "C-017",
+        "origin": "computed",
+        "source": "fixtures/seed/history.json relations[1]; review journal is empty (src/solution/evidence.rs)",
+        "opens": { "doc": "Review", "select": { "id": "C-017", "review": 0 } }
+      }
+    ]
+  }
+}

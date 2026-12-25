@@ -1,0 +1,280 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "Every thing of the project by its code: what it is, its name and what it says.",
+  "origin": "simulated",
+  "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*",
+  "content": {
+    "C-017": {
+      "kind": "Claim",
+      "title": "Follows exp(s) within 0.2%",
+      "desc": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+      "state": "Challenged: a result disagrees",
+      "icon": "target",
+      "color": "kind_claim",
+      "real": {
+        "origin": "recorded",
+        "id": "C-017@2",
+        "source": "fixtures/seed/manifest.json · technical note: Manifest claim text: \"For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.\" The prototype words it differently. Its state Contested is declared: the last milestone is R-041 Contested (fixtures/seed/history.json). Revisions @1 and @2 come from milestones R-014 and R-023.",
+        "note": "The study’s file words the claim as: “For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.” This page words it more simply. It is described as challenged at its last step (R-041). Versions 1 and 2 come from steps R-014 and R-023."
+      }
+    },
+    "H-03": {
+      "kind": "Hypothesis",
+      "title": "One parameter for all series?",
+      "desc": "Could one common parameter account for several measured series? This example checks only one series.",
+      "state": "no record of it",
+      "icon": "branch",
+      "color": "kind_question",
+      "real": {
+        "origin": "declared",
+        "id": "H-03",
+        "source": "fixtures/seed/history.json · technical note: Relation [C-017@2, tests, H-03, \"one observable only\"]. H-03 is a target the UI calls \"target unavailable\" (ui/src/solution/lineage/history.rs:213-218); there is no hypothesis record behind it.",
+        "note": "Only mentioned as the target of a link. There is no record of this hypothesis."
+      }
+    },
+    "F-042": {
+      "kind": "Result",
+      "title": "Coarse grid: 9 within the limit",
+      "desc": "All nine points of the coarse grid are within the 0.2% limit. The largest difference is 0.16%.",
+      "state": "supports claim C-017",
+      "icon": "check",
+      "color": "kind_result",
+      "real": {
+        "origin": "declared",
+        "id": "F-042",
+        "source": "fixtures/seed/history.json · technical note: runs[RUN-031].finding. Relation [F-042, supports, C-017@2, \"sampled subset only\"]. The text's numbers are computed: fixtures/seed/expected.json coarse count 9, maximum_abs 0.16, no exceedance.",
+        "note": "Described in the history file as the result of run RUN-031. The numbers (9 points, largest difference 0.16%) are calculated by PULSE."
+      },
+      "repro": "Use every second row of the data file, starting at row 1. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
+      "made": [
+        { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
+        { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
+        { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
+        { "label": "Run", "text": "R-031", "opens": { "doc": "R-031" } },
+        { "label": "Result", "text": "F-042", "opens": { "doc": "F-042" } }
+      ],
+      "locate": { "doc": "Data", "select": { "point": 0 }, "view": { "series": "coarse", "chart": "difference" } }
+    },
+    "F-057": {
+      "kind": "Result",
+      "title": "Fine grid: S013 over the limit",
+      "desc": "At s = 0.0125 the fine grid gives +0.34%. Repeat with a different generator before changing the model.",
+      "state": "disagrees with claim C-017",
+      "icon": "alert",
+      "color": "kind_conflict",
+      "real": {
+        "origin": "declared",
+        "id": "F-057",
+        "source": "fixtures/seed/history.json · technical note: runs[RUN-041].finding, sample S013. Relation [F-057, challenges, C-017@2, \"S013\"]. The +0.34% is computed: fixtures/seed/expected.json fine.sample S013 = 0.34; the rule exp-v1 limit is 0.2 absolute (fixtures/seed/manifest.json).",
+        "note": "Described in the history file as the result of run RUN-041, at point S013. The +0.34% is calculated by PULSE; the limit is 0.2%."
+      },
+      "repro": "Use all 17 rows. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
+      "made": [
+        { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
+        { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
+        { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
+        { "label": "Run", "text": "R-041", "opens": { "doc": "R-041" } },
+        { "label": "Result", "text": "F-057", "opens": { "doc": "F-057" } }
+      ],
+      "locate": { "doc": "Data", "select": { "point": 13 }, "view": { "series": "both", "chart": "difference" } }
+    },
+    "R-031": {
+      "kind": "Run",
+      "title": "Coarse grid, 9 points",
+      "desc": "Nine evenly spaced points, spacing 0.005. The measured values are compared with exp(s).",
+      "state": "only described",
+      "icon": "play",
+      "color": "kind_run",
+      "real": {
+        "origin": "declared",
+        "id": "RUN-031",
+        "source": "fixtures/seed/history.json · technical note: runs[0]: at milestone R-031, view coarse, finding F-042. A declared run, not executed. The prototype calls the run R-031, the same id as the milestone R-031 (Supported); DOMAIN.md keeps them apart.",
+        "note": "Described in the history file: a run on the coarse grid at step R-031. PULSE did not run it. This page calls the run R-031, like the step; elsewhere it is RUN-031."
+      },
+      "repro": "Use every second row of the data file, starting at row 1. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
+      "made": [
+        { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
+        { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
+        { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
+        { "label": "Run", "text": "R-031", "opens": { "doc": "R-031" } },
+        { "label": "Result", "text": "F-042", "opens": { "doc": "F-042" } }
+      ],
+      "locate": { "doc": "Data", "select": { "point": 0 }, "view": { "series": "coarse", "chart": "difference" } }
+    },
+    "R-041": {
+      "kind": "Run",
+      "title": "Fine grid, 17 points",
+      "desc": "Seventeen points, spacing 0.0025. The coarse points were reused, so this is not a separate confirmation.",
+      "state": "only described",
+      "icon": "play",
+      "color": "kind_run",
+      "real": {
+        "origin": "declared",
+        "id": "RUN-041",
+        "source": "fixtures/seed/history.json · technical note: runs[1]: at milestone R-041, view fine, finding F-057, sample S013, shared_inputs RUN-031. A declared run, not executed. Shared inputs are why the text says it is not an independent replication.",
+        "note": "Described in the history file: a run on the fine grid at step R-041, point S013. PULSE did not run it. It reuses the points of run RUN-031, so it is not a separate confirmation."
+      },
+      "repro": "Use all 17 rows. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
+      "made": [
+        { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
+        { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
+        { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
+        { "label": "Run", "text": "R-041", "opens": { "doc": "R-041" } },
+        { "label": "Result", "text": "F-057", "opens": { "doc": "F-057" } }
+      ],
+      "locate": { "doc": "Data", "select": { "point": 13 }, "view": { "series": "both", "chart": "difference" } }
+    },
+    "D-031": {
+      "kind": "Data set",
+      "title": "seed.csv",
+      "desc": "Made-up measurements. The coarse grid uses every second row.",
+      "state": "17 rows",
+      "icon": "grid",
+      "color": "kind_data",
+      "real": {
+        "origin": "recorded",
+        "id": "D-031@1",
+        "source": "fixtures/seed/manifest.json · technical note: File seed.csv (the prototype says seed_scan.csv), key id, columns id, s, observed, grid; 17 rows S000-S016; sha256 4542a486...",
+        "note": "The file seed.csv: columns id, s, observed, grid; 17 rows S000 to S016; file fingerprint 4542a486… (shows the file has not changed)"
+      }
+    },
+    "EXP-03": {
+      "kind": "Experiment",
+      "title": "Grid comparison",
+      "desc": "Compare the coarse and fine grids of one data set. The limit stays 0.2%.",
+      "state": "only described",
+      "icon": "flask",
+      "color": "kind_experiment",
+      "real": {
+        "origin": "declared",
+        "id": "EXP-03",
+        "source": "docs/examples/experiments/history.solution.json · technical note: history.artifact_experiment of the experiment seed-grid. Protocol grid-comparison@1 (docs/examples/experiments/annotated.solution.json): \"Compare the coarse and fine views of one dataset...\"; the prototype's \"Halve the spacing\" text is its own.",
+        "note": "The experiment “grid comparison” (compare the coarse and fine grids of one data set), only described."
+      },
+      "repro": "Use both grids. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
+      "made": [
+        { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
+        { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
+        { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
+        { "label": "Coarse grid", "text": "R-031", "opens": { "doc": "R-031" } },
+        { "label": "Fine grid", "text": "R-041", "opens": { "doc": "R-041" } }
+      ],
+      "locate": { "doc": "Data", "select": { "point": 13 }, "view": { "series": "both", "chart": "difference" } }
+    },
+    "M-01": {
+      "kind": "Model",
+      "title": "Exponential law (example)",
+      "desc": "α(s) / α₀ = exp(a·s). The reference uses a = 1. A toy model for this workspace.",
+      "state": "example only",
+      "icon": "code",
+      "color": "kind_model",
+      "real": {
+        "origin": "absent",
+        "note": "Example only: PULSE has no model object. Only the rule “compare with exp(s), limit 0.2%” exists.",
+        "source": "prototypes/PULSE_SEED.html"
+      }
+    },
+    "s": {
+      "kind": "Parameter",
+      "title": "Scan parameter",
+      "desc": "A number without a unit, from −0.02 to 0.02.",
+      "state": "input",
+      "icon": "gear",
+      "color": "kind_other",
+      "real": {
+        "origin": "absent",
+        "note": "Example only: s exists only as a column of seed.csv, from −0.02 to 0.02 in steps of 0.0025.",
+        "source": "prototypes/PULSE_SEED.html"
+      }
+    },
+    "a": {
+      "kind": "Parameter",
+      "title": "Slope",
+      "desc": "How strongly the measured value reacts to s.",
+      "state": "fixed at 1",
+      "icon": "gear",
+      "color": "kind_other",
+      "real": { "origin": "absent", "note": "Example only: the rule fixes the reference at exp(s).", "source": "prototypes/PULSE_SEED.html" }
+    },
+    "α": {
+      "kind": "Model",
+      "title": "Normalized α",
+      "desc": "Ratio of the example quantity to its value at s = 0.",
+      "state": "measured quantity",
+      "icon": "code",
+      "color": "kind_model",
+      "real": { "origin": "absent", "note": "Example only: the column “observed” holds the values.", "source": "prototypes/PULSE_SEED.html" }
+    },
+    "SEED": {
+      "kind": "Project",
+      "title": "SEED",
+      "desc": "Explore a family of unitless quantities that depend on one parameter.",
+      "state": "in progress",
+      "icon": "cube",
+      "color": "kind_project",
+      "real": {
+        "origin": "recorded",
+        "id": "seed",
+        "source": "docs/examples/experiments/research.solution.json · technical note: Research node seed (experiment seed-grid).",
+        "note": "The study SEED (experiment “seed-grid”)."
+      },
+      "project": 4
+    },
+    "SEED-G": {
+      "kind": "Project",
+      "title": "SEED-G",
+      "desc": "Checks how sensitive the result is to the parameter and to the grid.",
+      "state": "in progress",
+      "icon": "cube",
+      "color": "kind_project",
+      "real": {
+        "origin": "absent",
+        "note": "Invented by the old prototype; PULSE has no study of this name.",
+        "source": "prototypes/PULSE_SEED.html"
+      },
+      "project": 0
+    },
+    "AVED": {
+      "kind": "Project",
+      "title": "AVED",
+      "desc": "Studies assumptions about the observer in related models.",
+      "state": "in progress",
+      "icon": "cube",
+      "color": "kind_project",
+      "real": {
+        "origin": "absent",
+        "note": "Invented by the old prototype; PULSE has no study of this name.",
+        "source": "prototypes/PULSE_SEED.html"
+      },
+      "project": 1
+    },
+    "MATTER": {
+      "kind": "Project",
+      "title": "MATTER",
+      "desc": "Checks stability limits using constraints on parameters.",
+      "state": "in progress",
+      "icon": "cube",
+      "color": "kind_project",
+      "real": {
+        "origin": "absent",
+        "note": "Invented by the old prototype; PULSE has no study of this name.",
+        "source": "prototypes/PULSE_SEED.html"
+      },
+      "project": 2
+    },
+    "BABE": {
+      "kind": "Project",
+      "title": "BABE",
+      "desc": "Provides comparisons of baseline abundance.",
+      "state": "in progress",
+      "icon": "cube",
+      "color": "kind_project",
+      "real": {
+        "origin": "absent",
+        "note": "Invented by the old prototype; PULSE has no study of this name.",
+        "source": "prototypes/PULSE_SEED.html"
+      },
+      "project": 3
+    }
+  }
+}

@@ -1,0 +1,273 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "What waits for a judgement. \"form\" holds the words of the judgement for this kind of item.",
+  "origin": "computed",
+  "source": "fixtures/seed/history.json; fixtures/seed/expected.json",
+  "content": {
+    "tabNote": "Like checking the crossings-out on paper: the changes alone are not enough, you also want the original data and the log of changes.",
+    "items": [
+      {
+        "id": "rv1",
+        "kind": "Result and claim",
+        "icon": "link",
+        "title": "Result F-057 disagrees with claim C-017 at point S013",
+        "object": "C-017",
+        "rev": "version 2",
+        "state": "waiting for your judgement",
+        "doc": "F-057",
+        "why": "The run on the fine grid (RUN-041) found point S013 at 0.34%, over the limit of 0.2%.",
+        "diff": [
+          { "kind": "same", "text": "Unchanged: Claim C-017, version 2: “For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.”" },
+          { "kind": "plus", "text": "Added: Result F-057 disagrees with it · reason given: point S013 (described in the history file)" },
+          { "kind": "plus", "text": "Added: Point S013: s = 0.0125, measured 1.01602, exp(s) = 1.01258, difference +0.34% (calculated)" }
+        ],
+        "evidence": [
+          {
+            "id": "F-057",
+            "role": "disagrees",
+            "text": "Fine grid, 17 points, point S013 over 0.2%",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json relations[1]"
+          },
+          {
+            "id": "RUN-041",
+            "role": "came from",
+            "text": "Run RUN-041: only described. Uses the same 9 points as run RUN-031.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json runs[1]"
+          },
+          { "id": "S013", "role": "value", "text": "+0.34%, over the limit of 0.2%", "origin": "computed", "source": "fixtures/seed/expected.json" }
+        ],
+        "origin": "computed",
+        "source": "fixtures/seed/history.json relations[1]; no RecordedAssessment exists",
+        "raw": [
+          {
+            "text": "seed.csv · data set D-031 · 17 rows · file fingerprint 4542a486… (shows the file has not changed; matches the description file) · made-up test data",
+            "origin": "recorded",
+            "source": "fixtures/seed/seed.csv; fixtures/seed/manifest.json dataset.sha256",
+            "doc": "D-031"
+          },
+          {
+            "text": "S012 · s = 0.0100 · measured 1.0113632323013775 · on both grids",
+            "origin": "recorded",
+            "source": "fixtures/seed/seed.csv row S012",
+            "doc": "Data"
+          },
+          {
+            "text": "S013 · s = 0.0125 · measured 1.0160212182758726 · fine grid only → difference from exp(s) +0.34% (over 0.2%)",
+            "origin": "recorded",
+            "source": "fixtures/seed/seed.csv row S013; fixtures/seed/expected.json fine.sample S013",
+            "doc": "Data"
+          },
+          {
+            "text": "S014 · s = 0.0150 · measured 1.0166357342126426 · on both grids",
+            "origin": "recorded",
+            "source": "fixtures/seed/seed.csv row S014",
+            "doc": "Data"
+          }
+        ],
+        "audit": [
+          {
+            "text": "Step R-041 · described in the history file: “Additional midpoint exceeds the threshold.” (no date and no author in the file)",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json milestones[7]",
+            "doc": "Timeline"
+          },
+          {
+            "text": "Result F-057 disagrees with claim C-017 · link described in the history file, reason “S013” (no date and no author)",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json relations[1]",
+            "doc": "F-057"
+          },
+          {
+            "text": "No judgement and no correction is written down for this. The review journal of the fixtures is empty.",
+            "origin": "absent",
+            "source": "src/solution/evidence.rs RecordedAssessment, EditorialEvent",
+            "doc": ""
+          }
+        ],
+        "caution": "Note: point S013 is over the limit (0.34%, limit 0.2%).",
+        "form": {
+          "title": "Judge this result",
+          "question": "Did you find a mistake in this result?",
+          "accept": "Count this result against the claim",
+          "dismiss": "Do not count this result"
+        }
+      },
+      {
+        "id": "rv2",
+        "kind": "Old review",
+        "icon": "clock",
+        "title": "“Supported” at step R-031 is out of date: result F-057 disagrees since step R-041",
+        "object": "C-017",
+        "rev": "version 2",
+        "state": "waiting for your judgement",
+        "doc": "C-017",
+        "why": "The status “Supported” (step R-031) came before the result that is over the limit (step R-041). Nobody has judged it.",
+        "diff": [
+          {
+            "kind": "minus",
+            "text": "Removed: Step R-031 · Supported · “Coarse samples satisfy tolerance. Coverage is finite.” (result F-042, only some points)"
+          },
+          { "kind": "plus", "text": "Added: Step R-041 · Challenged · “Additional midpoint exceeds the threshold.” (result F-057, point S013)" }
+        ],
+        "evidence": [
+          {
+            "id": "F-042",
+            "role": "supports",
+            "text": "Coarse grid: all 9 points within the limit, largest difference 0.16%. Only some of the points.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json relations[0]"
+          },
+          {
+            "id": "F-057",
+            "role": "disagrees",
+            "text": "Fine grid: point S013 over the limit, +0.34%.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json relations[1]"
+          },
+          {
+            "id": "P2",
+            "role": "note",
+            "text": "Runs RUN-031 and RUN-041 use the same 9 points: do not add the two.",
+            "origin": "computed",
+            "source": "fixtures/seed/history.json runs[1].shared_inputs"
+          }
+        ],
+        "origin": "declared",
+        "source": "fixtures/seed/history.json milestones[6], milestones[7]",
+        "raw": [
+          {
+            "text": "“Supported” at step R-031 is a description in the history file. It rests on the coarse grid: all 9 points within the limit, largest difference 0.16%.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json milestones[6]; fixtures/seed/expected.json coarse",
+            "doc": "Timeline"
+          },
+          {
+            "text": "Points of the coarse grid: S000, S002, S004, S006, S008, S010, S012, S014, S016 (a part of the fine grid; S013 is not among them).",
+            "origin": "recorded",
+            "source": "fixtures/seed/manifest.json views.coarse; fixtures/seed/seed.csv",
+            "doc": "Data"
+          },
+          {
+            "text": "Run RUN-031 is only described. PULSE holds no output of it.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json runs[0]",
+            "doc": "R-031"
+          }
+        ],
+        "audit": [
+          {
+            "text": "Step R-031 · Supported · “Coarse samples satisfy tolerance. Coverage is finite.” (described)",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json milestones[6]",
+            "doc": "Timeline"
+          },
+          {
+            "text": "Step R-041 · Challenged · “Additional midpoint exceeds the threshold.” (described)",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json milestones[7]",
+            "doc": "Timeline"
+          },
+          {
+            "text": "No judgement and no correction is written down for this. The review journal of the fixtures is empty.",
+            "origin": "absent",
+            "source": "src/solution/evidence.rs RecordedAssessment, EditorialEvent",
+            "doc": ""
+          }
+        ],
+        "caution": "Note: “Supported” was written before the result that is over the limit.",
+        "form": {
+          "title": "Judge the claim again",
+          "question": "Did you find a mistake in the old review?",
+          "accept": "Keep the status “Supported”",
+          "dismiss": "Withdraw the status “Supported”"
+        }
+      },
+      {
+        "id": "rv3",
+        "kind": "New version",
+        "icon": "branch",
+        "title": "Claim C-017, version 1 → version 2: from “sampled points” to “the whole range”",
+        "object": "C-017",
+        "rev": "version 2",
+        "state": "waiting for your judgement",
+        "doc": "Compare",
+        "why": "Version 2 starts at step R-023: “Scope restricted to the interval [-0.02, 0.02].”",
+        "diff": [
+          { "kind": "minus", "text": "Removed: Where it applies (version 1, from step R-014): sampled points" },
+          { "kind": "plus", "text": "Added: Where it applies (version 2, from step R-023): the whole range from -0.02 to 0.02" },
+          {
+            "kind": "same",
+            "text": "Unchanged: Compared with exp(s), difference 0.2% (written at steps R-005 and R-009; the value is not written down for version 1)"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "F-042",
+            "role": "supports",
+            "text": "Supports only some of the points, so it does not cover the whole range.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json relations[0] 'sampled subset only'"
+          },
+          {
+            "id": "P3",
+            "role": "note",
+            "text": "A finite set of points cannot show that the claim holds everywhere.",
+            "origin": "computed",
+            "source": "fixtures/seed/history.json revision_history; fixtures/seed/manifest.json views"
+          }
+        ],
+        "origin": "declared",
+        "source": "fixtures/seed/history.json revision_history, milestones[5]",
+        "raw": [
+          {
+            "text": "The data of the test at step R-019, the one that led to narrowing, are missing (“Raw file unavailable”). There is nothing to look at.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json milestones[4]",
+            "doc": "Timeline"
+          },
+          {
+            "text": "Where it applies: “sampled points” from step R-014, “the whole range” from step R-023. No original data are written down for either.",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json revision_history",
+            "doc": "Compare"
+          },
+          {
+            "text": "The grid: from -0.02 to 0.02 in steps of 0.0025 (17 points).",
+            "origin": "recorded",
+            "source": "fixtures/seed/manifest.json grid",
+            "doc": "Data"
+          }
+        ],
+        "audit": [
+          {
+            "text": "Step R-019 · Challenged · “Wider scan reported a violation outside the later domain. Raw file unavailable.” (described)",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json milestones[4]",
+            "doc": "Timeline"
+          },
+          {
+            "text": "Step R-023 · Rewritten · “Scope restricted to the interval [-0.02, 0.02].” · starts version 2 (described)",
+            "origin": "declared",
+            "source": "fixtures/seed/history.json milestones[5]; revision_history[1]",
+            "doc": "Timeline"
+          },
+          {
+            "text": "No judgement and no correction is written down for this. The review journal of the fixtures is empty.",
+            "origin": "absent",
+            "source": "src/solution/evidence.rs RecordedAssessment, EditorialEvent",
+            "doc": ""
+          }
+        ],
+        "caution": "Note: the data of the test that led to narrowing are missing.",
+        "form": {
+          "title": "Judge the new version",
+          "question": "Did you find a mistake in version 2?",
+          "accept": "Accept version 2",
+          "dismiss": "Keep version 1 for now"
+        }
+      }
+    ]
+  }
+}

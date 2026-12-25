@@ -1,0 +1,211 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.project",
+  "kind": "page",
+  "doc": "One project from its question to its open decisions.",
+  "origin": "recorded",
+  "props": { "doc": "value" },
+  "input": { "p": "lab.projects[lab.documents[@doc].project[lab.folders]]", "problems": "lab.problems" },
+  "commands": ["go", "reveal", "select", "show", "toast"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "strip", "wrap": true },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.project}", "style": "h2" } },
+            { "type": "Pill", "props": { "text": "{@p.state}", "tone": "{@p.tone}" } },
+            { "type": "Pill", "props": { "text": "{@w.made_up_test_data}", "tone": "amber" } },
+            { "type": "Spacer" },
+            { "type": "OriginBadge", "props": { "origin": "{@p.origin}", "source": "{@p.source}" } }
+          ]
+        },
+        {
+          "id": "lost",
+          "type": "Notice",
+          "when": { "path": "@p.lost", "truthy": true },
+          "props": { "tone": "warn", "icon": "alert", "caption": "{@w.lost_caption}", "title": "{@p.lostTitle|maybe}", "text": "{@p.lost}" },
+          "slots": {
+            "tools": [
+              {
+                "id": "find",
+                "type": "Button",
+                "props": { "label": "{@w.find}", "variant": "primary" },
+                "on": { "click": [{ "do": "toast", "text": "{@w.find_done}" }, { "do": "select", "id": "@p.lostFolder" }] }
+              }
+            ]
+          }
+        },
+        { "type": "Label", "props": { "text": "{@w.the_question}" } },
+        { "type": "Text", "props": { "text": "{@p.question}", "style": "bold" } },
+        {
+          "type": "Row",
+          "props": { "style": "inline" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.in_plain_words}", "tone": "muted" } },
+            { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@w.short_text_written_for}" } }
+          ]
+        },
+        { "type": "Label", "props": { "text": "{@w.what_is_claimed}" } },
+        {
+          "type": "Stack",
+          "when": { "path": "@p.claim", "truthy": true },
+          "children": [
+            { "type": "Text", "props": { "text": "{@p.claim}", "style": "bold" } },
+            {
+              "type": "Row",
+              "props": { "style": "inline" },
+              "children": [
+                { "type": "Text", "props": { "text": "{@w.in_plain_words_2}", "tone": "muted" } },
+                { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@w.short_text_written_for}" } }
+              ]
+            },
+            {
+              "id": "claim",
+              "type": "Button",
+              "props": { "label": "{@p.claimRef}", "variant": "link" },
+              "on": { "click": [{ "do": "go", "to": "@p.claimOpens" }] }
+            }
+          ]
+        },
+        {
+          "type": "Text",
+          "when": { "not": { "path": "@p.claim", "truthy": true } },
+          "props": { "text": "{@w.pulse_cannot_read_the}", "tone": "muted" }
+        },
+        {
+          "id": "decisions",
+          "type": "Card",
+          "when": { "path": "@p.decisions", "truthy": true },
+          "props": { "icon": "alert", "title": "{@w.decisions}", "count": "{@problems.families.tension.count}" },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@problems.items", "as": "q", "where": { "path": "@q.family", "eq": "tension" } },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": { "style": "line", "wrap": true },
+                  "children": [
+                    { "type": "Mark", "props": { "mark": "decision", "hint": "{@w.needs_your_decision}" } },
+                    {
+                      "type": "Button",
+                      "props": { "label": "{@q.message}", "variant": "link" },
+                      "on": { "click": [{ "do": "go", "to": "@q.opens" }] }
+                    },
+                    { "type": "Spacer" },
+                    { "type": "Text", "props": { "text": "{@q.location}", "style": "small", "tone": "muted" } }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "problems",
+              "type": "Button",
+              "props": { "label": "{@w.problems}", "variant": "link" },
+              "on": { "click": [{ "do": "show", "panel": "problems" }] }
+            }
+          ],
+          "origin": "computed"
+        },
+        {
+          "id": "says",
+          "type": "Card",
+          "when": { "path": "@p.says", "truthy": true },
+          "props": { "icon": "check", "title": "{@w.says}" },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@p.says", "as": "q" },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": { "style": "line", "wrap": true },
+                  "children": [
+                    { "type": "Mark", "props": { "mark": "over", "hint": "{@w.over_the_limit}" } },
+                    { "type": "Button", "props": { "label": "{@q.text}", "variant": "link" }, "on": { "click": [{ "do": "go", "to": "@q.opens" }] } },
+                    { "type": "Spacer" },
+                    { "type": "Text", "props": { "text": "{@q.detail}", "style": "small", "tone": "muted" } }
+                  ]
+                }
+              ]
+            }
+          ],
+          "origin": "computed"
+        },
+        {
+          "type": "Columns",
+          "props": { "widths": ["1fr", "1fr"], "gap": 22 },
+          "children": [
+            {
+              "type": "Stack",
+              "children": [
+                { "type": "Label", "props": { "text": "{@w.how_it_is_tested}" } },
+                { "type": "Text", "props": { "text": "{@p.method}", "style": "bold" } },
+                {
+                  "type": "Row",
+                  "props": { "style": "inline" },
+                  "children": [
+                    { "type": "Text", "props": { "text": "{@w.in_plain_words_3}", "tone": "muted" } },
+                    { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@w.short_text_written_for}" } }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Stack",
+              "children": [
+                { "type": "Label", "props": { "text": "{@w.what_it_is_built}" } },
+                {
+                  "type": "Repeat",
+                  "props": { "over": "@p.parts", "as": "q" },
+                  "template": [
+                    {
+                      "type": "Row",
+                      "props": { "style": "line", "wrap": true },
+                      "children": [
+                        { "type": "Icon", "props": { "name": "{@q.icon}", "tone": "muted" } },
+                        {
+                          "type": "Button",
+                          "props": { "label": "{@q.label}", "variant": "link" },
+                          "on": { "click": [{ "do": "go", "to": "@q.opens" }] }
+                        },
+                        { "type": "Text", "props": { "text": "{@q.detail}", "style": "small", "tone": "muted" } },
+                        { "type": "Spacer" },
+                        { "type": "Text", "props": { "text": "{@q.right}", "style": "small", "tone": "{@q.tone}" } }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            {
+              "id": "edit",
+              "type": "Button",
+              "props": { "label": "{@w.edit}", "variant": "soft" },
+              "on": { "click": [{ "do": "toast", "text": "{@w.edit_done}" }] },
+              "plan": { "phase": "done", "status": "built", "pulse": "ui/src/solution/authoring.rs; src/solution create" }
+            },
+            {
+              "id": "files",
+              "type": "Button",
+              "props": { "label": "{@w.files}", "variant": "soft" },
+              "on": { "click": [{ "do": "reveal", "mode": "files" }, { "do": "show", "panel": "explorer" }] }
+            }
+          ]
+        }
+      ],
+      "origin": "recorded"
+    }
+  ]
+}

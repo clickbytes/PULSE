@@ -1,0 +1,2 @@
+.keys { display: inline-flex; flex: none; gap: 3px; }
+kbd { padding: 2px 5px; border: 1px solid var(--line_strong); border-bottom-width: 2px; border-radius: 3px; background: var(--overlay); color: var(--text_2); font: 600 10.5px/1 var(--mono); }

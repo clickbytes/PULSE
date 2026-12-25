@@ -1,0 +1,55 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The technical log: what PULSE read and calculated.",
+  "origin": "computed",
+  "content": [
+    {
+      "tag": "read",
+      "text": "Read manifest.json · made-up test data · rule “compare with exp(s), limit 0.2%”",
+      "origin": "recorded",
+      "source": "fixtures/seed/manifest.json"
+    },
+    {
+      "tag": "read",
+      "text": "Read seed.csv · 17 rows S000–S016 · file fingerprint 4542a486… (shows the file has not changed; matches the description file)",
+      "origin": "recorded",
+      "source": "fixtures/seed/seed.csv; fixtures/seed/manifest.json dataset.sha256"
+    },
+    {
+      "tag": "read",
+      "text": "Read history.json · 8 steps R-003 … R-041 · 2 runs that are only described · 3 links",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json"
+    },
+    {
+      "tag": "check",
+      "text": "Check, coarse grid · 9 points · largest difference 0.16% · 0 over the limit",
+      "origin": "computed",
+      "source": "fixtures/seed/expected.json"
+    },
+    {
+      "tag": "check",
+      "text": "Check, fine grid · 17 points · point S013 over the limit: +0.34% · 16 within the limit",
+      "origin": "computed",
+      "source": "fixtures/seed/expected.json"
+    },
+    {
+      "tag": "check",
+      "text": "Speed check from the SYNAPSE project · 3 points · point S002 took 4 ms longer than allowed · 2 within the time allowed",
+      "origin": "computed",
+      "source": "fixtures/synapse/expected.json"
+    },
+    {
+      "tag": "note",
+      "text": "Runs RUN-031 and RUN-041 are only described in history.json. PULSE never ran them and keeps no record of running them.",
+      "origin": "declared",
+      "source": "fixtures/seed/history.json"
+    },
+    {
+      "tag": "note",
+      "text": "These lines are calculated again whenever the window reads the files. The mockup keeps no log of an earlier run.",
+      "origin": "computed",
+      "source": "design/mockup/workbench/data/workbench.json"
+    }
+  ]
+}

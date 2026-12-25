@@ -1,0 +1,186 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.followups",
+  "kind": "page",
+  "doc": "Experiments next to each other, the note of the person about them and what the AI planned from it.",
+  "origin": "simulated",
+  "props": { "doc": "value" },
+  "input": {
+    "all": "project.followups",
+    "now": "project.followups.stages[project.followup]",
+    "claim": "project.claim.id",
+    "note": "project.note",
+    "reason": "project.reason",
+    "deferredReason": "project.deferredReason"
+  },
+  "state": {
+    "reviewReason": { "type": "text", "default": "", "doc": "Draft explanation for deferring the review of A and B." }
+  },
+  "commands": ["deferReview", "dialog", "open", "showStage"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page" },
+      "plan": {
+        "phase": "S5",
+        "status": "planned",
+        "pulse": "none: PULSE runs no AI yet",
+        "note": "What the AI does is an example (O40). A yes is needed where docs/UI-FRAMEWORK-PL.md §7 says so."
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": { "style": "strip" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@all.kicker}", "style": "small", "tone": "muted" } },
+            { "type": "Spacer" },
+            { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@all.source}" } }
+          ]
+        },
+        { "type": "Text", "props": { "text": "{@all.title}", "style": "h2" } },
+        { "type": "Text", "props": { "text": "{@now.headline}", "style": "p" } },
+        {
+          "id": "ask",
+          "type": "Notice",
+          "when": { "path": "@now.question", "truthy": true },
+          "props": { "tone": "warn", "icon": "alert", "caption": "{@w.waits}", "title": "{@now.question}", "text": "{@now.text}" },
+          "slots": {
+            "tools": [
+              {
+                "id": "write",
+                "type": "Button",
+                "when": { "path": "@now.answer", "eq": "note" },
+                "props": { "label": "{@w.write}", "variant": "primary", "icon": "enter" },
+                "on": { "click": [{ "do": "dialog", "id": "steer", "args": { "about": "{@w.about}" }, "view": { "text": "@all.suggestion" } }] }
+              },
+              {
+                "id": "yes",
+                "type": "Button",
+                "when": { "path": "@now.answer", "eq": "review" },
+                "props": { "label": "{@w.yes}", "variant": "primary", "icon": "check" },
+                "on": { "click": [{ "do": "showStage", "stage": "agreed" }] }
+              },
+              {
+                "id": "resume",
+                "type": "Button",
+                "when": { "path": "@now.answer", "eq": "resume" },
+                "props": { "label": "{@w.resume}", "variant": "outline" },
+                "on": { "click": [{ "do": "showStage", "stage": "measured" }] }
+              }
+            ]
+          }
+        },
+        {
+          "id": "defer",
+          "type": "Stack",
+          "when": { "path": "@now.answer", "eq": "review" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.review_reason}", "style": "p" } },
+            { "id": "review_reason", "type": "TextArea", "props": { "value": "$reviewReason", "rows": 2, "label": "{@w.review_reason}" } },
+            {
+              "id": "defer_review",
+              "type": "Button",
+              "props": { "label": "{@w.defer}", "variant": "outline", "disabled": { "not": { "path": "$reviewReason", "truthy": true } } },
+              "on": { "click": [{ "do": "deferReview", "reason": "$reviewReason" }] }
+            }
+          ]
+        },
+        {
+          "id": "deferred_reason",
+          "type": "Card",
+          "when": { "path": "@deferredReason", "truthy": true },
+          "props": { "icon": "clock", "title": "{@w.deferred_reason}" },
+          "children": [{ "type": "Text", "props": { "text": "{@deferredReason}", "style": "p" } }]
+        },
+        {
+          "id": "note",
+          "type": "Notice",
+          "when": { "path": "@note", "truthy": true },
+          "props": { "tone": "info", "icon": "enter", "caption": "{@w.note}", "title": "{@all.reasons[@reason]}", "text": "{@note}" }
+        },
+        {
+          "id": "experiments",
+          "type": "Columns",
+          "props": { "widths": ["repeat(auto-fit,minmax(210px,1fr))"], "gap": 14 },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@now.cards", "as": "c" },
+              "template": [{ "type": "Use", "props": { "part": "experiment", "args": { "e": "@all.cards[@c]" } } }]
+            }
+          ]
+        },
+        {
+          "id": "change",
+          "type": "Card",
+          "when": { "path": "@now.planned", "truthy": true },
+          "props": { "icon": "branch", "title": "{@w.change}" },
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@all.change", "as": "d" },
+              "template": [{ "type": "Diff", "props": { "kind": "{@d.kind}", "text": "{@d.text}" } }]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": { "style": "tools" },
+          "children": [
+            {
+              "id": "next",
+              "type": "Button",
+              "when": { "path": "@now.next", "truthy": true },
+              "props": { "label": "{@w.next}", "variant": "primary", "icon": "play" },
+              "on": { "click": [{ "do": "showStage", "stage": "@now.next" }] }
+            },
+            {
+              "id": "again",
+              "type": "Button",
+              "when": { "path": "@note", "truthy": true },
+              "props": { "label": "{@w.correct}", "variant": "outline" },
+              "on": {
+                "click": [{ "do": "dialog", "id": "steer", "args": { "about": "{@w.about}" }, "view": { "text": "@note", "reason": "@reason" } }]
+              }
+            },
+            {
+              "id": "claim",
+              "type": "Button",
+              "props": { "label": "{@w.claim}", "variant": "link" },
+              "on": { "click": [{ "do": "open", "doc": "@claim", "select": { "id": "@claim" } }] }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "parts": {
+    "experiment": {
+      "props": { "e": "value" },
+      "view": [
+        {
+          "type": "Card",
+          "props": { "icon": "flask", "title": "{@e.name}" },
+          "children": [
+            {
+              "type": "Row",
+              "props": { "style": "line", "wrap": true },
+              "children": [
+                { "type": "Pill", "props": { "text": "{@e.verdict}", "tone": "{@e.tone}" } },
+                { "type": "Text", "props": { "text": "{@e.by}", "style": "small", "tone": "muted" } }
+              ]
+            },
+            { "type": "Text", "props": { "text": "{@e.why}", "style": "p" } },
+            {
+              "type": "Repeat",
+              "props": { "over": "@e.facts", "as": "f" },
+              "template": [{ "type": "KeyValue", "props": { "key": "{@f.key}", "value": "{@f.value}" } }]
+            },
+            { "type": "Text", "props": { "text": "{@e.note}", "style": "p", "tone": "muted" } }
+          ]
+        }
+      ]
+    }
+  }
+}

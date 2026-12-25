@@ -1,0 +1,112 @@
+{
+  "$schema": "schema.json#/$defs/commands",
+  "doc": "The only way to change a context. \"changes\" names the contexts a command may touch; \"page\" means the own state of a component. Code: viewer/commands. A type that ends with ? may be left out, \"words\" is a text of words/en.json. \"runs\" names the commands it runs in turn.",
+  "commands": {
+    "open": {
+      "doc": "Opens a page in the group with the keyboard. \"select\" says what becomes selected, \"view\" sets the state of the page, \"fresh\" forgets its old state.",
+      "args": { "doc": "document", "select": "selection?", "view": "view?", "fresh": "flag?" },
+      "changes": ["lab", "app", "page"],
+      "runs": ["select", "toast", "uncover"]
+    },
+    "go": {
+      "doc": "Goes to a target kept in the content: a page, what is selected there, how it is shown, and the rows of the tree that open around it.",
+      "args": { "to": "target" },
+      "changes": [],
+      "runs": ["open", "reveal", "select"]
+    },
+    "close": { "doc": "Closes a page. A pinned page stays.", "args": { "doc": "document" }, "changes": ["lab"] },
+    "activate": {
+      "doc": "Gives the keyboard to a group and may bring one of its pages to the front.",
+      "args": { "group": "number", "doc": "document?", "select": "selection?" },
+      "changes": ["lab"],
+      "runs": ["select", "uncover"]
+    },
+    "split": { "doc": "Shows two groups of pages, or one again.", "args": {}, "changes": ["lab"], "runs": ["open"] },
+    "openSelected": { "doc": "Opens the page of the selected thing.", "args": {}, "changes": ["selection"], "runs": ["open"] },
+    "select": {
+      "doc": "Selects a thing, a point, a problem or an item to review. What is left out or empty stays as it was.",
+      "args": { "id": "text?", "point": "number?", "problem": "text?", "review": "number?" },
+      "changes": ["selection"]
+    },
+    "peek": { "doc": "Shows a thing as a quick look over the page; null closes it.", "args": { "id": "text?" }, "changes": ["selection"] },
+    "peekSelected": { "doc": "Shows the selected thing as a quick look.", "args": {}, "changes": ["selection"], "runs": ["peek", "toast"] },
+    "hover": { "doc": "Shows the card of a thing over the page; null closes it.", "args": { "id": "text?" }, "changes": ["selection"] },
+    "offerFixes": {
+      "doc": "Opens the list of what can be done about a problem; null closes it.",
+      "args": { "problem": "text?" },
+      "changes": ["selection"]
+    },
+    "fixSelected": {
+      "doc": "Opens the list of what can be done about the selected problem.",
+      "args": {},
+      "changes": ["selection"],
+      "runs": ["offerFixes"]
+    },
+    "findSelected": { "doc": "Shows where the selected thing is used.", "args": {}, "changes": ["selection"], "runs": ["show"] },
+    "show": {
+      "doc": "Shows a panel in its place. \"view\" sets the state of the panel.",
+      "args": { "panel": "panel", "view": "view?" },
+      "changes": ["app", "page"]
+    },
+    "togglePlace": { "doc": "Opens or closes a place.", "args": { "place": "place" }, "changes": ["app"] },
+    "enlarge": { "doc": "Makes a place larger, or normal again.", "args": { "place": "place" }, "changes": ["app"] },
+    "resetLayout": { "doc": "Puts every place back as it was at first.", "args": {}, "changes": ["app", "lab"], "runs": ["show"] },
+    "showParts": { "doc": "Every part of the window says what it follows, or stops saying it.", "args": {}, "changes": ["app"] },
+    "dialog": {
+      "doc": "Opens a dialog with its arguments. \"view\" sets its state.",
+      "args": { "id": "dialog", "args": "args?", "view": "view?" },
+      "changes": ["app", "page"]
+    },
+    "hide": { "doc": "Closes the dialog.", "args": {}, "changes": ["app"] },
+    "uncover": { "doc": "Closes the quick look and the card: another page came to the front.", "args": {}, "changes": ["selection"] },
+    "dismiss": {
+      "doc": "Closes whatever lies on top: the dialog, the quick look, the card, the list of actions.",
+      "args": {},
+      "changes": ["app", "selection"]
+    },
+    "fold": { "doc": "Folds or unfolds a row of the lab tree.", "args": { "row": "text" }, "changes": ["lab"] },
+    "reveal": {
+      "doc": "Unfolds rows of the lab tree and may switch how it is shown.",
+      "args": { "rows": "list?", "mode": "text?" },
+      "changes": ["lab"]
+    },
+    "setFolders": { "doc": "EXAMPLE: shows the lab with or without a missing folder.", "args": { "to": "text" }, "changes": ["lab"] },
+    "markSeen": {
+      "doc": "Saves that the person saw the changes. It is not a judgement. In PULSE: a confirmed visit (ui/src/solution/visits.rs).",
+      "args": {},
+      "changes": ["lab"],
+      "runs": ["toast"]
+    },
+    "viewAsOf": { "doc": "Shows the project as it was at a step of its history; null is now.", "args": { "step": "text?" }, "changes": ["project"] },
+    "useData": {
+      "doc": "EXAMPLE: shows the checks as they are, or as they would be after the data file was read again.",
+      "args": { "version": "text" },
+      "changes": ["project"]
+    },
+    "steer": {
+      "doc": "Saves the person's note about an experiment. The AI reads it before its next step.",
+      "args": { "text": "text", "reason": "text" },
+      "changes": ["project"],
+      "runs": ["showStage"]
+    },
+    "deferReview": {
+      "doc": "EXAMPLE: records why the person deferred the review of A and B.",
+      "args": { "reason": "text" },
+      "changes": ["project"],
+      "runs": ["showStage"]
+    },
+    "showStage": {
+      "doc": "EXAMPLE: shows the follow-up experiments at another stage, as if the AI had worked in between.",
+      "args": { "stage": "text" },
+      "changes": ["project"]
+    },
+    "toast": { "doc": "Shows a short message at the bottom.", "args": { "text": "words" }, "changes": ["app"], "runs": ["clearToast"] },
+    "clearToast": { "doc": "Takes the message away.", "args": {}, "changes": ["app"] },
+    "simulate": {
+      "doc": "Names what PULSE would do here; the mockup does nothing.",
+      "args": { "effect": "words" },
+      "changes": [],
+      "runs": ["toast"]
+    }
+  }
+}

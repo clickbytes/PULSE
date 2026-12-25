@@ -1,0 +1,162 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "Links of the things that are only in the old prototype.",
+  "origin": "simulated",
+  "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*",
+  "content": {
+    "C-017": [
+      { "text": "← supports", "other": "F-042", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      {
+        "text": "← disagrees with",
+        "other": "F-057",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      },
+      { "text": "tests", "other": "H-03", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      {
+        "text": "← is the reference for",
+        "other": "M-01",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      },
+      {
+        "text": "is judged in",
+        "other": "SEED-G",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      }
+    ],
+    "H-03": [
+      { "text": "← tests", "other": "C-017", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" }
+    ],
+    "F-042": [
+      { "text": "← gave", "other": "R-031", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      { "text": "supports", "other": "C-017", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      { "text": "← affects", "other": "D-031", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" }
+    ],
+    "F-057": [
+      { "text": "← gave", "other": "R-041", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      {
+        "text": "disagrees with",
+        "other": "C-017",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      },
+      { "text": "← affects", "other": "D-031", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" }
+    ],
+    "R-031": [
+      {
+        "text": "← describes",
+        "other": "EXP-03",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      },
+      {
+        "text": "← is a part of",
+        "other": "D-031",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      },
+      { "text": "gave", "other": "F-042", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" }
+    ],
+    "R-041": [
+      {
+        "text": "← is read by",
+        "other": "D-031",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      },
+      { "text": "gave", "other": "F-057", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" }
+    ],
+    "D-031": [
+      { "text": "is read by", "other": "R-041", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      {
+        "text": "is a part of",
+        "other": "R-031",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      },
+      { "text": "affects", "other": "F-042", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      { "text": "affects", "other": "F-057", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" }
+    ],
+    "EXP-03": [
+      { "text": "describes", "other": "R-031", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" }
+    ],
+    "M-01": [
+      { "text": "← is read by", "other": "s", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      {
+        "text": "← sets the slope of",
+        "other": "a",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      },
+      { "text": "predicts", "other": "α", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      {
+        "text": "is the reference for",
+        "other": "C-017",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      }
+    ],
+    "s": [
+      { "text": "is read by", "other": "M-01", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" }
+    ],
+    "a": [
+      {
+        "text": "sets the slope of",
+        "other": "M-01",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      }
+    ],
+    "α": [
+      { "text": "← predicts", "other": "M-01", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" }
+    ],
+    "SEED": [
+      { "text": "informs", "other": "SEED-G", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      {
+        "text": "shares a model with",
+        "other": "AVED",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      },
+      { "text": "bounds", "other": "MATTER", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" }
+    ],
+    "SEED-G": [
+      { "text": "← informs", "other": "SEED", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      { "text": "limits", "other": "MATTER", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      {
+        "text": "← is judged in",
+        "other": "C-017",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      }
+    ],
+    "AVED": [
+      {
+        "text": "← shares a model with",
+        "other": "SEED",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      }
+    ],
+    "MATTER": [
+      { "text": "← limits", "other": "SEED-G", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" },
+      {
+        "text": "← is the baseline for",
+        "other": "BABE",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      },
+      { "text": "← bounds", "other": "SEED", "origin": "simulated", "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*" }
+    ],
+    "BABE": [
+      {
+        "text": "is the baseline for",
+        "other": "MATTER",
+        "origin": "simulated",
+        "source": "PULSE_SEED.html rec, revs, graphs, scan, brief; fixtures/seed/*"
+      }
+    ]
+  }
+}

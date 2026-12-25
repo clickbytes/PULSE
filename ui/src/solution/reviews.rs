@@ -16,6 +16,8 @@ pub(super) struct Reviews {
     loaded: Option<Arc<ReviewPage>>,
 }
 pub(super) struct ReviewPage {
+    /// Differs for every journal that was read.
+    serial: u64,
     graph: evidence::ReviewGraph,
     hash: String,
     cut: u64,
@@ -44,7 +46,9 @@ impl ReviewPage {
         {
             return Err(Error("review event sequence mismatch".into()));
         }
+        static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Ok(Self {
+            serial: SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             through: time.through_sequence,
             graph,
             hash: digest(&bytes),
@@ -134,6 +138,10 @@ impl Studio {
 impl Reviews {
     pub fn invalidate(&mut self) {
         self.loaded = None;
+    }
+    /// Zero when no journal is attached.
+    pub fn serial(&self) -> u64 {
+        self.loaded.as_ref().map_or(0, |page| page.serial)
     }
     pub fn graph<'a>(&'a self, w: &'a SolutionView) -> &'a relations::RelationshipIndex {
         self.loaded

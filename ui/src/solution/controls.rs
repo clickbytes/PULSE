@@ -1,108 +1,300 @@
+use super::look::{badge_on_icon, logo, status_bar, title_bar, Ink};
 use super::*;
+use crate::icons::Icon;
 use widgets::{card, field, Lang};
+/// What the top bar asks of the research window under it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum TopRequest {
+    Back { keyboard: bool },
+    Forward,
+    Browse,
+    Palette,
+    Help(egui::Id),
+    Start(egui::Id),
+    Split,
+    Reset,
+    Attention,
+    Details,
+    Bottom,
+    Parts,
+}
+
+/// Narrower than this the notes on the files take a row of their own when there are several.
+const ONE_ROW: f32 = 720.;
+
+/// A line of the menu; `aside` is its count or its keys.
+fn choice(ui: &mut Ui, words: &str, aside: &str) -> bool {
+    let mut button = egui::Button::new(words);
+    if !aside.is_empty() {
+        button = button.shortcut_text(aside);
+    }
+    let response = ui.add(button).accessible_name(words);
+    widgets::reveal_focus(response).clicked()
+}
+
+fn note(ui: &mut Ui, icon: Icon, text: &str, tone: Option<Ink>) {
+    let room = ui.available_width();
+    let item = status_bar::Item {
+        icon: Some(icon),
+        text,
+        hint: "",
+        tone,
+        click: false,
+    };
+    status_bar::item(ui, &item, status_bar::Look::Title, room);
+}
+
 impl Studio {
+    /// The research window is what stands under the top bar.
+    pub(super) fn board_shown(&self) -> bool {
+        self.wizard.is_none()
+            && !self.startup.shown
+            && !self.settings
+            && self.workspace.is_some()
+            && !self.drafts.shown
+            && !self.inbox.shown
+            && !self.checks.shown
+    }
+
     pub(super) fn toolbar(&mut self, ui: &mut Ui, l: Lang, w: Option<&SolutionView>) {
-        ui.horizontal_wrapped(|ui| {
-            ui.heading(theme::heading("PULSE", theme::size::TITLE()).color(theme::ACCENT_TEXT()));
-            ui.strong(l.t("Research solution", "Rozwiązanie badawcze"));
-            if ui.button(l.t("Projects", "Projekty")).clicked() {
-                self.active = false
-            }
-            if ui.button("PL / EN").clicked() {
-                self.prefs.pl = !self.prefs.pl
-            }
-            if self.startup.shown {
-                return;
-            }
-            self.review_button(ui, l);
-            if let Some(w) = w {
-                if let Some((path, revision, id)) = self.inspector_target(w) {
-                    if ui
-                        .button(l.t("Inspect Git record", "Otwórz rekord Git"))
-                        .on_hover_text(l.t("Return with Ctrl+Shift+O", "Powrót przez Ctrl+Shift+O"))
-                        .clicked()
-                    {
-                        self.inspect = Some((path, revision, id));
+        self.top_request = None;
+        self.browse_id = None;
+        let width = ui.available_width();
+        let narrow = width < workbench_layout::NARROW;
+        let before = self.board_shown();
+        let notes = w.is_some_and(|w| !w.view.problems.is_empty()) || self.replay.is_some();
+        // The data's own warning, and the folders found where no status bar says it.
+        let said =
+            !self.startup.shown && w.is_some_and(|w| !before || super::board::says_made_up(w));
+        let tight = width < ONE_ROW;
+        let rows = tight && (notes || said);
+        let bar = ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.;
+            title_bar::show(ui, |ui| {
+                let research = w.filter(|_| self.board_shown());
+                match research {
+                    Some(w) => self.board_items(ui, l, w, narrow),
+                    None => {
+                        logo::show(ui, !narrow);
+                        if w.is_some() && !self.startup.shown {
+                            self.back_to_research(ui, l);
+                        }
                     }
                 }
-                if ui.button(l.t("Setup", "Konfiguracja")).clicked() {
-                    self.drafts.shown = false;
-                    self.settings = true
-                }
-                if ui.button(l.t("Research", "Badania")).clicked() {
-                    self.drafts.shown = false;
-                    self.settings = false;
-                    self.inbox.close();
-                    self.checks.shown = false;
-                }
-                if ui.button(l.t("Checks", "Weryfikacja")).clicked() {
-                    self.drafts.shown = false;
-                    self.settings = false;
-                    self.inbox.close();
-                    self.checks.shown = true;
-                }
-                if self.inbox.available() && ui.button(l.t("Inbox", "Sprawy")).clicked() {
-                    self.drafts.shown = false;
-                    self.settings = false;
-                    self.checks.shown = false;
-                    self.inbox.open();
-                }
-                if self.replay.is_none() && ui.button(l.t("Draft claim", "Szkic tezy")).clicked() {
-                    self.settings = false;
-                    self.inbox.close();
-                    self.checks.shown = false;
-                    self.drafts.shown = true;
-                }
-                if ui
-                    .add_enabled(
-                        self.pending.is_none(),
-                        egui::Button::new(l.t("Refresh · F5", "Odśwież · F5")),
-                    )
-                    .clicked()
-                {
-                    self.reload()
-                }
-                if self.replay.is_some() {
-                    ui.colored_label(
-                        theme::AMBER(),
-                        l.t("Historical snapshot", "Zapis historyczny"),
-                    );
-                }
+                title_bar::trailing(ui, |ui| {
+                    if !rows {
+                        self.notes(ui, l, w);
+                    }
+                    if research.is_some() {
+                        self.attention_button(ui, l);
+                        let help = l.t("Help", "Pomoc");
+                        let word = if tight { "" } else { help };
+                        let response = title_bar::button(ui, Icon::Labs, word, help, false)
+                            .on_hover_text("F1");
+                        if response.clicked() {
+                            self.top_request = Some(TopRequest::Help(response.id));
+                        }
+                    }
+                    self.more(ui, l, w);
+                });
+            });
+            if rows {
+                title_bar::wrapped(ui, |ui| self.notes(ui, l, w));
+            }
+        });
+        self.title_rect = Some(bar.response.rect);
+        if before != self.board_shown() {
+            ui.ctx().request_repaint();
+        }
+    }
+
+    fn notes(&self, ui: &mut Ui, l: Lang, w: Option<&SolutionView>) {
+        if let Some(w) = w.filter(|_| !self.startup.shown) {
+            self.file_notes(ui, l, w);
+            // Where there is no status bar the top bar says how many folders were found.
+            if !self.board_shown() {
+                let text = workbench_layout::folders_found(l, w);
+                note(ui, Icon::Projects, &text, None);
+            }
+        }
+    }
+
+    /// The bell of the mockup: what needs attention, with its number.
+    fn attention_button(&mut self, ui: &mut Ui, l: Lang) {
+        let (missing, decisions) = self.attention.counts();
+        let count = missing + decisions;
+        let words = l.t("What needs your attention", "Co wymaga twojej uwagi");
+        let name = match count {
+            0 => words.to_owned(),
+            count => format!("{words} · {count}"),
+        };
+        let response = title_bar::tool(ui, Icon::Queue, &name, false);
+        if count > 0 {
+            // The number sits on the upper right corner and leaves the icon whole.
+            let icon = response.rect;
+            let area = egui::Rect::from_min_max(
+                egui::pos2(icon.left(), icon.top() - 7.),
+                egui::pos2(icon.left() + 44., icon.bottom()),
+            );
+            badge_on_icon(ui, area, count);
+            ui.add_space(10.);
+        }
+        if response.on_hover_text(name).clicked() {
+            self.top_request = Some(TopRequest::Attention);
+        }
+    }
+
+    fn back_to_research(&mut self, ui: &mut Ui, l: Lang) {
+        let words = l.t("Research", "Badania");
+        if title_bar::button(ui, Icon::Explorer, words, words, false).clicked() {
+            self.show_research();
+        }
+    }
+
+    fn show_research(&mut self) {
+        self.drafts.shown = false;
+        self.settings = false;
+        self.inbox.close();
+        self.checks.shown = false;
+    }
+
+    fn show_settings(&mut self) {
+        self.drafts.shown = false;
+        self.settings = true;
+    }
+
+    /// Everything of the top bar that is not on it.
+    fn more(&mut self, ui: &mut Ui, l: Lang, w: Option<&SolutionView>) {
+        let more = title_bar::tool(ui, Icon::More, l.t("More", "Więcej"), false);
+        egui::Popup::menu(&more).show(|ui| {
+            ui.set_min_width(230.);
+            if let Some(w) = w.filter(|_| !self.startup.shown) {
+                self.research_menu(ui, l, more.id);
+                self.view_menu(ui, l);
+                ui.separator();
                 let n = w.manifest.repositories.len();
-                ui.add(
-                    egui::Label::new(format!(
-                        "{} / {n} {}",
-                        n - w.view.unavailable.len(),
-                        l.t("sources", "źródeł")
-                    ))
-                    .extend(),
-                );
+                let found = n - w.view.unavailable.len();
+                let words = l.t("sources", "źródeł");
+                ui.weak(format!("{found} / {n} {words}"));
                 if !w.view.problems.is_empty() {
-                    ui.colored_label(
-                        theme::AMBER(),
-                        format!("{} {}", w.view.problems.len(), l.t("warnings", "ostrzeżeń")),
-                    );
+                    let words = l.t("warnings", "ostrzeżeń");
+                    ui.weak(format!("{} {words}", w.view.problems.len()));
                 }
+            }
+            if !self.startup.shown {
+                self.review_button(ui, l);
+            }
+            if choice(ui, l.t("Projects", "Projekty"), "") {
+                self.active = false
+            }
+            if choice(ui, "PL / EN", "") {
+                self.prefs.pl = !self.prefs.pl
             }
         });
     }
-    // The original inspector resolves aliases at the root of a single committed tree.
-    fn inspector_target(&self, w: &SolutionView) -> Option<(String, String, String)> {
-        let doc = w.view.documents.get(self.nav.current.document.as_ref()?)?;
-        if doc.kind == "markdown" || doc.path != format!("{}/{}.md", doc.kind, doc.id) {
-            return None;
+
+    fn research_menu(&mut self, ui: &mut Ui, l: Lang, origin: egui::Id) {
+        let board = self.board_shown();
+        if board {
+            let changed = self
+                .changes
+                .as_ref()
+                .map_or(0, |changes| changes.repositories.len());
+            let count = if changed > 0 {
+                changed.to_string()
+            } else {
+                String::new()
+            };
+            if choice(ui, l.t("Open start page", "Otwórz stronę startową"), &count) {
+                self.top_request = Some(TopRequest::Start(origin));
+            }
         }
-        let v = w.receipt.versions.get(&doc.repo)?;
-        if v.provider != Provider::Git {
-            return None;
+        if choice(ui, l.t("Checks", "Weryfikacja"), "") {
+            self.drafts.shown = false;
+            self.settings = false;
+            self.inbox.close();
+            self.checks.shown = true;
         }
-        let sha = v.revision.split_once(':')?.1;
-        Some((
-            w.mapping.get(&doc.repo)?.path.to_str()?.to_owned(),
-            sha.into(),
-            doc.id.clone(),
-        ))
+        if self.inbox.available() && choice(ui, l.t("Inbox", "Sprawy"), "") {
+            self.drafts.shown = false;
+            self.settings = false;
+            self.checks.shown = false;
+            self.inbox.open();
+        }
+        if self.replay.is_none() && choice(ui, l.t("Draft claim", "Szkic tezy"), "") {
+            self.settings = false;
+            self.inbox.close();
+            self.checks.shown = false;
+            self.drafts.shown = true;
+        }
+        if choice(ui, l.t("Setup", "Konfiguracja"), "") {
+            self.show_settings();
+        }
+        let idle = self.pending.is_none();
+        let refresh = l.t("Refresh · F5", "Odśwież · F5");
+        if ui.add_enabled(idle, egui::Button::new(refresh)).clicked() {
+            self.reload()
+        }
     }
+
+    /// What changes the window itself.
+    fn view_menu(&mut self, ui: &mut Ui, l: Lang) {
+        if !self.board_shown() {
+            return;
+        }
+        ui.separator();
+        let items = [
+            (
+                l.t("Split editor", "Podziel widok"),
+                "Ctrl+\\",
+                TopRequest::Split,
+            ),
+            (
+                l.t("Show or hide Details", "Pokaż lub ukryj Szczegóły"),
+                "F4",
+                TopRequest::Details,
+            ),
+            (
+                l.t(
+                    "Show or hide the bottom panel",
+                    "Pokaż lub ukryj dolny panel",
+                ),
+                "Ctrl+J",
+                TopRequest::Bottom,
+            ),
+            (
+                l.t("Show or hide window parts", "Pokaż lub ukryj części okna"),
+                "",
+                TopRequest::Parts,
+            ),
+            (
+                l.t("Reset layout", "Przywróć układ"),
+                "Ctrl+Shift+0",
+                TopRequest::Reset,
+            ),
+        ];
+        for (words, keys, request) in items {
+            if choice(ui, words, keys) {
+                self.top_request = Some(request);
+            }
+        }
+    }
+
+    fn file_notes(&self, ui: &mut Ui, l: Lang, w: &SolutionView) {
+        if super::board::says_made_up(w) {
+            let text = l.t("Made-up test data", "Zmyślone dane testowe");
+            note(ui, Icon::Alert, text, Some(Ink::Amber));
+        }
+        if self.replay.is_some() {
+            let text = l.t("Historical snapshot", "Zapis historyczny");
+            note(ui, Icon::History, text, Some(Ink::Amber));
+        }
+        if !w.view.problems.is_empty() {
+            let warnings = format!("{} {}", w.view.problems.len(), l.t("warnings", "ostrzeżeń"));
+            note(ui, Icon::Alert, &warnings, Some(Ink::Amber));
+        }
+    }
+
     pub(super) fn setup(&mut self, ui: &mut Ui, l: Lang, w: Option<&SolutionView>) {
         ui.add_enabled_ui(self.pending.is_none(), |ui| {
             card(ui, l.t("Open solution", "Otwórz rozwiązanie"), |ui| {
@@ -133,13 +325,14 @@ impl Studio {
         });
     }
     fn mapping_form(&mut self, ui: &mut Ui, l: Lang, w: &SolutionView) {
+        let target = self.setup_source.take();
         card(ui, l.t("Local copies", "Lokalne kopie"), |ui| {
             ui.weak(l.t(
                 "Git reads commits. Folder reads files under listed roots.",
                 "Git czyta zatwierdzone wersje. Katalog obejmuje pliki w podanych zakresach.",
             ));
             for r in &w.manifest.repositories {
-                ui.push_id(&r.id, |ui| {
+                let source = ui.push_id(&r.id, |ui| {
                     wizard::source_row(
                         ui,
                         l,
@@ -150,6 +343,9 @@ impl Studio {
                     );
                     ui.separator();
                 });
+                if target.as_ref() == Some(&r.id) {
+                    source.response.scroll_to_me(Some(egui::Align::Center));
+                }
             }
             if ui
                 .button(l.t("Apply mappings", "Zastosuj powiązania"))

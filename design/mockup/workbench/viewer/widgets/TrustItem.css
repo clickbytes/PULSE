@@ -1,0 +1,13 @@
+.trust-item { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 24px; padding: 3px 12px; color: var(--text_2); font-size: 13px; }
+.trust-item.acts:hover { background: var(--hover); }
+.trust-item .sign { color: var(--text_disabled); }
+.trust-item.recorded .sign { color: var(--green); }
+.trust-item.computed .sign { color: var(--blue); }
+.trust-item.declared .sign { color: var(--accent_text); }
+.trust-item.warn .sign { color: var(--amber); }
+.trust-item.warn .sign .glyph { stroke-width: 1; }
+.trust-item-name { color: var(--text); font-weight: 600; }
+.trust-item-value { min-width: 0; }
+.trust-item:is(.notrecorded, .na) .trust-item-name { color: var(--text_2); }
+.trust-item:is(.notrecorded, .na) .trust-item-value { color: var(--text_disabled); font-style: italic; }
+.trust-item-note { flex: 1 0 100%; padding-left: 24px; color: var(--text_3); font-size: 12px; line-height: 1.4; }

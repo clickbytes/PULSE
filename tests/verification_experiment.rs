@@ -182,6 +182,7 @@ fn cli_queue_and_repeat_use_retained_experiment_inputs_after_anomaly_moves() {
                 decision: Decision::Accept,
                 reviewer: "Reviewer".into(),
                 reason: "Examined the original residual.".into(),
+                record: Default::default(),
             },
         )
         .unwrap();

@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "shell.side",
+  "kind": "shell",
+  "doc": "The left or the right place: the title and the tools of the panel it shows, and the panel itself.",
+  "props": { "side": "value" },
+  "input": { "panel": "app.framework.panels[app.places[@side].panel]", "place": "app.framework.places[@side]", "parts": "app.parts" },
+  "view": [
+    {
+      "type": "Use",
+      "when": { "path": "@parts", "truthy": true },
+      "props": { "component": "parts.follows", "args": { "title": "{@place.name} · {@panel.label}", "reads": "@panel.reads" } },
+      "origin": "computed"
+    },
+    {
+      "id": "panel",
+      "type": "SidePanel",
+      "props": { "side": "{@side}", "title": "{@panel.label}" },
+      "slots": { "tools": [{ "type": "Use", "props": { "component": "{@panel.component}", "slot": "tools" } }] },
+      "children": [{ "type": "Use", "props": { "component": "{@panel.component}" } }]
+    }
+  ]
+}

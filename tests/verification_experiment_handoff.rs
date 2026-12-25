@@ -95,6 +95,7 @@ fn accepted(
                 decision: Decision::Accept,
                 reviewer: "Reviewer".into(),
                 reason: "Exact signed sample checked.".into(),
+                record: Default::default(),
             },
         )
         .unwrap()

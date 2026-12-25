@@ -1,0 +1,57 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "parts.hover",
+  "kind": "part",
+  "doc": "The card of a thing over the page.",
+  "origin": "declared",
+  "input": { "id": "selection.hover", "thing": "project.objects[selection.hover]" },
+  "commands": ["hover", "open", "peek"],
+  "view": [
+    {
+      "id": "card",
+      "type": "HoverCard",
+      "when": { "path": "@thing", "truthy": true },
+      "props": { "title": "{@thing.title}", "kind": "{@thing.kind} {@thing.chip}", "color": "{@thing.color}" },
+      "children": [
+        { "type": "KeyValue", "props": { "key": "{@w.version}", "value": "{@thing.rev}" } },
+        { "type": "KeyValue", "props": { "key": "{@w.status}", "value": "{@thing.status}" } },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [{ "type": "OriginBadge", "props": { "origin": "{@thing.origin}", "source": "{@thing.source}" } }]
+        },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [
+            {
+              "id": "open",
+              "type": "Button",
+              "props": { "label": "{@w.open}", "variant": "link", "hint": "{@w.open_hint}" },
+              "on": { "click": [{ "do": "open", "doc": "@thing.doc", "select": { "id": "@id" } }, { "do": "hover", "id": null }] }
+            },
+            {
+              "id": "peek",
+              "type": "Button",
+              "props": { "label": "{@w.peek}", "variant": "link", "hint": "{@w.peek_hint}" },
+              "on": { "click": [{ "do": "peek", "id": "@id" }, { "do": "hover", "id": null }] }
+            },
+            {
+              "id": "close",
+              "type": "Button",
+              "props": { "label": "{@w.close}", "variant": "link" },
+              "on": { "click": [{ "do": "hover", "id": null }] }
+            }
+          ]
+        }
+      ],
+      "origin": "declared",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "egui on_hover_ui",
+        "note": "Hover card over an identifier; opened through $hover in the mockup."
+      }
+    }
+  ]
+}

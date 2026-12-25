@@ -54,6 +54,12 @@ fn keyboard_compares_the_active_sample_and_returns_to_its_opener() {
     h.get_by_label("18.4 ms");
     h.get_by_label("24.7 ms");
     assert!(h.get_by_label("Close comparison").is_focused());
+    press(&mut h, "Open comparison in tab");
+    h.get_by_label("Tab · Compare");
+    h.get_by_label("A-02 · Same measurement and unit");
+    h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowLeft);
+    settle(&mut h);
+    assert!(h.get_by_label("Open comparison in tab").is_focused());
     let s = &mut h.state_mut().model.solution;
     assert!(!s.settings);
     assert_eq!(s.save_path, setup.display().to_string());

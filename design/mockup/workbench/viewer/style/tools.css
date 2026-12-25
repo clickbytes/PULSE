@@ -1,0 +1,16 @@
+/* The tools of the mockup itself: the overlay of origins (Alt+O) and the scenario player (Alt+S). The window in Rust has neither. */
+.origin-note { position: absolute; top: 0; left: 0; z-index: 60; padding: 1px 4px; border-radius: 0 0 4px 0; color: var(--chrome); font: 600 9px/1.2 var(--sans); letter-spacing: 0; text-transform: none; white-space: nowrap; opacity: .92; pointer-events: none; }
+#origins { position: fixed; right: 10px; bottom: 34px; z-index: 90; padding: 8px 11px; border: 1px solid var(--line_strong); border-radius: 6px; background: var(--chrome); font-size: 11px; line-height: 1.6; }
+#origins i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+#origins p { margin-top: 4px; color: var(--text_3); }
+#player, #scenarios { position: fixed; right: 12px; bottom: 30px; z-index: 80; width: 340px; padding: 10px 12px; border: 1px solid var(--accent_text); border-radius: 8px; background: var(--chrome); box-shadow: var(--lifted); font-size: 12.5px; line-height: 1.45; }
+:is(#player, #scenarios) button { padding: 3px 10px; color: var(--text); border: 1px solid var(--line_strong); background: var(--overlay); }
+:is(#player, #scenarios) button:hover:not(:disabled) { background: var(--hover); }
+.player-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: var(--accent_text); font-size: 12px; }
+.player-head b { font-weight: 600; }
+#player .player-head button { padding: 1px 6px; border: 0; background: transparent; }
+#player p { margin: 0 0 8px; font-size: 13px; }
+.player-foot { display: flex; align-items: center; gap: 6px; color: var(--text_3); }
+#player .player-next { border-color: var(--accent_text); background: var(--accent); }
+#scenarios { top: 46px; right: 50%; bottom: auto; width: 420px; transform: translateX(50%); }
+#scenarios button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; margin: 4px 0 0; padding: 6px 10px; text-align: left; }

@@ -1,0 +1,70 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "shell.bottom",
+  "kind": "shell",
+  "doc": "The bottom place: one tab for each panel that lives there, the tools of the shown panel, and the panel itself.",
+  "input": {
+    "panels": "app.framework.panels",
+    "shown": "app.places.bottom",
+    "panel": "app.framework.panels[app.places.bottom.panel]",
+    "place": "app.framework.places.bottom",
+    "parts": "app.parts"
+  },
+  "commands": ["enlarge", "show", "togglePlace"],
+  "view": [
+    {
+      "id": "panel",
+      "type": "Panel",
+      "slots": {
+        "tabs": [
+          {
+            "type": "Repeat",
+            "props": {
+              "over": "@panels",
+              "as": "p",
+              "where": { "all": [{ "path": "@p.value.place", "eq": "bottom" }, { "path": "@p.value.state", "eq": "shown" }] }
+            },
+            "template": [
+              {
+                "type": "PanelTab",
+                "props": { "label": "{@p.value.label}", "active": { "path": "@shown.panel", "eq": "@p.key" } },
+                "on": { "click": [{ "do": "show", "panel": "@p.key" }] },
+                "slots": { "badge": [{ "type": "Use", "props": { "component": "{@p.value.component}", "slot": "badge" } }] }
+              }
+            ],
+            "origin": "computed"
+          }
+        ],
+        "tools": [
+          { "type": "Use", "props": { "component": "{@panel.component}", "slot": "tools" } },
+          {
+            "id": "large",
+            "type": "Button",
+            "props": { "icon": "expand", "variant": "icon", "hint": "{@w.large_hint}", "active": { "path": "@shown.large", "truthy": true } },
+            "on": { "click": [{ "do": "enlarge", "place": "bottom" }] }
+          },
+          {
+            "id": "close",
+            "type": "Button",
+            "props": { "icon": "x", "variant": "icon", "hint": "{@w.close_hint}" },
+            "on": { "click": [{ "do": "togglePlace", "place": "bottom" }] }
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "Use",
+          "when": { "path": "@parts", "truthy": true },
+          "props": { "component": "parts.follows", "args": { "title": "{@place.name} · {@panel.label}", "reads": "@panel.reads" } },
+          "origin": "computed"
+        },
+        { "type": "Use", "props": { "component": "{@panel.component}" } }
+      ],
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "note": "New: the bottom panel gathers what the prototype spread over the queue card, the inspector notes and the toasts."
+      }
+    }
+  ]
+}

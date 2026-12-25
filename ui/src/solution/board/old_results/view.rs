@@ -1,0 +1,240 @@
+//! The section other panels and pages embed.
+use super::super::decisions::{decision_word, in_scope, project_line};
+use super::super::review_queue;
+use super::super::todo::check_place;
+use super::*;
+use pulse::solution::staleness::{Sources, Staleness};
+use pulse::verification::Task;
+
+pub(in crate::solution::board) fn section(b: &mut Board<'_>, ui: &mut Ui) {
+    let (l, w) = (b.l, b.w);
+    let title = l.t("Out of date results", "Nieaktualne wyniki");
+    let Some(staleness) = b.staleness else {
+        if let Some(tasks) = b.tasks {
+            ui.strong(title);
+            failed(ui, l, w, tasks.all());
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.strong(title);
+            ui.weak(l.t(
+                "No check database is open, so saved checks and judgements are not compared with the current files.",
+                "Nie otwarto bazy sprawdzeń, więc zapisanych sprawdzeń i ocen nie porównano z bieżącymi plikami.",
+            ));
+        });
+        return;
+    };
+    let tasks = b.tasks.map_or(&[][..], |tasks| tasks.all());
+    let all = cards(staleness);
+    let listed: Vec<_> = all
+        .iter()
+        .map(|card| (card, place(l, w, tasks, card)))
+        .filter(|(_, place)| in_scope(&b.scope, place.project.as_deref()))
+        .collect();
+    ui.strong(format!("{title} · {}", listed.len()));
+    if all.is_empty() {
+        ui.weak(l.t(
+            "No saved check or judgement rests on changed or missing inputs in this read. This does not show the claims hold.",
+            "W tym odczycie żadne zapisane sprawdzenie ani ocena nie opiera się na zmienionych albo brakujących danych. To nie dowodzi, że tezy są prawdziwe.",
+        ));
+        return;
+    }
+    if listed.len() < all.len() {
+        ui.weak(format!(
+            "{}: {}",
+            l.t(
+                "Concerning other parts of the lab",
+                "Dotyczy innych części laboratorium"
+            ),
+            all.len() - listed.len()
+        ));
+    }
+    let queueable = listed.iter().any(|(card, place)| {
+        place
+            .task
+            .is_some_and(|task| again(l, card, &now(w, tasks, &all, task)).is_ok())
+    });
+    let name = if queueable {
+        problems::name_field(ui, l, b.requester)
+    } else {
+        String::new()
+    };
+    for (card, place) in &listed[widgets::page(ui, l, "old-results", listed.len())] {
+        ui.push_id(("old-result", card.key()), |ui| {
+            ui.separator();
+            let title = egui::RichText::new(&place.title).strong();
+            widgets::anchor(ui, card_key(card), title, true);
+            ui.colored_label(theme::AMBER(), headline(l, card.cause));
+            ui.label(project_line(l, w, place.project.as_deref()));
+            describe(ui, l, card);
+            if let Some(task) = place.task {
+                actions(b, ui, card, task, &now(w, tasks, &all, task), name.trim());
+            } else if let Some(page) = claim_of(card).and_then(|claim| claim_page(w, claim)) {
+                link(b, ui, l.t("Open the claim", "Otwórz tezę"), page);
+            }
+        });
+    }
+}
+
+fn card_key(card: &Card<'_>) -> egui::Id {
+    egui::Id::unique(("old-result-card", card.key()))
+}
+
+/// The saved answer, the answer now, what is written and which files differ.
+fn describe(ui: &mut Ui, l: Lang, card: &Card<'_>) {
+    if let (Owner::Task(_), Some(item)) = (card.owner, card.items.first()) {
+        ui.label(format!(
+            "{}: {}",
+            l.t("Saved answer", "Zapisany wynik"),
+            answer(l, card.saved())
+        ));
+        ui.label(format!(
+            "{}: {}",
+            l.t("Computed now", "Policzone teraz"),
+            computed(l, &item.recomputed)
+        ));
+        let differs = card.differs();
+        if differs == Some(true) {
+            ui.colored_label(theme::AMBER(), difference(l, differs));
+        } else {
+            ui.label(difference(l, differs));
+        }
+    }
+    for item in &card.items {
+        ui.label(record_line(l, item));
+    }
+    for (index, state) in card.inputs().enumerate() {
+        let shown = shown(l, state);
+        ui.push_id(("input", index), |ui| {
+            ui.label(&shown.name);
+            ui.weak(&shown.happened);
+            for (label, value) in &shown.versions {
+                identifier(ui, label, value);
+            }
+        });
+    }
+}
+
+fn link(b: &mut Board<'_>, ui: &mut Ui, label: &str, page: Page) {
+    let response = widgets::reveal_focus(ui.link(label));
+    if response.clicked() {
+        b.page_out = Some((page, response.id));
+    }
+}
+
+fn actions(b: &mut Board<'_>, ui: &mut Ui, card: &Card<'_>, task: &Task, now: &Now, name: &str) {
+    let l = b.l;
+    let (label, effect) = again_words(l);
+    let failed = ui.make_persistent_id("old-result-error");
+    match again(l, card, now) {
+        Ok(point) => {
+            let ready = !name.is_empty() && !b.busy;
+            let button = ui.add_enabled(ready, egui::Button::new(label));
+            if widgets::reveal_focus(button).clicked() {
+                match point.freeze(b.w) {
+                    Ok(target) => {
+                        ui.data_mut(|data| data.remove_temp::<String>(failed));
+                        b.store_action = Some(pulse::verification::Action::Queue {
+                            target: Box::new(target),
+                            requested_by: name.into(),
+                        });
+                        widgets::refocus(ui, card_key(card));
+                    }
+                    Err(error) => {
+                        ui.data_mut(|data| data.insert_temp(failed, error.to_string()));
+                    }
+                }
+            }
+            if b.busy {
+                ui.weak(review_queue::busy_note(l));
+            }
+            if name.is_empty() {
+                ui.weak(l.t(
+                    "Type your name: a check records who asked for it",
+                    "Wpisz imię: sprawdzenie zapisuje, kto o nie poprosił",
+                ));
+            }
+        }
+        Err(reason) => {
+            ui.add_enabled(false, egui::Button::new(label));
+            ui.weak(reason);
+        }
+    }
+    ui.weak(effect);
+    if let Some(error) = ui.data(|data| data.get_temp::<String>(failed)) {
+        ui.colored_label(theme::AMBER(), error);
+    }
+    if widgets::disclosure(ui, "old", l.t("Open the old result", "Otwórz stary wynik")) {
+        record(ui, l, task);
+    }
+    let label = l.t("Open the current measurement", "Otwórz bieżący pomiar");
+    match &now.page {
+        Some(page) => link(b, ui, label, page.clone()),
+        None => {
+            ui.add_enabled(false, egui::Button::new(label));
+            ui.weak(l.t(
+                "The point is not in the current data",
+                "Punktu nie ma w bieżących danych",
+            ));
+        }
+    }
+}
+
+/// The stored check as it was saved, with the inputs it was frozen with.
+pub(in crate::solution::board) fn record(ui: &mut Ui, l: Lang, task: &Task) {
+    ui.indent("old-record", |ui| {
+        crate::solution::pins::summary(ui, l, &task.target);
+        for attempt in &task.attempts {
+            ui.label(check_place(l, &task.id, &attempt.id));
+            ui.label(format!(
+                "{}: {}",
+                l.t("Asked for by", "Poprosił(a)"),
+                attempt.requested_by
+            ));
+            ui.label(answer(l, attempt.observation.as_ref()));
+            if let Some(finding) = &attempt.finding {
+                ui.label(format!(
+                    "{} {} · {}",
+                    l.t("Proposed finding", "Proponowany wynik"),
+                    finding.id,
+                    finding.author
+                ));
+            }
+            if let Some(assessment) = &attempt.assessment {
+                ui.label(format!(
+                    "{}: {} · {} · {}",
+                    l.t("Judgement", "Ocena"),
+                    decision_word(l, assessment.decision),
+                    assessment.reviewer,
+                    assessment.reason
+                ));
+            }
+        }
+    });
+}
+
+/// The database is open but the comparison did not work out: say what stopped it.
+fn failed(ui: &mut Ui, l: Lang, w: &SolutionView, tasks: &[Task]) {
+    let made = problems::made(w, Some(tasks), None, l);
+    let slot = egui::Id::unique("old-results-read-error");
+    let error = review_queue::kept(ui, slot, made, || {
+        Staleness::project(&Sources {
+            current: w,
+            prior: None,
+            tasks,
+            journal: None,
+        })
+        .err()
+        .map(|error| error.to_string())
+    });
+    ui.colored_label(
+        theme::AMBER(),
+        l.t(
+            "The saved checks and judgements could not be compared with the current files.",
+            "Nie udało się porównać zapisanych sprawdzeń i ocen z bieżącymi plikami.",
+        ),
+    );
+    if let Some(error) = error.as_deref() {
+        ui.weak(error);
+    }
+}

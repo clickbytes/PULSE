@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "parts.old_results",
+  "kind": "part",
+  "doc": "The example of results that are older than the data, with the button that checks again.",
+  "origin": "simulated",
+  "input": { "reimport": "lab.checks.reimport" },
+  "commands": ["simulate", "toast"],
+  "view": [
+    {
+      "id": "notice",
+      "type": "Notice",
+      "props": { "tone": "warn", "icon": "alert", "caption": "{@w.notice_caption}", "title": "{@reimport.title}", "text": "{@reimport.text}" },
+      "origin": "simulated"
+    },
+    {
+      "type": "Row",
+      "props": { "style": "tools", "wrap": true },
+      "children": [
+        {
+          "id": "again",
+          "type": "Button",
+          "props": { "label": "{@w.again}", "icon": "arrow", "variant": "primary" },
+          "on": { "click": [{ "do": "simulate", "effect": "{@w.again_does}" }, { "do": "toast", "text": "{@w.again_done}" }] },
+          "origin": "simulated",
+          "plan": { "phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Retry" }
+        }
+      ]
+    }
+  ]
+}

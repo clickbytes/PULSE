@@ -77,6 +77,7 @@ pub(super) fn seed_named_target(store: &mut VerificationStore, suffix: &str, tar
                 decision: Decision::Accept,
                 reviewer: "Reviewer".into(),
                 reason: "Frozen observation checked.".into(),
+                record: Default::default(),
             },
         )
         .unwrap();
@@ -108,7 +109,34 @@ pub(super) fn type_in(h: &mut Harness<'_, PulseApp>, index: usize, text: &str) {
     h.run();
 }
 
+/// Opens the top bar's menu when `label` is one of its lines and is not on screen.
+pub(super) fn reveal<S>(h: &mut Harness<'_, S>, label: &str) {
+    use egui_kittest::kittest::NodeT;
+    const LINES: [&str; 10] = [
+        "Checks",
+        "Inbox",
+        "Draft claim",
+        "Setup",
+        "Refresh · F5",
+        "Projects",
+        "PL / EN",
+        "Open start page",
+        "Reset layout",
+        "Startup review",
+    ];
+    let shown = h
+        .query_all_by_label(label)
+        .any(|node| node.accesskit_node().role() != egui::accesskit::Role::Label);
+    if LINES.contains(&label) && !shown {
+        h.get_by_label("More").focus();
+        h.run_steps(2);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(3);
+    }
+}
+
 pub(super) fn click(h: &mut Harness<'_, PulseApp>, label: &str) {
+    reveal(h, label);
     h.get_by_label(label).scroll_to_me();
     h.run();
     h.get_by_label(label).click();
@@ -116,6 +144,7 @@ pub(super) fn click(h: &mut Harness<'_, PulseApp>, label: &str) {
 }
 
 pub(super) fn press(h: &mut Harness<'_, PulseApp>, label: &str) {
+    reveal(h, label);
     h.get_by_label(label).focus();
     h.run();
     let node = h.get_by_label(label);

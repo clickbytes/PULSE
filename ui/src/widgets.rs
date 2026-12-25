@@ -284,6 +284,8 @@ pub struct TreeRow<'a> {
     /// The short, bright part (an id or a name), in the medium weight.
     pub label: &'a str,
     pub label_color: Option<Color32>,
+    /// Constrain a long title to the space before status and count indicators.
+    pub truncate_label: bool,
     /// Set for a record id: the label is then drawn in the one id style of `id_label`
     /// (medium, strong text), and `label_color` is not used.
     pub is_id: bool,
@@ -309,6 +311,7 @@ impl<'a> TreeRow<'a> {
             icon: None,
             label,
             label_color: None,
+            truncate_label: false,
             is_id: false,
             detail: None,
             detail_below: None,
@@ -406,7 +409,19 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
             row.label_color.unwrap_or(TEXT()),
         )
     };
-    let lg = p.layout_no_wrap(row.label.to_string(), font, label_color);
+    let lg = if row.truncate_label {
+        ui.fonts_mut(|fonts| {
+            fonts.layout_job(egui::text::LayoutJob {
+                wrap: egui::text::TextWrapping::truncate_at_width((right - x).max(0.0)),
+                ..egui::text::LayoutJob::single_section(
+                    row.label.to_owned(),
+                    egui::TextFormat::simple(font, label_color),
+                )
+            })
+        })
+    } else {
+        p.layout_no_wrap(row.label.to_string(), font, label_color)
+    };
     let lw = lg.size().x;
     let label_y = if row.detail_below.is_some() {
         rect.top() + size::ROW() / 2.0 - lg.size().y / 2.0
@@ -454,8 +469,9 @@ pub fn tree_row(ui: &mut egui::Ui, row: TreeRow<'_>) -> egui::Response {
             TEXT_2(),
         );
     }
-    let label = row.label.to_string();
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
+    resp.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), row.selected, row.label)
+    });
     reveal_focus(resp)
 }
 

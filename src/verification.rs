@@ -12,11 +12,14 @@ use std::{path::Path, time::Duration};
 mod crash_tests;
 pub mod editorial;
 mod experiment;
+mod frozen_files;
 pub mod handoff;
 pub mod inbox;
 pub mod paths;
 pub mod retained;
+mod review;
 pub use experiment::FrozenExperiment;
+pub use review::{ReviewRecord, ReviewResult, ReviewedMaterial, SignatureMeaning};
 
 type Result<T> = std::result::Result<T, Error>;
 const POLICY: &str = "sample-threshold/1";
@@ -325,6 +328,8 @@ pub struct Assessment {
     pub decision: Decision,
     pub reviewer: String,
     pub reason: String,
+    #[serde(flatten)]
+    pub record: ReviewRecord,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -378,6 +383,8 @@ pub enum Action {
         decision: Decision,
         reviewer: String,
         reason: String,
+        #[serde(flatten)]
+        record: ReviewRecord,
     },
     Retry {
         task: String,
@@ -433,7 +440,7 @@ impl VerificationStore {
                 tx.pragma_update(None, "application_id", APPLICATION_ID)
                     .map_err(storage)?;
             }
-            (APPLICATION_ID, 1..=3) => {}
+            (APPLICATION_ID, 1..=review::STORE_VERSION) => {}
             _ => return Err(Error("unsupported verification store version".into())),
         };
         if version < 2 {
@@ -460,7 +467,7 @@ impl VerificationStore {
         let version: u32 = connection
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .map_err(storage)?;
-        if application != APPLICATION_ID || !(1..=3).contains(&version) {
+        if application != APPLICATION_ID || !(1..=review::STORE_VERSION).contains(&version) {
             return Err(Error("unsupported verification store version".into()));
         }
         Ok(Self { connection })
@@ -700,6 +707,7 @@ fn decode_task(id: &str, data: &str) -> Result<Task> {
             required(&assessment.id, "stored assessment ID")?;
             required(&assessment.reviewer, "stored reviewer")?;
             required(&assessment.reason, "stored assessment reason")?;
+            assessment.record.validate()?;
             if attempt
                 .finding
                 .as_ref()
@@ -797,6 +805,7 @@ fn apply(tx: &Transaction<'_>, command_id: &str, action: &Action) -> Result<Outc
             decision,
             reviewer,
             reason,
+            record,
             ..
         } => {
             required(reviewer, "reviewer")?;
@@ -811,12 +820,15 @@ fn apply(tx: &Transaction<'_>, command_id: &str, action: &Action) -> Result<Outc
             if attempt.assessment.is_some() {
                 return Err(Error("verification finding already assessed".into()));
             }
+            record.validate()?;
+            record.mark_store(tx)?;
             let assessment = Assessment {
                 id: format!("assessment:{command_id}"),
                 finding: finding.clone(),
                 decision: *decision,
                 reviewer: reviewer.clone(),
                 reason: reason.clone(),
+                record: record.clone(),
             };
             attempt.assessment = Some(assessment.clone());
             Outcome::Assessed { assessment }

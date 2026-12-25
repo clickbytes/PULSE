@@ -1,629 +1,127 @@
 {
-  "$schema": "../schema.json#/$defs/mockupFile",
-  "version": 1,
+  "$schema": "schema.json#/$defs/manifest",
   "title": "PULSE workbench: research as an IDE-style project (mockup v2)",
-  "doc": "Proposal of docs/RESEARCH-MODEL-PL.md: one workbench with an activity bar, side bar views, editor groups, Properties, a bottom panel (Problems, Checks, Decisions, Tasks, Output) and a status bar. The SEED data, tokens, icons and the v1 document templates are shared with the v1 model (../model).",
-  "source": {
-    "file": "prototypes/PULSE_SEED.html",
-    "sha256": "ba933c9a43b159a3a47c1252ae95dec7141264597a245d7aa7b153240da38ab1"
-  },
-  "files": [
-    "../model/tokens.json",
-    "../model/icons.json",
-    "state.json",
-    "data/seed.json",
-    "data/workbench.json",
-    "data/lab.json",
-    "data/framework.json",
-    "screens/workbench.json",
-    "screens/sidebar.json",
-    "screens/panel.json",
-    "screens/properties.json",
-    "screens/dialogs.json",
-    "documents/start.json",
-    "documents/claim.json",
-    "documents/compare.json",
-    "documents/review.json",
-    "documents/help.json",
-    "documents/graph.json",
-    "documents/history.json",
-    "documents/data.json",
-    "documents/formula.json",
-    "documents/record.json",
-    "documents/project.json",
-    "documents/framework.json"
-  ],
-  "root": "workbench.app",
-  "viewport": {
-    "width": 1440,
-    "height": 900
-  },
-  "open": {
-    "tabs": "docs",
-    "current": "doc",
-    "pinned": [
-      "Start"
-    ],
-    "view": null,
-    "redirect": {
-      "M-01": "Formula",
-      "s": "Formula",
-      "a": "Formula",
-      "α": "Formula"
-    }
-  },
+  "doc": "The window of PULSE as it should look and work. How it is put together: design/mockup/README.md and docs/UI-FRAMEWORK-PL.md. Keys, shots and scenarios are lists of the commands of commands.json, the same a person runs.",
+  "source": { "file": "prototypes/PULSE_SEED.html", "sha256": "ba933c9a43b159a3a47c1252ae95dec7141264597a245d7aa7b153240da38ab1" },
+  "root": "shell.window",
+  "viewport": { "width": 1440, "height": 900 },
   "keys": [
-    {
-      "key": "Ctrl+P",
-      "do": [
-        {
-          "do": "set",
-          "state": "paletteMode",
-          "value": ""
-        },
-        {
-          "do": "set",
-          "state": "query",
-          "value": ""
-        },
-        {
-          "do": "dialog",
-          "id": "palette"
-        }
-      ],
-      "doc": "Search or go to a page."
-    },
-    {
-      "key": "Ctrl+Shift+P",
-      "do": [
-        {
-          "do": "set",
-          "state": "paletteMode",
-          "value": ">"
-        },
-        {
-          "do": "set",
-          "state": "query",
-          "value": ""
-        },
-        {
-          "do": "dialog",
-          "id": "palette"
-        }
-      ],
-      "doc": "Type a command."
-    },
-    {
-      "key": "Ctrl+B",
-      "do": [
-        {
-          "do": "toggle",
-          "state": "sidebar"
-        }
-      ],
-      "doc": "Left panel."
-    },
-    {
-      "key": "Ctrl+J",
-      "do": [
-        {
-          "do": "toggle",
-          "state": "panelOpen"
-        }
-      ],
-      "doc": "Bottom panel."
-    },
-    {
-      "key": "F4",
-      "do": [
-        {
-          "do": "toggle",
-          "state": "properties"
-        }
-      ],
-      "doc": "Details."
-    },
-    {
-      "key": "Ctrl+Shift+M",
-      "do": [
-        {
-          "do": "show",
-          "panel": "problems"
-        }
-      ],
-      "doc": "What needs attention."
-    },
-    {
-      "key": "Ctrl+Shift+E",
-      "do": [
-        {
-          "do": "show",
-          "panel": "explorer"
-        }
-      ]
-    },
-    {
-      "key": "Ctrl+Shift+F",
-      "do": [
-        {
-          "do": "show",
-          "panel": "search"
-        }
-      ]
-    },
-    {
-      "key": "Ctrl+Shift+G",
-      "do": [
-        {
-          "do": "show",
-          "panel": "history"
-        }
-      ]
-    },
-    {
-      "key": "Ctrl+\\",
-      "do": [
-        {
-          "do": "toggle",
-          "state": "split"
-        },
-        {
-          "do": "set",
-          "state": "group",
-          "value": 2,
-          "when": {
-            "all": [
-              {
-                "path": "$split",
-                "truthy": true
-              },
-              {
-                "not": {
-                  "path": "$doc2",
-                  "truthy": true
-                }
-              }
-            ]
-          }
-        },
-        {
-          "do": "open",
-          "doc": "{$doc}",
-          "when": {
-            "all": [
-              {
-                "path": "$split",
-                "truthy": true
-              },
-              {
-                "not": {
-                  "path": "$doc2",
-                  "truthy": true
-                }
-              }
-            ]
-          }
-        },
-        {
-          "do": "set",
-          "state": "group",
-          "value": 1,
-          "when": {
-            "not": {
-              "path": "$split",
-              "truthy": true
-            }
-          }
-        }
-      ],
-      "doc": "Split the page in two."
-    },
-    {
-      "key": "F12",
-      "do": [
-        {
-          "do": "open",
-          "doc": "{$selection}"
-        }
-      ],
-      "doc": "Go to the selected item."
-    },
-    {
-      "key": "Alt+F12",
-      "do": [
-        {
-          "do": "set",
-          "state": "peek",
-          "value": "{$selection}"
-        }
-      ],
-      "doc": "Quick look at the selected item."
-    },
-    {
-      "key": "Shift+F12",
-      "do": [
-        {
-          "do": "show",
-          "panel": "search"
-        },
-        {
-          "do": "set",
-          "state": "query",
-          "value": "{$selection}"
-        }
-      ],
-      "doc": "Where the selected item is used."
-    },
-    {
-      "key": "Ctrl+.",
-      "do": [
-        {
-          "do": "set",
-          "state": "quickfix",
-          "value": "{$problem}"
-        }
-      ],
-      "doc": "What you can do about the selected problem."
-    },
-    {
-      "key": "Escape",
-      "do": [
-        {
-          "do": "hide"
-        },
-        {
-          "do": "set",
-          "state": "peek",
-          "value": null
-        },
-        {
-          "do": "set",
-          "state": "quickfix",
-          "value": null
-        },
-        {
-          "do": "set",
-          "state": "hover",
-          "value": null
-        }
-      ],
-      "doc": "Close the box, quick look, list of actions or card."
-    },
-    {
-      "key": "F1",
-      "do": [
-        {
-          "do": "open",
-          "doc": "Help"
-        }
-      ],
-      "doc": "Help: what do these words mean?"
-    },
-    {
-      "key": "Alt+F",
-      "do": [
-        {
-          "do": "toggle",
-          "state": "frames"
-        }
-      ],
-      "doc": "What each part of the window follows."
-    }
+    { "key": "Ctrl+P", "do": [{ "do": "dialog", "id": "palette" }], "doc": "Search or go to a page." },
+    { "key": "Ctrl+Shift+P", "do": [{ "do": "dialog", "id": "palette", "view": { "mode": ">" } }], "doc": "Type a command." },
+    { "key": "Ctrl+B", "do": [{ "do": "togglePlace", "place": "left" }], "doc": "Left panel." },
+    { "key": "Ctrl+J", "do": [{ "do": "togglePlace", "place": "bottom" }], "doc": "Bottom panel." },
+    { "key": "F4", "do": [{ "do": "togglePlace", "place": "right" }], "doc": "Details." },
+    { "key": "Ctrl+Shift+M", "do": [{ "do": "show", "panel": "problems" }], "doc": "What needs attention." },
+    { "key": "Ctrl+Shift+E", "do": [{ "do": "show", "panel": "explorer" }] },
+    { "key": "Ctrl+Shift+F", "do": [{ "do": "show", "panel": "search" }] },
+    { "key": "Ctrl+Shift+G", "do": [{ "do": "show", "panel": "history" }] },
+    { "key": "Ctrl+\\", "do": [{ "do": "split" }], "doc": "Split the page in two." },
+    { "key": "F12", "do": [{ "do": "openSelected" }], "doc": "Go to the selected item." },
+    { "key": "Alt+F12", "do": [{ "do": "peekSelected" }], "doc": "Quick look at the selected item." },
+    { "key": "Shift+F12", "do": [{ "do": "findSelected" }], "doc": "Where the selected item is used." },
+    { "key": "Ctrl+.", "do": [{ "do": "fixSelected" }], "doc": "What you can do about the selected problem." },
+    { "key": "Escape", "do": [{ "do": "dismiss" }], "doc": "Close the box, quick look, list of actions or card." },
+    { "key": "F1", "do": [{ "do": "open", "doc": "Help" }], "doc": "Help: what do these words mean?" },
+    { "key": "Alt+F", "do": [{ "do": "showParts" }], "doc": "What each part of the window follows." }
   ],
   "shots": {
-    "start": {
-      "doc": "Start"
-    },
-    "claim": {},
-    "hover": {
-      "hover": "F-057"
-    },
-    "problem": {
-      "doc": "Data",
-      "docs": [
-        "Start",
-        "C-017",
-        "Data"
-      ],
-      "selection": "S013",
-      "point": 13,
-      "problem": "P1"
-    },
+    "start": { "do": [{ "do": "open", "doc": "Start" }] },
+    "claim": { "do": [] },
+    "hover": { "do": [{ "do": "hover", "id": "F-057" }] },
+    "problem": { "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }] },
     "quickfix": {
-      "doc": "Data",
-      "docs": [
-        "Start",
-        "C-017",
-        "Data"
-      ],
-      "selection": "S013",
-      "point": 13,
-      "problem": "P1",
-      "quickfix": "P1"
+      "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }, { "do": "offerFixes", "problem": "P1" }]
     },
-    "peek": {
-      "doc": "Data",
-      "docs": [
-        "Start",
-        "C-017",
-        "Data"
-      ],
-      "selection": "S013",
-      "point": 13,
-      "peek": "C-017"
-    },
-    "checks": {
-      "show": [
-        "checks",
-        "results"
-      ]
-    },
-    "history": {
-      "show": [
-        "history"
-      ],
-      "doc": "Timeline",
-      "docs": [
-        "Start",
-        "C-017",
-        "Timeline"
-      ]
-    },
-    "compare": {
-      "doc": "Compare",
-      "docs": [
-        "Start",
-        "C-017",
-        "Compare"
-      ]
-    },
-    "impact": {
-      "impact": true
-    },
-    "review": {
-      "show": [
-        "review"
-      ],
-      "doc": "Review",
-      "docs": [
-        "Start",
-        "C-017",
-        "Review"
-      ]
-    },
-    "graph": {
-      "doc": "Graph",
-      "docs": [
-        "Start",
-        "C-017",
-        "Graph"
-      ]
-    },
-    "records": {
-      "show": [
-        "records"
-      ]
-    },
-    "palette": {
-      "dialog": "palette"
-    },
-    "palette-parts": {
-      "dialog": "palette",
-      "paletteMode": "parts"
-    },
-    "palette-commands": {
-      "dialog": "palette",
-      "paletteMode": ">"
-    },
-    "search": {
-      "show": [
-        "search"
-      ],
-      "query": "C-017"
-    },
-    "decisions": {
-      "show": [
-        "decisions"
-      ]
-    },
-    "tasks": {
-      "show": [
-        "tasks"
-      ]
-    },
-    "output": {
-      "show": [
-        "output"
-      ]
-    },
-    "morning": {
-      "show": [
-        "history"
-      ],
-      "doc": "Start",
-      "docs": [
-        "Start",
-        "C-017"
-      ],
-      "selection": "SEED"
-    },
+    "peek": { "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13 } }, { "do": "peek", "id": "C-017" }] },
+    "checks": { "do": [{ "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }] },
+    "history": { "do": [{ "do": "open", "doc": "Timeline" }, { "do": "show", "panel": "history" }] },
+    "compare": { "do": [{ "do": "open", "doc": "Compare" }] },
+    "impact": { "do": [{ "do": "open", "doc": "C-017", "view": { "impact": true } }] },
+    "review": { "do": [{ "do": "open", "doc": "Review" }, { "do": "show", "panel": "review" }] },
+    "graph": { "do": [{ "do": "open", "doc": "Graph" }] },
+    "records": { "do": [{ "do": "show", "panel": "records" }] },
+    "palette": { "do": [{ "do": "dialog", "id": "palette" }] },
+    "palette-parts": { "do": [{ "do": "dialog", "id": "palette", "view": { "mode": "parts" } }] },
+    "palette-commands": { "do": [{ "do": "dialog", "id": "palette", "view": { "mode": ">" } }] },
+    "search": { "do": [{ "do": "show", "panel": "search", "view": { "query": "C-017" } }] },
+    "decisions": { "do": [{ "do": "show", "panel": "decisions" }] },
+    "tasks": { "do": [{ "do": "show", "panel": "tasks" }] },
+    "output": { "do": [{ "do": "show", "panel": "output" }] },
+    "morning": { "do": [{ "do": "open", "doc": "Start", "select": { "id": "SEED" } }, { "do": "show", "panel": "history" }] },
     "review-reason": {
-      "show": [
-        "review"
-      ],
-      "doc": "Review",
-      "docs": [
-        "Start",
-        "C-017",
-        "Review"
-      ],
-      "reason": "Example reason typed by the reviewer.",
-      "panelOpen": false
+      "do": [
+        { "do": "open", "doc": "Review", "view": { "reason": "Example reason typed by the reviewer." } },
+        { "do": "show", "panel": "review" },
+        { "do": "togglePlace", "place": "bottom" }
+      ]
     },
     "trust": {
-      "doc": "Data",
-      "docs": [
-        "Start",
-        "C-017",
-        "Data"
-      ],
-      "selection": "S013",
-      "point": 13,
-      "properties": true,
-      "folded": {
-        "props.about": true
-      }
-    },
-    "independence": {
-      "doc": "F-057",
-      "docs": [
-        "Start",
-        "C-017",
-        "F-057"
-      ],
-      "selection": "F-057",
-      "properties": true
-    },
-    "stale": {
-      "show": [
-        "checks",
-        "results"
-      ],
-      "seedCsv": "reimported"
-    },
-    "review-scope": {
-      "show": [
-        "review"
-      ],
-      "doc": "Review",
-      "docs": [
-        "Start",
-        "C-017",
-        "Review"
-      ],
-      "review": 0,
-      "reviewScope": {
-        "raw data": true,
-        "analysis": true
-      },
-      "reviewMeaning": "reviewed",
-      "reviewResult": "no issues found",
-      "reason": "Example reason typed by the reviewer.",
-      "panelOpen": false
-    },
-    "review-raw": {
-      "show": [
-        "review"
-      ],
-      "doc": "Review",
-      "docs": [
-        "Start",
-        "C-017",
-        "Review"
-      ],
-      "review": 0,
-      "reviewTab": "raw"
-    },
-    "review-audit": {
-      "show": [
-        "review"
-      ],
-      "doc": "Review",
-      "docs": [
-        "Start",
-        "C-017",
-        "Review"
-      ],
-      "review": 0,
-      "reviewTab": "audit"
-    },
-    "help": {
-      "doc": "Help",
-      "docs": [
-        "Start",
-        "C-017",
-        "Help"
+      "do": [
+        { "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13 } },
+        { "do": "show", "panel": "details", "view": { "aboutFolded": true } }
       ]
     },
-    "lab": {
-      "doc": "Lab",
-      "docs": [
-        "Start",
-        "C-017",
-        "Lab"
-      ],
-      "selection": "lab"
+    "independence": { "do": [{ "do": "open", "doc": "F-057", "select": { "id": "F-057" } }] },
+    "stale": { "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }] },
+    "review-scope": {
+      "do": [
+        {
+          "do": "open",
+          "doc": "Review",
+          "select": { "review": 0 },
+          "view": {
+            "scope": { "raw": true, "analysis": true },
+            "meaning": "reviewed",
+            "result": "clean",
+            "reason": "Example reason typed by the reviewer."
+          }
+        },
+        { "do": "show", "panel": "review" },
+        { "do": "togglePlace", "place": "bottom" }
+      ]
     },
-    "project": {
-      "doc": "SEED",
-      "docs": [
-        "Start",
-        "C-017",
-        "SEED"
-      ],
-      "selection": "SEED",
-      "panelOpen": false
+    "review-raw": {
+      "do": [{ "do": "open", "doc": "Review", "select": { "review": 0 }, "view": { "tab": "raw" } }, { "do": "show", "panel": "review" }]
     },
+    "review-audit": {
+      "do": [{ "do": "open", "doc": "Review", "select": { "review": 0 }, "view": { "tab": "audit" } }, { "do": "show", "panel": "review" }]
+    },
+    "help": { "do": [{ "do": "open", "doc": "Help" }] },
+    "lab": { "do": [{ "do": "open", "doc": "Lab", "select": { "id": "lab" } }] },
+    "project": { "do": [{ "do": "open", "doc": "SEED", "select": { "id": "SEED" } }, { "do": "togglePlace", "place": "bottom" }] },
     "project-synapse": {
-      "doc": "SYNAPSE",
-      "docs": [
-        "Start",
-        "C-017",
-        "SYNAPSE"
-      ],
-      "selection": "SYNAPSE",
-      "folded": {
-        "SEED": true
-      },
-      "panelOpen": false
+      "do": [
+        { "do": "open", "doc": "SYNAPSE", "select": { "id": "SYNAPSE" } },
+        { "do": "fold", "row": "SEED" },
+        { "do": "reveal", "rows": ["SYNAPSE"] },
+        { "do": "togglePlace", "place": "bottom" }
+      ]
     },
-    "folder": {
-      "selection": "folder-seed"
-    },
-    "files": {
-      "treeMode": "files",
-      "selection": "file-csv"
-    },
+    "folder": { "do": [{ "do": "select", "id": "folder-seed" }] },
+    "files": { "do": [{ "do": "select", "id": "file-csv" }, { "do": "reveal", "mode": "files" }] },
     "missing": {
-      "folders": "missing",
-      "doc": "SYNAPSE",
-      "docs": [
-        "Start",
-        "C-017",
-        "SYNAPSE"
-      ],
-      "selection": "folder-synapse",
-      "folded": {
-        "SEED": true
-      },
-      "panelOpen": false
+      "do": [
+        { "do": "setFolders", "to": "missing" },
+        { "do": "open", "doc": "SYNAPSE", "select": { "id": "folder-synapse" } },
+        { "do": "fold", "row": "SEED" },
+        { "do": "reveal", "rows": ["SYNAPSE"] },
+        { "do": "togglePlace", "place": "bottom" }
+      ]
     },
-    "tree-card": {
-      "treeCard": "SEED/C-017"
-    },
+    "tree-card": { "do": [{ "do": "show", "panel": "explorer", "view": { "card": "SEED/C-017" } }] },
     "datatype": {
-      "doc": "Data",
-      "docs": [
-        "Start",
-        "C-017",
-        "Data"
-      ],
-      "selection": "D-031",
-      "dataAbout": true,
-      "panelOpen": false
+      "do": [{ "do": "open", "doc": "Data", "select": { "id": "D-031" }, "view": { "about": true } }, { "do": "togglePlace", "place": "bottom" }]
     },
-    "framework": {
-      "doc": "Framework",
-      "docs": [
-        "Start",
-        "C-017",
-        "Framework"
-      ],
-      "panelOpen": false
+    "work": { "do": [{ "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } }, { "do": "show", "panel": "work" }] },
+    "steer": {
+      "do": [
+        { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+        { "do": "show", "panel": "work" },
+        { "do": "steer", "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points.", "reason": "broken" }
+      ]
     },
-    "frames": {
-      "frames": true
-    }
+    "framework": { "do": [{ "do": "open", "doc": "Framework" }, { "do": "togglePlace", "place": "bottom" }] },
+    "frames": { "do": [{ "do": "showParts" }] }
   },
   "scenarios": {
     "morning": {
@@ -632,49 +130,19 @@
       "steps": [
         {
           "caption": "Strona startowa. Pierwszy wiersz mówi, co to jest: „Your project: SEED — made-up test data for trying PULSE”. Główny przycisk to „Continue where you left off”. „Where you left off” to przykład w makiecie: PULSE tego jeszcze nie zapisuje (część wierszy brzmi „not written down”). „Since you last looked” pochodzi z pliku historii.",
-          "state": {
-            "doc": "Start",
-            "docs": [
-              "Start",
-              "C-017"
-            ],
-            "selection": "SEED"
-          }
+          "do": [{ "do": "open", "doc": "Start", "select": { "id": "SEED" } }]
         },
         {
           "caption": "Widok „What changed” w pasku bocznym. U góry jest przycisk „I have seen these” (podpowiedź: „Saves that you saw them. It is not a review.”). Punkt odniesienia (krok R-031) jest przykładem: fixtures nie zawierają zapisanej wizyty. Oznaczenia na pasku aktywności mają tylko „What changed” i „To review”.",
-          "state": {
-            "show": [
-              "history"
-            ],
-            "doc": "Start",
-            "docs": [
-              "Start",
-              "C-017"
-            ],
-            "selection": "SEED"
-          }
+          "do": [{ "do": "open", "doc": "Start", "select": { "id": "SEED" } }, { "do": "show", "panel": "history" }]
         },
         {
           "caption": "Kliknięcie zmiany otwiera stronę: „Claim C-017, version 2”, status „Challenged: a result disagrees”. Pod tytułem jest jedno zdanie z odnośnikami („1 result supports it … · 1 disagrees · Checked at 9 of 17 points …”), a na końcu „You last looked at step R-031”.",
-          "state": {
-            "show": [
-              "history"
-            ],
-            "doc": "C-017",
-            "selection": "C-017"
-          }
+          "do": [{ "do": "select", "id": "C-017" }, { "do": "show", "panel": "history" }]
         },
         {
           "caption": "„I have seen these” zapisuje, że widziałeś zmiany do kroku R-041, więc zdanie czyta „You last looked at step R-041”. To nie jest ocena: ocena to osobny zapis z imieniem i powodem („To review”). W makiecie to przykład i nic nie zostaje zapisane.",
-          "state": {
-            "show": [
-              "history"
-            ],
-            "doc": "C-017",
-            "selection": "C-017",
-            "seenAt": "R-041"
-          }
+          "do": [{ "do": "markSeen" }, { "do": "select", "id": "C-017" }, { "do": "show", "panel": "history" }]
         }
       ]
     },
@@ -684,85 +152,30 @@
       "steps": [
         {
           "caption": "„Needs attention”: dwie rodziny. „Needs your decision”: „Point S013 is over the limit: 0.34%, limit 0.2%”, „Two results use the same 9 points, so they are not separate confirmations”, „The claim was narrowed after a failed test (steps R-019 → R-023)” i inne. „Missing or broken information” to braki w zapisie, które można naprawić. Zakładka pokazuje jedną liczbę (9) z podpowiedzią „4 missing, 5 need your decision”, a pasek stanu nazywa je słowami.",
-          "state": {
-            "show": [
-              "problems"
-            ],
-            "doc": "C-017",
-            "problem": "P1"
-          }
+          "do": [{ "do": "select", "problem": "P1" }, { "do": "show", "panel": "problems" }]
         },
         {
           "caption": "Podwójne kliknięcie otwiera dane na punkcie S013. W „Details”: „Can I rely on this?” (lista z zapisów; braki są szare: „not written down”) i jedno zdanie „Comes from …, checked with …” z przyciskiem „Show all N steps”.",
-          "state": {
-            "doc": "Data",
-            "docs": [
-              "Start",
-              "C-017",
-              "Data"
-            ],
-            "selection": "S013",
-            "point": 13,
-            "problem": "P1"
-          }
+          "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }]
         },
         {
           "caption": "To samo dla S013 z bliska: „Was the test decided before seeing the results?” mówi, że limit zapisano przed wynikami (krok R-009), a miejsce zastosowania zmieniono po nich (R-023 po R-019; dane tamtego testu brakuje). To opis z pliku historii, nie zapis PULSE.",
-          "state": {
-            "doc": "Data",
-            "docs": [
-              "Start",
-              "C-017",
-              "Data"
-            ],
-            "selection": "S013",
-            "point": 13,
-            "problem": "P1"
-          }
+          "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }]
         },
         {
           "caption": "„Quick look” (Alt+F12) pokazuje tezę C-017 bez opuszczania danych.",
-          "state": {
-            "peek": "C-017",
-            "doc": "Data",
-            "docs": [
-              "Start",
-              "C-017",
-              "Data"
-            ],
-            "selection": "S013",
-            "point": 13,
-            "problem": "P1"
-          }
+          "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }, { "do": "peek", "id": "C-017" }]
         },
         {
           "caption": "„What you can do” (Ctrl+.) pokazuje cztery działania i przy każdym mówi, co utworzy. Żadne nie zapisuje decyzji bez powodu; „Narrow the claim (as a draft; it will say “range narrowed after a failed test”)” ma ostrzeżenie w samej etykiecie.",
-          "state": {
-            "quickfix": "P1",
-            "doc": "Data",
-            "docs": [
-              "Start",
-              "C-017",
-              "Data"
-            ],
-            "selection": "S013",
-            "point": 13,
-            "problem": "P1"
-          }
+          "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }, { "do": "offerFixes", "problem": "P1" }]
         },
         {
           "caption": "„Narrow the claim” niczego nie zapisuje: najpierw widać, co by się zmieniło („What changes if I narrow the claim?”), a zapis szkicu wymaga powodu.",
-          "state": {
-            "doc": "C-017",
-            "docs": [
-              "Start",
-              "C-017",
-              "Data"
-            ],
-            "selection": "C-017",
-            "problem": "P1",
-            "impact": true
-          }
+          "do": [
+            { "do": "open", "doc": "Data" },
+            { "do": "open", "doc": "C-017", "select": { "id": "C-017", "problem": "P1" }, "view": { "impact": true } }
+          ]
         }
       ]
     },
@@ -772,44 +185,19 @@
       "steps": [
         {
           "caption": "Strona tezy C-017, wersja 2. Status „Challenged: a result disagrees” jest wyliczony i ma etykiety „WORTH KNOWING”: „Range narrowed after a failed test”, „No separate confirmation yet”, „The last review is out of date”. Pod instrukcją „What it says” jest zdanie „In plain words: …”, które jest odczytaniem napisanym dla makiety, nie zapisem. Przy „Where it applies” stoi „Range narrowed after a failed test (steps R-019 → R-023)”, przy „How it is tested” „Decided before the results were seen · steps R-009 → R-014”.",
-          "state": {
-            "doc": "C-017",
-            "selection": "C-017"
-          }
+          "do": [{ "do": "select", "id": "C-017" }]
         },
         {
           "caption": "„Compare with version 1”: „sampled points” → „the whole range”, po obu stronach etykiety kolejności (wersja 1: „order only described”, wersja 2: „range narrowed after a failed test”). Dla wersji 1 plik nie zapisuje brzmienia ani limitu, więc strona to mówi, a brzmienie z prototypu jest oznaczone jako przykład.",
-          "state": {
-            "show": [
-              "history"
-            ],
-            "doc": "Compare",
-            "docs": [
-              "Start",
-              "C-017",
-              "Compare"
-            ],
-            "selection": "C-017"
-          }
+          "do": [{ "do": "open", "doc": "Compare", "select": { "id": "C-017" } }, { "do": "show", "panel": "history" }]
         },
         {
           "caption": "„What changes if I narrow the claim?” przed zapisem nowej wersji: powiązania F-042, F-057 i H-03 należą do wersji 2 i wymagają decyzji dla wersji 3. Zależnych tez w innych projektach PULSE nie zapisuje; SYNAPSE ma własną tezę C-017, to inna teza.",
-          "state": {
-            "doc": "C-017",
-            "selection": "C-017",
-            "impact": true
-          }
+          "do": [{ "do": "open", "doc": "C-017", "select": { "id": "C-017" }, "view": { "impact": true } }]
         },
         {
           "caption": "„The claim speaks of the whole range, but only 17 points were checked.” „Save as a draft (nothing is final)” tworzy tylko szkic z etykietą „range narrowed after a failed test”; zapis wersji wymaga powodu.",
-          "state": {
-            "show": [
-              "problems"
-            ],
-            "doc": "C-017",
-            "selection": "C-017",
-            "problem": "P3"
-          }
+          "do": [{ "do": "select", "id": "C-017", "problem": "P3" }, { "do": "show", "panel": "problems" }]
         }
       ]
     },
@@ -819,94 +207,47 @@
       "steps": [
         {
           "caption": "„To review”: trzy pozycje czekają na twoją ocenę (wynik F-057, stare „Supported” z kroku R-031, wersja 1 → 2). Żadna nie ma zapisanej oceny. Zmiany pokazane słowami „Added:”, „Removed:”, „Unchanged:”. Obok „What changed” są „Original data” i „Change log”.",
-          "state": {
-            "show": [
-              "review"
-            ],
-            "doc": "Review",
-            "docs": [
-              "Start",
-              "C-017",
-              "Review"
-            ],
-            "review": 0,
-            "selection": "C-017"
-          }
+          "do": [{ "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 0 } }, { "do": "show", "panel": "review" }]
         },
         {
           "caption": "„Original data”: wiersze seed.csv wokół S013, z sumą kontrolną. Kto ich nie obejrzał, nie powinien zaznaczać „the original data” w „What did you look at?”.",
-          "state": {
-            "show": [
-              "review"
-            ],
-            "doc": "Review",
-            "docs": [
-              "Start",
-              "C-017",
-              "Review"
-            ],
-            "review": 0,
-            "selection": "C-017",
-            "reviewTab": "raw"
-          }
+          "do": [
+            { "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 0 }, "view": { "tab": "raw" } },
+            { "do": "show", "panel": "review" }
+          ]
         },
         {
           "caption": "„Change log”: plik nie zapisuje daty ani autora, więc ślad to opisane kroki i brak oceny. „No second person has looked at the original data of result F-057” stoi w „Needs attention”.",
-          "state": {
-            "show": [
-              "review"
-            ],
-            "doc": "Review",
-            "docs": [
-              "Start",
-              "C-017",
-              "Review"
-            ],
-            "review": 0,
-            "selection": "C-017",
-            "reviewTab": "audit"
-          }
+          "do": [
+            { "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 0 }, "view": { "tab": "audit" } },
+            { "do": "show", "panel": "review" }
+          ]
         },
         {
           "caption": "Formularz „Judge this result” w stanie domyślnym: nic nie jest wybrane. Pytania: „What did you look at?”, „Your signature means:”, „Did you find a mistake in this result?” (No mistake found / Found a mistake), „Why? (required)”. Nad przyciskami stoi uwaga „Note: point S013 is over the limit (0.34%, limit 0.2%).” Przyciski „Count this result against the claim”, „Do not count this result” i „Not enough to decide” są wyłączone, dopóki nie ma wniosku i powodu. Dla starego statusu formularz brzmi „Judge the claim again”, a dla nowej wersji „Accept version 2” / „Keep version 1 for now”.",
-          "state": {
-            "show": [
-              "review"
-            ],
-            "doc": "Review",
-            "docs": [
-              "Start",
-              "C-017",
-              "Review"
-            ],
-            "review": 0,
-            "selection": "C-017",
-            "panelOpen": false
-          }
+          "do": [
+            { "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 0 } },
+            { "do": "show", "panel": "review" },
+            { "do": "togglePlace", "place": "bottom" }
+          ]
         },
         {
           "caption": "Po wypełnieniu przyciski się odblokowują, a pod nimi stoi zdanie „Clicking a button saves: you checked the original data and the calculation, found no mistake, and then your choice of button.” Zdanie jest zbudowane z wyborów powyżej. W makiecie nic nie jest zapisywane: pasek tytułu mówi, że dane są zmyślone.",
-          "state": {
-            "show": [
-              "review"
-            ],
-            "doc": "Review",
-            "docs": [
-              "Start",
-              "C-017",
-              "Review"
-            ],
-            "review": 0,
-            "selection": "C-017",
-            "reviewScope": {
-              "raw data": true,
-              "analysis": true
+          "do": [
+            {
+              "do": "open",
+              "doc": "Review",
+              "select": { "id": "C-017", "review": 0 },
+              "view": {
+                "scope": { "raw": true, "analysis": true },
+                "meaning": "reviewed",
+                "result": "clean",
+                "reason": "Example reason typed by the reviewer."
+              }
             },
-            "reviewMeaning": "reviewed",
-            "reviewResult": "no issues found",
-            "reason": "Example reason typed by the reviewer.",
-            "panelOpen": false
-          }
+            { "do": "show", "panel": "review" },
+            { "do": "togglePlace", "place": "bottom" }
+          ]
         }
       ]
     },
@@ -916,49 +257,23 @@
       "steps": [
         {
           "caption": "Przekazanie zaczyna się od „Needs attention”: pięć rzeczy „Needs your decision” i cztery braki. Rzeczy do decyzji nie da się „zamknąć naprawą”; każda kończy się decyzją z powodem.",
-          "state": {
-            "show": [
-              "problems"
-            ],
-            "doc": "C-017",
-            "problem": "P1"
-          }
+          "do": [{ "do": "select", "problem": "P1" }, { "do": "show", "panel": "problems" }]
         },
         {
           "caption": "„Decisions”: „Ready to hand over? · Claim C-017, version 2”. „Prepare the hand-over package” jest wyłączone, bo żadna rzecz nie ma zapisanej decyzji z powodem.",
-          "state": {
-            "show": [
-              "decisions"
-            ],
-            "doc": "C-017"
-          }
+          "do": [{ "do": "show", "panel": "decisions" }]
         },
         {
           "caption": "„Checks” pokazują, ile punktów obejmują, i nie obiecują, że „wszystko jest zielone”: gruba siatka obejmuje 9 z 17 punktów, a drobna ma jeden punkt poza limitem; RUN-031 i RUN-041 są tylko opisane. Pod listą stoi zdanie „Within the limit at the points checked does not prove it holds everywhere.”",
-          "state": {
-            "show": [
-              "checks",
-              "results"
-            ],
-            "doc": "C-017"
-          }
+          "do": [{ "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }]
         },
         {
           "caption": "Każda rzecz do decyzji wymaga świadomej decyzji z powodem w „To review”. Dopiero potem można przygotować paczkę z dowodami.",
-          "state": {
-            "show": [
-              "review",
-              "decisions"
-            ],
-            "doc": "Review",
-            "docs": [
-              "Start",
-              "C-017",
-              "Review"
-            ],
-            "review": 0,
-            "selection": "C-017"
-          }
+          "do": [
+            { "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 0 } },
+            { "do": "show", "panel": "review" },
+            { "do": "show", "panel": "decisions" }
+          ]
         }
       ]
     },
@@ -968,44 +283,19 @@
       "steps": [
         {
           "caption": "HIPOTETYCZNIE: po zmianie seed.csv pasek stanu mówi „Checks: 1 over the limit, 2 out of date, 4 not done · from the files, not a saved run”, a zakładka „Checks” pokazuje tylko liczbę rzeczy do uwagi. Słowo i kolor: kolor nigdy nie występuje sam.",
-          "state": {
-            "show": [
-              "checks",
-              "results"
-            ],
-            "seedCsv": "reimported",
-            "doc": "C-017"
-          }
+          "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }]
         },
         {
           "caption": "„Checks”: dwa sprawdzenia SEED (gruba i drobna siatka) są „Out of date: the data changed” (przykład), a SYNAPSE nie jest dotknięty. Stare wyniki zostają widoczne w opisie. „Out of date” znaczy, że dane się zmieniły, a nie że wynik jest zły.",
-          "state": {
-            "show": [
-              "checks",
-              "results"
-            ],
-            "seedCsv": "reimported",
-            "doc": "C-017"
-          }
+          "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }]
         },
         {
           "caption": "Strona tezy: obok statusu pojawia się „Out of date: the data changed” (przykład, ze źródłem). Pozostałe etykiety („Range narrowed after a failed test”, „No separate confirmation yet”, „The last review is out of date”) są takie jak w fixtures.",
-          "state": {
-            "seedCsv": "reimported",
-            "doc": "C-017",
-            "selection": "C-017"
-          }
+          "do": [{ "do": "useData", "version": "reimported" }, { "do": "select", "id": "C-017" }]
         },
         {
           "caption": "„Check again with the new data (old results are kept)” tworzy nowe próby i nie nadpisuje starych wyników. Makieta niczego nie przelicza: nowe wartości pojawiłyby się obok starych dopiero w rdzeniu.",
-          "state": {
-            "show": [
-              "checks",
-              "results"
-            ],
-            "seedCsv": "reimported",
-            "doc": "C-017"
-          }
+          "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }]
         }
       ]
     },
@@ -1015,61 +305,83 @@
       "steps": [
         {
           "caption": "Lab to dwa projekty otwarte razem. Kliknięcie nazwy labu otwiera tę stronę: pytanie każdego projektu, jego stan i to, czy folder się znalazł.",
-          "state": {
-            "doc": "Lab",
-            "docs": [
-              "Start",
-              "C-017",
-              "Lab"
-            ],
-            "selection": "lab",
-            "panelOpen": false
-          }
+          "do": [{ "do": "open", "doc": "Lab", "select": { "id": "lab" } }, { "do": "togglePlace", "place": "bottom" }]
         },
         {
           "caption": "Projekt rozwija się w drzewie, a po kliknięciu pokazuje przegląd: o co pyta, co twierdzi, co wymaga decyzji, jak to sprawdzono i z czego się składa. Ten sam projekt streszcza panel Details po prawej.",
-          "state": {
-            "doc": "SEED",
-            "docs": [
-              "Start",
-              "C-017",
-              "SEED"
-            ],
-            "selection": "SEED",
-            "panelOpen": false
-          }
+          "do": [{ "do": "open", "doc": "SEED", "select": { "id": "SEED" } }, { "do": "togglePlace", "place": "bottom" }]
         },
         {
           "caption": "W drzewie stoi krótka nazwa. Po najechaniu myszą widać, co to dokładnie jest: najpierw prostym zdaniem, potem dokładnymi słowami z pliku.",
-          "state": {
-            "treeCard": "SEED/C-017",
-            "panelOpen": false
-          }
+          "do": [{ "do": "show", "panel": "explorer", "view": { "card": "SEED/C-017" } }, { "do": "togglePlace", "place": "bottom" }]
         },
         {
           "caption": "Widok „Files” pokazuje prawdziwe pliki i to, co PULSE z nich czyta. Plik, którego PULSE nie używa, też jest widoczny, z dopiskiem „not used”.",
-          "state": {
-            "treeMode": "files",
-            "selection": "file-csv",
-            "panelOpen": false
-          }
+          "do": [{ "do": "select", "id": "file-csv" }, { "do": "reveal", "mode": "files" }, { "do": "togglePlace", "place": "bottom" }]
         },
         {
           "caption": "Przykład: folder projektu SYNAPSE zniknął. Znak „!” stoi przy projekcie i przy folderze. Pytanie i metoda zostają, bo są w pliku labu. PULSE mówi, gdzie szukał i że nic nie zostało usunięte.",
-          "state": {
-            "folders": "missing",
-            "doc": "SYNAPSE",
-            "docs": [
-              "Start",
-              "C-017",
-              "SYNAPSE"
-            ],
-            "selection": "folder-synapse",
-            "folded": {
-              "SEED": true
-            },
-            "panelOpen": false
-          }
+          "do": [
+            { "do": "setFolders", "to": "missing" },
+            { "do": "open", "doc": "SYNAPSE", "select": { "id": "folder-synapse" } },
+            { "do": "fold", "row": "SEED" },
+            { "do": "reveal", "rows": ["SYNAPSE"] },
+            { "do": "togglePlace", "place": "bottom" }
+          ]
+        }
+      ]
+    },
+    "steer": {
+      "title": "S-J · A i B wyszły źle, Ty mówisz AI, co zmienić",
+      "doc": "AI sama zaplanowała dwa eksperymenty i oba wyszły ponad limit. Człowiek pisze jedno zdanie, AI planuje z niego eksperyment C, a decyzję podejmuje człowiek. Wszystko jest przykładem: PULSE nie uruchamia żadnego AI (O40).",
+      "steps": [
+        {
+          "caption": "Na dole jest zakładka „AI at work”. Cyfra 1 znaczy, że coś czeka na Ciebie. A i B są skończone, oba ponad limit, a AI nie wie, co dalej.",
+          "do": [
+            { "do": "show", "panel": "work" }
+          ]
+        },
+        {
+          "caption": "„Compare the experiments” pokazuje A i B obok siebie: co zmierzono, z jaką linią odniesienia („Baseline”) i co wyszło. Widać, że oba użyły tej samej, starej linii odniesienia.",
+          "do": [
+            { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+            { "do": "show", "panel": "work" }
+          ]
+        },
+        {
+          "caption": "„Write to the AI”: zapisujesz podejrzenie („The measurement may be wrong”) i co chcesz sprawdzić w kolejnym pomiarze.",
+          "do": [
+            { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+            { "do": "show", "panel": "work" },
+            { "do": "dialog", "id": "steer", "args": { "about": "Experiments A and B, both over the limit" }, "view": { "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points." } }
+          ]
+        },
+        {
+          "caption": "AI planuje C z Twojej uwagi. W porównaniu z B widzisz te same trzy punkty i ten sam limit oraz nową linię odniesienia.",
+          "do": [
+            { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+            { "do": "show", "panel": "work" },
+            { "do": "steer", "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points.", "reason": "broken" }
+          ]
+        },
+        {
+          "caption": "C mieści się w limicie. To powód, by sprawdzić starą linię odniesienia. Ocena wiarygodności A i B wymaga dodatkowych danych.",
+          "do": [
+            { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+            { "do": "show", "panel": "work" },
+            { "do": "steer", "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points.", "reason": "broken" },
+            { "do": "showStage", "stage": "measured" }
+          ]
+        },
+        {
+          "caption": "Odkładasz ocenę A i B do czasu sprawdzenia dziennika kalibracji. Powód i trzy pomiary są widoczne na stronie. „Resume review” pozwala wrócić do oceny.",
+          "do": [
+            { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
+            { "do": "show", "panel": "work" },
+            { "do": "steer", "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points.", "reason": "broken" },
+            { "do": "showStage", "stage": "measured" },
+            { "do": "deferReview", "reason": "Check the calibration log for the old baseline before assessing A and B." }
+          ]
         }
       ]
     },
@@ -1079,52 +391,17 @@
       "steps": [
         {
           "caption": "Okno ma pięć kontekstów, jeden w drugim: program, lab, projekt, strona i zaznaczenie. Ta strona rysuje się z jednego pliku, z którego korzysta cała makieta.",
-          "state": {
-            "doc": "Framework",
-            "docs": [
-              "Start",
-              "C-017",
-              "Framework"
-            ],
-            "panelOpen": false
-          }
+          "do": [{ "do": "open", "doc": "Framework" }, { "do": "togglePlace", "place": "bottom" }]
         },
         {
           "caption": "Alt+F pokazuje to na samym oknie. Każda część mówi, jak się nazywa i za czym podąża. Details podąża za zaznaczeniem, a nie za otwartą stroną.",
-          "state": {
-            "frames": true
-          }
+          "do": [{ "do": "showParts" }]
         },
         {
           "caption": "Inny panel na dole i inna strona, ten sam szkielet. Zmienia się tylko to, za czym podążają.",
-          "state": {
-            "show": [
-              "results"
-            ],
-            "frames": true,
-            "doc": "Data",
-            "docs": [
-              "Start",
-              "C-017",
-              "Data"
-            ],
-            "selection": "D-031"
-          }
+          "do": [{ "do": "open", "doc": "Data", "select": { "id": "D-031" } }, { "do": "show", "panel": "results" }, { "do": "showParts" }]
         }
       ]
     }
-  },
-  "origins": {
-    "words": {
-      "recorded": "from the files",
-      "computed": "calculated by PULSE",
-      "declared": "only described",
-      "simulated": "example only",
-      "absent": "missing"
-    },
-    "quiet": [
-      "recorded",
-      "computed"
-    ]
   }
 }

@@ -42,6 +42,7 @@ pub fn digest(b: &[u8]) -> String {
 fn preview(m: &Manifest, repo: &str, path: &str) -> bool {
     path.ends_with(".md")
         || path.ends_with(".samples.json")
+        || data_schema::sidecar(m, repo, path)
         || ((path.ends_with(".json") || path.ends_with(".csv"))
             && m.experiments.iter().any(|e| {
                 e.repo == repo
@@ -123,6 +124,13 @@ fn git(
         );
         if let Some(batch) = batch.as_mut().filter(|_| preview(m, id, path)) {
             out.preview(path, bytes, || batch.read_blob(object))?;
+        }
+    }
+    if let Some(batch) = batch.as_mut() {
+        for path in data_schema::additional_previews(m, id, &out) {
+            let stamp = out.files[&path].clone();
+            let (_, object) = stamp.hash.split_once(':').expect("Git stamp has algorithm");
+            out.preview(&path, stamp.bytes, || batch.read_blob(object))?;
         }
     }
     Ok((format!("{algo}:{sha}"), out))
@@ -236,7 +244,24 @@ fn read_source(
     if local.provider == Provider::Git {
         return git(m, id, local, pin, preview_text);
     }
-    let out = scan(m, id, &local.path, preview_text)?;
+    let mut out = scan(m, id, &local.path, preview_text)?;
+    if preview_text {
+        let base = local.path.canonicalize()?;
+        for path in data_schema::additional_previews(m, id, &out) {
+            let stamp = out.files[&path].clone();
+            let input = base.join(path.replace('/', std::path::MAIN_SEPARATOR_STR));
+            out.preview(&path, stamp.bytes, || {
+                if input.canonicalize()? != input {
+                    return Err(Error(format!("unsafe path or link: {path}")));
+                }
+                let (actual, data) = checked_file(&input, true, None)?;
+                if actual != stamp {
+                    return Err(Error(format!("digest mismatch for {path}")));
+                }
+                Ok(data)
+            })?;
+        }
+    }
     if scan(m, id, &local.path, false)?.files != out.files {
         return Err(Error("folder changed while reading".into()));
     }
@@ -361,5 +386,11 @@ pub(super) fn archived_preview(dir: &Path, path: &str, stamp: &Stamp) -> Result<
 pub fn archived(dir: &Path, v: &Version, m: &Manifest, repo: &str) -> Result<Readout> {
     let mut out = archived_selected(dir, v, |path| preview(m, repo, path))?;
     out.files = v.files.clone();
+    for path in data_schema::additional_previews(m, repo, &out) {
+        let stamp = out.files[&path].clone();
+        out.preview(&path, stamp.bytes, || {
+            archived_blob(dir, &path, &stamp, true)
+        })?;
+    }
     Ok(out)
 }

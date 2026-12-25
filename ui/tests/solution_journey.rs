@@ -1,4 +1,5 @@
 //! A16 uses only public window actions to create state. The second process has no UI memory.
+mod menu_line;
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use pulse::{
@@ -31,7 +32,7 @@ fn open(db: &Path) -> Window {
         .with_max_steps(40)
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     settle(&mut h);
-    h.get_by_label("3 / 3 sources");
+    h.get_by_label("3 of 3 folders found");
     h
 }
 fn settle(h: &mut Window) {
@@ -50,6 +51,7 @@ fn settle(h: &mut Window) {
     panic!("worker did not finish")
 }
 fn press(h: &mut Window, label: &str) {
+    menu_line::reveal(h, label);
     h.get_by_label(label).scroll_to_me();
     h.run();
     h.get_by_label(label).click();
@@ -107,10 +109,10 @@ fn a16_claim_to_recipient_and_fresh_window() {
     let temp = tempfile::tempdir().unwrap();
     let db = temp.path().join("journey.sqlite");
     let mut h = open(&db);
-    h.query_all_by_label("C-0013 · Opóźnienia · papers")
-        .next()
-        .unwrap()
-        .click();
+    let claim = "C-0013 · Opóźnienia · papers";
+    h.query_all_by_label(claim).next().unwrap().scroll_to_me();
+    h.run();
+    h.query_all_by_label(claim).next().unwrap().click();
     settle(&mut h);
     h.get_by_label("3 / 4");
     press(&mut h, "Samples · absolute magnitude");

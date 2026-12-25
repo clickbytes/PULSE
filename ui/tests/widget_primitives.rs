@@ -74,5 +74,7 @@ fn solution_document_names_sections_and_copies_the_full_manifest_hash() {
         .is_some());
     h.get_by_label("Statement");
     h.get_by_label("Ograniczenia");
+    h.get_by_label("Session, checksums and files").click();
+    h.run();
     assert_copies(&mut h, &hash[..18], &hash);
 }

@@ -4,7 +4,9 @@ use experiment::lineage::{ExperimentLineage, ViewOverlap, ViewSummary};
 use pulse::command::ExperimentFocus;
 use widgets::{identifier, reveal_focus, Lang};
 mod history;
-pub(super) use history::{history, HistoryTarget};
+pub(super) use history::{
+    claim_findings, experiment_runs, finding_page, history, run_page, HistoryTarget,
+};
 
 #[cfg(test)]
 mod tests;

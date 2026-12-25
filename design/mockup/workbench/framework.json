@@ -1,0 +1,727 @@
+{
+  "$schema": "schema.json#/$defs/framework",
+  "doc": "The skeleton of the window, described in docs/UI-FRAMEWORK-PL.md: contexts, places, panels, pages, kinds of things, relations and actions. The frame, the bars and the page switch read it. What a panel or a page follows is worked out from its component when the mockup is built. state: shown = drawn, by command = drawn but without a tab, planned = named here and not drawn.",
+  "contexts": {
+    "app": {
+      "name": "App",
+      "what": "The PULSE window itself.",
+      "holds": "Which panels are open, the search box, dialogs and messages.",
+      "many": "One",
+      "lives": "Until you close PULSE",
+      "saved": "On this computer",
+      "tone": "muted",
+      "rust": "AppContext"
+    },
+    "lab": {
+      "name": "Lab",
+      "what": "The projects you opened together.",
+      "holds": "The folders, the tree, the open pages, what needs attention and what changed since you last looked.",
+      "many": "One at a time",
+      "lives": "Until you open another lab",
+      "saved": "The lab file. Your view of it stays on this computer",
+      "tone": "blue",
+      "rust": "LabContext"
+    },
+    "project": {
+      "name": "Project",
+      "what": "One research project.",
+      "holds": "Its chain from question to decision, its runs and data, and the step of its history you are looking at.",
+      "many": "One for each project of the lab",
+      "lives": "As long as the lab is open",
+      "saved": "The files of the project",
+      "tone": "accent_text",
+      "rust": "ProjectContext"
+    },
+    "page": {
+      "name": "Page",
+      "what": "One open tab.",
+      "holds": "How you look at it: the grid, the zoom, the chosen step, a form you have not finished.",
+      "many": "One for each tab",
+      "lives": "Until you close the tab",
+      "saved": "On this computer",
+      "tone": "green",
+      "rust": "PageContext"
+    },
+    "selection": {
+      "name": "Selection",
+      "what": "The one thing you picked.",
+      "holds": "Its address: project, kind, code, version, and a part of it such as a point.",
+      "many": "One",
+      "lives": "Until you pick something else",
+      "saved": "On this computer",
+      "tone": "amber",
+      "rust": "Selection(Ref)"
+    }
+  },
+  "places": {
+    "top": { "name": "Top bar", "use": "Back and forward, search, help.", "rust": "TopBottomPanel::top" },
+    "rail": { "name": "Icon bar", "use": "Chooses what the left panel shows.", "rust": "SidePanel::left, fixed width" },
+    "left": { "name": "Left panel", "use": "Finding things. One panel at a time.", "rust": "SidePanel::left" },
+    "center": { "name": "Pages", "use": "Reading and working. Tabs, and two pages side by side.", "rust": "egui_dock::DockArea" },
+    "bottom": {
+      "name": "Bottom panel",
+      "use": "Lists of what to do, with one tab for each list.",
+      "rust": "TopBottomPanel::bottom inside the centre"
+    },
+    "right": { "name": "Right panel", "use": "The selected item. It never changes the page.", "rust": "SidePanel::right" },
+    "status": { "name": "Status bar", "use": "One line about the whole lab.", "rust": "TopBottomPanel::bottom" },
+    "overlay": {
+      "name": "On top",
+      "use": "Search, dialogs and messages. A dialog only when PULSE cannot go on without an answer.",
+      "rust": "egui::Modal"
+    }
+  },
+  "panels": {
+    "explorer": {
+      "place": "left",
+      "label": "Lab",
+      "icon": "folder",
+      "key": "Ctrl+Shift+E",
+      "component": "panels.explorer",
+      "hint": "The tree of the lab and its projects",
+      "state": "shown",
+      "pulse": "ui/src/explorer.rs; ui/src/solution/board.rs browser"
+    },
+    "search": {
+      "place": "left",
+      "label": "Find",
+      "icon": "search",
+      "key": "Ctrl+Shift+F",
+      "component": "panels.search",
+      "hint": "Search, and where a thing is used",
+      "state": "shown",
+      "pulse": "ui/src/solution/navigation.rs"
+    },
+    "history": {
+      "place": "left",
+      "label": "What changed",
+      "icon": "branch",
+      "key": "Ctrl+Shift+G",
+      "component": "panels.history",
+      "hint": "Changes since you last looked",
+      "state": "shown",
+      "pulse": "src/solution/startup.rs; ui/src/solution visits"
+    },
+    "checks": {
+      "place": "left",
+      "label": "Checks",
+      "icon": "check",
+      "key": "",
+      "component": "panels.checks",
+      "hint": "Checks against the limits",
+      "state": "shown",
+      "pulse": "src/verification.rs CheckResult; ui/src/solution/checks.rs"
+    },
+    "review": {
+      "place": "left",
+      "label": "To review",
+      "icon": "inbox",
+      "key": "",
+      "component": "panels.review",
+      "hint": "Items waiting for your judgement",
+      "state": "shown",
+      "pulse": "src/verification/inbox.rs; src/solution/evidence.rs"
+    },
+    "records": {
+      "place": "left",
+      "label": "Repository",
+      "icon": "file",
+      "key": "",
+      "component": "panels.records",
+      "hint": "The older window with records. It goes away when a project holds every kind of record",
+      "state": "shown",
+      "pulse": "ui/src/explorer.rs (classic window)"
+    },
+    "problems": {
+      "place": "bottom",
+      "label": "Needs attention",
+      "icon": "alert",
+      "key": "Ctrl+Shift+M",
+      "component": "panels.problems",
+      "hint": "Missing information, and things that need your decision",
+      "state": "shown",
+      "pulse": ""
+    },
+    "results": {
+      "place": "bottom",
+      "label": "Checks",
+      "icon": "check",
+      "key": "",
+      "component": "panels.results",
+      "hint": "Every check with its result",
+      "state": "shown",
+      "pulse": "src/verification.rs CheckResult"
+    },
+    "decisions": {
+      "place": "bottom",
+      "label": "Decisions",
+      "icon": "branch",
+      "key": "",
+      "component": "panels.decisions",
+      "hint": "What was decided and why",
+      "state": "shown",
+      "pulse": ""
+    },
+    "tasks": {
+      "place": "bottom",
+      "label": "To do",
+      "icon": "check",
+      "key": "",
+      "component": "panels.tasks",
+      "hint": "Things you wrote down to do",
+      "state": "shown",
+      "pulse": ""
+    },
+    "output": {
+      "place": "bottom",
+      "label": "Log",
+      "icon": "file",
+      "key": "",
+      "component": "panels.output",
+      "hint": "What PULSE read and calculated. Opened by a command, it has no tab of its own",
+      "state": "by command",
+      "pulse": ""
+    },
+    "work": {
+      "place": "bottom",
+      "label": "AI at work",
+      "icon": "play",
+      "key": "",
+      "component": "panels.work",
+      "hint": "What the AI is doing now, what it plans next, and what waits for your yes",
+      "state": "shown",
+      "pulse": "none: PULSE runs no AI yet"
+    },
+    "details": {
+      "place": "right",
+      "label": "Details",
+      "icon": "panel",
+      "key": "F4",
+      "component": "panels.details",
+      "hint": "Everything about the selected item",
+      "state": "shown",
+      "pulse": "ui/src/inspector.rs"
+    },
+    "top": {
+      "place": "top",
+      "label": "Top bar",
+      "icon": "search",
+      "key": "",
+      "component": "shell.titlebar",
+      "hint": "Back, forward, search and help",
+      "state": "shown",
+      "pulse": "ui/src/panels.rs header"
+    },
+    "status": {
+      "place": "status",
+      "label": "Status bar",
+      "icon": "panel",
+      "key": "",
+      "component": "shell.statusbar",
+      "hint": "One line about the whole lab",
+      "state": "shown",
+      "pulse": "ui/src/panels.rs status"
+    }
+  },
+  "pages": {
+    "start": { "label": "Start", "component": "pages.start", "what": "Where you left off and what is new", "one": true, "state": "shown" },
+    "lab": { "label": "Lab overview", "component": "pages.lab", "what": "The projects of the lab and their state", "one": true, "state": "shown" },
+    "project": {
+      "label": "Project",
+      "component": "pages.project",
+      "what": "One project from its question to its open decisions",
+      "one": false,
+      "state": "shown"
+    },
+    "claim": {
+      "label": "Claim",
+      "component": "pages.claim",
+      "what": "What is claimed, where it applies, and what speaks for and against it",
+      "one": false,
+      "state": "shown"
+    },
+    "record": {
+      "label": "Record",
+      "component": "pages.record",
+      "what": "A result, a run, an experiment or a hypothesis",
+      "one": false,
+      "state": "shown"
+    },
+    "data": { "label": "Measurements", "component": "pages.data", "what": "The chart and the table of a data set", "one": false, "state": "shown" },
+    "formula": { "label": "Formula", "component": "pages.formula", "what": "The formula the data are compared with", "one": false, "state": "shown" },
+    "history": {
+      "label": "History",
+      "component": "pages.history",
+      "what": "The steps of a claim, one after another",
+      "one": false,
+      "state": "shown"
+    },
+    "compare": { "label": "Compare", "component": "pages.compare", "what": "Two versions next to each other", "one": false, "state": "shown" },
+    "followups": {
+      "label": "Experiments side by side",
+      "component": "pages.followups",
+      "what": "Follow-up experiments next to each other, your note and what it changed",
+      "one": false,
+      "state": "shown"
+    },
+    "graph": { "label": "Map of connections", "component": "pages.graph", "what": "What is connected with what", "one": false, "state": "shown" },
+    "review": {
+      "label": "To review",
+      "component": "pages.review",
+      "what": "One item and the form for your judgement",
+      "one": true,
+      "state": "shown"
+    },
+    "help": { "label": "Help", "component": "pages.help", "what": "What the words mean", "one": true, "state": "shown" },
+    "framework": {
+      "label": "How the window is built",
+      "component": "pages.framework",
+      "what": "This list of contexts, places, kinds, connections and actions",
+      "one": true,
+      "state": "shown"
+    },
+    "paper": {
+      "label": "Paper",
+      "component": "",
+      "what": "The text of the paper, with the records it rests on",
+      "one": false,
+      "state": "planned",
+      "reads": ["project"]
+    }
+  },
+  "kinds": {
+    "lab": {
+      "names": ["Lab"],
+      "icons": ["cube"],
+      "color": "kind_project",
+      "code": "",
+      "step": "",
+      "who": "You",
+      "group": "",
+      "page": "lab",
+      "state": "shown"
+    },
+    "project": {
+      "names": ["Project"],
+      "icons": ["cube"],
+      "color": "kind_project",
+      "code": "",
+      "step": "",
+      "who": "You",
+      "group": "",
+      "page": "project",
+      "state": "shown"
+    },
+    "question": {
+      "names": ["Question"],
+      "icons": ["search"],
+      "color": "kind_question",
+      "code": "Q",
+      "step": "1",
+      "who": "You or the AI",
+      "group": "Questions",
+      "page": "project",
+      "state": "shown"
+    },
+    "claim": {
+      "names": ["Claim", "Hypothesis"],
+      "icons": ["target", "branch"],
+      "color": "kind_claim",
+      "code": "C",
+      "step": "2",
+      "who": "You or the AI",
+      "group": "Claims",
+      "page": "claim",
+      "state": "shown"
+    },
+    "experiment": {
+      "names": ["Experiment"],
+      "icons": ["flask"],
+      "color": "kind_experiment",
+      "code": "E",
+      "step": "3",
+      "who": "You or the AI",
+      "group": "Experiments",
+      "page": "record",
+      "state": "shown"
+    },
+    "run": {
+      "names": ["Run"],
+      "icons": ["play"],
+      "color": "kind_run",
+      "code": "RUN",
+      "step": "4",
+      "who": "The program",
+      "group": "Experiments",
+      "page": "record",
+      "state": "shown"
+    },
+    "data": {
+      "names": ["Data set", "Part of a data set"],
+      "icons": ["grid"],
+      "color": "kind_data",
+      "code": "",
+      "step": "4",
+      "who": "The program",
+      "group": "Data",
+      "page": "data",
+      "state": "shown"
+    },
+    "result": {
+      "names": ["Result"],
+      "icons": ["check", "alert"],
+      "color": "kind_result",
+      "code": "F",
+      "step": "5",
+      "who": "You or the AI",
+      "group": "Results",
+      "page": "record",
+      "state": "shown"
+    },
+    "decision": {
+      "names": ["Decision"],
+      "icons": ["branch"],
+      "color": "kind_claim",
+      "code": "D",
+      "step": "6",
+      "who": "You, or the AI with your yes",
+      "group": "Decisions",
+      "page": "record",
+      "state": "planned"
+    },
+    "review": {
+      "names": ["Review"],
+      "icons": ["inbox"],
+      "color": "kind_other",
+      "code": "",
+      "step": "any",
+      "who": "You or a second person",
+      "group": "",
+      "page": "review",
+      "state": "shown"
+    },
+    "note": {
+      "names": ["Your note"],
+      "icons": ["enter"],
+      "color": "kind_other",
+      "code": "N",
+      "step": "any",
+      "who": "You",
+      "group": "",
+      "page": "record",
+      "state": "planned"
+    },
+    "source": {
+      "names": ["Source"],
+      "icons": ["file"],
+      "color": "kind_other",
+      "code": "S",
+      "step": "",
+      "who": "You or the AI",
+      "group": "Literature",
+      "page": "record",
+      "state": "planned"
+    },
+    "task": {
+      "names": ["Task"],
+      "icons": ["check"],
+      "color": "kind_other",
+      "code": "T",
+      "step": "",
+      "who": "You or the AI",
+      "group": "To do",
+      "page": "record",
+      "state": "planned"
+    },
+    "paper": {
+      "names": ["Paper"],
+      "icons": ["file"],
+      "color": "kind_other",
+      "code": "",
+      "step": "",
+      "who": "You or the AI",
+      "group": "Paper",
+      "page": "paper",
+      "state": "planned"
+    },
+    "model": {
+      "names": ["Model", "Parameter"],
+      "icons": ["code", "gear"],
+      "color": "kind_model",
+      "code": "M",
+      "step": "",
+      "who": "You or the AI",
+      "group": "",
+      "page": "formula",
+      "state": "shown"
+    },
+    "folder": {
+      "names": ["Folder"],
+      "icons": ["folder"],
+      "color": "kind_other",
+      "code": "",
+      "step": "",
+      "who": "You",
+      "group": "Folders and references",
+      "page": "project",
+      "state": "shown"
+    },
+    "file": {
+      "names": ["File"],
+      "icons": ["file"],
+      "color": "kind_other",
+      "code": "",
+      "step": "",
+      "who": "You or the AI",
+      "group": "",
+      "page": "project",
+      "state": "shown"
+    }
+  },
+  "relations": {
+    "contains": {
+      "a": ["lab", "project"],
+      "b": ["project", "question", "claim", "experiment", "data", "result", "decision", "source", "task", "paper"],
+      "forward": "contains",
+      "back": "is in",
+      "known": "From the files",
+      "state": "shown",
+      "effect": ""
+    },
+    "answers": {
+      "a": ["claim"],
+      "b": ["question"],
+      "forward": "answers",
+      "back": "answered by",
+      "known": "Written down",
+      "state": "planned",
+      "effect": ""
+    },
+    "tests": {
+      "a": ["experiment"],
+      "b": ["claim"],
+      "forward": "tests",
+      "back": "tested by",
+      "known": "Written down",
+      "state": "shown",
+      "effect": ""
+    },
+    "describes": {
+      "a": ["experiment"],
+      "b": ["run"],
+      "forward": "describes",
+      "back": "planned in",
+      "known": "Written down",
+      "state": "shown",
+      "effect": ""
+    },
+    "reads": { "a": ["run"], "b": ["data"], "forward": "reads", "back": "read by", "known": "From the run", "state": "shown", "effect": "" },
+    "gave": { "a": ["run"], "b": ["result"], "forward": "gave", "back": "came from", "known": "Written down", "state": "shown", "effect": "" },
+    "supports": {
+      "a": ["result"],
+      "b": ["claim"],
+      "forward": "supports",
+      "back": "supported by",
+      "known": "Written down",
+      "state": "shown",
+      "effect": "Speaks for the claim. It does not prove it"
+    },
+    "disagrees": {
+      "a": ["result"],
+      "b": ["claim"],
+      "forward": "disagrees with",
+      "back": "challenged by",
+      "known": "Written down",
+      "state": "shown",
+      "effect": "The claim needs a decision"
+    },
+    "shares": {
+      "a": ["run"],
+      "b": ["run"],
+      "forward": "uses the same points as",
+      "back": "uses the same points as",
+      "known": "Worked out",
+      "state": "shown",
+      "effect": "Two results are not two confirmations"
+    },
+    "replaces": {
+      "a": ["claim"],
+      "b": ["claim"],
+      "forward": "replaces",
+      "back": "earlier version of",
+      "known": "Written down",
+      "state": "shown",
+      "effect": ""
+    },
+    "decides": {
+      "a": ["decision"],
+      "b": ["claim"],
+      "forward": "decides about",
+      "back": "decided in",
+      "known": "Written down",
+      "state": "planned",
+      "effect": "Changes the state of the claim"
+    },
+    "follows": {
+      "a": ["experiment"],
+      "b": ["experiment"],
+      "forward": "follows up",
+      "back": "followed by",
+      "known": "Written down",
+      "state": "planned",
+      "effect": "The earlier experiment stays"
+    },
+    "asked": {
+      "a": ["note"],
+      "b": ["experiment", "claim", "result"],
+      "forward": "is about",
+      "back": "has your note",
+      "known": "Written down",
+      "state": "planned",
+      "effect": "The AI reads it before its next step"
+    },
+    "judges": {
+      "a": ["review"],
+      "b": ["claim", "experiment", "run", "result", "decision"],
+      "forward": "judges",
+      "back": "judged in",
+      "known": "Written down",
+      "state": "planned",
+      "effect": ""
+    },
+    "cites": {
+      "a": ["claim", "experiment", "paper"],
+      "b": ["source"],
+      "forward": "cites",
+      "back": "cited by",
+      "known": "Written down",
+      "state": "planned",
+      "effect": ""
+    },
+    "uses": { "a": ["project"], "b": ["folder"], "forward": "uses", "back": "used by", "known": "From the lab file", "state": "shown", "effect": "" }
+  },
+  "actions": {
+    "open": { "label": "Open a page", "needs": "lab", "on": [], "makes": "", "who": "You or the AI", "yes": "no", "state": "shown", "key": "F12" },
+    "look": { "label": "Quick look", "needs": "selection", "on": [], "makes": "", "who": "You", "yes": "no", "state": "shown", "key": "Alt+F12" },
+    "where": {
+      "label": "Where is this used?",
+      "needs": "selection",
+      "on": [],
+      "makes": "",
+      "who": "You",
+      "yes": "no",
+      "state": "shown",
+      "key": "Shift+F12"
+    },
+    "judge": {
+      "label": "Judge a result",
+      "needs": "selection",
+      "on": ["result"],
+      "makes": "review",
+      "who": "You",
+      "yes": "you",
+      "state": "shown",
+      "key": ""
+    },
+    "reword": {
+      "label": "Change a claim (new version)",
+      "needs": "selection",
+      "on": ["claim"],
+      "makes": "claim",
+      "who": "You or the AI",
+      "yes": "you",
+      "state": "shown",
+      "key": ""
+    },
+    "ask": {
+      "label": "Ask a question",
+      "needs": "project",
+      "on": [],
+      "makes": "question",
+      "who": "You or the AI",
+      "yes": "no",
+      "state": "planned",
+      "key": ""
+    },
+    "claim": {
+      "label": "Add a claim",
+      "needs": "project",
+      "on": ["question"],
+      "makes": "claim",
+      "who": "You or the AI",
+      "yes": "no",
+      "state": "planned",
+      "key": ""
+    },
+    "plan": {
+      "label": "Plan an experiment",
+      "needs": "project",
+      "on": ["claim"],
+      "makes": "experiment",
+      "who": "You or the AI",
+      "yes": "no",
+      "state": "planned",
+      "key": ""
+    },
+    "steer": {
+      "label": "Correct an experiment",
+      "needs": "selection",
+      "on": ["experiment", "run", "result"],
+      "makes": "note",
+      "who": "You",
+      "yes": "no",
+      "state": "shown",
+      "key": ""
+    },
+    "run": {
+      "label": "Run an experiment",
+      "needs": "selection",
+      "on": ["experiment"],
+      "makes": "run",
+      "who": "You or the AI",
+      "yes": "no",
+      "state": "planned",
+      "key": ""
+    },
+    "broken": {
+      "label": "Mark a measurement as broken",
+      "needs": "selection",
+      "on": ["run"],
+      "makes": "decision",
+      "who": "You or the AI",
+      "yes": "you",
+      "state": "planned",
+      "key": ""
+    },
+    "limit": {
+      "label": "Change a limit after seeing the result",
+      "needs": "selection",
+      "on": ["experiment"],
+      "makes": "experiment",
+      "who": "You or the AI",
+      "yes": "you",
+      "state": "planned",
+      "key": ""
+    },
+    "conclude": {
+      "label": "Write the decision",
+      "needs": "selection",
+      "on": ["claim"],
+      "makes": "decision",
+      "who": "You or the AI",
+      "yes": "you",
+      "state": "planned",
+      "key": ""
+    },
+    "stop": {
+      "label": "Stop this direction",
+      "needs": "project",
+      "on": ["question", "experiment"],
+      "makes": "decision",
+      "who": "You or the AI",
+      "yes": "you",
+      "state": "planned",
+      "key": ""
+    }
+  }
+}

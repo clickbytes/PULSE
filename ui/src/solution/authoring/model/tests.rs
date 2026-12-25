@@ -98,6 +98,8 @@ fn notes() -> LineageNote {
         question: Some(AuthoredQuestion {
             id: "Q-budget".into(),
             text: "Which workload exceeds its assigned budget?".into(),
+            name: None,
+            summary: None,
         }),
         protocol: Some(AuthoredProtocol {
             id: "P-budget".into(),
@@ -330,6 +332,9 @@ fn nested_budget_declaration_checks_portable_identity_before_reading_sources() {
         repo: "bundle".into(),
         manifest: "cases/budget/manifest.json".into(),
         dataset: "cases/budget/synapse.csv".into(),
+        name: None,
+        summary: None,
+        claim: None,
         lineage: Some(notes()),
         history: None,
     };

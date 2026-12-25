@@ -1,0 +1,64 @@
+use super::super::common::window;
+use super::*;
+use egui_kittest::{kittest::Queryable, Harness};
+
+const WORDS: [&str; 4] = [
+    "Claim C-017, version 2",
+    "4 things are missing · 5 need your decision",
+    "On this computer · your files are not changed",
+    "2 of 2 folders found",
+];
+
+fn drawn(ui: &mut Ui, picked: &mut Option<usize>) {
+    let items: Vec<Item<'_>> = WORDS
+        .iter()
+        .enumerate()
+        .map(|(index, text)| Item {
+            icon: (index == 3).then_some(Icon::Projects),
+            text,
+            hint: "",
+            tone: None,
+            click: index == 1,
+        })
+        .collect();
+    if let Some(index) = show(ui, &items, 2) {
+        *picked = Some(index);
+    }
+}
+
+#[test]
+fn every_item_stays_in_the_window_and_the_last_ones_stand_at_the_end() {
+    for width in [200.0, 700.0, 1440.0] {
+        let mut h: Harness<'_, Option<usize>> = Harness::builder()
+            .with_size(vec2(width, 300.))
+            .with_context_setup(theme::apply)
+            .build_ui_state(drawn, None);
+        h.run();
+        for words in WORDS {
+            let rect = h.get_by_label(words).rect();
+            assert_eq!(rect.height(), HEIGHT);
+            assert!(rect.right() <= width, "{words} at {width}: {rect:?}");
+        }
+        h.get_by_label(WORDS[1]).click();
+        h.run();
+        assert_eq!(*h.state(), Some(1));
+        if width > 1000.0 {
+            assert!(h.get_by_label(WORDS[3]).rect().right() > width - 16.0);
+        }
+    }
+}
+
+#[test]
+fn a_toned_item_in_the_top_bar_keeps_its_words_as_its_name() {
+    let h = window(240.0, |ui| {
+        let entry = Item {
+            icon: Some(Icon::Alert),
+            text: "Made-up test data",
+            hint: "The data was invented for this example",
+            tone: Some(Ink::Amber),
+            click: false,
+        };
+        item(ui, &entry, Look::Title, 240.0);
+    });
+    assert_eq!(h.get_by_label("Made-up test data").rect().height(), HEIGHT);
+}

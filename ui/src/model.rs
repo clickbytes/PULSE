@@ -441,7 +441,23 @@ impl Model {
     }
 
     pub(crate) fn install(&mut self, typed: &str) -> Result<(), String> {
-        let path = PathBuf::from(typed);
+        self.install_source(PathBuf::from(typed), None)
+    }
+
+    pub(crate) fn install_record(
+        &mut self,
+        path: PathBuf,
+        revision: String,
+        id: &str,
+    ) -> Result<(), String> {
+        self.install_source(path, Some((revision, id)))
+    }
+
+    fn install_source(
+        &mut self,
+        path: PathBuf,
+        record: Option<(String, &str)>,
+    ) -> Result<(), String> {
         let session = match Session::open(&path) {
             Ok(s) => s,
             Err(e) => {
@@ -451,11 +467,26 @@ impl Model {
                     Ok(g) if g.commit("HEAD").is_err() => {
                         "This repository has no commits yet".to_string()
                     }
-                    Ok(_) => format!("cannot open {typed}: {e}"),
-                    Err(_) => format!("not a git repository: {typed}"),
+                    Ok(_) => format!("cannot open {}: {e}", path.display()),
+                    Err(_) => format!("not a git repository: {}", path.display()),
                 });
             }
         };
+        let mut next = UiState {
+            repo: Some(path.clone()),
+            ..UiState::default()
+        };
+        if let Some((revision, id)) = record {
+            // Validate the captured revision before replacing the current Records session.
+            apply(
+                &mut next,
+                &session,
+                None,
+                Command::SetRevision(RevSpec::Commit(revision)),
+            )
+            .and_then(|_| apply(&mut next, &session, None, Command::Select(id.into())))
+            .map_err(|e| e.to_string())?;
+        }
         self.open_error = None;
         if let Some(w) = self.worker.take() {
             // The old worker may be in the middle of a view call: end it on its own thread, so the
@@ -464,13 +495,14 @@ impl Model {
             self.retiring
                 .push(std::thread::spawn(move || w.shutdown(SHUTDOWN_WAIT)));
         }
-        let layout = self.ui.layout.take();
-        self.ui = UiState {
-            repo: Some(path.clone()),
-            layout,
-            ..UiState::default()
-        };
+        next.layout = self.ui.layout.take();
+        self.ui = next;
         self.reset_view_state();
+        if self.ui.selected.is_some() {
+            self.scroll_to_selected = true;
+            self.status.clear();
+            self.status_is_error = false;
+        }
         self.revisions = vec![];
         self.revisions_error = None;
         self.last_head_check = None;

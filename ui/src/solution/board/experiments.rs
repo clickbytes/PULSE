@@ -1,6 +1,7 @@
 //! Signed experiment observations have their own units and decision rule.
 //! A view changes coverage only. It never substitutes a sample or queues a check.
 use super::*;
+use crate::solution::look::{self, Ink};
 use pulse::{
     rules::{Evaluation, Method, Sample, SampleInput},
     solution::experiment::Experiment,
@@ -12,10 +13,122 @@ use widgets::{
 
 use pulse::command::ExperimentFocus;
 
+mod chart;
 #[cfg(test)]
 mod tests;
 
 impl Board<'_> {
+    pub(super) fn workbench_sample(
+        &self,
+        ui: &mut Ui,
+        target: &lineage::HistoryTarget,
+        location: &pulse::command::Location,
+        restore_view: Option<&str>,
+    ) -> Option<ExperimentFocus> {
+        let l = self.l;
+        let Some((exp, cursor)) = self
+            .w
+            .view
+            .experiments
+            .get(&target.experiment)
+            .zip(location.experiment.as_ref())
+            .filter(|(exp, cursor)| {
+                exp.node == target.node && exp.id == cursor.id && target.focus(exp).is_some()
+            })
+        else {
+            ui.label(l.t(
+                "Exact view or sample unavailable",
+                "Dokładny widok lub próbka są niedostępne",
+            ));
+            return None;
+        };
+        let e = &exp.evaluation;
+        look::page_title(
+            ui,
+            "",
+            if cursor.sample.is_some() {
+                l.t("Recomputed observation", "Przeliczona obserwacja")
+            } else {
+                l.t("Recomputed view", "Przeliczony widok")
+            },
+            |_| {},
+        );
+        ui.label(format!(
+            "{} · {} · {}",
+            self.title(&exp.node),
+            exp.id,
+            cursor.sample.as_deref().unwrap_or(&cursor.view)
+        ));
+        ui.weak(format!(
+            "{} · {}",
+            l.t(
+                "Opened from declared run",
+                "Otwarto z zadeklarowanego przebiegu"
+            ),
+            target.run
+        ));
+        let mut next = cursor.clone();
+        ui.horizontal_wrapped(|ui| {
+            for (name, view) in &e.views {
+                let words = format!("{name} · {}", view.ids.len());
+                let response = look::toggle_button(ui, &words, next.view == *name);
+                if response.clicked() {
+                    next.view.clone_from(name);
+                }
+                if restore_view == Some(name) {
+                    response.request_focus();
+                    response.scroll_to_me(None);
+                }
+            }
+        });
+        if let Some(view) = e.views.get(&cursor.view) {
+            if let (Some(n), Some(total)) = (
+                view.coverage.grid_points_in_view,
+                view.coverage.grid_points_declared,
+            ) {
+                ui.label(format!(
+                    "{} · {n} / {total}",
+                    l.t("Grid coverage", "Pokrycie siatki")
+                ));
+            }
+            if let Some(id) = &cursor.sample {
+                if let Some(sample) = cursor.visible_sample().and_then(|id| e.samples.get(id)) {
+                    let (unit, threshold) = match e.method {
+                        Method::ExpV1 => ("%", format!("±{}%", e.threshold)),
+                        Method::BudgetV1 => ("ms", format!("{} ms", e.threshold)),
+                    };
+                    ui.label(format!("{} · {threshold}", l.t("Threshold", "Próg")));
+                    details(ui, l, e, sample, unit);
+                } else {
+                    ui.colored_label(
+                        theme::AMBER(),
+                        format!(
+                            "{} · {id}",
+                            l.t("Absent from this view", "Brak w tym widoku")
+                        ),
+                    );
+                }
+            }
+        } else {
+            ui.label(l.t(
+                "Exact view or sample unavailable",
+                "Dokładny widok lub próbka są niedostępne",
+            ));
+        }
+        card(ui, l.t("Data source", "Źródło danych"), |ui| {
+            ui.label(format!("{} / {}", exp.repo, exp.dataset.path));
+            if let Some(version) = self.w.receipt.versions.get(&exp.repo) {
+                identifier(
+                    ui,
+                    l.t("Source revision", "Wersja źródła"),
+                    &version.revision,
+                );
+            }
+            identifier(ui, "CSV SHA-256", &e.dataset.sha256);
+        });
+        (next.view != cursor.view).then_some(next)
+    }
+
     pub(super) fn experiments(&mut self, ui: &mut Ui) -> bool {
         let l = self.l;
         let refs: Vec<_> = self
@@ -28,17 +141,16 @@ impl Board<'_> {
         if refs.is_empty() {
             return false;
         }
-        ui.strong(l.t("Experiment results", "Wyniki eksperymentów"));
+        look::label(ui, l.t("Experiment results", "Wyniki eksperymentów"));
         let current = self.nav.current.experiment.as_ref();
         let initial = current.map_or(&refs[0].id, |c| &c.id);
         let mut selected = initial.clone();
-        ui.horizontal_wrapped(|ui| {
+        switch(ui, |ui| {
             for e in &refs {
-                reveal_focus(ui.selectable_value(
-                    &mut selected,
-                    e.id.clone(),
-                    format!("{} · {}", self.title(&e.node), e.id),
-                ));
+                let words = format!("{} · {}", self.title(&e.node), e.id);
+                if look::toggle_button(ui, &words, selected == e.id).clicked() {
+                    selected.clone_from(&e.id);
+                }
             }
         });
         let switched = &selected != initial;
@@ -102,8 +214,10 @@ impl Board<'_> {
             );
             changed |= edit.inner;
         } else {
-            ui.colored_label(
-                theme::AMBER(),
+            look::notice(
+                ui,
+                Ink::Amber,
+                "",
                 l.t("Experiment unavailable", "Eksperyment niedostępny"),
             );
             if let Some(e) = self.w.view.experiment_problems.get(&selected) {
@@ -120,7 +234,21 @@ impl Board<'_> {
     }
 }
 
-fn experiment(
+/// Toggle buttons on one ground, so that they read as one view switch.
+fn switch(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    egui::Frame::new()
+        .fill(theme::OVERLAY())
+        .corner_radius(egui::CornerRadius::same(6))
+        .inner_margin(egui::Margin::same(2))
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                add(ui);
+            });
+        });
+}
+
+pub(super) fn experiment(
     ui: &mut Ui,
     l: Lang,
     exp: &Experiment,
@@ -136,45 +264,22 @@ fn experiment(
     if !e.views.contains_key(&cursor.view) {
         cursor.view = first.clone()
     }
-    ui.strong(format!(
-        "{}/{} · {}@{}",
-        e.scope.lab, e.scope.project, e.claim.alias, e.claim.revision
-    ));
-    ui.label(&e.claim.text);
     let unit = match e.method {
         Method::ExpV1 => "%",
         Method::BudgetV1 => "ms",
     };
-    let (test, limits) = match e.method {
-        Method::ExpV1 => (
-            format!("|Δ| ≤ {} {unit}", e.threshold),
-            vec![-e.threshold, e.threshold],
-        ),
-        Method::BudgetV1 => (format!("Δ ≤ {} {unit}", e.threshold), vec![e.threshold]),
+    let limits = match e.method {
+        Method::ExpV1 => vec![-e.threshold, e.threshold],
+        Method::BudgetV1 => vec![e.threshold],
     };
-    ui.monospace(format!(
-        "{} · Δ = {} · {test}",
-        e.method.id(),
-        e.method.formula()
-    ));
-    ui.collapsing(l.t("Experiment inputs", "Wejścia eksperymentu"), |ui| {
-        ui.label(format!(
-            "{}@{} · {}",
-            e.dataset.alias, e.dataset.revision, exp.repo
-        ));
-        identifier(ui, l.t("Source revision", "Wersja źródła"), revision);
-        identifier(ui, &exp.manifest.path, &exp.manifest.hash);
-        identifier(ui, &exp.dataset.path, &exp.dataset.hash);
-        identifier(ui, "CSV SHA-256", &e.dataset.sha256);
-    });
     let original = cursor.clone();
-    ui.horizontal_wrapped(|ui| {
+    switch(ui, |ui| {
         for (name, v) in &e.views {
-            let response = reveal_focus(ui.selectable_value(
-                &mut cursor.view,
-                name.clone(),
-                format!("{name} · {}", v.ids.len()),
-            ));
+            let words = format!("{name} · {}", v.ids.len());
+            let response = look::toggle_button(ui, &words, cursor.view == *name);
+            if response.clicked() {
+                cursor.view.clone_from(name);
+            }
             if result_focus && cursor.sample.is_none() && name == &cursor.view {
                 response.request_focus();
                 response.scroll_to_me(None);
@@ -192,27 +297,23 @@ fn experiment(
     widgets::follow_selection(ui, "experiment-sample-anchor", page_key, cursor.rank);
     let coverage = &v.coverage;
     ui.horizontal_wrapped(|ui| {
-        ui.label(format!(
-            "{} · {}",
-            l.t("Observed", "Obserwacje"),
-            coverage.samples
-        ));
+        let observed = format!("{} · {}", l.t("Observed", "Obserwacje"), coverage.samples);
+        look::pill(ui, &observed, Ink::Muted);
         if let (Some(n), Some(total)) =
             (coverage.grid_points_in_view, coverage.grid_points_declared)
         {
-            ui.label(format!(
+            let grid = format!(
                 "{} · {n} / {total}",
                 l.t("Grid coverage", "Pokrycie siatki")
-            ));
+            );
+            look::pill(ui, &grid, Ink::Muted);
         }
-        ui.strong(format!(
-            "{} · {}",
-            l.t("Over limit", "Przekroczenia"),
-            v.exceedances.len()
-        ));
+        let over = v.exceedances.len();
+        let words = format!("{} · {over}", l.t("Over limit", "Przekroczenia"));
+        look::pill(ui, &words, if over == 0 { Ink::Muted } else { Ink::Rose });
         if let Some(&rank) = v.exceedances.first() {
-            if reveal_focus(ui.button(l.t("First exceedance", "Pierwsze przekroczenie"))).clicked()
-            {
+            let first = l.t("First exceedance", "Pierwsze przekroczenie");
+            if look::button(ui, first, look::ButtonStyle::Outline).clicked() {
                 cursor.sample = Some(v.ids[rank].clone());
                 cursor.rank = Some(rank);
                 widgets::show_item(ui, page_key, rank);
@@ -232,15 +333,25 @@ fn experiment(
             }
         })
         .collect();
-    let mut focus = residuals(
-        ui,
-        l,
-        &points,
-        cursor.sample.as_deref(),
-        &limits,
-        v.max_abs,
-        unit,
-    );
+    let title = match e.method {
+        Method::ExpV1 => l.t("Differences from exp(s)", "Różnice od exp(s)"),
+        Method::BudgetV1 => l.t("Differences from the budget", "Różnice od budżetu"),
+    };
+    super::page_sections::section(ui, title, crate::icons::Icon::Datasets);
+    let (drawn, picked) = chart::both_grids(ui, l, exp, cursor.sample.as_deref(), unit);
+    let mut focus = None;
+    if !drawn {
+        focus = residuals(
+            ui,
+            l,
+            &points,
+            cursor.sample.as_deref(),
+            &limits,
+            v.max_abs,
+            unit,
+        );
+    }
+    super::measurements::table(ui, l, exp, cursor);
     widgets::tiles(ui, points.len(), 126.0, |ui, rank| {
         let p = &points[rank];
         let (marker, color) = if p.exceeds {
@@ -266,6 +377,17 @@ fn experiment(
             focus = Some(rank)
         }
     });
+    if let Some(id) = picked {
+        // A point of the other view is shown in the view that holds it.
+        let holds = |name: &str| e.views[name].ids.contains(&id);
+        if !holds(&cursor.view) {
+            if let Some(name) = e.views.keys().find(|name| holds(name)) {
+                cursor.view.clone_from(name);
+            }
+        }
+        cursor.rank = e.views[&cursor.view].ids.iter().position(|row| *row == id);
+        cursor.sample = Some(id);
+    }
     if let Some(i) = focus {
         cursor.sample = Some(points[i].id.to_string());
         cursor.rank = Some(range.start + i);
@@ -278,7 +400,42 @@ fn experiment(
             details(ui, l, e, &e.samples[id], unit);
         }
     }
+    about(ui, l, exp, revision);
     original != *cursor
+}
+
+/// Which claim is measured, by which rule, from which files.
+fn about(ui: &mut Ui, l: Lang, exp: &Experiment, revision: &str) {
+    let e = &exp.evaluation;
+    look::hairline(ui);
+    ui.strong(format!(
+        "{}/{} · {}@{}",
+        e.scope.lab, e.scope.project, e.claim.alias, e.claim.revision
+    ));
+    ui.label(&e.claim.text);
+    let unit = match e.method {
+        Method::ExpV1 => "%",
+        Method::BudgetV1 => "ms",
+    };
+    let test = match e.method {
+        Method::ExpV1 => format!("|Δ| ≤ {} {unit}", e.threshold),
+        Method::BudgetV1 => format!("Δ ≤ {} {unit}", e.threshold),
+    };
+    ui.monospace(format!(
+        "{} · Δ = {} · {test}",
+        e.method.id(),
+        e.method.formula()
+    ));
+    ui.collapsing(l.t("Experiment inputs", "Wejścia eksperymentu"), |ui| {
+        ui.label(format!(
+            "{}@{} · {}",
+            e.dataset.alias, e.dataset.revision, exp.repo
+        ));
+        identifier(ui, l.t("Source revision", "Wersja źródła"), revision);
+        identifier(ui, &exp.manifest.path, &exp.manifest.hash);
+        identifier(ui, &exp.dataset.path, &exp.dataset.hash);
+        identifier(ui, "CSV SHA-256", &e.dataset.sha256);
+    });
 }
 
 fn sample_text(
@@ -308,12 +465,8 @@ fn sample_text(
 }
 
 fn details(ui: &mut Ui, l: Lang, e: &Evaluation, s: &Sample, unit: &str) {
-    ui.separator();
-    ui.label(
-        egui::RichText::new(&s.identity)
-            .font(crate::widgets::id_font())
-            .strong(),
-    );
+    look::hairline(ui);
+    look::token(ui, &s.identity, Ink::Data);
     ui.label(match s.input {
         SampleInput::Exponential { s, observed } => format!("s = {s} · observed = {observed}"),
         SampleInput::Budget {
@@ -326,7 +479,8 @@ fn details(ui: &mut Ui, l: Lang, e: &Evaluation, s: &Sample, unit: &str) {
     } else {
         l.t("Within limit", "W granicach progu")
     };
-    ui.label(format!("{result} · {}", signed(s.value, unit)));
+    let words = format!("{result} · {}", signed(s.value, unit));
+    look::pill(ui, &words, if s.exceeds { Ink::Rose } else { Ink::Muted });
     ui.collapsing(l.t("Unrounded result", "Wynik bez zaokrąglenia"), |ui| {
         ui.monospace(format!("{} · Δ = {:+} {unit}", e.method.id(), s.value));
     });

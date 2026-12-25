@@ -1,0 +1,26 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "panels.search",
+  "kind": "panel",
+  "doc": "Where a thing is used.",
+  "origin": "computed",
+  "input": { "references": "project.references" },
+  "state": { "query": { "type": "text", "default": "", "doc": "What the person typed." } },
+  "view": [
+    {
+      "id": "pane",
+      "type": "ViewPane",
+      "props": { "title": "{@w.pane}", "grow": true },
+      "children": [
+        { "id": "query", "type": "TextInput", "props": { "placeholder": "{@references.hint}", "value": "$query" } },
+        {
+          "type": "Use",
+          "when": { "path": "@references.items[$query]", "truthy": true },
+          "props": { "component": "parts.references", "args": { "query": "$query" } }
+        },
+        { "type": "Empty", "when": { "not": { "path": "@references.items[$query]", "truthy": true } }, "props": { "text": "{@references.none}" } }
+      ],
+      "origin": "computed"
+    }
+  ]
+}

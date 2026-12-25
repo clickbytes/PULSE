@@ -1,0 +1,44 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "Things to do.",
+  "origin": "simulated",
+  "content": {
+    "items": [
+      {
+        "id": "T-sim-1",
+        "title": "Scan sensitivity to seed parameter s",
+        "agent": "Codex",
+        "project": "SEED-G",
+        "label": "Running 61%",
+        "tone": "green",
+        "origin": "simulated",
+        "source": "design/mockup/model/data/labs.json labs[0].jobs[0]"
+      },
+      {
+        "id": "T-sim-2",
+        "title": "Test the observer-frame assumption",
+        "agent": "Claude",
+        "project": "AVED",
+        "label": "Needs input 35%",
+        "tone": "amber",
+        "origin": "simulated",
+        "source": "design/mockup/model/data/labs.json labs[0].jobs[1]"
+      },
+      {
+        "id": "T-sim-3",
+        "title": "Compare stability across isotopes",
+        "agent": "Qwen",
+        "project": "MATTER",
+        "label": "Queued 0%",
+        "tone": "muted",
+        "origin": "simulated",
+        "source": "design/mockup/model/data/labs.json labs[0].jobs[2]"
+      }
+    ],
+    "note": {
+      "text": "No to-do is written down for SEED. “Ask for a check on separate data” would create one. The rows below are old prototype examples that PULSE does not have. (PULSE terms: verification::Task, Attempt, Action::Queue)",
+      "origin": "recorded",
+      "source": "src/verification.rs Task, Attempt, Action::Queue"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+.tree { flex: 1 1 auto; min-height: 0; padding: 4px 0 8px; overflow: auto; }
+/* in a tree a row is a little taller, has a line for every level and gives way in its code before its name */
+.tree .tree-item { position: relative; height: 24px; padding-left: calc(6px + var(--level, 0) * 14px); }
+.tree .tree-item::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 12px; width: calc(var(--level, 0) * 14px); pointer-events: none;
+  background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 14px);
+}
+.tree .tree-item-name { flex: 0 1 auto; min-width: 40px; overflow: hidden; }
+.tree .tree-item-code { flex: 0 9999 auto; text-overflow: clip; }

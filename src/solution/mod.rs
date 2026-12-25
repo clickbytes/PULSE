@@ -1,6 +1,7 @@
 //! Portable solution contract. Local paths belong exclusively to the user's mapping.
 mod archive;
 pub mod compare;
+pub mod data_schema;
 pub mod draft;
 mod draft_cli;
 pub mod evidence;
@@ -15,6 +16,7 @@ mod projection;
 pub mod relations;
 mod snapshot;
 mod source;
+pub mod staleness;
 pub mod startup;
 pub mod timeline;
 use crate::git::{Error, Result};

@@ -1,0 +1,60 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "parts.tree_row",
+  "kind": "part",
+  "doc": "A row of the lab tree with the rows inside it.",
+  "origin": "recorded",
+  "props": { "row": "value", "card": "value" },
+  "input": { "folded": "lab.tree.folded", "selected": "selection.id" },
+  "commands": ["fold", "go"],
+  "view": [
+    {
+      "type": "Stack",
+      "children": [
+        {
+          "id": "row",
+          "type": "TreeItem",
+          "props": {
+            "icon": "{@row.icon}",
+            "label": "{@row.label}",
+            "level": "{@row.level}",
+            "description": "{@row.code}",
+            "color": "{@row.color|maybe}",
+            "key": "{@row.key}",
+            "strong": { "path": "@row.strong", "truthy": true },
+            "muted": { "path": "@row.muted", "truthy": true },
+            "twisty": { "path": "@row.children", "truthy": true },
+            "expanded": { "not": { "path": "@folded[@row.key]", "truthy": true } },
+            "selected": { "path": "@row.opens.select.id", "eq": "@selected" },
+            "mark": "{@row.mark|maybe}",
+            "markCount": "{@row.markCount|maybe}",
+            "markHint": "{@row.markHint|maybe}",
+            "innerMark": "{@row.innerMark|maybe}",
+            "innerHint": "{@row.innerHint|maybe}",
+            "kind": "{@row.kind|maybe}",
+            "summary": "{@row.summary|maybe}",
+            "summaryOrigin": "{@row.summaryOrigin|maybe}",
+            "exact": "{@row.exact|maybe}",
+            "exactLabel": "{@row.exactLabel|maybe}",
+            "cardOpen": { "path": "@card", "eq": "@row.key" }
+          },
+          "on": {
+            "click": [
+              { "do": "fold", "row": "@row.key", "when": { "not": { "path": "@row.opens", "truthy": true } } },
+              { "do": "go", "to": "@row.opens", "when": { "path": "@row.opens", "truthy": true } }
+            ],
+            "fold": [{ "do": "fold", "row": "@row.key" }]
+          },
+          "origin": "recorded"
+        },
+        {
+          "type": "Repeat",
+          "when": { "all": [{ "path": "@row.children", "truthy": true }, { "not": { "path": "@folded[@row.key]", "truthy": true } }] },
+          "props": { "over": "@row.children", "as": "x" },
+          "template": [{ "type": "Use", "props": { "component": "parts.tree_row", "args": { "row": "@x", "card": "@card" } } }],
+          "origin": "recorded"
+        }
+      ]
+    }
+  ]
+}

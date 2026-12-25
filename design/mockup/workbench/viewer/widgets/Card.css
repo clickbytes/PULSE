@@ -1,0 +1,3 @@
+.card { overflow: hidden; background: var(--panel); }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; padding: 5px 15px; border-bottom: 1px solid var(--line); }
+.card-head > .glyph { color: var(--accent_text); }

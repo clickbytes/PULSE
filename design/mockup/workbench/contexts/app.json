@@ -1,0 +1,18 @@
+{
+  "$schema": "../schema.json#/$defs/context",
+  "doc": "The window itself: what is open and what lies on top.",
+  "state": {
+    "places": {
+      "type": "places",
+      "default": {
+        "left": { "panel": "explorer", "open": true },
+        "bottom": { "panel": "problems", "open": true, "large": false },
+        "right": { "panel": "details", "open": true }
+      },
+      "doc": "Which panel each place shows and whether it is open."
+    },
+    "dialog": { "type": "dialog?", "default": null, "doc": "The open dialog with its arguments, or null." },
+    "toast": { "type": "text?", "default": null, "doc": "The message at the bottom of the window, or null." },
+    "parts": { "type": "flag", "default": false, "doc": "Every part of the window says what it follows (Alt+F)." }
+  }
+}

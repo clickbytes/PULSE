@@ -1,0 +1,18 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "shell.center",
+  "kind": "shell",
+  "doc": "The pages: one group of tabs, or two side by side.",
+  "input": { "split": "lab.split" },
+  "view": [
+    {
+      "id": "groups",
+      "type": "EditorArea",
+      "children": [
+        { "type": "Use", "props": { "component": "shell.group", "args": { "at": 0 } } },
+        { "type": "Use", "when": { "path": "@split", "truthy": true }, "props": { "component": "shell.group", "args": { "at": 1 } } }
+      ],
+      "plan": { "phase": "S1", "status": "partial", "pulse": "ui/src/solution/board.rs nav.tabs; src/command.rs Navigation" }
+    }
+  ]
+}

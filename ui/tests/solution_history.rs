@@ -1,3 +1,4 @@
+mod menu_line;
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use pulse::solution::Mapping;
@@ -62,7 +63,9 @@ impl Inputs {
             .with_size(egui::vec2(width, 840.))
             .with_accessibility_check(true)
             .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
-        until(&mut h, |h| h.query_by_label("2 / 2 sources").is_some());
+        until(&mut h, |h| {
+            h.query_by_label("2 of 2 folders found").is_some()
+        });
         h
     }
 }
@@ -79,6 +82,7 @@ fn until(h: &mut Window, condition: impl Fn(&Window) -> bool) {
 }
 
 fn press(h: &mut Window, label: &str) {
+    menu_line::reveal(h, label);
     h.get_by_label(label).focus();
     h.run();
     assert!(h.get_by_label(label).is_focused());
@@ -140,7 +144,7 @@ fn wide_history_does_not_follow_aliases_or_a_replaced_workspace() {
     let replacement = Inputs::new(UNBOUND);
     replacement.open(h.state_mut());
     until(&mut h, |h| {
-        h.query_by_label("2 / 2 sources").is_some()
+        h.query_by_label("2 of 2 folders found").is_some()
             && h.query_by_label("Hide declared history").is_none()
     });
     assert!(h.query_by_label("Show declared history").is_none());

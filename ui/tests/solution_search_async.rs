@@ -67,6 +67,9 @@ fn latest_large_query_replaces_visible_hits_without_stealing_keyboard_focus() {
         .with_size(egui::vec2(1440., 960.))
         .with_accessibility_check(true)
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    until(&mut h, |h| h.query_by_label("Find panel").is_some());
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.step();
     until(&mut h, |h| h.query_by_label("Documents · 2").is_some());
     h.get_by_label("Search research").focus();
     h.step();

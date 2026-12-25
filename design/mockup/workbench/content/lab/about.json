@@ -1,0 +1,53 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The open lab: its name, its projects in short, and whether their folders were found.",
+  "origin": "recorded",
+  "source": "docs/examples/experiments/history.solution.json",
+  "content": {
+    "name": "SEED + SYNAPSE",
+    "counts": { "found": "2 projects · 2 folders found", "missing": "2 projects · 1 of 2 folders found" },
+    "status": { "found": "2 of 2 folders found", "missing": "1 of 2 folders found" },
+    "projects": [
+      {
+        "name": "SEED",
+        "only": "",
+        "question": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
+        "say": "Does checking the points in between change the answer?",
+        "mark": "decision",
+        "count": "5",
+        "state": "5 things need your decision",
+        "folder": "folder found",
+        "tone": "muted"
+      },
+      {
+        "name": "SYNAPSE",
+        "only": "found",
+        "question": "Which recorded workloads exceed their individual latency budgets?",
+        "say": "Which tasks took longer than they were allowed?",
+        "mark": "over",
+        "count": "1",
+        "state": "1 point is over the limit",
+        "folder": "folder found",
+        "tone": "muted"
+      },
+      {
+        "name": "SYNAPSE",
+        "only": "missing",
+        "question": "Which recorded workloads exceed their individual latency budgets?",
+        "say": "Which tasks took longer than they were allowed?",
+        "mark": "missing",
+        "count": "",
+        "state": "cannot be read",
+        "folder": "folder not found",
+        "tone": "amber"
+      }
+    ],
+    "sameNumbers": "Both projects have a claim C-017 and a data set D-031. They are different things: a number only counts inside its own project.",
+    "checks": {
+      "found": "",
+      "missing": "Lab checks: 1 within the limit, 1 over · project SYNAPSE cannot be checked",
+      "missingHint": "Example: the folder of project SYNAPSE was not found."
+    },
+    "missing": "SYNAPSE"
+  }
+}

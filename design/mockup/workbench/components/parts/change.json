@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "parts.change",
+  "kind": "part",
+  "doc": "One thing that changed, as a row that leads to it.",
+  "origin": "declared",
+  "props": { "change": "value" },
+  "commands": ["go"],
+  "view": [
+    {
+      "type": "Row",
+      "props": { "style": "line", "wrap": true },
+      "children": [
+        { "type": "Icon", "props": { "name": "{@change.icon}", "tone": "muted" } },
+        { "type": "Button", "props": { "label": "{@change.text}", "variant": "link" }, "on": { "click": [{ "do": "go", "to": "@change.opens" }] } },
+        { "type": "Text", "props": { "text": "{@change.detail}", "style": "small", "tone": "muted" } },
+        { "type": "Spacer" },
+        { "type": "OriginBadge", "props": { "origin": "{@change.origin}", "source": "{@change.source}" } }
+      ]
+    }
+  ]
+}

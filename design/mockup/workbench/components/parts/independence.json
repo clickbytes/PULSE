@@ -1,0 +1,45 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "parts.independence",
+  "kind": "part",
+  "doc": "Whether two results are two separate confirmations.",
+  "origin": "computed",
+  "props": { "id": "value" },
+  "input": { "compared": "project.independence.items[@id]", "note": "project.independence.note" },
+  "view": [
+    {
+      "id": "pane",
+      "type": "ViewPane",
+      "props": { "title": "{@w.pane}" },
+      "children": [
+        {
+          "type": "Repeat",
+          "props": { "over": "@compared.items", "as": "t" },
+          "template": [
+            {
+              "type": "TrustItem",
+              "props": {
+                "state": "{@t.state}",
+                "label": "{@t.label}",
+                "value": "{@t.value}",
+                "origin": "{@t.origin}",
+                "source": "{@t.source}",
+                "note": "{@t.note}",
+                "stateLabel": "{@t.stateLabel}"
+              }
+            }
+          ],
+          "origin": "computed"
+        },
+        { "type": "Text", "props": { "text": "{@note}", "style": "small", "tone": "muted" }, "origin": "declared" }
+      ],
+      "origin": "computed",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "src/solution/experiment/lineage.rs ViewOverlap; docs/WORKBENCH-LAB-PL.md 4.6",
+        "note": "Seven dimensions of independence. Only samples and analysis decisions can be computed today."
+      }
+    }
+  ]
+}

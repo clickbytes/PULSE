@@ -1,0 +1,200 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.framework",
+  "kind": "page",
+  "doc": "How the window is built: its contexts, places, pages, kinds of things, connections and actions.",
+  "origin": "computed",
+  "props": { "doc": "value" },
+  "input": { "framework": "app.framework", "parts": "app.parts" },
+  "commands": ["showParts"],
+  "view": [
+    {
+      "id": "page",
+      "type": "Stack",
+      "props": { "style": "page", "gap": 16 },
+      "children": [
+        {
+          "type": "PageTitle",
+          "props": { "caption": "{@w.for_the_people_who}", "title": "{@w.how_the_window_is}" },
+          "slots": {
+            "tools": [
+              {
+                "id": "show",
+                "type": "Button",
+                "props": { "label": "{@w.show}", "variant": "soft", "hint": "{@w.show_hint}", "active": { "path": "@parts", "truthy": true } },
+                "on": { "click": [{ "do": "showParts" }] }
+              }
+            ]
+          }
+        },
+        {
+          "id": "contexts",
+          "type": "Card",
+          "props": { "icon": "cube", "title": "{@w.contexts}" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.each_one_lives_inside}", "style": "p", "tone": "muted" } },
+            {
+              "type": "Repeat",
+              "props": { "over": "@framework.contexts", "as": "x" },
+              "template": [
+                {
+                  "type": "Row",
+                  "props": { "style": "context", "align": "baseline", "wrap": true, "gap": 8 },
+                  "children": [
+                    { "type": "Pill", "props": { "text": "{@x.value.name}", "tone": "{@x.value.tone}" } },
+                    { "type": "Text", "props": { "text": "{@x.value.what}", "style": "bold" } },
+                    { "type": "Text", "props": { "text": "{@x.value.holds}", "style": "small", "tone": "muted" } },
+                    { "type": "Text", "props": { "text": "{@x.value.many} · {@x.value.lives}", "style": "small", "tone": "muted" } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "places",
+          "type": "Card",
+          "props": { "icon": "panel", "title": "{@w.places}" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.a_panel_says_where}", "style": "p", "tone": "muted" } },
+            {
+              "type": "Table",
+              "props": {
+                "rows": "@framework.panels",
+                "as": "r",
+                "columns": [
+                  { "title": "{@w.col_panel}", "text": "{@r.value.label}", "align": "left" },
+                  { "title": "{@w.col_place}", "text": "{@framework.places[@r.value.place].name}", "align": "left" },
+                  { "title": "{@w.col_follows}", "text": "{@r.value.reads|join:, }", "align": "left", "wrap": true },
+                  { "title": "{@w.col_what_it_is_for}", "text": "{@r.value.hint}", "align": "left", "wrap": true },
+                  {
+                    "title": "{@w.col_state}",
+                    "text": "{@r.value.state}",
+                    "align": "left",
+                    "tone": "amber",
+                    "when": { "path": "@r.value.state", "eq": "planned" }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "pages",
+          "type": "Card",
+          "props": { "icon": "file", "title": "{@w.pages}" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.a_page_is_chosen}", "style": "p", "tone": "muted" } },
+            {
+              "type": "Table",
+              "props": {
+                "rows": "@framework.pages",
+                "as": "r",
+                "columns": [
+                  { "title": "{@w.col_page}", "text": "{@r.value.label}", "align": "left" },
+                  { "title": "{@w.col_follows}", "text": "{@r.value.reads|join:, }", "align": "left", "wrap": true },
+                  { "title": "{@w.col_what_it_shows}", "text": "{@r.value.what}", "align": "left", "wrap": true },
+                  {
+                    "title": "{@w.col_state}",
+                    "text": "{@r.value.state}",
+                    "align": "left",
+                    "tone": "amber",
+                    "when": { "path": "@r.value.state", "eq": "planned" }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "kinds",
+          "type": "Card",
+          "props": { "icon": "target", "title": "{@w.kinds}" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.the_order_is_the}", "style": "p", "tone": "muted" } },
+            {
+              "type": "Table",
+              "props": {
+                "rows": "@framework.kinds",
+                "as": "r",
+                "columns": [
+                  { "title": "{@w.col_step}", "text": "{@r.value.step}", "align": "left" },
+                  { "title": "{@w.col_kind}", "text": "{@r.value.names|join: / }", "align": "left", "wrap": true },
+                  { "title": "{@w.col_code}", "text": "{@r.value.code}", "align": "left" },
+                  { "title": "{@w.col_written_by}", "text": "{@r.value.who}", "align": "left", "wrap": true },
+                  { "title": "{@w.col_group_in_the_tree}", "text": "{@r.value.group}", "align": "left", "wrap": true },
+                  { "title": "{@w.col_opens_as}", "text": "{@framework.pages[@r.value.page].label}", "align": "left" },
+                  {
+                    "title": "{@w.col_state}",
+                    "text": "{@r.value.state}",
+                    "align": "left",
+                    "tone": "amber",
+                    "when": { "path": "@r.value.state", "eq": "planned" }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "relations",
+          "type": "Card",
+          "props": { "icon": "link", "title": "{@w.relations}" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.each_connection_has_a}", "style": "p", "tone": "muted" } },
+            {
+              "type": "Table",
+              "props": {
+                "rows": "@framework.relations",
+                "as": "r",
+                "columns": [
+                  { "title": "{@w.col_from}", "text": "{@r.value.a|join:, }", "align": "left", "wrap": true },
+                  { "title": "{@w.col_connection}", "text": "{@r.value.forward}", "align": "left" },
+                  { "title": "{@w.col_to}", "text": "{@r.value.b|join:, }", "align": "left", "wrap": true },
+                  { "title": "{@w.col_read_backwards}", "text": "{@r.value.back}", "align": "left", "wrap": true },
+                  { "title": "{@w.col_how_pulse_knows}", "text": "{@r.value.known}", "align": "left" },
+                  {
+                    "title": "{@w.col_state}",
+                    "text": "{@r.value.state}",
+                    "align": "left",
+                    "tone": "amber",
+                    "when": { "path": "@r.value.state", "eq": "planned" }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "actions",
+          "type": "Card",
+          "props": { "icon": "play", "title": "{@w.actions}" },
+          "children": [
+            { "type": "Text", "props": { "text": "{@w.you_and_the_ai}", "style": "p", "tone": "muted" } },
+            {
+              "type": "Table",
+              "props": {
+                "rows": "@framework.actions",
+                "as": "r",
+                "columns": [
+                  { "title": "{@w.col_action}", "text": "{@r.value.label}", "align": "left", "wrap": true },
+                  { "title": "{@w.col_on}", "text": "{@r.value.on|join:, }", "align": "left", "wrap": true },
+                  { "title": "{@w.col_makes}", "text": "{@r.value.makes}", "align": "left" },
+                  { "title": "{@w.col_who}", "text": "{@r.value.who}", "align": "left" },
+                  { "title": "{@w.col_needs_your_yes}", "text": "{@r.value.yes}", "align": "left" },
+                  {
+                    "title": "{@w.col_state}",
+                    "text": "{@r.value.state}",
+                    "align": "left",
+                    "tone": "amber",
+                    "when": { "path": "@r.value.state", "eq": "planned" }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

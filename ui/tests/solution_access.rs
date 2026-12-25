@@ -12,7 +12,7 @@ use std::{
 };
 
 const PAPER: &str = "C-0013 · Opóźnienia · papers";
-const SOURCES: &str = "3 / 3 sources";
+const SOURCES: &str = "3 of 3 folders found";
 
 fn keyboard_action(h: &mut Harness<'_, PulseApp>, viewport: egui::Vec2, label: &str) {
     h.query_all_by_label(label)
@@ -94,7 +94,7 @@ fn scale_case(physical: egui::Vec2, scale: f32, narrow: bool, expected: Decision
     wait_for(&mut h, SOURCES);
     assert_eq!(h.output().pixels_per_point, scale);
     assert_eq!(h.query_all_by_label("Browse").next().is_some(), narrow);
-    let toolbar = ["Setup", "Research", "Checks", "Refresh · F5", SOURCES];
+    let toolbar = ["Back", "Forward", "Palette", "Help", "More", SOURCES];
     let bounds: Vec<_> = toolbar
         .iter()
         .map(|label| h.query_all_by_label(label).next().unwrap().rect())
@@ -119,12 +119,16 @@ fn scale_case(physical: egui::Vec2, scale: f32, narrow: bool, expected: Decision
         keyboard_action(&mut h, viewport, "Browse");
         assert!(h.query_all_by_label("Research overview").next().is_none());
     }
+    // Search and its document list live in Find.
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run();
     keyboard_action(&mut h, viewport, PAPER);
     keyboard_action(&mut h, viewport, "Samples · absolute magnitude");
     keyboard_action(&mut h, viewport, "A-02  ·  18.4 ms");
     h.get_by_label("Selected sample  ·  A-02  ·  18.4 ms");
     h.get_by_label(SOURCES);
 
+    keyboard_action(&mut h, viewport, "More");
     keyboard_action(&mut h, viewport, "Checks");
     for (i, text) in [database.to_string_lossy().into_owned(), "Reviewer".into()]
         .into_iter()
