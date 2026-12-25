@@ -16,6 +16,7 @@ mod projection;
 pub mod relations;
 mod snapshot;
 mod source;
+pub mod staleness;
 pub mod startup;
 pub mod timeline;
 use crate::git::{Error, Result};

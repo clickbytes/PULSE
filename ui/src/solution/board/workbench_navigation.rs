@@ -9,6 +9,8 @@ use std::{collections::BTreeMap, sync::Weak};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(in crate::solution) enum Page {
     Claim(ClaimKey),
+    ClaimCompare(ClaimKey),
+    ClaimImpact(ClaimKey),
     Finding(ClaimKey, String),
     Run(ClaimKey, lineage::HistoryTarget),
     Sample(Location, lineage::HistoryTarget),
@@ -20,6 +22,8 @@ impl Page {
     pub fn kind(&self) -> PageKind {
         match self {
             Self::Claim(_) => PageKind::Claim,
+            Self::ClaimCompare(_) => PageKind::Compare,
+            Self::ClaimImpact(_) => PageKind::Impact,
             Self::Finding(..) => PageKind::Finding,
             Self::Run(..) => PageKind::Run,
             Self::Sample(..) => PageKind::Data,
@@ -30,7 +34,11 @@ impl Page {
 
     pub fn node(&self) -> &str {
         match self {
-            Self::Claim(key) | Self::Finding(key, _) | Self::Run(key, _) => &key.node,
+            Self::Claim(key)
+            | Self::ClaimCompare(key)
+            | Self::ClaimImpact(key)
+            | Self::Finding(key, _)
+            | Self::Run(key, _) => &key.node,
             Self::Workspace(_, location) | Self::Explorer(_, location) => &location.node,
             Self::Sample(location, _) => &location.node,
         }
@@ -39,6 +47,9 @@ impl Page {
     pub fn title(&self, l: Lang, w: &SolutionView) -> String {
         match self {
             Self::Claim(key) => key.label(),
+            Self::ClaimCompare(key) | Self::ClaimImpact(key) => {
+                format!("{} · {}", self.kind().title(l), key.label())
+            }
             Self::Finding(_, id) => id.clone(),
             Self::Run(_, run) => run.run.clone(),
             Self::Sample(location, _) => location.experiment.as_ref().map_or_else(
@@ -124,6 +135,7 @@ impl Page {
     }
 }
 
+#[allow(clippy::large_enum_variant)] // one value per frame; boxing buys nothing
 #[derive(Clone)]
 pub(super) enum ReturnFocus {
     Tree(explorer::TreeReturn),
@@ -486,9 +498,13 @@ impl Workbench {
         let mut visit = self.segment.current.clone();
         if matches!(&visit.selection, Some(TreeTarget::Study(study)) if study == node) {
             visit.selection = match &visit.page {
-                Some(Page::Claim(key) | Page::Finding(key, _) | Page::Run(key, _)) => {
-                    Some(TreeTarget::Claim(key.clone()))
-                }
+                Some(
+                    Page::Claim(key)
+                    | Page::ClaimCompare(key)
+                    | Page::ClaimImpact(key)
+                    | Page::Finding(key, _)
+                    | Page::Run(key, _),
+                ) => Some(TreeTarget::Claim(key.clone())),
                 _ => Some(TreeTarget::Study(current_node.into())),
             };
         }

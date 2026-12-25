@@ -23,7 +23,10 @@ pub(in crate::solution::board) fn context(
         Page::Workspace(_, loc) | Page::Sample(loc, _) | Page::Explorer(_, loc) => {
             return loc.clone()
         }
-        Page::Claim(key) | Page::Finding(key, _) => (key, None),
+        Page::Claim(key)
+        | Page::ClaimCompare(key)
+        | Page::ClaimImpact(key)
+        | Page::Finding(key, _) => (key, None),
         Page::Run(key, target) => (key, Some(target)),
     };
     let experiment = key.resolve(w).and_then(|experiment| {
@@ -59,9 +62,11 @@ pub(in crate::solution::board) fn palette_items(
         .and_then(|key| w.view.documents.get(key));
     let mut items: Vec<_> = PageKind::all()
         .filter(|kind| match kind {
-            PageKind::Claim | PageKind::Finding | PageKind::Run | PageKind::Object => {
-                selected.kind() == *kind
-            }
+            PageKind::Claim
+            | PageKind::Impact
+            | PageKind::Finding
+            | PageKind::Run
+            | PageKind::Object => selected.kind() == *kind,
             PageKind::Formula => false,
             PageKind::Project => w
                 .manifest
@@ -130,6 +135,8 @@ pub(in crate::solution::board) fn palette_items(
             })
         };
         append(Page::Claim(key.clone()));
+        append(Page::ClaimCompare(key.clone()));
+        append(Page::ClaimImpact(key.clone()));
         append(Page::Workspace(
             PageKind::Formula,
             formula::location(experiment),
@@ -152,7 +159,7 @@ pub(in crate::solution::board) fn preview(ui: &mut Ui, l: Lang, w: &SolutionView
             explorer::details(ui, l, w, target, explorer::Surface::Preview);
             return;
         }
-        Page::Claim(key) => {
+        Page::Claim(key) | Page::ClaimCompare(key) | Page::ClaimImpact(key) => {
             if let Some(exp) = key.resolve(w) {
                 ui.label(&exp.evaluation.claim.text);
                 ui.weak(format!("{} / {}", exp.repo, exp.manifest.path));

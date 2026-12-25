@@ -1,0 +1,73 @@
+use super::*;
+use crate::solution::board::decisions::tests::{
+    assessed, demo, observed, proposed, queued, records,
+};
+
+const EN: Lang = Lang(false);
+
+#[test]
+fn task_records_are_grouped_by_what_they_need() {
+    let w = records();
+    let items = collect(EN, &w, &[], &w.manifest.scope(&w.manifest.entry));
+    let found: Vec<_> = items
+        .iter()
+        .map(|item| {
+            (
+                item.group,
+                item.row.written.as_str(),
+                item.row.status.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (Group::Yours, "a/tasks/T-0001.md", "open"),
+            (Group::Ready, "a/tasks/T-0002.md", "open"),
+            (Group::Blocked, "b/tasks/T-0001.md", "open"),
+            (Group::Closed, "a/tasks/T-0003.md", "done"),
+        ]
+    );
+    assert_eq!(items[0].row.title, "T-0001 · Choose the scoring");
+    assert_eq!(items[1].row.who.as_deref(), Some("Needs: data"));
+    let one = collect(EN, &w, &[], &w.manifest.scope("one"));
+    assert!(one.iter().all(|item| item.row.written.starts_with("a/")));
+}
+
+#[test]
+fn check_database_work_keeps_its_stage_and_drops_assessed_attempts() {
+    let w = demo();
+    let tasks = [
+        queued(&w, "task:1"),
+        observed(&w, "task:2"),
+        proposed(&w, "task:3"),
+        assessed(&w, "task:4"),
+    ];
+    let items = collect(EN, &w, &tasks, &w.manifest.scope(&w.manifest.entry));
+    let found: Vec<_> = items
+        .iter()
+        .map(|item| (item.group, item.row.key.as_str(), item.row.status.as_str()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                Group::Yours,
+                "task:3/attempt:task:3",
+                "Waiting for your judgement"
+            ),
+            (Group::Ready, "task:1/attempt:task:1", "Queued"),
+            (
+                Group::Ready,
+                "task:2/attempt:task:2",
+                "Waiting for a proposal"
+            ),
+        ]
+    );
+    assert!(items[1]
+        .row
+        .concerns
+        .iter()
+        .all(|line| !line.contains("18.4")));
+    assert!(collect(EN, &w, &tasks, &w.manifest.scope("replication")).is_empty());
+}

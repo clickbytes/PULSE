@@ -118,7 +118,7 @@ impl Studio {
         }) {
             return;
         }
-        saved.directory.keep();
+        let _ = saved.directory.keep();
         if let Some(reg) = saved.registration {
             self.registered(reg);
         } else {

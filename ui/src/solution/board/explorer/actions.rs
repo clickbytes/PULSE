@@ -1,6 +1,7 @@
 use super::*;
 use pulse::command::{ExperimentFocus, Location};
 
+#[allow(clippy::large_enum_variant)] // one value per frame; boxing buys nothing
 pub(in crate::solution::board) enum Dispatch {
     Navigate(Navigate),
     Page(Page),
@@ -414,7 +415,9 @@ pub(in crate::solution::board) fn active_target(
 ) -> TreeTarget {
     let location = match page {
         Some(Page::Explorer(target, _)) => return target.clone(),
-        Some(Page::Claim(key)) => return TreeTarget::Claim(key.clone()),
+        Some(Page::Claim(key) | Page::ClaimCompare(key) | Page::ClaimImpact(key)) => {
+            return TreeTarget::Claim(key.clone())
+        }
         Some(Page::Run(key, run)) => return TreeTarget::Run(key.clone(), run.clone()),
         Some(Page::Finding(key, id)) => return TreeTarget::Finding(key.clone(), id.clone()),
         Some(Page::Workspace(PageKind::Lab, _)) => return TreeTarget::Lab,

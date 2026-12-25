@@ -203,6 +203,7 @@ pub(super) enum PageKind {
     Formula,
     History,
     Compare,
+    Impact,
     Followups,
     Graph,
     Review,
@@ -222,6 +223,7 @@ const PAGES: &[(PageKind, &str, &str)] = &[
     (PageKind::Formula, "Formula", "Formuła"),
     (PageKind::History, "History", "Historia"),
     (PageKind::Compare, "Compare", "Porównaj"),
+    (PageKind::Impact, "Narrowing the claim", "Zawężenie tezy"),
     (
         PageKind::Followups,
         "Experiments side by side",
@@ -552,6 +554,7 @@ pub(super) fn status(
     l: Lang,
     w: &SolutionView,
     changed_sources: usize,
+    (issues, decisions): (usize, usize),
     work_waiting: bool,
 ) -> Option<Panel> {
     ui.horizontal_wrapped(|ui| {
@@ -569,12 +572,17 @@ pub(super) fn status(
                 format!("{unavailable} {}", l.t("unavailable", "niedostępnych")),
             );
         }
-        if !w.view.problems.is_empty() {
-            ui.colored_label(
-                theme::AMBER(),
-                format!("{} {}", w.view.problems.len(), l.t("warnings", "ostrzeżeń")),
-            );
-        }
+        let attention = [
+            (issues, l.t("missing or broken", "brakujące lub uszkodzone")),
+            (decisions, l.t("need your decision", "do Twojej decyzji")),
+        ]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, words)| format!("{count} {words}"))
+        .collect::<Vec<_>>()
+        .join(" · ");
+        let show_problems =
+            !attention.is_empty() && reveal_focus(ui.small_button(attention)).clicked();
         let show_changes = changed_sources > 0
             && reveal_focus(
                 ui.small_button(format!("{} · {changed_sources}", Panel::Changes.title(l))),
@@ -586,7 +594,9 @@ pub(super) fn status(
                 "Przykład AI · 1 sprawa czeka na decyzję",
             )))
             .clicked();
-        if show_changes {
+        if show_problems {
+            Some(Panel::Problems)
+        } else if show_changes {
             Some(Panel::Changes)
         } else {
             show_work.then_some(Panel::Work)
@@ -657,7 +667,7 @@ mod tests {
     #[test]
     fn registry_titles_cover_supported_panels_and_pages_in_both_languages() {
         assert_eq!(Panel::all().count(), 13);
-        assert_eq!(PageKind::all().count(), 16);
+        assert_eq!(PageKind::all().count(), 17);
         for lang in [Lang(false), Lang(true)] {
             assert!(Panel::all().all(|panel| !panel.title(lang).is_empty()));
             assert!(PageKind::all().all(|page| !page.title(lang).is_empty()));

@@ -13,6 +13,7 @@ pub(super) enum Mode {
     Commands,
 }
 
+#[allow(clippy::large_enum_variant)] // one value per choice; boxing buys nothing
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Action {
     OpenPage(PageKind),

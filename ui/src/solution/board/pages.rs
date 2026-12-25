@@ -32,69 +32,13 @@ impl Board<'_> {
         }
     }
 
-    pub(super) fn bottom_panel(&mut self, ui: &mut Ui, panel: Panel, out: &mut Option<Page>) {
+    pub(super) fn bottom_panel(&mut self, ui: &mut Ui, panel: Panel) {
         let l = self.l;
         match panel {
-            Panel::Problems => {
-                if self.w.view.unavailable.is_empty()
-                    && self.w.view.problems.is_empty()
-                    && self.w.view.experiment_problems.is_empty()
-                {
-                    ui.label(l.t(
-                        "No source issues in this read",
-                        "Brak problemów ze źródłami w tym odczycie",
-                    ));
-                }
-                for (id, reason) in self
-                    .w
-                    .view
-                    .unavailable
-                    .iter()
-                    .chain(&self.w.view.experiment_problems)
-                {
-                    ui.colored_label(theme::AMBER(), format!("{id} · {reason}"));
-                }
-                for problem in &self.w.view.problems {
-                    ui.colored_label(theme::AMBER(), problem);
-                }
-                let affected: Vec<_> = self
-                    .w
-                    .manifest
-                    .nodes
-                    .iter()
-                    .flat_map(|node| node.bindings.iter().map(move |binding| (node, binding)))
-                    .filter(|(_, binding)| {
-                        explorer::binding_availability(self.w, &binding.repo, &binding.root)
-                            == Some(false)
-                    })
-                    .collect();
-                let range = widgets::page(ui, l, "problem-bindings", affected.len());
-                for (node, binding) in &affected[range] {
-                    let target = TreeTarget::Binding(
-                        node.id.clone(),
-                        binding.repo.clone(),
-                        binding.root.clone(),
-                    );
-                    if let Some(page) = explorer::open_page(self.w, &target) {
-                        let label = format!("{} · {}/{}", node.name, binding.repo, binding.root);
-                        self.utility_link(ui, Panel::Problems, &label, page);
-                    }
-                }
-                if ui
-                    .button(l.t("Inspect source details", "Sprawdź pochodzenie źródeł"))
-                    .clicked()
-                {
-                    *out = Some(Page::Workspace(
-                        PageKind::Lab,
-                        Location {
-                            node: self.w.manifest.entry.clone(),
-                            ..Default::default()
-                        },
-                    ));
-                }
-            }
+            Panel::Problems => problems::show(self, ui),
             Panel::Results => {
-                self.experiments(ui);
+                old_results::section(self, ui);
+                checks_overview::show_results(self, ui);
             }
             Panel::Work => {
                 let location = Location {
@@ -107,36 +51,9 @@ impl Board<'_> {
                     self.page_out = Some(page);
                 }
             }
-            Panel::Decisions | Panel::Tasks => {
-                let kind = if panel == Panel::Decisions {
-                    "decisions"
-                } else {
-                    "tasks"
-                };
-                let records: Vec<_> = self
-                    .w
-                    .view
-                    .documents
-                    .iter()
-                    .filter(|(_, doc)| doc.kind == kind && self.scope.contains(&doc.node))
-                    .collect();
-                if records.is_empty() {
-                    ui.label(l.t("No matching records", "Brak pasujących rekordów"));
-                }
-                for (key, doc) in &records[widgets::page(ui, l, kind, records.len())] {
-                    if widgets::reveal_focus(ui.button(self.label(doc))).clicked() {
-                        *out = Some(Page::Workspace(
-                            PageKind::Record,
-                            Location {
-                                node: doc.node.clone(),
-                                document: Some((*key).clone()),
-                                ..Default::default()
-                            },
-                        ));
-                    }
-                }
-            }
-            Panel::Log => self.provenance(ui),
+            Panel::Decisions => decisions::show(self, ui),
+            Panel::Tasks => todo::show(self, ui),
+            Panel::Log => work_log::show(self, ui),
             _ => {}
         }
     }
@@ -158,6 +75,12 @@ impl Board<'_> {
                     self.start_basis,
                 ) {
                     self.page_out = Some(page);
+                }
+                if self
+                    .staleness
+                    .is_some_and(|staleness| old_results::count(staleness) > 0)
+                {
+                    old_results::section(self, ui);
                 }
                 visit_changes::offer(self, ui);
                 let overview = widgets::reveal_focus(ui.button(PageKind::Lab.title(l)));
@@ -400,13 +323,20 @@ pub(super) fn secondary(
             }
         }
         Page::Claim(key) => {
-            return workbench::claim(ui, b.l, b.w, key)
+            let next = claim_page::show(b, ui, key)
                 .map(|(finding, id)| (Page::Finding(key.clone(), finding), Some(id)));
+            trust::section(b, ui, &TreeTarget::Claim(key.clone()));
+            return next;
         }
+        Page::ClaimCompare(key) => claim_compare::show(b, ui, key),
+        Page::ClaimImpact(key) => claim_impact::show(b, ui, key),
         Page::Finding(key, finding) => {
             if let Some(exp) = key.resolve(b.w) {
-                return lineage::finding_page(ui, b.l, exp, finding, false)
+                let next = lineage::finding_page(ui, b.l, exp, finding, false)
                     .map(|run| (Page::Run(key.clone(), run), ui.memory(|m| m.focused())));
+                independence::section(b, ui, key, finding);
+                trust::section(b, ui, &TreeTarget::Finding(key.clone(), finding.clone()));
+                return next;
             }
         }
         Page::Run(key, target) => {

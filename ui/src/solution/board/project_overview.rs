@@ -140,74 +140,6 @@ fn overview(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<(Pa
     links.picked
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use egui_kittest::{kittest::Queryable, Harness};
-
-    fn example(include_seed: bool) -> Workspace {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let example = root.join("docs/examples/experiments");
-        let mut mapping: Mapping =
-            serde_json::from_slice(&std::fs::read(example.join("local.json")).unwrap()).unwrap();
-        for mount in mapping.values_mut() {
-            mount.path = root.join(&mount.path);
-        }
-        if !include_seed {
-            mapping.remove("seed-data");
-        }
-        Workspace::load(
-            std::fs::read_to_string(example.join("history.solution.json")).unwrap(),
-            &mapping,
-        )
-        .unwrap()
-    }
-
-    #[test]
-    fn overview_opens_the_exact_seed_finding() {
-        let mut h = Harness::builder()
-            .with_context_setup(theme::apply)
-            .with_size(egui::vec2(850., 1000.))
-            .build_ui_state(
-                |ui, (w, page)| {
-                    if let Some((picked, _)) = overview(ui, Lang(false), w, "seed") {
-                        *page = Some(picked);
-                    }
-                },
-                (example(true), None),
-            );
-        h.get_by_label("Q-grid");
-        h.get_by_label("C-017@2");
-        h.get_by_label("exp-v1");
-        h.get_by_label("RUN-041");
-        assert!(h.query_by_label("Q-budget").is_none());
-        h.get_by_label("F-057").click();
-        h.run();
-        let (w, selected) = h.state();
-        let expected = Page::Finding(
-            workbench::ClaimKey::new(&w.view.experiments["seed-grid"]),
-            "F-057".into(),
-        );
-        assert_eq!(selected.as_ref(), Some(&expected));
-    }
-
-    #[test]
-    fn overview_keeps_the_declared_question_when_the_source_is_unavailable() {
-        let h = Harness::builder()
-            .with_context_setup(theme::apply)
-            .with_size(egui::vec2(850., 1000.))
-            .build_ui_state(
-                |ui, w| {
-                    overview(ui, Lang(true), w, "seed");
-                },
-                example(false),
-            );
-        h.get_by_label("Q-grid");
-        h.get_by_label("Eksperyment niedostępny");
-        assert!(h.query_by_label("F-057").is_none());
-    }
-}
-
 struct Links<'a> {
     l: Lang,
     w: &'a SolutionView,
@@ -400,5 +332,73 @@ impl Links<'_> {
                 ));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::{kittest::Queryable, Harness};
+
+    fn example(include_seed: bool) -> Workspace {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let example = root.join("docs/examples/experiments");
+        let mut mapping: Mapping =
+            serde_json::from_slice(&std::fs::read(example.join("local.json")).unwrap()).unwrap();
+        for mount in mapping.values_mut() {
+            mount.path = root.join(&mount.path);
+        }
+        if !include_seed {
+            mapping.remove("seed-data");
+        }
+        Workspace::load(
+            std::fs::read_to_string(example.join("history.solution.json")).unwrap(),
+            &mapping,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn overview_opens_the_exact_seed_finding() {
+        let mut h = Harness::builder()
+            .with_context_setup(theme::apply)
+            .with_size(egui::vec2(850., 1000.))
+            .build_ui_state(
+                |ui, (w, page)| {
+                    if let Some((picked, _)) = overview(ui, Lang(false), w, "seed") {
+                        *page = Some(picked);
+                    }
+                },
+                (example(true), None),
+            );
+        h.get_by_label("Q-grid");
+        h.get_by_label("C-017@2");
+        h.get_by_label("exp-v1");
+        h.get_by_label("RUN-041");
+        assert!(h.query_by_label("Q-budget").is_none());
+        h.get_by_label("F-057").click();
+        h.run();
+        let (w, selected) = h.state();
+        let expected = Page::Finding(
+            workbench::ClaimKey::new(&w.view.experiments["seed-grid"]),
+            "F-057".into(),
+        );
+        assert_eq!(selected.as_ref(), Some(&expected));
+    }
+
+    #[test]
+    fn overview_keeps_the_declared_question_when_the_source_is_unavailable() {
+        let h = Harness::builder()
+            .with_context_setup(theme::apply)
+            .with_size(egui::vec2(850., 1000.))
+            .build_ui_state(
+                |ui, w| {
+                    overview(ui, Lang(true), w, "seed");
+                },
+                example(false),
+            );
+        h.get_by_label("Q-grid");
+        h.get_by_label("Eksperyment niedostępny");
+        assert!(h.query_by_label("F-057").is_none());
     }
 }

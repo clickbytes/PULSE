@@ -17,6 +17,8 @@ pub(super) struct Checks {
     notes: BTreeMap<NoteKey, String>,
     tasks: Tasks,
     loaded: bool,
+    read: bool,
+    reading: u64,
     database: String,
     pub(super) store_id: Option<String>,
     epoch: u64,
@@ -41,8 +43,24 @@ impl Checks {
             self.tasks = Tasks::default();
             self.matches = TargetMatches::default();
             self.loaded = false;
+            self.read = false;
+            self.reading = self.reading.wrapping_add(1);
             self.store_id = None;
         }
+    }
+
+    /// Tasks of the last completed read. They stay readable while the next read runs.
+    pub(super) fn read_tasks(&self) -> Option<&Tasks> {
+        self.read.then_some(&self.tasks)
+    }
+
+    /// Changes with every completed read of the database.
+    pub(super) fn reading(&self) -> u64 {
+        self.reading
+    }
+
+    pub(super) fn requester(&self) -> &str {
+        self.actor.trim()
     }
 
     pub(super) fn database_epoch(&self) -> u64 {
@@ -194,6 +212,16 @@ impl Studio {
             return;
         }
         if reload || request.is_some() {
+            self.run_store(w, request);
+        }
+    }
+
+    /// One store action, or a plain read when there is none. The tasks are read again afterwards.
+    pub(super) fn run_store(&mut self, w: &Arc<SolutionView>, request: Option<Action>) {
+        if self.pending.is_some() || self.checks.database.is_empty() {
+            return;
+        }
+        {
             let expected = request.as_ref().and_then(|action| match action {
                 Action::Queue { target, .. } => Some(target.hash().to_owned()),
                 Action::Run { task, .. }
@@ -279,5 +307,7 @@ impl Studio {
             .notes
             .retain(|key, _| key.still_pending(&self.checks.tasks));
         self.checks.loaded = true;
+        self.checks.read = true;
+        self.checks.reading = self.checks.reading.wrapping_add(1);
     }
 }

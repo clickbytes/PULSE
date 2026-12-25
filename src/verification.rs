@@ -12,6 +12,7 @@ use std::{path::Path, time::Duration};
 mod crash_tests;
 pub mod editorial;
 mod experiment;
+mod frozen_files;
 pub mod handoff;
 pub mod inbox;
 pub mod paths;

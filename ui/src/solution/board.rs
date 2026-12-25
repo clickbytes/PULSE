@@ -1,21 +1,32 @@
 mod comparison_actions;
 pub(super) use comparison_actions::Actions as ComparisonActions;
+mod checks_overview;
+mod claim_compare;
+mod claim_impact;
+mod claim_page;
 mod dashboard;
 mod data_schema;
+mod decisions;
 mod document;
 mod experiments;
 mod explorer;
 mod formula;
+mod independence;
 mod lab_overview;
+mod old_results;
 mod pages;
+mod problems;
 mod project_overview;
 mod project_status;
 mod provenance;
 mod relationships;
 mod resume;
 pub(super) use resume::SavedResume;
+mod todo;
+mod trust;
 mod visit_changes;
 mod work_demo;
+mod work_log;
 mod workbench;
 mod workbench_navigation;
 use super::*;
@@ -58,14 +69,30 @@ struct Board<'a> {
     acknowledge_visit: bool,
     can_acknowledge_visit: bool,
     restore_work_focus: bool,
+    tasks: Option<&'a checks::state::Tasks>,
+    requester: &'a str,
+    store_action: Option<pulse::verification::Action>,
+    open_checks: bool,
+    staleness: Option<&'a pulse::solution::staleness::Staleness>,
+    draft_request: bool,
+    draft_sample: Option<pulse::verification::FrozenSample>,
 }
 
+#[allow(clippy::large_enum_variant)] // one value per frame; boxing buys nothing
 enum SplitAction {
     Activate,
     Open(Page, Option<egui::Id>),
     Step(bool),
     Close,
 }
+pub(super) fn attention_counts(
+    w: &SolutionView,
+    tasks: Option<&[pulse::verification::Task]>,
+    staleness: Option<&pulse::solution::staleness::Staleness>,
+) -> (usize, usize) {
+    problems::counts(w, tasks, staleness)
+}
+
 impl Studio {
     pub(super) fn board(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
         self.routes.poll(ui);
@@ -191,7 +218,7 @@ impl Studio {
             }
             _ => None,
         };
-        if window.active(Place::Left) == Panel::Lab && matches!(return_focus, None) {
+        if window.active(Place::Left) == Panel::Lab && return_focus.is_none() {
             if let Some(BrowserTarget::Study(node)) = &browser_focus {
                 let target = explorer::active_target(w, None, &self.nav.current);
                 if matches!(&target, TreeTarget::Study(project) if project == node)
@@ -202,6 +229,13 @@ impl Studio {
             }
         }
         let can_acknowledge_visit = self.can_acknowledge_workbench_visit(w);
+        if let Err(e) = self
+            .attention
+            .update(w, self.checks.reading(), self.checks.read_tasks())
+        {
+            self.error(e);
+        }
+        let attention = self.attention.counts();
         let mut b = Board {
             graph: self.reviews.graph(w),
             routes: &mut self.routes,
@@ -241,6 +275,13 @@ impl Studio {
             acknowledge_visit: false,
             can_acknowledge_visit,
             restore_work_focus,
+            tasks: self.checks.read_tasks(),
+            staleness: self.attention.staleness(),
+            requester: self.checks.requester(),
+            store_action: None,
+            open_checks: false,
+            draft_request: false,
+            draft_sample: None,
         };
         let mut next_page = None;
         let mut close_page = None;
@@ -496,6 +537,8 @@ impl Studio {
                     &current.document,
                     page.as_ref().map(|page| match page {
                         Page::Claim(key) => (key.experiment.as_str(), "claim", ""),
+                        Page::ClaimCompare(key) => (key.experiment.as_str(), "claim-compare", ""),
+                        Page::ClaimImpact(key) => (key.experiment.as_str(), "claim-impact", ""),
                         Page::Finding(key, finding) => {
                             (key.experiment.as_str(), "finding", finding.as_str())
                         }
@@ -523,12 +566,21 @@ impl Studio {
                     let restore_link = matches!(return_focus, Some(ReturnFocus::Link));
                     match &page {
                         Some(Page::Claim(key)) => {
-                            if let Some((finding, id)) = workbench::claim(ui, l, w, key) {
+                            if let Some((finding, id)) = claim_page::show(b, ui, key) {
                                 next_page = Some((
                                     Page::Finding(key.clone(), finding),
                                     Some(ReturnFocus::Button(id)),
                                 ));
                             }
+                            trust::section(b, ui, &TreeTarget::Claim(key.clone()));
+                            return;
+                        }
+                        Some(Page::ClaimImpact(key)) => {
+                            claim_impact::show(b, ui, key);
+                            return;
+                        }
+                        Some(Page::ClaimCompare(key)) => {
+                            claim_compare::show(b, ui, key);
                             return;
                         }
                         Some(Page::Finding(key, finding)) => {
@@ -541,6 +593,12 @@ impl Studio {
                                         Some(ReturnFocus::Link),
                                     ));
                                 }
+                                independence::section(b, ui, key, finding);
+                                trust::section(
+                                    b,
+                                    ui,
+                                    &TreeTarget::Finding(key.clone(), finding.clone()),
+                                );
                             } else {
                                 ui.label(l.t(
                                     "Declared finding unavailable",
@@ -784,9 +842,7 @@ impl Studio {
                 }
                 Panel::Records => b.record_list(ui, lists, utility_page),
                 Panel::Changes => visit_changes::show(b, ui),
-                Panel::Checks => {
-                    b.experiments(ui);
-                }
+                Panel::Checks => checks_overview::show_panel(b, ui),
                 Panel::Review => {
                     if ui
                         .button(l.t("Open review page", "Otwórz stronę ocen"))
@@ -912,7 +968,7 @@ impl Studio {
                     } else if bottom && enlarged == Some(Place::Bottom) {
                         workbench_layout::panel_controls(ui, l, &mut window, Place::Bottom, PANELS);
                         scroll(ui, "workbench-bottom", |ui| {
-                            b.bottom_panel(ui, bottom_panel, &mut utility_page)
+                            b.bottom_panel(ui, bottom_panel)
                         });
                     } else if right && enlarged == Some(Place::Right) {
                         workbench_layout::panel_controls(ui, l, &mut window, Place::Right, PANELS);
@@ -1015,7 +1071,7 @@ impl Studio {
                         ui.set_max_height(bottom_height);
                         workbench_layout::panel_controls(ui, l, &mut window, Place::Bottom, PANELS);
                         scroll(ui, "workbench-bottom", |ui| {
-                            b.bottom_panel(ui, bottom_panel, &mut utility_page)
+                            b.bottom_panel(ui, bottom_panel)
                         });
                     },
                 );
@@ -1051,7 +1107,9 @@ impl Studio {
                 .as_ref()
                 .is_some_and(|page| page.kind() == PageKind::Followups);
         let work_waiting = show_work_status && work_demo::waiting(ui, w, &b.scope_node);
-        if let Some(panel) = workbench_layout::status(ui, l, w, changed_sources, work_waiting) {
+        if let Some(panel) =
+            workbench_layout::status(ui, l, w, changed_sources, attention, work_waiting)
+        {
             window.apply(LayoutCommand::Show(panel));
             if narrow {
                 self.drawer = panel.place() == Place::Left;
@@ -1134,7 +1192,11 @@ impl Studio {
                 PaletteAction::SelectProject(node) => b.out = Some(Navigate::Node(node)),
                 PaletteAction::OpenProjected(page) => next_page = Some((page, origin)),
                 PaletteAction::OpenPage(
-                    PageKind::Claim | PageKind::Finding | PageKind::Run | PageKind::Object,
+                    PageKind::Claim
+                    | PageKind::Impact
+                    | PageKind::Finding
+                    | PageKind::Run
+                    | PageKind::Object,
                 ) => {
                     if !matches!(selected, Page::Workspace(..)) {
                         next_page = Some((selected.clone(), origin));
@@ -1205,6 +1267,7 @@ impl Studio {
                     ))
                 }
                 PaletteAction::FixSelected => {
+                    problems::offer_fixes(ui.ctx());
                     window.apply(LayoutCommand::Show(Panel::Problems));
                     if narrow && window.enlarged() != Some(Place::Bottom) {
                         window.apply(LayoutCommand::Enlarge(Place::Bottom));
@@ -1270,6 +1333,10 @@ impl Studio {
             history_origin,
             browser_origin,
             acknowledge_visit,
+            store_action,
+            open_checks,
+            draft_request,
+            draft_sample,
             ..
         } = b;
         if let Some((page, origin)) = next_page {
@@ -1297,6 +1364,26 @@ impl Studio {
         }
         if acknowledge_visit {
             self.acknowledge_workbench_visit(w);
+        }
+        if let Some(action) = store_action {
+            self.run_store(w, Some(action));
+        }
+        if open_checks {
+            self.drafts.shown = false;
+            self.settings = false;
+            self.inbox.close();
+            self.checks.shown = true;
+        }
+        if draft_request && self.replay.is_none() {
+            self.drafts.shown = true;
+            self.settings = false;
+            self.checks.shown = false;
+            self.inbox.close();
+        }
+        if let Some(sample) = draft_sample {
+            if let Err(e) = self.draft_from_finding(w, &sample) {
+                self.error(e)
+            }
         }
         if let Some(path) = compare {
             self.compare_archive(w, path);
@@ -1442,7 +1529,17 @@ impl Board<'_> {
                 project_status::show(ui, self.l, self.w, self.start_changes, project);
             }
             self.draw_explorer_details(ui, &target, explorer::Surface::Inspector);
+            // The page may show the same sections; both panes give their contents the same base id.
+            ui.push_id("details", |ui| {
+                trust::section(self, ui, &target);
+                if let TreeTarget::Finding(key, finding) = &target {
+                    independence::section(self, ui, key, finding);
+                }
+            });
         } else {
+            if let Some(focus) = self.nav.current.experiment.clone() {
+                ui.push_id("details", |ui| trust::focus_section(self, ui, &focus));
+            }
             self.provenance(ui);
         }
     }

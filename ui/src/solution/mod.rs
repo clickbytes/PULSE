@@ -1,4 +1,5 @@
 //! Solution shell. Views emit navigation commands and never perform source I/O.
+mod attention;
 mod authoring;
 mod board;
 mod bookmarks;
@@ -100,6 +101,7 @@ pub(crate) struct Studio {
     startup: startup::Panel,
     editorial: editorial::Editor,
     checks: checks::Checks,
+    attention: attention::Attention,
     reviews: reviews::Reviews,
     routes: routes::Routes,
     pub inspect: Option<records::Target>,
