@@ -101,7 +101,7 @@ def known_age(half_life, name, claim, alias, history=None):
             rows.append((f"{key}-{n}", age, s(age), round(value / ZERO_AGE, 6), "counts"))
     return bundle("known-age", name, "known-age", claim, alias, rows,
                   {"averages": averages, "counts": counts},
-                  ("Wood of known age", "Known age"), history=history)
+                  (f"Wood of known age, half-life {half_life} years", "Known age"), history=history)
 
 
 def tree_rings(curve, end, step, coarse, name, claim, alias, history=None):
@@ -115,7 +115,7 @@ def tree_rings(curve, end, step, coarse, name, claim, alias, history=None):
     if coarse:
         views[f"every-{coarse}"] = [r[0] for r in rows if r[4] == "both"]
     return bundle("tree-rings", name, "tree-rings", claim, alias, rows, views,
-                  ("IntCal20 at chosen years", "Calendar age before 1950"),
+                  (f"IntCal20, last {end:,} years", "Calendar age before 1950"),
                   grid=(-end / MEAN_LIFE, step / MEAN_LIFE, 0.0), history=history)
 
 

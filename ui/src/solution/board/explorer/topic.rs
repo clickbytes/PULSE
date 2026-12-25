@@ -143,6 +143,11 @@ fn project_rows(
         experiment_rows(w, reference, &mut rows);
     }
     unwritten(w, project, experiments, &mut rows);
+    // The CSV of an experiment has its data set row; its description gets no second one.
+    let measured: BTreeSet<String> = experiments
+        .iter()
+        .map(|reference| format!("{}/{}", reference.repo, reference.dataset))
+        .collect();
     let mut bound_series = BTreeSet::new();
     for binding in project
         .bindings
@@ -158,7 +163,8 @@ fn project_rows(
         }
     }
     for key in bound_series {
-        if let Some(schema) = w.view.declared_data.get(key) {
+        let described = w.view.declared_data.get(key);
+        if let Some(schema) = described.filter(|_| !measured.contains(key)) {
             let mut row = Node::new(
                 TreeTarget::DeclaredData(project.id.clone(), key.to_owned()),
                 &schema.title,
