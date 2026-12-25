@@ -650,4 +650,51 @@ mod tests {
             assert_eq!(found, [title], "{name}");
         }
     }
+
+    #[test]
+    fn palette_finds_unnamed_records_by_their_codes() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let examples = root.join("docs/examples/experiments");
+        let mut mapping: Mapping =
+            serde_json::from_slice(&std::fs::read(examples.join("local.json")).unwrap()).unwrap();
+        for source in mapping.values_mut() {
+            source.path = root.join(&source.path);
+        }
+        let mut manifest: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(examples.join("named.solution.json")).unwrap())
+                .unwrap();
+        let mut names = Vec::new();
+        let experiment = manifest["experiments"][0].as_object_mut().unwrap();
+        for field in ["runs", "results"] {
+            let records = experiment.remove(field).unwrap();
+            for record in records.as_object().unwrap().values() {
+                names.push(record["name"].as_str().unwrap().to_owned());
+            }
+        }
+        let data = experiment.remove("data").unwrap();
+        names.push(data["name"].as_str().unwrap().to_owned());
+        assert_eq!(names.len(), 5);
+        let workspace = Workspace::load(manifest.to_string(), &mapping).unwrap();
+        let lab = Location {
+            node: workspace.manifest.entry.clone(),
+            ..Default::default()
+        };
+        let items = palette_items(&workspace, Lang(false), &lab, &native_page(&lab));
+        // A row's title is part of what is searched, so the code in it finds the row.
+        for title in ["RUN-041", "F-057"] {
+            let found = items.iter().filter(|item| item.title == title).count();
+            assert_eq!(found, 1, "{title}");
+        }
+        // SYNAPSE has a data set with the same code; the file in the detail tells SEED's apart.
+        let data = items
+            .iter()
+            .filter(|item| item.title == "Data set D-031" && item.detail.starts_with("seed.csv · "))
+            .count();
+        assert_eq!(data, 1);
+        for item in &items {
+            for name in &names {
+                assert!(!item.aliases.contains(name), "{}: {name}", item.title);
+            }
+        }
+    }
 }

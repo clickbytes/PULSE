@@ -1,6 +1,6 @@
 use super::*;
 use crate::solution::board::decisions::tests::{
-    assessed, demo, document, load_tasks, panel_window, queued,
+    assessed, demo, document, load_tasks, open_project, panel_window, queued,
 };
 use crate::solution::testkit;
 use pulse::command::Navigate;
@@ -174,4 +174,17 @@ fn an_unchanged_frame_does_not_rebuild_the_log() {
 
     testkit::click(&mut h, "PL / EN");
     assert!(builds() > visited);
+}
+
+#[test]
+fn opening_another_project_rebuilds_the_log_once() {
+    let mut h = panel_window("Log", "No time is shown unless one is recorded");
+    let builds = || BUILDS.with(std::cell::Cell::get);
+    let opened = builds();
+    assert!(opened > 0);
+
+    open_project(&mut h, "replication");
+    assert_eq!(builds(), opened + 1);
+    h.run_steps(5);
+    assert_eq!(builds(), opened + 1);
 }

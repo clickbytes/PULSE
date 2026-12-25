@@ -240,3 +240,111 @@ fn the_chart_of_the_tab_names_the_declared_quantity_and_unit() {
     assert!(has(&h, "Across: Calendar age before 1950 (years)"));
     assert!(!has(&h, "s (the scan parameter)"));
 }
+
+/// The same tab in a window high enough for the chart and the whole table frame at once.
+fn tall_data_tab() -> Window {
+    let mut h = data_tab();
+    h.set_size(egui::vec2(1440., 2000.));
+    h.run();
+    h
+}
+
+fn row_top(h: &Window, row: &str) -> f32 {
+    h.get_by_label(row).rect().top()
+}
+
+#[test]
+fn the_table_scrolls_to_rows_that_do_not_fit_in_it() {
+    let mut h = tall_data_tab();
+    // The table is 255 high; the last row of its first page is far below that.
+    let start = row_top(&h, "Row BP09000");
+    assert!(row_top(&h, "Row BP07050") > start + 255.);
+    let chart = h.get_by_label("Signed values (%)").rect();
+
+    let at = h.get_by_label("Row BP09000").rect().center();
+    h.event(egui::Event::PointerMoved(at));
+    for _ in 0..12 {
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0., -200.),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: Modifiers::NONE,
+        });
+        h.run_steps(4);
+    }
+    h.run();
+    let last = h.get_by_label("Row BP07050").rect();
+    assert!(
+        last.top() > start - 40. && last.bottom() < start + 255.,
+        "{last:?}, the table began at {start}"
+    );
+    assert!(row_top(&h, "Row BP09000") < start - 255.);
+    // The table scrolled, not the page.
+    assert_eq!(h.get_by_label("Signed values (%)").rect(), chart);
+}
+
+/// Where the chart marks the chosen point, as a share of the way from its oldest point to its
+/// newest. The chart says this only by what it draws: the chosen point is the big circle.
+fn marked_on_chart(h: &Window) -> Option<f32> {
+    fn circles(shape: &egui::Shape, out: &mut Vec<(egui::Pos2, f32)>) {
+        match shape {
+            egui::Shape::Circle(circle) => out.push((circle.center, circle.radius)),
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| circles(shape, out)),
+            _ => {}
+        }
+    }
+    let plot = h.get_by_label("Signed values (%)").rect();
+    let mut all = Vec::new();
+    for clipped in &h.output().shapes {
+        circles(&clipped.shape, &mut all);
+    }
+    all.retain(|(center, _)| plot.contains(*center));
+    let small = all.iter().map(|(_, r)| *r).fold(f32::INFINITY, f32::min);
+    let left = all.iter().map(|(c, _)| c.x).fold(f32::INFINITY, f32::min);
+    let right = all
+        .iter()
+        .map(|(c, _)| c.x)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let marked: Vec<f32> = all
+        .iter()
+        .filter(|(_, radius)| *radius > 2. * small)
+        .map(|(center, _)| (center.x - left) / (right - left))
+        .collect();
+    let first = *marked.first()?;
+    // Each view that holds the point marks it, all at the same place.
+    assert!(
+        marked.iter().all(|x| (x - first).abs() < 0.001),
+        "{marked:?}"
+    );
+    Some(first)
+}
+
+fn row_chosen(h: &Window, row: &str) -> bool {
+    h.get_by_label(row).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+}
+
+#[test]
+fn the_chart_and_the_table_choose_the_same_point() {
+    let mut h = tall_data_tab();
+    assert_eq!(marked_on_chart(&h), None);
+
+    // A row chosen in the table is the point the chart marks.
+    activate(&mut h, "every-500 · 19");
+    for (row, place) in [
+        ("Row BP09000", 0.),
+        ("Row BP04500", 0.5),
+        ("Row BP00000", 1.),
+    ] {
+        activate(&mut h, row);
+        assert!(row_chosen(&h, row), "{row}");
+        let marked = marked_on_chart(&h).expect(row);
+        assert!((marked - place).abs() < 0.01, "{row}: {marked}");
+    }
+
+    // A point clicked on the chart is the row the table marks.
+    click_oldest_point(&mut h);
+    assert!(row_chosen(&h, "Row BP09000"));
+    assert!(!row_chosen(&h, "Row BP00000"));
+    assert!(marked_on_chart(&h).expect("the oldest point") < 0.01);
+}

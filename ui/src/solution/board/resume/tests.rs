@@ -518,3 +518,96 @@ fn a_page_the_window_opens_by_itself_is_not_listed_as_recent() {
     studio.remember_workbench(&w, &editor);
     assert_eq!(studio.recent_pages(&w), [claim, grid]);
 }
+
+#[test]
+fn the_recent_list_keeps_the_eight_pages_opened_last() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut studio = Studio::default();
+    let (w, mut editor) = first_frame(&mut studio, seed());
+    let claim = |id: &str| Page::Claim(ClaimKey::new(&w.view.experiments[id]));
+    let at = |kind, node: &str| {
+        Page::Workspace(
+            kind,
+            Location {
+                node: node.into(),
+                ..Default::default()
+            },
+        )
+    };
+    let entry = w.manifest.entry.clone();
+    let mut pages = vec![
+        formula(&w, "seed-grid"),
+        formula(&w, "synapse-budget"),
+        claim("seed-grid"),
+        claim("synapse-budget"),
+        at(PageKind::Lab, &entry),
+        at(PageKind::Help, &entry),
+        at(PageKind::Framework, &entry),
+        at(PageKind::Project, "seed"),
+        at(PageKind::Project, "synapse"),
+    ];
+    for page in &pages {
+        editor.open(page.clone(), None);
+        studio.remember_workbench(&w, &editor);
+    }
+    pages.remove(0);
+    pages.reverse();
+    assert_eq!(studio.recent_pages(&w), pages);
+
+    let temp = tempfile::tempdir().unwrap();
+    let h = restarted_on_start(temp.path(), studio);
+    let link = |label: &'static str| h.query_by_role_and_label(egui::accesskit::Role::Link, label);
+    assert!(link("Formula · synapse-budget").is_some());
+    assert!(link("Formula · seed-grid").is_none());
+}
+
+#[test]
+fn a_page_opened_in_another_lab_is_not_listed_here() {
+    let other = || {
+        let mut lab = seed();
+        lab.manifest.solution_id = "another-solution".into();
+        lab
+    };
+    let mut studio = Studio::default();
+    let (w, mut editor) = first_frame(&mut studio, other());
+    // Both labs read the same files, so only the lab tells the two entries apart.
+    let there = formula(&w, "synapse-budget");
+    editor.open(there.clone(), None);
+    studio.remember_workbench(&w, &editor);
+
+    let (w, mut editor) = first_frame(&mut studio, seed());
+    assert!(studio.recent_pages(&w).is_empty());
+    let here = formula(&w, "seed-grid");
+    editor.open(here.clone(), None);
+    studio.remember_workbench(&w, &editor);
+    assert_eq!(studio.recent_pages(&w), [here]);
+
+    let w = open_manifest(&mut studio, other());
+    assert_eq!(studio.recent_pages(&w), [there]);
+}
+
+#[test]
+fn start_shows_recent_between_where_you_left_off_and_first_steps() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+
+    let mut studio = Studio::default();
+    open_manifest(&mut studio, seed());
+    let temp = tempfile::tempdir().unwrap();
+    let h = restarted_on_start(temp.path(), studio);
+    // "On this page" names the heads too, further left; the head of a card is the text on the page.
+    let head = |title: &'static str| {
+        h.query_all_by_label(title)
+            .filter(|node| node.accesskit_node().role() == egui::accesskit::Role::Label)
+            .map(|node| node.rect())
+            .max_by(|a, b| a.left().total_cmp(&b.left()))
+            .unwrap_or_else(|| panic!("no head {title}"))
+    };
+    let left_off = head("Where you left off");
+    let recent = head("Recent");
+    let first_steps = head("First steps");
+    assert_eq!(left_off.left(), recent.left());
+    assert_eq!(recent.left(), first_steps.left());
+    assert!(left_off.top() < recent.top());
+    assert!(recent.top() < first_steps.top());
+}

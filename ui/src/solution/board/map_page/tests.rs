@@ -79,6 +79,14 @@ fn in_legend(h: &Harness<'static, PulseApp>, words: &str) -> bool {
         .any(|rect| on_page(&rect) && (rect.center().y - line).abs() < 1.0)
 }
 
+/// How many things between the left panel and Details have exactly these words.
+fn said_on_page(h: &Harness<'static, PulseApp>, words: &str) -> usize {
+    h.query_all_by_label(words)
+        .map(|node| node.rect())
+        .filter(|rect| rect.left() > 364.0 && rect.right() < 1440.0 - 315.0)
+        .count()
+}
+
 #[test]
 fn every_line_of_a_recorded_path_says_its_relation() {
     let h = map_window(demo(), "seed-grid");
@@ -138,6 +146,40 @@ fn the_legend_lists_the_kinds_on_the_map() {
     let h = map_window(w, "seed-grid");
     assert!(in_legend(&h, "Result"));
     assert!(h.query_by_label("Result that disagrees").is_none());
+}
+
+#[test]
+fn the_legend_drops_the_kinds_that_the_switch_hides() {
+    let mut h = map_window(demo(), "seed-grid");
+    let hidden = ["Experiment", "Run", "Data set"];
+    for words in hidden.into_iter().chain(["Claim", "Hypothesis"]) {
+        assert!(in_legend(&h, words), "{words}");
+    }
+
+    testkit::click(&mut h, "Direct neighbours only");
+    // Nowhere on the page, so an entry wrapped onto a second line is not missed.
+    for words in hidden {
+        assert_eq!(said_on_page(&h, words), 0, "{words}");
+    }
+    for words in ["Result", "Claim", "Hypothesis"] {
+        assert_ne!(said_on_page(&h, words), 0, "{words}");
+    }
+
+    testkit::click(&mut h, "Show all");
+    for words in hidden.into_iter().chain(["Hypothesis"]) {
+        assert!(in_legend(&h, words), "{words}");
+    }
+}
+
+#[test]
+fn the_legend_has_no_hypothesis_when_none_is_tested() {
+    let w = with_history(|record| {
+        record.relations.retain(|relation| relation.role != "tests");
+    });
+    let h = map_window(w, "seed-grid");
+    assert!(h.query_by_label("C-017 → H-03 · tests").is_none());
+    assert!(in_legend(&h, "Experiment"));
+    assert_eq!(said_on_page(&h, "Hypothesis"), 0);
 }
 
 #[test]

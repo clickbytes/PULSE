@@ -1,6 +1,7 @@
 //! Optional short names and summaries in the lab file (O33).
-use pulse::solution::Manifest;
+use pulse::solution::{Manifest, Mapping, Workspace};
 use serde_json::{json, Value};
+use std::path::Path;
 
 const PLAIN: &str = include_str!("../docs/examples/experiments/history.solution.json");
 const NAMED: &str = include_str!("../docs/examples/experiments/named.solution.json");
@@ -78,4 +79,31 @@ fn new_fields_survive_a_round_trip() {
             assert!(experiment.get(field).is_none(), "{field} was added");
         }
     }
+}
+
+#[test]
+fn the_readme_history_command_opens_the_named_lab() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let readme = std::fs::read_to_string(root.join("README.md")).unwrap();
+    // The history row of the table is the one that links the history document.
+    let rows: Vec<_> = readme
+        .lines()
+        .filter(|line| line.starts_with('|') && line.contains("(docs/EXPERIMENT-HISTORY.md)"))
+        .collect();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    let command = rows[0].split('`').nth(1).unwrap();
+    let mut words = command.split_whitespace().skip_while(|word| *word != "--");
+    let lab = words.nth(1).unwrap();
+    assert_eq!(lab, "docs/examples/experiments/named.solution.json");
+    assert_eq!(words.next(), Some("--map"));
+    let map = words.next().unwrap();
+    let mut mapping: Mapping =
+        serde_json::from_slice(&std::fs::read(root.join(map)).unwrap()).unwrap();
+    for source in mapping.values_mut() {
+        source.path = root.join(&source.path);
+    }
+    let workspace =
+        Workspace::load(std::fs::read_to_string(root.join(lab)).unwrap(), &mapping).unwrap();
+    assert!(workspace.view.experiment_problems.is_empty());
+    assert!(!workspace.view.experiments.is_empty());
 }

@@ -63,6 +63,22 @@ pub(in crate::solution::board) fn load_tasks(h: &mut Harness<'_, PulseApp>, fold
     testkit::settle(h);
 }
 
+/// Opens another project of the lab, which is what gives the bottom panels another scope. The
+/// "Whole lab / This project" switch only filters Needs attention.
+pub(in crate::solution::board) fn open_project(h: &mut Harness<'_, PulseApp>, node: &str) {
+    let studio = &mut h.state_mut().model.solution;
+    let w = studio.workspace.clone().unwrap();
+    assert_ne!(
+        w.manifest.scope(&studio.nav.current.node),
+        w.manifest.scope(node)
+    );
+    studio
+        .nav
+        .apply(&w, pulse::command::Navigate::Node(node.into()))
+        .unwrap();
+    testkit::settle(h);
+}
+
 /// Two projects with decision and task records written for these tests.
 pub(in crate::solution::board) fn records() -> Workspace {
     let tmp = tempfile::tempdir().unwrap();
@@ -376,4 +392,17 @@ fn an_unchanged_frame_does_not_rebuild_the_decisions() {
 
     testkit::click(&mut h, "PL / EN");
     assert!(builds() > read);
+}
+
+#[test]
+fn opening_another_project_rebuilds_the_decisions_once() {
+    let mut h = panel_window("Decisions", "so assessments of checks are not listed");
+    let builds = || BUILDS.with(std::cell::Cell::get);
+    let opened = builds();
+    assert!(opened > 0);
+
+    open_project(&mut h, "replication");
+    assert_eq!(builds(), opened + 1);
+    h.run_steps(5);
+    assert_eq!(builds(), opened + 1);
 }

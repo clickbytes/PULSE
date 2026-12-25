@@ -1,5 +1,8 @@
 use eframe::egui;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use pulse::solution::Mapping;
 use pulse_ui::PulseApp;
 use std::{fs, path::Path, time::Duration};
@@ -107,4 +110,61 @@ fn signed_plot_hit_has_the_same_row_as_the_keyboard() {
     press(&mut h, "S008 · 0 %");
     h.get_by_label("physics/seed/D-031@1#S008");
     assert!(h.query_by_label("physics/seed/D-031@1#S013").is_none());
+}
+
+#[test]
+fn a_data_set_of_the_seed_lab_opened_from_the_tree_shows_its_values() {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let demo = repo.join("docs/examples/experiments");
+    let file = tmp.path().join("map.json");
+    let mut map: Mapping =
+        serde_json::from_slice(&fs::read(demo.join("local.json")).unwrap()).unwrap();
+    for local in map.values_mut() {
+        local.path = repo.join(&local.path)
+    }
+    fs::write(&file, serde_json::to_vec(&map).unwrap()).unwrap();
+    let mut app = PulseApp::new(None);
+    app.open_solution(&demo.join("history.solution.json"), &file);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1440., 980.))
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    for _ in 0..800 {
+        h.step();
+        if h.query_all_by_label("2 of 2 folders found")
+            .next()
+            .is_some()
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    h.run();
+
+    // The filter of the tree is typed in Find; the Lab tree then shows the matching rows.
+    press(&mut h, "Find panel");
+    h.get_by_label("Filter tree").focus();
+    h.run();
+    h.event(egui::Event::Text("D-031".into()));
+    h.run();
+    press(&mut h, "Lab panel");
+    // Both projects have a data set of this name; SEED comes first.
+    h.query_all_by_label("D-031@1")
+        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
+        .expect("the row of the data set in the tree")
+        .focus();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+
+    h.get_by_label("Tab · Measurements");
+    h.get_by_label("coarse · 9");
+    h.get_by_label("fine · 17");
+    h.get_by_label("Row S013");
+    assert!(h.query_by_label("Select a data view").is_none());
+    let unfinished = h.query_all_by_label_contains("Tab · ").any(|tab| {
+        let label = tab.accesskit_node().label();
+        label.is_some_and(|label| label.ends_with(" · "))
+    });
+    assert!(!unfinished);
 }

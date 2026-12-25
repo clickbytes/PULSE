@@ -111,3 +111,25 @@ fn an_unnamed_run_result_and_data_set_keep_their_codes_as_titles() {
         assert_eq!((&row.title, &row.code), (&run.finding, &None));
     }
 }
+
+#[test]
+fn the_question_and_the_experiment_are_titled_by_their_names() {
+    let w = load(|_| {});
+    let roots = topic::build(&w);
+    for (target, name, code) in [
+        (
+            TreeTarget::Question("seed-grid".into()),
+            "Do the points in between change the answer?",
+            "Q-grid",
+        ),
+        (
+            TreeTarget::Experiment("seed-grid".into()),
+            "Coarse and fine grid compared",
+            "seed-grid",
+        ),
+    ] {
+        let row = find(&roots, &target).unwrap();
+        assert_eq!(row.title, name);
+        assert_eq!(row.code.as_deref(), Some(code));
+    }
+}

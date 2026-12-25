@@ -1,6 +1,6 @@
 use super::*;
 use crate::solution::board::decisions::tests::{
-    assessed, demo, load_tasks, observed, panel_window, proposed, queued, records,
+    assessed, demo, load_tasks, observed, open_project, panel_window, proposed, queued, records,
 };
 use crate::solution::testkit;
 
@@ -124,4 +124,17 @@ fn an_unchanged_frame_does_not_rebuild_the_todo() {
 
     testkit::click(&mut h, "PL / EN");
     assert!(builds() > read);
+}
+
+#[test]
+fn opening_another_project_rebuilds_the_todo_once() {
+    let mut h = panel_window("To do", "so queued checks are not listed");
+    let builds = || BUILDS.with(std::cell::Cell::get);
+    let opened = builds();
+    assert!(opened > 0);
+
+    open_project(&mut h, "replication");
+    assert_eq!(builds(), opened + 1);
+    h.run_steps(5);
+    assert_eq!(builds(), opened + 1);
 }
