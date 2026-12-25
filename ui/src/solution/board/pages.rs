@@ -249,38 +249,26 @@ impl Board<'_> {
                             &mut cursor,
                             false,
                             super::experiments::Place::Tab,
+                            schema,
                         );
-                        let words = l.t("Protocol and coverage", "Protokół i pokrycie");
-                        let sample = widgets::folding(words)
-                            .show(ui, |ui| self.lineage.draw(ui, l, &exp.id))
-                            .body_returned
-                            .flatten();
-                        let history = exp.history.as_ref().and_then(|_| {
-                            // A return to a place in the history unfolds it.
-                            let back = self
-                                .history_focus
-                                .as_ref()
-                                .filter(|target| target.experiment == exp.id);
-                            let words = l.t("Declared history", "Zadeklarowana historia");
-                            widgets::folding(words)
-                                .open(back.map(|_| true))
-                                .show(ui, |ui| lineage::history(ui, l, exp, revision, back))
-                                .body_returned
-                                .flatten()
-                        });
+                        // Each opens by its own button, as on the card: one click.
+                        let sample = self.lineage.draw(ui, l, &exp.id);
+                        let back = self.history_focus.as_ref();
+                        let history = lineage::history(ui, l, exp, revision, back);
                         if let Some(pick) = history {
-                            self.history_origin = Some(pick.target);
                             cursor = pick.focus;
                             changed = true;
                         } else if let Some(sample) = sample {
                             cursor = sample;
                             changed = true;
                         }
+                        // The tab carries its own place: a choice made on it opens the same
+                        // page at the new place, as a step that Back undoes.
                         if changed {
-                            self.out = Some(Navigate::Experiment {
-                                node: loc.node.clone(),
-                                focus: cursor,
-                            });
+                            let mut at = loc.clone();
+                            at.experiment = Some(cursor);
+                            let origin = ui.memory(|m| m.focused()).unwrap_or_else(|| ui.id());
+                            self.page_out = Some((Page::Workspace(kind, at), origin));
                         }
                         // The point's own page answers this, as claim and result pages do.
                         trust::focus_section(self, ui, &shown, trust::Room::Page);

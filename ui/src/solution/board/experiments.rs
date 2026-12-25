@@ -4,7 +4,7 @@ use super::*;
 use crate::solution::look::{self, Ink};
 use pulse::{
     rules::{Evaluation, Method, Sample, SampleInput},
-    solution::experiment::Experiment,
+    solution::{data_schema::DeclaredData, experiment::Experiment},
 };
 use widgets::{
     residuals::{residuals, signed, Point},
@@ -171,6 +171,8 @@ impl Board<'_> {
         let mut changed = switched;
         if let Some(exp) = self.w.view.experiments.get(&selected) {
             let revision = &self.w.receipt.versions[&exp.repo].revision;
+            let source = format!("{}/{}", exp.repo, exp.dataset.path);
+            let declared = self.w.view.declared_data.get(&source);
             let edit = ui.push_id(
                 (
                     &exp.id,
@@ -200,6 +202,7 @@ impl Board<'_> {
                         &mut cursor,
                         self.experiment_result_focus,
                         Place::Card,
+                        declared,
                     );
                     if let Some(pick) = history {
                         self.history_origin = Some(pick.target);
@@ -282,8 +285,16 @@ fn coverage_pills(ui: &mut Ui, l: Lang, v: &pulse::rules::View) -> Option<usize>
         .then_some(rank)
 }
 
+/// The least width in which the two words of the values switch stand side by side.
+const SWITCH_ROOM: f32 = 200.0;
+
 /// Whether the chart shows the differences from the formula or the values themselves.
 fn values_switch(ui: &mut Ui, l: Lang, id: egui::Id, values: bool) {
+    // A frame does not move to the next row by itself; it would squeeze its words into what is
+    // left of this one.
+    if ui.layout().main_wrap() && ui.available_size_before_wrap().x < SWITCH_ROOM {
+        ui.end_row();
+    }
     switch(ui, |ui| {
         for (words, on) in [
             (l.t("Difference", "Różnica"), false),
@@ -310,6 +321,8 @@ fn switch(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
         });
 }
 
+/// `declared` is the description of the data, where there is one; it only labels the chart.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn experiment(
     ui: &mut Ui,
     l: Lang,
@@ -318,6 +331,7 @@ pub(super) fn experiment(
     cursor: &mut ExperimentFocus,
     result_focus: bool,
     place: Place,
+    declared: Option<&DeclaredData>,
 ) -> bool {
     let e = &exp.evaluation;
     let Some(first) = e.views.keys().next() else {
@@ -399,8 +413,8 @@ pub(super) fn experiment(
         Method::BudgetV1 => l.t("Differences from the budget", "Różnice od budżetu"),
     };
     super::page_sections::section(ui, title, crate::icons::of(crate::icons::Thing::Data));
-    let (drawn, picked) =
-        chart::both_grids(ui, l, exp, cursor.sample.as_deref(), unit, values);
+    let selected = cursor.sample.as_deref();
+    let (drawn, picked) = chart::both_grids(ui, l, exp, selected, unit, values, declared);
     let mut focus = None;
     if !drawn {
         focus = residuals(

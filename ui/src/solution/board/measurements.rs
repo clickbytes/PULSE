@@ -105,6 +105,27 @@ fn table_switch(ui: &mut Ui, l: Lang, method: Method) -> bool {
     open
 }
 
+/// What of the table has to be on screen before it can scroll to a row.
+const TABLE_SEEN: f32 = 80.0;
+
+/// Whether the choice is new since the table was last on screen. A row is brought into view once
+/// for each choice; after that the person scrolls freely.
+fn newly_chosen(ui: &Ui, experiment: &Experiment, cursor: &ExperimentFocus) -> bool {
+    let top = ui.next_widget_position().y;
+    let seen = ui.clip_rect();
+    // Off screen there is nothing to scroll in: the table follows when it comes into view.
+    if top + TABLE_SEEN > seen.bottom() || top + TABLE_HEIGHT - TABLE_SEEN < seen.top() {
+        return false;
+    }
+    let id = ui.make_persistent_id(("measured-values-chosen", &experiment.id));
+    let now = (cursor.view.clone(), cursor.sample.clone());
+    ui.data_mut(|data| {
+        let changed = data.get_temp::<(String, Option<String>)>(id).as_ref() != Some(&now);
+        data.insert_temp(id, now);
+        changed
+    })
+}
+
 /// The table under the chart. On the tab of a data set it always shows and scrolls; on the card
 /// that of a scan is open until it is folded. Choosing a row chooses the same point as the chart
 /// does.
@@ -127,6 +148,7 @@ pub(super) fn table(
         Place::Card => egui::ScrollArea::horizontal(),
         Place::Tab => egui::ScrollArea::both().max_height(TABLE_HEIGHT),
     };
+    let follow = place == Place::Tab && newly_chosen(ui, experiment, cursor);
     area.id_salt("measured-values-scroll")
         .show(ui, |ui| {
             egui::Grid::new("measured-values-grid")
@@ -143,6 +165,10 @@ pub(super) fn table(
                         response.widget_info(|| {
                             egui::WidgetInfo::selected(egui::Role::Button, true, selected, &label)
                         });
+                        if follow && selected {
+                            // The scroll area of the table takes this; the page stays put.
+                            response.scroll_to_me(Some(egui::Align::Center));
+                        }
                         if widgets::reveal_focus(response).clicked() {
                             chosen = Some((row.sample.clone(), start + offset));
                         }
