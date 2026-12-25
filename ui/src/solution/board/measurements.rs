@@ -156,39 +156,38 @@ pub(super) fn table(
         Place::Tab => egui::ScrollArea::both().max_height(TABLE_HEIGHT),
     };
     let follow = place == Place::Tab && newly_chosen(ui, experiment, cursor);
-    area.id_salt("measured-values-scroll")
-        .show(ui, |ui| {
-            egui::Grid::new("measured-values-grid")
-                .striped(true)
-                .show(ui, |ui| {
-                    for name in columns(l, experiment.evaluation.method) {
-                        ui.weak(name);
+    area.id_salt("measured-values-scroll").show(ui, |ui| {
+        egui::Grid::new("measured-values-grid")
+            .striped(true)
+            .show(ui, |ui| {
+                for name in columns(l, experiment.evaluation.method) {
+                    ui.weak(name);
+                }
+                ui.end_row();
+                for (offset, row) in rows[range].iter().enumerate() {
+                    let selected = cursor.sample.as_deref() == Some(row.sample.as_str());
+                    let response = ui.selectable_label(selected, &row.sample);
+                    let label = format!("{} {}", l.t("Row", "Wiersz"), row.sample);
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(egui::Role::Button, true, selected, &label)
+                    });
+                    if follow && selected {
+                        // The scroll area of the table takes this; the page stays put.
+                        response.scroll_to_me(Some(egui::Align::Center));
+                    }
+                    if widgets::reveal_focus(response).clicked() {
+                        chosen = Some((row.sample.clone(), start + offset));
+                    }
+                    for cell in &row.cells {
+                        ui.monospace(cell);
+                    }
+                    if row.over {
+                        ui.colored_label(theme::ROSE(), l.t("over the limit", "ponad granicą"));
                     }
                     ui.end_row();
-                    for (offset, row) in rows[range].iter().enumerate() {
-                        let selected = cursor.sample.as_deref() == Some(row.sample.as_str());
-                        let response = ui.selectable_label(selected, &row.sample);
-                        let label = format!("{} {}", l.t("Row", "Wiersz"), row.sample);
-                        response.widget_info(|| {
-                            egui::WidgetInfo::selected(egui::Role::Button, true, selected, &label)
-                        });
-                        if follow && selected {
-                            // The scroll area of the table takes this; the page stays put.
-                            response.scroll_to_me(Some(egui::Align::Center));
-                        }
-                        if widgets::reveal_focus(response).clicked() {
-                            chosen = Some((row.sample.clone(), start + offset));
-                        }
-                        for cell in &row.cells {
-                            ui.monospace(cell);
-                        }
-                        if row.over {
-                            ui.colored_label(theme::ROSE(), l.t("over the limit", "ponad granicą"));
-                        }
-                        ui.end_row();
-                    }
-                });
-        });
+                }
+            });
+    });
     let Some((sample, rank)) = chosen else {
         return false;
     };

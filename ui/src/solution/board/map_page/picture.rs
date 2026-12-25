@@ -75,8 +75,8 @@ fn add_hypotheses(
 ) {
     for (index, target) in super::tested(experiment).into_iter().enumerate() {
         let record = super::written(b.w, experiment, target);
-        let page = record
-            .and_then(|key| explorer::open_page(b.w, &TreeTarget::Document(key.to_owned())));
+        let page =
+            record.and_then(|key| explorer::open_page(b.w, &TreeTarget::Document(key.to_owned())));
         let caption = match record {
             Some(_) => "",
             None => b.l.t("not written down", "nie zapisana"),

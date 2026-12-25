@@ -107,7 +107,16 @@ fn restored_experiment_page_follows_its_sample_once() {
         .build_ui_state(
             move |ui, (shown, cursor): &mut (bool, ExperimentFocus)| {
                 if *shown {
-                    experiment(ui, Lang(false), &fixture, "revision", cursor, false, Place::Card, None);
+                    experiment(
+                        ui,
+                        Lang(false),
+                        &fixture,
+                        "revision",
+                        cursor,
+                        false,
+                        Place::Card,
+                        None,
+                    );
                 }
             },
             (true, cursor),
@@ -178,7 +187,16 @@ fn signed_rows_never_collapse_into_vertical_text_at_a_pane_boundary() {
             .with_context_setup(crate::theme::apply)
             .build_ui_state(
                 move |ui, cursor: &mut ExperimentFocus| {
-                    experiment(ui, Lang(false), &fixture, "revision", cursor, false, Place::Card, None);
+                    experiment(
+                        ui,
+                        Lang(false),
+                        &fixture,
+                        "revision",
+                        cursor,
+                        false,
+                        Place::Card,
+                        None,
+                    );
                 },
                 ExperimentFocus {
                     id: "fixture".into(),

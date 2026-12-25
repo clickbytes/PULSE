@@ -59,7 +59,10 @@ fn ticks(axis: &Axis<'_>, places: &[(&str, f64)]) -> Vec<(f64, String)> {
         let Some(i) = nearest else { continue };
         let at = places[i].1;
         // Words closer than this would run into each other.
-        if ticks.last().is_none_or(|(before, _)| at - before > span / 10.0) {
+        if ticks
+            .last()
+            .is_none_or(|(before, _)| at - before > span / 10.0)
+        {
             ticks.push((at, axis.values[i].to_string()));
         }
     }

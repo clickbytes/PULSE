@@ -426,12 +426,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         look::stack::words(ui, |ui| ui.weak(no_journal(l)));
     }
     let range = look::stack::words(ui, |ui| widgets::page(ui, l, "work-log", lines.len()));
-    for (index, line) in lines
-        .iter()
-        .enumerate()
-        .take(range.end)
-        .skip(range.start)
-    {
+    for (index, line) in lines.iter().enumerate().take(range.end).skip(range.start) {
         ui.push_id(index, |ui| {
             look::stack::words(ui, |ui| {
                 // A long line wraps; its rows keep their gap.

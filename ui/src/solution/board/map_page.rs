@@ -66,7 +66,11 @@ pub(super) fn tested(experiment: &Experiment) -> Vec<&str> {
 }
 
 /// The key of the record in the project of this experiment that writes down `id`.
-pub(super) fn written<'a>(w: &'a SolutionView, experiment: &Experiment, id: &str) -> Option<&'a str> {
+pub(super) fn written<'a>(
+    w: &'a SolutionView,
+    experiment: &Experiment,
+    id: &str,
+) -> Option<&'a str> {
     w.view
         .documents
         .iter()

@@ -163,9 +163,9 @@ fn things<'a>(w: &'a SolutionView, typed: &str) -> Vec<Thing<'a>> {
         }
     }
     for reference in &w.manifest.experiments {
-        let listed = things.iter().any(
-            |thing| matches!(thing, Thing::Question(held) if held.node == reference.node),
-        );
+        let listed = things
+            .iter()
+            .any(|thing| matches!(thing, Thing::Question(held) if held.node == reference.node));
         // A question written down as a record is found below, as that record.
         let written = w
             .view

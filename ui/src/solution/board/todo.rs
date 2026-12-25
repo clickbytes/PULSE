@@ -190,10 +190,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     ui.spacing_mut().item_spacing.y = 0.0;
     let (l, w) = (b.l, b.w);
     let tasks = b.tasks.map(|tasks| tasks.all());
-    let made = (
-        problems::made(w, tasks, b.staleness, l),
-        b.scope.clone(),
-    );
+    let made = (problems::made(w, tasks, b.staleness, l), b.scope.clone());
     let id = egui::Id::unique("todo-items-kept");
     let items = review_queue::kept(ui, id, made, || {
         #[cfg(test)]

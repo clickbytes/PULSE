@@ -267,7 +267,8 @@ impl Board<'_> {
                         if changed {
                             let mut at = loc.clone();
                             at.experiment = Some(cursor);
-                            let origin = ui.memory(|m| m.focused()).unwrap_or_else(|| ui.id());
+                            let origin =
+                                ui.memory(|m| m.focused()).unwrap_or_else(|| ui.scope_id());
                             self.page_out = Some((Page::Workspace(kind, at), origin));
                         }
                         // The point's own page answers this, as claim and result pages do.

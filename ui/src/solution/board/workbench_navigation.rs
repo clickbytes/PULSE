@@ -335,11 +335,7 @@ impl Workbench {
                 .rev()
                 .filter_map(|visit| visit.page.as_ref())
                 .find(|page| page.kind() != PageKind::Start)
-                .or_else(|| {
-                    self.tabs
-                        .iter()
-                        .find(|page| page.kind() == PageKind::Claim)
-                })
+                .or_else(|| self.tabs.iter().find(|page| page.kind() == PageKind::Claim))
                 .cloned()
                 .or_else(|| Some(super::pages::native_page(current))),
             Some(page) => Some(page.clone()),
