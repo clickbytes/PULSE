@@ -4,6 +4,9 @@ use eframe::egui::{self, Key, KeyboardShortcut, Modifiers, Ui};
 use icons::Icon;
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
 
+mod follows;
+pub(super) use follows::Follows;
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Place {
@@ -208,6 +211,7 @@ pub(super) enum PageKind {
     Graph,
     Review,
     Help,
+    Framework,
 }
 
 const PAGES: &[(PageKind, &str, &str)] = &[
@@ -232,6 +236,11 @@ const PAGES: &[(PageKind, &str, &str)] = &[
     (PageKind::Graph, "Map of connections", "Mapa powiązań"),
     (PageKind::Review, "To review", "Do oceny"),
     (PageKind::Help, "Help", "Pomoc"),
+    (
+        PageKind::Framework,
+        "How the window is built",
+        "Jak zbudowane jest okno",
+    ),
 ];
 
 impl PageKind {
@@ -556,16 +565,23 @@ pub(super) fn status(
     changed_sources: usize,
     (issues, decisions): (usize, usize),
     work_waiting: bool,
+    selected: Option<String>,
 ) -> Option<Panel> {
+    // The narrow window keeps one line of status.
+    let wide = ui.available_width() >= crate::NARROW_WIDTH;
     ui.horizontal_wrapped(|ui| {
         ui.weak(&w.manifest.lab_id);
+        if let Some(selected) = selected.filter(|_| wide) {
+            ui.label(selected);
+        }
         let total = w.manifest.repositories.len();
         let unavailable = w.view.unavailable.len();
-        ui.label(format!(
-            "{}/{total} {}",
-            total.saturating_sub(unavailable),
-            l.t("sources available", "dostępnych źródeł")
-        ));
+        let found = total.saturating_sub(unavailable);
+        ui.label(if l.0 {
+            format!("Znalezione foldery: {found} z {total}")
+        } else {
+            format!("{found} of {total} folders found")
+        });
         if unavailable > 0 {
             ui.colored_label(
                 theme::AMBER(),
@@ -588,6 +604,12 @@ pub(super) fn status(
                 ui.small_button(format!("{} · {changed_sources}", Panel::Changes.title(l))),
             )
             .clicked();
+        let show_checks = wide
+            && super::board::lab_checks(w, l).is_some_and(|line| {
+                reveal_focus(ui.small_button(line))
+                    .on_hover_text(Panel::Checks.title(l))
+                    .clicked()
+            });
         let show_work = work_waiting
             && reveal_focus(ui.small_button(l.t(
                 "AI example · 1 awaiting your decision",
@@ -598,6 +620,8 @@ pub(super) fn status(
             Some(Panel::Problems)
         } else if show_changes {
             Some(Panel::Changes)
+        } else if show_checks {
+            Some(Panel::Checks)
         } else {
             show_work.then_some(Panel::Work)
         }
@@ -667,7 +691,7 @@ mod tests {
     #[test]
     fn registry_titles_cover_supported_panels_and_pages_in_both_languages() {
         assert_eq!(Panel::all().count(), 13);
-        assert_eq!(PageKind::all().count(), 17);
+        assert_eq!(PageKind::all().count(), 18);
         for lang in [Lang(false), Lang(true)] {
             assert!(Panel::all().all(|panel| !panel.title(lang).is_empty()));
             assert!(PageKind::all().all(|page| !page.title(lang).is_empty()));

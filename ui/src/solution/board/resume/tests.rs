@@ -161,8 +161,10 @@ fn restarted_window_opens_the_saved_card_and_start_links_back_to_it() {
 
 #[test]
 fn receipt_preview_keeps_the_last_live_launch() {
-    let mut studio = Studio::default();
-    studio.active = true;
+    let mut studio = Studio {
+        active: true,
+        ..Default::default()
+    };
     open_manifest(&mut studio, seed());
     let live = studio.saved_value()["last_live"].clone();
     assert!(!live.is_null());

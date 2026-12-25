@@ -352,13 +352,19 @@ fn matches_filter(node: &Node, l: Lang, terms: &[&str]) -> bool {
     let label = node.label(l).to_lowercase();
     let summary = node.summary.as_deref().unwrap_or_default().to_lowercase();
     let id = searchable_identity(&node.target).to_lowercase();
-    terms
-        .iter()
-        .all(|term| label.contains(term) || summary.contains(term) || id.contains(term))
+    let code = node.code.as_deref().unwrap_or_default().to_lowercase();
+    terms.iter().all(|term| {
+        label.contains(term) || summary.contains(term) || id.contains(term) || code.contains(term)
+    })
 }
 
 pub(super) fn starts_with(node: &Node, l: Lang, query: &str) -> bool {
-    if node.label(l).to_lowercase().starts_with(query) {
+    if node.label(l).to_lowercase().starts_with(query)
+        || node
+            .code
+            .as_ref()
+            .is_some_and(|code| code.to_lowercase().starts_with(query))
+    {
         return true;
     }
     let id = searchable_identity(&node.target);

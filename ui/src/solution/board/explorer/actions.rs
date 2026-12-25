@@ -38,6 +38,27 @@ pub(in crate::solution::board) fn dispatch(
                 },
             )))
         }
+        (Action::OpenRelated(PageKind::Data), TreeTarget::Experiment(id)) => {
+            let exp = w.view.experiments.get(id)?;
+            let view = exp
+                .evaluation
+                .views
+                .iter()
+                .max_by_key(|(_, v)| v.ids.len())?
+                .0;
+            Some(Dispatch::Page(Page::Workspace(
+                PageKind::Data,
+                Location {
+                    node: exp.node.clone(),
+                    experiment: Some(ExperimentFocus {
+                        id: id.clone(),
+                        view: view.clone(),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            )))
+        }
         (Action::OpenRelated(PageKind::Data), TreeTarget::Document(key)) => {
             let doc = w.view.documents.get(key)?;
             w.view.series.get(doc.measurement.as_ref()?)?;
@@ -418,6 +439,7 @@ pub(in crate::solution::board) fn active_target(
         Some(Page::Claim(key) | Page::ClaimCompare(key) | Page::ClaimImpact(key)) => {
             return TreeTarget::Claim(key.clone())
         }
+        Some(Page::Review(key)) => return TreeTarget::Study(key.node.clone()),
         Some(Page::Run(key, run)) => return TreeTarget::Run(key.clone(), run.clone()),
         Some(Page::Finding(key, id)) => return TreeTarget::Finding(key.clone(), id.clone()),
         Some(Page::Workspace(PageKind::Lab, _)) => return TreeTarget::Lab,

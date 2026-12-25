@@ -87,6 +87,31 @@ impl<'a> Card<'a> {
     pub fn differs(&self) -> Option<bool> {
         self.items.first().and_then(|item| item.answer_differs())
     }
+
+    pub fn asks_again(&self) -> bool {
+        asks_again(self.cause, self.differs())
+    }
+}
+
+fn asks_again(cause: Cause, differs: Option<bool>) -> bool {
+    cause != Cause::Description || differs == Some(true)
+}
+
+/// The one rule of every list of what needs a new look. A task counts when a file it read changed,
+/// is missing or cannot be told; when only the solution description changed, only if the answer
+/// differs. `None` when what was saved still stands, or when nothing was compared.
+pub(super) fn outdated(staleness: Option<&Staleness>, task: &str) -> Option<Cause> {
+    let staleness = staleness?;
+    let found = staleness
+        .for_task(task)
+        .flat_map(|item| &item.inputs)
+        .filter_map(cause)
+        .min()?;
+    let differs = staleness
+        .for_task(task)
+        .next()
+        .and_then(Affected::answer_differs);
+    asks_again(found, differs).then_some(found)
 }
 
 fn cause(state: &InputState) -> Option<Cause> {
@@ -205,7 +230,7 @@ pub(super) fn place<'t>(
 pub(super) struct Now {
     pub point: Option<problems::Point>,
     pub page: Option<Page>,
-    /// A stored check of this point whose inputs are as the files are now.
+    /// A stored check of this point that still stands on the files as they are now.
     pub check: Option<String>,
 }
 
@@ -257,7 +282,7 @@ pub(super) fn now(w: &SolutionView, tasks: &[Task], cards: &[Card<'_>], task: &T
                 && same_point(&other.target, &task.target)
                 && !cards
                     .iter()
-                    .any(|card| card.owner == Owner::Task(other.id.as_str()))
+                    .any(|card| card.owner == Owner::Task(other.id.as_str()) && card.asks_again())
         })
         .map(|other| other.id.clone());
     Now {

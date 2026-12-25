@@ -103,6 +103,7 @@ impl Lab {
             decision: Decision::Accept,
             reviewer: "reviewer".into(),
             reason: "checked the frozen point".into(),
+            record: Default::default(),
         });
     }
 
@@ -166,6 +167,8 @@ fn a_changed_measurement_keeps_the_saved_answer_beside_the_new_one() {
     assert_eq!(card.items.len(), 3);
     assert_eq!(card.differs(), Some(true));
     assert_eq!(card.saved().unwrap().result, CheckResult::AboveThreshold);
+    assert_eq!(outdated(Some(&staleness), &task), Some(Cause::Data));
+    assert_eq!(outdated(None, &task), None);
     let Recomputed::Computed { observation } = &card.items[0].recomputed else {
         panic!("the changed point can still be calculated");
     };
@@ -239,6 +242,34 @@ fn one_row_per_task_until_the_current_data_is_judged() {
 }
 
 #[test]
+fn a_waiting_check_of_changed_data_says_so_and_opens_no_point() {
+    let mut lab = Lab::new();
+    let (task, attempt) = lab.queue(lab.s013());
+    lab.act(Action::Run {
+        task: task.clone(),
+        attempt: attempt.clone(),
+    });
+    lab.act(Action::Propose {
+        task,
+        attempt,
+        author: "analyst".into(),
+    });
+    lab.change_s013();
+    let (w, tasks, staleness) = lab.read();
+    let rows = problems::collect(&w, Some(&tasks), Some(&staleness), EN);
+    let waiting = rows
+        .iter()
+        .find(|row| row.id.starts_with("assess:"))
+        .unwrap();
+    assert!(
+        waiting.detail.ends_with(headline(EN, Cause::Data)),
+        "{}",
+        waiting.detail
+    );
+    assert!(waiting.page.is_err());
+}
+
+#[test]
 fn a_renamed_project_is_not_told_as_a_change_of_data() {
     let mut lab = Lab::new();
     let (task, attempt) = lab.queue(lab.s013());
@@ -250,6 +281,7 @@ fn a_renamed_project_is_not_told_as_a_change_of_data() {
     assert_eq!(cards[0].cause, Cause::Description);
     assert_eq!(cards[0].differs(), Some(false));
     assert!(!headline(EN, cards[0].cause).contains("data"));
+    assert_eq!(outdated(Some(&staleness), &task), None);
     assert!(stale_rows(&w, &tasks, &staleness).is_empty());
 }
 

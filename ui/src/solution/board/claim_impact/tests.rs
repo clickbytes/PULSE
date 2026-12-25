@@ -107,6 +107,11 @@ fn typed_range_must_be_readable_and_narrower() {
     assert_eq!(choose("-0.03", ""), Choice::NotNarrower);
 }
 
+#[test]
+fn a_chosen_range_becomes_the_scope_of_a_draft() {
+    assert_eq!(narrow::scope_text((-0.01, 0.005)), "s ∈ [-0.01, 0.005]");
+}
+
 /// A check of S013 as it was run and answered on `w`.
 fn answered(w: &Workspace) -> Task {
     let target = FrozenSample::from_experiment(w, "seed-grid", "fine", "S013").unwrap();
@@ -186,4 +191,21 @@ fn a_changed_limit_lists_the_check_with_its_saved_and_present_answer() {
         &row.recomputed,
         Recomputed::Computed { observation } if observation.threshold == 0.5
     ));
+}
+
+#[test]
+fn a_grid_wider_than_the_points_is_told_apart_from_them() {
+    let mut w = demo_with(None);
+    let evaluation = &mut w.view.experiments.get_mut("seed-grid").unwrap().evaluation;
+    evaluation.declared_grid = Some(pulse::rules::Grid {
+        start: -1.0,
+        step: 0.5,
+        end: 1.0,
+    });
+    let i = impact(&w, "seed-grid");
+    assert_eq!(i.grid, Some((-1.0, 1.0)));
+    assert_eq!(i.sampled, Some((-0.02, 0.02)));
+    let lines = range_lines(Lang(false), &i);
+    assert!(lines[0].starts_with("The declared grid") && lines[0].contains("1"));
+    assert!(lines[1].starts_with("The points") && lines[1].contains("0.02"));
 }

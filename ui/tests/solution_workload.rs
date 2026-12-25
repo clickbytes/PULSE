@@ -194,6 +194,7 @@ fn seed_local_work(root: &Path, w: &Workspace) {
                     decision: Decision::Accept,
                     reviewer: "Fixture reviewer".into(),
                     reason: "Synthetic evidence matches the frozen input".into(),
+                    record: Default::default(),
                 },
             )
             .unwrap();

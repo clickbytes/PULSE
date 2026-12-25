@@ -77,6 +77,7 @@ pub(super) fn seed_named_target(store: &mut VerificationStore, suffix: &str, tar
                 decision: Decision::Accept,
                 reviewer: "Reviewer".into(),
                 reason: "Frozen observation checked.".into(),
+                record: Default::default(),
             },
         )
         .unwrap();

@@ -128,6 +128,7 @@ fn latest_action(
                             decision,
                             reviewer: actor.into(),
                             reason: note.trim().into(),
+                            record: Default::default(),
                         });
                     }
                 }

@@ -25,6 +25,8 @@ const USAGE: &str = "pulse <command> [options]
   verify audit DB --id HANDOFF
   verify run|retry|propose|accept|dismiss DB --id ID --task TASK --attempt ATTEMPT
          [--actor NAME] [--finding FINDING --reason TEXT]
+         [--reviewed raw_data,analysis,interpretation] [--meaning reviewed|approved|authored]
+         [--result no_issues_found|issues_found] [--issue TEXT]
   solution path <file> --map FILE --select FROM --to TO [--direction outgoing|incoming|both] [--kind LIST] [--max-depth N] [--max-nodes N] [--max-edges N] [--journal FILE --at SEQUENCE]
   solution lineage <file> [--map FILE] [--replay] --experiment ID [--view NAME [--against NAME]]
   solution history <file> [--map FILE] [--replay] --experiment ID [--run RUN-ID]

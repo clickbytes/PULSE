@@ -33,6 +33,8 @@ impl Draft {
             question: question.unwrap_or_else(|| AuthoredQuestion {
                 id: String::new(),
                 text: String::new(),
+                name: None,
+                summary: None,
             }),
             protocol_on: protocol.is_some(),
             protocol_id: protocol.map_or_else(String::new, |p| p.id.clone()),
@@ -281,6 +283,9 @@ pub(super) fn study(
                         repo,
                         manifest: String::new(),
                         dataset: String::new(),
+                        name: None,
+                        summary: None,
+                        claim: None,
                         lineage: None,
                         history: None,
                     },

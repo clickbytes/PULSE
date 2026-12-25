@@ -1,16 +1,16 @@
 //! What this load read and calculated, what was opened and what the stores record.
 //! Only the review journal records times; everything else is shown in order, without one.
 use super::*;
+mod stores;
 #[cfg(test)]
 mod tests;
-use super::decisions::{
-    decision_word, endpoint_project, in_scope, journal, number, observation_line, role_word, utc,
-};
-use super::todo::{check_place, subject};
+use super::decisions::{journal_loaded, no_journal};
 use experiment::{history::HistoryProjection, Experiment};
 use pulse::command::{ExperimentFocus, Location};
+use pulse::rules::Method;
 use pulse::solution::relations::RelationshipIndex;
 use pulse::verification::Task;
+use stores::{recorded, store};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Tag {
@@ -30,7 +30,7 @@ impl Tag {
             Self::Missing => l.t("missing", "brak"),
             Self::Check => l.t("check", "obliczenie"),
             Self::Note => l.t("note", "uwaga"),
-            Self::Opened => l.t("opened", "otwarto"),
+            Self::Opened => l.t("record opened", "otwarto rekord"),
             Self::Store => l.t("check database", "baza sprawdzeń"),
             Self::Journal => l.t("review journal", "dziennik ocen"),
         }
@@ -261,6 +261,14 @@ fn evaluated(l: Lang, w: &SolutionView, experiment: &Experiment, lines: &mut Vec
         None => {}
     }
     let unit = evaluation.method.unit();
+    // The stored figure is the largest magnitude; for a budget that can be a value under it.
+    let largest = match evaluation.method {
+        Method::ExpV1 => l.t("largest difference", "największa różnica"),
+        Method::BudgetV1 => l.t(
+            "largest gap to budget, over or under",
+            "największa odległość od budżetu, w górę lub w dół",
+        ),
+    };
     for (name, view) in &evaluation.views {
         let over = view.exceedances.len();
         let grid = view
@@ -285,6 +293,7 @@ fn evaluated(l: Lang, w: &SolutionView, experiment: &Experiment, lines: &mut Vec
                 ..Default::default()
             },
         );
+        let (most, limit) = figures::pair(view.max_abs, evaluation.threshold);
         lines.push(
             Line::new(
                 Tag::Check,
@@ -297,9 +306,9 @@ fn evaluated(l: Lang, w: &SolutionView, experiment: &Experiment, lines: &mut Vec
                     l.t("rule", "reguła"),
                     evaluation.method.id(),
                     l.t("limit", "granica"),
-                    number(evaluation.threshold),
-                    l.t("largest difference", "największa różnica"),
-                    number(view.max_abs),
+                    limit,
+                    largest,
+                    most,
                     l.t("over the limit", "ponad granicą"),
                     l.t("within the limit", "w granicy"),
                     view.ids.len().saturating_sub(over),
@@ -339,80 +348,6 @@ fn opened(l: Lang, from: &Sources<'_>, lines: &mut Vec<Line>) {
     }
 }
 
-fn store(l: Lang, from: &Sources<'_>, lines: &mut Vec<Line>) {
-    for task in from.tasks {
-        let subject = subject(l, from.w, &task.target);
-        if !in_scope(from.scope, subject.project.as_deref()) {
-            continue;
-        }
-        for attempt in &task.attempts {
-            let mut add = |text: String| {
-                lines.push(
-                    Line::new(
-                        Tag::Store,
-                        format!("{} · {text}", subject.title),
-                        check_place(l, &task.id, &attempt.id),
-                    )
-                    .open(subject.page.clone()),
-                );
-            };
-            add(format!(
-                "{}: {}",
-                l.t("queued by", "zlecił(a)"),
-                attempt.requested_by
-            ));
-            if let Some(observation) = &attempt.observation {
-                add(format!(
-                    "{}: {}",
-                    l.t("check run", "wykonane sprawdzenie"),
-                    observation_line(l, observation)
-                ));
-            }
-            if let Some(finding) = &attempt.finding {
-                add(format!(
-                    "{}: {}",
-                    l.t("finding proposed by", "ustalenie zaproponował(a)"),
-                    finding.author
-                ));
-            }
-            if let Some(assessment) = &attempt.assessment {
-                add(format!(
-                    "{} · {} · {}",
-                    decision_word(l, assessment.decision),
-                    assessment.reviewer,
-                    assessment.reason
-                ));
-            }
-        }
-    }
-}
-
-fn recorded(l: Lang, from: &Sources<'_>, lines: &mut Vec<Line>) {
-    for (claim, entry) in journal(from.graph) {
-        let project = endpoint_project(from.w, &claim);
-        if !in_scope(from.scope, project.as_deref()) {
-            continue;
-        }
-        let target = TreeTarget::Document(claim.key.clone());
-        lines.push(
-            Line::new(
-                Tag::Journal,
-                format!(
-                    "#{} · {} · {} · {} · {}",
-                    entry.sequence,
-                    utc(entry.occurred_at),
-                    entry.reviewer,
-                    role_word(l, entry.role),
-                    entry.reason
-                ),
-                format!("{} · {}", entry.id, claim.key),
-            )
-            .at(&claim.revision)
-            .open(explorer::open_page(from.w, &target)),
-        );
-    }
-}
-
 pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     let l = b.l;
     let id = ui.make_persistent_id("log-shows-provenance");
@@ -447,14 +382,17 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         },
     );
     ui.weak(l.t(
-        "No time is shown unless one is recorded. Reading and calculating come first, then pages opened, then the check database, then the review journal. The check database records the order within a task, not between tasks.",
-        "Czas widać tylko tam, gdzie go zapisano. Najpierw odczyty i obliczenia, potem otwarte strony, baza sprawdzeń i dziennik ocen. Baza sprawdzeń zapisuje kolejność w obrębie zadania, nie między zadaniami.",
+        "No time is shown unless one is recorded. Reading and calculating come first, then records opened, then the check database, then the review journal. The check database records the order within a task, not between tasks.",
+        "Czas widać tylko tam, gdzie go zapisano. Najpierw odczyty i obliczenia, potem otwarte rekordy, baza sprawdzeń i dziennik ocen. Baza sprawdzeń zapisuje kolejność w obrębie zadania, nie między zadaniami.",
     ));
     if tasks.is_none() {
         ui.weak(l.t(
             "No check database is open, so its actions are not listed.",
             "Nie otwarto bazy sprawdzeń, więc brakuje jej działań.",
         ));
+    }
+    if !journal_loaded(w, graph) {
+        ui.weak(no_journal(l));
     }
     let range = widgets::page(ui, l, "work-log", lines.len());
     for (index, line) in lines

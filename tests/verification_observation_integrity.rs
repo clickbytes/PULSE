@@ -85,6 +85,7 @@ fn same_band_corruption_blocks_check_editorial_and_recipient_use_but_allows_retr
         decision: Decision::Accept,
         reviewer: "reviewer".into(),
         reason: "checked original data".into(),
+        record: Default::default(),
     };
     store.execute("a", &accept).unwrap();
     let proposal = HandoffAction::ProposeExperiment {

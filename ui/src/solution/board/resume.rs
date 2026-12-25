@@ -341,6 +341,7 @@ pub(super) fn start(
     target: Option<&Page>,
     changes: Option<&Changes>,
     basis: &Basis,
+    head: impl FnOnce(&mut Ui),
 ) -> Option<(Page, egui::Id)> {
     crate::widgets::record_title(ui, PageKind::Start.title(l));
     ui.weak(format!(
@@ -358,7 +359,13 @@ pub(super) fn start(
         if button.clicked() {
             next = Some((page.clone(), button.id));
         }
+    } else {
+        ui.weak(l.t(
+            "No place to continue from is saved yet",
+            "Nie zapisano jeszcze miejsca, od którego można wznowić",
+        ));
     }
+    head(ui);
     card(ui, l.t("What changed", "Co się zmieniło"), |ui| {
         if let Some(changes) = changes {
             ui.weak(basis.title(l));

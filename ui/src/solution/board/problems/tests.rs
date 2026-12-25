@@ -1,4 +1,4 @@
-use super::*;
+use super::{view, *};
 use pulse::{
     solution::{Mapping, Workspace},
     verification::{Attempt, Observation, ProposedFinding},
@@ -121,6 +121,32 @@ fn a_check_can_be_queued_once_and_then_waits_for_a_judgement() {
         Ok(Act::Open(Page::Workspace(PageKind::Review, _)))
     ));
     assert!(act(row(&rows, S013), "queue").is_err());
+}
+
+#[test]
+fn rows_are_made_again_only_for_another_language_or_read() {
+    let w = demo(|_, _| {});
+    let target = FrozenSample::from_experiment(&w, "seed-grid", "fine", "S013").unwrap();
+    let mut tasks = vec![Task {
+        id: "task:q".into(),
+        attempts: vec![Attempt {
+            id: "attempt:q".into(),
+            requested_by: "Analyst".into(),
+            observation: None,
+            finding: None,
+            assessment: None,
+        }],
+        target,
+    }];
+    let made = |tasks: &[Task], polish| view::made(&w, Some(tasks), None, Lang(polish));
+    let first = made(&tasks, false);
+    assert_eq!(first, made(&tasks, false));
+    assert_ne!(first, made(&tasks, true));
+    tasks[0].attempts[0].finding = Some(ProposedFinding {
+        id: "finding:q".into(),
+        author: "Analyst".into(),
+    });
+    assert_ne!(first, made(&tasks, false));
 }
 
 #[test]

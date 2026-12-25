@@ -3,12 +3,19 @@ use super::*;
 use pulse::{
     command::ExperimentFocus,
     rules::{Method, SampleInput},
+    solution::staleness::Staleness,
 };
 
-pub(super) fn collect(rows: &mut Vec<Row>, w: &SolutionView, tasks: Option<&[Task]>, l: Lang) {
-    recomputed(rows, w, tasks, l);
-    measured(rows, w, tasks, l);
-    waiting(rows, w, tasks.unwrap_or_default(), l);
+pub(super) fn collect(
+    rows: &mut Vec<Row>,
+    w: &SolutionView,
+    tasks: Option<&[Task]>,
+    staleness: Option<&Staleness>,
+    l: Lang,
+) {
+    recomputed(rows, w, tasks, staleness, l);
+    measured(rows, w, tasks, staleness, l);
+    waiting(rows, w, tasks.unwrap_or_default(), staleness, l);
 }
 
 /// Enough decimals to keep the value visibly apart from the limit.
@@ -103,7 +110,13 @@ fn widest(exp: &experiment::Experiment, sample: &str) -> Option<(Point, Page)> {
     sample_page(exp, name, sample)
 }
 
-fn recomputed(rows: &mut Vec<Row>, w: &SolutionView, tasks: Option<&[Task]>, l: Lang) {
+fn recomputed(
+    rows: &mut Vec<Row>,
+    w: &SolutionView,
+    tasks: Option<&[Task]>,
+    staleness: Option<&Staleness>,
+    l: Lang,
+) {
     for exp in w.view.experiments.values() {
         let key = workbench::ClaimKey::new(exp);
         let claim = &exp.evaluation.claim;
@@ -192,7 +205,7 @@ fn recomputed(rows: &mut Vec<Row>, w: &SolutionView, tasks: Option<&[Task]>, l: 
             }
             actions.push(uses(w, l, &TreeTarget::Claim(key.clone())));
             actions.push(narrow(l));
-            actions.extend(from_point(w, tasks, l, point));
+            actions.extend(from_point(w, tasks, staleness, l, point));
             actions.push(review(l, &exp.node));
             rows.push(Row {
                 id: format!("over:{}:{id}", exp.id),
@@ -231,7 +244,7 @@ fn recomputed(rows: &mut Vec<Row>, w: &SolutionView, tasks: Option<&[Task]>, l: 
                 uses(w, l, &TreeTarget::Claim(key.clone())),
                 narrow(l),
             ];
-            actions.extend(from_point(w, tasks, l, point));
+            actions.extend(from_point(w, tasks, staleness, l, point));
             actions.push(review(l, &exp.node));
             rows.push(Row {
                 id: format!("challenge:{}:{}", exp.id, relation.source),
@@ -274,7 +287,13 @@ pub(in crate::solution::board) fn document_page(doc: &Document, key: &str, sampl
 }
 
 /// Values of a record's measurement file that are over the limit written in that file.
-fn measured(rows: &mut Vec<Row>, w: &SolutionView, tasks: Option<&[Task]>, l: Lang) {
+fn measured(
+    rows: &mut Vec<Row>,
+    w: &SolutionView,
+    tasks: Option<&[Task]>,
+    staleness: Option<&Staleness>,
+    l: Lang,
+) {
     for (series_key, consumers) in &w.view.consumers {
         let Some((series, key)) = w.view.series.get(series_key).zip(consumers.first()) else {
             continue;
@@ -303,7 +322,7 @@ fn measured(rows: &mut Vec<Row>, w: &SolutionView, tasks: Option<&[Task]>, l: La
                 ),
                 uses(w, l, &target),
             ];
-            actions.extend(from_point(w, tasks, l, Some(point)));
+            actions.extend(from_point(w, tasks, staleness, l, Some(point)));
             actions.push(review(l, &doc.node));
             rows.push(Row {
                 id: format!("over:{series_key}:{sample}"),
@@ -329,7 +348,13 @@ fn measured(rows: &mut Vec<Row>, w: &SolutionView, tasks: Option<&[Task]>, l: La
 }
 
 /// Local checks with a proposed finding that nobody has assessed yet.
-fn waiting(rows: &mut Vec<Row>, w: &SolutionView, tasks: &[Task], l: Lang) {
+fn waiting(
+    rows: &mut Vec<Row>,
+    w: &SolutionView,
+    tasks: &[Task],
+    staleness: Option<&Staleness>,
+    l: Lang,
+) {
     for task in tasks.iter().filter(|task| ours(w, &task.target)) {
         let Some(attempt) = task.attempts.last() else {
             continue;
@@ -340,7 +365,7 @@ fn waiting(rows: &mut Vec<Row>, w: &SolutionView, tasks: &[Task], l: Lang) {
             continue;
         };
         let sample = task.target.sample();
-        let current = task.target.matches_workspace(w);
+        let changed = old_results::outdated(staleness, &task.id);
         let (node, page) = match task.target.experiment() {
             Some(frozen) => {
                 let pin = &frozen.selection;
@@ -382,12 +407,17 @@ fn waiting(rows: &mut Vec<Row>, w: &SolutionView, tasks: &[Task], l: Lang) {
             l.t("proposed by", "zaproponował(a)"),
             finding.author
         );
-        if !current {
+        let note = match changed {
+            Some(cause) => Some(old_results::headline(l, cause)),
+            None if staleness.is_none() => Some(l.t(
+                "not compared with the current files",
+                "nie porównano z bieżącymi plikami",
+            )),
+            None => None,
+        };
+        if let Some(note) = note {
             detail.push_str(" · ");
-            detail.push_str(l.t(
-                "the inputs have changed since",
-                "dane wejściowe od tego czasu się zmieniły",
-            ));
+            detail.push_str(note);
         }
         rows.push(Row {
             id: format!("assess:{}:{}", task.id, attempt.id),
@@ -398,7 +428,7 @@ fn waiting(rows: &mut Vec<Row>, w: &SolutionView, tasks: &[Task], l: Lang) {
                 l.t("waits for your judgement", "czeka na twoją ocenę")
             ),
             detail,
-            page: page.filter(|_| current).ok_or_else(|| {
+            page: page.filter(|_| changed.is_none()).ok_or_else(|| {
                 l.t(
                     "The current files no longer match what was checked",
                     "Bieżące pliki nie są już tymi, które sprawdzono",

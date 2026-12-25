@@ -60,7 +60,7 @@ fn seed_claim_shows_its_wording_status_and_both_results() {
             ("F-057", "challenges", "S013", 17, Some(17)),
         ]
     );
-    assert!(s.no_separate);
+    assert_eq!(s.no_separate, Some(Unconfirmed::SameAsDisagreeing));
 }
 
 #[test]
@@ -96,9 +96,40 @@ fn claim_without_history_invents_no_status_scope_or_results() {
     let s = summary(&w, Some(&[]), &key).unwrap();
     assert_eq!(s.history, History::Missing);
     assert!(s.step.is_none() && s.since.is_none() && s.scope.is_none());
-    assert!(s.findings.is_empty() && !s.no_separate);
+    assert!(s.findings.is_empty() && s.no_separate.is_none());
     assert!(s.changed_after.is_none());
     assert_eq!(s.checks, Some((0, 0)));
+}
+
+#[test]
+fn one_supporting_result_is_never_a_separate_confirmation() {
+    let row = |role: &str, run: &str| Finding {
+        relation: Relation {
+            finding: format!("F-{run}"),
+            role: role.into(),
+            qualification: String::new(),
+        },
+        run: run.into(),
+        view: "fine".into(),
+        points: 1,
+        of: None,
+        shared_with: None,
+    };
+    assert_eq!(
+        unconfirmed(&[row("supports", "a")]),
+        Some(Unconfirmed::OneResult)
+    );
+    assert_eq!(
+        unconfirmed(&[row("supports", "a"), row("supports", "b")]),
+        None
+    );
+    let mut same = row("supports", "b");
+    same.shared_with = Some("a".into());
+    assert_eq!(
+        unconfirmed(&[row("supports", "a"), same]),
+        Some(Unconfirmed::SameData)
+    );
+    assert_eq!(unconfirmed(&[row("challenges", "a")]), None);
 }
 
 #[test]

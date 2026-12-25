@@ -82,6 +82,7 @@ impl Demo {
                     decision: Decision::Accept,
                     reviewer: "reviewer".into(),
                     reason: "checked fixture".into(),
+                    record: Default::default(),
                 },
             )
             .unwrap();

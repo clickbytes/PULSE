@@ -115,6 +115,7 @@ fn finding(
                 decision,
                 reviewer: "reviewer".into(),
                 reason: reason.into(),
+                record: Default::default(),
             },
         )
         .unwrap();

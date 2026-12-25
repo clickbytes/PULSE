@@ -83,7 +83,10 @@ pub(super) struct Impact {
     pub links: Vec<Link>,
     /// The present range of positions; `None` when points have no position.
     pub range: Option<(f64, f64)>,
-    pub check_points: Vec<Point>,
+    /// The ends of the declared grid. A narrower range is measured against them when written.
+    pub grid: Option<(f64, f64)>,
+    /// The first and last position that a point of the data file has.
+    pub sampled: Option<(f64, f64)>,
     pub inputs: Inputs,
     /// Findings on the same data that include a check of this claim.
     pub shared: Vec<SharedInput>,
@@ -147,22 +150,57 @@ fn links(experiment: &Experiment, summary: &Summary) -> Vec<Link> {
         .collect()
 }
 
-fn range(experiment: &Experiment) -> Option<(f64, f64)> {
+/// The ends of the declared grid and of the positions of the points; neither without positions.
+type Range = Option<(f64, f64)>;
+
+fn ends(experiment: &Experiment) -> (Range, Range) {
     let evaluation = &experiment.evaluation;
     let positions: Option<Vec<f64>> = evaluation
         .samples
         .values()
         .map(|sample| position(sample.input))
         .collect();
-    let positions = positions.filter(|positions| !positions.is_empty())?;
-    Some(match evaluation.declared_grid {
-        Some(grid) => (grid.start, grid.end),
-        None => positions
-            .iter()
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
-                (low.min(*at), high.max(*at))
-            }),
-    })
+    let Some(positions) = positions.filter(|positions| !positions.is_empty()) else {
+        return (None, None);
+    };
+    let sampled = positions
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
+            (low.min(*at), high.max(*at))
+        });
+    let grid = evaluation.declared_grid.map(|grid| (grid.start, grid.end));
+    (grid, Some(sampled))
+}
+
+/// Where the grid is declared and where the points are, said apart.
+pub(super) fn range_lines(l: Lang, impact: &Impact) -> Vec<String> {
+    let line = |words: &str, (from, to): (f64, f64)| {
+        format!(
+            "{words} s = {} {} s = {}.",
+            versions::number(from),
+            l.t("to", "do"),
+            versions::number(to)
+        )
+    };
+    let grid = impact.grid.map(|ends| {
+        line(
+            l.t(
+                "The declared grid runs from",
+                "Zadeklarowana siatka biegnie od",
+            ),
+            ends,
+        )
+    });
+    let sampled = impact.sampled.map(|ends| {
+        line(
+            l.t(
+                "The points in the data file run from",
+                "Punkty w pliku danych biegną od",
+            ),
+            ends,
+        )
+    });
+    grid.into_iter().chain(sampled).collect()
 }
 
 fn stale(staleness: &Staleness, task: &Task) -> Option<Stale> {
@@ -202,6 +240,7 @@ pub(super) fn collect(
 ) -> Option<Impact> {
     let experiment = key.resolve(w)?;
     let summary = claim_page::summary(w, tasks, key)?;
+    let (grid, sampled) = ends(experiment);
     let own = tasks.map(|tasks| versions::checks(w, experiment, tasks));
     let inputs = match (&own, staleness) {
         (Some(own), Some(_)) if own.is_empty() => Inputs::NoChecks,
@@ -215,16 +254,6 @@ pub(super) fn collect(
         _ => Inputs::NotRead,
     };
     let own = own.unwrap_or_default();
-    let mut check_points: Vec<Point> = Vec::new();
-    for frozen in own.iter().filter_map(|task| task.target.experiment()) {
-        let point = Point {
-            id: frozen.selection.sample.clone(),
-            at: position(frozen.input()),
-        };
-        if frozen.selection.claim.revision == summary.revision && !check_points.contains(&point) {
-            check_points.push(point);
-        }
-    }
     let shared = staleness.map_or_else(Vec::new, |staleness| {
         staleness
             .shared
@@ -259,8 +288,9 @@ pub(super) fn collect(
         .collect();
     Some(Impact {
         links: links(experiment, &summary),
-        range: range(experiment),
-        check_points,
+        range: grid.or(sampled),
+        grid,
+        sampled,
         inputs,
         shared,
         neighbours,

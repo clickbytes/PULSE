@@ -1,4 +1,5 @@
 use super::{
+    review_page::ReviewKey,
     workbench::{ClaimKey, TreeTarget},
     *,
 };
@@ -12,6 +13,7 @@ pub(in crate::solution) enum Page {
     ClaimCompare(ClaimKey),
     ClaimImpact(ClaimKey),
     Finding(ClaimKey, String),
+    Review(ReviewKey),
     Run(ClaimKey, lineage::HistoryTarget),
     Sample(Location, lineage::HistoryTarget),
     Explorer(TreeTarget, Location),
@@ -25,6 +27,7 @@ impl Page {
             Self::ClaimCompare(_) => PageKind::Compare,
             Self::ClaimImpact(_) => PageKind::Impact,
             Self::Finding(..) => PageKind::Finding,
+            Self::Review(_) => PageKind::Review,
             Self::Run(..) => PageKind::Run,
             Self::Sample(..) => PageKind::Data,
             Self::Explorer(..) => PageKind::Object,
@@ -39,6 +42,7 @@ impl Page {
             | Self::ClaimImpact(key)
             | Self::Finding(key, _)
             | Self::Run(key, _) => &key.node,
+            Self::Review(key) => &key.node,
             Self::Workspace(_, location) | Self::Explorer(_, location) => &location.node,
             Self::Sample(location, _) => &location.node,
         }
@@ -51,6 +55,12 @@ impl Page {
                 format!("{} · {}", self.kind().title(l), key.label())
             }
             Self::Finding(_, id) => id.clone(),
+            Self::Review(key) => format!(
+                "{} · {} {}",
+                PageKind::Review.title(l),
+                l.t("point", "punkt"),
+                key.sample
+            ),
             Self::Run(_, run) => run.run.clone(),
             Self::Sample(location, _) => location.experiment.as_ref().map_or_else(
                 || PageKind::Data.title(l).into(),
@@ -104,6 +114,7 @@ impl Page {
                     | PageKind::Project
                     | PageKind::Review
                     | PageKind::Help
+                    | PageKind::Framework
                     | PageKind::Start
                     | PageKind::Followups
             ) {

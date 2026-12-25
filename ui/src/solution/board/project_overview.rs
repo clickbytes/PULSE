@@ -16,6 +16,16 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
     };
     crate::widgets::record_title(ui, &project.name);
     project_status::show(ui, board.l, board.w, board.start_changes, &loc.node);
+    if let Some(target) = missing_folder::show(ui, board.l, board.w, &loc.node) {
+        board.detail_action = Some((target, explorer::Action::Setup));
+    }
+    let tasks = board.tasks.map(|tasks| tasks.all());
+    let rows = problems::collect(board.w, tasks, board.staleness, board.l);
+    match project_head::show(ui, board.l, board.w, &rows, &loc.node) {
+        Some(project_head::Choice::Open(page, origin)) => board.page_out = Some((page, origin)),
+        Some(project_head::Choice::Attention) => board.panel_request = Some(Panel::Problems),
+        None => {}
+    }
     if let Some(page) = overview(ui, board.l, board.w, &loc.node) {
         board.page_out = Some(page);
     }

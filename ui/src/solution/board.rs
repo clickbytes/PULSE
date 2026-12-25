@@ -10,27 +10,43 @@ mod decisions;
 mod document;
 mod experiments;
 mod explorer;
+mod figures;
 mod formula;
+mod help_page;
+mod history_page;
 mod independence;
 mod lab_overview;
+mod map_page;
+mod measurements;
+mod missing_folder;
 mod old_results;
 mod pages;
+mod parts_overlay;
 mod problems;
+mod project_head;
 mod project_overview;
 mod project_status;
 mod provenance;
+mod record_page;
 mod relationships;
 mod resume;
+mod start_summary;
+pub(super) use start_summary::made_up_runs;
+mod review_page;
+mod review_queue;
 pub(super) use resume::SavedResume;
+mod thing_card;
 mod todo;
 mod trust;
 mod visit_changes;
+mod window_guide;
 mod work_demo;
 mod work_log;
 mod workbench;
 mod workbench_navigation;
 use super::*;
 use navigation::{BoardState, BrowserTarget, Focus, HistoryStep};
+use parts_overlay::PartId;
 use std::collections::BTreeSet;
 use widgets::{action, card, identifier, metric, series, Lang};
 use workbench::TreeTarget;
@@ -72,10 +88,22 @@ struct Board<'a> {
     tasks: Option<&'a checks::state::Tasks>,
     requester: &'a str,
     store_action: Option<pulse::verification::Action>,
+    /// Another action is still running, so a new one would be dropped.
+    busy: bool,
     open_checks: bool,
     staleness: Option<&'a pulse::solution::staleness::Staleness>,
+    layout: &'a workbench_layout::Layout,
+    show_parts_request: bool,
+    /// Record issues and items that need a decision, as the status bar counts them.
+    attention: (usize, usize),
+    /// A panel a page asks the window to show.
+    panel_request: Option<Panel>,
     draft_request: bool,
     draft_sample: Option<pulse::verification::FrozenSample>,
+    /// Study and scope for a claim draft, from a narrower range typed on a page.
+    draft_scope: Option<(String, String)>,
+    /// Completed reads of the check database, and which review journal is attached.
+    reads: (u64, u64),
 }
 
 #[allow(clippy::large_enum_variant)] // one value per frame; boxing buys nothing
@@ -91,6 +119,30 @@ pub(super) fn attention_counts(
     staleness: Option<&pulse::solution::staleness::Staleness>,
 ) -> (usize, usize) {
     problems::counts(w, tasks, staleness)
+}
+
+/// The lab's checks as the files alone answer them, for the status bar.
+pub(super) fn lab_checks(w: &SolutionView, l: Lang) -> Option<String> {
+    let scope = w.manifest.scope(&w.manifest.entry);
+    let rows = checks_overview::collect(w, None, &scope, None);
+    if rows.is_empty() {
+        return None;
+    }
+    let count = |status| rows.iter().filter(|row| row.status == status).count();
+    let within = count(checks_overview::Status::Within);
+    let over = count(checks_overview::Status::Over);
+    Some(format!(
+        "{}: {within} {}, {over} {}, {} {} · {}",
+        l.t("Lab checks", "Sprawdzenia laboratorium"),
+        l.t("within the limit", "w granicach"),
+        l.t("over", "ponad"),
+        rows.len() - within - over,
+        l.t("not done", "niewykonane"),
+        l.t(
+            "from the files, not a saved run",
+            "z plików, nie z zapisanego przebiegu"
+        ),
+    ))
 }
 
 impl Studio {
@@ -152,6 +204,12 @@ impl Studio {
                     }
                 } else {
                     window.apply(action);
+                    if let (true, LayoutCommand::Show(panel)) = (narrow, action) {
+                        self.drawer = panel.place() == Place::Left;
+                        if !self.drawer && window.enlarged() != Some(panel.place()) {
+                            window.apply(LayoutCommand::Enlarge(panel.place()));
+                        }
+                    }
                 }
             }
         }
@@ -179,7 +237,7 @@ impl Studio {
             window.apply(LayoutCommand::Show(*panel));
             if narrow {
                 self.drawer = panel.place() == Place::Left;
-                if !self.drawer {
+                if !self.drawer && window.enlarged() != Some(panel.place()) {
                     window.apply(LayoutCommand::Enlarge(panel.place()));
                 }
             }
@@ -276,12 +334,19 @@ impl Studio {
             can_acknowledge_visit,
             restore_work_focus,
             tasks: self.checks.read_tasks(),
+            reads: (self.checks.reading(), self.reviews.serial()),
             staleness: self.attention.staleness(),
             requester: self.checks.requester(),
             store_action: None,
+            busy: self.pending.is_some(),
             open_checks: false,
+            layout: &initial_layout,
+            show_parts_request: false,
+            attention,
+            panel_request: None,
             draft_request: false,
             draft_sample: None,
+            draft_scope: None,
         };
         let mut next_page = None;
         let mut close_page = None;
@@ -367,7 +432,8 @@ impl Studio {
                 });
             }
         };
-        ui.horizontal_wrapped(|ui| {
+        let mut parts: Vec<(PartId, egui::Rect)> = Vec::new();
+        let top_bar = ui.horizontal_wrapped(|ui| {
             let back = ui
                 .add_enabled(
                     !self.nav.history.is_empty() || workbench.segment.can_step(false),
@@ -401,11 +467,33 @@ impl Studio {
                     }
                 }
             }
-            if widgets::reveal_focus(ui.button(l.t("Palette", "Paleta")))
+            let search = if narrow {
+                l.t("Palette", "Paleta")
+            } else {
+                l.t("Search or type a command", "Szukaj lub wpisz polecenie")
+            };
+            let search = ui.button(search).accessible_name(l.t("Palette", "Paleta"));
+            if widgets::reveal_focus(search)
                 .on_hover_text("Ctrl+P")
                 .clicked()
             {
                 palette.open(ui.ctx(), workbench_palette::Mode::Pages);
+            }
+            if !narrow {
+                let help =
+                    widgets::reveal_focus(ui.button(l.t("Help", "Pomoc"))).on_hover_text("F1");
+                if help.clicked() {
+                    b.page_out = Some((
+                        Page::Workspace(
+                            PageKind::Help,
+                            pulse::command::Location {
+                                node: w.manifest.entry.clone(),
+                                ..Default::default()
+                            },
+                        ),
+                        help.id,
+                    ));
+                }
             }
             let start_label = b
                 .start_changes
@@ -539,6 +627,7 @@ impl Studio {
                         Page::Claim(key) => (key.experiment.as_str(), "claim", ""),
                         Page::ClaimCompare(key) => (key.experiment.as_str(), "claim-compare", ""),
                         Page::ClaimImpact(key) => (key.experiment.as_str(), "claim-impact", ""),
+                        Page::Review(key) => (key.task.as_str(), "review", key.finding.as_str()),
                         Page::Finding(key, finding) => {
                             (key.experiment.as_str(), "finding", finding.as_str())
                         }
@@ -575,6 +664,10 @@ impl Studio {
                             trust::section(b, ui, &TreeTarget::Claim(key.clone()));
                             return;
                         }
+                        Some(Page::Review(key)) => {
+                            review_page::show(b, ui, key);
+                            return;
+                        }
                         Some(Page::ClaimImpact(key)) => {
                             claim_impact::show(b, ui, key);
                             return;
@@ -593,6 +686,7 @@ impl Studio {
                                         Some(ReturnFocus::Link),
                                     ));
                                 }
+                                record_page::section(b, ui, key, finding);
                                 independence::section(b, ui, key, finding);
                                 trust::section(
                                     b,
@@ -618,6 +712,7 @@ impl Studio {
                                         focus,
                                     });
                                 }
+                                record_page::run_section(b, ui, key, target);
                             } else {
                                 ui.label(l.t(
                                     "Declared run unavailable",
@@ -844,6 +939,8 @@ impl Studio {
                 Panel::Changes => visit_changes::show(b, ui),
                 Panel::Checks => checks_overview::show_panel(b, ui),
                 Panel::Review => {
+                    review_queue::show(b, ui);
+                    ui.separator();
                     if ui
                         .button(l.t("Open review page", "Otwórz stronę ocen"))
                         .clicked()
@@ -934,6 +1031,11 @@ impl Studio {
                     b.page_out = primary_page;
                 });
             };
+        parts.push((PartId::TopBar, top_bar.response.rect));
+        let center_kind = active_tab
+            .as_ref()
+            .map_or_else(|| pages::native_page(&self.nav.current).kind(), Page::kind);
+        help_page::track(ui.ctx(), center_kind, b.tree_selection.as_ref());
         let size = ui.available_size();
         let bottom_height = if bottom && !narrow {
             if enlarged == Some(Place::Bottom) {
@@ -946,7 +1048,16 @@ impl Studio {
         };
         if narrow {
             let height = (size.y - 22.).max(20.);
-            ui.allocate_ui_with_layout(
+            let part = if self.drawer {
+                PartId::Panel(window.active(Place::Left))
+            } else if bottom && enlarged == Some(Place::Bottom) {
+                PartId::Panel(bottom_panel)
+            } else if right && enlarged == Some(Place::Right) {
+                PartId::Panel(window.active(Place::Right))
+            } else {
+                PartId::Page(center_kind)
+            };
+            let area = ui.allocate_ui_with_layout(
                 egui::vec2(size.x, height),
                 egui::Layout::top_down(egui::Align::Min),
                 |ui| {
@@ -978,6 +1089,7 @@ impl Studio {
                     }
                 },
             );
+            parts.push((part, area.response.rect));
         } else {
             let side = (size.x * 0.24).clamp(212., 310.);
             let width = |shown, place| {
@@ -1013,19 +1125,26 @@ impl Studio {
             } else {
                 center
             };
+            let (left_panel, right_panel) =
+                (window.active(Place::Left), window.active(Place::Right));
             ui.horizontal_top(|ui| {
-                let mut pane = |width, f: &mut dyn FnMut(&mut Ui)| {
+                let mut pane = |part, width, f: &mut dyn FnMut(&mut Ui)| {
                     let height = (size.y - bottom_height - 18.).max(20.);
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(width, height),
+                    let size = egui::vec2(width, height);
+                    let area = ui.allocate_ui_with_layout(
+                        size,
                         egui::Layout::top_down(egui::Align::Min),
                         |ui| {
-                            ui.set_max_size(egui::vec2(width, height));
+                            ui.set_max_size(size);
                             f(ui);
                         },
                     );
+                    parts.push((
+                        part,
+                        egui::Rect::from_min_size(area.response.rect.min, size),
+                    ));
                 };
-                pane(rail_width, &mut |ui| {
+                pane(PartId::Rail, rail_width, &mut |ui| {
                     egui::ScrollArea::vertical()
                         .id_salt("activity-rail")
                         .show(ui, |ui| {
@@ -1033,7 +1152,7 @@ impl Studio {
                         });
                 });
                 if left {
-                    pane(left_width, &mut |ui| {
+                    pane(PartId::Panel(left_panel), left_width, &mut |ui| {
                         workbench_layout::panel_controls(ui, l, &mut window, Place::Left, PANELS);
                         scroll(ui, "browser", |ui| {
                             render_left(
@@ -1048,23 +1167,23 @@ impl Studio {
                         })
                     });
                 }
-                pane(primary, &mut |ui| {
+                pane(PartId::Page(center_kind), primary, &mut |ui| {
                     content(ui, &mut b, &mut self.lists, &mut self.comparison)
                 });
                 if let Some(item) = &workbench.split {
-                    pane(primary, &mut |ui| {
+                    pane(PartId::Page(item.current.kind()), primary, &mut |ui| {
                         render_secondary(ui, &mut b, item, self.comparison.as_deref())
                     });
                 }
                 if right {
-                    pane(right_width, &mut |ui| {
+                    pane(PartId::Panel(right_panel), right_width, &mut |ui| {
                         workbench_layout::panel_controls(ui, l, &mut window, Place::Right, PANELS);
                         scroll(ui, "provenance", |ui| b.details_or_provenance(ui))
                     });
                 }
             });
             if bottom {
-                ui.allocate_ui_with_layout(
+                let area = ui.allocate_ui_with_layout(
                     egui::vec2(size.x, bottom_height),
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| {
@@ -1075,6 +1194,7 @@ impl Studio {
                         });
                     },
                 );
+                parts.push((PartId::Panel(bottom_panel), area.response.rect));
             }
         }
         match (split_action, workbench.split.as_mut()) {
@@ -1102,18 +1222,47 @@ impl Studio {
         if let Some(item) = utility_page {
             next_page = Some((item, None));
         }
+        let selected_title = b.tree_selection.as_ref().map(|target| {
+            let title = explorer::title(l, w, target);
+            match title.split_once('@') {
+                Some((alias, revision)) => {
+                    format!("{alias}, {} {revision}", l.t("version", "wersja"))
+                }
+                None => title,
+            }
+        });
         let show_work_status = bottom && bottom_panel == Panel::Work
             || page
                 .as_ref()
                 .is_some_and(|page| page.kind() == PageKind::Followups);
         let work_waiting = show_work_status && work_demo::waiting(ui, w, &b.scope_node);
-        if let Some(panel) =
-            workbench_layout::status(ui, l, w, changed_sources, attention, work_waiting)
-        {
+        let status = ui.scope(|ui| {
+            workbench_layout::status(
+                ui,
+                l,
+                w,
+                changed_sources,
+                attention,
+                work_waiting,
+                selected_title,
+            )
+        });
+        parts.push((PartId::Status, status.response.rect));
+        if let Some(panel) = status.inner {
             window.apply(LayoutCommand::Show(panel));
             if narrow {
                 self.drawer = panel.place() == Place::Left;
-                if !self.drawer {
+                if !self.drawer && window.enlarged() != Some(panel.place()) {
+                    window.apply(LayoutCommand::Enlarge(panel.place()));
+                }
+            }
+            ui.ctx().request_repaint();
+        }
+        if let Some(panel) = b.panel_request.take() {
+            window.apply(LayoutCommand::Show(panel));
+            if narrow {
+                self.drawer = panel.place() == Place::Left;
+                if !self.drawer && window.enlarged() != Some(panel.place()) {
                     window.apply(LayoutCommand::Enlarge(panel.place()));
                 }
             }
@@ -1180,17 +1329,32 @@ impl Studio {
         if palette.is_open() {
             if workbench.palette_items.is_empty() {
                 workbench.palette_items = pages::palette_items(w, l, &current, &selected);
+                if can_acknowledge_visit {
+                    workbench.palette_items.push(workbench_palette::Item {
+                        title: l
+                            .t("I have seen these changes", "Widziałem te zmiany")
+                            .into(),
+                        detail: String::new(),
+                        aliases: l
+                            .t("Widziałem te zmiany", "I have seen these changes")
+                            .into(),
+                        action: PaletteAction::SeenChanges,
+                    });
+                }
             }
             command = palette.draw(ui.ctx(), l, &workbench.palette_items);
         } else {
             workbench.palette_items.clear();
         }
+        let mut reload = false;
         if let Some(action) = command {
             let origin = ui.memory(|m| m.focused()).map(ReturnFocus::Button);
             match action {
                 PaletteAction::OpenDocument(key) => b.out = Some(Navigate::Document(key)),
                 PaletteAction::SelectProject(node) => b.out = Some(Navigate::Node(node)),
-                PaletteAction::OpenProjected(page) => next_page = Some((page, origin)),
+                PaletteAction::OpenProjected(page) | PaletteAction::OpenPoint(page) => {
+                    next_page = Some((page, origin))
+                }
                 PaletteAction::OpenPage(
                     PageKind::Claim
                     | PageKind::Impact
@@ -1229,7 +1393,9 @@ impl Studio {
                             }
                             LayoutCommand::Show(panel) => {
                                 self.drawer = false;
-                                window.apply(LayoutCommand::Enlarge(panel.place()));
+                                if window.enlarged() != Some(panel.place()) {
+                                    window.apply(LayoutCommand::Enlarge(panel.place()));
+                                }
                             }
                             _ => {}
                         }
@@ -1275,6 +1441,12 @@ impl Studio {
                     }
                 }
                 PaletteAction::ShowParts => workbench.show_parts = !workbench.show_parts,
+                PaletteAction::OpenSettings => {
+                    self.drafts.shown = false;
+                    self.settings = true;
+                }
+                PaletteAction::Reload => reload = true,
+                PaletteAction::SeenChanges => b.acknowledge_visit = true,
                 PaletteAction::Back => b.out = Some(Navigate::Back),
                 PaletteAction::Forward => b.out = Some(Navigate::Forward),
                 PaletteAction::ClosePage => {
@@ -1305,15 +1477,15 @@ impl Studio {
                 }
             }
         }
+        if b.show_parts_request {
+            workbench.show_parts = true;
+        }
         if workbench.show_parts {
-            egui::Window::new(l.t("Window parts", "Części okna"))
-                .id(ui.make_persistent_id("window-parts"))
-                .open(&mut workbench.show_parts)
-                .show(ui.ctx(), |ui| {
-                    for part in PANELS {
-                        ui.label(part.title(l));
-                    }
-                });
+            if parts_overlay::show(ui, l, &parts) {
+                workbench.show_parts = false;
+            }
+        } else {
+            parts_overlay::closed(ui.ctx());
         }
         if let Some(tab) = close_page {
             if page.as_ref().is_some_and(|active| active.same_tab(&tab)) {
@@ -1337,6 +1509,7 @@ impl Studio {
             open_checks,
             draft_request,
             draft_sample,
+            draft_scope,
             ..
         } = b;
         if let Some((page, origin)) = next_page {
@@ -1362,8 +1535,16 @@ impl Studio {
             self.drawer = false;
             ui.ctx().request_repaint();
         }
+        if widgets::content_asked(ui) && narrow {
+            if let Some(place) = window.enlarged() {
+                window.apply(LayoutCommand::Enlarge(place));
+            }
+        }
         if acknowledge_visit {
             self.acknowledge_workbench_visit(w);
+        }
+        if reload && self.pending.is_none() {
+            self.reload();
         }
         if let Some(action) = store_action {
             self.run_store(w, Some(action));
@@ -1379,6 +1560,11 @@ impl Studio {
             self.settings = false;
             self.checks.shown = false;
             self.inbox.close();
+        }
+        if let Some((study, scope)) = draft_scope.filter(|_| self.replay.is_none()) {
+            if let Err(e) = self.draft_with_scope(w, &study, &scope) {
+                self.error(e)
+            }
         }
         if let Some(sample) = draft_sample {
             if let Err(e) = self.draft_from_finding(w, &sample) {

@@ -102,6 +102,7 @@ fn accepted(
         decision: Decision::Accept,
         reviewer: "reviewer".into(),
         reason: "checked the frozen sample".into(),
+        record: Default::default(),
     };
     store.execute(&format!("{id}-assess"), &assess).unwrap();
     task

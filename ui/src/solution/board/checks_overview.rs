@@ -4,21 +4,22 @@ use super::*;
 use pulse::{
     command::{ExperimentFocus, Location},
     rules::Method,
-    solution::experiment::Experiment,
+    solution::{
+        experiment::Experiment,
+        staleness::{Freshness, Staleness},
+    },
     verification::{CheckResult, Decision, Task},
 };
-use std::collections::BTreeMap;
 use wording::{draw, group_title, tally};
 
 #[cfg(test)]
 mod tests;
 mod wording;
 
-/// Declared in the order of the results queue.
+/// What the check answered; a proposed finding does not change it.
 #[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) enum Status {
     Over,
-    Waiting,
     #[default]
     Unavailable,
     NotRun,
@@ -65,7 +66,10 @@ pub(super) struct Row {
     /// The task's sample, or the worst point of a recomputed view.
     pub sample: Option<String>,
     pub checked: usize,
+    /// Points of the declared grid.
     pub total: Option<usize>,
+    /// Rows of the data file, kept only where no grid is declared.
+    pub file_points: Option<usize>,
     pub over: usize,
     pub value: Option<f64>,
     pub limit: Option<Limit>,
@@ -76,11 +80,30 @@ pub(super) struct Row {
     pub problem: Option<String>,
 }
 
+impl Row {
+    /// A finding is proposed and nobody has assessed it. The result stands beside it.
+    pub(super) fn waiting(&self) -> bool {
+        self.local
+            .as_ref()
+            .is_some_and(|local| local.stage == Stage::Proposed)
+    }
+
+    /// The same however the queue is sorted, so that focus stays on the row.
+    fn id(&self, panel: Panel) -> egui::Id {
+        let task = self.local.as_ref().map(|local| &local.task);
+        egui::Id::unique(("check-row", panel as u8, &self.group, &self.view, task))
+    }
+}
+
+fn row_scope(ui: &mut Ui, panel: Panel, row: &Row, draw: impl FnOnce(&mut Ui)) {
+    ui.scope_builder(egui::UiBuilder::new().scope_id(row.id(panel)), draw);
+}
+
 pub(super) fn collect(
     w: &SolutionView,
     tasks: Option<&[Task]>,
     scope: &BTreeSet<String>,
-    outdated: &BTreeSet<String>,
+    staleness: Option<&Staleness>,
 ) -> Vec<Row> {
     let mut rows = Vec::new();
     for reference in &w.manifest.experiments {
@@ -107,7 +130,7 @@ pub(super) fn collect(
         tasks
             .unwrap_or_default()
             .iter()
-            .filter_map(|task| local(w, task, outdated.contains(task.target.hash())))
+            .filter_map(|task| local(w, task, out_of_date(task, staleness)))
             .filter(|row| row.node.is_empty() || scope.contains(&row.node)),
     );
     rows
@@ -141,11 +164,12 @@ fn recomputed(exp: &Experiment, rows: &mut Vec<Row>) {
             view: Some(name.clone()),
             sample: worst.map(|(_, id, _)| id.clone()),
             checked: view.ids.len(),
-            total: Some(
-                view.coverage
-                    .grid_points_declared
-                    .unwrap_or(e.samples.len()),
-            ),
+            total: view.coverage.grid_points_declared,
+            file_points: view
+                .coverage
+                .grid_points_declared
+                .is_none()
+                .then_some(e.samples.len()),
             over: view.exceedances.len(),
             value: worst.map(|(_, _, value)| value),
             limit: Some(Limit {
@@ -177,7 +201,6 @@ fn local(w: &SolutionView, task: &Task, outdated: bool) -> Option<Row> {
     };
     let status = match result {
         None => Status::NotRun,
-        Some(_) if stage == Stage::Proposed => Status::Waiting,
         Some(CheckResult::AboveThreshold) => Status::Over,
         Some(CheckResult::AtOrBelowThreshold) => Status::Within,
         Some(CheckResult::Unavailable) => Status::Unavailable,
@@ -208,12 +231,7 @@ fn local(w: &SolutionView, task: &Task, outdated: bool) -> Option<Row> {
         row.node = pin.node.clone();
         row.claim = Some((pin.claim.alias.clone(), pin.claim.revision));
         row.view = Some(pin.view.clone());
-        row.total = Some(
-            frozen
-                .coverage
-                .grid_points_declared
-                .unwrap_or(frozen.coverage.samples),
-        );
+        row.total = frozen.coverage.grid_points_declared;
         row.origin = format!("{}/{}", pin.repo, frozen.manifest_input.path);
         if let Some(exp) = w
             .view
@@ -228,6 +246,7 @@ fn local(w: &SolutionView, task: &Task, outdated: bool) -> Option<Row> {
                 .and_then(|view| view.ids.iter().position(|id| id == sample));
             row.open = Some(point_page(exp, &pin.view, sample, rank));
             row.runs = runs(exp, &pin.view, Some(sample));
+            row.file_points = row.total.is_none().then_some(exp.evaluation.samples.len());
         }
     } else if let Some(key) = target.document_key() {
         row.group = key.into();
@@ -237,7 +256,7 @@ fn local(w: &SolutionView, task: &Task, outdated: bool) -> Option<Row> {
             row.record = Some(document.id.clone());
             row.origin = format!("{}/{}", document.repo, document.path);
             if !row.outdated {
-                row.total = document
+                row.file_points = document
                     .measurement
                     .as_ref()
                     .and_then(|series| w.view.series.get(series))
@@ -290,61 +309,23 @@ fn runs(exp: &Experiment, view: &str, sample: Option<&str>) -> Vec<(String, Page
         .collect()
 }
 
-/// Hashes of the pinned targets that differ from what is open. `known` holds the answers already
-/// given for this workspace, so each target is rebuilt once.
-fn outdated(
-    w: &SolutionView,
-    tasks: &[Task],
-    known: &mut BTreeMap<String, bool>,
-) -> BTreeSet<String> {
-    let mut hashes = BTreeSet::new();
-    for task in tasks {
-        let hash = task.target.hash();
-        let differs = match known.get(hash) {
-            Some(differs) => *differs,
-            None => {
-                let differs = !task.target.matches_workspace(w);
-                known.insert(hash.to_owned(), differs);
-                differs
-            }
-        };
-        if differs {
-            hashes.insert(hash.to_owned());
-        }
-    }
-    hashes
+/// The attention projection lists the checks whose inputs are not as recorded; a check it
+/// does not list is current.
+fn out_of_date(task: &Task, staleness: Option<&Staleness>) -> bool {
+    staleness.is_some_and(|staleness| {
+        staleness
+            .for_task(&task.id)
+            .any(|affected| affected.freshness > Freshness::SameBytes)
+    })
 }
 
-#[derive(Clone, Default)]
-struct Answers {
-    workspace: (usize, String),
-    known: BTreeMap<String, bool>,
-}
-
-fn rows(b: &Board<'_>, ui: &mut Ui) -> Vec<Row> {
-    let w = b.w;
+fn rows(b: &Board<'_>) -> Vec<Row> {
     let tasks = b.tasks.map(|tasks| tasks.all());
-    // The address alone can be reused by a later read, so the content digests are part of the key.
-    let mut digests = w.receipt.manifest_hash.clone();
-    for version in w.receipt.versions.values() {
-        digests.push_str(&version.revision);
-    }
-    let workspace = (std::ptr::from_ref(w) as usize, digests);
-    let outdated = ui.data_mut(|data| {
-        let answers = data.get_temp_mut_or_default::<Answers>(egui::Id::unique("checks-outdated"));
-        if answers.workspace != workspace {
-            *answers = Answers {
-                workspace,
-                known: BTreeMap::new(),
-            };
-        }
-        outdated(w, tasks.unwrap_or_default(), &mut answers.known)
-    });
-    collect(w, tasks, &b.scope, &outdated)
+    collect(b.w, tasks, &b.scope, b.staleness)
 }
 
 pub(super) fn show_panel(b: &mut Board<'_>, ui: &mut Ui) {
-    let rows = rows(b, ui);
+    let rows = rows(b);
     header(b, ui, &rows);
     let mut groups: Vec<(&str, Vec<&Row>)> = Vec::new();
     for row in &rows {
@@ -357,27 +338,26 @@ pub(super) fn show_panel(b: &mut Board<'_>, ui: &mut Ui) {
     for (group, members) in &groups[widgets::page(ui, l, "check-groups", groups.len())] {
         let title = group_title(b, members[0]);
         ui.push_id(("check-group", group), |ui| {
-            egui::CollapsingHeader::new(title)
-                .default_open(true)
-                .show(ui, |ui| {
-                    let range = widgets::page(ui, l, ("check-rows", group), members.len());
-                    for (index, row) in members[range].iter().enumerate() {
-                        ui.push_id(index, |ui| draw(b, ui, row, Panel::Checks));
-                    }
-                });
+            widgets::folding(title).default_open(true).show(ui, |ui| {
+                let range = widgets::page(ui, l, ("check-rows", group), members.len());
+                for row in &members[range] {
+                    row_scope(ui, Panel::Checks, row, |ui| draw(b, ui, row, Panel::Checks));
+                }
+            });
         });
     }
     footer(b, ui);
 }
 
 pub(super) fn show_results(b: &mut Board<'_>, ui: &mut Ui) {
-    let mut rows = rows(b, ui);
+    let mut rows = rows(b);
     header(b, ui, &rows);
-    rows.sort_by_key(|row| row.status);
+    // Over the limit first, then what waits for a decision.
+    rows.sort_by_key(|row| (row.status != Status::Over, !row.waiting(), row.status));
     let l = b.l;
     let range = widgets::page(ui, l, "check-results", rows.len());
-    for (index, row) in rows[range].iter().enumerate() {
-        ui.push_id(("check-result", index), |ui| {
+    for row in &rows[range] {
+        row_scope(ui, Panel::Results, row, |ui| {
             ui.strong(group_title(b, row));
             draw(b, ui, row, Panel::Results);
         });
@@ -434,7 +414,7 @@ fn footer(b: &mut Board<'_>, ui: &mut Ui) {
     {
         return;
     }
-    egui::CollapsingHeader::new(l.t("Full experiment view", "Pełny widok eksperymentu"))
+    widgets::folding(l.t("Full experiment view", "Pełny widok eksperymentu"))
         .id_salt("checks-experiment-view")
         .show(ui, |ui| {
             b.experiments(ui);

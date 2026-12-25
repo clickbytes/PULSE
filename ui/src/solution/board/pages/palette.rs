@@ -23,6 +23,12 @@ pub(in crate::solution::board) fn context(
         Page::Workspace(_, loc) | Page::Sample(loc, _) | Page::Explorer(_, loc) => {
             return loc.clone()
         }
+        Page::Review(key) => {
+            return Location {
+                node: key.node.clone(),
+                ..Default::default()
+            }
+        }
         Page::Claim(key)
         | Page::ClaimCompare(key)
         | Page::ClaimImpact(key)
@@ -127,9 +133,13 @@ pub(in crate::solution::board) fn palette_items(
         let key = ClaimKey::new(experiment);
         let detail = format!("{project} · {} / {}", experiment.repo, experiment.id);
         let mut append = |page: Page| {
+            let detail = match stands(l, experiment, &page) {
+                Some(stands) => format!("{detail} · {stands}"),
+                None => detail.clone(),
+            };
             items.push(Item {
                 title: page.title(l, w),
-                detail: detail.clone(),
+                detail,
                 aliases: format!("{} · {}", key.label(), page.kind().title(Lang(!l.0))),
                 action: Action::OpenProjected(page),
             })
@@ -149,7 +159,99 @@ pub(in crate::solution::board) fn palette_items(
             append(Page::Run(key.clone(), target));
         }
     }
+    items.extend(points(w, l));
+    for (english, polish, action) in [
+        ("Settings", "Ustawienia", Action::OpenSettings),
+        ("Check again", "Sprawdź ponownie", Action::Reload),
+    ] {
+        items.push(Item {
+            title: l.t(english, polish).into(),
+            detail: String::new(),
+            aliases: l.t(polish, english).into(),
+            action,
+        });
+    }
     items
+}
+
+/// Every point of every experiment once, in the widest view that holds it.
+fn points(w: &SolutionView, l: Lang) -> Vec<Item> {
+    let mut items = Vec::new();
+    for experiment in w.view.experiments.values() {
+        let project = w
+            .manifest
+            .nodes
+            .iter()
+            .find(|node| node.id == experiment.node)
+            .map_or(experiment.node.as_str(), |node| node.name.as_str());
+        let evaluation = &experiment.evaluation;
+        for (id, sample) in &evaluation.samples {
+            let Some((_, view, rank)) = evaluation
+                .views
+                .iter()
+                .filter_map(|(name, view)| {
+                    let rank = view.ids.iter().position(|row| row == id)?;
+                    Some((view.ids.len(), name, rank))
+                })
+                .max_by_key(|(size, ..)| *size)
+            else {
+                continue;
+            };
+            let value = widgets::residuals::signed(sample.value, evaluation.method.unit());
+            let over = if sample.exceeds {
+                l.t(" · over the limit", " · ponad limitem")
+            } else {
+                ""
+            };
+            items.push(Item {
+                title: id.clone(),
+                detail: format!("{project} · {} · {value}{over}", experiment.id),
+                aliases: String::new(),
+                action: Action::OpenPoint(Page::Workspace(
+                    PageKind::Data,
+                    Location {
+                        node: experiment.node.clone(),
+                        experiment: Some(ExperimentFocus {
+                            id: experiment.id.clone(),
+                            view: view.clone(),
+                            sample: Some(id.clone()),
+                            rank: Some(rank),
+                        }),
+                        ..Default::default()
+                    },
+                )),
+            });
+        }
+    }
+    items
+}
+
+/// What the declared history says about the thing behind a row.
+fn stands(
+    l: Lang,
+    experiment: &pulse::solution::experiment::Experiment,
+    page: &Page,
+) -> Option<&'static str> {
+    let relations = || lineage::claim_findings(experiment);
+    match page {
+        Page::Claim(_) => Some(if relations().any(|row| row.role == "challenges") {
+            l.t("a result disagrees", "jeden wynik się nie zgadza")
+        } else if relations().next().is_some() {
+            l.t("no result disagrees", "żaden wynik nie przeczy")
+        } else {
+            l.t("no result yet", "nie ma jeszcze wyniku")
+        }),
+        Page::Finding(_, finding) => {
+            let role = &relations().find(|row| row.source == *finding)?.role;
+            Some(if role == "supports" {
+                l.t("supports", "wspiera")
+            } else {
+                l.t("disagrees", "przeczy")
+            })
+        }
+        Page::Run(..) => Some(l.t("only described", "tylko opisany")),
+        _ => None,
+    }
 }
 
 pub(in crate::solution::board) fn preview(ui: &mut Ui, l: Lang, w: &SolutionView, page: &Page) {
@@ -194,6 +296,7 @@ pub(in crate::solution::board) fn preview(ui: &mut Ui, l: Lang, w: &SolutionView
                 return;
             }
         }
+        Page::Review(_) => {}
         Page::Workspace(_, loc) | Page::Sample(loc, _) => {
             if let Some(key) = &loc.document {
                 if let Some(doc) = w.view.documents.get(key) {
@@ -264,6 +367,40 @@ fn document_preview(ui: &mut Ui, l: Lang, w: &SolutionView, doc: &Document) {
 mod tests {
     use super::*;
     use experiment::history::HistoryProjection;
+
+    #[test]
+    fn rows_say_what_stands_and_the_two_plain_commands_are_listed() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let examples = root.join("docs/examples/experiments");
+        let mut mapping: Mapping =
+            serde_json::from_slice(&std::fs::read(examples.join("local.json")).unwrap()).unwrap();
+        for source in mapping.values_mut() {
+            source.path = root.join(&source.path);
+        }
+        let workspace = Workspace::load(
+            std::fs::read_to_string(examples.join("history.solution.json")).unwrap(),
+            &mapping,
+        )
+        .unwrap();
+        let lab = Location {
+            node: workspace.manifest.entry.clone(),
+            ..Default::default()
+        };
+        let items = palette_items(&workspace, Lang(false), &lab, &native_page(&lab));
+        let detail = |title| {
+            &items
+                .iter()
+                .find(|item| item.title == title)
+                .unwrap()
+                .detail
+        };
+        assert!(detail("C-017@2").ends_with("a result disagrees"));
+        assert!(detail("F-042").ends_with("supports"));
+        assert!(detail("F-057").ends_with("disagrees"));
+        assert!(detail("RUN-041").ends_with("only described"));
+        assert!(items.iter().any(|item| item.action == Action::OpenSettings));
+        assert!(items.iter().any(|item| item.action == Action::Reload));
+    }
 
     #[test]
     fn lab_catalog_opens_the_exact_scoped_claim_finding_and_run() {

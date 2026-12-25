@@ -16,7 +16,13 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
     let l = b.l;
     let w = b.w;
     let tasks: Option<&[Task]> = b.tasks.map(|tasks| tasks.all());
-    let Some(impact) = collect(w, tasks, b.staleness, key) else {
+    let cached = versions::kept(
+        ui.ctx(),
+        versions::read_with_records(b),
+        ("impact", &key.node, &key.experiment),
+        || collect(w, tasks, b.staleness, key),
+    );
+    let Some(impact) = &*cached else {
         ui.colored_label(theme::AMBER(), l.t("Claim unavailable", "Teza niedostępna"));
         return;
     };
@@ -45,15 +51,37 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
         )
     ));
     ui.weak(&s.statement);
+    let typed: Typed = ui
+        .data(|data| data.get_temp(typed_id(s)))
+        .unwrap_or_default();
+    let range =
+        impact.range.and_then(
+            |present| match narrow::choice(&typed.from, &typed.to, present) {
+                Choice::Range(from, to) => Some((from, to)),
+                _ => None,
+            },
+        );
     ui.horizontal_wrapped(|ui| {
-        if widgets::reveal_focus(ui.button(l.t("Start a claim draft", "Zacznij szkic tezy")))
+        let label = match range {
+            Some(_) => l.t(
+                "Start a claim draft with this range",
+                "Zacznij szkic z tym zakresem",
+            ),
+            None => l.t("Start a claim draft", "Zacznij szkic tezy"),
+        };
+        if widgets::reveal_focus(ui.button(label))
             .on_hover_text(l.t(
-                "Opens the draft form. No link to a result is removed.",
-                "Otwiera formularz szkicu. Żadne powiązanie z wynikiem nie znika.",
+                "Opens the draft form; a chosen range becomes its scope. No link to a result is removed.",
+                "Otwiera formularz szkicu; wybrany zakres staje się jego zakresem. Żadne powiązanie z wynikiem nie znika.",
             ))
             .clicked()
         {
-            b.draft_request = true;
+            match range {
+                Some(range) => {
+                    b.draft_scope = Some((s.node.clone(), narrow::scope_text(range)));
+                }
+                None => b.draft_request = true,
+            }
         }
         link(
             b,
@@ -64,36 +92,40 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
     });
     let mut chosen = None;
     card(ui, l.t("A narrower range", "Węższy zakres"), |ui| {
-        chosen = range_fields(ui, l, &impact);
+        chosen = range_fields(ui, l, impact);
     });
     let title = format!(
         "{} {}",
         l.t("Links of version", "Powiązania wersji"),
         s.revision
     );
-    card(ui, &title, |ui| linked(b, ui, key, &impact, chosen));
+    card(ui, &title, |ui| linked(b, ui, key, impact, chosen));
     let title = format!(
         "{} {}",
         l.t("Stays with version", "Zostaje w wersji"),
         s.revision
     );
-    card(ui, &title, |ui| stays(ui, l, &impact));
+    card(ui, &title, |ui| stays(ui, l, impact));
     card(
         ui,
         l.t(
             "Inputs of saved checks",
             "Dane wejściowe zapisanych sprawdzeń",
         ),
-        |ui| inputs(b, ui, &impact),
+        |ui| inputs(b, ui, impact),
     );
     if !impact.shared.is_empty() {
         card(ui, l.t("Same data", "Te same dane"), |ui| {
-            shared(ui, l, &impact)
+            shared(ui, l, impact)
         });
     }
     card(ui, l.t("Other projects", "Inne projekty"), |ui| {
-        others(ui, l, &impact)
+        others(ui, l, impact)
     });
+}
+
+fn typed_id(s: &Summary) -> egui::Id {
+    egui::Id::unique(("claim-impact-range", &s.experiment, s.revision))
 }
 
 fn range_fields(ui: &mut Ui, l: Lang, impact: &Impact) -> Option<(f64, f64)> {
@@ -105,14 +137,10 @@ fn range_fields(ui: &mut Ui, l: Lang, impact: &Impact) -> Option<(f64, f64)> {
         return None;
     };
     let s = &impact.summary;
-    ui.weak(format!(
-        "{} {} {} {}",
-        l.t("The points run from s =", "Punkty biegną od s ="),
-        versions::number(present.0),
-        l.t("to s =", "do s ="),
-        versions::number(present.1)
-    ));
-    let id = egui::Id::unique(("claim-impact-range", &s.experiment, s.revision));
+    for line in range_lines(l, impact) {
+        ui.weak(line);
+    }
+    let id = typed_id(s);
     let mut typed: Typed = ui.data(|data| data.get_temp(id)).unwrap_or_default();
     widgets::field(
         ui,
@@ -193,7 +221,13 @@ fn linked(
             ));
         }
     }
-    let mentions = &impact.summary.mentions;
+    let s = &impact.summary;
+    let mentions = versions::kept(
+        ui.ctx(),
+        versions::read_of(w),
+        ("mentions", &s.node, &s.alias),
+        || claim_page::mentions(w, &s.node, &s.alias),
+    );
     let pages = widgets::page(ui, l, "claim-impact-mentions", mentions.len());
     for key in &mentions[pages] {
         let Some(doc) = w.view.documents.get(key) else {

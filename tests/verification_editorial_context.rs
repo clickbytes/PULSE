@@ -72,6 +72,7 @@ fn link(
                 decision: Decision::Accept,
                 reviewer: "reader".into(),
                 reason: "checked".into(),
+                record: Default::default(),
             },
         )
         .unwrap();

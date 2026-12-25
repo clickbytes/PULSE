@@ -7,7 +7,6 @@ impl Status {
     pub(super) fn word(self, l: Lang) -> &'static str {
         match self {
             Self::Over => l.t("Over the limit", "Ponad granicą"),
-            Self::Waiting => l.t("Waiting for your decision", "Czeka na twoją decyzję"),
             Self::Unavailable => l.t("Cannot be calculated", "Nie da się policzyć"),
             Self::NotRun => l.t("Not run yet", "Jeszcze nieuruchomione"),
             Self::Within => l.t("Within the limit", "W granicy"),
@@ -17,7 +16,6 @@ impl Status {
     pub(super) fn mark(self, ui: &mut Ui, l: Lang) {
         let (shape, color) = match self {
             Self::Over => ("▲", theme::ROSE()),
-            Self::Waiting => ("◆", theme::AMBER()),
             Self::Unavailable => ("—", ui.visuals().weak_text_color()),
             Self::NotRun => ("○", ui.visuals().weak_text_color()),
             Self::Within => ("✓", theme::GREEN()),
@@ -51,29 +49,39 @@ impl Row {
     }
 
     pub(super) fn coverage(&self, l: Lang) -> String {
-        let queued = self.status == Status::NotRun;
         let checked = self.checked;
-        match (self.total, queued) {
-            (Some(total), true) => format!(
-                "{} {total} · {}",
-                l.t("queued: 1 point of", "w kolejce: 1 punkt z"),
-                l.t("not checked yet", "jeszcze nie sprawdzono")
-            ),
-            (None, true) => l
-                .t(
-                    "queued: 1 point · not checked yet",
-                    "w kolejce: 1 punkt · jeszcze nie sprawdzono",
-                )
-                .into(),
-            (Some(total), false) => format!(
+        // Rows of a file are not all the points there could be; only a declared grid says that.
+        let file = self.file_points.map(|rows| {
+            if l.0 {
+                format!("punktów w pliku: {rows}")
+            } else if rows == 1 {
+                "1 point in the file".into()
+            } else {
+                format!("{rows} points in the file")
+            }
+        });
+        if self.status == Status::NotRun {
+            let queued = l.t("queued: 1 point", "w kolejce: 1 punkt");
+            let unchecked = l.t("not checked yet", "jeszcze nie sprawdzono");
+            return match (self.total, file) {
+                (Some(total), _) => {
+                    format!("{queued} {} {total} · {unchecked}", l.t("of", "z"))
+                }
+                (None, Some(file)) => format!("{queued} · {file} · {unchecked}"),
+                (None, None) => format!("{queued} · {unchecked}"),
+            };
+        }
+        let counted = l.t("points checked:", "sprawdzone punkty:");
+        match (self.total, file) {
+            (Some(total), _) => format!(
                 "{} {checked} {} {total} {}",
                 l.t("checked at", "sprawdzono"),
                 l.t("of", "z"),
                 l.t("points", "punktów")
             ),
-            (None, false) => format!(
-                "{} {checked} · {}",
-                l.t("points checked:", "sprawdzone punkty:"),
+            (None, Some(file)) => format!("{counted} {checked} · {file}"),
+            (None, None) => format!(
+                "{counted} {checked} · {}",
                 l.t(
                     "total number of points not known",
                     "łączna liczba punktów nieznana"
@@ -135,6 +143,30 @@ impl Row {
                 )
             )
         }
+    }
+
+    /// Sets apart the links of rows that lead to the same place.
+    fn link_suffix(&self, l: Lang) -> String {
+        match &self.local {
+            Some(local) => {
+                let id = local.task.trim_start_matches("task:");
+                let short: String = id.trim_start_matches("ui-").chars().take(8).collect();
+                format!("{} {short}", l.t("check", "sprawdzenie"))
+            }
+            None => format!(
+                "{} {}",
+                l.t("view", "widok"),
+                self.view.as_deref().unwrap_or_default()
+            ),
+        }
+    }
+
+    pub(super) fn run_label(&self, l: Lang, run: &str) -> String {
+        format!(
+            "{} {run} · {}",
+            l.t("Show described run", "Pokaż opisany przebieg"),
+            self.link_suffix(l)
+        )
     }
 
     pub(super) fn limit_text(&self, l: Lang) -> Option<String> {
@@ -209,19 +241,30 @@ impl Row {
 }
 
 pub(super) fn tally<'a>(l: Lang, rows: impl Iterator<Item = &'a Row> + Clone) -> String {
+    // An out-of-date check answers for other inputs, so it is counted only as that.
+    let current = rows.clone().filter(|row| !row.outdated);
     let mut parts: Vec<_> = [
         Status::Within,
         Status::Over,
         Status::Unavailable,
         Status::NotRun,
-        Status::Waiting,
     ]
     .into_iter()
     .filter_map(|status| {
-        let count = rows.clone().filter(|row| row.status == status).count();
+        let count = current.clone().filter(|row| row.status == status).count();
         (count > 0).then(|| format!("{count} × {}", status.word(l)))
     })
     .collect();
+    let waiting = current.filter(|row| row.waiting()).count();
+    if waiting > 0 {
+        parts.push(format!(
+            "{}: {waiting}",
+            l.t(
+                "of these waiting for your decision",
+                "w tym czeka na twoją decyzję"
+            )
+        ));
+    }
     let outdated = rows.filter(|row| row.outdated).count();
     if outdated > 0 {
         parts.push(format!(
@@ -258,6 +301,10 @@ pub(super) fn group_title(b: &Board<'_>, row: &Row) -> String {
 pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, row: &Row, panel: Panel) {
     let l = b.l;
     row.status.mark(ui, l);
+    if row.waiting() {
+        let words = l.t("Waiting for your decision", "Czeka na twoją decyzję");
+        ui.colored_label(theme::AMBER(), format!("◆ {words}"));
+    }
     ui.label(row.subject(l));
     ui.label(row.result(l));
     if row.problem.is_none() {
@@ -294,11 +341,7 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, row: &Row, panel: Panel) {
             b.utility_link(ui, panel, &label, page.clone());
         }
         for (run, page) in &row.runs {
-            let label = format!(
-                "{} {run}",
-                l.t("Show described run", "Pokaż opisany przebieg")
-            );
-            b.utility_link(ui, panel, &label, page.clone());
+            b.utility_link(ui, panel, &row.run_label(l, run), page.clone());
         }
     });
     if let Some(local) = &row.local {

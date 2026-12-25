@@ -4,7 +4,10 @@ use super::super::{decisions, independence};
 use super::*;
 use pulse::{
     solution::{
-        experiment::{history::HistoryProjection, Experiment},
+        experiment::{
+            history::{AuthoredRun, HistoryProjection},
+            Experiment,
+        },
         staleness::{FileRole, Freshness, InputRef, Staleness},
     },
     verification::Task,
@@ -25,7 +28,8 @@ pub(super) fn decided(l: Lang, exp: &Experiment) -> Answer {
     let first = steps
         .iter()
         .position(|step| matches!(step.status.as_str(), "Supported" | "Contested"));
-    let mut value = match first.and_then(|at| Some((&steps[at], steps.get(at.checked_sub(1)?)?))) {
+    let before = first.and_then(|at| Some((&steps[at], steps.get(at.checked_sub(1)?)?)));
+    let mut value = match before {
         Some((result, before)) => format!(
             "{} {}, {} {}: “{}”",
             l.t(
@@ -37,10 +41,16 @@ pub(super) fn decided(l: Lang, exp: &Experiment) -> Answer {
             before.id,
             before.text
         ),
+        None if first.is_some() => l
+            .t(
+                "The history lists no step before the first result, so what was decided before it is not written down.",
+                "Historia nie podaje kroku przed pierwszym wynikiem, więc nie zapisano, co ustalono wcześniej.",
+            )
+            .into(),
         None => l
             .t(
-                "The history lists no step before the first result.",
-                "Historia nie podaje kroku przed pierwszym wynikiem.",
+                "The history lists no result step, so what was decided before the results is not written down.",
+                "Historia nie podaje kroku z wynikiem, więc nie zapisano, co ustalono przed wynikami.",
             )
             .into(),
     };
@@ -48,7 +58,11 @@ pub(super) fn decided(l: Lang, exp: &Experiment) -> Answer {
     let previous = versions::previous_revision(exp, &[]);
     let contested =
         previous.and_then(|previous| versions::contested_between(record, previous, revision));
-    let mut state = State::Answered;
+    let mut state = if before.is_some() {
+        State::Answered
+    } else {
+        State::NotRecorded
+    };
     if let Some(since) = previous.and_then(|_| versions::since(record, revision)) {
         value = format!(
             "{value} · {} {}",
@@ -79,6 +93,33 @@ pub(super) fn decided(l: Lang, exp: &Experiment) -> Answer {
     result
 }
 
+/// The name of a run or result, with its experiment when that is another one.
+fn named(here: &Experiment, other: &Experiment, name: &str) -> String {
+    if other.id == here.id {
+        name.into()
+    } else {
+        format!("{name} ({})", other.id)
+    }
+}
+
+/// Runs that the history files in what was read list for the data file of this experiment.
+fn runs_on_file<'a>(
+    w: &'a SolutionView,
+    exp: &Experiment,
+) -> Vec<(&'a Experiment, &'a AuthoredRun)> {
+    w.manifest
+        .experiments
+        .iter()
+        .filter_map(|reference| w.view.experiments.get(&reference.id))
+        .filter(|other| other.evaluation.dataset.sha256 == exp.evaluation.dataset.sha256)
+        .flat_map(|other| {
+            versions::declared(other)
+                .into_iter()
+                .flat_map(move |record| record.runs.iter().map(move |run| (other, run)))
+        })
+        .collect()
+}
+
 pub(super) fn separate(
     l: Lang,
     w: &SolutionView,
@@ -86,9 +127,6 @@ pub(super) fn separate(
     subject: &Subject,
     read: &Read<'_>,
 ) -> Answer {
-    let runs = versions::declared(read.exp)
-        .into_iter()
-        .flat_map(|record| &record.runs);
     let unwritten = l.t(
         "other separate data is not written down",
         "innych osobnych danych nie zapisano",
@@ -107,8 +145,8 @@ pub(super) fn separate(
                 (
                     State::NotRecorded,
                     l.t(
-                        "No other result uses this data file",
-                        "Żaden inny wynik nie korzysta z tego pliku",
+                        "No other result written in a history file uses this data file",
+                        "Żaden inny wynik zapisany w pliku historii nie korzysta z tego pliku",
                     )
                     .to_string(),
                 )
@@ -129,22 +167,23 @@ pub(super) fn separate(
             }
         }
         Subject::Point { sample, .. } => {
-            let users: Vec<_> = runs
-                .filter(|run| {
-                    read.exp
+            let users: Vec<_> = runs_on_file(w, read.exp)
+                .into_iter()
+                .filter(|(other, run)| {
+                    other
                         .evaluation
                         .views
                         .get(&run.view)
                         .is_some_and(|view| view.ids.contains(sample))
                 })
-                .map(|run| run.finding.as_str())
+                .map(|(other, run)| named(read.exp, other, &run.finding))
                 .collect();
             if users.is_empty() {
                 (
                     State::NotRecorded,
                     l.t(
-                        "No result uses this point",
-                        "Żaden wynik nie używa tego punktu",
+                        "No result written in a history file uses this point",
+                        "Żaden wynik zapisany w pliku historii nie używa tego punktu",
                     )
                     .to_string(),
                 )
@@ -164,19 +203,27 @@ pub(super) fn separate(
             }
         }
         Subject::View { .. } | Subject::Dataset(_) | Subject::Claim(_) => {
-            let runs: Vec<_> = runs.collect();
-            let names: Vec<_> = runs.iter().map(|run| run.id.as_str()).collect();
+            let names: Vec<_> = runs_on_file(w, read.exp)
+                .into_iter()
+                .map(|(other, run)| named(read.exp, other, &run.id))
+                .collect();
             match names.len() {
                 0 => (
                     State::NotRecorded,
-                    l.t("No run is written down", "Nie zapisano przebiegu")
-                        .to_string(),
+                    l.t(
+                        "No run on this data file is written in a history file",
+                        "W plikach historii nie zapisano przebiegu na tym pliku danych",
+                    )
+                    .to_string(),
                 ),
                 1 => (
                     State::NotRecorded,
                     format!(
                         "{} {}",
-                        l.t("One run only:", "Tylko jeden przebieg:"),
+                        l.t(
+                            "Only one run is written in a history file:",
+                            "W plikach historii jest tylko jeden przebieg:"
+                        ),
                         names[0]
                     ),
                 ),

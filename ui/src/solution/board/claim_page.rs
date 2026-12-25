@@ -44,6 +44,7 @@ pub(super) struct ViewRow {
 pub(super) struct Summary {
     pub experiment: String,
     pub project: String,
+    pub node: String,
     pub alias: String,
     pub revision: i64,
     pub statement: String,
@@ -55,7 +56,7 @@ pub(super) struct Summary {
     pub method: Method,
     pub threshold: f64,
     pub findings: Vec<Finding>,
-    pub no_separate: bool,
+    pub no_separate: Option<Unconfirmed>,
     pub changed_after: Option<String>,
     pub previous: Option<i64>,
     pub views: Vec<ViewRow>,
@@ -73,8 +74,6 @@ pub(super) struct Summary {
     pub other_wording: bool,
     /// Declared `tests` relations: target, qualification, whether it has a record.
     pub tests: Vec<(String, String, bool)>,
-    /// Keys of this project's records that name the claim.
-    pub mentions: Vec<String>,
 }
 
 impl Summary {
@@ -117,20 +116,66 @@ fn findings(experiment: &Experiment) -> Vec<Finding> {
         .collect()
 }
 
-/// True when every supporting result shares declared inputs with one that disagrees.
-fn no_separate_confirmation(findings: &[Finding]) -> bool {
-    let of_role = |role: &'static str| {
+/// Why the supporting results do not confirm the claim separately.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Unconfirmed {
+    OneResult,
+    SameAsDisagreeing,
+    SameData,
+}
+
+impl Unconfirmed {
+    pub fn text(self, l: Lang) -> &'static str {
+        match self {
+            Self::OneResult => l.t(
+                "Only one result speaks for the claim, so nothing confirms it separately.",
+                "Za tezą przemawia tylko jeden wynik, więc nic go osobno nie potwierdza.",
+            ),
+            Self::SameAsDisagreeing => l.t(
+                "The supporting and the disagreeing results use the same input data, so they are not separate confirmations.",
+                "Wyniki za i przeciw korzystają z tych samych danych, więc nie są osobnymi potwierdzeniami.",
+            ),
+            Self::SameData => l.t(
+                "The supporting results use the same input data, so they are not separate confirmations.",
+                "Wyniki za tezą korzystają z tych samych danych, więc nie są osobnymi potwierdzeniami.",
+            ),
+        }
+    }
+}
+
+/// `None` when nothing supports the claim, or two supporting results declare no shared inputs
+/// and not each of them shares inputs with a disagreeing one.
+fn unconfirmed(findings: &[Finding]) -> Option<Unconfirmed> {
+    let shares = |a: &Finding, b: &Finding| {
+        a.shared_with.as_ref() == Some(&b.run)
+            || b.shared_with.as_ref() == Some(&a.run)
+            || (a.shared_with.is_some() && a.shared_with == b.shared_with)
+    };
+    let supports: Vec<_> = findings
+        .iter()
+        .filter(|finding| finding.relation.role == "supports")
+        .collect();
+    if supports.is_empty() {
+        return None;
+    }
+    let challenged = supports.iter().all(|support| {
         findings
             .iter()
-            .filter(move |finding| finding.relation.role == role)
-    };
-    of_role("supports").next().is_some()
-        && of_role("supports").all(|support| {
-            of_role("challenges").any(|challenge| {
-                challenge.shared_with.as_ref() == Some(&support.run)
-                    || support.shared_with.as_ref() == Some(&challenge.run)
-            })
-        })
+            .any(|other| other.relation.role == "challenges" && shares(support, other))
+    });
+    let separate = supports
+        .iter()
+        .enumerate()
+        .any(|(i, a)| supports[i + 1..].iter().any(|b| !shares(a, b)));
+    if challenged {
+        Some(Unconfirmed::SameAsDisagreeing)
+    } else if supports.len() == 1 {
+        Some(Unconfirmed::OneResult)
+    } else if !separate {
+        Some(Unconfirmed::SameData)
+    } else {
+        None
+    }
 }
 
 pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) -> Option<Summary> {
@@ -155,6 +200,7 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
             .iter()
             .find(|node| node.id == experiment.node)
             .map_or_else(|| experiment.node.clone(), |node| node.name.clone()),
+        node: experiment.node.clone(),
         alias: claim.alias.clone(),
         revision: claim.revision,
         statement: claim.text.clone(),
@@ -171,7 +217,7 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
         grid: evaluation.declared_grid,
         method: evaluation.method,
         threshold: evaluation.threshold,
-        no_separate: no_separate_confirmation(&findings),
+        no_separate: unconfirmed(&findings),
         findings,
         changed_after: record
             .zip(previous)
@@ -241,12 +287,15 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
                 )
             })
             .collect(),
-        mentions: w
-            .view
-            .documents
-            .iter()
-            .filter(|(_, doc)| doc.node == experiment.node && names(&doc.raw, &claim.alias))
-            .map(|(key, _)| key.clone())
-            .collect(),
     })
+}
+
+/// Keys of the project's records that name the claim. Reads every document: keep the answer.
+pub(super) fn mentions(w: &SolutionView, node: &str, alias: &str) -> Vec<String> {
+    w.view
+        .documents
+        .iter()
+        .filter(|(_, doc)| doc.node == node && names(&doc.raw, alias))
+        .map(|(key, _)| key.clone())
+        .collect()
 }

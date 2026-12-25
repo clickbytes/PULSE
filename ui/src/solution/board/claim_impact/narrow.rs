@@ -43,6 +43,11 @@ pub(super) fn choice(from: &str, to: &str, present: (f64, f64)) -> Choice {
     }
 }
 
+/// The scope a draft starts with for a chosen range.
+pub(super) fn scope_text((from, to): (f64, f64)) -> String {
+    format!("s ∈ [{from}, {to}]")
+}
+
 /// The identifiers of the points outside, or `None` when there are no points or
 /// one of them has no position, so nothing can be told.
 pub(super) fn outside(points: &[Point], range: (f64, f64)) -> Option<Vec<&str>> {

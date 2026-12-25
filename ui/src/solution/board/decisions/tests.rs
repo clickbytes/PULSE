@@ -1,4 +1,5 @@
 use super::*;
+use pulse::solution::relations::{EntityKind, EvidenceRole};
 use pulse::solution::timeline::{ReviewChange, ReviewEvent, ReviewJournal};
 use pulse::solution::{Mapping, Workspace};
 use pulse::verification::{Assessment, Attempt, ProposedFinding};
@@ -133,6 +134,7 @@ pub(in crate::solution::board) fn assessed(w: &Workspace, id: &str) -> Task {
         decision: Decision::Accept,
         reviewer: "cyd".into(),
         reason: "Checked the raw row.".into(),
+        record: Default::default(),
     });
     task
 }
@@ -255,6 +257,58 @@ fn journal_entries_in_force_are_listed_and_withdrawn_ones_are_not() {
     assert_eq!(rows[0].date.as_deref(), Some("1970-01-02 00:00 UTC"));
     assert!(rows[0].written.ends_with("#1 · kept"));
     assert!(rows[0].page.is_some());
+}
+
+#[test]
+fn a_judgement_resting_on_its_own_claim_is_called_circular() {
+    let w = demo();
+    let endpoint = |id: &str| {
+        let key = document(&w, "papers", id);
+        let endpoint = w
+            .relationships
+            .endpoints(EntityKind::Document, &key)
+            .next()
+            .cloned()
+            .unwrap();
+        endpoint
+    };
+    let event = |id: &str, sequence, claim: &str, basis: &str| ReviewEvent {
+        id: id.into(),
+        sequence,
+        occurred_at: 86_400,
+        author: "ann".into(),
+        reviewer: "cyd".into(),
+        claim: endpoint(claim),
+        change: ReviewChange::Record {
+            role: EvidenceRole::Supports,
+            basis: vec![endpoint(basis)],
+            reason: "Each cites the other.".into(),
+        },
+    };
+    let journal = ReviewJournal {
+        lab_id: w.manifest.lab_id.clone(),
+        solution_id: w.manifest.solution_id.clone(),
+        events: vec![
+            event("one", 1, "C-0013", "Q-0001"),
+            event("two", 2, "Q-0001", "C-0013"),
+        ],
+    };
+    let graph = journal.graph(&w, u64::MAX).unwrap();
+    let rows = collect(EN, &w, &graph.index, &[], &all(&w));
+    assert_eq!(rows.len(), 2);
+    for row in &rows {
+        assert_eq!(row.status, "Supports · circular basis");
+        assert!(row
+            .concerns
+            .iter()
+            .any(|line| line.contains("not independent evidence")));
+    }
+}
+
+#[test]
+fn the_workspace_links_alone_mean_no_journal_is_loaded() {
+    let w = demo();
+    assert!(!journal_loaded(&w, &w.relationships));
 }
 
 #[test]

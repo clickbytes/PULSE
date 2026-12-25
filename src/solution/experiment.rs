@@ -14,10 +14,30 @@ pub struct ExperimentRef {
     pub repo: String,
     pub manifest: String,
     pub dataset: String,
+    /// A short name a row can show instead of the id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// What the experiment is, in words anyone can follow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub claim: Option<ClaimNaming>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lineage: Option<lineage::LineageNote>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub history: Option<history::HistoryBinding>,
+}
+
+/// Words for one version of the experiment's claim. The claim itself lives in the pinned bundle,
+/// so these are kept here and are shown only while that version is the loaded one.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClaimNaming {
+    pub revision: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

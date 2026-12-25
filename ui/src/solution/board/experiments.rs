@@ -375,6 +375,7 @@ pub(super) fn experiment(
             focus = Some(rank)
         }
     });
+    super::measurements::table(ui, l, exp, cursor);
     if let Some(i) = focus {
         cursor.sample = Some(points[i].id.to_string());
         cursor.rank = Some(range.start + i);

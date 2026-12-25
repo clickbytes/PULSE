@@ -13,7 +13,7 @@ mod stale;
 mod tests;
 mod view;
 pub(super) use decision::{document_page, sample_page};
-pub(super) use view::{name_field, show};
+pub(super) use view::{made, name_field, show};
 
 const FIX: &str = "workbench-problems-fix";
 
@@ -51,7 +51,7 @@ impl Point {
     }
 
     /// Whether a local check of this point with the current inputs is already stored.
-    fn queued(&self, w: &SolutionView, tasks: &[Task]) -> bool {
+    fn queued(&self, w: &SolutionView, tasks: &[Task], staleness: Option<&Staleness>) -> bool {
         tasks
             .iter()
             .filter(|task| ours(w, &task.target))
@@ -70,7 +70,8 @@ impl Point {
                 Self::Document { document, sample } => {
                     task.target.document_key() == Some(document.as_str())
                         && task.target.sample() == sample
-                        && task.target.matches_workspace(w)
+                        && staleness.is_some()
+                        && old_results::outdated(staleness, &task.id).is_none()
                 }
             })
     }
@@ -118,7 +119,7 @@ pub(super) fn collect(
 ) -> Vec<Row> {
     let mut rows = Vec::new();
     record::collect(&mut rows, w, l);
-    decision::collect(&mut rows, w, tasks, l);
+    decision::collect(&mut rows, w, tasks, staleness, l);
     stale::collect(&mut rows, w, tasks, staleness, l);
     rows
 }
@@ -215,6 +216,7 @@ fn narrow(l: Lang) -> Offer {
 fn from_point(
     w: &SolutionView,
     tasks: Option<&[Task]>,
+    staleness: Option<&Staleness>,
     l: Lang,
     point: Option<Point>,
 ) -> [Offer; 2] {
@@ -231,7 +233,7 @@ fn from_point(
                 "Nie otwarto lokalnej bazy sprawdzeń",
             ),
         ),
-        (Some(point), Some(tasks)) if point.queued(w, tasks) => (
+        (Some(point), Some(tasks)) if point.queued(w, tasks, staleness) => (
             None,
             l.t(
                 "This point with these inputs is already in the local check list",

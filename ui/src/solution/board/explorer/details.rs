@@ -1,7 +1,7 @@
 use super::{
     actions::*,
     files::{self, FileUse, SourceStatus},
-    *,
+    names, *,
 };
 use pulse::solution::Provider;
 
@@ -298,6 +298,11 @@ fn resolve(l: Lang, w: &SolutionView, target: &TreeTarget) -> Details {
             }
         }
     }
+    let naming = names::naming(w, target);
+    let words = [naming.name, naming.summary];
+    model
+        .summary
+        .splice(0..0, words.into_iter().flatten().map(str::to_owned));
     model
 }
 
@@ -413,6 +418,32 @@ fn research_details(model: &mut Details, l: Lang, w: &SolutionView, target: &Tre
     }
 }
 
+/// A loaded experiment's data passed the fingerprint check of its description file.
+fn dataset_file(
+    model: &mut Details,
+    l: Lang,
+    id: &str,
+    exp: &pulse::solution::experiment::Experiment,
+) {
+    model.summary.push(format!(
+        "{} {} · {} {} · {}",
+        l.t("Data set", "Zbiór danych"),
+        exp.evaluation.dataset.alias,
+        exp.evaluation.samples.len(),
+        l.t("rows", "wierszy"),
+        l.t(
+            "matches the fingerprint in its description file",
+            "zgodny z odciskiem z pliku opisu"
+        )
+    ));
+    model.links.push((
+        l.t("Open the chart and table", "Otwórz wykres i tabelę")
+            .into(),
+        TreeTarget::Experiment(id.into()),
+        Action::OpenRelated(PageKind::Data),
+    ));
+}
+
 fn file_details(model: &mut Details, l: Lang, w: &SolutionView, target: &TreeTarget) {
     match target {
         TreeTarget::Binding(project, repo, root) => {
@@ -504,6 +535,11 @@ fn file_details(model: &mut Details, l: Lang, w: &SolutionView, target: &TreeTar
                         target,
                         action,
                     ));
+                    if let FileUse::ExperimentDataset(id) = usage {
+                        if let Some(exp) = w.view.experiments.get(id) {
+                            dataset_file(model, l, id, exp);
+                        }
+                    }
                 }
                 let declared = declared_keys(w, project, repo, path);
                 for key in &declared {
@@ -527,7 +563,11 @@ fn file_details(model: &mut Details, l: Lang, w: &SolutionView, target: &TreeTar
                         .into(),
                     );
                 }
-                if !document_preview && declared.is_empty() {
+                let has_chart = model
+                    .links
+                    .iter()
+                    .any(|(_, _, action)| *action == Action::OpenRelated(PageKind::Data));
+                if !document_preview && declared.is_empty() && !has_chart {
                     model.summary.push(
                         l.t(
                             "Content preview unavailable. Showing pinned metadata.",
@@ -660,3 +700,6 @@ fn draw_actions(
     });
     invoked
 }
+
+#[cfg(test)]
+mod tests;

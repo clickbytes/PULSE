@@ -1,4 +1,4 @@
-use super::{workbench::ClaimKey, *};
+use super::{figures, workbench::ClaimKey, *};
 use pulse::{
     command::{ExperimentFocus, Location},
     rules::Method,
@@ -13,7 +13,7 @@ use pulse::{
 mod tests;
 mod view;
 
-pub(super) use view::{link, show};
+pub(super) use view::{described, link, show};
 
 /// Above this many word pairs a difference is shown as two whole blocks.
 const WORD_PAIR_LIMIT: usize = 250_000;
@@ -39,6 +39,8 @@ pub(super) struct Side {
     pub statements: Vec<String>,
     pub scope: Option<String>,
     pub step: Option<Step>,
+    /// The last step listed while this version was current; its status is the one to show.
+    pub last: Option<Step>,
     pub criteria: Vec<(Method, f64)>,
     pub results: Option<Vec<Relation>>,
     pub checked_points: usize,
@@ -206,6 +208,7 @@ fn frozen_side(experiment: &Experiment, revision: i64, checks: &[&Task]) -> Side
         statements,
         scope: entry.map(|entry| entry.scope.clone()),
         step: record.and_then(|record| since(record, revision)),
+        last: record.and_then(|record| latest_step(record, revision)),
         criteria,
         results: record
             .filter(|_| entry.is_some())
@@ -334,7 +337,7 @@ pub(super) fn amount(method: Method, value: f64) -> String {
 }
 
 pub(super) fn criterion(l: Lang, method: Method, threshold: f64) -> String {
-    let limit = amount(method, threshold);
+    let limit = figures::limit(method, threshold);
     match method {
         Method::ExpV1 => format!(
             "{} {limit}.",
@@ -385,6 +388,48 @@ pub(super) fn version(l: Lang, revision: i64) -> String {
 pub(super) fn consequences(w: &SolutionView, key: &ClaimKey) -> Option<Page> {
     key.resolve(w)?;
     Some(Page::ClaimImpact(key.clone()))
+}
+
+/// Identifies one read of the workspace; an address alone can be reused by a later read.
+pub(super) fn read_of(w: &SolutionView) -> (usize, String) {
+    let mut digests = w.receipt.manifest_hash.clone();
+    for version in w.receipt.versions.values() {
+        digests.push_str(&version.revision);
+    }
+    (std::ptr::from_ref(w) as usize, digests)
+}
+
+/// `read`, told apart by the reads of the check database and of the review journal too.
+pub(super) fn with_records(
+    (address, mut digests): (usize, String),
+    (checks, journal): (u64, u64),
+    open: bool,
+) -> (usize, String) {
+    digests.push_str(&format!("/{checks}/{journal}/{open}"));
+    (address, digests)
+}
+
+pub(super) fn read_with_records(b: &Board<'_>) -> (usize, String) {
+    with_records(read_of(b.w), b.reads, b.tasks.is_some())
+}
+
+/// `make` runs once for a key and a read; a later read makes the value again.
+pub(super) fn kept<V: Send + Sync + 'static>(
+    ctx: &egui::Context,
+    read: (usize, String),
+    key: impl std::hash::Hash + std::fmt::Debug,
+    make: impl FnOnce() -> V,
+) -> std::sync::Arc<V> {
+    type Kept<V> = ((usize, String), std::sync::Arc<V>);
+    let id = egui::Id::unique(("claim-kept", key));
+    if let Some((of, value)) = ctx.data(|data| data.get_temp::<Kept<V>>(id)) {
+        if of == read {
+            return value;
+        }
+    }
+    let value = std::sync::Arc::new(make());
+    ctx.data_mut(|data| data.insert_temp(id, (read, value.clone())));
+    value
 }
 
 pub(super) fn location(experiment: &Experiment) -> Location {

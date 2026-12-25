@@ -5,12 +5,8 @@ mod path;
 use super::*;
 use pulse::solution::relations::*;
 
-fn caption(l: Lang, c: Category) -> String {
-    let dir = match c.direction {
-        Direction::Outgoing => l.t("To", "Do"),
-        Direction::Incoming => l.t("From", "Od"),
-    };
-    let label = match c.kind {
+pub(super) fn relation_word(l: Lang, kind: RelationKind) -> &'static str {
+    match kind {
         RelationKind::Contains => l.t("Membership", "Przynależność"),
         RelationKind::Mention => l.t("Mention", "Wzmianka"),
         RelationKind::AmbiguousMention => l.t("Ambiguous mention", "Niejednoznaczna wzmianka"),
@@ -21,7 +17,15 @@ fn caption(l: Lang, c: Category) -> String {
             EvidenceRole::Inconclusive => l.t("Inconclusive", "Nierozstrzygające"),
             EvidenceRole::OutsideScope => l.t("Outside scope", "Poza zakresem"),
         },
+    }
+}
+
+fn caption(l: Lang, c: Category) -> String {
+    let dir = match c.direction {
+        Direction::Outgoing => l.t("To", "Do"),
+        Direction::Incoming => l.t("From", "Od"),
     };
+    let label = relation_word(l, c.kind);
     if matches!(c.kind, RelationKind::CircularEvidence(_)) {
         format!("{dir} · {} · {label}", l.t("Circular", "Cykl"))
     } else {

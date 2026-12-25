@@ -6,6 +6,16 @@ use super::decisions::{document_row, draw, field, in_scope, observation_line, pr
 use pulse::command::{ExperimentFocus, Location};
 use pulse::verification::{CheckResult, FrozenSample, Task};
 
+/// Only a settled status, as the command line inbox counts it, ends a task. Any other one,
+/// `proposed` among them, still needs someone.
+fn is_open(status: Option<&str>) -> bool {
+    status.is_none_or(|status| {
+        !pulse::inbox::SETTLED
+            .iter()
+            .any(|settled| status.eq_ignore_ascii_case(settled))
+    })
+}
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) enum Group {
     Yours,
@@ -63,9 +73,7 @@ pub(super) fn collect<'t>(
                 row.concerns
                     .push(format!("{}: {sort}", l.t("Sort of work", "Rodzaj pracy")));
             }
-            let open =
-                field(doc, "status").is_none_or(|status| status.eq_ignore_ascii_case("open"));
-            let group = if !open {
+            let group = if !is_open(field(doc, "status").as_deref()) {
                 Group::Closed
             } else if needs.iter().any(|need| pulse::inbox::names_author(need)) {
                 Group::Yours
@@ -194,23 +202,55 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         draw(b, ui, Panel::Tasks, &item.row, false);
     }
     if !closed.is_empty() {
-        ui.collapsing(
-            format!("{} · {}", Group::Closed.title(l), closed.len()),
-            |ui| {
-                let range = widgets::page(ui, l, "todo-closed", closed.len());
-                for item in &closed[range] {
-                    draw(b, ui, Panel::Tasks, &item.row, false);
-                }
-            },
-        );
+        widgets::folding(format!("{} · {}", Group::Closed.title(l), closed.len())).show(ui, |ui| {
+            let range = widgets::page(ui, l, "todo-closed", closed.len());
+            for item in &closed[range] {
+                draw(b, ui, Panel::Tasks, &item.row, false);
+            }
+        });
     }
 }
 
+/// Checks whose latest attempt has a proposal and no judgement yet.
+pub(super) fn awaiting_judgement(
+    w: &SolutionView,
+    tasks: &[Task],
+    scope: &BTreeSet<String>,
+) -> usize {
+    tasks
+        .iter()
+        .filter(|task| {
+            task.attempts.last().is_some_and(|attempt| {
+                attempt.observation.is_some()
+                    && attempt.finding.is_some()
+                    && attempt.assessment.is_none()
+            }) && in_scope(scope, project_of(w, &task.target))
+        })
+        .count()
+}
+
+fn project_of<'a>(w: &'a SolutionView, target: &'a FrozenSample) -> Option<&'a str> {
+    match target.experiment() {
+        Some(experiment) => Some(&experiment.selection.node),
+        None => w
+            .view
+            .documents
+            .get(target.document())
+            .map(|doc| doc.node.as_str()),
+    }
+}
+
+/// The page is the frozen sample itself, not only the view or record that holds it.
 pub(super) fn subject(l: Lang, w: &SolutionView, target: &FrozenSample) -> Subject {
     let sample = format!("{} {}", l.t("sample", "próbka"), target.sample());
     if let Some(experiment) = target.experiment() {
         let pin = &experiment.selection;
         let page = w.view.experiments.get(&pin.experiment).map(|current| {
+            let rank = current
+                .evaluation
+                .views
+                .get(&pin.view)
+                .and_then(|view| view.ids.iter().position(|id| id == target.sample()));
             Page::Workspace(
                 PageKind::Data,
                 Location {
@@ -218,7 +258,8 @@ pub(super) fn subject(l: Lang, w: &SolutionView, target: &FrozenSample) -> Subje
                     experiment: Some(ExperimentFocus {
                         id: pin.experiment.clone(),
                         view: pin.view.clone(),
-                        ..Default::default()
+                        sample: rank.map(|_| target.sample().to_owned()),
+                        rank,
                     }),
                     ..Default::default()
                 },
@@ -226,7 +267,7 @@ pub(super) fn subject(l: Lang, w: &SolutionView, target: &FrozenSample) -> Subje
         });
         return Subject {
             title: format!("{sample} · {} · {}", pin.experiment, pin.view),
-            project: Some(pin.node.clone()),
+            project: project_of(w, target).map(str::to_owned),
             page,
         };
     }
@@ -234,8 +275,18 @@ pub(super) fn subject(l: Lang, w: &SolutionView, target: &FrozenSample) -> Subje
     let document = TreeTarget::Document(key.to_owned());
     Subject {
         title: format!("{sample} · {}", explorer::title(l, w, &document)),
-        project: w.view.documents.get(key).map(|doc| doc.node.clone()),
-        page: explorer::open_page(w, &document),
+        project: project_of(w, target).map(str::to_owned),
+        page: w.view.documents.get(key).map(|doc| {
+            Page::Workspace(
+                PageKind::Data,
+                Location {
+                    node: doc.node.clone(),
+                    document: Some(key.to_owned()),
+                    sample: Some(target.sample().to_owned()),
+                    ..Default::default()
+                },
+            )
+        }),
     }
 }
 

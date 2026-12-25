@@ -137,9 +137,47 @@ fn words_keeps_common_text_and_names_what_changed() {
 }
 
 #[test]
+fn a_version_carries_the_last_status_recorded_while_it_was_current() {
+    let w = demo();
+    let c = compare(&w, None, &key(&w, "seed-grid")).unwrap();
+    let previous = c.previous.unwrap();
+    let last = previous.last.unwrap();
+    assert_eq!(
+        (last.id.as_str(), last.status.as_str()),
+        ("R-019", "Contested")
+    );
+    assert_eq!(previous.step.unwrap().id, "R-014");
+    assert_eq!(c.current.last.unwrap().id, "R-041");
+}
+
+#[test]
+fn a_kept_value_is_made_once_for_a_read() {
+    let ctx = egui::Context::default();
+    let made = std::cell::Cell::new(0);
+    let get = |read: &str| {
+        *kept(&ctx, (0, read.into()), "key", || {
+            made.set(made.get() + 1);
+            made.get()
+        })
+    };
+    assert_eq!((get("a"), get("a")), (1, 1));
+    assert_eq!(get("b"), 2);
+}
+
+#[test]
 fn numbers_keep_their_digits_without_padding() {
     assert_eq!(number(0.2), "0.2");
     assert_eq!(number(-0.02), "-0.02");
     assert_eq!(number(0.0), "0");
     assert_eq!(amount(Method::BudgetV1, 12.0), "12 ms");
+}
+
+#[test]
+fn what_rests_on_records_is_made_again_after_they_are_read_again() {
+    let read = (1, "digest".to_string());
+    let first = with_records(read.clone(), (1, 0), true);
+    assert_eq!(first, with_records(read.clone(), (1, 0), true));
+    for (reads, open) in [((2, 0), true), ((1, 1), true), ((1, 0), false)] {
+        assert_ne!(first, with_records(read.clone(), reads, open));
+    }
 }

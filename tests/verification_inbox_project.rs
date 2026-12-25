@@ -125,6 +125,7 @@ fn current_phases_are_deduplicated_and_challenge_keeps_historical_accepted_attem
                 decision: Decision::Accept,
                 reviewer: "reviewer".into(),
                 reason: "checked data".into(),
+                record: Default::default(),
             },
         )
         .unwrap();

@@ -1,5 +1,10 @@
 //! The panel: two families, the chosen row, its keys and its actions.
 use super::*;
+use std::{
+    collections::hash_map::DefaultHasher,
+    hash::{Hash, Hasher},
+    sync::Arc,
+};
 
 const PANEL: Panel = Panel::Problems;
 const ACTOR: &str = "workbench-actor";
@@ -13,10 +18,86 @@ struct PanelState {
     error: Option<(String, String)>,
 }
 
+/// What the rows were made from. The language is part of it because the rows hold sentences.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::solution::board) struct Made {
+    workspace: (usize, String, String),
+    tasks: Option<(usize, u64)>,
+    compared: bool,
+    polish: bool,
+}
+
+/// The staleness is not part of it: it follows from the workspace and the tasks.
+pub(in crate::solution::board) fn made(
+    w: &SolutionView,
+    tasks: Option<&[Task]>,
+    staleness: Option<&Staleness>,
+    l: Lang,
+) -> Made {
+    // The store only appends attempts and fills in the last one.
+    let state = |tasks: &[Task]| {
+        let mut hasher = DefaultHasher::new();
+        for task in tasks {
+            (&task.id, task.target.hash()).hash(&mut hasher);
+            for attempt in &task.attempts {
+                (
+                    &attempt.id,
+                    attempt.observation.is_some(),
+                    attempt.finding.as_ref().map(|finding| &finding.id),
+                    attempt.assessment.as_ref().map(|assessment| &assessment.id),
+                )
+                    .hash(&mut hasher);
+            }
+        }
+        (tasks.as_ptr() as usize, hasher.finish())
+    };
+    Made {
+        // The address alone can be reused by a later read.
+        workspace: (
+            std::ptr::from_ref(w) as usize,
+            w.receipt.session.clone(),
+            w.receipt.manifest_hash.clone(),
+        ),
+        tasks: tasks.map(state),
+        compared: staleness.is_some(),
+        polish: l.0,
+    }
+}
+
+#[derive(Clone)]
+struct Cached {
+    made: Made,
+    rows: Arc<Vec<Row>>,
+}
+
+fn cached(
+    ui: &Ui,
+    w: &SolutionView,
+    tasks: Option<&[Task]>,
+    staleness: Option<&Staleness>,
+    l: Lang,
+) -> Arc<Vec<Row>> {
+    let made = made(w, tasks, staleness, l);
+    let id = egui::Id::unique("workbench-problem-rows");
+    if let Some(kept) = ui
+        .data(|data| data.get_temp::<Cached>(id))
+        .filter(|kept| kept.made == made)
+    {
+        return kept.rows;
+    }
+    let rows = Arc::new(collect(w, tasks, staleness, l));
+    let kept = Cached {
+        made,
+        rows: rows.clone(),
+    };
+    ui.data_mut(|data| data.insert_temp(id, kept));
+    rows
+}
+
 pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     let (l, w) = (b.l, b.w);
     let tasks = b.tasks.map(|tasks| tasks.all());
-    let rows = collect(w, tasks, b.staleness, l);
+    let rows = cached(ui, w, tasks, b.staleness, l);
     let key = egui::Id::unique((
         "workbench-problems",
         &w.manifest.lab_id,
@@ -138,7 +219,12 @@ fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize) {
             ),
         ),
     };
-    ui.strong(format!("{label} · {count}")).on_hover_text(hint);
+    let title = egui::RichText::new(format!("{label} · {count}")).strong();
+    widgets::anchor(ui, heading_key(family), title, true).on_hover_text(hint);
+}
+
+fn heading_key(family: Family) -> egui::Id {
+    egui::Id::unique(("problems-heading", family))
 }
 
 /// Returns how far the arrow keys asked to move from this row.
@@ -282,6 +368,7 @@ fn draw_actions(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelStat
                                     target: Box::new(target),
                                     requested_by: name.trim().into(),
                                 });
+                                widgets::refocus(ui, heading_key(row.family));
                             }
                             Err(error) => state.error = Some((row.id.clone(), error.to_string())),
                         }

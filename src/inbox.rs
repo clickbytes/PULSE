@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 /// Statuses that mean someone still has to act or decide.
 const ATTENTION: [&str; 2] = ["open", "proposed"];
 /// Statuses that mean a record no longer holds anything up.
-const SETTLED: [&str; 8] = [
+pub const SETTLED: [&str; 8] = [
     "done",
     "answered",
     "accepted",

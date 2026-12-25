@@ -119,6 +119,7 @@ fn setup(root: &Path) -> String {
                 decision: Decision::Accept,
                 reviewer: "reader".into(),
                 reason: "checked".into(),
+                record: Default::default(),
             },
         )
         .unwrap();

@@ -65,6 +65,17 @@ fn a_load_lists_what_was_read_and_recalculated_with_exact_versions() {
 }
 
 #[test]
+fn a_budget_view_does_not_call_its_largest_gap_a_difference() {
+    let w = seed(true);
+    let found = lines(&w, "synapse", &[], &[]);
+    let checks: Vec<_> = found.iter().filter(|line| line.tag == Tag::Check).collect();
+    assert!(!checks.is_empty());
+    assert!(checks
+        .iter()
+        .all(|line| line.text.contains("largest gap to budget, over or under")));
+}
+
+#[test]
 fn the_current_project_filters_reads_and_calculations() {
     let w = seed(true);
     let found = lines(&w, "synapse", &[], &[]);

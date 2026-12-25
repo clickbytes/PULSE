@@ -1,5 +1,5 @@
 //! Judgements whose inputs changed after they were made: one row per check task or journal entry.
-use super::super::old_results::{self, Cause, Owner};
+use super::super::old_results::{self, Owner};
 use super::*;
 use pulse::solution::staleness::Staleness;
 
@@ -14,8 +14,7 @@ pub(super) fn collect(
     let tasks = tasks.unwrap_or_default();
     let cards = old_results::cards(staleness);
     for card in &cards {
-        // A reworded description asks for no new judgement unless the answer moved with it.
-        if !card.judged() || (card.cause == Cause::Description && card.differs() != Some(true)) {
+        if !card.judged() || !card.asks_again() {
             continue;
         }
         let place = old_results::place(l, w, tasks, card);

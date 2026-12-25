@@ -149,8 +149,15 @@ pub(super) fn focus_section(b: &mut Board<'_>, ui: &mut Ui, focus: &ExperimentFo
 
 fn draw(b: &mut Board<'_>, ui: &mut Ui, subject: &Subject) {
     let l = b.l;
-    let tasks = b.tasks.map(|tasks| tasks.all());
-    let answers = collect(b.w, tasks, b.staleness, subject, l);
+    let answers = versions::kept(
+        ui.ctx(),
+        versions::read_with_records(b),
+        ("trust", format!("{subject:?}"), l.0),
+        || {
+            let tasks = b.tasks.map(|tasks| tasks.all());
+            collect(b.w, tasks, b.staleness, subject, l)
+        },
+    );
     if answers.is_empty() {
         return;
     }
@@ -161,15 +168,15 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, subject: &Subject) {
         l.t("of", "z"),
         l.t("answered", "z odpowiedzią")
     );
-    let header = egui::CollapsingHeader::new(title)
+    let header = widgets::folding(title)
         .id_salt(("trust", format!("{subject:?}")))
         .default_open(true)
         .show(ui, |ui| {
             ui.weak(l.t(
-                "○ means it is not written down.",
-                "○ oznacza, że tego nie zapisano.",
+                "✓ from the records · ◆ worth a look · ○ not written down · — does not apply",
+                "✓ z zapisów · ◆ warto sprawdzić · ○ nie zapisano · — nie dotyczy",
             ));
-            for (index, answer) in answers.into_iter().enumerate() {
+            for (index, answer) in answers.iter().enumerate() {
                 if index == COUNTED {
                     ui.separator();
                     ui.strong(l.t("Judgement and currency", "Ocena i aktualność"));
@@ -180,7 +187,7 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, subject: &Subject) {
     widgets::reveal_focus(header.header_response);
 }
 
-fn row(b: &mut Board<'_>, ui: &mut Ui, answer: Answer) {
+fn row(b: &mut Board<'_>, ui: &mut Ui, answer: &Answer) {
     let l = b.l;
     let weak = ui.visuals().weak_text_color();
     let (shape, color, meaning) = match answer.state {
@@ -198,12 +205,12 @@ fn row(b: &mut Board<'_>, ui: &mut Ui, answer: Answer) {
         ui.strong(answer.question.label(l));
     });
     if matches!(answer.state, State::Answered | State::Look) {
-        ui.label(answer.value);
+        ui.label(&answer.value);
     } else {
-        ui.weak(answer.value);
+        ui.weak(&answer.value);
     }
-    if let Some((label, page)) = answer.opens {
-        claim_compare::link(b, ui, &label, page);
+    if let Some((label, page)) = &answer.opens {
+        claim_compare::link(b, ui, label, page.clone());
     }
     ui.add_space(4.);
 }

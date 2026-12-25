@@ -6,6 +6,39 @@ use crate::solution::board::decisions::tests::{
 const EN: Lang = Lang(false);
 
 #[test]
+fn a_proposed_task_is_not_finished() {
+    assert!(is_open(None));
+    assert!(is_open(Some("proposed")));
+    assert!(is_open(Some("in-progress")));
+    assert!(!is_open(Some("Done")));
+    assert!(!is_open(Some("withdrawn")));
+}
+
+#[test]
+fn a_check_opens_its_own_sample() {
+    let w = demo();
+    let task = queued(&w, "task:1");
+    let Some(Page::Workspace(PageKind::Data, at)) = subject(EN, &w, &task.target).page else {
+        panic!("a data page was expected");
+    };
+    assert_eq!(at.sample.as_deref(), Some("A-02"));
+}
+
+#[test]
+fn only_proposals_without_a_judgement_wait_for_one() {
+    let w = demo();
+    let tasks = [
+        proposed(&w, "task:1"),
+        assessed(&w, "task:2"),
+        queued(&w, "task:3"),
+    ];
+    let all = w.manifest.scope(&w.manifest.entry);
+    assert_eq!(awaiting_judgement(&w, &tasks, &all), 1);
+    let other = w.manifest.scope("replication");
+    assert_eq!(awaiting_judgement(&w, &tasks, &other), 0);
+}
+
+#[test]
 fn task_records_are_grouped_by_what_they_need() {
     let w = records();
     let items = collect(EN, &w, &[], &w.manifest.scope(&w.manifest.entry));

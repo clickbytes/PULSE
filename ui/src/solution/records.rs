@@ -51,31 +51,6 @@ impl Target {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn refuses_an_alias_the_inspector_could_resolve_to_another_file() {
-        let mut workspace = super::super::testkit::workspace();
-        let doc = &workspace.view.documents["lab-01/latency/papers/claims/C-0013.md"];
-        let version = workspace.receipt.versions.get_mut("papers").unwrap();
-        version.provider = Provider::Git;
-        version.revision = format!("sha1:{}", "a".repeat(40));
-        let stamp = version.files["claims/C-0013.md"].clone();
-        assert!(Target::resolve(&workspace, doc).is_some());
-
-        workspace
-            .receipt
-            .versions
-            .get_mut("papers")
-            .unwrap()
-            .files
-            .insert("questions/C-0013.md".into(), stamp);
-        assert!(Target::resolve(&workspace, doc).is_none());
-    }
-}
-
 impl Studio {
     pub(crate) fn records_back_button(&mut self, ui: &mut Ui) {
         let l = Lang(self.prefs.pl);
@@ -110,5 +85,30 @@ impl Studio {
             self.records_return = Some(Return::RestoreFocus);
         }
         self.active = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refuses_an_alias_the_inspector_could_resolve_to_another_file() {
+        let mut workspace = super::super::testkit::workspace();
+        let doc = &workspace.view.documents["lab-01/latency/papers/claims/C-0013.md"];
+        let version = workspace.receipt.versions.get_mut("papers").unwrap();
+        version.provider = Provider::Git;
+        version.revision = format!("sha1:{}", "a".repeat(40));
+        let stamp = version.files["claims/C-0013.md"].clone();
+        assert!(Target::resolve(&workspace, doc).is_some());
+
+        workspace
+            .receipt
+            .versions
+            .get_mut("papers")
+            .unwrap()
+            .files
+            .insert("questions/C-0013.md".into(), stamp);
+        assert!(Target::resolve(&workspace, doc).is_none());
     }
 }

@@ -279,3 +279,31 @@ fn pinned_source_and_threshold_signals_are_exposed_without_changing_row_names() 
         .unwrap_or_default()
         .contains("Which recorded workloads exceed their individual latency budgets?"));
 }
+
+#[test]
+fn the_tree_says_how_many_projects_and_folders_it_holds() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let examples = root.join("docs/examples/experiments");
+    let mut mapping: pulse::solution::Mapping =
+        serde_json::from_slice(&std::fs::read(examples.join("local.json")).unwrap()).unwrap();
+    mapping.remove("synapse-data");
+    for entry in mapping.values_mut() {
+        entry.path = root.join(&entry.path);
+    }
+    let w = pulse::solution::Workspace::load(
+        std::fs::read_to_string(examples.join("history.solution.json")).unwrap(),
+        &mapping,
+    )
+    .unwrap();
+    let h = egui_kittest::Harness::builder()
+        .with_context_setup(crate::theme::apply)
+        .with_size(egui::vec2(320., 700.))
+        .build_ui_state(
+            move |ui, state: &mut State| {
+                state.draw(ui, Lang(false), &w, None, &TreeTarget::Lab, None);
+            },
+            State::default(),
+        );
+    use egui_kittest::kittest::Queryable;
+    h.get_by_label("2 projects · 1 of 2 folders found");
+}

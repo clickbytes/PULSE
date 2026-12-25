@@ -76,6 +76,7 @@ fn inbox_snapshot_matches_transfer_and_response_gates() {
                 decision: Decision::Accept,
                 reviewer: "reviewer".into(),
                 reason: "checked".into(),
+                record: Default::default(),
             },
         )
         .unwrap();

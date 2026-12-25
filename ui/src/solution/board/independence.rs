@@ -143,20 +143,19 @@ pub(super) fn sentence(l: Lang, shared: usize) -> String {
 pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, finding: &str) {
     let l = b.l;
     let compared = compare(b.w, b.staleness, key, finding);
-    let header =
-        egui::CollapsingHeader::new(l.t("Separate confirmation?", "Osobne potwierdzenie?"))
-            .id_salt(("independence", &key.experiment, finding))
-            .default_open(true)
-            .show(ui, |ui| {
-                let Some(compared) = compared else {
-                    ui.weak(l.t(
+    let header = widgets::folding(l.t("Separate confirmation?", "Osobne potwierdzenie?"))
+        .id_salt(("independence", &key.experiment, finding))
+        .default_open(true)
+        .show(ui, |ui| {
+            let Some(compared) = compared else {
+                ui.weak(l.t(
                     "The run behind this result is not written down, so nothing can be compared.",
                     "Przebiegu stojącego za tym wynikiem nie zapisano, więc nie ma czego porównać.",
                 ));
-                    return;
-                };
-                draw(b, ui, finding, &compared);
-            });
+                return;
+            };
+            draw(b, ui, finding, &compared);
+        });
     widgets::reveal_focus(header.header_response);
 }
 

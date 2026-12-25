@@ -1,6 +1,7 @@
 mod actions;
 mod details;
 mod files;
+mod names;
 mod topic;
 mod view;
 
@@ -11,6 +12,7 @@ use workbench::ClaimKey;
 pub(super) use actions::source;
 pub(super) use actions::{active_target, dispatch, lost_pin, open_page, Dispatch};
 pub(super) use details::{connections, draw as details, title, Surface};
+pub(super) use names::naming;
 pub(super) use view::{Action, Intent, SavedTree, State, TreeReturn};
 
 pub(super) fn binding_availability(w: &SolutionView, repo: &str, root: &str) -> Option<bool> {
@@ -25,6 +27,8 @@ pub(super) fn binding_availability(w: &SolutionView, repo: &str, root: &str) -> 
 struct Node {
     target: TreeTarget,
     title: String,
+    /// The id, when the title is a written short name.
+    code: Option<String>,
     summary: Option<String>,
     children: Vec<Arc<Node>>,
 }
@@ -43,6 +47,7 @@ impl Node {
         Self {
             target,
             title: title.into(),
+            code: None,
             summary: None,
             children: Vec::new(),
         }

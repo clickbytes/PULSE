@@ -1,0 +1,148 @@
+//! Which file the measurements page shows, and the rows behind its chart as a table.
+use super::{claim_compare as versions, *};
+use pulse::{
+    command::ExperimentFocus,
+    rules::{Method, SampleInput},
+    solution::experiment::Experiment,
+};
+
+#[cfg(test)]
+mod tests;
+
+/// The page title and the line under it.
+pub(super) fn heading(l: Lang, experiment: &Experiment) -> (String, String) {
+    let file = experiment
+        .dataset
+        .path
+        .rsplit('/')
+        .next()
+        .unwrap_or(&experiment.dataset.path);
+    let mut line = format!(
+        "{} {} · {} {}",
+        l.t("Data set", "Zbiór danych"),
+        experiment.evaluation.dataset.alias,
+        experiment.evaluation.samples.len(),
+        l.t("points", "punktów")
+    );
+    if versions::declared(experiment).is_some_and(|record| record.synthetic) {
+        line.push_str(" · ");
+        line.push_str(l.t("made-up test data", "zmyślone dane testowe"));
+    }
+    (format!("{} · {file}", l.t("Measurements", "Pomiary")), line)
+}
+
+#[derive(Debug)]
+pub(super) struct Row {
+    pub sample: String,
+    pub cells: Vec<String>,
+    pub over: bool,
+}
+
+fn columns(l: Lang, method: Method) -> Vec<&'static str> {
+    match method {
+        Method::ExpV1 => vec![
+            l.t("Point", "Punkt"),
+            "s",
+            l.t("Measured", "Zmierzono"),
+            "exp(s)",
+            l.t("Difference, %", "Różnica, %"),
+        ],
+        Method::BudgetV1 => vec![
+            l.t("Point", "Punkt"),
+            l.t("Measured, ms", "Zmierzono, ms"),
+            l.t("Budget, ms", "Budżet, ms"),
+            l.t("Difference, ms", "Różnica, ms"),
+        ],
+    }
+}
+
+/// The rows of one view in its own order, with the numbers exactly as the file gives them.
+pub(super) fn rows(experiment: &Experiment, view: &str) -> Vec<Row> {
+    let evaluation = &experiment.evaluation;
+    let Some(view) = evaluation.views.get(view) else {
+        return Vec::new();
+    };
+    view.ids
+        .iter()
+        .filter_map(|id| {
+            let sample = evaluation.samples.get(id)?;
+            let difference = format!("{:+.4}", sample.value);
+            let cells = match sample.input {
+                SampleInput::Exponential { s, observed } => vec![
+                    s.to_string(),
+                    observed.to_string(),
+                    s.exp().to_string(),
+                    difference,
+                ],
+                SampleInput::Budget {
+                    latency_ms,
+                    limit_ms,
+                } => vec![latency_ms.to_string(), limit_ms.to_string(), difference],
+            };
+            Some(Row {
+                sample: id.clone(),
+                cells,
+                over: sample.exceeds,
+            })
+        })
+        .collect()
+}
+
+/// A folded table under the chart. Choosing a row chooses the same point as the chart does.
+pub(super) fn table(
+    ui: &mut Ui,
+    l: Lang,
+    experiment: &Experiment,
+    cursor: &mut ExperimentFocus,
+) -> bool {
+    let id = ui.make_persistent_id("measured-values");
+    let mut open = ui.data(|data| data.get_temp::<bool>(id).unwrap_or_default());
+    let toggle = ui.selectable_label(open, l.t("Measured values", "Zmierzone wartości"));
+    if widgets::reveal_focus(toggle).clicked() {
+        open = !open;
+        ui.data_mut(|data| data.insert_temp(id, open));
+    }
+    if !open {
+        return false;
+    }
+    let rows = rows(experiment, &cursor.view);
+    let range = widgets::page(ui, l, ("measured-values", &cursor.view), rows.len());
+    let start = range.start;
+    let mut chosen = None;
+    egui::ScrollArea::horizontal()
+        .id_salt("measured-values-scroll")
+        .show(ui, |ui| {
+            egui::Grid::new("measured-values-grid")
+                .striped(true)
+                .show(ui, |ui| {
+                    for name in columns(l, experiment.evaluation.method) {
+                        ui.strong(name);
+                    }
+                    ui.end_row();
+                    for (offset, row) in rows[range].iter().enumerate() {
+                        let selected = cursor.sample.as_deref() == Some(row.sample.as_str());
+                        let response = ui.selectable_label(selected, &row.sample);
+                        let label = format!("{} {}", l.t("Row", "Wiersz"), row.sample);
+                        response.widget_info(|| {
+                            egui::WidgetInfo::selected(egui::Role::Button, true, selected, &label)
+                        });
+                        if widgets::reveal_focus(response).clicked() {
+                            chosen = Some((row.sample.clone(), start + offset));
+                        }
+                        for cell in &row.cells {
+                            ui.monospace(cell);
+                        }
+                        if row.over {
+                            ui.colored_label(theme::ROSE(), l.t("over the limit", "ponad granicą"));
+                        }
+                        ui.end_row();
+                    }
+                });
+        });
+    let Some((sample, rank)) = chosen else {
+        return false;
+    };
+    cursor.sample = Some(sample);
+    cursor.rank = Some(rank);
+    true
+}

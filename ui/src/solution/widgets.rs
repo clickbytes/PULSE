@@ -131,6 +131,56 @@ pub(super) use crate::widgets::{
     reveal_focus,
 };
 
+/// A header that folds. A long title wraps instead of reaching past the window.
+pub(super) fn folding(title: impl Into<egui::WidgetText>) -> egui::CollapsingHeader<'static> {
+    egui::CollapsingHeader::new(title).wrap_mode(egui::TextWrapMode::Wrap)
+}
+
+const REFOCUS: &str = "workbench-refocus";
+
+/// For an action whose button will not be there once it is done: where the focus goes instead.
+pub(super) fn refocus(ui: &Ui, anchor: egui::Id) {
+    ui.data_mut(|data| data.insert_temp(egui::Id::unique(REFOCUS), anchor));
+}
+
+/// A line that can hold the focus. It takes it once `settled`, after [`refocus`] named `key`.
+pub(super) fn anchor(
+    ui: &mut Ui,
+    key: egui::Id,
+    text: impl Into<egui::WidgetText>,
+    settled: bool,
+) -> egui::Response {
+    let label = egui::Label::new(text).sense(egui::Sense::focusable_noninteractive());
+    let response = reveal_focus(ui.add(label));
+    let waiting = egui::Id::unique(REFOCUS);
+    if settled && ui.data(|data| data.get_temp::<egui::Id>(waiting)) == Some(key) {
+        ui.data_mut(|data| data.remove::<egui::Id>(waiting));
+        response.request_focus();
+        response.scroll_to_me(None);
+    }
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            response.rect.expand(3.),
+            3.,
+            ui.visuals().selection.stroke,
+            egui::StrokeKind::Outside,
+        );
+    }
+    response
+}
+
+const SHOW_CONTENT: &str = "workbench-show-content";
+
+/// A button of a panel goes somewhere without naming a page.
+pub(super) fn show_content(ui: &Ui) {
+    ui.data_mut(|data| data.insert_temp(egui::Id::unique(SHOW_CONTENT), true));
+}
+
+pub(super) fn content_asked(ui: &Ui) -> bool {
+    ui.data_mut(|data| data.remove_temp::<bool>(egui::Id::unique(SHOW_CONTENT)))
+        .is_some()
+}
+
 /// One reversible disclosure per stable item, independent of row position.
 pub(super) fn disclosure(ui: &mut Ui, key: impl egui::AsIdSalt, label: &str) -> bool {
     let id = ui.make_persistent_id(("disclosure", key));

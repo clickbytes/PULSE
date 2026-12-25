@@ -330,7 +330,8 @@ fn command_palette_controls_split_and_panels() {
     assert!(h.query_by_label("No source issues in this read").is_none());
     click(&mut h, "Reset layout");
     h.get_by_label("Search research");
-    h.get_by_label("2/2 sources available");
+    h.get_by_label("2 of 2 folders found");
+    h.get_by_label_contains("Lab checks:");
 }
 
 #[test]
@@ -405,4 +406,13 @@ fn compact_workbench_explains_split_and_keeps_the_claim_open() {
     h.get_by_label("Splitting needs a wider window.");
     h.get_by_label("Revision 2");
     assert!(h.query_by_label("Activate pane").is_none());
+}
+
+#[test]
+fn the_frame_says_the_data_are_made_up_and_offers_search_and_help() {
+    let mut h = seed(1440.);
+    h.get_by_label("Made-up test data");
+    h.get_by_label("Palette");
+    click(&mut h, "Help");
+    h.get_by_label("Tab · Help");
 }

@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "framework": "research-boilerplate",
+  "labId": "demo",
+  "solutionId": "rule-comparison",
+  "entry": "lab",
+  "repositories": [
+    {"id":"seed-data","name":"SEED"},
+    {"id":"synapse-data","name":"SYNAPSE"}
+  ],
+  "nodes": [
+    {"id":"lab","kind":"group","name":"SEED + SYNAPSE","children":["seed","synapse"]},
+    {"id":"seed","kind":"research","name":"SEED","bindings":[
+      {"repo":"seed-data","role":"main","root":"."},
+      {"repo":"seed-data","role":"data","root":"."}
+    ]},
+    {"id":"synapse","kind":"research","name":"SYNAPSE","bindings":[
+      {"repo":"synapse-data","role":"main","root":"."},
+      {"repo":"synapse-data","role":"data","root":"."}
+    ]}
+  ],
+  "experiments": [
+    {"id":"seed-grid","node":"seed","repo":"seed-data","manifest":"manifest.json","dataset":"seed.csv",
+     "name":"Coarse and fine grid compared",
+     "summary":"The same data is checked twice: at every second point and at every point.",
+     "claim":{"revision":2,"name":"Follows exp(s) within 0.2%","summary":"On the range from -0.02 to 0.02, the computed values are never more than 0.2% away from exp(s)."},
+     "history":{
+       "format": "seed-history-v1",
+       "path": "history.json",
+       "sha256": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0",
+       "contract_sha256": "6896046807e927d4105ddbe22770edd924ca558b12e246be2195b30cd6b5523b",
+       "dataset_sha256": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7",
+       "artifact_experiment": "EXP-03"
+     },
+     "lineage":{
+       "question":{"id":"Q-grid","name":"Do the points in between change the answer?","summary":"Whether looking at more points changes what we conclude about the 0.2% limit.","text":"Does evaluating the intermediate grid points change the conclusion about the residual limit?"},
+       "protocol":{"id":"grid-comparison","revision":1,"description":"Compare the coarse and fine views of one dataset. Check absolute residuals at the points included in each view."}
+     }},
+    {"id":"synapse-budget","node":"synapse","repo":"synapse-data","manifest":"manifest.json","dataset":"synapse.csv",
+     "lineage":{
+       "question":{"id":"Q-budget","name":"Which workloads are over budget?","text":"Which recorded workloads exceed their individual latency budgets?"},
+       "protocol":{"id":"budget-comparison","revision":1,"description":"Subtract the assigned budget from each measured latency. Inspect positive differences."}
+     }}
+  ],
+  "widgets": ["measurements","changes","dependencies"]
+}

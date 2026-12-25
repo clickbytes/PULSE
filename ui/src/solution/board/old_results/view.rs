@@ -52,7 +52,8 @@ pub(in crate::solution::board) fn section(b: &mut Board<'_>, ui: &mut Ui) {
     for (card, place) in &listed[widgets::page(ui, l, "old-results", listed.len())] {
         ui.push_id(("old-result", card.key()), |ui| {
             ui.separator();
-            ui.strong(&place.title);
+            let title = egui::RichText::new(&place.title).strong();
+            widgets::anchor(ui, card_key(card), title, true);
             ui.colored_label(theme::AMBER(), headline(l, card.cause));
             ui.label(project_line(l, w, place.project.as_deref()));
             describe(ui, l, card);
@@ -63,6 +64,10 @@ pub(in crate::solution::board) fn section(b: &mut Board<'_>, ui: &mut Ui) {
             }
         });
     }
+}
+
+fn card_key(card: &Card<'_>) -> egui::Id {
+    egui::Id::unique(("old-result-card", card.key()))
 }
 
 /// The saved answer, the answer now, what is written and which files differ.
@@ -113,7 +118,8 @@ fn actions(b: &mut Board<'_>, ui: &mut Ui, card: &Card<'_>, task: &Task, now: &N
     let failed = ui.make_persistent_id("old-result-error");
     match again(l, card, now) {
         Ok(point) => {
-            let button = ui.add_enabled(!name.is_empty(), egui::Button::new(label));
+            let ready = !name.is_empty() && !b.busy;
+            let button = ui.add_enabled(ready, egui::Button::new(label));
             if widgets::reveal_focus(button).clicked() {
                 match point.freeze(b.w) {
                     Ok(target) => {
@@ -122,11 +128,15 @@ fn actions(b: &mut Board<'_>, ui: &mut Ui, card: &Card<'_>, task: &Task, now: &N
                             target: Box::new(target),
                             requested_by: name.into(),
                         });
+                        widgets::refocus(ui, card_key(card));
                     }
                     Err(error) => {
                         ui.data_mut(|data| data.insert_temp(failed, error.to_string()));
                     }
                 }
+            }
+            if b.busy {
+                ui.weak(review_queue::busy_note(l));
             }
             if name.is_empty() {
                 ui.weak(l.t(

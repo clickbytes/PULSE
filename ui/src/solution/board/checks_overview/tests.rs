@@ -1,7 +1,8 @@
 use super::*;
+use egui_kittest::{kittest::Queryable, Harness};
 use pulse::verification::Action;
 use pulse::{
-    solution::{Mapping, Workspace},
+    solution::{staleness::Sources, Mapping, Workspace},
     verification::{FrozenSample, Outcome, VerificationStore},
 };
 use std::{fs, path::Path};
@@ -33,8 +34,16 @@ fn everything(w: &Workspace) -> BTreeSet<String> {
 }
 
 fn read(w: &Workspace, tasks: Option<&[Task]>, scope: &BTreeSet<String>) -> Vec<Row> {
-    let differing = outdated(w, tasks.unwrap_or_default(), &mut BTreeMap::new());
-    collect(w, tasks, scope, &differing)
+    let staleness = tasks.map(|tasks| {
+        Staleness::project(&Sources {
+            current: w,
+            prior: None,
+            tasks,
+            journal: None,
+        })
+        .unwrap()
+    });
+    collect(w, tasks, scope, staleness.as_ref())
 }
 
 fn view<'a>(rows: &'a [Row], experiment: &str, view: &str) -> &'a Row {
@@ -103,6 +112,7 @@ fn assess(store: &mut VerificationStore, id: &str, ids: &(String, String), decis
         decision,
         reviewer: "Reviewer".into(),
         reason: "checked the sample".into(),
+        record: Default::default(),
     };
     store.execute(id, &action).unwrap();
 }
@@ -143,7 +153,7 @@ fn coarse_and_fine_views_state_coverage_worst_point_and_run() {
 
     let budget = view(&rows, "synapse-budget", "all");
     assert_eq!(budget.status, Status::Over);
-    assert_eq!((budget.checked, budget.total, budget.over), (3, Some(3), 1));
+    assert_eq!((budget.checked, budget.total, budget.over), (3, None, 1));
     assert_eq!(budget.sample.as_deref(), Some("S002"));
     assert_eq!(budget.value, Some(4.));
     assert!(budget.runs.is_empty());
@@ -200,10 +210,11 @@ fn every_task_stage_has_its_own_state() {
     let row = of_task(&rows, &ran.0);
     assert_eq!(row.status, Status::Over);
     assert_eq!(row.local.as_ref().unwrap().stage, Stage::Ran);
-    assert_eq!(row.coverage(EN), "checked at 1 of 3 points");
+    assert_eq!(row.coverage(EN), "points checked: 1 · 3 points in the file");
 
     let row = of_task(&rows, &proposed.0);
-    assert_eq!(row.status, Status::Waiting);
+    assert_eq!(row.status, Status::Over);
+    assert!(row.waiting());
     assert!(row.result(EN).ends_with("over the limit"));
 
     let row = of_task(&rows, &accepted.0);
@@ -236,7 +247,8 @@ fn record_sample_without_a_value_cannot_be_calculated() {
     let rows = read(&w, Some(&tasks), &everything(&w));
     let row = of_task(&rows, &missing.0);
     assert_eq!(row.status, Status::Unavailable);
-    assert_eq!((row.checked, row.total, row.value), (0, Some(4), None));
+    assert_eq!((row.checked, row.total, row.value), (0, None, None));
+    assert_eq!(row.file_points, Some(4));
     assert!(matches!(
         &row.open,
         Some(Page::Workspace(PageKind::Data, location))
@@ -267,4 +279,131 @@ fn task_with_other_pinned_inputs_is_out_of_date_and_not_linked() {
     assert!(row.outdated);
     assert_eq!(row.status, Status::NotRun);
     assert!(row.open.is_none() && row.runs.is_empty());
+}
+
+#[test]
+fn an_out_of_date_check_is_counted_only_as_that() {
+    let rows = [
+        Row {
+            status: Status::Within,
+            outdated: true,
+            ..Row::default()
+        },
+        Row {
+            status: Status::Over,
+            ..Row::default()
+        },
+    ];
+    assert_eq!(
+        tally(EN, rows.iter()),
+        "1 × Over the limit · 1 × Out of date"
+    );
+}
+
+#[test]
+fn a_proposed_finding_keeps_its_result_and_is_counted_over_the_limit() {
+    let w = load(HISTORY, |text| text, &[]);
+    let temp = tempfile::tempdir().unwrap();
+    let mut store = VerificationStore::open(&temp.path().join("checks.db")).unwrap();
+    let target = FrozenSample::from_experiment(&w, "seed-grid", "fine", "S013").unwrap();
+    let proposed = queue(&mut store, "proposed", target);
+    run(&mut store, "run-proposed", &proposed);
+    propose(&mut store, "propose-proposed", &proposed);
+
+    let tasks = store.tasks().unwrap();
+    let rows = read(&w, Some(&tasks), &everything(&w));
+    let row = of_task(&rows, &proposed.0);
+    assert_eq!((row.status, row.waiting()), (Status::Over, true));
+    assert_eq!(
+        tally(EN, [row].into_iter()),
+        "1 × Over the limit · of these waiting for your decision: 1"
+    );
+}
+
+#[test]
+fn without_a_declared_grid_the_rows_of_the_file_are_not_a_total() {
+    let w = load(HISTORY, |text| text, &[]);
+    let rows = read(&w, None, &everything(&w));
+    let budget = view(&rows, "synapse-budget", "all");
+    assert_eq!((budget.total, budget.file_points), (None, Some(3)));
+    assert_eq!(
+        budget.coverage(EN),
+        "points checked: 3 · 3 points in the file"
+    );
+    let fine = view(&rows, "seed-grid", "fine");
+    assert_eq!(fine.coverage(EN), "checked at 17 of 17 points");
+}
+
+#[test]
+fn focus_stays_on_its_row_when_the_queue_is_reordered() {
+    let rows = ["first", "second"].map(|group| Row {
+        group: group.into(),
+        ..Row::default()
+    });
+    let mut h = Harness::builder().build_ui_state(
+        move |ui, reversed: &mut bool| {
+            let mut order: Vec<&Row> = rows.iter().collect();
+            if *reversed {
+                order.reverse();
+            }
+            for row in order {
+                row_scope(ui, Panel::Results, row, |ui| {
+                    let _ = ui.button(row.group.as_str());
+                });
+            }
+        },
+        false,
+    );
+    h.get_by_label("second").focus();
+    h.run();
+    *h.state_mut() = true;
+    h.run();
+    h.run();
+    assert!(h.get_by_label("second").is_focused());
+}
+
+#[test]
+fn rows_that_share_a_run_name_their_links_apart() {
+    let w = load(HISTORY, |text| text, &[]);
+    let temp = tempfile::tempdir().unwrap();
+    let mut store = VerificationStore::open(&temp.path().join("checks.db")).unwrap();
+    let pin = || FrozenSample::from_experiment(&w, "seed-grid", "fine", "S013").unwrap();
+    let first = queue(&mut store, "first", pin());
+    let second = queue(&mut store, "second", pin());
+
+    let tasks = store.tasks().unwrap();
+    let rows = read(&w, Some(&tasks), &everything(&w));
+    let labels: BTreeSet<String> = [
+        view(&rows, "seed-grid", "fine"),
+        of_task(&rows, &first.0),
+        of_task(&rows, &second.0),
+    ]
+    .map(|row| row.run_label(EN, "RUN-041"))
+    .into();
+    assert_eq!(labels.len(), 3, "{labels:?}");
+}
+
+#[test]
+fn a_check_the_projection_does_not_list_is_current() {
+    let w = load(HISTORY, |text| text, &[]);
+    let temp = tempfile::tempdir().unwrap();
+    let mut store = VerificationStore::open(&temp.path().join("checks.db")).unwrap();
+    let target = FrozenSample::from_experiment(&w, "seed-grid", "fine", "S013").unwrap();
+    let old = queue(&mut store, "old", target);
+    let tasks = store.tasks().unwrap();
+
+    let changed = load(
+        HISTORY,
+        |text| text.replace("SEED + SYNAPSE", "SEED and SYNAPSE"),
+        &[],
+    );
+    let nothing_listed = Staleness::default();
+    let rows = collect(
+        &changed,
+        Some(&tasks),
+        &everything(&changed),
+        Some(&nothing_listed),
+    );
+    let row = of_task(&rows, &old.0);
+    assert!(!row.outdated && row.open.is_some());
 }

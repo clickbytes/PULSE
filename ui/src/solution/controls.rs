@@ -53,6 +53,12 @@ impl Studio {
                 {
                     self.reload()
                 }
+                if super::board::made_up_runs(w).is_some() {
+                    ui.colored_label(
+                        theme::AMBER(),
+                        l.t("Made-up test data", "Zmyślone dane testowe"),
+                    );
+                }
                 if self.replay.is_some() {
                     ui.colored_label(
                         theme::AMBER(),

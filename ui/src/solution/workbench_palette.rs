@@ -4,6 +4,7 @@ use super::{
     workbench_layout::{layout_bindings, LayoutCommand, PageKind, Panel, Place},
     Ui,
 };
+use crate::theme;
 use eframe::egui::{self, Context, Id, Key, KeyboardShortcut, Modifiers};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -11,6 +12,7 @@ pub(super) enum Mode {
     #[default]
     Pages,
     Commands,
+    Points,
 }
 
 #[allow(clippy::large_enum_variant)] // one value per choice; boxing buys nothing
@@ -30,6 +32,11 @@ pub(super) enum Action {
     Back,
     Forward,
     ClosePage,
+    OpenSettings,
+    Reload,
+    SeenChanges,
+    /// One point of a data view; listed only after ":".
+    OpenPoint(Page),
 }
 
 pub(super) struct Item {
@@ -140,6 +147,33 @@ const BINDINGS: &[Binding] = &[
     ),
 ];
 
+/// Every command with a key, in the words the palette uses.
+pub(super) fn shortcuts(l: Lang) -> Vec<(String, KeyboardShortcut)> {
+    let mut all: Vec<_> = [
+        (
+            l.t("Find a page", "Znajdź stronę"),
+            Modifiers::COMMAND,
+            Key::P,
+        ),
+        (
+            l.t("Run a command", "Uruchom polecenie"),
+            CTRL_SHIFT,
+            Key::P,
+        ),
+        (l.t("Help", "Pomoc"), Modifiers::NONE, Key::F1),
+    ]
+    .into_iter()
+    .map(|(title, modifiers, key)| (title.to_owned(), KeyboardShortcut::new(modifiers, key)))
+    .collect();
+    all.extend(
+        BINDINGS
+            .iter()
+            .map(|b| (l.t(b.english, b.polish).to_owned(), b.shortcut)),
+    );
+    all.extend(layout_bindings().map(|(action, shortcut)| (layout_title(action, l), shortcut)));
+    all
+}
+
 fn layout_title(action: LayoutCommand, l: Lang) -> String {
     let panel = match action {
         LayoutCommand::Show(panel) => {
@@ -244,6 +278,7 @@ impl Palette {
             for (mode, title) in [
                 (Mode::Pages, l.t("Go to page", "Przejdź do strony")),
                 (Mode::Commands, l.t("Commands", "Polecenia")),
+                (Mode::Points, l.t("Points", "Punkty")),
             ] {
                 if ui
                     .selectable_label(self.mode == mode, title)
@@ -254,7 +289,11 @@ impl Palette {
                 }
             }
         });
-        let hint = l.t("Search pages and commands", "Szukaj stron i poleceń");
+        let name = l.t("Search pages and commands", "Szukaj stron i poleceń");
+        let hint = l.t(
+            "Type to search. Start with > for commands, : for points.",
+            "Pisz, aby szukać. Znak > zaczyna polecenia, : punkty.",
+        );
         let editor = ui
             .add(
                 egui::TextEdit::singleline(&mut self.query)
@@ -262,16 +301,20 @@ impl Palette {
                     .hint_text(hint)
                     .desired_width(f32::INFINITY),
             )
-            .accessible_name(hint);
+            .accessible_name(name);
         if std::mem::take(&mut self.focus_input) {
             editor.request_focus();
         }
         if editor.changed() {
             self.cursor = 0;
         }
-        let (mode, query) = match self.query.trim_start().strip_prefix('>') {
-            Some(query) => (Mode::Commands, query),
-            None => (self.mode, self.query.as_str()),
+        let typed = self.query.trim_start();
+        let (mode, query) = if let Some(query) = typed.strip_prefix('>') {
+            (Mode::Commands, query)
+        } else if let Some(query) = typed.strip_prefix(':') {
+            (Mode::Points, query)
+        } else {
+            (self.mode, self.query.as_str())
         };
         let mut commands = BINDINGS
             .iter()
@@ -324,11 +367,18 @@ impl Palette {
                         } else {
                             format!("{} · {}", item.title, item.detail)
                         };
+                        let selectable = index == self.cursor;
+                        let button = if let Some(icon) = kind_icon(&item.action) {
+                            let image = crate::icons::image_sized(icon, theme::TEXT_3(), 14.0);
+                            egui::Button::selectable(selectable, (image, caption.as_str()))
+                        } else if item.detail.is_empty() {
+                            egui::Button::selectable(selectable, &caption)
+                        } else {
+                            egui::Button::selectable(selectable, &item.title)
+                                .shortcut_text(&item.detail)
+                        };
                         let response = ui
-                            .add_sized(
-                                [ui.available_width(), 26.0],
-                                egui::Button::selectable(index == self.cursor, &caption).truncate(),
-                            )
+                            .add_sized([ui.available_width(), 26.0], button.truncate())
                             .accessible_name(format!("{} · {caption}", l.t("Palette", "Paleta")))
                             .on_hover_text(caption);
                         if step != 0 && index == self.cursor {
@@ -350,16 +400,50 @@ impl Palette {
     }
 }
 
+/// The picture of the kind of thing a row goes to; commands have none.
+fn kind_icon(action: &Action) -> Option<crate::icons::Icon> {
+    use crate::icons::Icon;
+    let kind = match action {
+        Action::OpenPage(kind) => *kind,
+        Action::OpenProjected(page) => page.kind(),
+        Action::OpenDocument(_) => PageKind::Record,
+        Action::OpenPoint(_) => PageKind::Data,
+        Action::SelectProject(_) => PageKind::Project,
+        _ => return None,
+    };
+    Some(match kind {
+        PageKind::Claim => Icon::Claims,
+        PageKind::Finding => Icon::Findings,
+        PageKind::Run => Icon::History,
+        PageKind::Data => Icon::Datasets,
+        PageKind::Record => Icon::Evidence,
+        PageKind::Project => Icon::Projects,
+        PageKind::Lab => Icon::Labs,
+        PageKind::Help => Icon::Help,
+        PageKind::Graph => Icon::Relations,
+        _ => Icon::Inspector,
+    })
+}
+
+/// Whether the row goes somewhere; the others are commands.
+fn is_page(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::OpenPage(_) | Action::OpenDocument(_) | Action::OpenProjected(_)
+    )
+}
+
 fn find_items<'a>(mode: Mode, query: &str, items: impl Iterator<Item = &'a Item>) -> Vec<&'a Item> {
     let query = fold(query.trim());
     let mut ranked = items
         .filter_map(|item| {
-            let page = matches!(
-                item.action,
-                Action::OpenPage(_) | Action::OpenDocument(_) | Action::OpenProjected(_)
-            );
+            if matches!(item.action, Action::OpenPoint(_)) != (mode == Mode::Points) {
+                return None;
+            }
+            let page = is_page(&item.action);
             if query.is_empty() {
-                return (page == (mode == Mode::Pages)).then_some((0, item));
+                return (mode == Mode::Points || page == (mode == Mode::Pages))
+                    .then_some((0, item));
             }
             if mode == Mode::Commands && page {
                 return None;

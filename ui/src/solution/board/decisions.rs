@@ -1,13 +1,15 @@
 //! What was decided, by whom, why and where that is written down.
 use super::todo::{check_place, subject};
 use super::*;
+mod review_journal;
 #[cfg(test)]
 pub(super) mod tests;
-use pulse::solution::evidence::RecordedAssessment;
-use pulse::solution::relations::{
-    Direction, Endpoint, EntityKind, EvidenceRole, Origin, RelationKind, RelationshipIndex,
-};
+use pulse::solution::relations::RelationshipIndex;
 use pulse::verification::{CheckResult, Decision, FrozenSample, Observation, Task};
+use review_journal::journal_row;
+pub(super) use review_journal::{
+    circular_word, endpoint_project, journal, journal_loaded, no_journal, role_word, utc,
+};
 
 const LONG_REASON: usize = 400;
 
@@ -82,7 +84,12 @@ pub(super) fn collect<'t>(
             });
         }
     }
-    for (claim, entry) in journal(graph) {
+    let entries = if journal_loaded(w, graph) {
+        journal(graph)
+    } else {
+        Vec::new()
+    };
+    for (claim, entry) in entries {
         let project = endpoint_project(w, &claim);
         if !in_scope(scope, project.as_deref()) {
             continue;
@@ -96,10 +103,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     let (l, w, graph) = (b.l, b.w, b.graph);
     let tasks = b.tasks.map(|tasks| tasks.all());
     let rows = collect(l, w, graph, tasks.unwrap_or_default(), &b.scope);
-    let waiting = todo::collect(l, w, tasks.unwrap_or_default(), &b.scope)
-        .iter()
-        .filter(|item| item.group == todo::Group::Yours && item.row.check.is_some())
-        .count();
+    let waiting = todo::awaiting_judgement(w, tasks.unwrap_or_default(), &b.scope);
     if waiting > 0 {
         ui.colored_label(
             theme::AMBER(),
@@ -124,6 +128,9 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             "No decision is written down in what was read here.",
             "W odczytanym materiale nie zapisano tu żadnej decyzji.",
         ));
+    }
+    if !journal_loaded(w, graph) {
+        ui.weak(no_journal(l));
     } else {
         ui.weak(l.t(
             "From the review journal only entries in force with all their inputs are listed. Corrections and withdrawals are in the journal itself.",
@@ -153,9 +160,8 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row<'_>, 
         if reason {
             match &row.reason {
                 Some(text) if text.chars().count() > LONG_REASON => {
-                    ui.collapsing(l.t("Reason, as written", "Uzasadnienie, dosłownie"), |ui| {
-                        ui.label(text)
-                    });
+                    widgets::folding(l.t("Reason, as written", "Uzasadnienie, dosłownie"))
+                        .show(ui, |ui| ui.label(text));
                 }
                 Some(text) => {
                     ui.label(format!("{}: {text}", l.t("Reason", "Uzasadnienie")));
@@ -188,6 +194,7 @@ fn source(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row<'_>) {
             let button = ui.button(l.t("Show pinned sample", "Pokaż przypiętą próbkę"));
             if widgets::reveal_focus(button).clicked() {
                 b.out = Some(crate::solution::pins::source(target));
+                widgets::show_content(ui);
             }
             return;
         }
@@ -322,169 +329,12 @@ pub(super) fn decision_word(l: Lang, decision: Decision) -> &'static str {
 }
 
 pub(super) fn observation_line(l: Lang, observation: &Observation) -> String {
-    let unit = &observation.unit;
-    let value = observation
-        .value
-        .map_or_else(|| l.t("no value", "brak wartości").into(), number);
+    let (value, limit) = figures::observed(observation);
+    let value = value.unwrap_or_else(|| l.t("no value", "brak wartości").into());
     let result = match observation.result {
         CheckResult::AboveThreshold => l.t("Over the limit", "Ponad granicą"),
         CheckResult::AtOrBelowThreshold => l.t("Within the limit", "W granicy"),
         CheckResult::Unavailable => l.t("Cannot be calculated", "Nie da się policzyć"),
     };
-    format!(
-        "{result} · {value} {unit} · {} {} {unit}",
-        l.t("limit", "granica"),
-        number(observation.threshold)
-    )
-}
-
-/// Six decimals without trailing zeros. A value too small for that keeps its exponent form.
-pub(super) fn number(value: f64) -> String {
-    if value != 0. && value.abs() < 1e-6 {
-        return format!("{value:e}");
-    }
-    let text = format!("{value:.6}");
-    if text.contains('.') {
-        text.trim_end_matches('0').trim_end_matches('.').to_owned()
-    } else {
-        text
-    }
-}
-
-/// Assessments the graph holds, once each, in the journal's recorded sequence.
-pub(super) fn journal(
-    graph: &RelationshipIndex,
-) -> Vec<(Endpoint, std::sync::Arc<RecordedAssessment>)> {
-    let mut entries = std::collections::BTreeMap::new();
-    for node in graph.nodes() {
-        let Some(summary) = graph.neighbors(node, None, 0, 0) else {
-            continue;
-        };
-        let categories = summary.categories.iter().map(|page| page.category);
-        for category in categories.filter(|category| {
-            category.direction == Direction::Incoming
-                && matches!(
-                    category.kind,
-                    RelationKind::Evidence(_) | RelationKind::CircularEvidence(_)
-                )
-        }) {
-            let mut offset = 0;
-            while let Some(page) = graph.neighbors(
-                node,
-                Some(category),
-                offset,
-                RelationshipIndex::MAX_ROWS_PER_CATEGORY,
-            ) {
-                let Some(found) = page
-                    .categories
-                    .into_iter()
-                    .find(|page| page.category == category)
-                    .filter(|page| !page.rows.is_empty())
-                else {
-                    break;
-                };
-                offset += found.rows.len();
-                for edge in found.rows {
-                    if let Origin::Journal { entry } = &edge.origin {
-                        entries
-                            .entry((entry.sequence, entry.id.clone()))
-                            .or_insert_with(|| (edge.target.clone(), entry.clone()));
-                    }
-                }
-            }
-        }
-    }
-    entries.into_values().collect()
-}
-
-pub(super) fn endpoint_project(w: &SolutionView, endpoint: &Endpoint) -> Option<String> {
-    match endpoint.kind {
-        EntityKind::Document => w
-            .view
-            .documents
-            .get(&endpoint.key)
-            .map(|doc| doc.node.clone()),
-        EntityKind::Study => endpoint.key.rsplit('/').next().map(str::to_owned),
-        EntityKind::Measurement => None,
-    }
-}
-
-pub(super) fn role_word(l: Lang, role: EvidenceRole) -> &'static str {
-    match role {
-        EvidenceRole::Supports => l.t("Supports", "Wspiera"),
-        EvidenceRole::Challenges => l.t("Challenges", "Podważa"),
-        EvidenceRole::Inconclusive => l.t("Inconclusive", "Nierozstrzygające"),
-        EvidenceRole::OutsideScope => l.t("Outside scope", "Poza zakresem"),
-    }
-}
-
-fn journal_row(
-    l: Lang,
-    w: &SolutionView,
-    claim: &Endpoint,
-    entry: &RecordedAssessment,
-    project: Option<&str>,
-) -> Row<'static> {
-    let target = TreeTarget::Document(claim.key.clone());
-    let document = claim.kind == EntityKind::Document;
-    let title = if document {
-        explorer::title(l, w, &target)
-    } else {
-        claim.key.clone()
-    };
-    let inputs: Vec<_> = entry.basis.iter().map(|input| input.key.as_str()).collect();
-    Row {
-        key: format!("journal:{}", entry.id),
-        title: format!(
-            "{} · {title}",
-            l.t("Review journal entry", "Wpis dziennika ocen")
-        ),
-        status: role_word(l, entry.role).into(),
-        who: Some(format!(
-            "{}: {} · {}: {}",
-            l.t("Reviewer", "Oceniający"),
-            entry.reviewer,
-            l.t("Author", "Autor"),
-            entry.author
-        )),
-        date: Some(utc(entry.occurred_at)),
-        concerns: vec![
-            project_line(l, w, project),
-            format!("{}: {}", l.t("Based on", "Na podstawie"), inputs.join(", ")),
-        ],
-        written: format!(
-            "{} · #{} · {}",
-            l.t("review journal", "dziennik ocen"),
-            entry.sequence,
-            entry.id
-        ),
-        revision: Some(claim.revision.clone()),
-        reason: Some(entry.reason.clone()).filter(|r| !r.trim().is_empty()),
-        page: document.then(|| explorer::open_page(w, &target)).flatten(),
-        check: None,
-    }
-}
-
-/// Proleptic Gregorian date of a Unix time, by 400-year eras starting on 1 March.
-pub(super) fn utc(seconds: i64) -> String {
-    let days = seconds.div_euclid(86_400);
-    let time = seconds.rem_euclid(86_400);
-    let shifted = i128::from(days) + 719_468;
-    let era = shifted.div_euclid(146_097);
-    let day = shifted.rem_euclid(146_097);
-    let year = (day - day / 1460 + day / 36524 - day / 146_096) / 365;
-    let day_of_year = day - (365 * year + year / 4 - year / 100);
-    let month_from_march = (5 * day_of_year + 2) / 153;
-    let day_of_month = day_of_year - (153 * month_from_march + 2) / 5 + 1;
-    let month = if month_from_march < 10 {
-        month_from_march + 3
-    } else {
-        month_from_march - 9
-    };
-    let year = year + era * 400 + i128::from(month <= 2);
-    format!(
-        "{year:04}-{month:02}-{day_of_month:02} {:02}:{:02} UTC",
-        time / 3600,
-        time % 3600 / 60
-    )
+    format!("{result} · {value} · {} {limit}", l.t("limit", "granica"))
 }

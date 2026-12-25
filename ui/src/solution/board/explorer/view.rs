@@ -319,6 +319,23 @@ impl State {
             origin.focus_lab = true;
             intent = Some(Intent::Invoke(TreeTarget::Lab, Action::Open, origin));
         }
+        let projects = w
+            .manifest
+            .nodes
+            .iter()
+            .filter(|node| node.kind == Kind::Research)
+            .count();
+        let total = w.manifest.repositories.len();
+        let found = total.saturating_sub(w.view.unavailable.len());
+        ui.weak(if l.0 {
+            format!("Projekty: {projects} · znalezione foldery: {found} z {total}")
+        } else {
+            format!("{projects} projects · {found} of {total} folders found")
+        });
+        ui.weak(l.t(
+            "! folder missing · Limit: over the limit",
+            "! brak folderu · Próg: ponad limitem",
+        ));
         let mut switched = false;
         let mut context = None;
         ui.horizontal_wrapped(|ui| {
@@ -438,6 +455,7 @@ impl State {
         }
         let mut focused = None;
         let mut open_target = None;
+        let mut peek_target = None;
         let first = view.page * PAGE_SIZE;
         let last = first.saturating_add(PAGE_SIZE).min(rows.len());
         let window = ui.ctx().content_rect();
@@ -495,7 +513,9 @@ impl State {
                                         ui.ctx().request_repaint();
                                     }
                                 }
+                                let code = row.node.code.as_ref().map(|id| id.replace('@', " v"));
                                 let mut data = crate::widgets::TreeRow::new(label);
+                                data.detail_below = code.as_deref();
                                 data.truncate_label = true;
                                 data.selected = selected == Some(&row.node.target)
                                     && selected_row == Some(index);
@@ -506,7 +526,7 @@ impl State {
                                         | TreeTarget::Document(_)
                                         | TreeTarget::Finding(..)
                                         | TreeTarget::Run(..)
-                                );
+                                ) && code.is_none();
                                 let signal = signals.get(row.node, row.open).or_else(|| match &row
                                     .node
                                     .target
@@ -522,13 +542,23 @@ impl State {
                                     data.pill = Some((signal.badge(l), theme::AMBER()));
                                 }
                                 let response = crate::widgets::tree_row(ui, data);
-                                if let Some(signal) = signal {
+                                let response = widgets::reveal_focus(response);
+                                let hint = row_tooltip(&row, l, signal);
+                                let has_card = thing_card::has_card(&row.node.target);
+                                // A screen reader hears the state, or what the card shows.
+                                let spoken = signal
+                                    .map(|signal| signal.label(l).to_owned())
+                                    .or_else(|| has_card.then(|| hint.clone()));
+                                if let Some(spoken) = spoken {
                                     ui.ctx().accesskit_node_builder(response.id, |node| {
-                                        node.set_description(signal.label(l));
+                                        node.set_description(spoken);
                                     });
                                 }
-                                widgets::reveal_focus(response)
-                                    .on_hover_text(row_tooltip(&row, l, signal))
+                                if has_card {
+                                    response
+                                } else {
+                                    response.on_hover_text(hint)
+                                }
                             })
                             .inner
                         })
@@ -538,6 +568,17 @@ impl State {
                         response.request_focus();
                         response.scroll_to_me(None);
                         self.restore_focus = false;
+                    }
+                    match thing_card::attach(ui, l, w, &response, &row.node.target) {
+                        Some(thing_card::CardAction::Open) => {
+                            view.row = Some(row.key.clone());
+                            open_target = Some(row.node.target.clone());
+                        }
+                        Some(thing_card::CardAction::QuickLook) => {
+                            view.row = Some(row.key.clone());
+                            peek_target = Some(row.node.target.clone());
+                        }
+                        _ => {}
                     }
                     if response.double_clicked() {
                         view.row = Some(row.key.clone());
@@ -566,6 +607,9 @@ impl State {
             });
         if let Some(target) = open_target {
             return Some(Intent::Invoke(target, Action::Open, self.origin()));
+        }
+        if let Some(target) = peek_target {
+            return Some(Intent::Invoke(target, Action::Peek, self.origin()));
         }
         if let Some((index, open)) = focused {
             let row = rows

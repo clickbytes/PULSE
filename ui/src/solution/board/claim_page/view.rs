@@ -1,11 +1,22 @@
-use super::{super::claim_compare::link, *};
+use super::{
+    super::claim_compare::{described, link},
+    super::figures,
+    *,
+};
 
-fn described(ui: &mut Ui, l: Lang) {
-    ui.weak(l.t("only described", "tylko opisane"))
-        .on_hover_text(l.t(
-            "Written in the project's history file; PULSE has not run or checked it.",
-            "Zapisane w pliku historii projektu; PULSE tego nie uruchomił ani nie sprawdził.",
-        ));
+/// A link to a thing that has a card: the card opens from it by hover and keyboard focus.
+fn chip(b: &mut Board<'_>, ui: &mut Ui, label: &str, page: Page, target: TreeTarget) {
+    let response = widgets::reveal_focus(ui.button(label));
+    if response.clicked() {
+        b.page_out = Some((page.clone(), response.id));
+    }
+    match thing_card::attach(ui, b.l, b.w, &response, &target) {
+        Some(thing_card::CardAction::Open) => b.page_out = Some((page, response.id)),
+        Some(thing_card::CardAction::QuickLook) => {
+            b.detail_action = Some((target, explorer::Action::Peek));
+        }
+        _ => {}
+    }
 }
 
 fn coverage(l: Lang, points: usize, of: Option<usize>) -> String {
@@ -41,7 +52,7 @@ pub(in crate::solution::board) fn show(
             "For and against · declared findings",
             "Za i przeciw · zadeklarowane wyniki",
         ),
-        |ui| picked = balance(ui, l, &s),
+        |ui| picked = balance(b, ui, key, &s),
     );
     why(ui, l, &s);
     card(ui, l.t("Where it applies", "Gdzie obowiązuje"), |ui| {
@@ -115,7 +126,7 @@ fn header(ui: &mut Ui, l: Lang, s: &Summary) {
             ),
         );
     }
-    if s.no_separate {
+    if s.no_separate.is_some() {
         ui.colored_label(
             theme::AMBER(),
             l.t(
@@ -188,7 +199,13 @@ fn actions(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) {
     });
 }
 
-fn balance(ui: &mut Ui, l: Lang, s: &Summary) -> Option<(String, egui::Id)> {
+fn balance(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    key: &ClaimKey,
+    s: &Summary,
+) -> Option<(String, egui::Id)> {
+    let (l, w) = (b.l, b.w);
     let mut picked = None;
     if s.findings.is_empty() {
         if let History::Unavailable(reason) = &s.history {
@@ -214,6 +231,16 @@ fn balance(ui: &mut Ui, l: Lang, s: &Summary) -> Option<(String, egui::Id)> {
                 let response = widgets::reveal_focus(ui.link(&relation.finding));
                 if response.clicked() {
                     picked = Some((relation.finding.clone(), response.id));
+                }
+                let target = TreeTarget::Finding(key.clone(), relation.finding.clone());
+                match thing_card::attach(ui, l, w, &response, &target) {
+                    Some(thing_card::CardAction::Open) => {
+                        picked = Some((relation.finding.clone(), response.id));
+                    }
+                    Some(thing_card::CardAction::QuickLook) => {
+                        b.detail_action = Some((target, explorer::Action::Peek));
+                    }
+                    _ => {}
                 }
                 ui.label(versions::role_word(l, &relation.role));
                 ui.weak(&relation.qualification);
@@ -278,11 +305,8 @@ fn why(ui: &mut Ui, l: Lang, s: &Summary) {
             }
         }
         computed(ui, l, s);
-        if s.no_separate {
-            ui.label(l.t(
-                "The supporting and the disagreeing results use the same input data, so they are not separate confirmations.",
-                "Wyniki za i przeciw korzystają z tych samych danych, więc nie są osobnymi potwierdzeniami.",
-            ));
+        if let Some(reason) = s.no_separate {
+            ui.label(reason.text(l));
         }
         match s.checks {
             None => {
@@ -324,13 +348,11 @@ fn computed(ui: &mut Ui, l: Lang, s: &Summary) {
         return;
     }
     for (id, value) in s.over.iter().take(3) {
-        let sign = if *value > 0. { "+" } else { "" };
+        let (value, limit) = figures::against(s.method, *value, s.threshold);
         ui.label(format!(
-            "{} {id}: {sign}{}, {} {}.",
+            "{} {id}: {value}, {} {limit}.",
             l.t("PULSE calculates point", "PULSE wylicza dla punktu"),
-            versions::amount(s.method, *value),
-            l.t("over the limit of", "ponad granicą"),
-            versions::amount(s.method, s.threshold)
+            l.t("over the limit of", "ponad granicą")
         ));
     }
     if s.over.len() > 3 {
@@ -391,8 +413,10 @@ fn basis(b: &mut Board<'_>, ui: &mut Ui, s: &Summary) {
     if let Some(revision) = &s.source_revision {
         identifier(ui, l.t("Source revision", "Wersja źródła"), revision);
     }
-    if let Some(page) = explorer::open_page(w, &TreeTarget::Dataset(s.experiment.clone())) {
-        link(b, ui, l.t("Open the data set", "Otwórz zbiór danych"), page);
+    let target = TreeTarget::Dataset(s.experiment.clone());
+    if let Some(page) = explorer::open_page(w, &target) {
+        let label = l.t("Open the data set", "Otwórz zbiór danych");
+        chip(b, ui, label, page, target);
     }
     for view in &s.views {
         ui.push_id(&view.name, |ui| {
@@ -435,20 +459,27 @@ fn uses(b: &mut Board<'_>, ui: &mut Ui, s: &Summary) {
             }
         });
     }
-    if s.mentions.is_empty() {
+    let named = versions::kept(
+        ui.ctx(),
+        versions::read_of(w),
+        ("mentions", &s.node, &s.alias),
+        || mentions(w, &s.node, &s.alias),
+    );
+    if named.is_empty() {
         ui.weak(l.t(
             "No record of this project names the claim",
             "Żaden zapis tego projektu nie wymienia tezy",
         ));
     }
-    let range = widgets::page(ui, l, "claim-mentions", s.mentions.len());
-    for key in &s.mentions[range] {
+    let range = widgets::page(ui, l, "claim-mentions", named.len());
+    for key in &named[range] {
         let Some(doc) = w.view.documents.get(key) else {
             continue;
         };
-        if let Some(page) = explorer::open_page(w, &TreeTarget::Document(key.clone())) {
+        let target = TreeTarget::Document(key.clone());
+        if let Some(page) = explorer::open_page(w, &target) {
             let label = b.label(doc);
-            ui.push_id(key, |ui| link(b, ui, &label, page));
+            ui.push_id(key, |ui| chip(b, ui, &label, page, target));
         }
     }
 }

@@ -38,25 +38,27 @@ fn localized_search_ranks_exact_titles_and_keeps_source_keys() {
 
 #[test]
 fn keyboard_opens_the_exact_document_and_dismissal_restores_focus() {
-    let mut h = Harness::builder().build_ui_state(
-        |ui, (palette, dispatched): &mut (Palette, Option<Action>)| {
-            let _ = ui.button("Origin");
-            let ctx = ui.ctx();
-            let action = palette.shortcut(ctx);
-            let result = palette.draw(
-                ctx,
-                Lang(false),
-                &[
-                    document("C-017", "SEED", "seed/C-017"),
-                    document("C-017", "SYNAPSE", "synapse/C-017"),
-                ],
-            );
-            if let Some(action) = result.or(action) {
-                *dispatched = Some(action);
-            }
-        },
-        (Palette::default(), None),
-    );
+    let mut h = Harness::builder()
+        .with_context_setup(crate::theme::apply)
+        .build_ui_state(
+            |ui, (palette, dispatched): &mut (Palette, Option<Action>)| {
+                let _ = ui.button("Origin");
+                let ctx = ui.ctx();
+                let action = palette.shortcut(ctx);
+                let result = palette.draw(
+                    ctx,
+                    Lang(false),
+                    &[
+                        document("C-017", "SEED", "seed/C-017"),
+                        document("C-017", "SYNAPSE", "synapse/C-017"),
+                    ],
+                );
+                if let Some(action) = result.or(action) {
+                    *dispatched = Some(action);
+                }
+            },
+            (Palette::default(), None),
+        );
     h.get_by_label("Origin").focus();
     h.run();
     h.key_press_modifiers(Modifiers::COMMAND, Key::P);
@@ -99,5 +101,31 @@ fn selected_item_shortcuts_keep_their_distinct_actions() {
         h.key_press_modifiers(modifiers, key);
         h.run();
         assert_eq!(h.state_mut().1.take(), Some(expected));
+    }
+}
+
+#[test]
+fn a_colon_lists_points_and_nothing_else() {
+    let items = [
+        document("S013", "SEED", "seed/S013"),
+        Item {
+            title: "S013".into(),
+            detail: "SEED · seed-grid".into(),
+            aliases: String::new(),
+            action: Action::OpenPoint(Page::Workspace(PageKind::Data, Default::default())),
+        },
+    ];
+    for (mode, query, found) in [
+        (Mode::Points, "", 1),
+        (Mode::Points, "s013 seed-grid", 1),
+        (Mode::Pages, "s013", 1),
+        (Mode::Commands, "s013", 0),
+    ] {
+        let results = find_items(mode, query, items.iter());
+        assert_eq!(results.len(), found, "{mode:?} {query}");
+        assert_eq!(
+            results.first().map(|item| &item.action),
+            (found > 0).then(|| &items[usize::from(mode == Mode::Points)].action)
+        );
     }
 }

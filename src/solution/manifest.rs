@@ -117,6 +117,15 @@ fn id(s: &str) -> bool {
         && s != "."
         && s != ".."
 }
+/// A short name is one non-blank line; a summary, when written, is not blank.
+fn worded(name: &Option<String>, summary: &Option<String>) -> bool {
+    name.as_ref()
+        .is_none_or(|name| !name.trim().is_empty() && !name.contains(['\n', '\r']))
+        && summary
+            .as_ref()
+            .is_none_or(|summary| !summary.trim().is_empty())
+}
+
 pub(super) fn safe(path: &str) -> bool {
     path.split('/').all(|c| {
         !c.is_empty()
@@ -251,6 +260,20 @@ impl Manifest {
                     return Err(fail("history and bundle must belong to one Data binding"));
                 }
             }
+            if !worded(&experiment.name, &experiment.summary) {
+                return Err(fail(
+                    "experiment name must be one line and a summary not blank",
+                ));
+            }
+            if experiment.claim.as_ref().is_some_and(|claim| {
+                claim.revision < 0
+                    || claim.name.is_none() && claim.summary.is_none()
+                    || !worded(&claim.name, &claim.summary)
+            }) {
+                return Err(fail(
+                    "claim words need a nonnegative revision and a one-line name or a summary",
+                ));
+            }
             if let Some(note) = &experiment.lineage {
                 if note.question.is_none() && note.protocol.is_none() {
                     return Err(fail("lineage needs an authored question or protocol"));
@@ -261,6 +284,15 @@ impl Manifest {
                     .is_some_and(|question| !id(&question.id) || question.text.trim().is_empty())
                 {
                     return Err(fail("lineage question needs a valid id and text"));
+                }
+                if note
+                    .question
+                    .as_ref()
+                    .is_some_and(|question| !worded(&question.name, &question.summary))
+                {
+                    return Err(fail(
+                        "question name must be one line and a summary not blank",
+                    ));
                 }
                 if note.protocol.as_ref().is_some_and(|protocol| {
                     !id(&protocol.id)

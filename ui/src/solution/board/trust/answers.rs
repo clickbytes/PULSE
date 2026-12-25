@@ -95,7 +95,7 @@ pub(in super::super) fn collect(
         ),
         comparison(l, &read),
         left_out(l, &read),
-        identity(l, &read),
+        identity(l, w, &read),
         Answer::new(
             Question::Expectations,
             State::NotRecorded,
@@ -213,13 +213,11 @@ fn comparison(l: Lang, read: &Read<'_>) -> Answer {
     Answer::new(Question::Comparison, State::NotApplicable, reason)
 }
 
+/// The files can show that a view leaves rows out. None says that nothing was removed earlier.
 fn left_out(l: Lang, read: &Read<'_>) -> Answer {
     let e = &read.exp.evaluation;
-    let unmarked = l.t(
-        "the files mark no row as removed",
-        "pliki nie oznaczają żadnego wiersza jako usuniętego",
-    );
-    let value = if let [sample] = read.points[..] {
+    let rows = e.samples.len();
+    let (omitted, known) = if let [sample] = read.points[..] {
         let (with, without): (Vec<_>, Vec<_>) = e
             .views
             .iter()
@@ -228,52 +226,76 @@ fn left_out(l: Lang, read: &Read<'_>) -> Answer {
             let names: Vec<_> = views.into_iter().map(|(name, _)| name.as_str()).collect();
             names.join(", ")
         };
-        let mut value = format!(
-            "{unmarked} · {sample} {} {}",
+        let omitted = !without.is_empty();
+        let mut known = format!(
+            "{sample} {} {}",
             l.t("is in view", "jest w widoku"),
             names(with)
         );
-        if !without.is_empty() {
-            value = format!("{value}, {} {}", l.t("not in", "nie ma w"), names(without));
+        if omitted {
+            known = format!("{known}, {} {}", l.t("not in", "nie ma w"), names(without));
         }
-        value
+        (omitted, known)
     } else if let Some(view) = read.view {
-        match e.samples.len() - read.points.len() {
-            0 => format!(
-                "{} ({})",
-                l.t(
-                    "All rows of the data file are used",
-                    "Użyto wszystkich wierszy pliku"
+        match rows - read.points.len() {
+            0 => (
+                false,
+                format!(
+                    "{} {view}: {rows} {} {rows}",
+                    l.t("Rows of the data file in view", "Wiersze pliku w widoku"),
+                    l.t("of", "z")
                 ),
-                e.samples.len()
             ),
-            outside => format!(
-                "{} {view}: {outside} {} {} · {unmarked}",
-                l.t("Rows outside view", "Wiersze poza widokiem"),
-                l.t("of", "z"),
-                e.samples.len()
+            outside => (
+                true,
+                format!(
+                    "{} {view}: {outside} {} {rows}",
+                    l.t("Rows outside view", "Wiersze poza widokiem"),
+                    l.t("of", "z")
+                ),
             ),
         }
     } else {
         let used: BTreeSet<_> = e.views.values().flat_map(|view| &view.ids).collect();
-        match e.samples.len() - used.len() {
-            0 => format!(
-                "{} · {unmarked}",
+        match rows - used.len() {
+            0 => (
+                false,
                 l.t(
-                    "Every row is in at least one view",
-                    "Każdy wiersz jest w jakimś widoku"
+                    "Every row of the data file is in at least one view",
+                    "Każdy wiersz pliku jest w jakimś widoku",
                 )
+                .into(),
             ),
-            outside => format!(
-                "{} {outside} · {unmarked}",
-                l.t("Rows in no view:", "Wiersze poza wszystkimi widokami:")
+            outside => (
+                true,
+                format!(
+                    "{} {outside} {} {rows}",
+                    l.t("Rows in no view:", "Wiersze poza wszystkimi widokami:"),
+                    l.t("of", "z")
+                ),
             ),
         }
     };
-    Answer::new(Question::LeftOut, State::Answered, value)
+    let state = if omitted {
+        State::Look
+    } else {
+        State::NotRecorded
+    };
+    Answer::new(
+        Question::LeftOut,
+        state,
+        format!(
+            "{known} · {}",
+            l.t(
+                "whether anything was removed before the data file was made is not written down",
+                "nie zapisano, czy coś usunięto, zanim powstał plik danych"
+            )
+        ),
+    )
 }
 
-fn identity(l: Lang, read: &Read<'_>) -> Answer {
+/// Only a description of the data file says what was measured; a name and a hash do not.
+fn identity(l: Lang, w: &SolutionView, read: &Read<'_>) -> Answer {
     let exp = read.exp;
     let data = &exp.evaluation.dataset;
     let short = data.sha256.get(..12).unwrap_or(&data.sha256);
@@ -283,20 +305,61 @@ fn identity(l: Lang, read: &Read<'_>) -> Answer {
     } else {
         ""
     };
-    Answer::new(
-        Question::Identity,
-        State::Answered,
-        format!(
-            "{} {}, {} {} · {}/{} · {} {short}…{made_up}",
-            l.t("data set", "zbiór danych"),
-            data.alias,
-            l.t("version", "wersja"),
-            data.revision,
-            exp.repo,
-            exp.dataset.path,
-            l.t("file fingerprint", "odcisk pliku")
+    let known = format!(
+        "{} {}, {} {} · {}/{} · {} {short}…{made_up}",
+        l.t("data set", "zbiór danych"),
+        data.alias,
+        l.t("version", "wersja"),
+        data.revision,
+        exp.repo,
+        exp.dataset.path,
+        l.t("file fingerprint", "odcisk pliku")
+    );
+    let described = w
+        .view
+        .declared_data
+        .get(&format!("{}/{}", exp.repo, exp.dataset.path))
+        .filter(|declared| declared.usable)
+        .and_then(|declared| {
+            let columns: Vec<_> = declared
+                .fields
+                .iter()
+                .filter_map(|field| {
+                    let title = field.title.as_deref()?;
+                    Some(match &field.unit {
+                        Some(unit) => format!("{}: {title} [{unit}]", field.name),
+                        None => format!("{}: {title}", field.name),
+                    })
+                })
+                .collect();
+            (!columns.is_empty()).then(|| {
+                format!(
+                    "{} “{}” · {}",
+                    l.t("Data description", "Opis danych"),
+                    declared.title,
+                    columns.join("; ")
+                )
+            })
+        });
+    match described {
+        Some(described) => Answer::new(
+            Question::Identity,
+            State::Answered,
+            format!("{described} · {known}"),
         ),
-    )
+        None => Answer::new(
+            Question::Identity,
+            State::NotRecorded,
+            format!(
+                "{} · {}: {known}",
+                l.t(
+                    "What the columns of the data file mean is not written down",
+                    "Znaczenia kolumn pliku danych nie zapisano"
+                ),
+                l.t("known", "wiadomo")
+            ),
+        ),
+    }
 }
 
 fn size(l: Lang, subject: &Subject, read: &Read<'_>) -> Answer {

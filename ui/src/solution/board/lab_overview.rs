@@ -22,6 +22,7 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
         l.t("Research projects", "Projekty badawcze"),
         projects.len()
     ));
+    about(ui, l, w);
     let page = widgets::page_with_labels(
         ui,
         "lab-overview-projects",
@@ -42,6 +43,52 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
         });
     }
     board.provenance(ui);
+}
+
+/// What a lab is, whether its folders are here, and which names two projects both use.
+fn about(ui: &mut Ui, l: Lang, w: &SolutionView) {
+    ui.label(l.t(
+        "A lab is a set of projects that you open together.",
+        "Laboratorium to zestaw projektów otwieranych razem.",
+    ));
+    let total = w.manifest.repositories.len();
+    ui.label(format!(
+        "{}: {} {} {total}",
+        l.t("Folders found", "Znalezione foldery"),
+        total.saturating_sub(w.view.unavailable.len()),
+        l.t("of", "z")
+    ));
+    let mut claims: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut datasets: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for experiment in w.view.experiments.values() {
+        let project = w
+            .manifest
+            .nodes
+            .iter()
+            .find(|node| node.id == experiment.node)
+            .map_or(experiment.node.as_str(), |node| node.name.as_str());
+        let evaluation = &experiment.evaluation;
+        claims
+            .entry(&evaluation.claim.alias)
+            .or_default()
+            .insert(project);
+        datasets
+            .entry(&evaluation.dataset.alias)
+            .or_default()
+            .insert(project);
+    }
+    for (names, meaning) in [
+        (claims, l.t("different claims", "różne tezy")),
+        (datasets, l.t("different data sets", "różne zbiory danych")),
+    ] {
+        for (name, projects) in names.iter().filter(|(_, projects)| projects.len() > 1) {
+            let projects = projects.iter().copied().collect::<Vec<_>>().join(", ");
+            ui.weak(format!(
+                "{name} {} {projects}: {meaning}.",
+                l.t("is used in", "występuje w")
+            ));
+        }
+    }
 }
 
 fn summary(board: &mut Board<'_>, ui: &mut Ui, project: &pulse::solution::Node) {
@@ -249,6 +296,30 @@ mod tests {
     use egui_kittest::{kittest::Queryable, Harness};
     use pulse::solution::Workspace;
     use std::{fs, path::Path};
+
+    #[test]
+    fn the_lab_says_what_it_is_and_which_names_differ() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let examples = root.join("docs/examples/experiments");
+        let mut mapping: Mapping =
+            serde_json::from_slice(&fs::read(examples.join("local.json")).unwrap()).unwrap();
+        for entry in mapping.values_mut() {
+            entry.path = root.join(&entry.path);
+        }
+        let workspace = Workspace::load(
+            fs::read_to_string(examples.join("history.solution.json")).unwrap(),
+            &mapping,
+        )
+        .unwrap();
+        let h = Harness::builder()
+            .with_context_setup(theme::apply)
+            .with_size(egui::vec2(900., 600.))
+            .build_ui(move |ui| about(ui, Lang(false), &workspace));
+        h.get_by_label("A lab is a set of projects that you open together.");
+        h.get_by_label("Folders found: 2 of 2");
+        h.get_by_label("C-017 is used in SEED, SYNAPSE: different claims.");
+        h.get_by_label("D-031 is used in SEED, SYNAPSE: different data sets.");
+    }
 
     #[test]
     fn overview_lists_each_project_and_opens_the_missing_binding() {

@@ -206,6 +206,22 @@ fn group_row(project: &str, group: &'static str, mut children: Vec<Node>) -> Nod
     row
 }
 
+/// A written short name replaces the id as the title; the id stays beside it and searchable.
+fn titled(w: &SolutionView, mut row: Node) -> Node {
+    let naming = names::naming(w, &row.target);
+    if let Some(name) = naming.name {
+        row.code = Some(std::mem::replace(&mut row.title, name.to_owned()));
+    }
+    if let Some(summary) = naming.summary {
+        // The record's own words stay in the summary so that the filter still finds them.
+        row.summary = Some(match row.summary.take() {
+            Some(words) => format!("{summary}\n{words}"),
+            None => summary.to_owned(),
+        });
+    }
+    row
+}
+
 fn experiment_rows(
     w: &SolutionView,
     reference: &ExperimentRef,
@@ -216,7 +232,7 @@ fn experiment_rows(
     if let Some(question) = lineage.and_then(|note| note.question.as_ref()) {
         let mut row = Node::new(TreeTarget::Question(id.clone()), &question.id);
         row.summary = snippet(&question.text);
-        rows.entry("questions").or_default().push(row);
+        rows.entry("questions").or_default().push(titled(w, row));
     }
 
     let mut row = Node::new(TreeTarget::Experiment(id.clone()), id);
@@ -226,7 +242,7 @@ fn experiment_rows(
         .get(id)
         .cloned()
         .or_else(|| lineage.and_then(|note| snippet(&note.protocol.as_ref()?.description)));
-    rows.entry("experiments").or_default().push(row);
+    rows.entry("experiments").or_default().push(titled(w, row));
 
     let Some(experiment) = w.view.experiments.get(id) else {
         return;
@@ -246,7 +262,7 @@ fn experiment_rows(
             .map(|entry| entry.scope.as_str())
     });
     row.summary = snippet(authored_scope.unwrap_or(&evaluation.claim.text));
-    rows.entry("claims").or_default().push(row);
+    rows.entry("claims").or_default().push(titled(w, row));
 
     let dataset = &evaluation.dataset;
     let mut row = Node::new(

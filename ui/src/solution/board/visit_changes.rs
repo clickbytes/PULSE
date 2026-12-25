@@ -63,15 +63,13 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
                 .collect();
             if !other.is_empty() {
                 ui.push_id(repo, |ui| {
-                    ui.collapsing(
-                        l.t("Other recorded files", "Pozostałe pliki w odczycie"),
-                        |ui| {
+                    widgets::folding(l.t("Other recorded files", "Pozostałe pliki w odczycie"))
+                        .show(ui, |ui| {
                             let range = widgets::page(ui, l, "visit-other-files", other.len());
                             for path in &other[range] {
                                 ui.label(format!("{repo}/{path}"));
                             }
-                        },
-                    )
+                        })
                 });
             }
         }
@@ -82,8 +80,8 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
         let target = TreeTarget::Study((*project).clone());
         let title = explorer::title(l, board.w, &target);
         ui.push_id(project, |ui| {
-            ui.collapsing(
-                format!("{} · {title}", l.t("Changes in", "Zmiany w")),
+            widgets::folding(format!("{} · {title}", l.t("Changes in", "Zmiany w"))).show(
+                ui,
                 |ui| {
                     link(
                         board,
@@ -168,7 +166,7 @@ fn reason_row(board: &mut Board<'_>, ui: &mut Ui, project: &str, reason: &Impact
             let uses = explorer::connections(board.w, l, &source);
             if !uses.is_empty() {
                 ui.push_id((repo, path), |ui| {
-                    ui.collapsing(l.t("Known uses", "Znane użycia"), |ui| {
+                    widgets::folding(l.t("Known uses", "Znane użycia")).show(ui, |ui| {
                         let range = widgets::page(ui, l, "visit-file-uses", uses.len());
                         for (label, target, action) in &uses[range] {
                             if matches!(action, explorer::Action::Open) {

@@ -127,6 +127,18 @@ pub(super) fn panel(
         "A and B · finished above the 0.2% limit",
         "A i B · zakończone powyżej progu 0,2%",
     ));
+    if demo.note.is_some() {
+        ui.label(l.t(
+            "Your note about A and B · saved",
+            "Twoja notatka o A i B · zapisana",
+        ));
+        if !demo.measured {
+            ui.label(l.t(
+                "C · planned, starts next",
+                "C · zaplanowany, ruszy następny",
+            ));
+        }
+    }
     if demo.measured {
         ui.label(l.t("C · example result 0.08%", "C · przykładowy wynik 0,08%"));
     }
@@ -170,6 +182,23 @@ fn followups(ui: &mut Ui, l: Lang, demo: &mut Demo) {
         "Is point S013 really over the limit?",
         "Czy punkt S013 rzeczywiście przekracza próg?",
     ));
+    let asks = demo.note.is_none();
+    if asks {
+        card(ui, l.t("Waits for you", "Czeka na Ciebie"), |ui| {
+            ui.colored_label(
+                theme::AMBER(),
+                l.t(
+                    "What should the AI change before it measures again?",
+                    "Co AI ma zmienić przed kolejnym pomiarem?",
+                ),
+            );
+            ui.label(l.t(
+                "A and B gave the same answer. You may know something the AI does not.",
+                "A i B dały tę samą odpowiedź. Możesz wiedzieć coś, czego AI nie wie.",
+            ));
+            decision(ui, l, demo, owner);
+        });
+    }
     if ui.available_width() >= 440. {
         ui.columns(2, |panes| {
             measured_pair(&mut panes[0], l, true);
@@ -195,6 +224,13 @@ fn followups(ui: &mut Ui, l: Lang, demo: &mut Demo) {
             ui.label(reason);
         });
     }
+    if !asks {
+        decision(ui, l, demo, owner);
+    }
+}
+
+/// The one button that moves the example on, with the form it opens.
+fn decision(ui: &mut Ui, l: Lang, demo: &mut Demo, owner: egui::Id) {
     let (form, label) = if demo.note.is_none() {
         (Some(Form::Note), l.t("Write to the AI", "Napisz do AI"))
     } else if demo.measured && demo.deferred.is_none() {
@@ -257,6 +293,18 @@ fn measured_pair(ui: &mut Ui, l: Lang, first: bool) {
         )
     };
     card(ui, heading, |ui| {
+        ui.weak(l.t("planned by the AI", "zaplanowany przez AI"));
+        ui.label(if first {
+            l.t(
+                "One high reading may be chance, so the same point is measured three more times.",
+                "Jeden wysoki odczyt może być przypadkiem, więc ten sam punkt jest mierzony jeszcze trzy razy.",
+            )
+        } else {
+            l.t(
+                "If only S013 is high, its neighbours should fit.",
+                "Jeśli tylko S013 jest wysoki, sąsiednie punkty powinny się mieścić w progu.",
+            )
+        });
         metric(ui, l.t("Points", "Punkty"), points.into());
         metric(
             ui,
@@ -443,5 +491,22 @@ mod tests {
         assert!(!h.state().measured);
         assert!(!h.state().waiting());
         assert!(h.get_by_label("Show example result for C").is_focused());
+    }
+
+    #[test]
+    fn the_question_waits_until_the_note_is_saved() {
+        let mut h = Harness::builder()
+            .with_context_setup(theme::apply)
+            .with_size(egui::vec2(740., 900.))
+            .build_ui_state(|ui, demo| followups(ui, Lang(false), demo), Demo::default());
+        h.get_by_label("What should the AI change before it measures again?");
+        let button = h.get_by_label("Write to the AI").rect();
+        assert!(button.bottom() < h.get_by_label("A · Measure S013 again").rect().top());
+        assert!(h
+            .state_mut()
+            .save(Form::Note, Concern::Claim, "Check the claim"));
+        h.run();
+        assert!(h.query_by_label("Write to the AI").is_none());
+        h.get_by_label("Show example result for C");
     }
 }

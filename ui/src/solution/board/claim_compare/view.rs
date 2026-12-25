@@ -7,6 +7,15 @@ pub(in crate::solution::board) fn link(b: &mut Board<'_>, ui: &mut Ui, label: &s
     }
 }
 
+/// Marks what only the history file says.
+pub(in crate::solution::board) fn described(ui: &mut Ui, l: Lang) {
+    ui.weak(l.t("only described", "tylko opisane"))
+        .on_hover_text(l.t(
+            "Written in the project's history file; PULSE has not run or checked it.",
+            "Zapisane w pliku historii projektu; PULSE tego nie uruchomił ani nie sprawdził.",
+        ));
+}
+
 pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey) {
     let l = b.l;
     let w = b.w;
@@ -132,17 +141,30 @@ fn side(ui: &mut Ui, l: Lang, side: &Side) {
         card(ui, &version(l, side.revision), |ui| {
             match &side.step {
                 Some(step) => {
-                    ui.label(format!(
-                        "{} {} · {}",
-                        l.t("Since step", "Od etapu"),
-                        step.id,
-                        status_word(l, &step.status, false)
-                    ));
-                    ui.weak(&step.text);
+                    ui.label(format!("{} {}", l.t("Since step", "Od etapu"), step.id));
                 }
                 None => {
                     ui.weak(l.t("No history step written down", "Brak zapisanego etapu"));
                 }
+            }
+            if let Some(last) = &side.last {
+                let disagrees = side
+                    .results
+                    .iter()
+                    .flatten()
+                    .any(|row| row.role == "challenges");
+                ui.label(format!(
+                    "{}: {} · {} {}",
+                    l.t(
+                        "Last recorded status while current",
+                        "Ostatni zapisany stan, gdy obowiązywała"
+                    ),
+                    status_word(l, &last.status, disagrees),
+                    l.t("at step", "na etapie"),
+                    last.id
+                ));
+                ui.weak(&last.text);
+                described(ui, l);
             }
             ui.label(format!(
                 "{} · {}",
@@ -182,9 +204,12 @@ fn difference(ui: &mut Ui, l: Lang, before: (i64, Vec<String>), after: (i64, Vec
             ui.label(format!("{} · {new}", l.t("Unchanged", "Bez zmian")));
             return;
         }
-        let parts = words(old, new);
+        // The two texts are the whole input, so the read does not matter here.
+        let parts = kept(ui.ctx(), Default::default(), ("words", old, new), || {
+            words(old, new)
+        });
         ui.horizontal_wrapped(|ui| {
-            for part in &parts {
+            for part in parts.iter() {
                 match part {
                     Part::Same(text) => ui.label(text),
                     Part::Removed(text) => ui.label(
@@ -196,7 +221,7 @@ fn difference(ui: &mut Ui, l: Lang, before: (i64, Vec<String>), after: (i64, Vec
                 };
             }
         });
-        for part in &parts {
+        for part in parts.iter() {
             match part {
                 Part::Same(_) => {}
                 Part::Removed(text) => {

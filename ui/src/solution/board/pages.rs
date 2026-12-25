@@ -66,6 +66,14 @@ impl Board<'_> {
             .and_then(|key| self.w.view.documents.get(key));
         match kind {
             PageKind::Start => {
+                let summary = start_summary::Summary::read(
+                    l,
+                    self.w,
+                    self.tasks.map(|tasks| tasks.all()),
+                    self.staleness,
+                    self.attention,
+                );
+                let mut wanted = false;
                 if let Some(page) = resume::start(
                     ui,
                     l,
@@ -73,8 +81,12 @@ impl Board<'_> {
                     self.resume_target.as_ref(),
                     self.start_changes,
                     self.start_basis,
+                    |ui| wanted = start_summary::show(ui, l, &summary),
                 ) {
                     self.page_out = Some(page);
+                }
+                if wanted {
+                    self.panel_request = Some(Panel::Problems);
                 }
                 if self
                     .staleness
@@ -103,36 +115,16 @@ impl Board<'_> {
                 }
             }
             PageKind::Graph => {
+                let w = self.w;
                 crate::widgets::record_title(ui, kind.title(l));
                 if let Some(key) = &loc.document {
                     self.relationships_page(ui, relations::EntityKind::Document, key);
                 } else if let Some(experiment) = loc
                     .experiment
                     .as_ref()
-                    .and_then(|focus| self.w.view.experiments.get(&focus.id))
+                    .and_then(|focus| w.view.experiments.get(&focus.id))
                 {
-                    let key = workbench::ClaimKey::new(experiment);
-                    ui.strong(key.label());
-                    let mut findings = lineage::claim_findings(experiment).peekable();
-                    if findings.peek().is_none() {
-                        ui.label(l.t(
-                            "No declared findings for this revision.",
-                            "Brak zadeklarowanych wyników dla tej rewizji.",
-                        ));
-                    }
-                    for relation in findings {
-                        ui.horizontal_wrapped(|ui| {
-                            let response = widgets::reveal_focus(ui.link(&relation.source));
-                            if response.clicked() {
-                                self.page_out = Some((
-                                    Page::Finding(key.clone(), relation.source.clone()),
-                                    response.id,
-                                ));
-                            }
-                            ui.label(&relation.role);
-                            ui.weak(&relation.qualification);
-                        });
-                    }
+                    map_page::show(self, ui, experiment);
                 } else {
                     let m = &self.w.manifest;
                     self.relationships_page(
@@ -145,6 +137,9 @@ impl Board<'_> {
             PageKind::Data => {
                 if let Some(focus) = &loc.experiment {
                     if let Some(exp) = self.w.view.experiments.get(&focus.id) {
+                        let (title, line) = measurements::heading(l, exp);
+                        crate::widgets::record_title(ui, &title);
+                        ui.weak(line);
                         if let Some(page) = formula::open_button(ui, l, exp) {
                             self.page_out = Some(page);
                         }
@@ -208,53 +203,15 @@ impl Board<'_> {
                     ui.label(l.t("Measurements unavailable", "Pomiary niedostępne"));
                 }
             }
-            PageKind::History => {
-                crate::widgets::record_title(ui, kind.title(l));
-                if let Some(exp) = loc
-                    .experiment
-                    .as_ref()
-                    .and_then(|focus| self.w.view.experiments.get(&focus.id))
-                {
-                    let revision = &self.w.receipt.versions[&exp.repo].revision;
-                    if let Some(pick) =
-                        lineage::history(ui, l, exp, revision, self.history_focus.as_ref())
-                    {
-                        self.history_origin = Some(pick.target);
-                        self.out = Some(Navigate::Experiment {
-                            node: loc.node.clone(),
-                            focus: pick.focus,
-                        });
-                    }
-                } else {
-                    self.changes_note(ui);
-                }
-            }
+            PageKind::History => history_page::show(self, ui, loc),
+            PageKind::Framework => window_guide::show(self, ui),
             PageKind::Lab => lab_overview::show(self, ui),
             PageKind::Project => project_overview::show(self, ui, loc),
-            PageKind::Help => {
-                crate::widgets::record_title(ui, kind.title(l));
-                ui.label(l.t("Ctrl+P · Open a page", "Ctrl+P · Otwórz stronę"));
-                ui.label(l.t(
-                    "Ctrl+Shift+P · Run a command",
-                    "Ctrl+Shift+P · Uruchom polecenie",
-                ));
-                ui.label(l.t(
-                    "Ctrl+\\ · Split the editor",
-                    "Ctrl+\\ · Podziel obszar kart",
-                ));
-                ui.label(l.t("Alt+← / → · Back and Forward", "Alt+← / → · Wstecz i Dalej"));
-            }
+            PageKind::Help => help_page::show(self, ui),
             _ => {
                 ui.label(kind.title(l));
             }
         }
-    }
-
-    fn changes_note(&self, ui: &mut Ui) {
-        ui.label(self.l.t(
-            "Select an experiment to inspect its declared history.",
-            "Wybierz eksperyment, aby zobaczyć jego zadeklarowaną historię.",
-        ));
     }
 }
 
@@ -330,10 +287,12 @@ pub(super) fn secondary(
         }
         Page::ClaimCompare(key) => claim_compare::show(b, ui, key),
         Page::ClaimImpact(key) => claim_impact::show(b, ui, key),
+        Page::Review(key) => review_page::show(b, ui, key),
         Page::Finding(key, finding) => {
             if let Some(exp) = key.resolve(b.w) {
                 let next = lineage::finding_page(ui, b.l, exp, finding, false)
                     .map(|run| (Page::Run(key.clone(), run), ui.memory(|m| m.focused())));
+                record_page::section(b, ui, key, finding);
                 independence::section(b, ui, key, finding);
                 trust::section(b, ui, &TreeTarget::Finding(key.clone(), finding.clone()));
                 return next;
@@ -347,6 +306,7 @@ pub(super) fn secondary(
                         focus,
                     });
                 }
+                record_page::run_section(b, ui, key, target);
             }
         }
     }

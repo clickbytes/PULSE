@@ -2,6 +2,7 @@
 //! own state (`Preferences::drafts`), never in a research source, so a draft survives a restart.
 mod form;
 mod from_finding;
+mod from_range;
 #[cfg(test)]
 mod tests;
 use super::*;
