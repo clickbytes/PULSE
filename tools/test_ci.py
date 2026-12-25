@@ -14,6 +14,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,10 @@ class FakeTools(unittest.TestCase):
         self.remarks = self.patch(ci_tree, "remarks", mock.Mock(return_value=[]))
         self.changed = self.patch(ci_tree, "fixtures_changed", mock.Mock(return_value=[]))
         self.sums = self.patch(ci_tree, "fixture_sums", mock.Mock(return_value=[]))
+        # The answer of the real question depends on the drive of the temporary folder.
+        self.real_hard_links = ci_steps._takes_hard_links
+        self.hard_links = {"logs": True, "spare": True}
+        self.patch(ci_steps, "_takes_hard_links", self.fake_hard_links)
 
     def patch(self, target: object, name: str, new: object):
         patcher = mock.patch.object(target, name, new)
@@ -67,6 +72,10 @@ class FakeTools(unittest.TestCase):
         if any(part in line for part in self.failing):
             return ci_run.Outcome(name, "failed", seconds=1.0, note="exit code 1", log=log)
         return ci_run.Outcome(name, "passed", seconds=1.0, log=log)
+
+    def fake_hard_links(self, folder: Path) -> bool:
+        logs = folder == self.root / "out" / "window"
+        return self.hard_links["logs" if logs else "spare"]
 
     def fake_subprocess(self, argv, **kwargs):
         return subprocess.CompletedProcess(argv, self.docker_info)
@@ -238,6 +247,95 @@ class StepTests(FakeTools):
             self.assertNotIn("TARGET_DIR", env)
             for name in SOFTWARE:
                 self.assertNotIn(name, env)
+
+    def window_that_writes(self, seen: list[Path]):
+        def window(name, argv, *, cwd, env, log, timeout=None, totals=None):
+            spare = Path(env["OUT"])
+            seen.append(spare)
+            (spare / "shots").mkdir(parents=True, exist_ok=True)
+            (spare / "shots" / "one.png").write_bytes(b"png")
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_text("window run: passed\n", encoding="utf-8")
+            return ci_run.Outcome(name, "passed", seconds=1.0, log=log)
+
+        return window
+
+    def test_the_window_writes_elsewhere_when_the_logs_take_no_hard_links(self):
+        # The window places a screenshot with a hard link; a build folder on exFAT has none.
+        self.hard_links["logs"] = False
+        seen: list[Path] = []
+        self.patch(ci_run, "step", self.window_that_writes(seen))
+        wanted = self.root / "out" / "window"
+        (wanted / "shots").mkdir(parents=True)
+        (wanted / "shots" / "earlier.png").write_bytes(b"old")
+        outcome = self.run_step("window", self.context())
+        self.assertEqual(outcome.state, "passed")
+        self.assertNotEqual(seen[0], wanted)
+        self.assertFalse(seen[0].exists(), "the temporary folder is removed")
+        self.assertEqual((wanted / "shots" / "one.png").read_bytes(), b"png")
+        self.assertFalse((wanted / "shots" / "earlier.png").exists(), "a screenshot of an earlier run is gone")
+        log = (self.root / "out" / "window.log").read_text(encoding="utf-8")
+        self.assertIn("window run: passed", log)
+        self.assertIn("no hard links", log)
+        self.assertIn(str(wanted), log)
+
+    def test_the_files_of_the_window_stay_where_they_are_when_they_cannot_be_copied(self):
+        self.hard_links["logs"] = False
+        seen: list[Path] = []
+        self.patch(ci_run, "step", self.window_that_writes(seen))
+        self.patch(ci_steps.shutil, "copytree", mock.Mock(side_effect=OSError(28, "No space left on device")))
+        outcome = self.run_step("window", self.context())
+        self.addCleanup(shutil.rmtree, seen[0], True)
+        self.assertEqual(outcome.state, "passed")
+        self.assertEqual((seen[0] / "shots" / "one.png").read_bytes(), b"png")
+        log = (self.root / "out" / "window.log").read_text(encoding="utf-8")
+        self.assertIn("No space left on device", log)
+        self.assertIn(f"still in {seen[0]}", log)
+
+    def test_the_window_is_not_started_when_no_folder_takes_hard_links(self):
+        self.hard_links = {"logs": False, "spare": False}
+        made: list[Path] = []
+        real = tempfile.mkdtemp
+
+        def mkdtemp(**kwargs):
+            made.append(Path(real(**kwargs)))
+            return str(made[-1])
+
+        self.patch(ci_steps.tempfile, "mkdtemp", mkdtemp)
+        outcome = self.run_step("window", self.context())
+        self.assertEqual(outcome.state, "failed")
+        self.assertIn("hard links", outcome.note)
+        self.assertEqual(self.calls, [])
+        self.assertFalse(made[0].exists(), "the temporary folder is removed")
+        self.assertIn("TEMP", (self.root / "out" / "window.log").read_text(encoding="utf-8"))
+
+    def test_the_temporary_folder_of_the_window_is_removed_when_the_run_is_interrupted(self):
+        self.hard_links["logs"] = False
+        seen: list[Path] = []
+
+        def window(name, argv, *, cwd, env, log, timeout=None, totals=None):
+            seen.append(Path(env["OUT"]))
+            raise KeyboardInterrupt
+
+        self.patch(ci_run, "step", window)
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_step("window", self.context())
+        self.assertNotEqual(seen[0], self.root / "out" / "window")
+        self.assertFalse(seen[0].exists())
+
+    def test_a_folder_is_asked_for_hard_links_without_leaving_a_file(self):
+        folder = self.root / "new" / "window"
+        with mock.patch.object(ci_steps.os, "link") as link:
+            self.assertTrue(self.real_hard_links(folder))
+        self.assertEqual(link.call_count, 1)
+        self.assertEqual(list(folder.iterdir()), [])
+        with mock.patch.object(ci_steps.os, "link", side_effect=OSError(1, "Incorrect function")):
+            self.assertFalse(self.real_hard_links(folder))
+        self.assertEqual(list(folder.iterdir()), [])
+
+    def test_a_folder_that_cannot_be_made_takes_no_hard_links(self):
+        (self.root / "file").write_bytes(b"")
+        self.assertFalse(self.real_hard_links(self.root / "file" / "window"))
 
     def test_the_window_gets_the_target_folder_of_the_settings(self):
         self.run_step("window", self.context(target_dir=self.root / "build"))

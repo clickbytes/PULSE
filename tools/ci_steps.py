@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -210,9 +211,45 @@ def _tests(ctx: Context) -> ci_run.Outcome:
     return _command(ctx, "tests", argv, totals=ci_run.test_totals)
 
 
+def _takes_hard_links(folder: Path) -> bool:
+    """Whether a file in `folder` can get a second name. The window places a screenshot with a hard
+    link, so that it never replaces a file, and exFAT and FAT have no hard links."""
+    first = folder / f".pulse-ci-link-{os.getpid()}"
+    second = folder / f".pulse-ci-link-{os.getpid()}-2"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        first.write_bytes(b"")
+        os.link(first, second)
+        return True
+    except OSError:
+        return False
+    finally:
+        for made in (second, first):
+            try:
+                made.unlink()
+            except OSError:
+                pass
+
+
+def _bring_back(spare: Path, wanted: Path, log: Path) -> None:
+    """Puts what the window wrote in `spare` where the run keeps its files, and says so in the log.
+    When they cannot be copied they stay in `spare`, and the log says where that is."""
+    try:
+        shutil.copytree(spare, wanted, dirs_exist_ok=True)
+        shutil.rmtree(spare, ignore_errors=True)
+        said = f"Its files were written to a temporary folder and then copied to {wanted}."
+    except OSError as error:
+        why = error.strerror or type(error).__name__
+        said = f"Its files could not be copied to {wanted} ({why}); they are still in {spare}."
+    lines = ["", "The folder of the logs has no hard links, which the window needs to place a screenshot.", said]
+    try:
+        _write_log(log, lines, append=True)
+    except OSError:
+        pass
+
+
 def _window(ctx: Context) -> ci_run.Outcome:
     env = dict(ctx.env)
-    env["OUT"] = str(ctx.settings.out / "window")
     if ctx.settings.target_dir:
         env["TARGET_DIR"] = str(ctx.settings.target_dir)
     if ctx.system == "Windows":
@@ -222,16 +259,44 @@ def _window(ctx: Context) -> ci_run.Outcome:
             for key, value in SOFTWARE_WINDOW.items():
                 env.setdefault(key, value)
         shell = shutil.which("pwsh") or shutil.which("powershell") or "powershell"
-        return _command(ctx, "window", [shell, "-NoProfile", "-File", "tools/windows_window.ps1"], env=env)
-    if ctx.system == "Linux":
+        argv = [shell, "-NoProfile", "-File", "tools/windows_window.ps1"]
+    elif ctx.system == "Linux":
         if not shutil.which("Xvfb"):
             return ci_run.Outcome("window", "skipped", note="no Xvfb on this computer")
         # The script's defaults belong to its Docker setup (/src, /cache/target). ci.yml passes the
         # checkout's own folders, and so does this, whatever the environment already holds.
         env["SRC"] = str(ctx.root)
         env["TARGET_DIR"] = str(ctx.settings.target_dir or ctx.root / "target")
-        return _command(ctx, "window", ["sh", "tools/linux_window.sh"], env=env)
-    return ci_run.Outcome("window", "skipped", note="the window is checked on Windows and Linux only")
+        argv = ["sh", "tools/linux_window.sh"]
+    else:
+        return ci_run.Outcome("window", "skipped", note="the window is checked on Windows and Linux only")
+    # A build folder often lies on a drive without hard links. The window then writes to a
+    # temporary folder of the system, and its files are brought to the logs afterwards.
+    wanted = ctx.settings.out / "window"
+    if _takes_hard_links(wanted):
+        env["OUT"] = str(wanted)
+        return _command(ctx, "window", argv, env=env)
+    log = _log_path(ctx, "window")
+    spare = Path(tempfile.mkdtemp(prefix="pulse-ci-window-"))
+    if not _takes_hard_links(spare):
+        shutil.rmtree(spare, ignore_errors=True)
+        note = "neither the folder of the logs nor the temporary folder of the system has hard links"
+        _write_log(
+            log,
+            [
+                f"The window was not started: {note}.",
+                "It places a screenshot with a hard link. Point --out, or the temporary folder of the",
+                "system (TEMP and TMP on Windows, TMPDIR elsewhere), at a drive that has them.",
+            ],
+        )
+        return ci_run.Outcome("window", "failed", note=note, log=log)
+    # A screenshot of an earlier run in the same folder must not pass for one of this run.
+    shutil.rmtree(wanted / "shots", ignore_errors=True)
+    env["OUT"] = str(spare)
+    try:
+        return _command(ctx, "window", argv, env=env)
+    finally:
+        _bring_back(spare, wanted, log)
 
 
 def _docker_answers(docker: str, env: dict[str, str]) -> bool:

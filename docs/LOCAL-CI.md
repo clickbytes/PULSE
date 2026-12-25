@@ -209,7 +209,7 @@ For example:
 {"jobs": 4, "target_dir": "<build folder>/{checkout}/cargo"}
 ```
 
-`{checkout}` stands for the name of the folder of your checkout, so that two checkouts do not share a build folder by accident. It works only in the settings file. In JSON, write a Windows path with `/` or with `\\`. An unknown key or a value of the wrong type is an error.
+`{checkout}` stands for the name of the folder of your checkout, so that two checkouts do not share a build folder by accident. Two checkouts must not build into one folder: cargo names what it builds by the place of a package inside its workspace, so one checkout can take the build of the other for its own, and a check then passes or fails for code that is not there. It works only in the settings file. In JSON, write a Windows path with `/` or with `\\`. An unknown key or a value of the wrong type is an error.
 
 Nothing of this is kept in the repository.
 
@@ -271,6 +271,8 @@ The step builds `pulse-ui` in release mode, starts the real window and drives it
 | Windows | `tools/windows_window.ps1` with `pwsh`, or `powershell`. It always sets `PULSE_WINDOW_OFFSCREEN=1`, so the window opens off screen and takes no focus. |
 | Linux | `tools/linux_window.sh` under a virtual X server. It is skipped when `Xvfb` is not installed. The libraries the script needs must be installed; see the job `window-linux` in the workflow. |
 | Other | Skipped. |
+
+The window places a screenshot with a hard link, so that it never replaces a file, and exFAT and FAT have no hard links. When the folder of the logs lies on such a drive, the window writes to a temporary folder of the system, and the tool copies its files to the logs afterwards. The log of the step says so. When the temporary folder has no hard links either, the step fails without starting the window: point `--out`, or the temporary folder of the system, at a drive that has them.
 
 On Windows the window uses its default renderer. With `--no-pictures` the step asks for the software renderer (wgpu on DirectX 12), as the workflow does. It keeps any of `PULSE_UI_FEATURES`, `WGPU_BACKEND` and `WGPU_ADAPTER_NAME` that you set yourself.
 
