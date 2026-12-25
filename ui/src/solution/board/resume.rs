@@ -261,7 +261,14 @@ impl Studio {
         let Some(key) = self.resume_key(w) else {
             return;
         };
-        let Some(entry) = self.prefs.resume.get(&key) else {
+        // An entry this build cannot read counts as none here; it is still not written over.
+        let Some(saved) = self
+            .prefs
+            .resume
+            .get(&key)
+            .and_then(SavedEntry::known)
+            .cloned()
+        else {
             let start = Location {
                 node: w.manifest.entry.clone(),
                 ..Location::default()
@@ -273,9 +280,6 @@ impl Studio {
                 .find_map(|listed| w.view.experiments.get(&listed.id))
                 .map(ClaimKey::new);
             workbench.open_first_view(start, claim);
-            return;
-        };
-        let Some(saved) = entry.known().cloned() else {
             return;
         };
         if let Some(nav) = saved.navigation(w) {
@@ -367,6 +371,10 @@ impl Studio {
     /// Puts the page in front at the head of the lab's recent pages, once. Entries this build
     /// cannot read are kept.
     fn remember_page(&mut self, w: &SolutionView, key: &str, workbench: &Workbench) {
+        // With no tab and no record open the middle shows what a reload left there.
+        if workbench.tabs.is_empty() && self.nav.current.document.is_none() {
+            return;
+        }
         let Some(page) = workbench.opened_page(&self.nav.current) else {
             return;
         };

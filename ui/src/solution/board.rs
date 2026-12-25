@@ -195,6 +195,11 @@ fn tab_id(tab: &Page) -> egui::Id {
                 .as_ref()
                 .and_then(|focus| focus.sample.as_ref())
         ),
+        Page::Workspace(PageKind::Data, location) if location.experiment.is_some() => format!(
+            "data {} {:?}",
+            location.node,
+            location.experiment.as_ref().map(|focus| &focus.id)
+        ),
         other => format!("{other:?}"),
     };
     egui::Id::unique(("editor-tab", "workbench", shown))
@@ -1691,7 +1696,16 @@ impl Studio {
         }
         if let Some(tab) = close_page {
             if page.as_ref().is_some_and(|active| active.same_tab(&tab)) {
-                workbench.step(false);
+                // Back past the earlier places of the same tab; the strip drops it below.
+                while workbench
+                    .segment
+                    .page()
+                    .is_some_and(|shown| shown.same_tab(&tab))
+                {
+                    if !workbench.step(false) {
+                        workbench.leave(&tab);
+                    }
+                }
             } else if active_tab
                 .as_ref()
                 .is_some_and(|active| active.same_tab(&tab))
@@ -2021,7 +2035,12 @@ impl Board<'_> {
         if self
             .restore_utility
             .as_ref()
-            .is_some_and(|(source, target)| *source == panel && target.same_tab(&page))
+            .is_some_and(|(source, target)| {
+                // One tab holds every point of a data set, but each point has its own link.
+                *source == panel
+                    && (*target == page
+                        || matches!(page, Page::Sample(..)) && target.same_tab(&page))
+            })
         {
             self.restore_utility = None;
             response.request_focus();

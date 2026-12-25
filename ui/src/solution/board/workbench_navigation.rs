@@ -146,6 +146,12 @@ impl Page {
                     && a.experiment.as_ref().and_then(|e| e.sample.as_ref())
                         == b.experiment.as_ref().and_then(|e| e.sample.as_ref())
             }
+            (Self::Workspace(PageKind::Data, a), Self::Workspace(PageKind::Data, b)) => {
+                match (&a.experiment, &b.experiment) {
+                    (Some(x), Some(y)) => a.node == b.node && x.id == y.id,
+                    _ => self == other,
+                }
+            }
             _ => self == other,
         }
     }
@@ -471,6 +477,18 @@ impl Workbench {
         }
         self.unasked = Some(front.clone());
         self.segment.current.page = Some(front);
+    }
+
+    /// The page in front was closed and there is nothing to go back to: the last other tab
+    /// comes to the front, else no page. Nothing is added to Back.
+    pub(super) fn leave(&mut self, closed: &Page) {
+        self.segment.current.page = self
+            .tabs
+            .iter()
+            .rev()
+            .find(|tab| !tab.same_tab(closed))
+            .cloned();
+        self.segment.current.run = None;
     }
 
     pub(super) fn capture_tree(&mut self, origin: Option<&ReturnFocus>) {
