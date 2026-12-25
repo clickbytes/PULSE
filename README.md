@@ -18,6 +18,7 @@ Build with a Rust toolchain. Git sources need `git` on PATH. The [folder-only wo
 | [Two publications in one study](docs/RESEARCH-SOLUTION-PL.md#dwie-publikacje-w-jednym-badaniu) sharing the alias C-0013 | `cargo run -p pulse-ui -- docs/examples/peers/research.solution.json --map docs/examples/solution/local.json` |
 | [SEED and SYNAPSE](docs/EXPERIMENT-LINEAGE.md) with annotated protocols | `cargo run -p pulse-ui -- docs/examples/experiments/annotated.solution.json --map docs/examples/experiments/local.json` |
 | [Declare an experiment](docs/EXPERIMENT-AUTHORING.md) in a [new study](docs/RESEARCH-SOLUTION-PL.md) | Open Setup → Single research → Add binding. Choose the main repository, set the role to Data and select Apply change. Open Experiments → Add experiment |
+| [Click through a lab with real data](docs/examples/radiocarbon/README.md): radiocarbon dating, 1949 and 2020 | `cargo run -p pulse-ui --release -- docs/examples/radiocarbon/radiocarbon.solution.json --map docs/examples/radiocarbon/local.json` |
 | [Read SEED's synthetic history](docs/EXPERIMENT-HISTORY.md) and inspect RUN-041 | `cargo run -p pulse-ui -- docs/examples/experiments/history.solution.json --map docs/examples/experiments/local.json` |
 | Compare the two views of the same SEED dataset | `cargo run -p pulse -- solution lineage docs/examples/experiments/annotated.solution.json --map docs/examples/experiments/local.json --experiment seed-grid --view coarse --against fine` |
 | The window on a research repository | `cargo run -p pulse-ui --release -- <path to your local Git repository>` |
@@ -61,6 +62,7 @@ These are local research actions. Draft export creates an external Markdown file
 | LINKZ, agents, MCP, skills, LAMB | [Integrations](docs/INTEGRATIONS.md) |
 | Choices, risks and unresolved research | [Decision register](docs/DECISIONS.md) |
 | Implementation order | [Roadmap](ROADMAP.md) |
+| Open work and how far it is | [Issues](https://github.com/clickbytes/PULSE/issues); a goal that takes several has the label `epic` |
 | Testable outcomes | [Acceptance](docs/ACCEPTANCE.md) · [Fixture contract](contracts/README.md) |
 | The Rust core, its commands and what was verified | [CLI](docs/CLI.md) · [Implementation report](docs/IMPLEMENTATION-REPORT.md) · [Iteration log](docs/ITERATIONS.md) |
 | The first read-only window (M2 slice): how it was planned, its keys and its reviews | [Plan of iteration 2](docs/PLAN-IT2.md) · [Keyboard walkthrough](docs/UI-WALKTHROUGH.md) · [Review of the view layer](docs/REVIEW-UI1.md) · [Review of the window](docs/REVIEW-UI2.md) |

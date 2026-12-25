@@ -102,47 +102,66 @@ pub(super) fn collect<'t>(
 }
 
 pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
+    // The stack reaches the edges of the panel; what stands in it brings its own inset.
+    let gap = ui.spacing().item_spacing.y;
+    ui.spacing_mut().item_spacing.y = 0.0;
     let (l, w, graph) = (b.l, b.w, b.graph);
     let tasks = b.tasks.map(|tasks| tasks.all());
     let rows = collect(l, w, graph, tasks.unwrap_or_default(), &b.scope);
     let waiting = todo::awaiting_judgement(w, tasks.unwrap_or_default(), &b.scope);
     if waiting > 0 {
-        ui.colored_label(
-            theme::AMBER(),
-            format!(
-                "{}: {waiting}. {}",
-                l.t(
-                    "Proposals waiting for your judgement",
-                    "Propozycje czekające na twoją ocenę"
+        look::stack::words(ui, |ui| {
+            ui.colored_label(
+                theme::AMBER(),
+                format!(
+                    "{}: {waiting}. {}",
+                    l.t(
+                        "Proposals waiting for your judgement",
+                        "Propozycje czekające na twoją ocenę"
+                    ),
+                    l.t("They are listed under To do.", "Są na liście Do zrobienia.")
                 ),
-                l.t("They are listed under To do.", "Są na liście Do zrobienia.")
-            ),
-        );
+            )
+        });
     }
-    handover::show(b, ui);
+    // `.card` stands in from the edges of the stack.
+    look::stack::words(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = gap;
+        handover::show(b, ui);
+    });
     if tasks.is_none() {
-        ui.weak(l.t(
-            "No check database is open, so assessments of checks are not listed. Open one in the Checks panel.",
-            "Nie otwarto bazy sprawdzeń, więc brakuje ocen sprawdzeń. Otwórz ją w panelu Sprawdzenia.",
-        ));
+        look::stack::words(ui, |ui| {
+            ui.weak(l.t(
+                "No check database is open, so assessments of checks are not listed. Open one in the Checks panel.",
+                "Nie otwarto bazy sprawdzeń, więc brakuje ocen sprawdzeń. Otwórz ją w panelu Sprawdzenia.",
+            ))
+        });
     }
     if rows.is_empty() {
-        ui.label(l.t(
-            "No decision is written down in what was read here.",
-            "W odczytanym materiale nie zapisano tu żadnej decyzji.",
-        ));
+        look::stack::words(ui, |ui| {
+            ui.label(l.t(
+                "No decision is written down in what was read here.",
+                "W odczytanym materiale nie zapisano tu żadnej decyzji.",
+            ))
+        });
     }
-    if !journal_loaded(w, graph) {
-        ui.weak(no_journal(l));
-    } else {
-        ui.weak(l.t(
-            "From the review journal only entries in force with all their inputs are listed. Corrections and withdrawals are in the journal itself.",
-            "Z dziennika ocen widać tylko obowiązujące wpisy z kompletem wejść. Korekty i wycofania są w samym dzienniku.",
-        ));
-    }
-    let range = widgets::page(ui, l, "decision-rows", rows.len());
+    look::stack::words(ui, |ui| {
+        if !journal_loaded(w, graph) {
+            ui.weak(no_journal(l));
+        } else {
+            ui.weak(l.t(
+                "From the review journal only entries in force with all their inputs are listed. Corrections and withdrawals are in the journal itself.",
+                "Z dziennika ocen widać tylko obowiązujące wpisy z kompletem wejść. Korekty i wycofania są w samym dzienniku.",
+            ));
+        }
+    });
+    let range = look::stack::words(ui, |ui| widgets::page(ui, l, "decision-rows", rows.len()));
     for row in &rows[range] {
-        draw(b, ui, Panel::Decisions, row, true);
+        // `.row.line` has no inset at its sides.
+        look::stack::words(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = gap;
+            draw(b, ui, Panel::Decisions, row, true)
+        });
     }
 }
 

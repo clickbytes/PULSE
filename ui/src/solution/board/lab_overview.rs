@@ -1,5 +1,4 @@
 use super::*;
-use crate::icons::Icon;
 use crate::solution::look::{self, Ink};
 use pulse::solution::experiment::history::HistoryProjection;
 use pulse::solution::Kind;
@@ -37,10 +36,14 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
             let target = TreeTarget::Study(project.id.clone());
             let page = explorer::open_page(w, &target);
             let mut opened = None;
-            page_sections::section(ui, &project.name, Icon::Projects);
+            page_sections::section(
+                ui,
+                &project.name,
+                crate::icons::of(crate::icons::Thing::Project),
+            );
             look::card_with_tools(
                 ui,
-                Some(Icon::Projects),
+                Some(crate::icons::of(crate::icons::Thing::Project)),
                 &project.name,
                 None,
                 |ui| {

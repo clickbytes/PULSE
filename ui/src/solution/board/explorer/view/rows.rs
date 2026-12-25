@@ -58,6 +58,8 @@ struct Policy<'a> {
     overrides: Vec<Branch<'a>>,
     collapse_all: bool,
     matching: Option<HashMap<NodeId, bool>>,
+    /// The projects that start unfolded.
+    current: Vec<&'a TreeTarget>,
 }
 
 #[derive(Clone, Copy)]
@@ -99,10 +101,11 @@ impl Policy<'_> {
         }
         self.matching.is_some()
             || (!self.collapse_all
-                && match occurrence.node.target {
-                    TreeTarget::Study(_) | TreeTarget::Group(..) => {
-                        occurrence.depth <= DEFAULT_DEPTH
-                    }
+                && match &occurrence.node.target {
+                    // Only the projects of the open page start unfolded, as in the mockup's
+                    // first view.
+                    target @ TreeTarget::Study(_) => self.current.contains(&target),
+                    TreeTarget::Group(..) => occurrence.depth <= DEFAULT_DEPTH,
                     TreeTarget::Binding(..) => true,
                     _ => false,
                 })
@@ -132,11 +135,23 @@ impl VisibleRows {
     pub fn new(roots: &[Arc<Node>], l: Lang, view: &View) -> Self {
         let filter = view.filter.to_lowercase();
         let terms: Vec<_> = filter.split_whitespace().collect();
+        let is_project = |target: &&TreeTarget| matches!(target, TreeTarget::Study(_));
+        let current: Vec<&TreeTarget> = match view.current.as_ref().or(view.home.as_ref()) {
+            Some(row) => row.0.iter().filter(is_project).collect(),
+            // Before any page is open the first project is the one to read.
+            None => roots
+                .iter()
+                .map(|node| &node.target)
+                .filter(is_project)
+                .take(1)
+                .collect(),
+        };
         let policy = Policy {
             overrides: branches(&view.branches),
             collapse_all: view.collapse_all,
             matching: (!terms.is_empty())
                 .then(|| matches_subtree(roots, |node| matches_filter(node, l, &terms))),
+            current,
         };
         let root_occurrences: Vec<_> = roots
             .iter()

@@ -11,9 +11,14 @@ impl Board<'_> {
         lists: &mut lists::Lists,
         out: &mut Option<Page>,
     ) {
+        // The folding heads run from edge to edge and touch; what else stands here is inset.
+        ui.spacing_mut().item_spacing.y = 0.0;
         let rows = lists.dashboard(self.w, &self.scope_node, &self.scope);
         let title = self.title(&self.scope_node);
-        crate::solution::look::label(ui, &format!("{} · {title}", self.l.t("Records", "Rekordy")));
+        crate::solution::look::stack::words(ui, |ui| {
+            let name = format!("{} · {title}", self.l.t("Records", "Rekordy"));
+            crate::solution::look::label(ui, &name);
+        });
         if rows.groups.is_empty() {
             crate::solution::look::empty(
                 ui,
@@ -24,18 +29,22 @@ impl Board<'_> {
             );
             return;
         }
-        for (group, records) in
-            &rows.groups[widgets::page(ui, self.l, "records-groups", rows.groups.len())]
-        {
+        let shown = crate::solution::look::stack::words(ui, |ui| {
+            widgets::page(ui, self.l, "records-groups", rows.groups.len())
+        });
+        for (group, records) in &rows.groups[shown] {
             let count = records.len().to_string();
             let kind = self.l.kind(group);
             crate::solution::look::view_pane::show(ui, group, kind, Some(&count), false, |ui| {
-                for key in &records[widgets::page(ui, self.l, group, records.len())] {
+                let range = crate::solution::look::stack::words(ui, |ui| {
+                    widgets::page(ui, self.l, group, records.len())
+                });
+                for key in &records[range] {
                     let doc = &self.w.view.documents[key];
                     let label = self.label(doc);
                     let mut row = crate::solution::look::result_row::ResultRow::new(&label);
                     row.icon = Some((
-                        crate::icons::Icon::Evidence,
+                        crate::icons::of(crate::icons::Thing::File),
                         crate::solution::look::Ink::Other,
                     ));
                     if crate::solution::look::result_row::result_row(ui, &row).clicked() {
@@ -58,7 +67,15 @@ impl Board<'_> {
         match panel {
             Panel::Problems => problems::show(self, ui),
             Panel::Results => {
-                old_results::section(self, ui);
+                // The stack reaches the edges; what stands in it brings its own inset. The
+                // section of old results also stands on other pages, so it gets its inset here
+                // and keeps its own gaps.
+                let gap = ui.spacing().item_spacing.y;
+                ui.spacing_mut().item_spacing.y = 0.0;
+                crate::solution::look::stack::words(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = gap;
+                    old_results::section(self, ui);
+                });
                 checks_overview::show_results(self, ui);
             }
             Panel::Work => {
@@ -220,7 +237,7 @@ impl Board<'_> {
                             });
                         }
                         // The point's own page answers this, as claim and result pages do.
-                        trust::focus_section(self, ui, focus);
+                        trust::focus_section(self, ui, focus, trust::Room::Page);
                         return;
                     }
                 }
@@ -322,7 +339,7 @@ pub(super) fn secondary(
         Page::Claim(key) => {
             let next = claim_page::show(b, ui, key)
                 .map(|(finding, id)| (Page::Finding(key.clone(), finding), Some(id)));
-            trust::section(b, ui, &TreeTarget::Claim(key.clone()));
+            trust::section(b, ui, &TreeTarget::Claim(key.clone()), trust::Room::Page);
             return next;
         }
         Page::ClaimCompare(key) => claim_compare::show(b, ui, key),
@@ -334,7 +351,12 @@ pub(super) fn secondary(
                     .map(|run| (Page::Run(key.clone(), run), ui.memory(|m| m.focused())));
                 record_page::section(b, ui, key, finding);
                 independence::section(b, ui, key, finding);
-                trust::section(b, ui, &TreeTarget::Finding(key.clone(), finding.clone()));
+                trust::section(
+                    b,
+                    ui,
+                    &TreeTarget::Finding(key.clone(), finding.clone()),
+                    trust::Room::Page,
+                );
                 return next;
             }
         }

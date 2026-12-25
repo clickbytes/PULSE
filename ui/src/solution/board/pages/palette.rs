@@ -1,5 +1,5 @@
 use super::*;
-use crate::solution::board::workbench::ClaimKey;
+use crate::solution::board::workbench::{ClaimKey, TreeTarget};
 use crate::solution::workbench_palette::{Action, Item, Shown};
 use pulse::command::ExperimentFocus;
 
@@ -153,6 +153,13 @@ pub(in crate::solution::board) fn palette_items(
             if let Some(shown) = &shown {
                 aliases = format!("{aliases} · {}", shown.label);
             }
+            // The tree shows the short name, so typing it has to find the claim.
+            if let Page::Claim(key) = &page {
+                let target = TreeTarget::Claim(key.clone());
+                if let Some(name) = explorer::naming(w, &target).name {
+                    aliases = format!("{aliases} · {name}");
+                }
+            }
             items.push(Item {
                 title: page.title(l, w),
                 detail,
@@ -190,7 +197,38 @@ pub(in crate::solution::board) fn palette_items(
             shown: None,
         });
     }
+    // Stable: the order inside a group stays as pushed above.
+    items.sort_by_key(|item| list_group(w, item));
     items
+}
+
+/// Where a row stands in the list before anything is typed: the things of the lab by kind, then
+/// the pages and the rest. The order of kinds is that of the mockup's "go to" list
+/// (`design/mockup/workbench/content/app/palette.json`).
+fn list_group(w: &SolutionView, item: &Item) -> u8 {
+    const OTHER_RECORD: u8 = 7;
+    const PAGE: u8 = 8;
+    let described = item.shown.as_ref().is_some_and(|shown| shown.described);
+    match &item.action {
+        // A hypothesis that is only named opens the page of the claim that tests it.
+        Action::OpenProjected(Page::Claim(_)) if described => 6,
+        Action::OpenProjected(Page::Claim(_)) => 0,
+        Action::OpenProjected(Page::Finding(..)) => 1,
+        Action::OpenProjected(Page::Run(..)) => 2,
+        Action::OpenProjected(Page::Workspace(PageKind::Data, _)) => 3,
+        Action::OpenProjected(Page::Explorer(TreeTarget::Experiment(_), _)) => 5,
+        Action::OpenDocument(key) => match w.view.documents.get(key).map(|doc| doc.kind.as_str()) {
+            Some("claims") => 0,
+            Some("findings") => 1,
+            Some("runs") => 2,
+            Some("datasets") => 3,
+            Some("decisions") => 4,
+            Some("experiments") => 5,
+            Some("questions" | "hypotheses") => 6,
+            _ => OTHER_RECORD,
+        },
+        _ => PAGE,
+    }
 }
 
 /// Every point of every experiment once, in the widest view that holds it.
@@ -426,6 +464,16 @@ mod tests {
         assert!(detail("C-017@2").ends_with("a result disagrees"));
         assert!(detail("F-042").ends_with("supports"));
         assert!(detail("F-057").ends_with("disagrees"));
+        let sign = |title| {
+            items
+                .iter()
+                .find(|item| item.title == title)
+                .unwrap()
+                .look()
+                .0
+        };
+        assert_eq!(sign("F-057"), crate::icons::Icon::Conflicts);
+        assert_eq!(sign("F-042"), crate::icons::Icon::Check);
         assert!(detail("RUN-041").ends_with("only described"));
         assert!(items.iter().any(|item| item.action == Action::OpenSettings));
         assert!(items.iter().any(|item| item.action == Action::Reload));
@@ -476,5 +524,93 @@ mod tests {
         };
         record.provenance.history.sha256 = "new source receipt".into();
         assert!(context(&workspace, &run, &lab).experiment.is_none());
+    }
+
+    #[test]
+    fn the_things_of_the_lab_come_before_the_pages_grouped_by_kind() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let examples = root.join("docs/examples/experiments");
+        let mut mapping: Mapping =
+            serde_json::from_slice(&std::fs::read(examples.join("local.json")).unwrap()).unwrap();
+        for source in mapping.values_mut() {
+            source.path = root.join(&source.path);
+        }
+        let workspace = Workspace::load(
+            std::fs::read_to_string(examples.join("history.solution.json")).unwrap(),
+            &mapping,
+        )
+        .unwrap();
+        let lab = Location {
+            node: workspace.manifest.entry.clone(),
+            ..Default::default()
+        };
+        let items = palette_items(&workspace, Lang(false), &lab, &native_page(&lab));
+        let at = |title: &str| {
+            items
+                .iter()
+                .position(|item| item.title == title)
+                .unwrap_or_else(|| panic!("no row {title}"))
+        };
+        let first_page = items
+            .iter()
+            .position(|item| matches!(item.action, Action::OpenPage(_)))
+            .unwrap();
+        // One thing of each kind, then the first page.
+        let order = [
+            at("C-017@2"),
+            at("F-042"),
+            at("RUN-041"),
+            at("Data set D-031"),
+            at("Experiment seed-grid"),
+            at("Hypothesis H-03"),
+            first_page,
+        ];
+        assert!(order.windows(2).all(|pair| pair[0] < pair[1]), "{order:?}");
+        for (position, item) in items.iter().enumerate() {
+            let thing = matches!(
+                item.action,
+                Action::OpenDocument(_)
+                    | Action::OpenProjected(Page::Claim(_) | Page::Finding(..) | Page::Run(..))
+            );
+            assert!(!thing || position < first_page, "{}", item.title);
+        }
+        // No group is split in two.
+        let groups: Vec<_> = items
+            .iter()
+            .map(|item| list_group(&workspace, item))
+            .collect();
+        assert!(
+            groups.windows(2).all(|pair| pair[0] <= pair[1]),
+            "{groups:?}"
+        );
+
+        // The order inside a group is the order the rows were made in.
+        let kinds: Vec<_> = items
+            .iter()
+            .filter_map(|item| match item.action {
+                Action::OpenPage(kind) => Some(kind),
+                _ => None,
+            })
+            .collect();
+        let registered: Vec<_> = PageKind::all()
+            .filter(|kind| kinds.contains(kind))
+            .collect();
+        assert_eq!(kinds, registered);
+        let runs: Vec<_> = items
+            .iter()
+            .filter(|item| matches!(item.action, Action::OpenProjected(Page::Run(..))))
+            .map(|item| item.title.clone())
+            .collect();
+        let declared: Vec<_> = workspace
+            .view
+            .experiments
+            .values()
+            .flat_map(|experiment| {
+                lineage::experiment_runs(experiment).map(|(run, _)| run.id.clone())
+            })
+            .collect();
+        assert_eq!(runs, declared);
+        let last = |action: Action| items.iter().position(|item| item.action == action).unwrap();
+        assert!(last(Action::OpenSettings) < last(Action::Reload));
     }
 }

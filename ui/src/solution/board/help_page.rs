@@ -234,7 +234,7 @@ fn entry(ui: &mut Ui, word: &str, meaning: &str, here: bool) {
     look::hairline(ui);
 }
 
-fn first_steps(l: Lang) -> [(&'static str, &'static str); 5] {
+pub(super) fn first_steps(l: Lang) -> [(&'static str, &'static str); 5] {
     [
         (
             l.t("What am I looking at?", "Co właściwie widzę?"),

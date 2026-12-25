@@ -1,0 +1,80 @@
+{
+ "contract": 1,
+ "synthetic": false,
+ "scope": {
+  "lab": "radiocarbon",
+  "project": "known-age"
+ },
+ "claim": {
+  "alias": "C-102",
+  "revision": 1,
+  "text": "The 1949 measurements still agree to within 10% when the half-life is 5730 years."
+ },
+ "dataset": {
+  "alias": "D-102",
+  "revision": 1,
+  "file": "modern-half-life.csv",
+  "key": "id",
+  "sha256": "63e11d365c4a2eb01891955d53a6a818257d716be66f71f546fa939949361e1f",
+  "required_ids": [
+   "TreeRing",
+   "TreeRing-1",
+   "TreeRing-2",
+   "TreeRing-3",
+   "TreeRing-4",
+   "TreeRing-5",
+   "Ptolemy",
+   "Ptolemy-1",
+   "Tayinat",
+   "Tayinat-1",
+   "Tayinat-2",
+   "Tayinat-3",
+   "Redwood",
+   "Redwood-1",
+   "Redwood-2",
+   "Sesostris",
+   "Sesostris-1",
+   "Sesostris-2",
+   "ZoserSneferu",
+   "ZoserSneferu-1",
+   "ZoserSneferu-2",
+   "ZoserSneferu-3",
+   "ZoserSneferu-4",
+   "ZoserSneferu-5"
+  ]
+ },
+ "rule": "exp-v1",
+ "unit": "percent",
+ "threshold": 10.0,
+ "comparison": "absolute",
+ "views": {
+  "averages": [
+   "TreeRing",
+   "Ptolemy",
+   "Tayinat",
+   "Redwood",
+   "Sesostris",
+   "ZoserSneferu"
+  ],
+  "counts": [
+   "TreeRing-1",
+   "TreeRing-2",
+   "TreeRing-3",
+   "TreeRing-4",
+   "TreeRing-5",
+   "Ptolemy-1",
+   "Tayinat-1",
+   "Tayinat-2",
+   "Tayinat-3",
+   "Redwood-1",
+   "Redwood-2",
+   "Sesostris-1",
+   "Sesostris-2",
+   "ZoserSneferu-1",
+   "ZoserSneferu-2",
+   "ZoserSneferu-3",
+   "ZoserSneferu-4",
+   "ZoserSneferu-5"
+  ]
+ }
+}

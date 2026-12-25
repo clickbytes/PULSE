@@ -1,4 +1,6 @@
 use super::*;
+use crate::{solution::testkit, PulseApp};
+use egui_kittest::{kittest::Queryable, Harness};
 use pulse::solution::{Mapping, Workspace};
 use std::path::Path;
 
@@ -136,4 +138,92 @@ fn one_supporting_result_is_never_a_separate_confirmation() {
 fn claim_name_is_matched_as_a_whole_word() {
     assert!(names("Supports C-017, see notes", "C-017"));
     assert!(!names("Supports C-0170 only", "C-017"));
+}
+
+/// The window on the claim page, wide enough for the strip to stand on one line.
+fn claim_window() -> Harness<'static, PulseApp> {
+    let w = demo();
+    let key = ClaimKey::new(&w.view.experiments["seed-grid"]);
+    let mut app = PulseApp::new(None);
+    let studio = &mut app.model.solution;
+    studio.active = true;
+    studio.install(Box::new(w), false);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(2200., 1200.))
+        .with_step_dt(1.0 / 60.0)
+        .with_max_steps(20)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    testkit::settle(&mut h);
+    let workbench = &mut h.state_mut().model.solution.workbench;
+    workbench.open(Page::Claim(key), None);
+    h.run();
+    h
+}
+
+#[test]
+fn the_parts_of_the_page_follow_the_mockup_order() {
+    let h = claim_window();
+    let parts: Vec<_> = crate::solution::board::page_sections::list(&h.ctx)
+        .into_iter()
+        .map(|part| part.title)
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            "Why it says “Challenged”",
+            "Where it applies",
+            "How it is tested",
+            "Assumptions",
+            "For and against · declared findings",
+            "What it rests on",
+            "Where it is used",
+            "Versions",
+        ]
+    );
+}
+
+#[test]
+fn the_actions_stand_above_the_first_card() {
+    let h = claim_window();
+    let action = h.get_by_label("Compare with version 1").rect();
+    let card = h
+        .query_all_by_label("Where it applies")
+        .map(|node| node.rect())
+        .filter(|rect| rect.left() >= action.left() - 5.0)
+        .min_by(|a, b| a.top().total_cmp(&b.top()))
+        .expect("the card title");
+    assert!(action.bottom() <= card.top(), "{action:?} {card:?}");
+}
+
+#[test]
+fn the_code_of_the_claim_ends_the_head_strip() {
+    let h = claim_window();
+    let foot = h.ctx.content_rect().bottom() - crate::solution::look::status_bar::HEIGHT;
+    let lead = h
+        .query_all_by_label("Claim C-017, version 2")
+        .map(|node| node.rect())
+        .find(|rect| rect.center().y < foot)
+        .expect("the start of the strip");
+    let words = &claim_of(&demo(), "seed-grid").statement;
+    let statement = h
+        .query_all_by_label(words)
+        .map(|node| node.rect())
+        .filter(|rect| rect.top() > lead.top() && rect.left() < 2200.0 - 315.0)
+        .min_by(|a, b| a.top().total_cmp(&b.top()))
+        .expect("the statement");
+    let codes: Vec<_> = h
+        .query_all_by_label("C-017")
+        .map(|node| node.rect())
+        // The Details panel on the right is not part of the page.
+        .filter(|rect| rect.left() >= lead.left() && rect.right() < 2200.0 - 315.0)
+        .filter(|rect| rect.center().y > lead.top() - 8.0 && rect.center().y < statement.top())
+        .collect();
+    let [code] = codes.as_slice() else {
+        panic!("one code above the statement, got {codes:?}");
+    };
+    assert!(
+        (code.center().y - lead.center().y).abs() < 10.0,
+        "{code:?} is not on the line of {lead:?}"
+    );
+    assert!(code.left() > lead.right() + 100.0, "{code:?} {lead:?}");
 }

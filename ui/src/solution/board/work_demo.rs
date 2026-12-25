@@ -116,35 +116,48 @@ pub(super) fn panel(
     let demo = ui
         .data(|data| data.get_temp::<Demo>(state_id(w, &loc.node)))
         .unwrap_or_default();
-    example(ui, l);
+    // The stack reaches the edges of the panel; what stands in it brings its own inset.
+    ui.spacing_mut().item_spacing.y = 0.0;
+    look::stack::words(ui, |ui| example(ui, l));
     if waiting(ui, w, &loc.node) {
-        ui.colored_label(
-            theme::AMBER(),
-            l.t("1 needs your decision", "1 wymaga Twojej decyzji"),
-        );
+        look::stack::words(ui, |ui| {
+            ui.colored_label(
+                theme::AMBER(),
+                l.t("1 needs your decision", "1 wymaga Twojej decyzji"),
+            )
+        });
     }
-    ui.strong(demo.next_step(l));
-    ui.label(l.t(
-        "A and B · finished above the 0.2% limit",
-        "A i B · zakończone powyżej progu 0,2%",
-    ));
-    if demo.note.is_some() {
+    look::stack::words(ui, |ui| ui.strong(demo.next_step(l)));
+    look::stack::words(ui, |ui| {
         ui.label(l.t(
-            "Your note about A and B · saved",
-            "Twoja notatka o A i B · zapisana",
-        ));
-        if !demo.measured {
+            "A and B · finished above the 0.2% limit",
+            "A i B · zakończone powyżej progu 0,2%",
+        ))
+    });
+    if demo.note.is_some() {
+        look::stack::words(ui, |ui| {
             ui.label(l.t(
-                "C · planned, starts next",
-                "C · zaplanowany, ruszy następny",
-            ));
+                "Your note about A and B · saved",
+                "Twoja notatka o A i B · zapisana",
+            ))
+        });
+        if !demo.measured {
+            look::stack::words(ui, |ui| {
+                ui.label(l.t(
+                    "C · planned, starts next",
+                    "C · zaplanowany, ruszy następny",
+                ))
+            });
         }
     }
     if demo.measured {
-        ui.label(l.t("C · example result 0.08%", "C · przykładowy wynik 0,08%"));
+        look::stack::words(ui, |ui| {
+            ui.label(l.t("C · example result 0.08%", "C · przykładowy wynik 0,08%"))
+        });
     }
-    let open =
-        widgets::reveal_focus(ui.button(l.t("Compare the experiments", "Porównaj eksperymenty")));
+    let open = look::stack::words(ui, |ui| {
+        widgets::reveal_focus(ui.button(l.t("Compare the experiments", "Porównaj eksperymenty")))
+    });
     if restore_focus {
         open.request_focus();
         open.scroll_to_me(None);

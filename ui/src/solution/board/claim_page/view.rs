@@ -31,21 +31,10 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) -> Picked {
     facts(b, ui, key, s, &mut picked);
     why::show(ui, l, s);
     why::worth_knowing(ui, l, s);
-    let balanced = l.t(
-        "For and against · declared findings",
-        "Za i przeciw · zadeklarowane wyniki",
-    );
-    section(ui, balanced, Icon::Link);
-    look::card(
-        ui,
-        Some(Icon::Link),
-        balanced,
-        Some(s.findings.len()),
-        |ui| sections::balance(b, ui, key, s, &mut picked),
-    );
+    actions(b, ui, key, s);
     let applies = l.t("Where it applies", "Gdzie obowiązuje");
-    section(ui, applies, Icon::Target);
-    look::card(ui, Some(Icon::Target), applies, None, |ui| {
+    section(ui, applies, Icon::Aim);
+    look::card(ui, Some(Icon::Aim), applies, None, |ui| {
         sections::scope(ui, l, s)
     });
     let tested = l.t("How it is tested", "Jak się ją sprawdza");
@@ -54,18 +43,34 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) -> Picked {
         sections::tested(ui, l, s)
     });
     let assumed = l.t("Assumptions", "Założenia");
-    section(ui, assumed, Icon::Alert);
-    look::card(ui, Some(Icon::Alert), assumed, None, |ui| {
+    section(ui, assumed, Icon::Conflicts);
+    look::card(ui, Some(Icon::Conflicts), assumed, None, |ui| {
         ui.weak(l.t(
             "Not written down: the experiment file has no field for assumptions.",
             "Nie zapisano: plik eksperymentu nie ma pola na założenia.",
         ));
     });
+    let balanced = l.t(
+        "For and against · declared findings",
+        "Za i przeciw · zadeklarowane wyniki",
+    );
+    section(ui, balanced, Icon::Network);
+    look::card(
+        ui,
+        Some(Icon::Network),
+        balanced,
+        Some(s.findings.len()),
+        |ui| sections::balance(b, ui, key, s, &mut picked),
+    );
     let rests = l.t("What it rests on", "Na czym się opiera");
-    section(ui, rests, Icon::Datasets);
-    look::card(ui, Some(Icon::Datasets), rests, None, |ui| {
-        sections::basis(b, ui, s)
-    });
+    section(ui, rests, crate::icons::of(crate::icons::Thing::Data));
+    look::card(
+        ui,
+        Some(crate::icons::of(crate::icons::Thing::Data)),
+        rests,
+        None,
+        |ui| sections::basis(b, ui, s),
+    );
     let used = l.t("Where it is used", "Gdzie jest użyta");
     section(ui, used, Icon::Relations);
     look::card(ui, Some(Icon::Relations), used, None, |ui| {
@@ -78,25 +83,25 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) -> Picked {
             sections::versions(ui, l, s)
         });
     }
-    actions(b, ui, key, s);
     picked
 }
 
-/// Which claim and since when, its status, then its code and its words as the title.
+/// Which claim and since when, its status and its code, then its words as the title.
 fn header(ui: &mut Ui, l: Lang, s: &Summary) {
-    look::row::strip(ui, |ui| {
-        ui.weak(format!(
+    let states = |ui: &mut Ui| {
+        let muted = |words: String| look::text(words, 12.0, false).color(theme::TEXT_3());
+        ui.label(muted(format!(
             "{} {}, {} {}",
             l.t("Claim", "Teza"),
             s.alias,
             l.t("version", "wersja"),
             s.revision
-        ));
+        )));
         if let Some(since) = &s.since {
-            ui.weak(format!(
+            ui.label(muted(format!(
                 "· {} {since}",
                 l.t("current since step", "obowiązuje od etapu")
-            ));
+            )));
         }
         match &s.step {
             Some(step) => {
@@ -119,8 +124,11 @@ fn header(ui: &mut Ui, l: Lang, s: &Summary) {
             );
             look::pill(ui, &words, Ink::Amber);
         }
+    };
+    // The code ends the strip at the right, as the mockup's spacer puts it.
+    look::row::strip_with_end(ui, states, |ui| {
+        look::token(ui, &s.alias, Ink::Claim);
     });
-    look::token(ui, &s.alias, Ink::Claim);
     let statement = egui::RichText::new(&s.statement)
         .font(sized(Role::Title, STATEMENT))
         .color(theme::TEXT());
@@ -218,21 +226,21 @@ fn actions(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) {
                 l.t("Compare with version", "Porównaj z wersją")
             );
             let page = Page::ClaimCompare(key.clone());
-            action(b, ui, Icon::Relations, &words, page);
+            action(b, ui, Icon::Branch, &words, page);
         }
         if let Some(experiment) = key.resolve(w) {
             if s.history != History::Missing {
                 let words = l.t("History of this claim", "Historia tej tezy");
                 let page = Page::Workspace(PageKind::History, versions::location(experiment));
-                action(b, ui, Icon::History, words, page);
+                action(b, ui, Icon::Clock, words, page);
             }
             let words = l.t("Where is this used?", "Gdzie to jest użyte?");
             let page = Page::Workspace(PageKind::Graph, versions::location(experiment));
-            action(b, ui, Icon::Link, words, page);
+            action(b, ui, Icon::Network, words, page);
         }
         if let Some(page) = versions::consequences(w, key) {
             let words = l.t("What if I narrow the claim?", "Co, jeśli zawężę tezę?");
-            action(b, ui, Icon::Alert, words, page);
+            action(b, ui, Icon::Conflicts, words, page);
         }
         let draft = l.t("Start a claim draft", "Zacznij szkic tezy");
         if look::button(ui, draft, ButtonStyle::Outline)

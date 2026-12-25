@@ -17,6 +17,14 @@ fn win(name: &str) -> support::Win {
 
 type WorkbenchWindow = Harness<'static, PulseApp>;
 
+/// The window as the program draws it: the test harness alone puts 8 px around a ui.
+fn whole(ui: &mut egui::Ui, app: &mut PulseApp) {
+    let rect = ui.ctx().content_rect();
+    let mut window = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    window.set_clip_rect(rect);
+    app.draw(&mut window);
+}
+
 fn workbench_snapshot(mount_synapse: bool, ready: &str) -> WorkbenchWindow {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let examples = root.join("docs/examples/experiments");
@@ -36,7 +44,7 @@ fn workbench_snapshot(mount_synapse: bool, ready: &str) -> WorkbenchWindow {
         .with_size(egui::vec2(1440., 900.))
         .with_max_steps(20)
         .with_accessibility_check(false)
-        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+        .build_ui_state(whole, app);
     for _ in 0..400 {
         h.step();
         if h.query_by_label(ready).is_some() {
@@ -112,6 +120,11 @@ fn snapshot_workbench_tree_unmapped() {
     h.run();
     if let Some(seed) = h.query_by_label("Collapse SEED") {
         seed.click();
+        h.run();
+    }
+    // Only the project of the open page starts unfolded; the other one is unfolded by hand.
+    if let Some(synapse) = h.query_by_label("Expand SYNAPSE") {
+        synapse.click();
         h.run();
     }
     h.get_by_label("Q-budget");

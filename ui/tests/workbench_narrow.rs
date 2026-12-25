@@ -262,7 +262,12 @@ fn help() {
         },
         |h, l| {
             tab_and_enter(h, l.t("Open Start", "Otwórz Początek"));
-            assert!(!has(h, l.t("First steps", "Pierwsze kroki")));
+            // Start has the first steps too; only Help explains the words.
+            assert!(!has(
+                h,
+                l.t("What do these words mean?", "Co znaczą te słowa?")
+            ));
+            expect(h, l.t("First steps", "Pierwsze kroki"));
         },
     );
 }

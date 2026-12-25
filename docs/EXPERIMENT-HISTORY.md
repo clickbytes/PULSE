@@ -31,6 +31,10 @@ Attach it to the explicitly scoped `seed-grid` experiment. Its solution manifest
 
 Use raw SHA-256 for the three declared digests. Preserve normal provider source stamps and byte counts in the projected provenance, since Git source stamps represent blob objects and are not the raw SHA-256 binding. Validate raw contract and history digests from the verified UTF-8 previews and the dataset digest by reusing the hash already verified by evaluation. The view provenance should identify the exact solution lab, solution, study, repository and revision, the three artifact paths and stamps, and the scoped bundle/claim/dataset identity. A receipt pin can then reopen the same binding and report missing or incorrect history explicitly even when a newer live workspace resolves.
 
+## Real histories
+
+The format `research-history-v1` has the same fields and checks. Its file states with `synthetic` whether the data are made up, so published data can be declared too. `seed-history-v1` still accepts made-up data only. Example: [radiocarbon dating](examples/radiocarbon/README.md).
+
 ## Validation and projection
 
 Use a small strict parser for this specific version. Require `synthetic: true`, supported authored milestone statuses and relation kinds, nonempty bounded text and IDs, unique IDs across milestones, runs and findings, unique positive claim revisions, and resolvable local references. The bound contract revision must be present in the authored revision list. Validate run milestones and named views, and validate an optional sample against that run's exact view. Validate explicit shared-input run references as prior distinct authored runs and reject cycles. A typed external identifier such as H-03 may be displayed as a declaration with no target navigation. There is no fallback to another claim, sample, experiment, alias, or newer bundle.

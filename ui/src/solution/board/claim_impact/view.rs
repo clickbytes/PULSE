@@ -79,7 +79,7 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, impact: &Impact) {
     look::card(ui, None, saved, None, |ui| inputs(b, ui, impact));
     if !impact.shared.is_empty() {
         let same = l.t("Same data", "Te same dane");
-        section(ui, same, crate::icons::Icon::Datasets);
+        section(ui, same, crate::icons::of(crate::icons::Thing::Data));
         look::card(ui, None, same, None, |ui| shared(ui, l, impact));
     }
     mentioned(b, ui, impact);

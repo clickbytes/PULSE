@@ -143,20 +143,29 @@ pub(super) fn answered(answers: &[Answer]) -> usize {
         .count()
 }
 
-pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget) {
+pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, room: Room) {
     if let Some(subject) = subject(b.w, target, b.nav.current.experiment.as_ref()) {
-        draw(b, ui, &subject);
+        draw(b, ui, &subject, room);
     }
 }
 
 /// For a selected point that no tree row stands for.
-pub(super) fn focus_section(b: &mut Board<'_>, ui: &mut Ui, focus: &ExperimentFocus) {
+pub(super) fn focus_section(b: &mut Board<'_>, ui: &mut Ui, focus: &ExperimentFocus, room: Room) {
     if let Some(subject) = selected(Some(focus), &focus.id, None) {
-        draw(b, ui, &subject);
+        draw(b, ui, &subject, room);
     }
 }
 
-fn draw(b: &mut Board<'_>, ui: &mut Ui, subject: &Subject) {
+/// Where the part stands. A page has room for the answers and shows them. In the Details panel
+/// ten answers push the links and the origin off the panel, so there they open on demand and the
+/// head says how many are answered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Room {
+    Page,
+    Details,
+}
+
+fn draw(b: &mut Board<'_>, ui: &mut Ui, subject: &Subject, room: Room) {
     let l = b.l;
     let answers = versions::kept(
         ui.ctx(),
@@ -178,7 +187,7 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, subject: &Subject) {
         l.t("answered", "z odpowiedzią")
     );
     let key = format!("trust {subject:?}");
-    view_pane::show(ui, &key, title, Some(&count), false, |ui| {
+    let body = |ui: &mut Ui| {
         inset(ui, |ui| {
             ui.weak(l.t(
                 "✓ from the records · ◆ worth a look · ○ not written down · — does not apply",
@@ -195,7 +204,11 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, subject: &Subject) {
             }
             ui.push_id(index, |ui| row(b, ui, answer));
         }
-    });
+    };
+    match room {
+        Room::Page => view_pane::show_words(ui, &key, title, Some(&count), false, body),
+        Room::Details => view_pane::show_words_folded(ui, &key, title, Some(&count), false, body),
+    };
 }
 
 /// The padding the items of the list have, for what stands between them.

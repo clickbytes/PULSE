@@ -1,12 +1,13 @@
 //! The Details pane: the tree selection, else the open page. What the item is, whether it can be
 //! relied on, what it links to and, folded at the end, where it comes from.
 use super::*;
-use crate::icons::{self, Icon};
+use crate::icons;
 use crate::solution::board::{
     checks_overview, claim_compare as versions, claim_page, independence, problems, project_status,
     start_summary, trust,
 };
 use crate::solution::look::{view_pane, Ink};
+use crate::solution::workbench_layout::{set_details_can, take_details_tool, DetailsTool};
 
 mod links;
 mod point;
@@ -19,6 +20,9 @@ pub(in crate::solution::board) fn pane(b: &mut Board<'_>, ui: &mut Ui) {
     ui.push_id("details", |ui| {
         if follows {
             if let Some(focus) = point::focus(b) {
+                // A point has no tools: a click must not wait for the next thing shown.
+                set_details_can(ui.ctx(), [false; 3]);
+                let _ = take_details_tool(ui.ctx());
                 point::show(b, ui, &focus);
                 return;
             }
@@ -57,6 +61,21 @@ fn item(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, follows: bool) {
         _ => None,
     };
     head(b, ui, target, place.as_deref().unwrap_or(&data.kind));
+    // The tools in the head of the panel act on the thing shown here, and only those it has
+    // a use for can be pressed.
+    let can = [Action::Open, Action::Peek, Action::Uses]
+        .map(|action| dispatch(w, target, action).is_some());
+    set_details_can(ui.ctx(), can);
+    if let Some(tool) = take_details_tool(ui.ctx()) {
+        let action = match tool {
+            DetailsTool::Open => Action::Open,
+            DetailsTool::Peek => Action::Peek,
+            DetailsTool::Uses => Action::Uses,
+        };
+        if dispatch(w, target, action).is_some() {
+            b.detail_action = Some((target.clone(), action));
+        }
+    }
     match target {
         TreeTarget::Lab | TreeTarget::Study(_) => {
             glance(b, ui, target, &data, follows);
@@ -70,7 +89,7 @@ fn item(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, follows: bool) {
         TreeTarget::File(project, repo, path) => sources::file(ui, l, w, project, repo, path),
         _ => {}
     }
-    trust::section(b, ui, target);
+    trust::section(b, ui, target, trust::Room::Details);
     if let TreeTarget::Finding(key, finding) = target {
         independence::section(b, ui, key, finding);
     }
@@ -114,25 +133,43 @@ fn code<'a>(w: &'a SolutionView, target: &'a TreeTarget) -> Option<&'a str> {
     }
 }
 
+/// `.token` and `.pill` are 22 px high; a line of the head is as tall as they are, not as a button.
+const HEAD_LINE: f32 = 22.0;
+
+/// The line that names the thing and, under it, the line of its states: the parts below start
+/// at one height however long the states are.
+fn head_lines(ui: &mut Ui, name: impl FnOnce(&mut Ui), states: &[(&str, Ink)]) {
+    let line = look::tall(HEAD_LINE);
+    let least = std::mem::replace(&mut ui.spacing_mut().interact_size.y, line);
+    look::row::strip(ui, name);
+    if !states.is_empty() {
+        look::row::strip(ui, |ui| {
+            for (words, ink) in states {
+                look::pill(ui, words, *ink);
+            }
+        });
+    }
+    ui.spacing_mut().interact_size.y = least;
+}
+
 fn head(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, kind: &str) {
     let pills = pills(b, target);
-    look::row::strip(ui, |ui| {
+    let states: Vec<(&str, Ink)> = pills
+        .iter()
+        .map(|(words, ink)| (words.as_str(), *ink))
+        .collect();
+    let name = |ui: &mut Ui| {
         if let Some(code) = code(b.w, target) {
             look::token(ui, code, Ink::Text);
         } else {
-            let icon = match target {
-                TreeTarget::Lab | TreeTarget::Study(_) => Icon::Projects,
-                TreeTarget::Binding(..) | TreeTarget::Directory(..) => Icon::Sources,
-                _ => Icon::Evidence,
-            };
+            // The sign its row has in the tree.
+            let icon = crate::solution::board::explorer::view::icon_in(b.w, target);
             let (rect, _) = ui.allocate_exact_size(egui::vec2(14., 14.), egui::Sense::hover());
             icons::paint(ui, icon, rect, theme::TEXT_2());
         }
         ui.weak(kind);
-        for (words, ink) in &pills {
-            look::pill(ui, words, *ink);
-        }
-    });
+    };
+    head_lines(ui, name, &states);
 }
 
 /// Only states that a file or a read says; nothing is said where nothing is wrong.
@@ -222,7 +259,7 @@ fn about(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, fo
         .filter(|words| words.is_some())
         .count();
     let title = l.t("About this item", "O tym elemencie");
-    view_pane::show(ui, "details-about", title, None, true, |ui| {
+    view_pane::show_words(ui, "details-about", title, None, true, |ui| {
         // A page about a file or record shows its words itself; they are not repeated beside it.
         let shown = follows && matches!(target, TreeTarget::Document(_) | TreeTarget::File(..));
         let id = match target {

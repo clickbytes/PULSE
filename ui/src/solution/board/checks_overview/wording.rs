@@ -4,7 +4,7 @@ use super::*;
 use crate::solution::look::{
     check_item::{check_item, CheckItem},
     sign::Sign,
-    Ink,
+    stack, Ink,
 };
 use crate::solution::widgets::residuals::signed;
 use pulse::verification::Action;
@@ -284,9 +284,9 @@ pub(super) fn tally<'a>(l: Lang, rows: impl Iterator<Item = &'a Row> + Clone) ->
     }
 }
 
-pub(super) fn group_title(b: &Board<'_>, row: &Row) -> String {
-    let l = b.l;
-    let subject = match (&row.claim, &row.record) {
+/// What a group of checks is about, without the name of its project.
+pub(super) fn subject_title(l: Lang, row: &Row) -> String {
+    match (&row.claim, &row.record) {
         (Some((alias, revision)), _) => format!(
             "{} {alias}, {} {revision} · {}",
             l.t("claim", "teza"),
@@ -295,7 +295,11 @@ pub(super) fn group_title(b: &Board<'_>, row: &Row) -> String {
         ),
         (None, Some(record)) => format!("{} {record}", l.t("record", "rekord")),
         (None, None) => row.group.clone(),
-    };
+    }
+}
+
+pub(super) fn group_title(b: &Board<'_>, row: &Row) -> String {
+    let subject = subject_title(b.l, row);
     if row.node.is_empty() {
         subject
     } else {
@@ -303,42 +307,97 @@ pub(super) fn group_title(b: &Board<'_>, row: &Row) -> String {
     }
 }
 
-/// One check in one line: its sign, what was checked and what came out.
-pub(super) fn line(
-    ui: &mut Ui,
-    l: Lang,
-    name: &str,
-    detail: &str,
-    row: &Row,
-    acts: bool,
-) -> egui::Response {
-    let label = format!("{name} · {}", row.status.word(l));
-    check_item(
-        ui,
-        &CheckItem {
-            level: 0,
-            open: None,
-            sign: Some(row.status.sign()),
-            name,
-            kind: "",
-            detail,
-            label: &label,
-            selected: false,
-            acts,
-            wrap: false,
-        },
-    )
+/// The name of a line for a reader who cannot see it. Two local checks of one point are told apart
+/// by their ids.
+pub(super) fn line_label(l: Lang, row: &Row, words: String) -> String {
+    if row.local.is_some() {
+        format!("{words} · {}", row.link_suffix(l))
+    } else {
+        words
+    }
 }
 
-pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, row: &Row, panel: Panel) {
-    let l = b.l;
-    let subject = row.subject(l);
-    let head = line(ui, l, &subject, row.status.word(l), row, row.open.is_some());
-    if let Some(page) = row.open.as_ref().filter(|_| head.clicked()) {
-        b.page_out = Some((page.clone(), head.id));
-        b.page_panel = Some(panel);
+/// A line of the tree that folds what stands under it; returns whether it is open.
+pub(super) fn branch(
+    ui: &mut Ui,
+    key: impl std::hash::Hash + std::fmt::Debug + Copy,
+    level: usize,
+    name: &str,
+    label: &str,
+) -> bool {
+    let fold = egui::Id::unique(("checks-fold", key));
+    let mut open = !ui.data(|data| data.get_temp::<bool>(fold).unwrap_or_default());
+    let item = CheckItem {
+        level,
+        open: Some(open),
+        sign: None,
+        name,
+        kind: "",
+        detail: "",
+        label,
+        selected: false,
+        acts: true,
+        wrap: false,
+    };
+    let scope = egui::UiBuilder::new().scope_id(egui::Id::unique(("checks-branch", key)));
+    if ui
+        .scope_builder(scope, |ui| check_item(ui, &item))
+        .inner
+        .clicked()
+    {
+        open = !open;
+        ui.data_mut(|data| data.insert_temp(fold, !open));
     }
-    body(b, ui, row, panel);
+    open
+}
+
+/// One check of the tree: its line, and under it what is written about it while it is chosen. A
+/// check of the local database has things to do, so that part of it never hides.
+pub(super) fn draw(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    row: &Row,
+    panel: Panel,
+    level: usize,
+    slot: egui::Id,
+) {
+    let l = b.l;
+    let own = row.id(panel);
+    let mut chosen = ui.data(|data| data.get_temp::<egui::Id>(slot)) == Some(own);
+    let subject = row.subject(l);
+    let word = row.status.word(l);
+    let label = line_label(l, row, format!("{subject} · {word} · {}", row.group));
+    let head = check_item(
+        ui,
+        &CheckItem {
+            level,
+            open: None,
+            sign: Some(row.status.sign()),
+            name: &subject,
+            kind: "",
+            detail: word,
+            label: &label,
+            selected: chosen,
+            acts: true,
+            wrap: chosen || row.local.is_some(),
+        },
+    );
+    if head.clicked() {
+        chosen = !chosen;
+        if chosen {
+            ui.data_mut(|data| data.insert_temp(slot, own));
+            if let Some(page) = &row.open {
+                b.page_out = Some((page.clone(), head.id));
+                b.page_panel = Some(panel);
+            }
+        } else {
+            ui.data_mut(|data| data.remove::<egui::Id>(slot));
+        }
+        ui.ctx().request_repaint();
+    }
+    if chosen || row.local.is_some() {
+        stack::fold(ui, |ui| body(b, ui, row, panel));
+    }
 }
 
 /// Everything under the line of a check.

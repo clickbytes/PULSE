@@ -111,6 +111,7 @@ py -3 tools/mockup.py build --verify   # fails if a committed page differs from 
 py -3 tools/mockup.py shots [NAME...]  # headless screenshots to %TEMP%/pulse-mockup-shots, next to tools/prototype_shots.py
 py -3 tools/mockup.py shots --model design/mockup/workbench --scenario all   # one picture per scenario step
 py -3 tools/mockup.py shots --errors   # lists error boxes instead of writing pictures
+py -3 tools/layout_compare.py          # measures where the panels and their rows stand in workbench.html and in the program's test pictures
 ```
 
 ## Conventions of v1

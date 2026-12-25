@@ -17,6 +17,7 @@ fn shown(label: String, detail: String, described: bool) -> Shown {
         label,
         detail,
         described,
+        disagrees: false,
     }
 }
 
@@ -69,11 +70,15 @@ pub(super) fn page(l: Lang, experiment: &Experiment, page: &Page, project: &str)
             } else {
                 l.t("disagrees with claim", "nie zgadza się z tezą")
             };
-            Some(shown(
+            let row = shown(
                 format!("{} {finding}", l.t("Result", "Wynik")),
                 format!("{verb} {}", claim.alias),
                 true,
-            ))
+            );
+            Some(Shown {
+                disagrees: lineage::disagrees(experiment, finding),
+                ..row
+            })
         }
         Page::Run(_, target) => {
             let (_, run) = target.declared_run(experiment)?;
@@ -131,17 +136,18 @@ pub(super) fn project(l: Lang, w: &SolutionView, id: &str, name: &str) -> Shown 
 
 pub(super) fn records(w: &SolutionView, l: Lang) -> Vec<Item> {
     let mut items = Vec::new();
-    let mut row = |label: String, detail: String, described: bool, page: Option<Page>| {
-        if let Some(page) = page {
-            items.push(Item {
-                title: label.clone(),
-                detail: detail.clone(),
-                aliases: String::new(),
-                action: Action::OpenProjected(page),
-                shown: Some(shown(label, detail, described)),
-            });
-        }
-    };
+    let mut row =
+        |label: String, detail: String, described: bool, page: Option<Page>, name: Option<&str>| {
+            if let Some(page) = page {
+                items.push(Item {
+                    title: label.clone(),
+                    detail: detail.clone(),
+                    aliases: name.unwrap_or_default().into(),
+                    action: Action::OpenProjected(page),
+                    shown: Some(shown(label, detail, described)),
+                });
+            }
+        };
     let mut named = BTreeSet::new();
     for experiment in w.view.experiments.values() {
         let id = &experiment.id;
@@ -156,6 +162,7 @@ pub(super) fn records(w: &SolutionView, l: Lang) -> Vec<Item> {
             ),
             false,
             explorer::open_page(w, &TreeTarget::Dataset(id.clone())),
+            None,
         );
         let protocol = w
             .manifest
@@ -168,6 +175,7 @@ pub(super) fn records(w: &SolutionView, l: Lang) -> Vec<Item> {
             protocol.map_or_else(String::new, |p| p.description.clone()),
             true,
             explorer::open_page(w, &TreeTarget::Experiment(id.clone())),
+            explorer::naming(w, &TreeTarget::Experiment(id.clone())).name,
         );
         let tested = history(experiment)
             .into_iter()
@@ -186,6 +194,7 @@ pub(super) fn records(w: &SolutionView, l: Lang) -> Vec<Item> {
                         .into(),
                     true,
                     Some(Page::Claim(ClaimKey::new(experiment))),
+                    None,
                 );
             }
         }

@@ -119,7 +119,11 @@ fn question(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) {
             continue;
         }
         if asked.len() == 1 {
-            heading(ui, l.t("The question", "Pytanie"), Icon::Questions);
+            heading(
+                ui,
+                l.t("The question", "Pytanie"),
+                crate::icons::of(crate::icons::Thing::Question),
+            );
         }
         exact(ui, &question.text);
         if let Some(words) = &question.summary {
@@ -132,7 +136,11 @@ fn claimed(ui: &mut Ui, l: Lang, experiments: &[&Experiment], choice: &mut Optio
     if experiments.is_empty() {
         return;
     }
-    heading(ui, l.t("What is claimed", "Co się twierdzi"), Icon::Claims);
+    heading(
+        ui,
+        l.t("What is claimed", "Co się twierdzi"),
+        crate::icons::of(crate::icons::Thing::Claim),
+    );
     for experiment in experiments {
         ui.push_id(("claimed", &experiment.id), |ui| {
             let claim = &experiment.evaluation.claim;
@@ -165,7 +173,7 @@ fn tested(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) {
             heading(
                 ui,
                 l.t("How it is tested", "Jak się to sprawdza"),
-                Icon::Experiments,
+                crate::icons::of(crate::icons::Thing::Experiment),
             );
         }
         exact(ui, &protocol.description);
@@ -376,7 +384,7 @@ fn built_from(
         return;
     }
     let title = l.t("What it is built from", "Z czego jest zbudowany");
-    heading(ui, title, Icon::Sources);
+    heading(ui, title, crate::icons::of(crate::icons::Thing::Folder));
     let range = widgets::page(ui, l, "project-built-from", experiments.len());
     for experiment in &experiments[range] {
         ui.push_id(&experiment.id, |ui| {

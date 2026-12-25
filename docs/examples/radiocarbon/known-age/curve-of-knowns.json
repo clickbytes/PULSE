@@ -1,0 +1,80 @@
+{
+ "contract": 1,
+ "synthetic": false,
+ "scope": {
+  "lab": "radiocarbon",
+  "project": "known-age"
+ },
+ "claim": {
+  "alias": "C-101",
+  "revision": 1,
+  "text": "Wood of known age, up to 4600 years old, has the radiocarbon that steady decay (half-life 5720 years) predicts, to within 10%."
+ },
+ "dataset": {
+  "alias": "D-101",
+  "revision": 1,
+  "file": "curve-of-knowns.csv",
+  "key": "id",
+  "sha256": "f5b1b2cce3d66d2bca16b8101768054f7b31c5ec145ff9cf95ef1ec0a8483449",
+  "required_ids": [
+   "TreeRing",
+   "TreeRing-1",
+   "TreeRing-2",
+   "TreeRing-3",
+   "TreeRing-4",
+   "TreeRing-5",
+   "Ptolemy",
+   "Ptolemy-1",
+   "Tayinat",
+   "Tayinat-1",
+   "Tayinat-2",
+   "Tayinat-3",
+   "Redwood",
+   "Redwood-1",
+   "Redwood-2",
+   "Sesostris",
+   "Sesostris-1",
+   "Sesostris-2",
+   "ZoserSneferu",
+   "ZoserSneferu-1",
+   "ZoserSneferu-2",
+   "ZoserSneferu-3",
+   "ZoserSneferu-4",
+   "ZoserSneferu-5"
+  ]
+ },
+ "rule": "exp-v1",
+ "unit": "percent",
+ "threshold": 10.0,
+ "comparison": "absolute",
+ "views": {
+  "averages": [
+   "TreeRing",
+   "Ptolemy",
+   "Tayinat",
+   "Redwood",
+   "Sesostris",
+   "ZoserSneferu"
+  ],
+  "counts": [
+   "TreeRing-1",
+   "TreeRing-2",
+   "TreeRing-3",
+   "TreeRing-4",
+   "TreeRing-5",
+   "Ptolemy-1",
+   "Tayinat-1",
+   "Tayinat-2",
+   "Tayinat-3",
+   "Redwood-1",
+   "Redwood-2",
+   "Sesostris-1",
+   "Sesostris-2",
+   "ZoserSneferu-1",
+   "ZoserSneferu-2",
+   "ZoserSneferu-3",
+   "ZoserSneferu-4",
+   "ZoserSneferu-5"
+  ]
+ }
+}

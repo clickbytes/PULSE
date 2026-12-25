@@ -1,0 +1,77 @@
+{
+ "contract": 1,
+ "synthetic": false,
+ "scope": {
+  "lab": "radiocarbon",
+  "project": "tree-rings"
+ },
+ "claim": {
+  "alias": "C-201",
+  "revision": 1,
+  "text": "The radiocarbon level of the air stayed within 10% of its standard value over the last 20,000 years."
+ },
+ "dataset": {
+  "alias": "D-202",
+  "revision": 1,
+  "file": "last-20000-years.csv",
+  "key": "id",
+  "sha256": "dd281a97ddd3be6b66af53696d3a9355b1cbe3bf0726380ba6a3de8d6e4267f6",
+  "required_ids": [
+   "BP20000",
+   "BP19000",
+   "BP18000",
+   "BP17000",
+   "BP16000",
+   "BP15000",
+   "BP14000",
+   "BP13000",
+   "BP12000",
+   "BP11000",
+   "BP10000",
+   "BP09000",
+   "BP08000",
+   "BP07000",
+   "BP06000",
+   "BP05000",
+   "BP04000",
+   "BP03000",
+   "BP02000",
+   "BP01000",
+   "BP00000"
+  ]
+ },
+ "rule": "exp-v1",
+ "unit": "percent",
+ "threshold": 10.0,
+ "comparison": "absolute",
+ "views": {
+  "every-1000": [
+   "BP20000",
+   "BP19000",
+   "BP18000",
+   "BP17000",
+   "BP16000",
+   "BP15000",
+   "BP14000",
+   "BP13000",
+   "BP12000",
+   "BP11000",
+   "BP10000",
+   "BP09000",
+   "BP08000",
+   "BP07000",
+   "BP06000",
+   "BP05000",
+   "BP04000",
+   "BP03000",
+   "BP02000",
+   "BP01000",
+   "BP00000"
+  ]
+ },
+ "grid": {
+  "start": -2.41925728801258,
+  "step": 0.120962864400629,
+  "end": 0.0
+ }
+}

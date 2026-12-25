@@ -95,3 +95,42 @@ pub(in crate::solution) fn show<R>(
     }
     open.then(|| add(ui))
 }
+
+/// The same for a body of sentences: they stand in from the edges of the head, as in
+/// `.view-pane-body`. A body of rows that reach the edges uses `show`.
+pub(in crate::solution) fn show_words<R>(
+    ui: &mut Ui,
+    key: &str,
+    title: &str,
+    count: Option<&str>,
+    first: bool,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
+    show(ui, key, title, count, first, |ui| {
+        // The head and its body touch, whatever the panel keeps between its parts.
+        ui.add_space(-ui.spacing().item_spacing.y);
+        super::stack::fold(ui, add)
+    })
+}
+
+/// The same, folded until it is opened: for a long part that is read on demand, so the parts
+/// after it stay on screen.
+pub(in crate::solution) fn show_words_folded<R>(
+    ui: &mut Ui,
+    key: &str,
+    title: &str,
+    count: Option<&str>,
+    first: bool,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
+    let id = ui.make_persistent_id(("view-pane-opened", key));
+    let mut open = ui.data(|data| data.get_temp::<bool>(id).unwrap_or_default());
+    if head(ui, title, count, open, first).clicked() {
+        open = !open;
+        ui.data_mut(|data| data.insert_temp(id, open));
+    }
+    open.then(|| {
+        ui.add_space(-ui.spacing().item_spacing.y);
+        super::stack::fold(ui, add)
+    })
+}

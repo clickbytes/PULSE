@@ -748,7 +748,12 @@ impl Studio {
                                         Some(ReturnFocus::Button(id)),
                                     ));
                                 }
-                                trust::section(b, ui, &TreeTarget::Claim(key.clone()));
+                                trust::section(
+                                    b,
+                                    ui,
+                                    &TreeTarget::Claim(key.clone()),
+                                    trust::Room::Page,
+                                );
                                 return;
                             }
                             Some(Page::Review(key)) => {
@@ -779,6 +784,7 @@ impl Studio {
                                         b,
                                         ui,
                                         &TreeTarget::Finding(key.clone(), finding.clone()),
+                                        trust::Room::Page,
                                     );
                                 } else {
                                     ui.label(l.t(
@@ -1027,37 +1033,42 @@ impl Studio {
                         b.start_changes,
                     );
                     if inline_details && b.tree_selection.is_some() {
-                        explorer::pane(b, ui);
+                        look::stack::side(ui, |ui| explorer::pane(b, ui));
                     }
                 }
                 Panel::Find => {
-                    b.browser(ui, w, query, global, lists, |ui, b| {
-                        if workbench_preview_open {
-                            ui.disable();
-                        }
-                        crate::solution::look::label(ui, l.t("In the tree", "W drzewie"));
-                        let found = tree.find(ui, l, w, b.tree_selection.as_ref(), b.start_changes);
-                        if found.is_some() {
-                            b.tree_action = found;
-                        }
+                    look::stack::fold(ui, |ui| {
+                        b.browser(ui, w, query, global, lists, |ui, b| {
+                            if workbench_preview_open {
+                                ui.disable();
+                            }
+                            crate::solution::look::label(ui, l.t("In the tree", "W drzewie"));
+                            let found =
+                                tree.find(ui, l, w, b.tree_selection.as_ref(), b.start_changes);
+                            if found.is_some() {
+                                b.tree_action = found;
+                            }
+                        });
                     });
                 }
                 Panel::Records => b.record_list(ui, lists, utility_page),
                 Panel::Changes => visit_changes::show(b, ui),
                 Panel::Checks => checks_overview::show_panel(b, ui),
                 Panel::Review => {
-                    review_queue::show(b, ui);
-                    ui.separator();
-                    if ui
-                        .button(l.t("Open review page", "Otwórz stronę ocen"))
-                        .clicked()
-                    {
-                        *utility_page =
-                            Some(Page::Workspace(PageKind::Review, b.nav.current.clone()));
-                    }
-                    if let Some(cmd) = self.reviews.display(ui, l, w) {
-                        b.out = Some(cmd);
-                    }
+                    look::stack::fold(ui, |ui| {
+                        review_queue::show(b, ui);
+                        ui.separator();
+                        if ui
+                            .button(l.t("Open review page", "Otwórz stronę ocen"))
+                            .clicked()
+                        {
+                            *utility_page =
+                                Some(Page::Workspace(PageKind::Review, b.nav.current.clone()));
+                        }
+                        if let Some(cmd) = self.reviews.display(ui, l, w) {
+                            b.out = Some(cmd);
+                        }
+                    });
                 }
                 _ => {}
             }
@@ -1166,7 +1177,7 @@ impl Studio {
                             |_| {},
                         );
                         self.drawer &= window.visible(Place::Left);
-                        padded(ui, |ui| {
+                        body(ui, places_rows(left_panel), |ui| {
                             scroll(ui, "drawer", |ui| {
                                 render_left(
                                     ui,
@@ -1193,7 +1204,7 @@ impl Studio {
                                 }
                             },
                         );
-                        padded(ui, |ui| {
+                        body(ui, places_rows(bottom_panel), |ui| {
                             scroll(ui, "workbench-bottom", |ui| {
                                 b.bottom_panel(ui, bottom_panel)
                             })
@@ -1208,8 +1219,10 @@ impl Studio {
                             &counts,
                             |_| {},
                         );
-                        padded(ui, |ui| {
-                            scroll(ui, "compact-details", |ui| explorer::pane(&mut b, ui))
+                        body(ui, true, |ui| {
+                            scroll(ui, "compact-details", |ui| {
+                                look::stack::side(ui, |ui| explorer::pane(&mut b, ui))
+                            })
                         });
                     } else {
                         editor_strip::path_line(ui, &b, page.as_ref());
@@ -1241,7 +1254,7 @@ impl Studio {
                     &counts,
                     |_| {},
                 );
-                padded(&mut side, |ui| {
+                body(&mut side, places_rows(left_panel), |ui| {
                     scroll(ui, "browser", |ui| {
                         render_left(
                             ui,
@@ -1310,8 +1323,10 @@ impl Studio {
                     &counts,
                     |_| {},
                 );
-                padded(&mut side, |ui| {
-                    scroll(ui, "provenance", |ui| explorer::pane(&mut b, ui))
+                body(&mut side, true, |ui| {
+                    scroll(ui, "provenance", |ui| {
+                        look::stack::side(ui, |ui| explorer::pane(&mut b, ui))
+                    })
                 });
                 parts.push((PartId::Panel(right_panel), rect));
             }
@@ -1330,7 +1345,7 @@ impl Studio {
                         }
                     },
                 );
-                padded(&mut low, |ui| {
+                body(&mut low, places_rows(bottom_panel), |ui| {
                     scroll(ui, "workbench-bottom", |ui| {
                         b.bottom_panel(ui, bottom_panel)
                     })
@@ -1430,7 +1445,7 @@ impl Studio {
         }
         let tree_intent = b.tree_action.take().or_else(|| {
             b.detail_action.take().map(|(target, action)| {
-                explorer::Intent::Invoke(target, action, workbench.explorer.origin())
+                explorer::Intent::Invoke(target, action, Box::new(workbench.explorer.origin()))
             })
         });
         if let Some(intent) = tree_intent {
@@ -1438,6 +1453,7 @@ impl Studio {
                 explorer::Intent::Select(target) => workbench.segment.select(target),
                 explorer::Intent::Invoke(target, action, origin) => {
                     use explorer::Dispatch;
+                    let origin = *origin;
                     match explorer::dispatch(w, &target, action) {
                         Some(Dispatch::Navigate(cmd)) => {
                             tree_native_origin = Some(ReturnFocus::Tree(origin));
@@ -1854,6 +1870,13 @@ impl Studio {
     }
 }
 
+/// The sizes of the places (`components/shell/window.json` of the mockup). The sides give way
+/// only when the pages would keep less than `CENTER_LEAST`.
+const LEFT_WIDTH: f32 = 300.;
+const RIGHT_WIDTH: f32 = 320.;
+const BOTTOM_HEIGHT: f32 = 230.;
+const CENTER_LEAST: f32 = 420.;
+
 /// Where the places of the research window stand, for what the layout shows.
 fn frame_of(
     area: egui::Rect,
@@ -1865,15 +1888,15 @@ fn frame_of(
     let width = |place| {
         window.visible(place).then(|| match place {
             _ if enlarged == Some(place) => size.x * 0.40,
-            Place::Right => (size.x * 0.223).clamp(212., 320.),
-            _ => (size.x * 0.21).clamp(212., 300.),
+            Place::Right => RIGHT_WIDTH,
+            _ => LEFT_WIDTH,
         })
     };
     let bottom = window.visible(Place::Bottom).then(|| {
         if enlarged == Some(Place::Bottom) {
             size.y * 0.57
         } else {
-            (size.y * 0.27).clamp(110., 230.)
+            BOTTOM_HEIGHT.min(size.y * 0.4)
         }
     });
     look::workbench::frame(
@@ -1883,7 +1906,7 @@ fn frame_of(
             left: width(Place::Left),
             right: width(Place::Right),
             bottom,
-            center_least: if split { 540. } else { 320. },
+            center_least: if split { 540. } else { CENTER_LEAST },
             ..Default::default()
         },
     )
@@ -1909,11 +1932,43 @@ fn region(ui: &mut Ui, salt: &str, rect: egui::Rect, margin: egui::Vec2) -> Ui {
     child
 }
 
-/// The body of a panel inside its margin.
+/// The body of a panel that does not place its own rows yet, inside a margin.
 fn padded(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(8, 6))
         .show(ui, add);
+}
+
+/// The body of a panel under its head, with nothing between them. A panel whose rows reach the
+/// edges (`own`) gets the whole place; each of its parts keeps its own distance from the edges.
+fn body(ui: &mut Ui, own: bool, add: impl FnOnce(&mut Ui)) {
+    ui.add_space(-ui.spacing().item_spacing.y);
+    if own {
+        add(ui);
+    } else {
+        padded(ui, add);
+    }
+}
+
+/// The panels that keep their own distance from the edges, as the mockup does: rows and heads
+/// reach them, and sentences bring the inset of `look::stack`. Only Details is not listed: it
+/// stands in the right place and takes its inset from `look::stack::side`.
+fn places_rows(panel: Panel) -> bool {
+    matches!(
+        panel,
+        Panel::Lab
+            | Panel::Find
+            | Panel::Records
+            | Panel::Changes
+            | Panel::Checks
+            | Panel::Review
+            | Panel::Problems
+            | Panel::Results
+            | Panel::Decisions
+            | Panel::Tasks
+            | Panel::Log
+            | Panel::Work
+    )
 }
 
 /// The open pages in one row that scrolls sideways.
@@ -2003,7 +2058,10 @@ impl Board<'_> {
             let command = Navigate::Document(key.to_owned());
             if browser {
                 let mut row = look::result_row::ResultRow::new(&label);
-                row.icon = Some((crate::icons::Icon::Evidence, look::Ink::Other));
+                row.icon = Some((
+                    crate::icons::of(crate::icons::Thing::File),
+                    look::Ink::Other,
+                ));
                 row.detail = title.as_deref().unwrap_or_default();
                 row.selected = selected;
                 self.browser_action(ui, &row, command, BrowserTarget::Document(key.into()));
@@ -2137,7 +2195,10 @@ impl Board<'_> {
         });
         ui.push_id((&hit.experiment, &hit.view, &hit.sample), |ui| {
             let mut row = look::result_row::ResultRow::new(&label);
-            row.icon = Some((crate::icons::Icon::Experiments, look::Ink::Experiment));
+            row.icon = Some((
+                crate::icons::of(crate::icons::Thing::Experiment),
+                look::Ink::Experiment,
+            ));
             row.detail = &detail;
             row.selected = selected;
             self.browser_action(

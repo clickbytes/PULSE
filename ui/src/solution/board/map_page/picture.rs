@@ -39,7 +39,7 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             id: experiment.evaluation.dataset.alias.clone(),
             caption: file.to_owned(),
             ink: Ink::Data,
-            icon: Icon::Datasets,
+            icon: crate::icons::of(crate::icons::Thing::Data),
             at: egui::pos2(90.0, MIDDLE),
             page: explorer::open_page(b.w, &TreeTarget::Dataset(experiment.id.clone())),
         },
@@ -47,7 +47,7 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             id: claim.alias.clone(),
             caption: format!("{} {}", l.t("version", "wersja"), claim.revision),
             ink: Ink::Claim,
-            icon: Icon::Target,
+            icon: crate::icons::of(crate::icons::Thing::Claim),
             at: egui::pos2(710.0, MIDDLE),
             page: Some(Page::Claim(key.clone())),
         },
@@ -67,7 +67,7 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
                 Ink::Conflict
             },
             icon: if supports {
-                Icon::Check
+                crate::icons::of(crate::icons::Thing::Result)
             } else {
                 Icon::Conflicts
             },
@@ -84,14 +84,15 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
                         id: run.clone(),
                         caption: format!("{points} {}", l.t("points", "punktów")),
                         ink: Ink::Run,
-                        icon: Icon::ChevronRight,
+                        icon: crate::icons::of(crate::icons::Thing::Run),
                         at: egui::pos2(290.0, y),
                         page: Some(to_run.clone()),
                     });
+                    // The run is listed only when its view is one of this data set.
                     links.push(Link {
                         from: DATA,
                         to: at,
-                        label: String::new(),
+                        label: l.t("read by", "czytany przez").to_owned(),
                         side: Side::Plain,
                         page: Some(to_run.clone()),
                     });
@@ -100,10 +101,16 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             }
             None => DATA,
         };
+        // A run's record names its result. Without the run the line only keeps the result on the
+        // map, so it says nothing.
+        let gave = match path.run {
+            Some(_) => l.t("gave", "dał"),
+            None => "",
+        };
         links.push(Link {
             from,
             to: finding,
-            label: String::new(),
+            label: gave.to_owned(),
             side: Side::Plain,
             page: page.clone(),
         });
@@ -144,6 +151,19 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             fit: l.t("Fit", "Dopasuj"),
         },
     );
+    // Only the kinds that are on this map.
+    let kinds = [
+        (Ink::Data, l.t("Data set", "Zbiór danych")),
+        (Ink::Run, l.t("Run", "Przebieg")),
+        (Ink::Finding, l.t("Result", "Wynik")),
+        (Ink::Conflict, l.t("Result that disagrees", "Wynik przeciw")),
+        (Ink::Claim, l.t("Claim", "Teza")),
+    ];
+    let present: Vec<_> = kinds
+        .into_iter()
+        .filter(|(ink, _)| things.iter().any(|thing| thing.ink == *ink))
+        .collect();
+    look::legend::dots(ui, &present);
     if let Some((what, id)) = picked {
         let page = match what {
             Picked::Node(i) => things[i].page.clone(),

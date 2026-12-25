@@ -32,24 +32,24 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui, focus: &ExperimentFocus) {
         return;
     };
     let project = study(w, &exp.node).map_or(exp.node.as_str(), |node| &node.name);
-    look::row::strip(ui, |ui| {
+    let over = (l.t("Over the limit", "Ponad limitem"), Ink::Rose);
+    let name = |ui: &mut Ui| {
         look::token(ui, id, Ink::Text);
         ui.weak(format!("{} · {project}", l.t("Point", "Punkt")));
-        if sample.exceeds {
-            look::pill(ui, l.t("Over the limit", "Ponad limitem"), Ink::Rose);
-        }
-    });
+    };
+    let states = [over];
+    super::head_lines(ui, name, if sample.exceeds { &states } else { &[] });
     let method = exp.evaluation.method.unit();
     let unit = if method == "percent" { "%" } else { method };
     let title = l.t("About this item", "O tym elemencie");
-    view_pane::show(ui, "details-about", title, None, true, |ui| {
+    view_pane::show_words(ui, "details-about", title, None, true, |ui| {
         let value = widgets::residuals::signed(sample.value, method);
         look::key_value(ui, l.t("Difference", "Różnica"), &value, |_| {});
         let limit = format!("{} {unit}", exp.evaluation.threshold);
         look::key_value(ui, l.t("Allowed", "Dozwolone"), &limit, |_| {});
         look::key_value(ui, l.t("Grid", "Siatka"), &focus.view, |_| {});
     });
-    trust::focus_section(b, ui, focus);
+    trust::focus_section(b, ui, focus, trust::Room::Details);
     look::hairline(ui);
     look::label(ui, l.t("Links", "Powiązania"));
     let data = TreeTarget::Dataset(focus.id.clone());

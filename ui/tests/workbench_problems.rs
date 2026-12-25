@@ -99,6 +99,19 @@ fn activate(h: &mut Window, text: &str) {
     h.run();
 }
 
+/// Opens or folds "Can I rely on this?" in the Details panel: the rightmost head of that name,
+/// because the page of a point has the part too, with its answers shown.
+fn toggle_rely(h: &mut Window) {
+    expect(h, RELY);
+    h.query_all_by_label(RELY)
+        .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .unwrap()
+        .focus();
+    h.run();
+    h.key_press(Key::Enter);
+    h.run();
+}
+
 /// A button found by its whole label.
 fn click(h: &mut Window, label: &str) {
     h.get_by_label(label).focus();
@@ -193,6 +206,27 @@ fn the_point_page_answers_can_i_rely_on_this_from_the_record() {
         assert!(has(&h, question), "{question}");
     }
     assert!(has(&h, "not written down"));
+}
+
+/// In the Details panel the part is folded until its head is clicked, and folds again with it.
+/// The page shows its own answers all the time, so the test counts how often a question stands
+/// in the window.
+#[test]
+fn can_i_rely_on_this_opens_and_folds_with_its_head_in_details() {
+    let mut h = seed(1440.);
+    open_point(&mut h);
+    expect(&mut h, RELY);
+    let question = "How many measurements?";
+    let shown = |h: &Window| h.query_all_by_label_contains(question).count();
+    let on_the_page = shown(&h);
+    assert_eq!(
+        on_the_page, 1,
+        "the page shows the answers, Details folds them"
+    );
+    toggle_rely(&mut h);
+    assert_eq!(shown(&h), 2, "the head does not open the answers");
+    toggle_rely(&mut h);
+    assert_eq!(shown(&h), 1, "the head does not fold the answers");
 }
 
 #[test]

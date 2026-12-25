@@ -5,6 +5,7 @@ mod stores;
 #[cfg(test)]
 mod tests;
 use super::decisions::{journal_loaded, no_journal};
+use crate::solution::look;
 use experiment::{history::HistoryProjection, Experiment};
 use pulse::command::{ExperimentFocus, Location};
 use pulse::rules::Method;
@@ -356,20 +357,28 @@ fn opened(l: Lang, from: &Sources<'_>, lines: &mut Vec<Line>) {
 }
 
 pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
+    // The stack reaches the edges of the panel; what stands in it brings its own inset.
+    let gap = ui.spacing().item_spacing.y;
+    ui.spacing_mut().item_spacing.y = 0.0;
     let l = b.l;
     let id = ui.make_persistent_id("log-shows-provenance");
     let mut provenance = ui.data(|data| data.get_temp::<bool>(id)).unwrap_or(false);
-    ui.horizontal(|ui| {
-        for (value, label) in [
-            (false, l.t("Work log", "Przebieg pracy")),
-            (true, l.t("Provenance", "Pochodzenie")),
-        ] {
-            widgets::reveal_focus(ui.selectable_value(&mut provenance, value, label));
-        }
+    look::stack::words(ui, |ui| {
+        ui.horizontal(|ui| {
+            for (value, label) in [
+                (false, l.t("Work log", "Przebieg pracy")),
+                (true, l.t("Provenance", "Pochodzenie")),
+            ] {
+                widgets::reveal_focus(ui.selectable_value(&mut provenance, value, label));
+            }
+        });
     });
     ui.data_mut(|data| data.insert_temp(id, provenance));
     if provenance {
-        b.provenance(ui);
+        look::stack::words(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = gap;
+            b.provenance(ui);
+        });
         return;
     }
     let (w, graph, nav) = (b.w, b.graph, b.nav);
@@ -389,15 +398,17 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         },
     );
     if tasks.is_none() {
-        ui.weak(l.t(
-            "No check database is open, so its actions are not listed.",
-            "Nie otwarto bazy sprawdzeń, więc brakuje jej działań.",
-        ));
+        look::stack::words(ui, |ui| {
+            ui.weak(l.t(
+                "No check database is open, so its actions are not listed.",
+                "Nie otwarto bazy sprawdzeń, więc brakuje jej działań.",
+            ))
+        });
     }
     if !journal_loaded(w, graph) {
-        ui.weak(no_journal(l));
+        look::stack::words(ui, |ui| ui.weak(no_journal(l)));
     }
-    let range = widgets::page(ui, l, "work-log", lines.len());
+    let range = look::stack::words(ui, |ui| widgets::page(ui, l, "work-log", lines.len()));
     for (index, line) in lines
         .into_iter()
         .enumerate()
@@ -405,14 +416,20 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         .skip(range.start)
     {
         ui.push_id(index, |ui| {
-            entry(b, ui, line);
-            crate::solution::look::hairline(ui);
+            look::stack::words(ui, |ui| {
+                // A long line wraps; its rows keep their gap.
+                ui.spacing_mut().item_spacing.y = gap;
+                entry(b, ui, line);
+            });
+            look::hairline(ui);
         });
     }
-    ui.weak(l.t(
-        "No time is shown unless one is recorded. Reading and calculating come first, then records opened, then the check database, then the review journal. The check database records the order within a task, not between tasks.",
-        "Czas widać tylko tam, gdzie go zapisano. Najpierw odczyty i obliczenia, potem otwarte rekordy, baza sprawdzeń i dziennik ocen. Baza sprawdzeń zapisuje kolejność w obrębie zadania, nie między zadaniami.",
-    ));
+    look::stack::words(ui, |ui| {
+        ui.weak(l.t(
+            "No time is shown unless one is recorded. Reading and calculating come first, then records opened, then the check database, then the review journal. The check database records the order within a task, not between tasks.",
+            "Czas widać tylko tam, gdzie go zapisano. Najpierw odczyty i obliczenia, potem otwarte rekordy, baza sprawdzeń i dziennik ocen. Baza sprawdzeń zapisuje kolejność w obrębie zadania, nie między zadaniami.",
+        ))
+    });
 }
 
 /// One thing that happened: what kind, what it says, where from and its fingerprint.

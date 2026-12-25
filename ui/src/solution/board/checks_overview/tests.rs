@@ -479,3 +479,106 @@ fn a_check_the_projection_does_not_list_is_current() {
     let row = of_task(&rows, &old.0);
     assert!(!row.outdated && row.open.is_some());
 }
+
+/// The demo window without a check database, so that no check has anything to do.
+fn window() -> Harness<'static, crate::PulseApp> {
+    let mut app = crate::PulseApp::new(None);
+    app.model.solution.active = true;
+    app.model
+        .solution
+        .install(Box::new(load(HISTORY, |text| text, &[])), false);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1440., 900.))
+        .with_step_dt(1.0 / 60.0)
+        .with_max_steps(20)
+        .build_ui_state(|ui, app: &mut crate::PulseApp| app.draw(ui), app);
+    crate::solution::testkit::settle(&mut h);
+    h
+}
+
+/// Enter on the one control with this in its name; it works on a line that is scrolled out too.
+fn enter(h: &mut Harness<'_, crate::PulseApp>, name: &str) {
+    h.get_by_label_contains(name).focus();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    crate::solution::testkit::settle(h);
+}
+
+const FINE: &str = "View fine · each point against the limit · Over the limit · seed-grid";
+const BODY: &str = "Recomputed by PULSE from";
+
+fn bodies(h: &Harness<'_, crate::PulseApp>) -> usize {
+    h.query_all_by_label_contains(BODY).count()
+}
+
+fn chosen(h: &Harness<'_, crate::PulseApp>, name: &str) -> bool {
+    use egui_kittest::kittest::NodeT;
+    h.get_by_label(name).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+}
+
+#[test]
+fn the_left_panel_starts_with_one_line_per_check_and_nothing_under_them() {
+    let w = load(HISTORY, |text| text, &[]);
+    let mut h = window();
+    crate::solution::testkit::click(&mut h, "Checks panel");
+    for row in read(&w, None, &everything(&w)) {
+        let name = format!(
+            "{} · {} · {}",
+            row.subject(EN),
+            row.status.word(EN),
+            row.group
+        );
+        assert_eq!(h.query_all_by_label(&name).count(), 1, "{name}");
+    }
+    assert_eq!(bodies(&h), 0);
+}
+
+#[test]
+fn a_click_on_a_line_shows_what_is_under_it_and_a_second_one_folds_it() {
+    let mut h = window();
+    crate::solution::testkit::click(&mut h, "Checks panel");
+    enter(&mut h, FINE);
+    assert_eq!(bodies(&h), 1);
+    assert!(chosen(&h, FINE));
+    enter(&mut h, FINE);
+    assert_eq!(bodies(&h), 0);
+    assert!(!chosen(&h, FINE));
+}
+
+#[test]
+fn folding_a_project_hides_its_checks_and_keeps_the_chosen_one() {
+    let mut h = window();
+    crate::solution::testkit::click(&mut h, "Checks panel");
+    enter(&mut h, FINE);
+    enter(&mut h, "Project SEED");
+    assert!(h.query_by_label(FINE).is_none());
+    assert_eq!(bodies(&h), 0);
+    enter(&mut h, "Project SEED");
+    assert!(chosen(&h, FINE));
+    assert_eq!(bodies(&h), 1);
+}
+
+#[test]
+fn check_results_are_lines_without_column_headings() {
+    let w = load(HISTORY, |text| text, &[]);
+    let mut h = window();
+    crate::solution::testkit::click(&mut h, "Panel tab · Check results");
+    assert!(h.query_by_label("What was checked").is_none());
+    assert!(h.query_by_label("When").is_none());
+    for row in read(&w, None, &everything(&w)) {
+        let name = format!(
+            "{} · {} · Recomputed at this read",
+            row.subject(EN),
+            row.status.word(EN)
+        );
+        assert_eq!(h.query_all_by_label_contains(&name).count(), 1, "{name}");
+    }
+    // The first line is picked; the coarse view is within its limit and stands further down.
+    let coverage = "checked at 9 of 17 points";
+    assert!(h.query_by_label(coverage).is_none());
+    enter(
+        &mut h,
+        "View coarse · each point against the limit · Within the limit · Recomputed",
+    );
+    h.get_by_label(coverage);
+}

@@ -39,9 +39,22 @@ pub fn demo_mapping() -> Mapping {
     mapping
 }
 
+/// The window as the program draws it: the test harness alone puts 8 px around a ui.
+fn whole(ui: &mut egui::Ui, app: &mut PulseApp) {
+    let rect = ui.ctx().content_rect();
+    let mut window = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    window.set_clip_rect(rect);
+    app.draw(&mut window);
+}
+
 /// `ready` is a text the first page shows: a lab with an unmapped folder opens on the setup page.
 pub fn open(mapping: &Mapping, size: egui::Vec2, ready: &str) -> WorkbenchWindow {
-    let manifest = root().join("docs/examples/experiments/history.solution.json");
+    open_lab("history.solution.json", mapping, size, ready)
+}
+
+/// One of the labs in `docs/examples/experiments`.
+pub fn open_lab(lab: &str, mapping: &Mapping, size: egui::Vec2, ready: &str) -> WorkbenchWindow {
+    let manifest = root().join("docs/examples/experiments").join(lab);
     let map = tempfile::NamedTempFile::new().unwrap();
     serde_json::to_writer(map.as_file(), mapping).unwrap();
     let mut app = PulseApp::new(None);
@@ -51,7 +64,7 @@ pub fn open(mapping: &Mapping, size: egui::Vec2, ready: &str) -> WorkbenchWindow
         .with_step_dt(1.0 / 60.0)
         .with_max_steps(30)
         .with_accessibility_check(false)
-        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+        .build_ui_state(whole, app);
     expect(&mut h, ready);
     // A blinking caret would differ from run to run.
     h.ctx
@@ -227,7 +240,7 @@ pub fn open_point(h: &mut WorkbenchWindow) {
     press(h, Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::M);
     activate(h, OVER_LIMIT);
     expect(h, "Tab · Measurements · S013");
-    // "Can I rely on this?" is not drawn for a point opened this way: workbench_problems.rs.
+    // "Can I rely on this?" starts folded: a picture of its answers opens it first.
 }
 
 pub fn capture_workbench(h: &mut WorkbenchWindow, name: &str) {

@@ -222,6 +222,8 @@ fn declared_schema_opens_from_the_tree_and_explains_mismatches() {
     assert!(h
         .query_by_label("Data unavailable for this schema")
         .is_none());
+    // Only the project of the open page starts unfolded; the other one is unfolded by hand.
+    click(&mut h, "Expand South");
     tree_open_occurrence(&mut h, "Temperature scan", 1);
     h.get_by_label("Tab · Temperature scan · South");
     h.get_by_label("Tab · Temperature scan · North");
