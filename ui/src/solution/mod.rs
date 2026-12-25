@@ -80,6 +80,8 @@ pub(crate) struct Preferences {
     visits: std::collections::BTreeMap<String, Visit>,
     layouts: std::collections::BTreeMap<String, SavedEntry<workbench_layout::Layout>>,
     resume: std::collections::BTreeMap<String, SavedEntry<board::SavedResume>>,
+    /// The pages last opened in each lab, the newest first, under the same key as `resume`.
+    recent_pages: std::collections::BTreeMap<String, Vec<SavedEntry<board::SavedResume>>>,
     last_live: Option<LiveLaunch>,
 }
 

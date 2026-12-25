@@ -86,7 +86,7 @@ struct Board<'a> {
     page_out: Option<(Page, egui::Id)>,
     page_panel: Option<Panel>,
     restore_utility: Option<(Panel, Page)>,
-    resume_target: Option<Page>,
+    start_pages: resume::StartPages,
     start_changes: Option<&'a Changes>,
     start_basis: &'a Basis,
     acknowledge_visit: bool,
@@ -408,6 +408,20 @@ impl Studio {
             self.error(e);
         }
         let attention = self.attention.counts();
+        // Each recent page is checked against its sources, so only while Start is on screen.
+        let start_on_screen = [
+            active_tab.as_ref(),
+            workbench.split.as_ref().map(|split| &split.current),
+            workbench.preview.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|page| page.kind() == PageKind::Start);
+        let recent = if start_on_screen {
+            self.recent_pages(w)
+        } else {
+            Vec::new()
+        };
         let mut b = Board {
             graph: self.reviews.graph(w),
             routes: &mut self.routes,
@@ -438,11 +452,14 @@ impl Studio {
                 Some(ReturnFocus::UtilityPanel(panel, page)) => Some((*panel, page.clone())),
                 _ => None,
             },
-            resume_target: self
-                .resume_fallback
-                .is_none()
-                .then(|| workbench.resumable_page(w, &self.nav.current))
-                .flatten(),
+            start_pages: resume::StartPages {
+                target: self
+                    .resume_fallback
+                    .is_none()
+                    .then(|| workbench.resumable_page(w, &self.nav.current))
+                    .flatten(),
+                recent,
+            },
             start_changes: self.changes.as_ref(),
             start_basis: &self.basis,
             acknowledge_visit: false,

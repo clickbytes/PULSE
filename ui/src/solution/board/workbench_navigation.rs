@@ -265,6 +265,8 @@ pub(in crate::solution) struct Workbench {
     pub(super) comparisons: Vec<(Location, comparison::ComparisonPanel)>,
     pub show_parts: bool,
     pub(super) focus: Option<ReturnFocus>,
+    /// The page the window put in front by itself, until a page is opened.
+    unasked: Option<Page>,
 }
 
 #[derive(Clone)]
@@ -365,6 +367,19 @@ impl Workbench {
         }
         self.segment.current.run = run;
         self.segment.current.selection = selection;
+        self.unasked = self.segment.page().cloned();
+    }
+
+    /// The page in front as one to list among the recent ones; none while it is the page the
+    /// window put there by itself.
+    pub(super) fn opened_page(&self, current: &Location) -> Option<Page> {
+        let page = self.segment.page().cloned().unwrap_or_else(|| {
+            self.segment.run().map_or_else(
+                || super::pages::native_page(current),
+                |run| Page::Sample(current.clone(), run.clone()),
+            )
+        });
+        (self.unasked.as_ref() != Some(&page)).then_some(page)
     }
 
     pub fn unavailable_pin(
@@ -436,6 +451,7 @@ impl Workbench {
 
     pub(super) fn open(&mut self, mut page: Page, origin: Option<ReturnFocus>) -> bool {
         page.normalize();
+        self.unasked = None;
         self.tab(page.clone());
         self.capture_tree(origin.as_ref());
         let opened = self.segment.open(Some(page), None, origin);
@@ -453,6 +469,7 @@ impl Workbench {
             front = Page::Claim(key);
             self.tab(front.clone());
         }
+        self.unasked = Some(front.clone());
         self.segment.current.page = Some(front);
     }
 
@@ -495,6 +512,7 @@ impl Workbench {
         if !self.segment.step(forward) {
             return false;
         }
+        self.unasked = None;
         if let Some(page) = self.segment.page().cloned() {
             self.tab(page);
         }
