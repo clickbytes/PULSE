@@ -300,6 +300,78 @@ fn an_out_of_date_check_is_counted_only_as_that() {
     );
 }
 
+/// The checked point of the fine view over its limit, queued and run.
+fn run_over_point(w: &Workspace, store: &mut VerificationStore, id: &str) {
+    let target = FrozenSample::from_experiment(w, "seed-grid", "fine", "S013").unwrap();
+    let ids = queue(store, id, target);
+    run(store, &format!("run-{id}"), &ids);
+}
+
+fn renamed() -> Workspace {
+    let rename = |text: String| text.replace("SEED + SYNAPSE", "SEED and SYNAPSE");
+    load(HISTORY, rename, &[])
+}
+
+#[test]
+fn an_out_of_date_check_is_not_counted_as_within_or_over() {
+    let w = load(HISTORY, |text| text, &[]);
+    let temp = tempfile::tempdir().unwrap();
+    let mut store = VerificationStore::open(&temp.path().join("checks.db")).unwrap();
+    run_over_point(&w, &mut store, "old");
+    let tasks = store.tasks().unwrap();
+
+    let files = read(&w, None, &everything(&w));
+    let before = read(&w, Some(&tasks), &everything(&w));
+    let changed = renamed();
+    let after = read(&changed, Some(&tasks), &everything(&changed));
+    assert_eq!(over_now(&before), over_now(&files) + 1);
+    assert_eq!(over_now(&after), over_now(&files));
+    assert_eq!(
+        counted_words(EN, &after),
+        format!("{}, 1 out of date", counted_words(EN, &files))
+    );
+}
+
+#[test]
+fn the_checks_badge_counts_what_its_panel_lists_over_the_limit() {
+    use crate::solution::{board::problems::Made, testkit};
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("checks.db");
+    let mut store = VerificationStore::open(&file).unwrap();
+    let w = load(HISTORY, |text| text, &[]);
+    run_over_point(&w, &mut store, "old");
+    let changed = renamed();
+    run_over_point(&changed, &mut store, "current");
+    let tasks = store.tasks().unwrap();
+    let files = read(&changed, None, &everything(&changed));
+
+    let mut app = crate::PulseApp::new(None);
+    let studio = &mut app.model.solution;
+    studio.active = true;
+    studio.install(Box::new(changed), false);
+    studio.checks.path = file.display().to_string();
+    studio.loaded_tasks(studio.checks.path.clone(), tasks);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1440., 900.))
+        .with_step_dt(1.0 / 60.0)
+        .with_max_steps(20)
+        .build_ui_state(|ui, app: &mut crate::PulseApp| app.draw(ui), app);
+    testkit::settle(&mut h);
+    testkit::click(&mut h, "Panel tab · Check results");
+
+    // The panel: the files, then one local check that counts and one that is out of date.
+    h.get_by_label_contains(&format!(
+        "Recomputed from the files: {} · Local check database: 1 × Over the limit · 1 × Out of date",
+        tally(EN, files.iter())
+    ));
+    let badge = h.ctx.data(|data| {
+        data.get_temp::<((Made, BTreeSet<String>), std::sync::Arc<usize>)>(egui::Id::unique(
+            "checks-over-count",
+        ))
+    });
+    assert_eq!(*badge.unwrap().1, over_now(&files) + 1);
+}
+
 #[test]
 fn a_proposed_finding_keeps_its_result_and_is_counted_over_the_limit() {
     let w = load(HISTORY, |text| text, &[]);

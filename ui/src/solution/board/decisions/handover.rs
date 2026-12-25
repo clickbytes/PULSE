@@ -1,5 +1,4 @@
 //! "Ready to hand over?": what in this read still stands open, project by project.
-use super::super::review_queue::kept;
 use super::*;
 use crate::icons::Icon;
 use experiment::Experiment;
@@ -23,10 +22,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         return;
     }
     let tasks = b.tasks.map(|tasks| tasks.all());
-    let made = problems::made(w, tasks, b.staleness, l);
-    let rows = kept(ui, egui::Id::unique("handover-problem-rows"), made, || {
-        problems::collect(w, tasks, b.staleness, l)
-    });
+    let rows = problems::cached(ui, w, tasks, b.staleness, l);
     let range = widgets::page(ui, l, "handover", projects.len());
     for (node, experiments) in &projects[range] {
         let claims: Vec<_> = experiments

@@ -23,6 +23,8 @@ pub(super) struct PanelState {
     pub(super) menu: bool,
     this_project: bool,
     focus: Option<String>,
+    /// The chosen row that was last scrolled into view with its explanation.
+    shown: Option<String>,
     pub(super) error: Option<(String, String)>,
     /// The row that opened a page, so Back returns to it.
     pub(super) opened: Option<(String, Page)>,
@@ -85,7 +87,8 @@ struct Cached {
     rows: Arc<Vec<Row>>,
 }
 
-fn cached(
+/// The rows of this read, collected once and shared by everything that lists or counts them.
+pub(in crate::solution::board) fn cached(
     ui: &Ui,
     w: &SolutionView,
     tasks: Option<&[Task]>,
@@ -395,7 +398,7 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
     if state.chosen.as_ref() != Some(&row.id) {
         return step;
     }
-    ui.indent("chosen", |ui| {
+    let explanation = ui.indent("chosen", |ui| {
         // The row is one line; the chosen one shows the whole sentence.
         if !row.detail.is_empty() {
             ui.weak(&row.detail);
@@ -417,6 +420,17 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
             ui.colored_label(theme::AMBER(), error);
         }
     });
+    // Once for each new choice. On the frame of a click the row chosen before may still stand
+    // open above, so the scroll waits for the next one.
+    if state.shown.as_ref() != Some(&row.id) {
+        if selected {
+            let block = response.rect.union(explanation.response.rect);
+            ui.scroll_to_rect(block, None);
+            state.shown = Some(row.id.clone());
+        } else {
+            ui.ctx().request_repaint();
+        }
+    }
     if let Some(button) = menu {
         actions_popup(b, ui, row, state, &button);
     }

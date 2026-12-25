@@ -251,25 +251,34 @@ fn stands(
     l: Lang,
     experiment: &pulse::solution::experiment::Experiment,
     page: &Page,
-) -> Option<&'static str> {
+) -> Option<String> {
     let relations = || lineage::claim_findings(experiment);
     match page {
-        Page::Claim(_) => Some(if relations().any(|row| row.role == "challenges") {
-            l.t("a result disagrees", "jeden wynik się nie zgadza")
-        } else if relations().next().is_some() {
-            l.t("no result disagrees", "żaden wynik nie przeczy")
-        } else {
-            l.t("no result yet", "nie ma jeszcze wyniku")
-        }),
-        Page::Finding(_, finding) => {
-            let role = &relations().find(|row| row.source == *finding)?.role;
-            Some(if role == "supports" {
-                l.t("supports", "wspiera")
+        Page::Claim(_) => {
+            let against: BTreeSet<_> = relations()
+                .filter(|row| row.role == "challenges")
+                .map(|row| row.source.as_str())
+                .collect();
+            Some(if !against.is_empty() {
+                crate::solution::board::disagreeing(l, against.len())
+            } else if relations().next().is_some() {
+                l.t("no result disagrees", "żaden wynik nie przeczy").into()
             } else {
-                l.t("disagrees", "przeczy")
+                l.t("no result yet", "nie ma jeszcze wyniku").into()
             })
         }
-        Page::Run(..) => Some(l.t("only described", "tylko opisany")),
+        Page::Finding(_, finding) => {
+            let role = &relations().find(|row| row.source == *finding)?.role;
+            Some(
+                if role == "supports" {
+                    l.t("supports", "wspiera")
+                } else {
+                    l.t("disagrees", "przeczy")
+                }
+                .into(),
+            )
+        }
+        Page::Run(..) => Some(l.t("only described", "tylko opisany").into()),
         _ => None,
     }
 }

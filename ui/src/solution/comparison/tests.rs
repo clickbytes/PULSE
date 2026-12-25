@@ -332,6 +332,7 @@ fn comparing_snapshots_keeps_the_active_sample_and_never_appears_on_an_alias() {
         .with_size(egui::vec2(690., 950.))
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     h.run();
+    crate::solution::testkit::reveal(&mut h, "Setup");
     h.get_by_label("Setup").click();
     h.run();
     h.get_by_label("Compare selected document").scroll_to_me();

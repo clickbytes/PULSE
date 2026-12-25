@@ -10,7 +10,7 @@ use crate::solution::widgets::residuals::signed;
 use pulse::verification::Action;
 
 impl Status {
-    pub(super) fn word(self, l: Lang) -> &'static str {
+    pub(in crate::solution::board) fn word(self, l: Lang) -> &'static str {
         match self {
             Self::Over => l.t("Over the limit", "Ponad granicą"),
             Self::Unavailable => l.t("Cannot be calculated", "Nie da się policzyć"),
@@ -19,7 +19,7 @@ impl Status {
         }
     }
 
-    pub(super) fn sign(self) -> (Sign, Ink) {
+    pub(in crate::solution::board) fn sign(self) -> (Sign, Ink) {
         match self {
             Self::Over => (Sign::Above, Ink::Rose),
             Self::Unavailable => (Sign::NotApplicable, Ink::Muted),
@@ -30,7 +30,7 @@ impl Status {
 }
 
 impl Row {
-    pub(super) fn subject(&self, l: Lang) -> String {
+    pub(in crate::solution::board) fn subject(&self, l: Lang) -> String {
         let sample = self.sample.as_deref().unwrap_or_default();
         match (&self.local, &self.view, &self.record) {
             (None, Some(view), _) => format!(
@@ -95,7 +95,7 @@ impl Row {
         }
     }
 
-    pub(super) fn result(&self, l: Lang) -> String {
+    pub(in crate::solution::board) fn result(&self, l: Lang) -> String {
         if let Some(problem) = &self.problem {
             let text = l.t(
                 "The experiment could not be loaded",

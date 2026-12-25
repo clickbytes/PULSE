@@ -113,9 +113,15 @@ fn path(b: &Board<'_>, page: Option<&Page>) -> Option<String> {
         }
         (_, leaf) => (leaf, None),
     };
-    for step in [(node != entry).then(|| b.title(node)), leaf, version]
-        .into_iter()
-        .flatten()
+    // A project's own page is named with the project, which then needs no step of its own.
+    let own = matches!(page, Some(Page::Workspace(PageKind::Project, _)));
+    for step in [
+        (node != entry && !own).then(|| b.title(node)),
+        leaf,
+        version,
+    ]
+    .into_iter()
+    .flatten()
     {
         if steps.last() != Some(&step) {
             steps.push(step);

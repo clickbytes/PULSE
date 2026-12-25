@@ -8,6 +8,7 @@ use std::{fs, path::Path, time::Duration};
 
 type Window = Harness<'static, PulseApp>;
 
+const STATUS_LINE: f32 = 22.0;
 const CLAIM: &str = "C-017@2";
 const CLAIM_TAB: &str = "Claim tab · C-017@2";
 const TREE_FILTER: &str = "Filter tree";
@@ -114,6 +115,19 @@ fn under<'a>(h: &'a Window, folder: &str, name: &'a str) -> Node<'a> {
         .filter(|node| node.rect().top() > top)
         .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
         .unwrap_or_else(|| panic!("No {name} under {folder}"))
+}
+
+/// Matches above the status line, which repeats the name of what is selected.
+fn above_status<'a>(h: &'a Window, label: &'a str) -> Vec<Node<'a>> {
+    let foot = h.ctx.content_rect().bottom() - STATUS_LINE;
+    h.query_all_by_label(label)
+        .filter(|node| node.rect().center().y < foot)
+        .collect()
+}
+
+/// The one place above the status line that says this.
+fn said_once(h: &Window, label: &str) {
+    assert_eq!(above_status(h, label).len(), 1, "{label}");
 }
 
 fn visible(h: &Window, node: &Node<'_>) {
@@ -289,12 +303,12 @@ fn tree_click_keyboard_peek_and_open_share_the_exact_claim() {
     row.click();
     h.run();
     h.get_by_label(CLAIM_TAB);
-    h.get_by_label("Claim C-017, version 2");
+    said_once(&h, "Claim C-017, version 2");
     history(&mut h, false);
     assert!(button(&h, CLAIM).is_focused());
-    assert!(!present(&h, "Claim C-017, version 2"));
+    assert!(above_status(&h, "Claim C-017, version 2").is_empty());
     enter(&mut h, CLAIM);
-    h.get_by_label("Claim C-017, version 2");
+    said_once(&h, "Claim C-017, version 2");
     assert_eq!(h.query_all_by_label(CLAIM_TAB).count(), 1);
     filter(&mut h, "no-matching-claim");
     h.get_by_label("No matching tree entries");
@@ -336,7 +350,7 @@ fn files_and_topics_keep_independent_filters_and_restore_the_tree_on_back() {
         .any(|node| node.accesskit_node().role() == egui::accesskit::Role::Button));
     assert!(present(&h, "F-057"));
     h.get_by_label("Dataset");
-    h.get_by_label("D-031@1");
+    said_once(&h, "D-031@1");
     h.get_by_label("17 samples");
     click(&mut h, "Files");
     h.get_by_label("File");
@@ -402,23 +416,26 @@ fn files_open_scoped_record_and_back_reveals_its_own_occurrence() {
     );
     click(&mut h, "Files");
     filter(&mut h, "C-0013.md");
-    under(&h, "papers", "C-0013.md").focus();
+    under(&h, "Publikacje", "C-0013.md").focus();
     h.run();
-    let papers = under(&h, "papers", "C-0013.md").accesskit_node().id();
+    let papers = under(&h, "Publikacje", "C-0013.md").accesskit_node().id();
     click(&mut h, "By topic");
     h.get_by_label("Research document");
+    // The file's path stands in the fold about where the record comes from.
+    click_named(&mut h, "Session, checksums and files");
     h.get_by_label("lab-01/latency/papers/claims/C-0013.md");
+    click_named(&mut h, "Session, checksums and files");
     click(&mut h, "Files");
     h.get_by_label("File");
-    under(&h, "papers", "C-0013.md").focus();
+    under(&h, "Publikacje", "C-0013.md").focus();
     h.run();
     key(&mut h, Key::Enter);
     assert!(present(&h, "papers / claims/C-0013.md"));
     assert!(!present(&h, "model / study/claims/C-0013.md"));
     history(&mut h, false);
-    assert!(under(&h, "papers", "C-0013.md").is_focused());
+    assert!(under(&h, "Publikacje", "C-0013.md").is_focused());
     assert_eq!(
-        under(&h, "papers", "C-0013.md").accesskit_node().id(),
+        under(&h, "Publikacje", "C-0013.md").accesskit_node().id(),
         papers
     );
     history(&mut h, true);
@@ -540,7 +557,7 @@ fn repeated_project_occurrences_keep_separate_branches_and_one_claim_tab() {
     click(&mut h, "Collapse Second group");
     enter(&mut h, CLAIM);
     assert_eq!(h.query_all_by_label(CLAIM_TAB).count(), 1);
-    h.get_by_label("Claim C-017, version 2");
+    said_once(&h, "Claim C-017, version 2");
 }
 
 #[test]
@@ -563,7 +580,7 @@ fn captured_files_show_aggregated_roles_and_unknown_uses() {
     filter(&mut h, "seed-data");
     focus(&mut h, "SEED");
     key(&mut h, Key::ArrowRight);
-    h.get_by_label("Folder binding");
+    h.get_by_label("Folder in SEED");
     h.get_by_label("Main · Data");
 }
 

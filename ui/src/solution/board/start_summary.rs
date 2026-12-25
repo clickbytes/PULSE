@@ -64,6 +64,13 @@ fn who(l: Lang, w: &SolutionView) -> String {
     )
 }
 
+/// Whether any history says its runs are made up, without listing them.
+pub(in crate::solution) fn says_made_up(w: &SolutionView) -> bool {
+    w.view.experiments.values().any(|experiment| {
+        matches!(&experiment.history, Some(HistoryProjection::Available(history)) if history.synthetic)
+    })
+}
+
 /// The runs of histories that say they are made up; None when no history says so.
 pub(in crate::solution) fn made_up_runs(w: &SolutionView) -> Option<Vec<String>> {
     let mut runs = None;

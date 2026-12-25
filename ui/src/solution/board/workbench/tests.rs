@@ -1,3 +1,4 @@
+use crate::solution::look::status_bar;
 use crate::{egui, solution::testkit, PulseApp};
 use egui::{Key, Modifiers};
 use egui_kittest::{
@@ -15,6 +16,14 @@ const CLAIM_TAB: &str = "Claim tab · C-017@2";
 const FINDING: &str = "F-057";
 const OPEN_RUN: &str = "Open run · RUN-041";
 const OPEN_SAMPLE: &str = "Open sample · fine · S013";
+
+/// How often a place above the status line says this; the line repeats what is selected.
+fn above_status(h: &Harness<'_, PulseApp>, label: &str) -> usize {
+    let foot = h.ctx.content_rect().bottom() - status_bar::HEIGHT;
+    h.query_all_by_label(label)
+        .filter(|node| node.rect().center().y < foot)
+        .count()
+}
 
 fn research(database: Option<&Path>) -> Harness<'static, PulseApp> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -66,7 +75,7 @@ fn claim_tree_click_and_double_click_do_different_things() {
         .click();
     h.run();
     h.get_by_label("Claim · SEED");
-    assert!(h.query_by_label("Claim C-017, version 2").is_none());
+    assert_eq!(above_status(&h, "Claim C-017, version 2"), 0);
     assert!(h.query_by_label(CLAIM_TAB).is_none());
 
     // Let the first click expire, then queue both clicks without an intervening
@@ -79,7 +88,7 @@ fn claim_tree_click_and_double_click_do_different_things() {
     row.click();
     row.click();
     h.run();
-    h.get_by_label("Claim C-017, version 2");
+    assert_eq!(above_status(&h, "Claim C-017, version 2"), 1);
     h.get_by_label(CLAIM_TAB);
 
     // The projected card and tree may share the alias. The row lives at left.
@@ -96,7 +105,7 @@ fn claim_tree_click_and_double_click_do_different_things() {
     h.run();
     h.get_by_label("SYNAPSE").click();
     h.run();
-    h.get_by_label("Claim C-017, version 2");
+    assert_eq!(above_status(&h, "Claim C-017, version 2"), 1);
     assert!(h.query_by_label("Claim · SEED").is_none());
 }
 
@@ -115,15 +124,20 @@ fn keyboard_follows_exact_seed_provenance_and_back_restores_focus() {
     h.event(egui::Event::Text(CLAIM.into()));
     h.run();
     h.get_by_label("Claim · SEED");
-    assert!(h.query_by_label("Claim C-017, version 2").is_none());
+    assert_eq!(above_status(&h, "Claim C-017, version 2"), 0);
     h.key_press(Key::Enter);
     h.run();
-    h.get_by_label("Claim C-017, version 2");
+    assert_eq!(above_status(&h, "Claim C-017, version 2"), 1);
 
+    // The link may lie below the fold of the page, where a pointer would hit the bottom panel.
+    let finding =
+        |node: &egui_kittest::Node<'_>| node.accesskit_node().role() == egui::accesskit::Role::Link;
     h.query_all_by_label(FINDING)
-        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Link)
+        .find(finding)
         .expect("finding in the claim card")
-        .click();
+        .scroll_to_me();
+    h.run();
+    h.query_all_by_label(FINDING).find(finding).unwrap().click();
     h.run();
     h.get_by_label("Declared finding");
     h.get_by_label("Challenges · C-017@2");
@@ -191,12 +205,12 @@ fn keyboard_follows_exact_seed_provenance_and_back_restores_focus() {
     assert!(h.get_by_label(OPEN_RUN).is_focused());
     back(&mut h);
     h.get_by_label("Claim · SEED");
-    h.get_by_label("Claim C-017, version 2");
+    assert_eq!(above_status(&h, "Claim C-017, version 2"), 1);
     assert!(h.query_all_by_label(FINDING).any(|node| {
         node.accesskit_node().role() == egui::accesskit::Role::Link && node.is_focused()
     }));
     back(&mut h);
-    assert!(h.query_by_label("Claim C-017, version 2").is_none());
+    assert_eq!(above_status(&h, "Claim C-017, version 2"), 0);
     assert!(h.query_all_by_label(CLAIM).any(|node| node.is_focused()));
 
     assert_eq!(fs::read(&db).unwrap(), original_db);

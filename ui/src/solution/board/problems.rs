@@ -18,7 +18,9 @@ mod tests;
 mod view;
 pub(super) use actions::name_field;
 pub(super) use decision::{document_page, sample_page};
-pub(super) use view::{made, scope_switch, show};
+#[cfg(test)]
+pub(super) use view::Made;
+pub(super) use view::{cached, made, scope_switch, show};
 
 const FIX: &str = "workbench-problems-fix";
 

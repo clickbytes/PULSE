@@ -33,7 +33,7 @@ mod record_page;
 mod relationships;
 mod resume;
 mod start_summary;
-pub(super) use start_summary::made_up_runs;
+pub(super) use start_summary::says_made_up;
 mod review_page;
 mod review_queue;
 pub(super) use resume::SavedResume;
@@ -41,6 +41,7 @@ mod thing_card;
 mod todo;
 mod trust;
 mod visit_changes;
+mod where_used;
 mod window_guide;
 mod work_demo;
 mod work_log;
@@ -127,38 +128,76 @@ pub(super) fn attention_counts(
     problems::counts(w, tasks, staleness)
 }
 
-/// The checks of the whole lab as the files alone answer them.
-fn lab_rows(w: &SolutionView) -> Vec<checks_overview::Row> {
-    let scope = w.manifest.scope(&w.manifest.entry);
-    checks_overview::collect(w, None, &scope, None)
+/// Over the limit among the checks the panel lists: its scope, its database, its freshness.
+fn over_limit(b: &Board<'_>, ui: &Ui) -> usize {
+    let tasks = b.tasks.map(|tasks| tasks.all());
+    let made = (
+        problems::made(b.w, tasks, b.staleness, b.l),
+        b.scope.clone(),
+    );
+    *review_queue::kept(ui, egui::Id::unique("checks-over-count"), made, || {
+        checks_overview::over_now(&checks_overview::collect(b.w, tasks, &b.scope, b.staleness))
+    })
 }
 
-fn over_limit(w: &SolutionView) -> usize {
-    let over = checks_overview::Status::Over;
-    lab_rows(w).iter().filter(|row| row.status == over).count()
+/// The open tasks of the scope, counted once per read.
+fn open_tasks(b: &Board<'_>, ui: &Ui) -> usize {
+    let tasks = b.tasks.map(|tasks| tasks.all());
+    let made = (
+        problems::made(b.w, tasks, b.staleness, b.l),
+        b.scope.clone(),
+    );
+    *review_queue::kept(ui, egui::Id::unique("open-tasks-count"), made, || {
+        todo::open(b.l, b.w, tasks.unwrap_or_default(), &b.scope)
+    })
 }
 
-/// The lab's checks, for the status bar.
-pub(super) fn lab_checks(w: &SolutionView, l: Lang) -> Option<String> {
-    let rows = lab_rows(w);
-    if rows.is_empty() {
-        return None;
+/// The lab's checks as the files alone answer them, for the status bar.
+pub(super) fn lab_checks(ui: &Ui, w: &SolutionView, l: Lang) -> Option<String> {
+    let made = problems::made(w, None, None, l);
+    let line = review_queue::kept(ui, egui::Id::unique("lab-checks-line"), made, || {
+        let scope = w.manifest.scope(&w.manifest.entry);
+        let rows = checks_overview::collect(w, None, &scope, None);
+        (!rows.is_empty()).then(|| {
+            format!(
+                "{}: {} · {}",
+                l.t("Lab checks", "Sprawdzenia laboratorium"),
+                checks_overview::counted_words(l, &rows),
+                l.t(
+                    "from the files, not a saved run",
+                    "z plików, nie z zapisanego przebiegu"
+                ),
+            )
+        })
+    });
+    (*line).clone()
+}
+
+/// What the history file says against a claim, for as many results as say it.
+pub(super) fn disagreeing(l: Lang, results: usize) -> String {
+    match results {
+        1 => l
+            .t("a result disagrees", "jeden wynik się nie zgadza")
+            .into(),
+        n if l.0 => format!("wyniki się nie zgadzają: {n}"),
+        n => format!("{n} results disagree"),
     }
-    let count = |status| rows.iter().filter(|row| row.status == status).count();
-    let within = count(checks_overview::Status::Within);
-    let over = count(checks_overview::Status::Over);
-    Some(format!(
-        "{}: {within} {}, {over} {}, {} {} · {}",
-        l.t("Lab checks", "Sprawdzenia laboratorium"),
-        l.t("within the limit", "w granicach"),
-        l.t("over", "ponad"),
-        rows.len() - within - over,
-        l.t("not done", "niewykonane"),
-        l.t(
-            "from the files, not a saved run",
-            "z plików, nie z zapisanego przebiegu"
+}
+
+/// A tab's id comes from the page it shows, so closing a neighbour moves neither focus nor hover.
+fn tab_id(tab: &Page) -> egui::Id {
+    // The same parts as `Page::same_tab`.
+    let shown = match tab {
+        Page::Sample(location, run) => format!(
+            "{run:?} {:?}",
+            location
+                .experiment
+                .as_ref()
+                .and_then(|focus| focus.sample.as_ref())
         ),
-    ))
+        other => format!("{other:?}"),
+    };
+    egui::Id::unique(("editor-tab", "workbench", shown))
 }
 
 impl Studio {
@@ -428,8 +467,8 @@ impl Studio {
             changed: changed_sources,
             review: review_queue::judgeable(&review_queue::listed(&b, ui)),
             attention: attention.0 + attention.1,
-            over: over_limit(w),
-            open_tasks: todo::open(l, w, b.tasks.map_or(&[][..], |t| t.all()), &b.scope),
+            over: over_limit(&b, ui),
+            open_tasks: open_tasks(&b, ui),
         };
         let mut open_settings = false;
         let mut next_page = None;
@@ -479,7 +518,7 @@ impl Studio {
                     }
                 }
             }
-            for (index, tab) in workbench.tabs.iter().enumerate() {
+            for tab in &workbench.tabs {
                 let title = tab.title(l, w);
                 let name = format!(
                     "{} · {title}",
@@ -508,7 +547,7 @@ impl Studio {
                 let shown = editor_strip::tab(
                     ui,
                     l,
-                    egui::Id::unique(("editor-tab", "workbench", index)),
+                    tab_id(tab),
                     editor_strip::page_look(w, tab),
                     spoken.as_deref().unwrap_or(&title),
                     &name,
@@ -977,7 +1016,7 @@ impl Studio {
                         ui.disable();
                     }
                     let tasks = b.tasks.map(|tasks| tasks.all());
-                    let problems = problems::collect(b.w, tasks, b.staleness, l);
+                    let problems = problems::cached(ui, b.w, tasks, b.staleness, l);
                     tree.attention = explorer::Attention::new(&problems);
                     b.tree_action = tree.draw(
                         ui,
@@ -2005,6 +2044,7 @@ impl Board<'_> {
         if search.changed() || scope_changed {
             self.browser_focus = None;
         }
+        where_used::show(self, ui, q);
         tree(ui, self);
         let scope = if *all {
             &self.w.manifest.entry

@@ -199,6 +199,25 @@ fn press(h: &mut Harness<'_, PulseApp>, caption: &str) {
     h.run();
 }
 
+/// "Next" of the pager under `range`; other lists on screen have a pager of their own. The next
+/// range is then read back, so turning the wrong one fails the test.
+fn next_of(h: &mut Harness<'_, PulseApp>, range: &str) {
+    let at = h.get_by_label(range).rect().center();
+    fn nearest<'a>(h: &'a Harness<'_, PulseApp>, at: egui::Pos2) -> egui_kittest::Node<'a> {
+        h.query_all_by_label("Next")
+            .min_by(|a, b| {
+                let far = |node: &egui_kittest::Node<'_>| (node.rect().center().y - at.y).abs();
+                far(a).total_cmp(&far(b))
+            })
+            .expect("a pager")
+    }
+    nearest(h, at).focus();
+    h.run();
+    assert!(nearest(h, at).is_focused(), "Next under {range}");
+    h.key_press(egui::Key::Enter);
+    h.run();
+}
+
 fn submit(h: &mut Harness<'_, PulseApp>, caption: &str) {
     menu_line::reveal(h, caption);
     h.get_by_label(caption).focus();
@@ -281,7 +300,10 @@ fn exercise(corpus: &Corpus, width: f32) {
         if upper == corpus.targets {
             break;
         }
-        press(&mut h, "Next");
+        next_of(
+            &mut h,
+            &format!("{}–{} / {}", offset + 1, upper, corpus.targets),
+        );
         offset = upper;
     }
     let paging_ms = start.elapsed().as_secs_f64() * 1_000.;

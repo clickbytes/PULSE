@@ -91,7 +91,14 @@ impl Page {
                     _ => None,
                 };
                 let title = kind.title(l);
-                id.map_or_else(|| title.to_owned(), |id| format!("{title} · {id}"))
+                let project = (*kind == PageKind::Project)
+                    .then(|| w.manifest.nodes.iter().find(|n| n.id == location.node))
+                    .flatten();
+                match (project, id) {
+                    (Some(project), _) => format!("{title} {}", project.name),
+                    (None, Some(id)) => format!("{title} · {id}"),
+                    (None, None) => title.to_owned(),
+                }
             }
         }
     }

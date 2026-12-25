@@ -38,6 +38,24 @@ fn wait_for(h: &mut Window, ready: impl Fn(&Window) -> bool, description: &str) 
     panic!("{description} did not appear");
 }
 
+/// Where the pages say this in their own words: a link to it and the status bar at the foot of the
+/// window do not count.
+fn on_pages(h: &Window, label: &str) -> Vec<egui::Rect> {
+    let foot = h.get_by_label("2 of 2 folders found").rect().top();
+    h.query_all_by_label(label)
+        .filter(|node| node.accesskit_node().role() != egui::accesskit::Role::Link)
+        .map(|node| node.rect())
+        .filter(|rect| rect.center().y < foot)
+        .collect()
+}
+
+/// The one place on the pages that says this.
+fn on_page(h: &Window, label: &str) -> egui::Rect {
+    let places = on_pages(h, label);
+    assert_eq!(places.len(), 1, "{label}");
+    places[0]
+}
+
 fn click(h: &mut Window, label: &str) {
     menu_line::reveal(h, label);
     h.get_by_label(label).scroll_to_me();
@@ -279,20 +297,24 @@ fn committed_record_uses_a_workbench_tab_and_the_same_navigation_history() {
 fn project_return_restores_the_claim_and_selection() {
     let mut h = seed(1440.);
     tree_open(&mut h, "C-017@2");
-    h.get_by_label("Claim C-017, version 2");
+    on_page(&h, "Claim C-017, version 2");
     h.get_by_label("Claim · SEED");
     tree_open(&mut h, "SYNAPSE");
     assert!(h.query_by_label("Claim C-017, version 2").is_none());
     tree_open(&mut h, "SEED");
-    h.get_by_label("Claim C-017, version 2");
+    on_page(&h, "Claim C-017, version 2");
     h.get_by_label("Claim · SEED");
     assert_eq!(h.query_all_by_label("Claim tab · C-017@2").count(), 1);
+    // A project's page links to its own claim by the same words, and the status bar keeps naming
+    // what is selected in the tree; neither is the claim page.
     palette(&mut h, Modifiers::COMMAND, "SYNAPSE");
-    assert!(h.query_by_label("Claim C-017, version 2").is_none());
+    assert!(on_pages(&h, "Claim C-017, version 2").is_empty());
     // The palette row "SEED · Project" opens the project page, not the claim left behind.
     palette(&mut h, Modifiers::COMMAND, "SEED");
-    assert!(h.query_by_label("Claim C-017, version 2").is_none());
-    h.get_by_label("Tab · Project");
+    assert!(on_pages(&h, "Claim C-017, version 2").is_empty());
+    // Each of the two projects asked for has its own tab, named with the project.
+    h.get_by_label("Tab · Project SEED");
+    h.get_by_label("Tab · Project SYNAPSE");
 }
 
 #[test]
@@ -350,7 +372,7 @@ fn split_follows_links_and_keeps_its_own_back_and_forward_trail() {
     tree_open(&mut h, "C-017@2");
     h.key_press_modifiers(Modifiers::COMMAND, Key::Backslash);
     h.run();
-    assert_eq!(h.query_all_by_label("Claim C-017, version 2").count(), 2);
+    assert_eq!(on_pages(&h, "Claim C-017, version 2").len(), 2);
 
     // The results stand below the reasons, so the link may be under the edge of the pane.
     h.query_all_by_label("F-057")
@@ -364,13 +386,13 @@ fn split_follows_links_and_keeps_its_own_back_and_forward_trail() {
         .click();
     h.run();
     assert!(
-        h.get_by_label("Claim C-017, version 2").rect().left()
+        on_page(&h, "Claim C-017, version 2").left()
             < h.get_by_label("Declared finding").rect().left()
     );
     h.get_by_label("Open run · RUN-041");
 
     click(&mut h, "Pane back");
-    assert_eq!(h.query_all_by_label("Claim C-017, version 2").count(), 2);
+    assert_eq!(on_pages(&h, "Claim C-017, version 2").len(), 2);
     assert!(h.query_by_label("Declared finding").is_none());
     assert!(h
         .query_all_by_label("F-057")
@@ -382,7 +404,7 @@ fn split_follows_links_and_keeps_its_own_back_and_forward_trail() {
     click(&mut h, "Activate pane");
     assert!(
         h.get_by_label("Declared finding").rect().left()
-            < h.get_by_label("Claim C-017, version 2").rect().left()
+            < on_page(&h, "Claim C-017, version 2").left()
     );
 }
 

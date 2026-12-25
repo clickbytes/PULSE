@@ -6,10 +6,11 @@ Makieta zawiera 41 stanów widoku i 9 scenariuszy. Poniżej jest 40 prac wdroże
 
 ### Wygląd i układ według makiety (2026-12-25)
 
-- **Zrobione.** Wspólne części wyglądu (`ui/src/solution/look`) i nowa rama okna; strony, panele i menu „More” korzystają z nich. Obrazy testowe obejmują 39 z 41 stanów makiety.
-- **Zostaje, wady.** Pusty panel Records; „2 steps of the claim” zamiast 8 w Files; nachodzące karty nakładki części okna; ucięte nazwy dolnych zakładek; podwójny wpis w palecie komend; ikona ✓ przy wyniku podważającym tezę.
-- **Zostaje, różnice.** Wyszukiwanie bez „Where is this used?”, mapa bez filtrów, układ Checks, podgląd bez przycisku otwarcia. Pełna lista: [audyt](docs/WORKBENCH-MOCKUP-GAPS-PL.md).
-- **Do sprawdzenia.** Świeże obrazy Start, hover, review i stale oraz karta przy odsyłaczu F-057.
+- **Zrobione.** Wspólne części wyglądu (`ui/src/solution/look`) i nowa rama okna; strony, panele i menu „More” korzystają z nich.
+- **Naprawione.** Tekst w pustym panelu Records, 8 kroków w Files, paski nakładki bez nakładania, całe nazwy zakładek, podwójny wpis w palecie, znak F-057, Details historii, „Where is this used?” w Find, wiersze podglądu, wąskie okno, liczenie nieaktualnych sprawdzeń.
+- **Porównanie obrazów.** Z 41 stanów: 4 pasują, 3 są celowo inne, 33 się różnią (10 w drobnych sprawach), 1 bez obrazu. Pełna lista: [audyt](docs/WORKBENCH-MOCKUP-GAPS-PL.md).
+- **Testy.** 1102 zaliczone, 22 ignorowane, 1 nieudany (obraz galerii z nową ikoną, później przyjęty). Clippy z `-D warnings` bez uwag.
+- **Znane i otwarte.** Panele Log, Decisions i Tasks budują listy w każdej klatce. Zakres tezy jako przedział jest zgadywany po słowie „point”. Nowy wygląd działa tylko dla labu; zwykłe repozytorium otwiera się w starym oknie. „Where is this used?” nie rozpoznaje H-03 ani identyfikatorów pytań.
 
 ### Batch 1 · Przegląd laboratorium i projektu
 

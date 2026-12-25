@@ -24,7 +24,7 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
     }
     about(ui, l);
     let tasks = board.tasks.map(|tasks| tasks.all());
-    let rows = problems::collect(w, tasks, board.staleness, l);
+    let rows = problems::cached(ui, w, tasks, board.staleness, l);
     let page = widgets::page_with_labels(
         ui,
         "lab-overview-projects",

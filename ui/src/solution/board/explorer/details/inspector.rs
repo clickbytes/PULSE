@@ -197,7 +197,7 @@ fn challenged(w: &SolutionView, node: &str) -> bool {
 }
 
 fn made_up(w: &SolutionView, node: Option<&str>) -> bool {
-    start_summary::made_up_runs(w).is_some()
+    start_summary::says_made_up(w)
         && w.view
             .experiments
             .values()
@@ -347,7 +347,7 @@ fn glance(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, f
         }
         TreeTarget::Study(node) => {
             let tasks = b.tasks.map(|tasks| tasks.all());
-            let rows = problems::collect(w, tasks, b.staleness, l);
+            let rows = problems::cached(ui, w, tasks, b.staleness, l);
             let of = |family| {
                 rows.iter()
                     .filter(|row| row.family == family && row.projects.contains(node))
@@ -381,18 +381,7 @@ fn glance(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, f
             let scope = w.manifest.scope(node);
             let checks = checks_overview::collect(w, tasks, &scope, b.staleness);
             if !checks.is_empty() {
-                let count = |status| checks.iter().filter(|row| row.status == status).count();
-                let within = count(checks_overview::Status::Within);
-                let over = count(checks_overview::Status::Over);
-                let mut words = format!(
-                    "{within} {}, {over} {}",
-                    l.t("within the limit", "w granicach"),
-                    l.t("over", "ponad")
-                );
-                if checks.len() > within + over {
-                    let not_done = checks.len() - within - over;
-                    words = format!("{words}, {not_done} {}", l.t("not done", "niewykonane"));
-                }
+                let words = checks_overview::counted_words(l, &checks);
                 let name = l.t("Checks of this project", "Sprawdzenia tego projektu");
                 row(ui, name, words);
             }

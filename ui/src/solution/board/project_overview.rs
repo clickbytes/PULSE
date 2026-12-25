@@ -43,7 +43,7 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
         board.detail_action = Some((target, explorer::Action::Setup));
     }
     let tasks = board.tasks.map(|tasks| tasks.all());
-    let rows = problems::collect(board.w, tasks, board.staleness, board.l);
+    let rows = problems::cached(ui, board.w, tasks, board.staleness, board.l);
     match project_head::show(ui, board.l, board.w, &rows, &loc.node) {
         Some(project_head::Choice::Open(page, origin)) => board.page_out = Some((page, origin)),
         Some(project_head::Choice::Attention) => board.panel_request = Some(Panel::Problems),

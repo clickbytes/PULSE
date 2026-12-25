@@ -1,5 +1,6 @@
 use super::*;
 use crate::solution::board::workbench::ClaimKey;
+use crate::solution::look::status_bar;
 
 fn seed() -> Workspace {
     load_seed(None)
@@ -138,7 +139,12 @@ fn restarted_window_opens_the_saved_card_and_start_links_back_to_it() {
         .with_size(egui::vec2(1440., 960.))
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     testkit::settle(&mut h);
-    h.get_by_label("Claim C-017, version 2");
+    let foot = h.ctx.content_rect().bottom() - status_bar::HEIGHT;
+    // The status line says it too; the page says it once.
+    let on_page = h
+        .query_all_by_label("Claim C-017, version 2")
+        .filter(|node| node.rect().center().y < foot);
+    assert_eq!(on_page.count(), 1);
     h.get_by_label("Claim · SEED");
     let studio = &mut h.state_mut().model.solution;
     let start = Page::Workspace(PageKind::Start, studio.nav.current.clone());
@@ -149,7 +155,11 @@ fn restarted_window_opens_the_saved_card_and_start_links_back_to_it() {
     testkit::click(&mut h, "synapse-data · Changed files · 1");
     h.get_by_label("expected.json");
     testkit::click(&mut h, "Continue where you left off · C-017@2");
-    h.get_by_label("Claim C-017, version 2");
+    let foot = h.ctx.content_rect().bottom() - status_bar::HEIGHT;
+    let on_page = h
+        .query_all_by_label("Claim C-017, version 2")
+        .filter(|node| node.rect().center().y < foot);
+    assert_eq!(on_page.count(), 1);
     let git = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     assert!(
         !PulseApp::with_state(Some(git), Some(state))

@@ -184,7 +184,11 @@ fn link(ui: &mut Ui, label: &str, page: Page, choice: &mut Option<Choice>) {
 
 /// The claim's state in words, only where a declared result challenges it.
 fn disputed(ui: &mut Ui, l: Lang, experiment: &Experiment) {
-    if lineage::claim_findings(experiment).all(|relation| relation.role != "challenges") {
+    let against: BTreeSet<_> = lineage::claim_findings(experiment)
+        .filter(|relation| relation.role == "challenges")
+        .map(|relation| relation.source.as_str())
+        .collect();
+    if against.is_empty() {
         return;
     }
     let claim = &experiment.evaluation.claim;
@@ -193,7 +197,7 @@ fn disputed(ui: &mut Ui, l: Lang, experiment: &Experiment) {
         claim.alias,
         l.t("version", "wersja"),
         claim.revision,
-        l.t("a result disagrees", "jeden wynik się nie zgadza")
+        super::disagreeing(l, against.len())
     );
     look::pill(ui, &words, Ink::Rose);
 }

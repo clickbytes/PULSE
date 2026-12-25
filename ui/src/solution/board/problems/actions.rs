@@ -18,7 +18,10 @@ pub(super) fn actions_popup(
     if button.clicked() {
         state.menu = !state.menu;
     }
-    if state.menu && ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+    // Taken, so that the same press does not also close the preview behind the menu.
+    if state.menu
+        && ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+    {
         state.menu = false;
         button.request_focus();
     }

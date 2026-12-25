@@ -281,6 +281,9 @@ fn wide_navigation() {
     h.get_by_label_contains("Shared measurement");
     h.get_by_label("Samples · absolute magnitude").click();
     h.run();
+    // The row lies below the fold of the page, where a pointer would hit the bottom panel.
+    h.get_by_label_contains("A-02").scroll_to_me();
+    h.run();
     h.get_by_label_contains("A-02").click();
     h.run();
     h.get_by_label_contains("Selected sample");

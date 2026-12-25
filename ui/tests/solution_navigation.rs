@@ -36,9 +36,17 @@ fn keyboard_history_restores_the_document_tab_and_survives_reload() {
     h.run();
     h.get_by_label("Samples · absolute magnitude").click();
     h.run();
+    h.get_by_label_contains("A-02").scroll_to_me();
+    h.run();
     h.get_by_label_contains("A-02").click();
     h.run();
     h.get_by_label_contains("Selected sample  ·  A-02");
+    // Both lie below the fold of the page, where a pointer would hit the bottom panel.
+    h.query_all_by_label(replication)
+        .next()
+        .unwrap()
+        .scroll_to_me();
+    h.run();
     h.query_all_by_label(replication).next().unwrap().click();
     h.run();
 

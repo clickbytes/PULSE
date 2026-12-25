@@ -63,7 +63,11 @@ impl Studio {
         let narrow = width < workbench_layout::NARROW;
         let before = self.board_shown();
         let notes = w.is_some_and(|w| !w.view.problems.is_empty()) || self.replay.is_some();
-        let rows = width < ONE_ROW && notes;
+        // The data's own warning, and the folders found where no status bar says it.
+        let said =
+            !self.startup.shown && w.is_some_and(|w| !before || super::board::says_made_up(w));
+        let tight = width < ONE_ROW;
+        let rows = tight && (notes || said);
         let bar = ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 0.;
             title_bar::show(ui, |ui| {
@@ -84,7 +88,8 @@ impl Studio {
                     if research.is_some() {
                         self.attention_button(ui, l);
                         let help = l.t("Help", "Pomoc");
-                        let response = title_bar::button(ui, Icon::Labs, help, help, false)
+                        let word = if tight { "" } else { help };
+                        let response = title_bar::button(ui, Icon::Labs, word, help, false)
                             .on_hover_text("F1");
                         if response.clicked() {
                             self.top_request = Some(TopRequest::Help(response.id));
@@ -276,7 +281,7 @@ impl Studio {
     }
 
     fn file_notes(&self, ui: &mut Ui, l: Lang, w: &SolutionView) {
-        if super::board::made_up_runs(w).is_some() {
+        if super::board::says_made_up(w) {
             let text = l.t("Made-up test data", "Zmyślone dane testowe");
             note(ui, Icon::Alert, text, Some(Ink::Amber));
         }

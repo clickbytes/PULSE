@@ -110,17 +110,12 @@ fn only_described(ui: &mut Ui, l: Lang) {
 fn history(b: &mut Board<'_>, ui: &mut Ui) {
     let l = b.l;
     let tasks = b.tasks.map(|tasks| tasks.all());
-    let made = (
-        problems::made(b.w, tasks, b.staleness, b.l),
-        b.scope.clone(),
-    );
-    let rows = kept(ui, egui::Id::unique("review-queue-history"), made, || {
-        problems::collect(b.w, tasks, b.staleness, b.l)
-            .into_iter()
-            .filter(|row| row.id.starts_with("older:") || row.id.starts_with("changed:"))
-            .filter(|row| !row.projects.is_disjoint(&b.scope))
-            .collect::<Vec<_>>()
-    });
+    let all = problems::cached(ui, b.w, tasks, b.staleness, b.l);
+    let rows: Vec<_> = all
+        .iter()
+        .filter(|row| row.id.starts_with("older:") || row.id.starts_with("changed:"))
+        .filter(|row| !row.projects.is_disjoint(&b.scope))
+        .collect();
     if rows.is_empty() {
         return;
     }

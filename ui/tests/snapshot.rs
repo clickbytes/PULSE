@@ -145,10 +145,15 @@ fn snapshot_workbench_history() {
             node.accesskit_node().role() == egui::accesskit::Role::Link && node.rect().left() > 360.
         })
         .expect("F-057 token on the SEED claim card")
-        .click();
+        .focus();
+    // By keyboard: the token can stand under the bottom panel, and focus scrolls it into view.
+    h.run();
+    h.key_press(Key::Enter);
     h.run();
     for link in ["Open run · RUN-041", "Open sample · fine · S013"] {
-        h.get_by_label(link).click();
+        h.get_by_label(link).focus();
+        h.run();
+        h.key_press(Key::Enter);
         h.run();
     }
     h.get_by_label("Recomputed observation");

@@ -266,3 +266,20 @@ fn a_narrow_window_keeps_the_route_to_the_point_and_back() {
     click(&mut h, "Back");
     assert!(control(&h, OVER_LIMIT).is_focused(), "{}", focused(&h));
 }
+
+#[test]
+fn a_chosen_row_is_scrolled_into_view_with_its_explanation() {
+    let mut h = seed(1440.);
+    needs_attention(&mut h);
+    control(&h, "Runs RUN-031 and RUN-041").focus();
+    h.run();
+    // Down past the edge of the panel: every choice keeps what it says above the status bar.
+    for step in 1..=8 {
+        h.key_press(Key::ArrowDown);
+        h.run();
+        h.run();
+        let link = h.get_by_label("Open the exact place").rect();
+        let status = h.get_by_label_contains("your files are not changed").rect();
+        assert!(link.bottom() <= status.top(), "step {step}: {link:?}");
+    }
+}

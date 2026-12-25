@@ -10,6 +10,8 @@ fn snapshot_workbench_needs_attention() {
     let mut h = demo();
     press(&mut h, Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::M);
     expect(&mut h, "Needs your decision");
+    activate(&mut h, OVER_LIMIT);
+    expect(&mut h, "Tab · Measurements · S013");
     capture_workbench(&mut h, "workbench_needs_attention_1440");
 }
 
@@ -79,6 +81,7 @@ fn snapshot_workbench_review_filled() {
 #[test]
 fn snapshot_workbench_checks() {
     let mut h = demo();
+    open_claim(&mut h);
     show_panel(&mut h, "Checks");
     show_panel(&mut h, "Check results");
     expect(&mut h, "Within the limit at the points checked");
@@ -97,6 +100,7 @@ fn snapshot_workbench_claim_history() {
 #[test]
 fn snapshot_workbench_decisions() {
     let mut h = demo();
+    open_claim(&mut h);
     show_panel(&mut h, "Decisions");
     expect(&mut h, "No decision is written down");
     capture_workbench(&mut h, "workbench_decisions_1440");
@@ -105,6 +109,7 @@ fn snapshot_workbench_decisions() {
 #[test]
 fn snapshot_workbench_log() {
     let mut h = demo();
+    open_claim(&mut h);
     show_panel(&mut h, "Log");
     expect(&mut h, "seed.csv");
     capture_workbench(&mut h, "workbench_log_1440");
@@ -174,6 +179,7 @@ fn snapshot_workbench_framework() {
 #[test]
 fn snapshot_workbench_frames() {
     let mut h = demo();
+    open_claim(&mut h);
     press(&mut h, Modifiers::ALT, Key::F);
     expect(&mut h, "Parts of the window");
     capture_workbench(&mut h, "workbench_frames_1440");
@@ -182,6 +188,7 @@ fn snapshot_workbench_frames() {
 #[test]
 fn snapshot_workbench_palette() {
     let mut h = demo();
+    open_claim(&mut h);
     press(&mut h, Modifiers::COMMAND, Key::P);
     expect(&mut h, "Go to page");
     capture_workbench(&mut h, "workbench_palette_1440");
@@ -190,9 +197,22 @@ fn snapshot_workbench_palette() {
 #[test]
 fn snapshot_workbench_palette_commands() {
     let mut h = demo();
+    open_claim(&mut h);
     press(&mut h, Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::P);
     expect(&mut h, "Split editor");
     capture_workbench(&mut h, "workbench_palette_commands_1440");
+}
+
+/// The palette after "@": the parts of the open claim.
+#[test]
+fn snapshot_workbench_palette_parts() {
+    let mut h = demo();
+    open_claim(&mut h);
+    press(&mut h, Modifiers::COMMAND, Key::P);
+    h.event(egui::Event::Text("@".into()));
+    h.run();
+    expect(&mut h, "Parts of this page");
+    capture_workbench(&mut h, "workbench_palette_parts_1440");
 }
 
 #[test]
@@ -216,6 +236,8 @@ fn snapshot_workbench_hover() {
     let mut h = demo();
     open_claim(&mut h);
     expect(&mut h, "F-057");
+    // The token stands low on the page: without the bottom panel nothing lies over it.
+    click(&mut h, "Hide panel · Needs attention");
     let at = result_token(&h, "F-057").rect().center();
     rest_on(&mut h, at);
     assert!(
@@ -228,6 +250,7 @@ fn snapshot_workbench_hover() {
 #[test]
 fn snapshot_workbench_tree_card() {
     let mut h = demo();
+    open_claim(&mut h);
     let at = seed_claim(&h).rect().center();
     rest_on(&mut h, at);
     assert!(has(&h, "Exact words"), "no card under the pointer");
@@ -245,6 +268,8 @@ fn snapshot_workbench_claim_780() {
 fn snapshot_workbench_start() {
     let mut h = demo();
     click(&mut h, "Open start page");
+    expect(&mut h, "Continue where you left off");
+    press(&mut h, Modifiers::NONE, Key::Escape);
     expect(&mut h, "Continue where you left off");
     capture_workbench(&mut h, "workbench_start_1440");
 }

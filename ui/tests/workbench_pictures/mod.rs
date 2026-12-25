@@ -69,7 +69,9 @@ pub fn has(h: &WorkbenchWindow, text: &str) -> bool {
 }
 
 pub fn expect(h: &mut WorkbenchWindow, text: &str) {
-    for _ in 0..400 {
+    // A read of the lab takes longer while the computer is busy.
+    let started = std::time::Instant::now();
+    while started.elapsed() < Duration::from_secs(30) {
         h.step();
         if has(h, text) {
             h.run();
@@ -336,6 +338,16 @@ pub fn open_review(h: &mut WorkbenchWindow, database: &Path) {
     load_tasks(h, database);
     show_panel(h, "To review");
     expect(h, "Waiting for your judgement");
-    activate(h, "local check of point S013");
+    // "Needs attention" under the page names the same check and opens the point; the queue, the
+    // one furthest left, opens the review.
+    let item = "local check of point S013";
+    expect(h, item);
+    h.query_all_by_label_contains(item)
+        .filter(|node| matches!(node.accesskit_node().role(), Role::Button | Role::Link))
+        .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .expect("the check in the review queue")
+        .focus();
+    h.run();
+    press(h, Modifiers::NONE, Key::Enter);
     expect(h, "Your judgement");
 }

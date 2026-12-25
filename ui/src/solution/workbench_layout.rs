@@ -743,7 +743,7 @@ pub(super) fn status(
         let text = format!("{title} · {}", counts.changed);
         entries.push((None, text, title, Some(Panel::Changes)));
     }
-    if let Some(line) = super::board::lab_checks(w, l).filter(|_| wide) {
+    if let Some(line) = super::board::lab_checks(ui, w, l).filter(|_| wide) {
         entries.push((None, line, Panel::Checks.title(l), Some(Panel::Checks)));
     }
     if work_waiting {
@@ -858,7 +858,11 @@ mod tests {
     #[test]
     fn saved_layout_refuses_wrong_panels_and_hidden_enlarged_regions() {
         let wrong_panel = serde_json::json!({"right": {"panel": "lab", "open": true}});
-        let closed_region = serde_json::json!({"enlarged": "bottom"});
+        // Every region is open by default, so a closed one has to be written out.
+        let closed_region = serde_json::json!({
+            "bottom": {"panel": "problems", "open": false},
+            "enlarged": "bottom"
+        });
         for invalid in [wrong_panel, closed_region] {
             assert!(serde_json::from_value::<Layout>(invalid).is_err());
         }

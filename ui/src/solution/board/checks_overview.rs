@@ -320,6 +320,44 @@ fn out_of_date(task: &Task, staleness: Option<&Staleness>) -> bool {
     })
 }
 
+/// The checks over their limit that still answer for the current files.
+pub(super) fn over_now(rows: &[Row]) -> usize {
+    rows.iter()
+        .filter(|row| !row.outdated && row.status == Status::Over)
+        .count()
+}
+
+/// "2 within the limit, 1 over", then what was not done, cannot be calculated or is out of date.
+/// An out-of-date check answers for other inputs, so it is counted only as that.
+pub(super) fn counted_words(l: Lang, rows: &[Row]) -> String {
+    let count = |status| {
+        rows.iter()
+            .filter(|row| !row.outdated && row.status == status)
+            .count()
+    };
+    let mut words = format!(
+        "{} {}, {} {}",
+        count(Status::Within),
+        l.t("within the limit", "w granicach"),
+        count(Status::Over),
+        l.t("over", "ponad")
+    );
+    let outdated = rows.iter().filter(|row| row.outdated).count();
+    for (number, what) in [
+        (count(Status::NotRun), l.t("not done", "niewykonane")),
+        (
+            count(Status::Unavailable),
+            l.t("cannot be calculated", "nie da się obliczyć"),
+        ),
+        (outdated, l.t("out of date", "nieaktualne")),
+    ] {
+        if number > 0 {
+            words = format!("{words}, {number} {what}");
+        }
+    }
+    words
+}
+
 fn rows(b: &Board<'_>) -> Vec<Row> {
     let tasks = b.tasks.map(|tasks| tasks.all());
     collect(b.w, tasks, &b.scope, b.staleness)

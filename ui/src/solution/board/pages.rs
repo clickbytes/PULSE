@@ -87,13 +87,21 @@ impl Board<'_> {
             .and_then(|key| self.w.view.documents.get(key));
         match kind {
             PageKind::Start => {
-                let summary = start_summary::Summary::read(
-                    l,
-                    self.w,
-                    self.tasks.map(|tasks| tasks.all()),
-                    self.staleness,
+                let tasks = self.tasks.map(|tasks| tasks.all());
+                let made = (
+                    problems::made(self.w, tasks, self.staleness, l),
                     self.attention,
                 );
+                let summary =
+                    review_queue::kept(ui, egui::Id::unique("start-summary"), made, || {
+                        start_summary::Summary::read(
+                            l,
+                            self.w,
+                            tasks,
+                            self.staleness,
+                            self.attention,
+                        )
+                    });
                 let mut wanted = false;
                 if let Some(page) = resume::start(
                     ui,

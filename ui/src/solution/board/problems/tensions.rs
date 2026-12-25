@@ -251,7 +251,7 @@ fn changed_after_failure(
                 "The claim was changed after a failed test: contested at step",
                 "Tezę zmieniono po nieudanym teście: zakwestionowana w kroku"
             ),
-            failed.id,
+            format_args!("{};", failed.id),
             l.t("changed at step", "zmieniona w kroku"),
             changed.id
         ),

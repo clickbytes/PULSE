@@ -31,8 +31,10 @@ pub(super) fn page(l: Lang, experiment: &Experiment, page: &Page, project: &str)
                     "Challenged: a result disagrees",
                     "Podważona: wynik się nie zgadza",
                 )
-            } else {
+            } else if relations().next().is_some() {
                 l.t("no result disagrees", "żaden wynik nie przeczy")
+            } else {
+                l.t("no result yet", "nie ma jeszcze wyniku")
             };
             Some(shown(
                 format!(
