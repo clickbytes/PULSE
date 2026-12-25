@@ -125,6 +125,8 @@ Każdy etap kończy się obrazami z prawdziwego okna obok makiety i osobnym PR.
 - Odstępy z etapu 1 doszły do pozostałych paneli: What changed, Checks, Find, Records, To review, Decisions, To do, Log, AI at work i Check results.
 - Start ma kartę „First steps” z odsyłaczem do pomocy.
 
+**Sprawdzenie po tych zmianach.** Testy okna z rysowaniem obrazów: 844 zaliczone, 0 niezaliczonych, 11 pominiętych; clippy z `-D warnings` bez uwag. `tools/layout_compare.py` zgłasza to samo co po etapie 1: 2 z 234 miejsc różnią się o więcej niż 2 px (dwa rzędy kart przy 1200 px, celowo), 21 jest tylko na jednym z obrazów.
+
 **Kolejność ma powód.** Etap 1 zmienia prawie wszystkie obrazy, więc musi być przed treścią. Etap 5 jest największy i korzysta z poprawionej ramki. O37 (jedno okno dla rekordów i badań) już go przesądza.
 
 **Jak pracować.** Etapy 0–1 robi jedna osoba, bo dotykają wspólnych plików. Etapy 3 i 4 można dzielić między agentów według stron.

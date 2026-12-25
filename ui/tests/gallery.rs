@@ -5,7 +5,7 @@
 #[test]
 fn gallery() {
     let mut h = egui_kittest::Harness::builder()
-        .with_size(eframe::egui::vec2(500.0, 1620.0))
+        .with_size(eframe::egui::vec2(500.0, 1570.0))
         .with_max_steps(20)
         .with_accessibility_check(false)
         .build_ui(pulse_ui::theme::gallery);
