@@ -170,6 +170,12 @@ fn front(h: &Harness<'static, PulseApp>) -> Option<Page> {
     h.state().model.solution.workbench.segment.page().cloned()
 }
 
+/// The one text with these words. The tree on the left names an unwritten hypothesis too, on a
+/// row that is a button.
+fn in_summary(h: &Harness<'static, PulseApp>, words: &str) {
+    h.get_by_role_and_label(egui::Role::Label, words);
+}
+
 #[test]
 fn the_experiment_is_joined_to_its_runs() {
     let mut h = map_window(demo(), "seed-grid");
@@ -187,7 +193,7 @@ fn the_experiment_is_joined_to_its_runs() {
 fn the_tested_hypothesis_is_on_the_map() {
     let mut h = map_window(demo(), "seed-grid");
     h.get_by_label("C-017 → H-03 · tests");
-    h.get_by_label("Hypothesis H-03");
+    in_summary(&h, "Hypothesis H-03");
     let before = front(&h);
     // H-03 is not written down, so it opens nothing.
     testkit::click(&mut h, "H-03 not written down");
@@ -210,7 +216,7 @@ fn a_claim_with_no_result_still_lists_what_it_tests() {
     let h = map_window(w, "seed-grid");
     h.get_by_label("No declared findings for this revision.");
     h.get_by_label("tests");
-    h.get_by_label("Hypothesis H-03");
+    in_summary(&h, "Hypothesis H-03");
 }
 
 #[test]
