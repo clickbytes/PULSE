@@ -124,7 +124,7 @@ impl Board<'_> {
                     ui,
                     l,
                     self.w,
-                    self.resume_target.as_ref(),
+                    &self.start_pages,
                     self.start_changes,
                     self.start_basis,
                     |ui, back| wanted = start_summary::show(ui, l, &summary, back),
@@ -188,28 +188,37 @@ impl Board<'_> {
                 if let Some(focus) = &loc.experiment {
                     if let Some(exp) = self.w.view.experiments.get(&focus.id) {
                         let (title, line) = measurements::heading(l, exp);
+                        let source = format!("{}/{}", exp.repo, exp.dataset.path);
+                        let schema = self.w.view.declared_data.get(&source);
+                        // What the file holds stands open from the start when the data do not
+                        // fit what was declared.
+                        let about = egui::Id::unique(("measurements-about", &source));
+                        let mut open = schema.is_some_and(|schema| {
+                            ui.data(|data| data.get_temp::<bool>(about))
+                                .unwrap_or(!schema.usable)
+                        });
                         let mut rule = None;
                         look::page_title(ui, &line, &title, |ui| {
+                            if schema.is_some() {
+                                let words = l.t("About this data", "O tych danych");
+                                if look::toggle_button(ui, words, open).clicked() {
+                                    open = !open;
+                                    ui.data_mut(|data| data.insert_temp(about, open));
+                                }
+                            }
                             rule = formula::open_button(ui, l, exp);
                         });
                         if let Some(page) = rule {
                             self.page_out = Some(page);
                         }
-                        let source = format!("{}/{}", exp.repo, exp.dataset.path);
-                        if let Some(schema) = self.w.view.declared_data.get(&source) {
-                            if !schema.usable {
-                                look::notice(ui, Ink::Amber, "", l.t(
-                                    "The declared schema has mismatches. Measurements use the pinned experiment contract.",
-                                    "Zadeklarowany schemat ma rozbieżności. Pomiary korzystają z przypiętego kontraktu eksperymentu.",
-                                ));
-                            }
-                            egui::CollapsingHeader::new(
-                                l.t("Declared data schema", "Zadeklarowany schemat danych"),
-                            )
-                            .default_open(!schema.usable)
-                            .show(ui, |ui| {
-                                data_schema::show(ui, l, self.w, &source);
-                            });
+                        if schema.is_some_and(|schema| !schema.usable) {
+                            look::notice(ui, Ink::Amber, "", l.t(
+                                "The declared schema has mismatches. Measurements use the pinned experiment contract.",
+                                "Zadeklarowany schemat ma rozbieżności. Pomiary korzystają z przypiętego kontraktu eksperymentu.",
+                            ));
+                        }
+                        if open {
+                            data_schema::show(ui, l, self.w, &source);
                         }
                         // A data set opened as a whole names no view: its measurements show at
                         // once, in the view with the most points. The page and its row in the
@@ -232,8 +241,42 @@ impl Board<'_> {
                         }
                         let revision = &self.w.receipt.versions[&exp.repo].revision;
                         let mut cursor = shown.clone();
-                        if super::experiments::experiment(ui, l, exp, revision, &mut cursor, false)
-                        {
+                        let mut changed = super::experiments::experiment(
+                            ui,
+                            l,
+                            exp,
+                            revision,
+                            &mut cursor,
+                            false,
+                            super::experiments::Place::Tab,
+                        );
+                        let words = l.t("Protocol and coverage", "Protokół i pokrycie");
+                        let sample = widgets::folding(words)
+                            .show(ui, |ui| self.lineage.draw(ui, l, &exp.id))
+                            .body_returned
+                            .flatten();
+                        let history = exp.history.as_ref().and_then(|_| {
+                            // A return to a place in the history unfolds it.
+                            let back = self
+                                .history_focus
+                                .as_ref()
+                                .filter(|target| target.experiment == exp.id);
+                            let words = l.t("Declared history", "Zadeklarowana historia");
+                            widgets::folding(words)
+                                .open(back.map(|_| true))
+                                .show(ui, |ui| lineage::history(ui, l, exp, revision, back))
+                                .body_returned
+                                .flatten()
+                        });
+                        if let Some(pick) = history {
+                            self.history_origin = Some(pick.target);
+                            cursor = pick.focus;
+                            changed = true;
+                        } else if let Some(sample) = sample {
+                            cursor = sample;
+                            changed = true;
+                        }
+                        if changed {
                             self.out = Some(Navigate::Experiment {
                                 node: loc.node.clone(),
                                 focus: cursor,

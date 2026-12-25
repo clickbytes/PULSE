@@ -22,11 +22,13 @@ fn places(e: &Evaluation) -> Option<Vec<(&str, f64)>> {
 }
 
 /// The views from the one with most points, each named after its declared run if it has one.
-fn lines(l: Lang, exp: &Experiment, places: &[(&str, f64)]) -> Vec<Line> {
+/// With `values` each line holds what was measured, and a last line holds `exp(s)`; without, each
+/// holds the differences.
+fn lines(l: Lang, exp: &Experiment, places: &[(&str, f64)], values: bool) -> Vec<Line> {
     let e = &exp.evaluation;
     let mut views: Vec<_> = e.views.iter().collect();
     views.sort_by_key(|(_, view)| std::cmp::Reverse(view.ids.len()));
-    views
+    let mut lines: Vec<_> = views
         .into_iter()
         .map(|(name, view)| {
             let run = claim_compare::declared(exp)
@@ -40,16 +42,43 @@ fn lines(l: Lang, exp: &Experiment, places: &[(&str, f64)]) -> Vec<Line> {
                     .iter()
                     .map(|(id, _)| {
                         let held = view.ids.iter().any(|held| held == id);
-                        if held {
-                            e.samples[*id].value
-                        } else {
-                            f64::NAN
+                        let sample = &e.samples[*id];
+                        match sample.input {
+                            _ if !held => f64::NAN,
+                            SampleInput::Exponential { observed, .. } if values => observed,
+                            _ => sample.value,
                         }
                     })
                     .collect(),
             }
         })
-        .collect()
+        .collect();
+    if values {
+        lines.push(Line {
+            name: l.t("exp(s), expected", "exp(s), oczekiwane").to_owned(),
+            values: places.iter().map(|(_, s)| s.exp()).collect(),
+        });
+    }
+    lines
+}
+
+/// The words under the chart: what runs across and what runs up.
+fn caption(l: Lang, threshold: f64, values: bool) -> String {
+    if values {
+        return l
+            .t(
+                "Across: s (the scan parameter) · up: the measured values and exp(s)",
+                "W poziomie: s (parametr skanu) · w pionie: zmierzone wartości i exp(s)",
+            )
+            .to_owned();
+    }
+    format!(
+        "{} ±{threshold}%",
+        l.t(
+            "Across: s (the scan parameter) · up: difference from exp(s), in %; dashed lines: the limit",
+            "W poziomie: s (parametr skanu) · w pionie: różnica od exp(s), w %; linie przerywane: próg"
+        )
+    )
 }
 
 /// Draws the chart and returns the point picked on it. `false` in the first place when the
@@ -60,12 +89,13 @@ pub(super) fn both_grids(
     exp: &Experiment,
     selected: Option<&str>,
     unit: &str,
+    values: bool,
 ) -> (bool, Option<String>) {
     let e = &exp.evaluation;
     let Some(places) = places(e).filter(|_| e.method == Method::ExpV1) else {
         return (false, None);
     };
-    let lines = lines(l, exp, &places);
+    let lines = lines(l, exp, &places, values);
     let series: Vec<_> = lines
         .iter()
         .map(|line| look::Series {
@@ -74,15 +104,20 @@ pub(super) fn both_grids(
         })
         .collect();
     let xs: Vec<f64> = places.iter().map(|(_, s)| *s).collect();
+    // The marks of the limit belong to the differences: on the values they would colour exp(s) too.
     let over: Vec<bool> = places
         .iter()
-        .map(|(id, _)| e.samples[*id].exceeds)
+        .map(|(id, _)| !values && e.samples[*id].exceeds)
         .collect();
     let limits = [
         (e.threshold, format!("{}%", e.threshold)),
         (-e.threshold, format!("-{}%", e.threshold)),
     ];
-    let name = format!("{} ({unit})", l.t("Signed values", "Wartości ze znakiem"));
+    let name = if values {
+        l.t("Values and exp(s)", "Wartości i exp(s)").to_owned()
+    } else {
+        format!("{} ({unit})", l.t("Signed values", "Wartości ze znakiem"))
+    };
     let drawn = look::plot(
         ui,
         &look::Plot {
@@ -91,7 +126,7 @@ pub(super) fn both_grids(
             ticks: &[],
             bounds: None,
             series: &series,
-            limits: &limits,
+            limits: if values { &[] } else { &limits },
             over: &over,
             chosen: places.iter().position(|(id, _)| selected == Some(id)),
         },
@@ -112,13 +147,6 @@ pub(super) fn both_grids(
             });
         });
     }
-    ui.weak(format!(
-        "{} ±{}%",
-        l.t(
-            "Across: s (the scan parameter) · up: difference from exp(s), in %; dashed lines: the limit",
-            "W poziomie: s (parametr skanu) · w pionie: różnica od exp(s), w %; linie przerywane: próg"
-        ),
-        e.threshold
-    ));
+    ui.weak(caption(l, e.threshold, values));
     (true, drawn.picked.map(|i| places[i].0.to_owned()))
 }

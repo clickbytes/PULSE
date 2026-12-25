@@ -1,4 +1,5 @@
 //! Which file the measurements page shows, and the rows behind its chart as a table.
+use super::experiments::Place;
 use super::*;
 use crate::solution::look;
 use pulse::{
@@ -89,33 +90,44 @@ pub(super) fn rows(experiment: &Experiment, view: &str) -> Vec<Row> {
         .collect()
 }
 
-/// The table under the chart, of a scan open until it is folded. Choosing a row chooses the same point as the chart does.
-pub(super) fn table(
-    ui: &mut Ui,
-    l: Lang,
-    experiment: &Experiment,
-    cursor: &mut ExperimentFocus,
-) -> bool {
+/// The height of the table on the tab, from the mockup.
+const TABLE_HEIGHT: f32 = 255.0;
+
+/// The button that folds the table of the card. Returns whether the table is open.
+fn table_switch(ui: &mut Ui, l: Lang, method: Method) -> bool {
     let id = ui.make_persistent_id("measured-values");
-    let mut open = ui.data(|data| {
-        data.get_temp::<bool>(id)
-            .unwrap_or(experiment.evaluation.method == Method::ExpV1)
-    });
-    look::hairline(ui);
+    let mut open = ui.data(|data| data.get_temp::<bool>(id).unwrap_or(method == Method::ExpV1));
     let toggle = l.t("Measured values", "Zmierzone wartości");
     if look::toggle_button(ui, toggle, open).clicked() {
         open = !open;
         ui.data_mut(|data| data.insert_temp(id, open));
     }
-    if !open {
+    open
+}
+
+/// The table under the chart. On the tab of a data set it always shows and scrolls; on the card
+/// that of a scan is open until it is folded. Choosing a row chooses the same point as the chart
+/// does.
+pub(super) fn table(
+    ui: &mut Ui,
+    l: Lang,
+    experiment: &Experiment,
+    cursor: &mut ExperimentFocus,
+    place: Place,
+) -> bool {
+    look::hairline(ui);
+    if place == Place::Card && !table_switch(ui, l, experiment.evaluation.method) {
         return false;
     }
     let rows = rows(experiment, &cursor.view);
     let range = widgets::page(ui, l, ("measured-values", &cursor.view), rows.len());
     let start = range.start;
     let mut chosen = None;
-    egui::ScrollArea::horizontal()
-        .id_salt("measured-values-scroll")
+    let area = match place {
+        Place::Card => egui::ScrollArea::horizontal(),
+        Place::Tab => egui::ScrollArea::both().max_height(TABLE_HEIGHT),
+    };
+    area.id_salt("measured-values-scroll")
         .show(ui, |ui| {
             egui::Grid::new("measured-values-grid")
                 .striped(true)
