@@ -144,6 +144,12 @@ public static System.Collections.Generic.List<IntPtr> VisibleOf(uint pid, bool d
             Write-Host "off-screen check ($when): $($shown.Count) drawn window(s), rect $($rects -join ' '); $hidden never drawn (layered, click-through); screens $vx,$vy ${vw}x$vh; foreground $front; no-activate $(-not $activatable)"
             if ($overlaps -or $front -or $activatable) { throw "off-screen check ($when): a window of the process is visible on a screen, has the focus or can be activated" }
         }
+        # The control port opens before the window exists (ui/src/main.rs), and on a busy computer the
+        # first frame can take seconds: wait for a drawn window before the first check.
+        for ($i = 0; $i -lt 120; $i++) {
+            if ($win.HasExited -or [PulseCheck.User32]::VisibleOf([uint32]$win.Id, $true).Count -gt 0) { break }
+            Start-Sleep -Milliseconds 500
+        }
         Test-Offscreen 'start'
     }
 
