@@ -28,6 +28,7 @@ Build with a Rust toolchain. Git sources need `git` on PATH. The [folder-only wo
 | A keyboard walkthrough of the window | [docs/UI-WALKTHROUGH.md](docs/UI-WALKTHROUGH.md) |
 | All tests | `cargo test --workspace` |
 | The real window, driven through the control channel | `pwsh -File tools/windows_window.ps1` on Windows; `tools/linux_window.sh` in Docker (header of the script); both also run in CI |
+| All the checks of the workflow on your own computer ([docs/LOCAL-CI.md](docs/LOCAL-CI.md)) | `python tools/ci.py quick` and `python tools/ci.py full` |
 | The Linux test suite in Docker | `tools/linux_test.sh` (header of the script) |
 | The independent oracles | `py -3 -B tools/oracle_real.py`, `py -3 -B tools/oracle_registry.py` |
 

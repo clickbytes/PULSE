@@ -17,6 +17,7 @@ mod suggest;
 pub mod theme;
 mod widgets;
 mod worker;
+mod written_path;
 
 use eframe::egui::{self, Key, Modifiers, RichText};
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
@@ -32,6 +33,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use theme::{AMBER, ROSE, TEXT_3};
 use worker::{Done, Job, Kind, Poll, Worker};
+pub use written_path::write_paths_from;
 
 /// The window: dock layout plus the model.
 pub struct PulseApp {

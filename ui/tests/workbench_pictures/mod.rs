@@ -14,6 +14,7 @@ use pulse_ui::PulseApp;
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::Mutex,
     time::Duration,
 };
 
@@ -39,6 +40,34 @@ pub fn demo_mapping() -> Mapping {
     mapping
 }
 
+/// One of the labs in `docs/examples/experiments`, with LF line endings (see `with_lf`).
+pub fn lab_file(lab: &str) -> PathBuf {
+    with_lf(&root().join("docs/examples/experiments").join(lab), lab)
+}
+
+/// A lab file with LF line endings. The window draws the fingerprint of the bytes of this file, so
+/// a checkout that holds it with CRLF endings would draw another picture. A file without `\r` is
+/// used where it lies; any other is copied with LF endings, and the copy is called `name`.
+pub fn with_lf(original: &Path, name: &str) -> PathBuf {
+    // Tests run on several threads: none may read the copy while another writes it.
+    static WRITING: Mutex<()> = Mutex::new(());
+    let text = fs::read_to_string(original).unwrap();
+    if !text.contains('\r') {
+        return original.to_owned();
+    }
+    let text = text.replace("\r\n", "\n");
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("pulse-pictures")
+        .join("labs");
+    let copy = dir.join(name);
+    let _writing = WRITING.lock().unwrap();
+    if fs::read(&copy).ok().as_deref() != Some(text.as_bytes()) {
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&copy, &text).unwrap();
+    }
+    copy
+}
+
 /// The window as the program draws it: the test harness alone puts 8 px around a ui.
 fn whole(ui: &mut egui::Ui, app: &mut PulseApp) {
     let rect = ui.ctx().content_rect();
@@ -54,7 +83,7 @@ pub fn open(mapping: &Mapping, size: egui::Vec2, ready: &str) -> WorkbenchWindow
 
 /// One of the labs in `docs/examples/experiments`.
 pub fn open_lab(lab: &str, mapping: &Mapping, size: egui::Vec2, ready: &str) -> WorkbenchWindow {
-    let manifest = root().join("docs/examples/experiments").join(lab);
+    let manifest = lab_file(lab);
     let map = tempfile::NamedTempFile::new().unwrap();
     serde_json::to_writer(map.as_file(), mapping).unwrap();
     let mut app = PulseApp::new(None);
@@ -65,6 +94,8 @@ pub fn open_lab(lab: &str, mapping: &Mapping, size: egui::Vec2, ready: &str) -> 
         .with_max_steps(30)
         .with_accessibility_check(false)
         .build_ui_state(whole, app);
+    // A picture must not show the folder of this checkout.
+    pulse_ui::write_paths_from(&h.ctx, &root());
     expect(&mut h, ready);
     // A blinking caret would differ from run to run.
     h.ctx
@@ -284,7 +315,7 @@ pub fn proposal(name: &str, copy_seed: bool) -> Proposal {
         }
         mapping.get_mut("seed-data").unwrap().path = data.clone();
     }
-    let manifest = root().join("docs/examples/experiments/history.solution.json");
+    let manifest = lab_file("history.solution.json");
     let workspace = Workspace::load(fs::read_to_string(manifest).unwrap(), &mapping).unwrap();
     let target = FrozenSample::from_experiment(&workspace, "seed-grid", "fine", "S013").unwrap();
     let database = dir.join("checks.sqlite");
