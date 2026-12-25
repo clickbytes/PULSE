@@ -3,7 +3,7 @@
 use super::page_sections;
 use super::{workbench::ClaimKey, *};
 use crate::solution::look;
-use pulse::solution::experiment::Experiment;
+use pulse::solution::experiment::{history::AuthoredRelation, Experiment};
 
 mod picture;
 #[cfg(test)]
@@ -42,15 +42,21 @@ pub(super) fn paths(experiment: &Experiment) -> Vec<Path> {
         .collect()
 }
 
-/// What the history file says that this version of the claim tests, each once.
-pub(super) fn tested(experiment: &Experiment) -> Vec<&str> {
+/// The relations of the history file that say what this version of the claim tests.
+pub(super) fn test_relations<'a>(
+    experiment: &'a Experiment,
+) -> impl Iterator<Item = &'a AuthoredRelation> + 'a {
     let claim = ClaimKey::new(experiment).label();
-    let mut found = Vec::new();
-    let relations = claim_compare::declared(experiment)
+    claim_compare::declared(experiment)
         .into_iter()
         .flat_map(|record| &record.relations)
-        .filter(|relation| relation.role == "tests" && relation.source == claim);
-    for relation in relations {
+        .filter(move |relation| relation.role == "tests" && relation.source == claim)
+}
+
+/// What the history file says that this version of the claim tests, each once.
+pub(super) fn tested(experiment: &Experiment) -> Vec<&str> {
+    let mut found = Vec::new();
+    for relation in test_relations(experiment) {
         let target = relation.target.as_str();
         if !found.contains(&target) {
             found.push(target);
@@ -60,7 +66,7 @@ pub(super) fn tested(experiment: &Experiment) -> Vec<&str> {
 }
 
 /// The key of the record in the project of this experiment that writes down `id`.
-fn written<'a>(w: &'a SolutionView, experiment: &Experiment, id: &str) -> Option<&'a str> {
+pub(super) fn written<'a>(w: &'a SolutionView, experiment: &Experiment, id: &str) -> Option<&'a str> {
     w.view
         .documents
         .iter()
