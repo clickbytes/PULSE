@@ -1,5 +1,6 @@
 //! Durable pointers into a live workspace. Preferences carry only navigation and source identities.
 use super::page_sections::section;
+use super::workbench::ClaimKey;
 use super::*;
 use crate::icons::Icon;
 use crate::solution::look::{
@@ -249,13 +250,21 @@ impl Studio {
         let Some(key) = self.resume_key(w) else {
             return;
         };
-        let Some(saved) = self
-            .prefs
-            .resume
-            .get(&key)
-            .and_then(SavedEntry::known)
-            .cloned()
-        else {
+        let Some(entry) = self.prefs.resume.get(&key) else {
+            let start = Location {
+                node: w.manifest.entry.clone(),
+                ..Location::default()
+            };
+            let claim = w
+                .manifest
+                .experiments
+                .iter()
+                .find_map(|listed| w.view.experiments.get(&listed.id))
+                .map(ClaimKey::new);
+            workbench.open_first_view(start, claim);
+            return;
+        };
+        let Some(saved) = entry.known().cloned() else {
             return;
         };
         if let Some(nav) = saved.navigation(w) {
@@ -306,10 +315,14 @@ impl Studio {
     ) {
         self.error(reason);
         self.resume_fallback = Some(self.nav.current.clone());
-        workbench.open(
-            Page::Workspace(PageKind::Start, self.nav.current.clone()),
-            None,
-        );
+        // A Start tab that is already there is brought to the front, not doubled.
+        let start = workbench
+            .tabs
+            .iter()
+            .find(|page| page.kind() == PageKind::Start)
+            .cloned()
+            .unwrap_or_else(|| Page::Workspace(PageKind::Start, self.nav.current.clone()));
+        workbench.open(start, None);
     }
 
     pub(super) fn remember_workbench(&mut self, w: &Arc<SolutionView>, workbench: &Workbench) {

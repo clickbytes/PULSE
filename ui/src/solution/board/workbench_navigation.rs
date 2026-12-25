@@ -4,7 +4,7 @@ use super::{
     *,
 };
 use crate::solution::workbench_layout::PageKind;
-use pulse::command::Location;
+use pulse::command::{ExperimentFocus, Location};
 use std::{collections::BTreeMap, sync::Weak};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -62,10 +62,11 @@ impl Page {
                 key.sample
             ),
             Self::Run(_, run) => run.run.clone(),
-            Self::Sample(location, _) => location.experiment.as_ref().map_or_else(
-                || PageKind::Data.title(l).into(),
-                |focus| focus.sample.as_deref().unwrap_or(&focus.view).into(),
-            ),
+            Self::Sample(location, _) => location
+                .experiment
+                .as_ref()
+                .and_then(point_or_view)
+                .map_or_else(|| PageKind::Data.title(l).into(), str::to_owned),
             Self::Explorer(target @ TreeTarget::DeclaredData(node, _), _) => {
                 format!(
                     "{} · {}",
@@ -79,10 +80,7 @@ impl Page {
                     PageKind::Formula => {
                         location.experiment.as_ref().map(|focus| focus.id.as_str())
                     }
-                    PageKind::Data => location
-                        .experiment
-                        .as_ref()
-                        .and_then(|e| e.sample.as_deref().or(Some(&e.view))),
+                    PageKind::Data => location.experiment.as_ref().and_then(point_or_view),
                     PageKind::Record => location
                         .document
                         .as_ref()
@@ -151,6 +149,16 @@ impl Page {
             _ => self == other,
         }
     }
+}
+
+/// The point a page of measurements shows, else its view; an empty name is none.
+fn point_or_view(focus: &ExperimentFocus) -> Option<&str> {
+    focus
+        .sample
+        .as_deref()
+        .filter(|sample| !sample.is_empty())
+        .or(Some(focus.view.as_str()))
+        .filter(|id| !id.is_empty())
 }
 
 #[allow(clippy::large_enum_variant)] // one value per frame; boxing buys nothing
@@ -319,6 +327,11 @@ impl Workbench {
                 .rev()
                 .filter_map(|visit| visit.page.as_ref())
                 .find(|page| page.kind() != PageKind::Start)
+                .or_else(|| {
+                    self.tabs
+                        .iter()
+                        .find(|page| page.kind() == PageKind::Claim)
+                })
                 .cloned()
                 .or_else(|| Some(super::pages::native_page(current))),
             Some(page) => Some(page.clone()),
@@ -339,6 +352,14 @@ impl Workbench {
         nav: &Navigation,
     ) {
         self.reconcile(w, nav);
+        // Start stays a tab over a restart; the saved page opens in front of it.
+        self.tab(Page::Workspace(
+            PageKind::Start,
+            Location {
+                node: w.manifest.entry.clone(),
+                ..Location::default()
+            },
+        ));
         if let Some(page) = page {
             self.open(page, None);
         }
@@ -420,6 +441,19 @@ impl Workbench {
         let opened = self.segment.open(Some(page), None, origin);
         self.capture_tree(None);
         opened
+    }
+
+    /// The first view of a lab with nothing saved: a Start tab and a claim tab, the claim
+    /// in front. The page in front is set directly, so there is nothing to go back to.
+    pub(super) fn open_first_view(&mut self, start: Location, claim: Option<ClaimKey>) {
+        let mut front = Page::Workspace(PageKind::Start, start);
+        front.normalize();
+        self.tab(front.clone());
+        if let Some(key) = claim {
+            front = Page::Claim(key);
+            self.tab(front.clone());
+        }
+        self.segment.current.page = Some(front);
     }
 
     pub(super) fn capture_tree(&mut self, origin: Option<&ReturnFocus>) {
