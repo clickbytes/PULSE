@@ -6,7 +6,6 @@ use eframe::egui::{vec2, Color32, Pos2, Rect, Shape, Stroke, Ui};
 pub(in crate::solution) enum Sign {
     Above,
     Tension,
-    Affected,
     Changed,
     Missing,
     Within,
@@ -14,27 +13,8 @@ pub(in crate::solution) enum Sign {
     NotApplicable,
     Declared,
     Stale,
-    Error,
     Warning,
     Info,
-}
-
-impl Sign {
-    pub const ALL: [Sign; 13] = [
-        Self::Above,
-        Self::Tension,
-        Self::Affected,
-        Self::Changed,
-        Self::Missing,
-        Self::Within,
-        Self::NotRun,
-        Self::NotApplicable,
-        Self::Declared,
-        Self::Stale,
-        Self::Error,
-        Self::Warning,
-        Self::Info,
-    ];
 }
 
 const DIAMOND: [(f32, f32); 4] = [(12.0, 3.0), (21.0, 12.0), (12.0, 21.0), (3.0, 12.0)];
@@ -71,7 +51,6 @@ pub(in crate::solution) fn sign(ui: &Ui, rect: Rect, sign: Sign, color: Color32)
     match sign {
         Sign::Above => filled(&[(12.0, 4.5), (20.5, 19.5), (3.5, 19.5)]),
         Sign::Tension => filled(&DIAMOND),
-        Sign::Affected => outline(&DIAMOND),
         Sign::Changed => dot((12.0, 12.0), 5.5),
         Sign::Missing => {
             dot((12.0, 12.0), 11.0);
@@ -93,11 +72,6 @@ pub(in crate::solution) fn sign(ui: &Ui, rect: Rect, sign: Sign, color: Color32)
             circle(8.0);
             let half: Vec<_> = arc(90.0, 270.0).collect();
             filled(&half);
-        }
-        Sign::Error => {
-            circle(9.0);
-            line((9.0, 9.0), (15.0, 15.0));
-            line((15.0, 9.0), (9.0, 15.0));
         }
         Sign::Warning => {
             outline(&[(12.0, 3.0), (22.0, 21.0), (2.0, 21.0)]);
@@ -124,7 +98,21 @@ mod tests {
             .with_context_setup(crate::theme::apply)
             .with_pixels_per_point(2.0)
             .build_ui(|ui| {
-                for each in Sign::ALL {
+                use Sign::*;
+                let all = [
+                    Above,
+                    Tension,
+                    Changed,
+                    Missing,
+                    Within,
+                    NotRun,
+                    NotApplicable,
+                    Declared,
+                    Stale,
+                    Warning,
+                    Info,
+                ];
+                for each in all {
                     for side in [12.0, 24.0] {
                         let (rect, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
                         sign(ui, rect, each, theme::ROSE());

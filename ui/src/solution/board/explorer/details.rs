@@ -645,11 +645,21 @@ fn draw_actions(
     target: &TreeTarget,
 ) -> Option<(TreeTarget, Action, egui::Id)> {
     let mut invoked = None;
+    // A folder says what the two actions do to it; their names stay those of every item.
+    let folder = matches!(target, TreeTarget::Binding(..));
+    let (open, setup) = if folder {
+        (
+            l.t("Show its files", "Pokaż jego pliki"),
+            l.t("Choose another folder", "Wybierz inny folder"),
+        )
+    } else {
+        (l.t("Open", "Otwórz"), l.t("Setup", "Konfiguracja"))
+    };
     ui.horizontal_wrapped(|ui| {
         for (action, label, name) in [
             (
                 Action::Open,
-                l.t("Open", "Otwórz"),
+                open,
                 l.t("Open selected item", "Otwórz wybraną pozycję"),
             ),
             (
@@ -669,7 +679,7 @@ fn draw_actions(
             ),
             (
                 Action::Setup,
-                l.t("Setup", "Konfiguracja"),
+                setup,
                 l.t("Open source setup", "Otwórz konfigurację źródła"),
             ),
         ] {

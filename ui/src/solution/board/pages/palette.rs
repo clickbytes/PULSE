@@ -148,7 +148,7 @@ pub(in crate::solution::board) fn palette_items(
                 Some(stands) => format!("{detail} · {stands}"),
                 None => detail.clone(),
             };
-            let shown = rows::page(l, experiment, &page);
+            let shown = rows::page(l, experiment, &page, project);
             let mut aliases = format!("{} · {}", key.label(), page.kind().title(Lang(!l.0)));
             if let Some(shown) = &shown {
                 aliases = format!("{aliases} · {}", shown.label);

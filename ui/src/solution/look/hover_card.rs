@@ -109,7 +109,7 @@ fn top(ui: &mut Ui, head: &Head<'_>) {
         title.size(),
     );
     ui.painter().galley(title_rect.min, title, theme::TEXT());
-    let id = ui.id().with("hover-card-head");
+    let id = ui.scope_id().with("hover-card-head");
     ui.interact(kind_rect, id.with("kind"), Sense::hover())
         .widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, head.kind));
     let response = ui.interact(title_rect, id.with("title"), Sense::hover());

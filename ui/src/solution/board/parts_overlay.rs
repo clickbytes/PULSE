@@ -229,7 +229,14 @@ fn label(ui: &mut Ui, l: Lang, part: PartId, rect: Rect, taken: &mut Vec<Rect>) 
         .sum::<f32>()
         - GAP;
     let size = vec2(width, height) + Vec2::splat(2. * PAD);
-    let at = place(screen, taken, rect.min + Vec2::splat(PAD), size);
+    // A bar is too thin to hold its card, which then stands beside the middle of it.
+    let wanted = match part {
+        PartId::TopBar => pos2(rect.center().x - size.x / 2., rect.max.y + PAD),
+        PartId::Status => pos2(rect.center().x - size.x / 2., rect.min.y - size.y - PAD),
+        PartId::Rail => pos2(rect.max.x + PAD, rect.center().y - size.y / 2.),
+        PartId::Panel(_) | PartId::Page(_) => rect.min + Vec2::splat(PAD),
+    };
+    let at = place(screen.shrink(PAD), taken, wanted, size);
     taken.push(at);
     ui.painter().rect_filled(at, 3., theme::ACCENT_SOFT());
     ui.painter()

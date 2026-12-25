@@ -1,5 +1,5 @@
 //! Files is a projection of captured source inventories, scoped by manifest bindings.
-use super::{Node, SolutionView, TreeTarget};
+use super::{actions::declared_keys, Node, SolutionView, TreeTarget};
 use pulse::solution::{Kind, Node as ManifestNode, Provider, Role};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -238,6 +238,26 @@ pub(super) fn directory_status<'a>(
     path: &str,
 ) -> Option<SourceStatus<'a>> {
     is_bound(w, project, repo, path).then(|| scope_status(w, repo, path))
+}
+
+/// How many files a bound folder holds, and how many of them the project reads.
+pub(super) fn file_counts(
+    w: &SolutionView,
+    project: &str,
+    repo: &str,
+    root: &str,
+) -> Option<(usize, usize)> {
+    w.receipt.versions.get(repo)?;
+    let mut counts = (0, 0);
+    for (path, _) in paths_in(w, repo, root) {
+        counts.0 += 1;
+        if !file_uses(w, project, repo, path).is_empty()
+            || !declared_keys(w, project, repo, path).is_empty()
+        {
+            counts.1 += 1;
+        }
+    }
+    Some(counts)
 }
 
 /// A disappeared source can still have inventory in the captured revision.

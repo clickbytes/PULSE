@@ -12,9 +12,6 @@ const TRACKING: f32 = 0.2;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::solution) enum Origin {
-    Static,
-    Simulated,
-    Recorded,
     Computed,
     Declared,
     Absent,
@@ -23,9 +20,7 @@ pub(in crate::solution) enum Origin {
 impl Origin {
     fn ink(self) -> Ink {
         match self {
-            Self::Static | Self::Absent => Ink::Muted,
-            Self::Simulated => Ink::Amber,
-            Self::Recorded => Ink::Green,
+            Self::Absent => Ink::Muted,
             Self::Computed => Ink::Blue,
             Self::Declared => Ink::Accent,
         }

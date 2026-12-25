@@ -10,8 +10,9 @@ use pulse::{
     },
     verification::{CheckResult, Decision, Task},
 };
-use wording::{body, draw, group_title, line, tally};
+use wording::{body, draw, group_title, tally};
 
+mod results;
 #[cfg(test)]
 mod tests;
 mod wording;
@@ -339,51 +340,24 @@ pub(super) fn show_panel(b: &mut Board<'_>, ui: &mut Ui) {
     for (group, members) in &groups[widgets::page(ui, l, "check-groups", groups.len())] {
         let title = group_title(b, members[0]);
         ui.push_id(("check-group", group), |ui| {
-            widgets::folding(title).default_open(true).show(ui, |ui| {
+            // One line, the whole name on hover.
+            let header = egui::CollapsingHeader::new(&title)
+                .wrap_mode(egui::TextWrapMode::Truncate)
+                .default_open(true);
+            let shown = header.show(ui, |ui| {
                 let range = widgets::page(ui, l, ("check-rows", group), members.len());
                 for row in &members[range] {
                     row_scope(ui, Panel::Checks, row, |ui| draw(b, ui, row, Panel::Checks));
                 }
             });
+            shown.header_response.on_hover_text(&title);
         });
     }
     footer(b, ui);
 }
 
 pub(super) fn show_results(b: &mut Board<'_>, ui: &mut Ui) {
-    let mut rows = rows(b);
-    header(b, ui, &rows);
-    // Over the limit first, then what waits for a decision.
-    rows.sort_by_key(|row| (row.status != Status::Over, !row.waiting(), row.status));
-    table(b, ui, &rows);
-    // Under the table, so that the results are in sight in a low panel.
-    database_note(b, ui);
-    footer(b, ui);
-}
-
-/// One line per check. The chosen one, at first the first one, shows the rest under its line;
-/// a check of the local database always does, because it has things to do.
-fn table(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
-    let l = b.l;
-    let slot = egui::Id::unique("check-results-chosen");
-    let chosen: Option<egui::Id> = ui.data(|data| data.get_temp(slot));
-    let chosen = chosen.filter(|id| rows.iter().any(|row| row.id(Panel::Results) == *id));
-    let range = widgets::page(ui, l, "check-results", rows.len());
-    let start = range.start;
-    for (index, row) in rows[range].iter().enumerate() {
-        row_scope(ui, Panel::Results, row, |ui| {
-            let id = row.id(Panel::Results);
-            let open = chosen.map_or(start + index == 0, |chosen| chosen == id);
-            let name = format!("{} · {}", group_title(b, row), row.subject(l));
-            let head = line(ui, l, &name, &row.result(l), row, true);
-            if head.clicked() {
-                ui.data_mut(|data| data.insert_temp(slot, id));
-            }
-            if open || row.local.is_some() {
-                ui.indent("check", |ui| body(b, ui, row, Panel::Results));
-            }
-        });
-    }
+    results::show(b, ui);
 }
 
 fn header(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
@@ -407,7 +381,9 @@ fn header(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
             "W granicy w sprawdzonych punktach nie znaczy, że wszędzie.",
         ),
     );
-    only_declared(b, ui);
+    if let Some(words) = only_declared(b) {
+        ui.weak(words);
+    }
     if rows.is_empty() {
         ui.label(l.t(
             "No checks for the selected part of the lab.",
@@ -418,7 +394,7 @@ fn header(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
 
 /// What the history file only says was run, and what it says a claim tests without a record.
 /// Neither is a check PULSE made, so they are counted apart.
-fn only_declared(b: &Board<'_>, ui: &mut Ui) {
+fn only_declared(b: &Board<'_>) -> Option<String> {
     let l = b.l;
     let mut runs = 0;
     let mut not_run = 0;
@@ -444,8 +420,8 @@ fn only_declared(b: &Board<'_>, ui: &mut Ui) {
             })
             .count();
     }
-    if runs + not_run > 0 {
-        ui.weak(format!(
+    (runs + not_run > 0).then(|| {
+        format!(
             "{}: {runs} · {}: {not_run}",
             l.t(
                 "Only described runs, not run by PULSE",
@@ -455,8 +431,8 @@ fn only_declared(b: &Board<'_>, ui: &mut Ui) {
                 "Tests with no record, not run",
                 "Testy bez zapisu, nieuruchomione"
             )
-        ));
-    }
+        )
+    })
 }
 
 fn database_note(b: &mut Board<'_>, ui: &mut Ui) {

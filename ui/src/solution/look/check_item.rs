@@ -45,7 +45,7 @@ pub(in crate::solution) fn check_item(ui: &mut Ui, item: &CheckItem<'_>) -> Resp
     let reserved = if item.detail.is_empty() {
         0.0
     } else {
-        (width_of(ui, item.detail, font(DETAIL, false)) + GAP).min((width - lead - RIGHT) * 0.4)
+        (width_of(ui, item.detail, font(DETAIL, false)) + GAP).min((width - lead - RIGHT) * 0.6)
     };
     let room = width - lead - RIGHT - reserved;
     let lines = (item.wrap && width_of(ui, item.name, font(NAME, false)) > room)

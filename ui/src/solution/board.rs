@@ -463,7 +463,7 @@ impl Studio {
                         ui,
                         l,
                         egui::Id::unique(("editor-tab", key)),
-                        PageKind::Record,
+                        crate::solution::workbench_palette::kind_look(PageKind::Record),
                         &label,
                         &label,
                         active,
@@ -509,7 +509,7 @@ impl Studio {
                     ui,
                     l,
                     egui::Id::unique(("editor-tab", "workbench", index)),
-                    tab.kind(),
+                    editor_strip::page_look(w, tab),
                     spoken.as_deref().unwrap_or(&title),
                     &name,
                     active,
@@ -1091,6 +1091,12 @@ impl Studio {
             .as_ref()
             .map_or_else(|| pages::native_page(&self.nav.current).kind(), Page::kind);
         help_page::track(ui.ctx(), center_kind, b.tree_selection.as_ref());
+        // With no tab in front a project shows its measurements, and the window parts name those.
+        let shown_kind = if active_tab.is_none() && center_kind == PageKind::Project {
+            PageKind::Data
+        } else {
+            center_kind
+        };
         if narrow {
             let size = ui.available_size();
             // The status line stands under the part, one gap further down.
@@ -1103,7 +1109,7 @@ impl Studio {
             } else if right && enlarged == Some(Place::Right) {
                 PartId::Panel(window.active(Place::Right))
             } else {
-                PartId::Page(center_kind)
+                PartId::Page(shown_kind)
             };
             let area = ui.allocate_ui_with_layout(
                 egui::vec2(size.x, height),
@@ -1242,7 +1248,7 @@ impl Studio {
                 page_sections::primary(&mut main, |ui| {
                     content(ui, &mut b, &mut self.lists, &mut self.comparison)
                 });
-                parts.push((PartId::Page(center_kind), first));
+                parts.push((PartId::Page(shown_kind), first));
                 if let (Some(rect), Some(item)) = (second, &workbench.split) {
                     ui.painter().vline(
                         rect.left() - 0.5,
@@ -1808,9 +1814,6 @@ impl Studio {
         self.workbench = workbench;
     }
 }
-/// The row of open pages above the pages.
-const TAB_STRIP: f32 = 32.;
-const PAGE_MARGIN: egui::Vec2 = egui::vec2(14., 8.);
 
 /// Where the places of the research window stand, for what the layout shows.
 fn frame_of(
@@ -1859,7 +1862,7 @@ fn hidden_bottom(narrow: bool, action: LayoutCommand, window: &workbench_layout:
 fn region(ui: &mut Ui, salt: &str, rect: egui::Rect, margin: egui::Vec2) -> Ui {
     let mut child = ui.new_child(
         egui::UiBuilder::new()
-            .scope_id(ui.id().with(("place", salt)))
+            .scope_id(ui.scope_id().with(("place", salt)))
             .max_rect(rect.shrink2(margin))
             .layout(egui::Layout::top_down(egui::Align::Min)),
     );
@@ -1878,10 +1881,14 @@ fn padded(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 fn tab_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     egui::ScrollArea::horizontal()
         .id_salt("compact-tabs")
-        .max_height(30.)
+        .max_height(crate::solution::look::editor_tab::HEIGHT)
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            ui.horizontal(add);
+            ui.horizontal(|ui| {
+                // The row is as tall as a tab from the start, so what comes first sits level with it.
+                ui.set_min_height(crate::solution::look::editor_tab::HEIGHT);
+                add(ui)
+            });
         });
 }
 

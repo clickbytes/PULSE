@@ -6,7 +6,6 @@ use eframe::egui::{pos2, vec2, Rect};
 #[cfg(test)]
 mod tests;
 
-pub(in crate::solution) const TITLE: f32 = 36.0;
 pub(in crate::solution) const RAIL: f32 = 64.0;
 pub(in crate::solution) const STATUS: f32 = 22.0;
 pub(in crate::solution) const LINE: f32 = 1.0;
@@ -18,8 +17,6 @@ pub(in crate::solution) const CENTER_LEAST: f32 = 320.0;
 #[derive(Clone, Copy, Debug, Default)]
 pub(in crate::solution) struct Open {
     pub narrow: bool,
-    /// The height the top bar takes here; zero when it is drawn elsewhere.
-    pub title: f32,
     pub status: f32,
     pub left: Option<f32>,
     pub right: Option<f32>,
@@ -33,7 +30,6 @@ pub(in crate::solution) struct Open {
 /// Every rectangle is what its place may draw in: the lines lie outside them.
 #[derive(Clone, Debug)]
 pub(in crate::solution) struct Frame {
-    pub title: Rect,
     pub rail: Rect,
     pub left: Option<Rect>,
     pub center: Option<Rect>,
@@ -48,21 +44,14 @@ fn part(left: f32, top: f32, right: f32, bottom: f32) -> Rect {
 }
 
 pub(in crate::solution) fn frame(window: Rect, open: &Open) -> Frame {
-    let title = part(
-        window.left(),
-        window.top(),
-        window.right(),
-        window.top() + open.title,
-    );
     let status = part(
         window.left(),
-        (window.bottom() - open.status).max(title.bottom()),
+        (window.bottom() - open.status).max(window.top()),
         window.right(),
         window.bottom(),
     );
-    let middle = part(window.left(), title.bottom(), window.right(), status.top());
+    let middle = part(window.left(), window.top(), window.right(), status.top());
     let mut frame = Frame {
-        title,
         rail: Rect::from_min_size(middle.min, vec2(0.0, 0.0)),
         left: None,
         center: None,

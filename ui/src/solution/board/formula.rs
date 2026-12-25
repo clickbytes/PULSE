@@ -19,7 +19,7 @@ pub(super) fn location(exp: &Experiment) -> Location {
 
 pub(super) fn open_button(ui: &mut Ui, l: Lang, exp: &Experiment) -> Option<(Page, egui::Id)> {
     let words = l.t("Open formula", "Otwórz formułę");
-    let response = look::button(ui, words, look::ButtonStyle::Soft);
+    let response = look::button(ui, words, look::ButtonStyle::Outline);
     response.clicked().then(|| {
         (
             Page::Workspace(PageKind::Formula, location(exp)),

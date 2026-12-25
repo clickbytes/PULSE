@@ -18,7 +18,8 @@ fn strip(front: usize) -> Harness<'static, usize> {
                             let name = format!("Page number {index}");
                             let id = egui::Id::unique(("editor-tab", index));
                             let on = index == *front;
-                            tab(ui, Lang(false), id, PageKind::Claim, &name, &name, on);
+                            let look = kind_look(PageKind::Claim);
+                            tab(ui, Lang(false), id, look, &name, &name, on);
                         }
                     },
                     |_| {},

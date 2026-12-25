@@ -10,6 +10,7 @@ use crate::solution::look::{view_pane, Ink};
 
 mod links;
 mod point;
+mod sources;
 
 /// What the pane is about, and whether it was taken from the open page.
 pub(in crate::solution::board) fn pane(b: &mut Board<'_>, ui: &mut Ui) {
@@ -47,12 +48,27 @@ fn followed(b: &Board<'_>) -> TreeTarget {
 fn item(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, follows: bool) {
     let (l, w) = (b.l, b.w);
     let data = resolve(l, w, target);
-    head(b, ui, target, &data.kind);
+    let place = match target {
+        TreeTarget::Binding(project, ..) => Some(format!(
+            "{} {}",
+            l.t("Folder in", "Folder w"),
+            title(l, w, &TreeTarget::Study(project.clone()))
+        )),
+        _ => None,
+    };
+    head(b, ui, target, place.as_deref().unwrap_or(&data.kind));
     match target {
         TreeTarget::Lab | TreeTarget::Study(_) => {
             glance(b, ui, target, &data, follows);
         }
         _ => about(b, ui, target, &data, follows),
+    }
+    match target {
+        TreeTarget::Binding(project, repo, root) => {
+            sources::folder(ui, l, w, project, repo, root);
+        }
+        TreeTarget::File(project, repo, path) => sources::file(ui, l, w, project, repo, path),
+        _ => {}
     }
     trust::section(b, ui, target);
     if let TreeTarget::Finding(key, finding) = target {
@@ -68,35 +84,8 @@ fn item(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, follows: bool) {
             b.detail_action = Some((target, action));
         }
     } else {
-        followed_actions(b, ui, target);
+        sources::followed_actions(b, ui, target);
     }
-}
-
-/// The lab and a project lead to their overview, and a project to its files.
-fn followed_actions(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget) {
-    let (l, w) = (b.l, b.w);
-    let (overview, files) = match target {
-        TreeTarget::Lab => (
-            l.t("Open the lab overview", "Otwórz przegląd laboratorium"),
-            None,
-        ),
-        TreeTarget::Study(node) => (
-            l.t("Open the overview", "Otwórz przegląd"),
-            files::bindings(w, node).into_iter().next(),
-        ),
-        _ => return,
-    };
-    look::row::tools(ui, |ui| {
-        if look::button(ui, overview, look::ButtonStyle::Soft).clicked() {
-            b.detail_action = Some((target.clone(), Action::Open));
-        }
-        if let Some(binding) = files {
-            let words = l.t("Show its files", "Pokaż jego pliki");
-            if look::button(ui, words, look::ButtonStyle::Soft).clicked() {
-                b.detail_action = Some((binding.target, Action::Open));
-            }
-        }
-    });
 }
 
 /// A file or folder is its path, revision and stamp; elsewhere they are folded away.
@@ -179,6 +168,16 @@ fn pills(b: &Board<'_>, target: &TreeTarget) -> Vec<(String, Ink)> {
             if binding_availability(w, repo, root) == Some(false) =>
         {
             pills.push((l.t("Not found", "Nie znaleziono").to_owned(), Ink::Amber));
+        }
+        TreeTarget::Binding(_, repo, root) if binding_availability(w, repo, root) == Some(true) => {
+            pills.push((l.t("Found", "Znaleziono").to_owned(), Ink::Muted));
+        }
+        // A loaded experiment's data passed the fingerprint check of its description file.
+        TreeTarget::File(project, repo, path)
+            if sources::measured(w, project, repo, path).is_some() =>
+        {
+            let words = l.t("Matches its description", "Zgodny z opisem");
+            pills.push((words.to_owned(), Ink::Muted));
         }
         _ => {}
     }

@@ -5,8 +5,6 @@ use eframe::egui::{vec2, Align, Layout, Margin};
 const LINE_PAD: i8 = 10;
 const LINE_GAP: f32 = 8.0;
 const STRIP_GAP: f32 = 6.0;
-const HEAD_X: i8 = 16;
-const HEAD_Y: i8 = 12;
 const TOOLS_GAP: f32 = 10.0;
 
 /// The widest a part may be: the whole row in a wrapping row, what is left in any other.
@@ -51,18 +49,6 @@ pub(in crate::solution) fn line(
     right: impl FnOnce(&mut Ui),
 ) -> Response {
     let frame = egui::Frame::new().inner_margin(Margin::symmetric(0, LINE_PAD));
-    band(ui, frame, left, right)
-}
-
-/// `.row.head`: the raised row on top of a list.
-pub(in crate::solution) fn head(
-    ui: &mut Ui,
-    left: impl FnOnce(&mut Ui),
-    right: impl FnOnce(&mut Ui),
-) -> Response {
-    let frame = egui::Frame::new()
-        .fill(theme::RAISED())
-        .inner_margin(Margin::symmetric(HEAD_X, HEAD_Y));
     band(ui, frame, left, right)
 }
 

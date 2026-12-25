@@ -1,6 +1,7 @@
 //! "Ready to hand over?": what in this read still stands open, project by project.
 use super::super::review_queue::kept;
 use super::*;
+use crate::icons::Icon;
 use experiment::Experiment;
 
 pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
@@ -50,46 +51,49 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         let gaps = of(problems::Family::Record);
         let open = !decisions.is_empty() || !gaps.is_empty();
         ui.push_id(("handover", node), |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.strong(format!(
-                    "{} · {} · {}",
-                    l.t("Ready to hand over?", "Gotowe do przekazania?"),
-                    b.title(node),
-                    claims.join(", ")
-                ));
-                let (words, ink) = if open {
-                    (l.t("not ready", "niegotowe"), look::Ink::Amber)
-                } else {
-                    (
-                        l.t("nothing open found", "nie znaleziono otwartych spraw"),
-                        look::Ink::Muted,
-                    )
-                };
-                look::pill(ui, words, ink);
-            });
-            if !decisions.is_empty() {
-                let line = format!(
-                    "{}: {}",
-                    l.t("Needs your decision", "Wymaga twojej decyzji"),
-                    decisions.len()
-                );
-                let titles: Vec<_> = decisions.iter().map(|row| row.title.as_str()).collect();
-                ui.label(line).on_hover_text(titles.join("\n"));
-                for title in titles {
-                    ui.weak(format!("– {title}"));
-                }
+            let head = format!(
+                "{} · {} · {}",
+                l.t("Ready to hand over?", "Gotowe do przekazania?"),
+                b.title(node),
+                claims.join(", ")
+            );
+            let (words, ink) = if open {
+                (l.t("not ready", "niegotowe"), look::Ink::Amber)
+            } else {
+                (
+                    l.t("nothing open found", "nie znaleziono otwartych spraw"),
+                    look::Ink::Muted,
+                )
+            };
+            item(
+                ui,
+                Icon::Queue,
+                look::Ink::Muted,
+                Some((words, ink)),
+                |ui| {
+                    ui.strong(head);
+                },
+            );
+            let waits = l.t("needs your decision", "wymaga twojej decyzji");
+            for row in &decisions {
+                let pill = Some((waits, look::Ink::Claim));
+                item(ui, Icon::Alert, look::Ink::Amber, pill, |ui| {
+                    ui.label(&row.title);
+                });
             }
             if !gaps.is_empty() {
                 let titles: Vec<_> = gaps.iter().map(|row| row.title.as_str()).collect();
-                ui.label(format!(
-                    "{}: {}",
-                    l.t(
-                        "Gaps in the record that stay open",
-                        "Braki w zapisie, które zostają"
-                    ),
-                    gaps.len()
-                ))
-                .on_hover_text(titles.join("\n"));
+                item(ui, Icon::Alert, look::Ink::Amber, None, |ui| {
+                    ui.label(format!(
+                        "{}: {}",
+                        l.t(
+                            "Gaps in the record that stay open",
+                            "Braki w zapisie, które zostają"
+                        ),
+                        gaps.len()
+                    ))
+                    .on_hover_text(titles.join("\n"));
+                });
             }
             described(ui, l, experiments);
             if !open {
@@ -98,9 +102,31 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
                     "To nie dowodzi, że teza jest prawdziwa.",
                 ));
             }
-            look::hairline(ui);
         });
     }
+}
+
+/// A row of the list: a sign, the words, and a pill at the right.
+fn item(
+    ui: &mut Ui,
+    icon: Icon,
+    ink: look::Ink,
+    pill: Option<(&str, look::Ink)>,
+    words: impl FnOnce(&mut Ui),
+) {
+    look::row::line(
+        ui,
+        |ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(15.0, 15.0), egui::Sense::hover());
+            crate::icons::paint(ui, icon, rect, ink.color());
+            words(ui);
+        },
+        |ui| {
+            if let Some((words, ink)) = pill {
+                look::pill(ui, words, ink);
+            }
+        },
+    );
 }
 
 /// The results the history file names, whose runs PULSE did not see.
@@ -113,16 +139,17 @@ fn described(ui: &mut Ui, l: Lang, experiments: &[&Experiment]) {
     if results.is_empty() {
         return;
     }
-    ui.horizontal_wrapped(|ui| {
-        ui.label(format!(
-            "{}: {}. {}",
-            l.t("Results in the history file", "Wyniki w pliku historii"),
-            results.join(", "),
-            l.t(
-                "Their runs are only described.",
-                "Ich przebiegi są tylko opisane."
-            )
-        ));
+    let line = format!(
+        "{}: {}. {}",
+        l.t("Results in the history file", "Wyniki w pliku historii"),
+        results.join(", "),
+        l.t(
+            "Their runs are only described.",
+            "Ich przebiegi są tylko opisane."
+        )
+    );
+    item(ui, Icon::History, look::Ink::Muted, None, |ui| {
+        ui.label(line);
         let words = l.t("only described", "tylko opisane");
         look::origin(ui, look::Origin::Declared, words);
     });

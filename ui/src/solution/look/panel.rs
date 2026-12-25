@@ -44,7 +44,7 @@ pub(in crate::solution) fn head<R>(
     tools: impl FnOnce(&mut Ui) -> R,
 ) -> (Option<usize>, R) {
     let width = ui.available_width();
-    let known = ui.data(|data| data.get_temp::<f32>(ui.id().with("panel-tools")));
+    let known = ui.data(|data| data.get_temp::<f32>(ui.scope_id().with("panel-tools")));
     let room = (width - PAD_LEFT - PAD_RIGHT - known.unwrap_or(TOOLS) - GAP).max(TAB_LEAST);
     let naturals: Vec<f32> = tabs.iter().map(|tab| natural(ui, tab).min(room)).collect();
     let widths = fit(&naturals, GAP, room, TAB_LEAST);
@@ -106,7 +106,7 @@ fn natural(ui: &Ui, tab: &Tab<'_>) -> f32 {
 }
 
 fn show_tab(ui: &mut Ui, rect: Rect, index: usize, tab: &Tab<'_>) -> Response {
-    let id = ui.id().with(("panel-tab", index, tab.name));
+    let id = ui.scope_id().with(("panel-tab", index, tab.name));
     let response = crate::widgets::reveal_focus(ui.interact(rect, id, Sense::click()));
     let ink = if tab.active || response.hovered() {
         theme::TEXT()

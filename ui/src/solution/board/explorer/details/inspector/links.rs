@@ -26,7 +26,11 @@ pub(super) fn show(
             .collect(),
         _ => Vec::new(),
     };
-    if links.is_empty() && exp.is_none() && !projects && claims.is_empty() {
+    let folder_of = match target {
+        TreeTarget::Binding(project, ..) => Some(project),
+        _ => None,
+    };
+    if links.is_empty() && exp.is_none() && !projects && claims.is_empty() && folder_of.is_none() {
         return None;
     }
     // The counts of the lab and of a project end with their own line.
@@ -45,6 +49,11 @@ pub(super) fn show(
             line(ui, l.t("contains", "zawiera"), &node.name, to, &mut picked);
         }
         return picked;
+    }
+    if let Some(project) = folder_of {
+        let to = TreeTarget::Study(project.clone());
+        let name = title(l, w, &to);
+        line(ui, l.t("used by", "używa go"), &name, to, &mut picked);
     }
     for key in claims {
         let Some(exp) = key.resolve(w) else {

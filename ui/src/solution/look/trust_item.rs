@@ -18,8 +18,6 @@ const NOTE: f32 = 12.0;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::solution) enum Trust {
     Recorded,
-    Computed,
-    Declared,
     NotRecorded,
     NotApplicable,
     Warn,
@@ -29,8 +27,6 @@ impl Trust {
     fn sign(self) -> (Sign, Option<Ink>) {
         match self {
             Self::Recorded => (Sign::Within, Some(Ink::Green)),
-            Self::Computed => (Sign::Within, Some(Ink::Blue)),
-            Self::Declared => (Sign::Declared, Some(Ink::Accent)),
             Self::NotRecorded => (Sign::NotRun, None),
             Self::NotApplicable => (Sign::NotApplicable, None),
             Self::Warn => (Sign::Tension, Some(Ink::Amber)),

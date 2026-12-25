@@ -32,7 +32,7 @@ pub(in crate::solution) fn top<T, U>(
     let inner = Rect::from_min_max(rect.min, pos2(rect.right(), rect.bottom() - 1.0));
     // The tabs are laid first so that Tab reaches them first; the tools take the room they took
     // the frame before.
-    let id = ui.id().with((key, "tools-width"));
+    let id = ui.scope_id().with((key, "tools-width"));
     let used: f32 = ui.data(|data| data.get_temp(id)).unwrap_or(0.0);
     let strip = Rect::from_min_max(
         inner.min,
@@ -63,7 +63,7 @@ pub(in crate::solution) fn top<T, U>(
     more_marks(
         ui,
         area.inner_rect,
-        area.state.offset().x,
+        area.state.clamped_offset().x,
         area.content_size.x,
     );
     let shown = area.inner;

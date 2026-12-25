@@ -65,7 +65,11 @@ pub(in crate::solution) fn head<R>(
     let size = words.size();
     put(ui, inner.left(), inner.center().y, words);
     let at = Rect::from_min_size(pos2(inner.left(), inner.center().y - size.y / 2.0), size);
-    let response = ui.interact(at, ui.id().with(("side-title", title)), Sense::hover());
+    let response = ui.interact(
+        at,
+        ui.scope_id().with(("side-title", title)),
+        Sense::hover(),
+    );
     response.widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, title));
     if cut {
         response.on_hover_text(title);

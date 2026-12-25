@@ -9,9 +9,6 @@ const LINE: f32 = 17.0;
 const RADIUS: u8 = 4;
 const GAP: f32 = 7.0;
 const ICON: f32 = 17.0;
-/// The small button of a head: a square with a smaller drawing.
-const SQUARE: f32 = 22.0;
-const SMALL_ICON: f32 = 15.0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::solution) enum ButtonStyle {
@@ -124,22 +121,6 @@ fn draw(
     crate::widgets::reveal_focus(response).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// `.button.icon` of a head. `name` says what it does.
-pub(in crate::solution) fn icon_button(ui: &mut Ui, icon: Icon, name: &str) -> Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(SQUARE, SQUARE), Sense::click());
-    let hot = ui.is_enabled() && response.hovered();
-    if hot {
-        ui.painter()
-            .rect_filled(rect, CornerRadius::same(RADIUS), theme::HOVER());
-    }
-    let at = Rect::from_center_size(rect.center(), vec2(SMALL_ICON, SMALL_ICON));
-    let ink = if hot { theme::TEXT() } else { theme::TEXT_2() };
-    icons::paint(ui, icon, at, ink);
-    response.widget_info(|| WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), name));
-    ring(ui, &response, RADIUS);
-    crate::widgets::reveal_focus(response).on_hover_text(name)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,7 +140,6 @@ mod tests {
                 button(ui, "Open", ButtonStyle::Soft);
                 button(ui, "History", ButtonStyle::Link);
                 toggle_button(ui, "Chosen", true);
-                icon_button(ui, Icon::Search, "Find");
                 button(ui, &words, ButtonStyle::Outline);
             });
         h.run();
@@ -167,7 +147,6 @@ mod tests {
         h.get_by_role_and_label(egui::accesskit::Role::Link, "History");
         let chosen = h.get_by_label("Chosen").accesskit_node().toggled();
         assert_eq!(chosen, Some(egui::accesskit::Toggled::True));
-        assert_eq!(h.get_by_label("Find").rect().size(), vec2(SQUARE, SQUARE));
         assert!(h.get_by_label(&long).rect().right() <= 240.0);
     }
 }

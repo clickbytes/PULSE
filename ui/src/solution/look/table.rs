@@ -1,12 +1,17 @@
 //! A table of records (Table.css): a raised head, a line under every row, the picked row filled.
 //! A table wider than its place scrolls sideways.
 use super::row_parts::{cut, ground, put, say, width_of};
+use super::sign::{sign, Sign};
 use super::*;
 use eframe::egui::{self, pos2, vec2, Rect, Sense, Ui, WidgetInfo};
 
 pub(in crate::solution) const ROW_HEIGHT: f32 = 31.0;
 const PAD: f32 = 8.0;
 const TEXT: f32 = 12.0;
+const SIGN: f32 = 13.0;
+const SIGN_ROOM: f32 = 19.0;
+/// A column is not cut narrower than this; the table scrolls instead.
+const NARROWEST: f32 = 110.0;
 
 pub(in crate::solution) struct Column<'a> {
     pub title: &'a str,
@@ -17,6 +22,8 @@ pub(in crate::solution) struct Column<'a> {
 pub(in crate::solution) struct Cell<'a> {
     pub words: &'a str,
     pub ink: Option<Ink>,
+    /// Drawn before the words. The words say the same thing for a reader who cannot see it.
+    pub sign: Option<(Sign, Ink)>,
 }
 
 /// Returns the row that was clicked.
@@ -34,7 +41,10 @@ pub(in crate::solution) fn table(
             let head = width_of(ui, column.title, font(TEXT, true));
             rows.iter()
                 .filter_map(|row| row.get(at))
-                .map(|cell| width_of(ui, cell.words, font(TEXT, false)))
+                .map(|cell| {
+                    let lead = if cell.sign.is_some() { SIGN_ROOM } else { 0.0 };
+                    width_of(ui, cell.words, font(TEXT, false)) + lead
+                })
                 .fold(head, f32::max)
                 + 2.0 * PAD
         })
@@ -44,6 +54,20 @@ pub(in crate::solution) fn table(
     if total < room && total > 0.0 {
         let spare = (room - total) / widths.len() as f32;
         widths.iter_mut().for_each(|width| *width += spare);
+    }
+    // The widest column gives way first; what is cut is told on hover.
+    let mut excess = widths.iter().sum::<f32>() - room;
+    while excess > 0.5 {
+        let Some(widest) = widths
+            .iter_mut()
+            .filter(|width| **width > NARROWEST)
+            .max_by(|a, b| a.total_cmp(b))
+        else {
+            break;
+        };
+        let taken = excess.min(20.0).min(*widest - NARROWEST);
+        *widest -= taken;
+        excess -= taken;
     }
     let mut picked = None;
     egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| {
@@ -62,7 +86,7 @@ pub(in crate::solution) fn table(
                 cell.left() + PAD
             };
             put(ui, x, cell.center().y, words);
-            say(ui, ui.id().with(("head", at)), cell, column.title);
+            say(ui, ui.scope_id().with(("head", at)), cell, column.title);
             left += width;
         }
         for (index, row) in rows.iter().enumerate() {
@@ -71,14 +95,28 @@ pub(in crate::solution) fn table(
             line_below(ui, rect);
             let mut left = rect.left();
             let mut said = Vec::new();
+            let mut whole_words = true;
             for (at, ((cell, column), width)) in row.iter().zip(columns).zip(&widths).enumerate() {
                 let area = Rect::from_min_size(pos2(left, rect.top()), vec2(*width, ROW_HEIGHT));
                 let color = cell.ink.map_or_else(theme::TEXT_2, Ink::color);
-                let words = cut(ui, cell.words, font(TEXT, false), color, *width);
+                let lead = if cell.sign.is_some() { SIGN_ROOM } else { 0.0 };
+                let words = cut(
+                    ui,
+                    cell.words,
+                    font(TEXT, false),
+                    color,
+                    *width - PAD - lead,
+                );
+                whole_words &= !words.elided;
+                if let Some((shape, ink)) = cell.sign {
+                    let middle = pos2(area.left() + PAD + SIGN / 2.0, area.center().y);
+                    let at = Rect::from_center_size(middle, vec2(SIGN, SIGN));
+                    sign(ui, at, shape, ink.color());
+                }
                 let x = if column.right {
                     area.right() - PAD - words.size().x
                 } else {
-                    area.left() + PAD
+                    area.left() + PAD + lead
                 };
                 put(ui, x, area.center().y, words);
                 say(ui, response.id.with(at), area, cell.words);
@@ -95,7 +133,13 @@ pub(in crate::solution) fn table(
                 )
             });
             ring(ui, &response, 0);
-            if crate::widgets::reveal_focus(response).clicked() {
+            let response = crate::widgets::reveal_focus(response);
+            let response = if whole_words {
+                response
+            } else {
+                response.on_hover_text(label.as_str())
+            };
+            if response.clicked() {
                 picked = Some(index);
             }
         }
@@ -127,7 +171,11 @@ mod tests {
                         right: true,
                     },
                 ];
-                let cell = |words| Cell { words, ink: None };
+                let cell = |words| Cell {
+                    words,
+                    ink: None,
+                    sign: None,
+                };
                 table(
                     ui,
                     "points",

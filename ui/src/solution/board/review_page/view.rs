@@ -2,7 +2,13 @@ use super::{
     evidence::{Card, Change},
     *,
 };
-use crate::solution::look::{self, columns::Width, Ink};
+use crate::{
+    icons::Icon,
+    solution::{
+        board::page_sections::section,
+        look::{self, columns::Width, Ink},
+    },
+};
 
 mod materials;
 use crate::solution::board::review_queue::{
@@ -99,6 +105,7 @@ fn header(b: &mut Board<'_>, ui: &mut Ui, card: &Card, waiting: usize) {
         look::pill(ui, &state, Ink::Amber);
         ui.weak(&card.kind);
     });
+    section(ui, &card.title, Icon::Target);
     ui.label(look::text(&card.title, 17.0, true).color(theme::TEXT()));
     ui.label(&card.why);
     if let Some(claim) = &card.claim {
@@ -253,6 +260,7 @@ fn judgement(
     let l = b.l;
     let heading = egui::Id::unique(("review-judged", &key.task, &key.attempt));
     let words = l.t("Your judgement", "Twoja ocena");
+    section(ui, words, Icon::Check);
     let title = look::text(words, 15.0, true).color(theme::TEXT());
     widgets::anchor(ui, heading, title, card.judged.is_some());
     if let Some(assessment) = &card.judged {
@@ -388,7 +396,7 @@ fn judgement(
                 _ => look::ButtonStyle::Outline,
             };
             let response = ui.add_enabled(missing.is_empty() && !b.busy, |ui: &mut Ui| {
-                look::button(ui, &words, style)
+                look::button(ui, words, style)
             });
             if response.clicked() {
                 b.store_action = form.action(key, &name, decision);

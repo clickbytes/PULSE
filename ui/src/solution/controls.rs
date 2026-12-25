@@ -195,9 +195,11 @@ impl Studio {
                 .changes
                 .as_ref()
                 .map_or(0, |changes| changes.repositories.len());
-            let count = (changed > 0)
-                .then(|| changed.to_string())
-                .unwrap_or_default();
+            let count = if changed > 0 {
+                changed.to_string()
+            } else {
+                String::new()
+            };
             if choice(ui, l.t("Open start page", "Otwórz stronę startową"), &count) {
                 self.top_request = Some(TopRequest::Start(origin));
             }

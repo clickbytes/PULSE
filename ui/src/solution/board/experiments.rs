@@ -145,7 +145,7 @@ impl Board<'_> {
         let current = self.nav.current.experiment.as_ref();
         let initial = current.map_or(&refs[0].id, |c| &c.id);
         let mut selected = initial.clone();
-        ui.horizontal_wrapped(|ui| {
+        switch(ui, |ui| {
             for e in &refs {
                 let words = format!("{} · {}", self.title(&e.node), e.id);
                 if look::toggle_button(ui, &words, selected == e.id).clicked() {
@@ -234,6 +234,20 @@ impl Board<'_> {
     }
 }
 
+/// Toggle buttons on one ground, so that they read as one view switch.
+fn switch(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    egui::Frame::new()
+        .fill(theme::OVERLAY())
+        .corner_radius(egui::CornerRadius::same(6))
+        .inner_margin(egui::Margin::same(2))
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                add(ui);
+            });
+        });
+}
+
 pub(super) fn experiment(
     ui: &mut Ui,
     l: Lang,
@@ -259,7 +273,7 @@ pub(super) fn experiment(
         Method::BudgetV1 => vec![e.threshold],
     };
     let original = cursor.clone();
-    ui.horizontal_wrapped(|ui| {
+    switch(ui, |ui| {
         for (name, v) in &e.views {
             let words = format!("{name} · {}", v.ids.len());
             let response = look::toggle_button(ui, &words, cursor.view == *name);
@@ -299,7 +313,7 @@ pub(super) fn experiment(
         look::pill(ui, &words, if over == 0 { Ink::Muted } else { Ink::Rose });
         if let Some(&rank) = v.exceedances.first() {
             let first = l.t("First exceedance", "Pierwsze przekroczenie");
-            if look::button(ui, first, look::ButtonStyle::Soft).clicked() {
+            if look::button(ui, first, look::ButtonStyle::Outline).clicked() {
                 cursor.sample = Some(v.ids[rank].clone());
                 cursor.rank = Some(rank);
                 widgets::show_item(ui, page_key, rank);

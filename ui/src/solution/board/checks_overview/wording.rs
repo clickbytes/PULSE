@@ -325,7 +325,7 @@ pub(super) fn line(
             label: &label,
             selected: false,
             acts,
-            wrap: true,
+            wrap: false,
         },
     )
 }

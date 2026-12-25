@@ -109,8 +109,11 @@ fn top(ui: &mut Ui, head: &Head<'_>) -> bool {
     if cut {
         response.on_hover_text(head.title);
     }
-    let close =
-        crate::widgets::reveal_focus(ui.interact(at, ui.id().with("peek-close"), Sense::click()));
+    let close = crate::widgets::reveal_focus(ui.interact(
+        at,
+        ui.scope_id().with("peek-close"),
+        Sense::click(),
+    ));
     let lit = close.hovered();
     if lit {
         ui.painter()

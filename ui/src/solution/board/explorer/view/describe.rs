@@ -44,7 +44,7 @@ fn file(l: Lang, w: &SolutionView, repo: &str, path: &str) -> Option<String> {
     match w.view.experiments.get(&reference.id)?.history.as_ref()? {
         HistoryProjection::Available(record) => Some(format!(
             "{} {}",
-            record.revision_history.len(),
+            record.milestones.len(),
             l.t("steps of the claim", "kroków tezy")
         )),
         HistoryProjection::Unavailable { .. } => None,

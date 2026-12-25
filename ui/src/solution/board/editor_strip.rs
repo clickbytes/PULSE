@@ -3,7 +3,7 @@
 use super::*;
 use crate::icons::Icon;
 use crate::solution::{
-    look::{breadcrumb, button, editor_group, editor_tab, peek, ButtonStyle},
+    look::{breadcrumb, button, editor_group, editor_tab, peek, ButtonStyle, Ink},
     workbench_palette::kind_look,
 };
 
@@ -15,17 +15,33 @@ pub(super) struct Picks {
     pub split: bool,
 }
 
+/// The sign of a page's tab: that of its kind, except that a result which disagrees with its claim
+/// is marked as the map marks it.
+pub(super) fn page_look(w: &SolutionView, page: &Page) -> (Icon, Ink) {
+    let disagrees = match page {
+        Page::Finding(key, finding) => key.resolve(w).is_some_and(|experiment| {
+            lineage::claim_findings(experiment)
+                .any(|row| row.role == "challenges" && row.source == *finding)
+        }),
+        _ => false,
+    };
+    if disagrees {
+        (Icon::Conflicts, Ink::Conflict)
+    } else {
+        kind_look(page.kind())
+    }
+}
+
 /// A tab of the first group, with its close button.
 pub(super) fn tab(
     ui: &mut Ui,
     l: Lang,
     id: egui::Id,
-    kind: PageKind,
+    (icon, ink): (Icon, Ink),
     label: &str,
     name: &str,
     on: bool,
 ) -> editor_tab::Shown {
-    let (icon, ink) = kind_look(kind);
     let shown = editor_tab::show(
         ui,
         id,
@@ -118,7 +134,7 @@ pub(super) fn path_line(ui: &mut Ui, b: &Board<'_>, page: Option<&Page>) {
 pub(super) fn split_head(ui: &mut Ui, b: &Board<'_>, split: &SplitPane) -> Option<SplitAction> {
     let l = b.l;
     let title = split.current.title(l, b.w);
-    let (icon, ink) = kind_look(split.current.kind());
+    let (icon, ink) = page_look(b.w, &split.current);
     editor_group::top(
         ui,
         "split-editor",
@@ -187,7 +203,7 @@ pub(super) fn quick_look(
     let top = pane.top() + editor_tab::HEIGHT + breadcrumb::HEIGHT;
     let name = l.t("Quick look", "Szybki podgląd");
     let title = format!("{name}: {}", item.title(l, w));
-    let (_, ink) = kind_look(item.kind());
+    let (_, ink) = page_look(w, item);
     egui::Area::new(egui::Id::unique("quick-look"))
         .order(egui::Order::Middle)
         .fixed_pos(egui::pos2(pane.left(), top))

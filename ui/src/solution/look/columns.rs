@@ -1,45 +1,24 @@
 //! Columns of given widths (Columns.css). Where the shares would fall under their least width the
 //! columns stand under each other.
-use super::*;
-use eframe::egui::{self, vec2, Align, Layout, Ui};
+use eframe::egui::{vec2, Align, Layout, Ui};
 
 const LEAST: f32 = 160.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::solution) enum Width {
-    Fixed(f32),
     Share(f32),
 }
 
 /// The width of every column, or nothing when they do not fit side by side.
 fn split(widths: &[Width], gap: f32, total: f32) -> Option<Vec<f32>> {
     let gaps = gap * widths.len().saturating_sub(1) as f32;
-    let fixed: f32 = widths
-        .iter()
-        .map(|width| match width {
-            Width::Fixed(points) => *points,
-            Width::Share(_) => 0.0,
-        })
-        .sum();
-    let shares: f32 = widths
-        .iter()
-        .map(|width| match width {
-            Width::Share(share) => *share,
-            Width::Fixed(_) => 0.0,
-        })
-        .sum();
-    let free = total - gaps - fixed;
+    let shares: f32 = widths.iter().map(|Width::Share(share)| share).sum();
+    let free = total - gaps;
     let each: Vec<f32> = widths
         .iter()
-        .map(|width| match width {
-            Width::Fixed(points) => *points,
-            Width::Share(share) => free * share / shares,
-        })
+        .map(|Width::Share(share)| free * share / shares)
         .collect();
-    let fits = widths.iter().zip(&each).all(|(width, got)| match width {
-        Width::Fixed(_) => free >= 0.0,
-        Width::Share(_) => *got >= LEAST,
-    });
+    let fits = each.iter().all(|got| *got >= LEAST);
     fits.then_some(each)
 }
 
@@ -72,13 +51,14 @@ pub(in crate::solution) fn columns(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use eframe::egui;
     use egui_kittest::{kittest::Queryable, Harness};
 
     #[test]
     fn side_by_side_when_there_is_room_and_under_each_other_when_not() {
         assert_eq!(
-            split(&[Width::Fixed(100.0), Width::Share(1.0)], 10.0, 400.0),
-            Some(vec![100.0, 290.0])
+            split(&[Width::Share(1.0), Width::Share(2.0)], 10.0, 610.0),
+            Some(vec![200.0, 400.0])
         );
         assert_eq!(
             split(&[Width::Share(1.0), Width::Share(1.0)], 10.0, 300.0),

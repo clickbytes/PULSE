@@ -7,7 +7,6 @@ fn window(width: f32) -> Rect {
 fn open(narrow: bool) -> Open {
     Open {
         narrow,
-        title: TITLE,
         status: STATUS,
         left: Some(300.0),
         right: Some(320.0),
@@ -21,7 +20,6 @@ fn the_places_tile_the_window_with_lines_between_them() {
     let f = frame(window(1440.0), &open(false));
     let (left, right) = (f.left.unwrap(), f.right.unwrap());
     let (center, bottom) = (f.center.unwrap(), f.bottom.unwrap());
-    assert_eq!(f.title.height(), TITLE);
     assert_eq!(f.status.height(), STATUS);
     assert_eq!(f.rail.width(), RAIL - LINE);
     assert_eq!(left.left(), RAIL);
@@ -53,7 +51,7 @@ fn a_large_bottom_panel_takes_the_place_of_the_pages() {
         },
     );
     assert!(f.center.is_none());
-    assert_eq!(f.bottom.unwrap().top(), TITLE);
+    assert_eq!(f.bottom.unwrap().top(), 0.0);
 }
 
 #[test]

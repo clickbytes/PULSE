@@ -10,15 +10,18 @@ pub(in crate::solution::board) fn section(b: &mut Board<'_>, ui: &mut Ui) {
     let (l, w) = (b.l, b.w);
     let title = l.t("Out of date results", "Nieaktualne wyniki");
     let Some(staleness) = b.staleness else {
-        ui.strong(title);
         if let Some(tasks) = b.tasks {
+            ui.strong(title);
             failed(ui, l, w, tasks.all());
             return;
         }
-        ui.weak(l.t(
-            "No check database is open, so saved checks and judgements are not compared with the current files.",
-            "Nie otwarto bazy sprawdzeń, więc zapisanych sprawdzeń i ocen nie porównano z bieżącymi plikami.",
-        ));
+        ui.horizontal_wrapped(|ui| {
+            ui.strong(title);
+            ui.weak(l.t(
+                "No check database is open, so saved checks and judgements are not compared with the current files.",
+                "Nie otwarto bazy sprawdzeń, więc zapisanych sprawdzeń i ocen nie porównano z bieżącymi plikami.",
+            ));
+        });
         return;
     };
     let tasks = b.tasks.map_or(&[][..], |tasks| tasks.all());

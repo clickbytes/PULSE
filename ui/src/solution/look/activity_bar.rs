@@ -115,7 +115,7 @@ pub(in crate::solution) fn show<R>(
 ) -> R {
     ui.spacing_mut().item_spacing.y = 0.0;
     let inner = items(ui);
-    let id = ui.id().with("activity-foot");
+    let id = ui.scope_id().with("activity-foot");
     let known = ui.data(|data| data.get_temp::<f32>(id)).unwrap_or(ITEM);
     ui.add_space((ui.available_height() - known).max(0.0));
     let used = ui.vertical(foot).response.rect.height();

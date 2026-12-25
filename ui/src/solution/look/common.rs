@@ -76,7 +76,7 @@ pub(super) fn at_end<R>(
     key: &str,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> (f32, R) {
-    let id = ui.id().with(key);
+    let id = ui.scope_id().with(key);
     let known = ui.data(|data| data.get_temp::<f32>(id));
     let left = (rect.right() - known.unwrap_or(rect.width())).max(rect.left());
     let mut child = ui.new_child(

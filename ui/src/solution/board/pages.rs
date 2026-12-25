@@ -29,7 +29,7 @@ impl Board<'_> {
         {
             let count = records.len().to_string();
             let kind = self.l.kind(group);
-            crate::solution::look::view_pane::show(ui, group, &kind, Some(&count), false, |ui| {
+            crate::solution::look::view_pane::show(ui, group, kind, Some(&count), false, |ui| {
                 for key in &records[widgets::page(ui, self.l, group, records.len())] {
                     let doc = &self.w.view.documents[key];
                     let label = self.label(doc);
@@ -246,7 +246,17 @@ impl Board<'_> {
 
 fn record(ui: &mut Ui, l: Lang, w: &SolutionView, doc: &Document) {
     Board::document_title(ui, doc);
+    crate::solution::look::hairline(ui);
+    widgets::excerpt(
+        ui,
+        &doc.raw,
+        l.t("Show full record", "Pokaż cały rekord"),
+        l.t("Show excerpt", "Pokaż fragment"),
+    );
     if let Some(version) = w.receipt.versions.get(&doc.repo) {
+        crate::solution::look::hairline(ui);
+        let origin = l.t("Where this comes from", "Skąd to pochodzi");
+        crate::solution::look::label(ui, origin);
         identifier(
             ui,
             l.t("Source revision", "Wersja źródła"),
@@ -256,13 +266,6 @@ fn record(ui: &mut Ui, l: Lang, w: &SolutionView, doc: &Document) {
             identifier(ui, l.t("File stamp", "Skrót pliku"), &stamp.hash);
         }
     }
-    ui.separator();
-    widgets::excerpt(
-        ui,
-        &doc.raw,
-        l.t("Show full record", "Pokaż cały rekord"),
-        l.t("Show excerpt", "Pokaż fragment"),
-    );
 }
 
 pub(super) fn secondary(

@@ -21,7 +21,7 @@ fn shown(label: String, detail: String, described: bool) -> Shown {
 }
 
 /// The row of a claim's page, result, run or comparison, in words.
-pub(super) fn page(l: Lang, experiment: &Experiment, page: &Page) -> Option<Shown> {
+pub(super) fn page(l: Lang, experiment: &Experiment, page: &Page, project: &str) -> Option<Shown> {
     let claim = &experiment.evaluation.claim;
     let relations = || lineage::claim_findings(experiment);
     match page {
@@ -56,7 +56,8 @@ pub(super) fn page(l: Lang, experiment: &Experiment, page: &Page) -> Option<Show
                 l.t("of claim", "tezy"),
                 claim.alias
             ),
-            l.t("page", "strona").into(),
+            // Two projects may hold a claim of the same name.
+            format!("{} · {project}", l.t("page", "strona")),
             false,
         )),
         Page::Finding(_, finding) => {

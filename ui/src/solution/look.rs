@@ -7,7 +7,6 @@ pub(super) mod breadcrumb;
 mod button;
 mod card;
 pub(super) mod check_item;
-pub(super) mod code_lens;
 pub(super) mod columns;
 pub(super) mod command_center;
 mod common;
@@ -21,7 +20,6 @@ mod formula;
 mod graph;
 mod hairline;
 pub(super) mod hover_card;
-mod kbd;
 mod key_value;
 mod label;
 pub(super) mod legend;
@@ -31,31 +29,24 @@ mod origin;
 mod page_title;
 pub(super) mod palette_list;
 pub(super) mod panel;
-pub(super) mod panel_section;
 pub(super) mod peek;
 mod pill;
 mod plot;
 pub(super) mod problem_row;
-pub(super) mod provenance_stack;
 pub(super) mod quick_fix;
 pub(super) mod result_row;
 pub(super) mod row;
 pub(super) mod row_parts;
 mod segmented;
-pub(super) mod select;
 pub(super) mod shade;
 pub(super) mod side_panel;
 pub(super) mod sign;
-pub(super) mod slider;
 pub(super) mod stack;
 mod stat;
 pub(super) mod status_bar;
 pub(super) mod table;
-pub(super) mod term;
-pub(super) mod text_area;
 pub(super) mod timeline;
 pub(super) mod title_bar;
-pub(super) mod toast;
 mod token;
 pub(super) mod tree;
 pub(super) mod trust_item;
@@ -65,15 +56,13 @@ use super::*;
 use crate::fonts::{self, Role};
 use eframe::egui::{Color32, CornerRadius, FontId, Response, RichText, Sense, Stroke, WidgetInfo};
 pub(super) use {
-    badge::{badge, badge_on_icon},
-    button::{button, button_with_icon, icon_button, toggle_button, ButtonStyle},
+    badge::badge_on_icon,
+    button::{button, button_with_icon, toggle_button, ButtonStyle},
     card::{card, card_with_tools},
-    count::count,
     empty::empty,
     formula::formula,
     graph::{graph, Edge, Graph, Node, Picked, Side},
     hairline::hairline,
-    kbd::{kbd, keys},
     key_value::key_value,
     label::label,
     notice::{notice, notice_with},

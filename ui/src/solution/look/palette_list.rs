@@ -76,7 +76,7 @@ pub(in crate::solution) fn field(
                                 .inner_margin(Margin::symmetric(8, 4)),
                         )
                         .min_size(vec2(0.0, FIELD))
-                        .vertical_align(egui::Align::Center)
+                        .align(egui::Align2::LEFT_CENTER)
                         .desired_width(f32::INFINITY),
                 )
                 .accessible_name(name)
