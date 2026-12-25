@@ -110,9 +110,8 @@ Każdy etap kończy się obrazami z prawdziwego okna obok makiety i osobnym PR.
 - Otwarte: nazwy w przykładach z README oraz nazwy przebiegów, wyników i części danych (A4).
 
 **Etap 3, znaki i pismo.**
-- Zrobione: 15 rysunków z `theme/icons.json` i jedna funkcja `icons::of(Thing)`. Ten sam rodzaj ma ten sam znak w drzewie, na kartach, w nagłówku Details, na mapie i w palecie. Panele i polecenia mają znaki z makiety. Wynik, który przeczy tezie, ma w drzewie trójkąt ostrzeżenia.
+- Zrobione: 15 rysunków z `theme/icons.json` i jedna funkcja `icons::of(Thing)`. Ten sam rodzaj ma ten sam znak w drzewie, na kartach, w nagłówku Details, na mapie i w palecie. Panele i polecenia mają znaki z makiety. Wynik, który przeczy tezie, ma trójkąt ostrzeżenia w drzewie, na karcie, na mapie i w palecie; reguła jest w jednym miejscu, `lineage::disagrees`.
 - Nie robimy: odmiany SemiBold. Właściciel odrzucił ją 17 grudnia jako za ciężką (zapis w `ui/assets/fonts/README.md`), więc C2 zostaje różnicą celową, dopóki ta decyzja się nie zmieni.
-- Wynik, który przeczy tezie, ma trójkąt ostrzeżenia w drzewie, na karcie, na mapie i w palecie. Reguła jest w jednym miejscu: `lineage::disagrees`.
 
 **Etap 4, treść stron.**
 - D1 zrobione: „Can I rely on this?” w panelu Details jest zwinięte, a nagłówek pokazuje licznik odpowiedzi. Na stronach tezy, wyniku i punktu część zostaje rozwinięta.
