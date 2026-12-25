@@ -14,6 +14,8 @@ const LEFT_END: f32 = 363.0;
 const BOTTOM_LEFT: f32 = 364.0;
 /// Under this line stands the bottom panel and no head of the window.
 const BOTTOM_TOP: f32 = 600.0;
+/// The window ends here; what a page holds further down is scrolled out of sight.
+const WINDOW_BOTTOM: f32 = 900.0;
 const INSET: f32 = 12.0;
 
 /// The window as the program draws it: the test harness alone puts 8 px around a ui.
@@ -92,7 +94,11 @@ fn in_left(h: &Window, text: &str) -> egui::Rect {
 fn in_bottom(h: &Window, text: &str) -> egui::Rect {
     h.query_all_by_label_contains(text)
         .map(|node| node.rect())
-        .find(|rect| rect.left() >= BOTTOM_LEFT - 1.0 && rect.top() > BOTTOM_TOP)
+        .find(|rect| {
+            rect.left() >= BOTTOM_LEFT - 1.0
+                && rect.top() > BOTTOM_TOP
+                && rect.bottom() <= WINDOW_BOTTOM
+        })
         .unwrap_or_else(|| panic!("\"{text}\" is not in the bottom panel"))
 }
 

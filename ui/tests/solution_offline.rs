@@ -167,6 +167,14 @@ fn pin_label(h: &Window, prefix: &str) -> String {
         .unwrap_or_else(|| panic!("missing action containing {prefix}"))
 }
 
+/// A fresh window opens on its Start tab; the research records are the view behind it.
+fn close_start(h: &mut Window) {
+    assert!(h.query_by_label("Tab · Start").is_some());
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+    settle(h);
+    assert!(h.query_by_label("Tab · Start").is_none());
+}
+
 fn original_sample(h: &Window) {
     assert!(h
         .query_by_label("Selected sample  ·  A-02  ·  18.4 ms")
@@ -185,6 +193,7 @@ fn live(root: &Path, git_negative: bool) {
             .is_some());
         press(&mut h, "Research");
     }
+    close_start(&mut h);
     press(&mut h, CLAIM_ROW);
     press(&mut h, "Samples · absolute magnitude");
     assert!(h.query_all_by_label_contains("A-03").any(|row| row

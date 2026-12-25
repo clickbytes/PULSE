@@ -1,8 +1,10 @@
 use super::*;
+use crate::{solution::testkit, PulseApp};
+use egui_kittest::{kittest::Queryable, Harness};
 use pulse::solution::relations::{EntityKind, EvidenceRole};
 use pulse::solution::timeline::{ReviewChange, ReviewEvent, ReviewJournal};
 use pulse::solution::{Mapping, Workspace};
-use pulse::verification::{Assessment, Attempt, ProposedFinding};
+use pulse::verification::{Assessment, Attempt, ProposedFinding, VerificationStore};
 use serde_json::json;
 
 const EN: Lang = Lang(false);
@@ -21,6 +23,44 @@ pub(in crate::solution::board) fn demo() -> Workspace {
         &mapping,
     )
     .unwrap()
+}
+
+/// The window on the repository example with one bottom panel in front, showing `shows`.
+pub(in crate::solution::board) fn panel_window(
+    panel: &str,
+    shows: &str,
+) -> Harness<'static, PulseApp> {
+    let mut app = PulseApp::new(None);
+    let studio = &mut app.model.solution;
+    studio.active = true;
+    studio.install(Box::new(demo()), false);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1440., 900.))
+        .with_step_dt(1.0 / 60.0)
+        .with_max_steps(20)
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    testkit::settle(&mut h);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::P);
+    h.run();
+    h.event(egui::Event::Text(format!("> Show panel · {panel}")));
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert!(h.query_all_by_label_contains(shows).next().is_some());
+    h
+}
+
+/// Reads a check database with one judged check, written into `folder`, into the open window.
+pub(in crate::solution::board) fn load_tasks(h: &mut Harness<'_, PulseApp>, folder: &Path) {
+    let file = folder.join("checks.db");
+    let mut store = VerificationStore::open(&file).unwrap();
+    let w = h.state().model.solution.workspace.clone().unwrap();
+    testkit::seed_accepted_sample(&mut store, &w);
+    let tasks = store.tasks().unwrap();
+    let studio = &mut h.state_mut().model.solution;
+    studio.checks.path = file.display().to_string();
+    studio.loaded_tasks(studio.checks.path.clone(), tasks);
+    testkit::settle(h);
 }
 
 /// Two projects with decision and task records written for these tests.
@@ -316,4 +356,24 @@ fn recorded_seconds_read_as_a_utc_date() {
     assert_eq!(utc(0), "1970-01-01 00:00 UTC");
     assert_eq!(utc(-1), "1969-12-31 23:59 UTC");
     assert_eq!(utc(951_827_640), "2000-02-29 12:34 UTC");
+}
+
+#[test]
+fn an_unchanged_frame_does_not_rebuild_the_decisions() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut h = panel_window("Decisions", "so assessments of checks are not listed");
+    let builds = || BUILDS.with(std::cell::Cell::get);
+    let opened = builds();
+    assert!(opened > 0);
+    h.run_steps(5);
+    assert_eq!(builds(), opened);
+
+    load_tasks(&mut h, folder.path());
+    let read = builds();
+    assert!(read > opened);
+    h.run_steps(5);
+    assert_eq!(builds(), read);
+
+    testkit::click(&mut h, "PL / EN");
+    assert!(builds() > read);
 }

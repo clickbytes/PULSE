@@ -1,7 +1,8 @@
 use super::*;
 use crate::solution::board::decisions::tests::{
-    assessed, demo, observed, proposed, queued, records,
+    assessed, demo, load_tasks, observed, panel_window, proposed, queued, records,
 };
+use crate::solution::testkit;
 
 const EN: Lang = Lang(false);
 
@@ -103,4 +104,24 @@ fn check_database_work_keeps_its_stage_and_drops_assessed_attempts() {
         .iter()
         .all(|line| !line.contains("18.4")));
     assert!(collect(EN, &w, &tasks, &w.manifest.scope("replication")).is_empty());
+}
+
+#[test]
+fn an_unchanged_frame_does_not_rebuild_the_todo() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut h = panel_window("To do", "so queued checks are not listed");
+    let builds = || BUILDS.with(std::cell::Cell::get);
+    let opened = builds();
+    assert!(opened > 0);
+    h.run_steps(5);
+    assert_eq!(builds(), opened);
+
+    load_tasks(&mut h, folder.path());
+    let read = builds();
+    assert!(read > opened);
+    h.run_steps(5);
+    assert_eq!(builds(), read);
+
+    testkit::click(&mut h, "PL / EN");
+    assert!(builds() > read);
 }

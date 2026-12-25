@@ -236,6 +236,15 @@ fn present(h: &Window, label: &str) -> bool {
     h.query_all_by_label(label).next().is_some()
 }
 
+/// The window opens with the claim in a tab; a test about opening it closes that tab first,
+/// which leaves Start in front and nothing in Back.
+fn close_first_claim(h: &mut Window) {
+    h.get_by_label(CLAIM_TAB);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::W);
+    h.run();
+    assert!(!present(h, CLAIM_TAB));
+}
+
 #[test]
 fn lab_projects_expand_independently_and_project_selection_does_not_open() {
     let mut h = seed("history.solution.json", 1440., |_, _| {});
@@ -260,6 +269,7 @@ fn lab_projects_expand_independently_and_project_selection_does_not_open() {
 #[test]
 fn tree_click_keyboard_peek_and_open_share_the_exact_claim() {
     let mut h = seed("history.solution.json", 1440., |_, _| {});
+    close_first_claim(&mut h);
     filter(&mut h, "entire restricted interval");
     click(&mut h, CLAIM);
     assert!(!present(&h, CLAIM_TAB));
@@ -380,6 +390,7 @@ fn by_topic_links_lead_to_the_exact_fine_sample() {
 #[test]
 fn repeated_claim_aliases_open_distinct_project_cards() {
     let mut h = seed("history.solution.json", 1440., |_, _| {});
+    close_first_claim(&mut h);
     filter(&mut h, "entire restricted interval");
     enter(&mut h, CLAIM);
     assert!(present(
@@ -546,6 +557,7 @@ fn repeated_project_occurrences_keep_separate_branches_and_one_claim_tab() {
         [1440., 900.],
         |_, _| {},
     );
+    close_first_claim(&mut h);
     filter(&mut h, "entire restricted interval");
     assert_eq!(h.query_all_by_label(CLAIM).count(), 2);
     click(&mut h, "Collapse First group");
@@ -852,6 +864,7 @@ fn missing_source_keeps_manifest_declarations_and_shows_its_own_setup_action() {
 fn compact_tree_returns_to_the_visible_claim_row() {
     for width in [560., 730.] {
         let mut h = seed("annotated.solution.json", width, |_, _| {});
+        close_first_claim(&mut h);
         click(&mut h, "Browse");
         filter(&mut h, "C-017");
         enter(&mut h, CLAIM);

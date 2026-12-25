@@ -263,6 +263,12 @@ fn open_study(h: &mut Harness<'_, PulseApp>, caption: &str) {
 
 fn exercise(corpus: &Corpus, width: f32) {
     let mut h = corpus.open(width);
+    // A fresh lab opens with a Start tab in front of the view this test is about. The lab
+    // declares no claim, so that is the only tab; close it.
+    h.get_by_label("Tab · Start");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+    h.run();
+    assert_eq!(h.query_all_by_label_contains("Tab · ").count(), 0);
     let started = Instant::now();
     press(&mut h, "Setup");
     type_into(&mut h, "Journal file", corpus.journal.to_str().unwrap());

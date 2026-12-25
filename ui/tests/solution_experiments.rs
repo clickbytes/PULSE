@@ -27,11 +27,26 @@ fn demo(width: f32) -> (tempfile::TempDir, Harness<'static, PulseApp>) {
             .is_some()
         {
             h.run();
+            close_first_view(&mut h);
             return (tmp, h);
         }
         std::thread::sleep(Duration::from_millis(5));
     }
     panic!("experiment fixture unavailable")
+}
+/// A fresh lab opens on a claim in a tab, with Start beside it. These tests are about the card of
+/// the middle view, which shows once both are closed.
+fn close_first_view(h: &mut Harness<'_, PulseApp>) {
+    h.get_by_label_contains("Claim tab · ");
+    for _ in 0..2 {
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+        h.run();
+    }
+    assert!(h
+        .query_all_by_label_contains("Claim tab · ")
+        .next()
+        .is_none());
+    assert!(h.query_by_label("Tab · Start").is_none());
 }
 fn press(h: &mut Harness<'_, PulseApp>, label: &str) {
     h.get_by_label(label).focus();

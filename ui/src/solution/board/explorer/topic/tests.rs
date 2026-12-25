@@ -287,3 +287,48 @@ fn multiple_manifest_paths_share_subtrees_and_preserve_entry_order() {
     assert_eq!(titles(node), ["SEED", "SYNAPSE"]);
     assert!(matches!(&node.children[0].target, TreeTarget::Study(id) if id == "seed"));
 }
+
+#[test]
+fn an_experiments_described_data_set_has_one_row_and_another_description_keeps_its_own() {
+    let mut map = mapping(EXPERIMENT_MAP);
+    let temp = tempfile::tempdir().unwrap();
+    let seed = map.get_mut("seed-data").unwrap();
+    for name in ["manifest.json", "seed.csv"] {
+        fs::copy(seed.path.join(name), temp.path().join(name)).unwrap();
+    }
+    seed.path = temp.path().to_owned();
+    let describe = |name: &str, title: &str, fields: &[&str]| {
+        let fields: Vec<_> = fields
+            .iter()
+            .map(|field| serde_json::json!({"name": field, "type": "string"}))
+            .collect();
+        let text = serde_json::json!({
+            "pulse": "data-v1", "name": name, "title": title,
+            "path": format!("{name}.csv"), "format": "csv",
+            "schema": {"fields": fields}
+        });
+        fs::write(
+            temp.path().join(format!("{name}.data.json")),
+            text.to_string(),
+        )
+        .unwrap();
+    };
+    describe("seed", "Seed values", &["id", "s", "observed", "grid"]);
+    fs::write(temp.path().join("extra.csv"), "id\nA\n").unwrap();
+    describe("extra", "Extra readings", &["id"]);
+    let w = Workspace::load(ANNOTATED.into(), &map).unwrap();
+    assert!(w.view.declared_data["seed-data/seed.csv"].usable);
+    assert!(w.view.declared_data["seed-data/extra.csv"].usable);
+
+    let rows = build(&w);
+    let data = group(study(&rows, "seed"), "data");
+    assert_eq!(titles(data), ["D-031@1", "Extra readings"]);
+    assert_eq!(
+        data.children[0].target,
+        TreeTarget::Dataset("seed-grid".into())
+    );
+    assert_eq!(
+        data.children[1].target,
+        TreeTarget::DeclaredData("seed".into(), "seed-data/extra.csv".into())
+    );
+}

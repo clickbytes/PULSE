@@ -177,6 +177,12 @@ fn fifty_thousand_samples_restore_the_exact_page_and_preserve_manual_paging() {
         w.save_selection(&path, true, Some(CLAIM.into()), Some(id.into()))
             .unwrap();
         let mut h = fixture.open(1420.);
+        // A fresh lab opens on Start in a tab; the list of documents is in the view under it.
+        h.run();
+        h.get_by_label("Tab · Start");
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+        h.run();
+        assert!(h.query_by_label("Tab · Start").is_none());
         h.query_all_by_label(PAPER).next().unwrap().click();
         h.run();
         h.get_by_label("Samples · absolute magnitude").click();

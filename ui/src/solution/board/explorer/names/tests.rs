@@ -54,3 +54,60 @@ fn claim_words_written_for_another_version_are_not_shown() {
     assert_eq!((naming.name, naming.summary), (None, None));
     assert_eq!(naming.written_for, Some(1));
 }
+
+#[test]
+fn a_named_run_result_and_data_set_title_their_rows() {
+    let w = load(|_| {});
+    let roots = topic::build(&w);
+    let experiment = &w.view.experiments["seed-grid"];
+    let key = ClaimKey::new(experiment);
+    let mut rows = vec![(
+        TreeTarget::Dataset("seed-grid".into()),
+        "Made-up values compared with exp(s)",
+        "D-031@1",
+    )];
+    for (run, target) in lineage::experiment_runs(experiment) {
+        let (check, result) = match run.id.as_str() {
+            "RUN-031" => (
+                "Coarse check, every second point",
+                "Coarse points stay within the limit",
+            ),
+            "RUN-041" => (
+                "Fine check, every point",
+                "Fine points: S013 is over the limit",
+            ),
+            other => panic!("unexpected run {other}"),
+        };
+        rows.push((TreeTarget::Run(key.clone(), target), check, &run.id));
+        let finding = TreeTarget::Finding(key.clone(), run.finding.clone());
+        rows.push((finding, result, &run.finding));
+    }
+    assert_eq!(rows.len(), 5);
+    for (target, name, code) in rows {
+        let row = find(&roots, &target).unwrap();
+        assert_eq!(row.title, name);
+        assert_eq!(row.code.as_deref(), Some(code));
+    }
+}
+
+#[test]
+fn an_unnamed_run_result_and_data_set_keep_their_codes_as_titles() {
+    let w = load(|manifest| {
+        let experiment = manifest["experiments"][0].as_object_mut().unwrap();
+        for field in ["runs", "results", "data"] {
+            experiment.remove(field);
+        }
+    });
+    let roots = topic::build(&w);
+    let experiment = &w.view.experiments["seed-grid"];
+    let key = ClaimKey::new(experiment);
+    let data = find(&roots, &TreeTarget::Dataset("seed-grid".into())).unwrap();
+    assert_eq!((data.title.as_str(), &data.code), ("D-031@1", &None));
+    for (run, target) in lineage::experiment_runs(experiment) {
+        let row = find(&roots, &TreeTarget::Run(key.clone(), target)).unwrap();
+        assert_eq!((&row.title, &row.code), (&run.id, &None));
+        let finding = TreeTarget::Finding(key.clone(), run.finding.clone());
+        let row = find(&roots, &finding).unwrap();
+        assert_eq!((&row.title, &row.code), (&run.finding, &None));
+    }
+}

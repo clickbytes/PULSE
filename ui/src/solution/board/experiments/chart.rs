@@ -3,6 +3,9 @@ use super::*;
 use pulse::solution::data_schema::DeclaredData;
 use std::collections::BTreeMap;
 
+#[cfg(test)]
+mod tests;
+
 /// What the description of the data says about the horizontal axis. It only labels the chart:
 /// the places stay those of `s`, and no verdict reads it.
 struct Axis<'a> {

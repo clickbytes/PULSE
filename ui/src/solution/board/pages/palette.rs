@@ -616,4 +616,38 @@ mod tests {
         let last = |action: Action| items.iter().position(|item| item.action == action).unwrap();
         assert!(last(Action::OpenSettings) < last(Action::Reload));
     }
+
+    #[test]
+    fn palette_finds_a_run_by_its_name() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let examples = root.join("docs/examples/experiments");
+        let mut mapping: Mapping =
+            serde_json::from_slice(&std::fs::read(examples.join("local.json")).unwrap()).unwrap();
+        for source in mapping.values_mut() {
+            source.path = root.join(&source.path);
+        }
+        let workspace = Workspace::load(
+            std::fs::read_to_string(examples.join("named.solution.json")).unwrap(),
+            &mapping,
+        )
+        .unwrap();
+        let lab = Location {
+            node: workspace.manifest.entry.clone(),
+            ..Default::default()
+        };
+        let items = palette_items(&workspace, Lang(false), &lab, &native_page(&lab));
+        // The words a row is found by hold its name, and no other row's words do.
+        for (name, title) in [
+            ("Fine check, every point", "RUN-041"),
+            ("Fine points: S013 is over the limit", "F-057"),
+            ("Made-up values compared with exp(s)", "Data set D-031"),
+        ] {
+            let found: Vec<_> = items
+                .iter()
+                .filter(|item| item.aliases.contains(name))
+                .map(|item| item.title.as_str())
+                .collect();
+            assert_eq!(found, [title], "{name}");
+        }
+    }
 }

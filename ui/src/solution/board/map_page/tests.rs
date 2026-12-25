@@ -1,7 +1,10 @@
 use super::*;
 use crate::{solution::testkit, PulseApp};
 use egui_kittest::{kittest::Queryable, Harness};
-use pulse::solution::{experiment::history::HistoryProjection, Mapping, Workspace};
+use pulse::solution::{
+    experiment::history::{AuthoredHistory, HistoryProjection},
+    Mapping, Workspace,
+};
 
 fn demo() -> Workspace {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -110,7 +113,14 @@ fn a_result_without_its_run_is_joined_to_the_data_by_a_line_with_no_word() {
 #[test]
 fn the_legend_lists_the_kinds_on_the_map() {
     let h = map_window(demo(), "seed-grid");
-    for words in ["Run", "Result", "Result that disagrees", "Claim"] {
+    for words in [
+        "Experiment",
+        "Run",
+        "Result",
+        "Result that disagrees",
+        "Claim",
+        "Hypothesis",
+    ] {
         assert!(in_legend(&h, words), "{words}");
     }
 
@@ -143,4 +153,96 @@ fn the_history_button_opens_the_history_of_the_claim() {
         Some(Page::Workspace(PageKind::History, location))
             if location.experiment.as_ref().is_some_and(|focus| focus.id == "seed-grid")
     ));
+}
+
+/// The history of `seed-grid` changed in memory.
+fn with_history(change: impl FnOnce(&mut AuthoredHistory)) -> Workspace {
+    let mut w = demo();
+    let experiment = w.view.experiments.get_mut("seed-grid").unwrap();
+    let Some(HistoryProjection::Available(record)) = &mut experiment.history else {
+        panic!("missing history");
+    };
+    change(record);
+    w
+}
+
+fn front(h: &Harness<'static, PulseApp>) -> Option<Page> {
+    h.state().model.solution.workbench.segment.page().cloned()
+}
+
+#[test]
+fn the_experiment_is_joined_to_its_runs() {
+    let mut h = map_window(demo(), "seed-grid");
+    h.get_by_label("EXP-03 → RUN-031 · describes");
+    h.get_by_label("EXP-03 → RUN-041 · describes");
+    h.get_by_label("Experiment EXP-03");
+    testkit::click(&mut h, "EXP-03");
+    assert!(matches!(
+        front(&h),
+        Some(Page::Explorer(TreeTarget::Experiment(id), _)) if id == "seed-grid"
+    ));
+}
+
+#[test]
+fn the_tested_hypothesis_is_on_the_map() {
+    let mut h = map_window(demo(), "seed-grid");
+    h.get_by_label("C-017 → H-03 · tests");
+    h.get_by_label("Hypothesis H-03");
+    let before = front(&h);
+    // H-03 is not written down, so it opens nothing.
+    testkit::click(&mut h, "H-03 not written down");
+    assert_eq!(front(&h), before);
+}
+
+#[test]
+fn an_experiment_without_history_has_no_hypothesis() {
+    let h = map_window(demo(), "synapse-budget");
+    h.get_by_label("No declared findings for this revision.");
+    assert!(h.query_by_label_contains("· tests").is_none());
+    assert!(h.query_by_label_contains("· describes").is_none());
+    assert!(h.query_by_label("tests").is_none());
+}
+
+#[test]
+fn a_claim_with_no_result_still_lists_what_it_tests() {
+    let w = with_history(|record| record.runs.clear());
+    assert!(paths(&w.view.experiments["seed-grid"]).is_empty());
+    let h = map_window(w, "seed-grid");
+    h.get_by_label("No declared findings for this revision.");
+    h.get_by_label("tests");
+    h.get_by_label("Hypothesis H-03");
+}
+
+#[test]
+fn neighbours_only_hides_data_runs_and_experiment() {
+    const HIDDEN: [&str; 6] = [
+        "D-031 → RUN-031 · read by",
+        "RUN-031 → F-042 · gave",
+        "EXP-03 → RUN-031 · describes",
+        "EXP-03 → RUN-041 · describes",
+        "D-031 seed.csv",
+        "EXP-03",
+    ];
+    const KEPT: [&str; 3] = [
+        "F-042 → C-017 · supports",
+        "F-057 → C-017 · challenges",
+        "C-017 → H-03 · tests",
+    ];
+    let mut h = map_window(demo(), "seed-grid");
+    for words in HIDDEN.into_iter().chain(KEPT) {
+        assert!(h.query_by_label(words).is_some(), "{words}");
+    }
+
+    testkit::click(&mut h, "Direct neighbours only");
+    for words in HIDDEN {
+        assert!(h.query_by_label(words).is_none(), "{words}");
+    }
+    for words in KEPT {
+        assert!(h.query_by_label(words).is_some(), "{words}");
+    }
+
+    testkit::click(&mut h, "Show all");
+    for words in HIDDEN.into_iter().chain(KEPT) {
+        assert!(h.query_by_label(words).is_some(), "{words}");
+    }
 }

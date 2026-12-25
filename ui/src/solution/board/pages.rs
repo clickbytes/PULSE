@@ -140,7 +140,13 @@ impl Board<'_> {
                 {
                     old_results::section(self, ui);
                 }
-                visit_changes::offer(self, ui);
+                // The What changed panel, when it stands beside the page, has this button already.
+                let beside = ui.ctx().content_rect().width() >= workbench_layout::NARROW
+                    && self.layout.visible(Place::Left)
+                    && self.layout.active(Place::Left) == Panel::Changes;
+                if !beside {
+                    visit_changes::offer(self, ui);
+                }
                 let overview = widgets::reveal_focus(ui.button(PageKind::Lab.title(l)));
                 if overview.clicked() {
                     self.page_out = explorer::open_page(self.w, &TreeTarget::Lab)

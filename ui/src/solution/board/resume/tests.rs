@@ -1,4 +1,5 @@
 use super::*;
+use crate::solution::board::decisions::tests::records;
 use crate::solution::board::workbench::ClaimKey;
 use crate::solution::look::status_bar;
 
@@ -322,4 +323,198 @@ fn start_shows_the_first_steps_of_help_and_links_to_the_help_page() {
         .query_all_by_label("What do these words mean?")
         .next()
         .is_some());
+}
+
+/// The lab as the window meets it: with what is saved for it, else its first view.
+fn first_frame(studio: &mut Studio, w: Workspace) -> (Arc<SolutionView>, Workbench) {
+    let w = open_manifest(studio, w);
+    let mut editor = Workbench::default();
+    editor.reconcile(&w, &studio.nav);
+    studio.resume_workbench(&w, &mut editor);
+    (w, editor)
+}
+
+fn kinds(editor: &Workbench) -> Vec<PageKind> {
+    editor.tabs.iter().map(Page::kind).collect()
+}
+
+/// The page of one experiment's rule; its title names the experiment.
+fn formula(w: &SolutionView, experiment: &str) -> Page {
+    Page::Workspace(
+        PageKind::Formula,
+        Location {
+            node: w.view.experiments[experiment].node.clone(),
+            experiment: Some(ExperimentFocus {
+                id: experiment.into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    )
+}
+
+#[test]
+fn start_stays_after_reopening() {
+    let mut first = Studio::default();
+    let (w, mut editor) = first_frame(&mut first, seed());
+    let key = ClaimKey::new(&w.view.experiments["seed-grid"]);
+    let page = Page::Finding(key, "F-057".into());
+    editor.open(page.clone(), None);
+    first.remember_workbench(&w, &editor);
+
+    let mut restarted = Studio::default();
+    restarted.restore(&first.saved_value());
+    let (_, editor) = first_frame(&mut restarted, seed());
+    assert_eq!(kinds(&editor), [PageKind::Start, PageKind::Finding]);
+    assert_eq!(editor.segment.page(), Some(&page));
+}
+
+#[test]
+fn a_lab_without_experiments_opens_start_only() {
+    let mut studio = Studio::default();
+    let (_, editor) = first_frame(&mut studio, records());
+    assert_eq!(kinds(&editor), [PageKind::Start]);
+    assert_eq!(editor.segment.page().map(Page::kind), Some(PageKind::Start));
+    assert!(!editor.segment.can_step(false));
+}
+
+#[test]
+fn continue_offers_the_claim_tab() {
+    let mut studio = Studio::default();
+    let (w, mut editor) = first_frame(&mut studio, seed());
+    let claim = editor.segment.page().cloned().unwrap();
+    assert_eq!(claim.kind(), PageKind::Claim);
+    // Moving to another project empties the history of pages; the tabs stay.
+    studio
+        .nav
+        .apply(&w, Navigate::Node("synapse".into()))
+        .unwrap();
+    editor.reconcile(&w, &studio.nav);
+    let start = Page::Workspace(PageKind::Start, studio.nav.current.clone());
+    editor.open(start, None);
+    assert_eq!(editor.resumable_page(&w, &studio.nav.current), Some(claim));
+}
+
+/// The window after a restart that keeps what `studio` saved, with the Start tab in front.
+fn restarted_on_start(
+    temp: &Path,
+    mut studio: Studio,
+) -> egui_kittest::Harness<'static, crate::PulseApp> {
+    use crate::{solution::testkit, PulseApp};
+
+    let state = temp.join("window.json");
+    let mut previous_app = PulseApp::with_state(None, Some(state.clone()));
+    studio.active = true;
+    previous_app.model.solution = studio;
+    previous_app.save_now();
+    let app = PulseApp::with_state(None, Some(state));
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(1440., 960.))
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    testkit::settle(&mut h);
+    testkit::click(&mut h, "Tab · Start");
+    h
+}
+
+#[test]
+fn start_lists_the_pages_opened_newest_first() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut studio = Studio::default();
+    let (w, mut editor) = first_frame(&mut studio, seed());
+    let grid = formula(&w, "seed-grid");
+    let budget = formula(&w, "synapse-budget");
+    for page in [&grid, &budget, &grid] {
+        editor.open(page.clone(), None);
+        studio.remember_workbench(&w, &editor);
+    }
+    assert_eq!(studio.recent_pages(&w), [grid, budget]);
+
+    let temp = tempfile::tempdir().unwrap();
+    let h = restarted_on_start(temp.path(), studio);
+    // One link each: a second one would make the lookup fail.
+    let top = |label: &'static str| {
+        h.get_by_role_and_label(egui::accesskit::Role::Link, label)
+            .rect()
+            .top()
+    };
+    assert!(top("Formula · seed-grid") < top("Formula · synapse-budget"));
+}
+
+#[test]
+fn the_recent_list_survives_a_restart_and_a_click_opens_the_page() {
+    use crate::solution::testkit;
+    use egui_kittest::kittest::Queryable;
+
+    let mut studio = Studio::default();
+    let (w, mut editor) = first_frame(&mut studio, seed());
+    let grid = formula(&w, "seed-grid");
+    for page in [grid.clone(), formula(&w, "synapse-budget")] {
+        editor.open(page, None);
+        studio.remember_workbench(&w, &editor);
+    }
+
+    let temp = tempfile::tempdir().unwrap();
+    let mut h = restarted_on_start(temp.path(), studio);
+    testkit::click(&mut h, "Formula · seed-grid");
+    assert_eq!(
+        h.state().model.solution.workbench.segment.page(),
+        Some(&grid)
+    );
+    h.get_by_label("Δ = 100 × (observed / exp(s) − 1)");
+}
+
+#[test]
+fn a_lab_never_opened_says_nothing_is_recorded() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut studio = Studio::default();
+    open_manifest(&mut studio, seed());
+    let temp = tempfile::tempdir().unwrap();
+    let h = restarted_on_start(temp.path(), studio);
+    h.get_by_label("No page has been opened yet");
+}
+
+#[test]
+fn a_page_whose_source_changed_is_not_listed() {
+    let mut first = Studio::default();
+    let (w, mut editor) = first_frame(&mut first, seed());
+    let grid = formula(&w, "seed-grid");
+    let budget = formula(&w, "synapse-budget");
+    for page in [&grid, &budget] {
+        editor.open(page.clone(), None);
+        first.remember_workbench(&w, &editor);
+    }
+
+    let mut restarted = Studio::default();
+    restarted.restore(&first.saved_value());
+    let mut changed = seed();
+    changed
+        .receipt
+        .versions
+        .get_mut("seed-data")
+        .unwrap()
+        .revision = "replacement".into();
+    let w = open_manifest(&mut restarted, changed);
+    assert_eq!(restarted.recent_pages(&w), [budget.clone()]);
+    // The entry is not thrown away: with the source back the page is listed again.
+    let w = open_manifest(&mut restarted, seed());
+    assert_eq!(restarted.recent_pages(&w), [budget, grid]);
+}
+
+#[test]
+fn a_page_the_window_opens_by_itself_is_not_listed_as_recent() {
+    let mut studio = Studio::default();
+    let (w, mut editor) = first_frame(&mut studio, seed());
+    let claim = editor.segment.page().cloned().unwrap();
+    studio.remember_workbench(&w, &editor);
+    assert!(studio.recent_pages(&w).is_empty());
+
+    let grid = formula(&w, "seed-grid");
+    editor.open(grid.clone(), None);
+    studio.remember_workbench(&w, &editor);
+    assert_eq!(studio.recent_pages(&w), [grid.clone()]);
+    editor.open(claim.clone(), None);
+    studio.remember_workbench(&w, &editor);
+    assert_eq!(studio.recent_pages(&w), [claim, grid]);
 }
