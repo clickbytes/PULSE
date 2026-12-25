@@ -1,0 +1,70 @@
+{
+ "synthetic": false,
+ "claim": "C-101",
+ "experiment": "EXP-101",
+ "milestones": [
+  [
+   "1949-12-23",
+   "Proposed",
+   "Arnold and Libby publish six samples of known age and call the agreement satisfactory for wood up to 4600 years."
+  ],
+  [
+   "EX-1",
+   "Formalized",
+   "This example takes the 10 percent named in the paper as the limit."
+  ],
+  [
+   "EX-2",
+   "Supported",
+   "All six averages are within the limit."
+  ],
+  [
+   "EX-3",
+   "Contested",
+   "Two of the 18 single counts are over the limit, both from the tombs of Zoser and Sneferu."
+  ]
+ ],
+ "revision_history": [
+  {
+   "revision": 1,
+   "from": "1949-12-23",
+   "scope": "wood up to 4600 years old"
+  }
+ ],
+ "runs": [
+  {
+   "id": "RUN-101",
+   "at": "EX-2",
+   "view": "averages",
+   "finding": "F-101"
+  },
+  {
+   "id": "RUN-102",
+   "at": "EX-3",
+   "view": "counts",
+   "finding": "F-102",
+   "sample": "ZoserSneferu-5",
+   "shared_inputs": "RUN-101"
+  }
+ ],
+ "relations": [
+  [
+   "F-101",
+   "supports",
+   "C-101@1",
+   "averages of one to five counts"
+  ],
+  [
+   "F-102",
+   "challenges",
+   "C-101@1",
+   "single counts; the error given for the lowest one is 6.5%"
+  ],
+  [
+   "C-101@1",
+   "tests",
+   "H-01",
+   "wood only"
+  ]
+ ]
+}

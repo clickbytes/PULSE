@@ -1,0 +1,10 @@
+{
+ "known-age-data": {
+  "provider": "folder",
+  "path": "docs/examples/radiocarbon/known-age"
+ },
+ "tree-ring-data": {
+  "provider": "folder",
+  "path": "docs/examples/radiocarbon/tree-rings"
+ }
+}

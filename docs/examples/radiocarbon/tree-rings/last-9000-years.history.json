@@ -1,0 +1,90 @@
+{
+ "synthetic": false,
+ "claim": "C-201",
+ "experiment": "EXP-201",
+ "milestones": [
+  [
+   "1949-12-23",
+   "Proposed",
+   "Arnold and Libby: the oldest samples agree, so the cosmic ray intensity was constant to within about 10 percent for up to 20,000 years."
+  ],
+  [
+   "1958",
+   "Preliminary",
+   "De Vries shows with tree rings of known age that the level varied by up to 1 percent over the last 400 years."
+  ],
+  [
+   "1966",
+   "Preliminary",
+   "Stuiver and Suess publish tables of corrections for the years 1000 to 1800."
+  ],
+  [
+   "2020-08-12",
+   "Contested",
+   "The IntCal20 curve is published. In it the level first passes 10 percent about 7,130 years ago and is 43 percent above the standard 20,000 years ago."
+  ],
+  [
+   "EX-1",
+   "Revised",
+   "This example narrows the claim to the last 9,000 years."
+  ],
+  [
+   "EX-2",
+   "Supported",
+   "Every 500th year of the curve is within the limit."
+  ],
+  [
+   "EX-3",
+   "Contested",
+   "Every 50th year shows a peak over the limit that the 500-year steps miss."
+  ]
+ ],
+ "revision_history": [
+  {
+   "revision": 1,
+   "from": "1949-12-23",
+   "scope": "the last 20,000 years"
+  },
+  {
+   "revision": 2,
+   "from": "EX-1",
+   "scope": "the last 9,000 years"
+  }
+ ],
+ "runs": [
+  {
+   "id": "RUN-201",
+   "at": "EX-2",
+   "view": "every-500",
+   "finding": "F-201"
+  },
+  {
+   "id": "RUN-202",
+   "at": "EX-3",
+   "view": "every-50",
+   "finding": "F-202",
+   "sample": "BP07150",
+   "shared_inputs": "RUN-201"
+  }
+ ],
+ "relations": [
+  [
+   "F-201",
+   "supports",
+   "C-201@2",
+   "every 500th year only"
+  ],
+  [
+   "F-202",
+   "challenges",
+   "C-201@2",
+   "a short peak about 7,150 years ago"
+  ],
+  [
+   "C-201@2",
+   "tests",
+   "H-01",
+   "northern hemisphere only"
+  ]
+ ]
+}

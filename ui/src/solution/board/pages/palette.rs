@@ -1,5 +1,5 @@
 use super::*;
-use crate::solution::board::workbench::ClaimKey;
+use crate::solution::board::workbench::{ClaimKey, TreeTarget};
 use crate::solution::workbench_palette::{Action, Item, Shown};
 use pulse::command::ExperimentFocus;
 
@@ -152,6 +152,13 @@ pub(in crate::solution::board) fn palette_items(
             let mut aliases = format!("{} · {}", key.label(), page.kind().title(Lang(!l.0)));
             if let Some(shown) = &shown {
                 aliases = format!("{aliases} · {}", shown.label);
+            }
+            // The tree shows the short name, so typing it has to find the claim.
+            if let Page::Claim(key) = &page {
+                let target = TreeTarget::Claim(key.clone());
+                if let Some(name) = explorer::naming(w, &target).name {
+                    aliases = format!("{aliases} · {name}");
+                }
             }
             items.push(Item {
                 title: page.title(l, w),

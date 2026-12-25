@@ -1,4 +1,4 @@
-//! Authored synthetic history attached to one exact evaluated bundle.
+//! Authored history attached to one exact evaluated bundle.
 use super::{ExperimentRef, Readout};
 use crate::{
     rules::Evaluation,
@@ -9,6 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const PAYLOAD_LIMIT: u64 = 64 * 1024;
 const ROW_LIMIT: usize = 128;
+/// Made-up test data only: the file must say so.
+const SEED_FORMAT: &str = "seed-history-v1";
+/// The same fields; the file says itself whether its data are made up.
+const RESEARCH_FORMAT: &str = "research-history-v1";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -23,7 +27,7 @@ pub struct HistoryBinding {
 
 impl HistoryBinding {
     pub(in crate::solution) fn validate(&self) -> Result<()> {
-        if self.format != "seed-history-v1" {
+        if ![SEED_FORMAT, RESEARCH_FORMAT].contains(&self.format.as_str()) {
             return Err(Error("unknown experiment history format".into()));
         }
         if !safe(&self.path)
@@ -254,7 +258,7 @@ fn resolve(
 
 impl RawHistory {
     fn validate(&self, binding: &HistoryBinding, evaluation: &Evaluation) -> Result<()> {
-        if !self.synthetic
+        if (binding.format == SEED_FORMAT && !self.synthetic)
             || self.experiment != binding.artifact_experiment
             || self.claim != evaluation.claim.alias
             || !identifier(&self.claim)

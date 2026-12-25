@@ -1,0 +1,193 @@
+{
+ "formatVersion": 1,
+ "framework": "research-boilerplate",
+ "labId": "radiocarbon",
+ "solutionId": "radiocarbon-dating",
+ "entry": "lab",
+ "repositories": [
+  {
+   "id": "known-age-data",
+   "name": "Known age, 1949"
+  },
+  {
+   "id": "tree-ring-data",
+   "name": "Tree rings, 2020"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "lab",
+   "kind": "group",
+   "name": "Radiocarbon dating",
+   "children": [
+    "known-age",
+    "tree-rings"
+   ]
+  },
+  {
+   "id": "known-age",
+   "kind": "research",
+   "name": "Known age, 1949",
+   "bindings": [
+    {
+     "repo": "known-age-data",
+     "role": "main",
+     "root": "."
+    },
+    {
+     "repo": "known-age-data",
+     "role": "data",
+     "root": "."
+    }
+   ]
+  },
+  {
+   "id": "tree-rings",
+   "kind": "research",
+   "name": "Tree rings, 2020",
+   "bindings": [
+    {
+     "repo": "tree-ring-data",
+     "role": "main",
+     "root": "."
+    },
+    {
+     "repo": "tree-ring-data",
+     "role": "data",
+     "root": "."
+    }
+   ]
+  }
+ ],
+ "experiments": [
+  {
+   "id": "curve-of-knowns",
+   "node": "known-age",
+   "repo": "known-age-data",
+   "manifest": "curve-of-knowns.json",
+   "dataset": "curve-of-knowns.csv",
+   "history": {
+    "format": "research-history-v1",
+    "path": "curve-of-knowns.history.json",
+    "sha256": "6574f86b1c6918554b6b71e9fbbb3414b34eb3a4bfc34d825003256cc9d4e576",
+    "contract_sha256": "6a8a897f90b2d94336bc829f260c91827f49751cd4264b60c1436903dc5eb823",
+    "dataset_sha256": "f5b1b2cce3d66d2bca16b8101768054f7b31c5ec145ff9cf95ef1ec0a8483449",
+    "artifact_experiment": "EXP-101"
+   },
+   "name": "Six samples of known age",
+   "summary": "Old wood with a known date is measured and compared with what steady decay predicts.",
+   "claim": {
+    "revision": 1,
+    "name": "Old wood fits steady decay",
+    "summary": "The radiocarbon left in dated wood is what its age predicts, give or take 10%."
+   },
+   "lineage": {
+    "question": {
+     "id": "Q-method",
+     "name": "Does radiocarbon give the right age?",
+     "summary": "Whether the method works on things whose age is already known.",
+     "text": "Does the radiocarbon left in wood of known age match the amount that steady decay predicts?"
+    },
+    "protocol": {
+     "id": "known-age",
+     "revision": 1,
+     "description": "Divide each measured activity by 12.5 cpm/g and compare it with exp(s), where s is minus the known age times ln 2 over 5720 years."
+    }
+   }
+  },
+  {
+   "id": "modern-half-life",
+   "node": "known-age",
+   "repo": "known-age-data",
+   "manifest": "modern-half-life.json",
+   "dataset": "modern-half-life.csv",
+   "name": "Same samples, newer half-life",
+   "summary": "The 1949 numbers are checked again with the half-life of 5730 years.",
+   "claim": {
+    "revision": 1,
+    "name": "A newer half-life changes little",
+    "summary": "Using 5730 instead of 5720 years does not spoil the agreement."
+   },
+   "lineage": {
+    "question": {
+     "id": "Q-half-life",
+     "name": "Does the half-life matter here?",
+     "summary": "Whether a slightly different decay rate changes the result.",
+     "text": "Do the 1949 measurements still agree with prediction when the half-life is 5730 years?"
+    },
+    "protocol": {
+     "id": "known-age-5730",
+     "revision": 1,
+     "description": "Repeat the known-age comparison with a half-life of 5730 years."
+    }
+   }
+  },
+  {
+   "id": "last-9000-years",
+   "node": "tree-rings",
+   "repo": "tree-ring-data",
+   "manifest": "last-9000-years.json",
+   "dataset": "last-9000-years.csv",
+   "history": {
+    "format": "research-history-v1",
+    "path": "last-9000-years.history.json",
+    "sha256": "6e6e51a6a4e3f6da839e59f37de68fbd0466aaa64ac69f46da0af0a6a72c6d52",
+    "contract_sha256": "9e3c7591f9e1db1494a6e30466a5922c612fce414779cfe73ce165017d4dfc2a",
+    "dataset_sha256": "7843997177aff9f12df846148cd7b7180fa22a3b777b75a317fa34d3c432005d",
+    "artifact_experiment": "EXP-201"
+   },
+   "name": "Every 500 and every 50 years",
+   "summary": "The same curve is checked twice: in big steps and in small ones.",
+   "claim": {
+    "revision": 2,
+    "name": "Steady air for 9,000 years",
+    "summary": "The share of radiocarbon in the air was never more than 10% off in the last 9,000 years."
+   },
+   "lineage": {
+    "question": {
+     "id": "Q-steady",
+     "name": "Was the air always the same?",
+     "summary": "Whether the share of radiocarbon in the air stayed level.",
+     "text": "Did the radiocarbon level of the atmosphere stay close enough to constant for dating?"
+    },
+    "protocol": {
+     "id": "curve-steps",
+     "revision": 1,
+     "description": "Turn each radiocarbon age of IntCal20 into a fraction and compare it with exp(s), where s is minus the calendar age over 8267 years."
+    }
+   }
+  },
+  {
+   "id": "last-20000-years",
+   "node": "tree-rings",
+   "repo": "tree-ring-data",
+   "manifest": "last-20000-years.json",
+   "dataset": "last-20000-years.csv",
+   "name": "The range named in 1949",
+   "summary": "The first, wider claim is checked against the modern curve.",
+   "claim": {
+    "revision": 1,
+    "name": "Steady air for 20,000 years",
+    "summary": "The share of radiocarbon in the air was never more than 10% off in the last 20,000 years."
+   },
+   "lineage": {
+    "question": {
+     "id": "Q-range",
+     "name": "How far back does it hold?",
+     "summary": "Whether the range named in 1949 was right.",
+     "text": "Does the 10 percent named in 1949 hold for 20,000 years?"
+    },
+    "protocol": {
+     "id": "curve-1000",
+     "revision": 1,
+     "description": "Compare IntCal20 with exp(s) at every 1000th year."
+    }
+   }
+  }
+ ],
+ "widgets": [
+  "measurements",
+  "changes",
+  "dependencies"
+ ]
+}

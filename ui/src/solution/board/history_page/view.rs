@@ -162,8 +162,8 @@ fn timeline(
         look::pill(ui, words, Ink::Amber);
     }
     ui.weak(l.t(
-        "The history file gives the order of the steps and no dates. Steps, runs and results are only described in it.",
-        "Plik historii podaje kolejność etapów, bez dat. Etapy, przebiegi i wyniki są w nim tylko opisane.",
+        "The history file gives the order of the steps. Steps, runs and results are only described in it.",
+        "Plik historii podaje kolejność etapów. Etapy, przebiegi i wyniki są w nim tylko opisane.",
     ));
     let id = egui::Id::unique((
         "history-step",

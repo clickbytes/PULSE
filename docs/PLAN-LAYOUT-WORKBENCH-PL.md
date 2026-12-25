@@ -91,4 +91,17 @@ Każdy etap kończy się obrazami z prawdziwego okna obok makiety i osobnym PR.
 
 1. **Pismo.** 17 grudnia wybrany został Inter bez odmiany SemiBold. Makieta używa pogrubień. Propozycja: zostaje Inter, a SemiBold dochodzi tylko w nazwach i nagłówkach.
 2. **„Can I rely on this?” w Details.** Propozycja: zwinięta sekcja pod powiązaniami, z licznikiem odpowiedzi w nagłówku.
-3. **Etap 5 wcześniej?** Jeśli na co dzień otwierane jest half-life-3, etap 5 można zrobić zaraz po etapie 1.
+3. **Etap 5 wcześniej?** Rozstrzygnięte 2026-12-25: nie. half-life-3 zniknęło z zapisanego stanu programu, a do klikania służy lab z §7.
+
+## 7. Lab do klikania: datowanie radiowęglem
+
+Od 2026-12-25 okno ogląda się na [labie z prawdziwymi danymi](examples/radiocarbon/README.md): pomiary Arnolda i Libby'ego z 1949 roku i krzywa IntCal20. SEED i SYNAPSE zostają w testach i do porównywania z makietą, bo makieta pokazuje właśnie je. Kopia half-life-3 w `fixtures/` też zostaje, bo używają jej testy.
+
+Nowy lab od razu pokazał rzeczy, których mały przykład nie pokazywał:
+
+| Nr | Co widać | Etap |
+|---|---|---|
+| E1 | Drzewo dzieli się na dwie strony (Previous, Next), więc drugi projekt jest przecięty | 2 |
+| E2 | Zbiór danych otwarty z palety pokazuje pustą stronę „Select a data view” | 4 |
+| E3 | Oś wykresu pokazuje s (od −1,1 do 0) zamiast lat, bo kontrakt nie ma na to pola | 4 |
+| E4 | Paleta nie znajdowała tezy ani eksperymentu po krótkiej nazwie | poprawione |
