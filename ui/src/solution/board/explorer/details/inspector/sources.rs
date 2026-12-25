@@ -24,7 +24,7 @@ pub(super) fn folder(
         .filter(|path| !path.as_os_str().is_empty())
         .map_or_else(
             || l.t("no folder chosen", "nie wybrano folderu").to_owned(),
-            |path| path.display().to_string(),
+            |path| crate::written_path::written_path(ui.ctx(), path),
         );
     row(ui, l.t("On this computer", "Na tym komputerze"), &place);
     let files = files::file_counts(w, project, repo, root).map_or_else(

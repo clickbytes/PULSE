@@ -421,6 +421,28 @@ fn snapshot_workbench_independence() {
     capture_workbench(&mut h, "workbench_independence_1440");
 }
 
+#[test]
+fn a_lab_file_with_lf_endings_is_opened_where_it_lies() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("lab.json");
+    std::fs::write(&file, "{\n  \"labId\": \"demo\"\n}\n").unwrap();
+    assert_eq!(with_lf(&file, "lab.json"), file);
+}
+
+#[test]
+fn a_lab_file_with_crlf_endings_is_opened_from_a_copy_with_lf() {
+    let lf = "{\n  \"labId\": \"demo\"\n}\n";
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("lab.json");
+    std::fs::write(&file, lf.replace('\n', "\r\n")).unwrap();
+    // The copies of all tests share one folder, so this name is used by no other.
+    let copy = with_lf(&file, "copy-of-a-crlf-lab.json");
+    assert_ne!(copy, file);
+    assert_eq!(std::fs::read(&copy).unwrap(), lf.as_bytes());
+    assert_eq!(with_lf(&file, "copy-of-a-crlf-lab.json"), copy);
+    assert_eq!(std::fs::read(&copy).unwrap(), lf.as_bytes());
+}
+
 /// A folder picked in the tree: Details changes, the page does not.
 #[test]
 fn snapshot_workbench_folder() {
