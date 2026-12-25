@@ -50,6 +50,10 @@ impl Board<'_> {
         let Some(counts) = graph.neighbors(endpoint, None, 0, 0) else {
             return;
         };
+        // A fold with nothing in it says nothing; a page opened for the links still says zero.
+        if counts.total == 0 && !page {
+            return;
+        }
         let l = self.l;
         let label = match kind {
             EntityKind::Study => l.t("Study relationships", "Relacje badania"),

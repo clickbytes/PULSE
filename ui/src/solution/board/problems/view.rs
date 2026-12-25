@@ -1,5 +1,14 @@
 //! The panel: two families, the chosen row, its keys and its actions.
+use super::actions::actions_popup;
 use super::*;
+use crate::solution::look::{
+    self,
+    problem_row::{problem_row, ProblemRow, HEIGHT},
+    row_parts::Badge,
+    segmented_in_head,
+    sign::Sign,
+    Ink,
+};
 use std::{
     collections::hash_map::DefaultHasher,
     hash::{Hash, Hasher},
@@ -7,16 +16,22 @@ use std::{
 };
 
 const PANEL: Panel = Panel::Problems;
-const ACTOR: &str = "workbench-actor";
 
 #[derive(Clone, Default)]
-struct PanelState {
-    chosen: Option<String>,
-    menu: bool,
+pub(super) struct PanelState {
+    pub(super) chosen: Option<String>,
+    pub(super) menu: bool,
     this_project: bool,
     focus: Option<String>,
-    error: Option<(String, String)>,
+    pub(super) error: Option<(String, String)>,
+    /// The row that opened a page, so Back returns to it.
+    pub(super) opened: Option<(String, Page)>,
+    /// The head of a group takes the focus when its row is gone.
+    pub(super) head: Option<Family>,
 }
+
+/// Room kept for "What you can do" beside the chosen row.
+const BUTTON: f32 = 130.0;
 
 /// What the rows were made from. The language is part of it because the rows hold sentences.
 #[derive(Clone, Debug, PartialEq)]
@@ -94,6 +109,29 @@ fn cached(
     rows
 }
 
+fn scope_key(w: &SolutionView) -> egui::Id {
+    egui::Id::unique((
+        "workbench-problems-scope",
+        &w.manifest.lab_id,
+        &w.manifest.solution_id,
+    ))
+}
+
+/// Which rows the panel lists; it stands in the head of the panel.
+pub(in crate::solution::board) fn scope_switch(ui: &mut Ui, l: Lang, w: &SolutionView) {
+    let key = scope_key(w);
+    let this_project: bool = ui.data(|data| data.get_temp(key)).unwrap_or(false);
+    let options = [
+        l.t("Whole lab", "Cały lab"),
+        l.t("This project", "Ten projekt"),
+    ];
+    if let Some(chosen) = segmented_in_head(ui, &options, usize::from(this_project)) {
+        ui.data_mut(|data| data.insert_temp(key, chosen == 1));
+        ui.ctx().request_repaint();
+    }
+    ui.add_space(6.);
+}
+
 pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     let (l, w) = (b.l, b.w);
     let tasks = b.tasks.map(|tasks| tasks.all());
@@ -104,6 +142,7 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         &w.manifest.solution_id,
     ));
     let mut state: PanelState = ui.data(|data| data.get_temp(key)).unwrap_or_default();
+    state.this_project = ui.data(|data| data.get_temp(scope_key(w))).unwrap_or(false);
     if ui
         .data_mut(|data| data.remove_temp::<bool>(egui::Id::unique(FIX)))
         .is_some()
@@ -117,14 +156,6 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         state.menu = true;
         state.focus = state.chosen.clone();
     }
-    ui.horizontal_wrapped(|ui| {
-        for (value, label) in [
-            (false, l.t("Whole lab", "Cały lab")),
-            (true, l.t("This project", "Ten projekt")),
-        ] {
-            widgets::reveal_focus(ui.selectable_value(&mut state.this_project, value, label));
-        }
-    });
     let mut order = Vec::new();
     let mut step = None;
     for family in [Family::Record, Family::Decision] {
@@ -139,7 +170,11 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             })
             .collect();
         order.extend(list.iter().map(|row| row.id.clone()));
-        heading(ui, l, family, list.len());
+        let focus = state.head == Some(family);
+        if focus {
+            state.head = None;
+        }
+        heading(ui, l, family, list.len(), focus);
         if total == 0 {
             ui.label(match family {
                 Family::Record => l.t(
@@ -153,12 +188,6 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             });
         } else if list.is_empty() {
             ui.weak(l.t("None for this project", "Brak dla tego projektu"));
-        }
-        if family == Family::Decision && tasks.is_none() {
-            ui.weak(l.t(
-                "No local check database is open, so waiting local checks are not listed.",
-                "Nie otwarto bazy sprawdzeń, więc czekających sprawdzeń nie ma na liście.",
-            ));
         }
         let pager = ("problems", family);
         if let Some(rank) = list
@@ -182,6 +211,12 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         }
     }
     ui.separator();
+    if tasks.is_none() {
+        ui.weak(l.t(
+            "No local check database is open, so waiting local checks are not listed.",
+            "Nie otwarto bazy sprawdzeń, więc czekających sprawdzeń nie ma na liście.",
+        ));
+    }
     ui.weak(l.t(
         "Missing information can be fixed. Things that need your decision do not go to zero: each ends in a decision with a reason.",
         "Braki można uzupełnić. Spraw do decyzji nie ubywa przez naprawę: każda kończy się decyzją z powodem.",
@@ -199,7 +234,7 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     ui.data_mut(|data| data.insert_temp(key, state));
 }
 
-fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize) {
+fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize, focus: bool) {
     let (label, hint) = match family {
         Family::Record => (
             l.t(
@@ -219,29 +254,98 @@ fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize) {
             ),
         ),
     };
-    let title = egui::RichText::new(format!("{label} · {count}")).strong();
-    widgets::anchor(ui, heading_key(family), title, true).on_hover_text(hint);
-}
-
-fn heading_key(family: Family) -> egui::Id {
-    egui::Id::unique(("problems-heading", family))
+    let name = format!("{label} · {count}");
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), HEIGHT),
+        egui::Sense::focusable_noninteractive(),
+    );
+    ui.painter().rect_filled(rect, 0.0, theme::RAISED());
+    let words = look::capitals_galley(ui, label, 11.0, 0.6, theme::TEXT_2(), rect.width() - 56.0);
+    let at = egui::pos2(rect.left() + 12.0, rect.center().y - words.size().y / 2.0);
+    let right = at.x + words.size().x;
+    ui.painter().galley(at, words, theme::TEXT_2());
+    let ink = match family {
+        Family::Record => Ink::Amber,
+        Family::Decision => Ink::Claim,
+    };
+    let badge = egui::Rect::from_center_size(
+        egui::pos2(right + 18.0, rect.center().y),
+        egui::vec2(20.0, 16.0),
+    );
+    ui.painter().rect_filled(badge, 8.0, ink.ground());
+    ui.painter().text(
+        badge.center(),
+        egui::Align2::CENTER_CENTER,
+        count,
+        look::font(10.0, true),
+        ink.color(),
+    );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &name));
+    look::ring(ui, &response, 0);
+    let response = widgets::reveal_focus(response);
+    if focus {
+        response.request_focus();
+        response.scroll_to_me(None);
+    }
+    response.on_hover_text(hint);
 }
 
 /// Returns how far the arrow keys asked to move from this row.
 fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -> Option<isize> {
     let l = b.l;
     let selected = state.chosen.as_ref() == Some(&row.id);
-    let response = widgets::reveal_focus(
-        ui.add(egui::Button::selectable(selected, row.title.as_str()).wrap()),
-    );
+    let (sign, ink) = match row.family {
+        Family::Record if row.id.starts_with("hypothesis:") => (Sign::Warning, Ink::Amber),
+        Family::Record => (Sign::Info, Ink::Blue),
+        Family::Decision => (Sign::Tension, Ink::Claim),
+    };
+    let words = l.t("What you can do", "Co można zrobić");
+    let mut menu = None;
+    let response = ui
+        .horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            let spare = if selected { BUTTON } else { 0.0 };
+            let size = egui::vec2((ui.available_width() - spare).max(120.0), HEIGHT);
+            let down = egui::Layout::top_down(egui::Align::Min);
+            let response = ui
+                .allocate_ui_with_layout(size, down, |ui| {
+                    problem_row(
+                        ui,
+                        &ProblemRow {
+                            sign,
+                            ink,
+                            message: &row.title,
+                            place: &row.detail,
+                            badge: row.declared.then(|| Badge {
+                                words: l.t("only described", "tylko opisane"),
+                                kind: look::Origin::Declared,
+                            }),
+                            selected,
+                        },
+                    )
+                })
+                .inner;
+            if selected {
+                menu = Some(look::button(ui, words, look::ButtonStyle::Link));
+            }
+            response
+        })
+        .inner;
+    let returned = state.opened.as_ref().is_some_and(|(id, page)| {
+        *id == row.id
+            && b.restore_utility
+                .as_ref()
+                .is_some_and(|(panel, target)| *panel == PANEL && target.same_tab(page))
+    });
+    if returned {
+        b.restore_utility = None;
+        state.opened = None;
+        state.focus = Some(row.id.clone());
+    }
     if state.focus.as_ref() == Some(&row.id) {
         response.request_focus();
         response.scroll_to_me(None);
         state.focus = None;
-    }
-    ui.weak(&row.detail);
-    for (label, page) in &row.links {
-        b.utility_link(ui, PANEL, label, page.clone());
     }
     let mut step = None;
     let mut open = response.double_clicked();
@@ -285,12 +389,17 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
         if let Ok(page) = &row.page {
             b.page_out = Some((page.clone(), response.id));
             b.page_panel = Some(PANEL);
+            state.opened = Some((row.id.clone(), page.clone()));
         }
     }
     if state.chosen.as_ref() != Some(&row.id) {
         return step;
     }
     ui.indent("chosen", |ui| {
+        // The row is one line; the chosen one shows the whole sentence.
+        if !row.detail.is_empty() {
+            ui.weak(&row.detail);
+        }
         ui.horizontal_wrapped(|ui| {
             let label = l.t("Open the exact place", "Otwórz dokładne miejsce");
             match &row.page {
@@ -300,109 +409,16 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
                     ui.weak(reason);
                 }
             }
-            let menu = l.t("What you can do", "Co można zrobić");
-            if widgets::reveal_focus(ui.selectable_label(state.menu, menu)).clicked() {
-                state.menu = !state.menu;
+            for (label, page) in &row.links {
+                b.utility_link(ui, PANEL, label, page.clone());
             }
         });
-        if state.menu {
-            draw_actions(b, ui, row, state);
-        }
         if let Some((_, error)) = state.error.as_ref().filter(|(id, _)| *id == row.id) {
             ui.colored_label(theme::AMBER(), error);
         }
     });
+    if let Some(button) = menu {
+        actions_popup(b, ui, row, state, &button);
+    }
     step
-}
-
-fn draw_actions(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) {
-    let l = b.l;
-    if row.actions.is_empty() {
-        ui.weak(l.t(
-            "Nothing can be done about this from here",
-            "Stąd nie da się nic z tym zrobić",
-        ));
-    }
-    for (index, offer) in row.actions.iter().enumerate() {
-        ui.push_id((index, offer.id), |ui| {
-            let button = |ui: &mut Ui, enabled| {
-                widgets::reveal_focus(
-                    ui.add_enabled(enabled, egui::Button::new(offer.label.as_str())),
-                )
-            };
-            match &offer.act {
-                Ok(Act::Open(page)) => b.utility_link(ui, PANEL, &offer.label, page.clone()),
-                Ok(Act::Setup(target)) => {
-                    if button(ui, true).clicked() {
-                        b.detail_action = Some((target.clone(), explorer::Action::Setup));
-                    }
-                }
-                Ok(Act::Narrow) => {
-                    if button(ui, true).clicked() {
-                        b.draft_request = true;
-                    }
-                }
-                Ok(Act::Draft(point)) => {
-                    if button(ui, true).clicked() {
-                        match point.freeze(b.w) {
-                            Ok(sample) => b.draft_sample = Some(sample),
-                            Err(error) => state.error = Some((row.id.clone(), error.to_string())),
-                        }
-                    }
-                }
-                Ok(Act::OldResult(task)) => {
-                    if widgets::disclosure(ui, ("old-result", task), &offer.label) {
-                        if let Some(task) = b.tasks.and_then(|tasks| tasks.get(task)) {
-                            old_results::record(ui, l, task);
-                        }
-                    }
-                }
-                Ok(Act::Queue(point)) => {
-                    let name = name_field(ui, l, b.requester);
-                    let ready = !name.trim().is_empty();
-                    if button(ui, ready).clicked() {
-                        match point.freeze(b.w) {
-                            Ok(target) => {
-                                state.error = None;
-                                b.store_action = Some(pulse::verification::Action::Queue {
-                                    target: Box::new(target),
-                                    requested_by: name.trim().into(),
-                                });
-                                widgets::refocus(ui, heading_key(row.family));
-                            }
-                            Err(error) => state.error = Some((row.id.clone(), error.to_string())),
-                        }
-                    }
-                    if !ready {
-                        ui.weak(l.t(
-                            "Type your name: a check records who asked for it",
-                            "Wpisz imię: sprawdzenie zapisuje, kto o nie poprosił",
-                        ));
-                    }
-                }
-                Err(reason) => {
-                    button(ui, false);
-                    ui.weak(reason);
-                }
-            }
-            ui.weak(&offer.effect);
-        });
-    }
-}
-
-/// One name for every action that records who asked. The one from the local checks view stands
-/// until another is typed here.
-pub(in crate::solution::board) fn name_field(ui: &mut Ui, l: Lang, requester: &str) -> String {
-    let id = egui::Id::unique(ACTOR);
-    let mut name: String = ui
-        .data(|data| data.get_temp(id))
-        .unwrap_or_else(|| requester.to_owned());
-    let label = ui.label(l.t("Your name", "Twoje imię"));
-    let field = ui
-        .add(egui::TextEdit::singleline(&mut name))
-        .labelled_by(label.id);
-    if widgets::reveal_focus(field).changed() {
-        ui.data_mut(|data| data.insert_temp(id, name.clone()));
-    }
-    name
 }

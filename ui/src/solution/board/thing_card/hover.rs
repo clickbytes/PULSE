@@ -1,12 +1,13 @@
 //! When the card opens and closes, and where it goes so that its row stays visible.
 use super::*;
+use crate::solution::look::hover_card;
 use eframe::egui::{Id, Pos2, Rect, Vec2};
 use std::sync::Arc;
 
 pub(super) const WIDTH: f32 = 340.0;
 const GAP: f32 = 10.0;
 /// Room the card's own frame takes around its scrolled content.
-const FRAME: f32 = 24.0;
+const FRAME: f32 = 58.0;
 const DELAY: f64 = 0.5;
 /// Time to move the pointer from the row onto the card.
 const GRACE: f64 = 0.3;
@@ -268,15 +269,9 @@ pub(in crate::solution::board) fn attach(
                 .fixed_pos(position)
                 .constrain(false)
                 .show(&ctx, |ui| {
-                    egui::Frame::popup(ui.style())
-                        .show(ui, |ui| {
-                            ui.set_width(WIDTH - FRAME);
-                            egui::ScrollArea::vertical()
-                                .max_height((height - FRAME).max(0.0))
-                                .show(ui, |ui| card(ui, l, w, target, &content))
-                                .inner
-                        })
-                        .inner
+                    let room = ctx.content_rect().width() - 48.0;
+                    ui.set_width(hover_card::WIDTH.min(room).max(200.0));
+                    card(ui, l, w, target, &content, (height - FRAME).max(0.0))
                 });
             watch.area = Some(shown.response.rect);
             if watch.size != shown.response.rect.size() {

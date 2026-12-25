@@ -263,3 +263,21 @@ fn the_data_file_is_searched_in_every_history() {
         "{separate}"
     );
 }
+
+#[test]
+fn a_step_before_the_results_that_sets_nothing_does_not_count() {
+    let mut w = demo(|text| text);
+    let decided = |w: &Workspace| {
+        of(&collect(w, None, None, &point(), EN), Question::Decided)
+            .value
+            .clone()
+    };
+    let unset = "No step before it is written as setting the rule or the range.";
+    assert!(!decided(&w).contains(unset));
+    let experiment = w.view.experiments.get_mut("seed-grid").unwrap();
+    let Some(HistoryProjection::Available(record)) = &mut experiment.history else {
+        panic!("no history");
+    };
+    record.milestones.retain(|step| step.status != "Formalized");
+    assert!(decided(&w).contains(unset));
+}

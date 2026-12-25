@@ -1,5 +1,6 @@
 //! Signals are derived once from the same immutable readout as the rows.
 use super::*;
+use crate::solution::look::{sign::Sign, Ink};
 use files::SourceStatus;
 use pulse::solution::experiment::history::HistoryProjection;
 use std::collections::{BTreeSet, HashMap};
@@ -12,11 +13,11 @@ pub(super) enum Signal {
 }
 
 impl Signal {
-    pub fn badge(self, l: Lang) -> &'static str {
+    pub fn mark(self) -> (Sign, Ink) {
         match self {
-            Self::Changed => l.t("Changed", "Zmiana"),
-            Self::Exceedance => l.t("Limit", "Próg"),
-            Self::Unavailable => "!",
+            Self::Changed => (Sign::Changed, Ink::Blue),
+            Self::Exceedance => (Sign::Above, Ink::Rose),
+            Self::Unavailable => (Sign::Missing, Ink::Amber),
         }
     }
 

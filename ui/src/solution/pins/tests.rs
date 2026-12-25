@@ -21,6 +21,7 @@ fn wait(h: &mut Window) {
     panic!("worker did not finish")
 }
 fn press(h: &mut Window, label: &str) {
+    crate::solution::testkit::reveal(h, label);
     h.get_by_label(label).focus();
     h.run();
     h.key_press(egui::Key::Enter);

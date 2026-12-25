@@ -1,4 +1,5 @@
 //! Scenario S-D: from the queue to a saved judgement that is still there after reopening.
+mod menu_line;
 use eframe::egui::{self, accesskit::Role, Key, Modifiers};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -103,7 +104,7 @@ fn window(files: &Files, state: &str) -> Window {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1440., 960.))
         .with_step_dt(1.0 / 60.0)
-        .with_max_steps(30)
+        .with_max_steps(600) // a slow read keeps the spinner turning
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     expect(&mut h, "Palette");
     h
@@ -150,6 +151,7 @@ fn activate(h: &mut Window, text: &str) {
 
 /// A control found by its whole label.
 fn click(h: &mut Window, label: &str) {
+    menu_line::reveal(h, label);
     h.query_all_by_label(label)
         .find(is_control)
         .unwrap_or_else(|| panic!("No control \"{label}\""))

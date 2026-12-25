@@ -68,19 +68,35 @@ fn a_seed_point_over_the_limit_needs_a_decision_and_opens_that_point() {
         Ok(Act::Open(Page::Run(_, run))) if run.run == "RUN-041"
     ));
     assert!(matches!(act(point, "draft"), Ok(Act::Draft(_))));
-    assert!(matches!(act(point, "narrow"), Ok(Act::Narrow)));
+    assert!(matches!(
+        act(point, "narrow"),
+        Ok(Act::Open(Page::ClaimImpact(_)))
+    ));
     assert_eq!(
         act(point, "queue").as_ref().unwrap_err(),
         "No local check database is open"
     );
     // The challenging result is told with its point, and the supporting one is not a problem.
     assert!(rows.iter().all(|row| !row.id.starts_with("challenge:")));
-    assert!(rows.iter().all(|row| row.family == Family::Decision));
+    let ids = |family| {
+        rows.iter()
+            .filter(|row| row.family == family)
+            .map(|row| row.id.split(':').next().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        ids(Family::Record),
+        ["described", "hypothesis", "repeats", "second", "repeats"]
+    );
+    assert_eq!(
+        ids(Family::Decision),
+        ["over", "over", "shared", "range", "older", "changed"]
+    );
     assert_eq!(
         row(&rows, "over:synapse-budget:S002").title,
         "Point S002 is over the limit: 16 ms, limit 12 ms"
     );
-    assert_eq!(counts(&w, None, None), (0, 2));
+    assert_eq!(counts(&w, None, None), (5, 6));
 }
 
 #[test]
@@ -172,7 +188,7 @@ fn an_unmapped_source_is_a_record_issue_with_a_way_to_setup() {
         Family::Record
     );
     assert!(rows.iter().all(|row| !row.id.starts_with("over:synapse")));
-    assert_eq!(counts(&w, None, None), (2, 1));
+    assert_eq!(counts(&w, None, None), (6, 5));
 }
 
 #[test]

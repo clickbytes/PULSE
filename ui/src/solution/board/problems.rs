@@ -6,14 +6,19 @@ use pulse::{
     verification::{CheckResult, FrozenSample, Task},
 };
 
+mod actions;
 mod decision;
+mod gaps;
 mod record;
 mod stale;
+mod tensions;
+pub(super) use tensions::{older_supports, older_words};
 #[cfg(test)]
 mod tests;
 mod view;
+pub(super) use actions::name_field;
 pub(super) use decision::{document_page, sample_page};
-pub(super) use view::{made, name_field, show};
+pub(super) use view::{made, scope_switch, show};
 
 const FIX: &str = "workbench-problems-fix";
 
@@ -83,8 +88,6 @@ pub(super) enum Act {
     Setup(TreeTarget),
     Queue(Point),
     Draft(Point),
-    /// The claim page's draft form for the current location.
-    Narrow,
     /// The stored record of this check task, shown in place.
     OldResult(String),
 }
@@ -109,6 +112,8 @@ pub(super) struct Row {
     pub actions: Vec<Offer>,
     /// Empty when the row concerns the lab as a whole.
     pub projects: BTreeSet<String>,
+    /// The row rests on what a file only says; PULSE did not run or calculate it.
+    pub declared: bool,
 }
 
 pub(super) fn collect(
@@ -119,7 +124,9 @@ pub(super) fn collect(
 ) -> Vec<Row> {
     let mut rows = Vec::new();
     record::collect(&mut rows, w, l);
+    gaps::collect(&mut rows, w, tasks, l);
     decision::collect(&mut rows, w, tasks, staleness, l);
+    tensions::collect(&mut rows, w, l);
     stale::collect(&mut rows, w, tasks, staleness, l);
     rows
 }
@@ -199,17 +206,55 @@ fn review(l: Lang, node: &str) -> Offer {
     )
 }
 
-fn narrow(l: Lang) -> Offer {
+fn narrow(l: Lang, exp: &experiment::Experiment) -> Offer {
     offer(
         "narrow",
         l.t("Narrow the claim (as a draft)", "Zawęź tezę (jako szkic)"),
         l.t(
-            "Opens the claim draft form. Check the project there; the published claim is not changed.",
-            "Otwiera formularz szkicu tezy. Sprawdź w nim projekt; opublikowana teza się nie zmienia.",
+            "First shows what would change. Nothing is saved until you start a draft there.",
+            "Najpierw pokazuje, co by się zmieniło. Nic się nie zapisuje, dopóki nie zaczniesz tam szkicu.",
         ),
-        Some(Act::Narrow),
+        Some(Act::Open(Page::ClaimImpact(workbench::ClaimKey::new(exp)))),
         "",
     )
+}
+
+/// Actions a person may look for that PULSE cannot save yet, each with the reason.
+fn not_yet(l: Lang) -> [Offer; 2] {
+    [
+        offer(
+            "separate",
+            l.t(
+                "Ask for a check on separate data",
+                "Poproś o sprawdzenie na osobnych danych",
+            ),
+            l.t(
+                "Would note that a new check is wanted on data this result did not use.",
+                "Zapisałoby, że potrzebne jest sprawdzenie na danych, których ten wynik nie używał.",
+            ),
+            None,
+            l.t(
+                "PULSE cannot save this request yet: the check list holds only points of files read here. Write it as a task record in the project.",
+                "PULSE nie umie jeszcze zapisać tej prośby: lista sprawdzeń mieści tylko punkty odczytanych plików. Zapisz ją jako zadanie w projekcie.",
+            ),
+        ),
+        offer(
+            "undecided",
+            l.t(
+                "Mark as “not enough to decide” (needs a reason)",
+                "Oznacz „za mało, by rozstrzygnąć” (wymaga powodu)",
+            ),
+            l.t(
+                "A result over the limit is not “no effect” and not “a mistake”.",
+                "Wynik ponad granicą to nie „brak efektu” i nie „błąd”.",
+            ),
+            None,
+            l.t(
+                "Cannot be saved: the check database holds only “count” and “do not count”, each with a reason.",
+                "Nie da się zapisać: baza sprawdzeń mieści tylko „zalicz” i „nie zaliczaj”, każde z powodem.",
+            ),
+        ),
+    ]
 }
 
 /// The local check and the claim draft both start from the exact point.

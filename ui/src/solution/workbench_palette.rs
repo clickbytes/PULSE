@@ -4,14 +4,18 @@ use super::{
     workbench_layout::{layout_bindings, LayoutCommand, PageKind, Panel, Place},
     Ui,
 };
-use crate::theme;
+use crate::solution::look::{dialog, palette_list, Ink};
 use eframe::egui::{self, Context, Id, Key, KeyboardShortcut, Modifiers};
+
+mod looks;
+pub(super) use looks::kind_look;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Mode {
     #[default]
     Pages,
     Commands,
+    Parts,
     Points,
 }
 
@@ -20,7 +24,6 @@ pub(super) enum Mode {
 pub(super) enum Action {
     OpenPage(PageKind),
     OpenDocument(String),
-    SelectProject(String),
     OpenProjected(Page),
     Layout(LayoutCommand),
     Split,
@@ -37,6 +40,8 @@ pub(super) enum Action {
     SeenChanges,
     /// One point of a data view; listed only after ":".
     OpenPoint(Page),
+    /// One heading of the open page; listed only after "@".
+    Part(String),
 }
 
 pub(super) struct Item {
@@ -44,6 +49,15 @@ pub(super) struct Item {
     pub detail: String,
     pub aliases: String,
     pub action: Action,
+    /// What the row shows, when that says more than its name does.
+    pub shown: Option<Shown>,
+}
+
+#[derive(Default)]
+pub(super) struct Shown {
+    pub label: String,
+    pub detail: String,
+    pub described: bool,
 }
 
 struct Binding {
@@ -77,6 +91,7 @@ impl Binding {
             detail: ctx.format_shortcut(&self.shortcut),
             aliases: l.t(self.polish, self.english).into(),
             action: self.action.clone(),
+            shown: None,
         }
     }
 }
@@ -257,8 +272,8 @@ impl Palette {
         if !self.visible {
             return None;
         }
-        let response = egui::Modal::new(Id::unique("workbench-palette"))
-            .show(ctx, |ui| self.contents(ui, l, items));
+        let id = Id::unique("workbench-palette");
+        let response = dialog::search(ctx, id, |ui| self.contents(ui, l, items));
         if response.inner.is_some() || response.should_close() {
             self.close(ctx);
         }
@@ -266,7 +281,6 @@ impl Palette {
     }
 
     fn contents(&mut self, ui: &mut Ui, l: Lang, items: &[Item]) -> Option<Action> {
-        ui.set_width((ui.ctx().content_rect().width() - 48.0).clamp(100.0, 530.0));
         let input_id = ui.make_persistent_id("query");
         let (step, enter) = ui.input_mut(|input| {
             let down = input.consume_key(Modifiers::NONE, Key::ArrowDown);
@@ -274,45 +288,51 @@ impl Palette {
             let enter = input.consume_key(Modifiers::NONE, Key::Enter);
             (i8::from(down) - i8::from(up), enter)
         });
-        ui.horizontal(|ui| {
-            for (mode, title) in [
-                (Mode::Pages, l.t("Go to page", "Przejdź do strony")),
-                (Mode::Commands, l.t("Commands", "Polecenia")),
-                (Mode::Points, l.t("Points", "Punkty")),
-            ] {
-                if ui
-                    .selectable_label(self.mode == mode, title)
-                    .accessible_name(format!("{} · {title}", l.t("Palette", "Paleta")))
-                    .clicked()
-                {
-                    self.open(ui.ctx(), mode);
-                }
-            }
-        });
+        let typed = self.query.trim_start();
+        let mark = match typed.chars().next() {
+            Some('>') => Some(Mode::Commands),
+            Some(':') => Some(Mode::Points),
+            Some('@') => Some(Mode::Parts),
+            _ => Some(self.mode),
+        };
+        let mark = match mark {
+            Some(Mode::Commands) => Some((">", l.t("Commands", "Polecenia"))),
+            Some(Mode::Points) => Some((":", l.t("Points", "Punkty"))),
+            Some(Mode::Parts) => Some(("@", l.t("Parts of this page", "Części tej strony"))),
+            _ => None,
+        };
         let name = l.t("Search pages and commands", "Szukaj stron i poleceń");
         let hint = l.t(
-            "Type to search. Start with > for commands, : for points.",
-            "Pisz, aby szukać. Znak > zaczyna polecenia, : punkty.",
+            "Type to search. Start with > for commands, @ for parts of this page, : for points.",
+            "Pisz, aby szukać. Znak > to polecenia, @ części tej strony, : punkty.",
         );
-        let editor = ui
-            .add(
-                egui::TextEdit::singleline(&mut self.query)
-                    .id(input_id)
-                    .hint_text(hint)
-                    .desired_width(f32::INFINITY),
-            )
-            .accessible_name(name);
+        let editor = palette_list::field(ui, mark, &mut self.query, input_id, hint, name);
         if std::mem::take(&mut self.focus_input) {
             editor.request_focus();
         }
         if editor.changed() {
             self.cursor = 0;
         }
+        let modes = [
+            (Mode::Pages, l.t("Go to page", "Przejdź do strony")),
+            (Mode::Commands, l.t("Commands", "Polecenia")),
+            (Mode::Parts, l.t("Parts of this page", "Części tej strony")),
+            (Mode::Points, l.t("Points", "Punkty")),
+        ];
+        let chips = modes.map(|(mode, title)| {
+            let name = format!("{} · {title}", l.t("Palette", "Paleta"));
+            (title, name, self.mode == mode)
+        });
+        if let Some(index) = palette_list::chips(ui, &chips) {
+            self.open(ui.ctx(), modes[index].0);
+        }
         let typed = self.query.trim_start();
         let (mode, query) = if let Some(query) = typed.strip_prefix('>') {
             (Mode::Commands, query)
         } else if let Some(query) = typed.strip_prefix(':') {
             (Mode::Points, query)
+        } else if let Some(query) = typed.strip_prefix('@') {
+            (Mode::Parts, query)
         } else {
             (self.mode, self.query.as_str())
         };
@@ -342,6 +362,7 @@ impl Palette {
                         .unwrap_or_default(),
                     aliases: layout_title(action, Lang(!l.0)),
                     action: Action::Layout(action),
+                    shown: None,
                 }),
         );
         let mut results = find_items(mode, query, items.iter().chain(&commands));
@@ -356,10 +377,16 @@ impl Palette {
             .saturating_add_signed(step as isize)
             .min(results.len() - 1);
         let mut selected = enter.then(|| results[self.cursor].action.clone());
-        let height = (ui.ctx().content_rect().height() * 0.55).clamp(70.0, 330.0);
+        let formatted: Vec<String> = shortcuts(l)
+            .iter()
+            .map(|(_, shortcut)| ui.ctx().format_shortcut(shortcut))
+            .collect();
+        let height = (ui.ctx().content_rect().height() * 0.56).clamp(70.0, 420.0);
+        ui.add_space(2.0);
         egui::ScrollArea::vertical()
             .max_height(height)
             .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
                 for (index, item) in results.into_iter().enumerate() {
                     ui.push_id(index, |ui| {
                         let caption = if item.detail.is_empty() {
@@ -367,20 +394,30 @@ impl Palette {
                         } else {
                             format!("{} · {}", item.title, item.detail)
                         };
-                        let selectable = index == self.cursor;
-                        let button = if let Some(icon) = kind_icon(&item.action) {
-                            let image = crate::icons::image_sized(icon, theme::TEXT_3(), 14.0);
-                            egui::Button::selectable(selectable, (image, caption.as_str()))
-                        } else if item.detail.is_empty() {
-                            egui::Button::selectable(selectable, &caption)
-                        } else {
-                            egui::Button::selectable(selectable, &item.title)
-                                .shortcut_text(&item.detail)
-                        };
-                        let response = ui
-                            .add_sized([ui.available_width(), 26.0], button.truncate())
-                            .accessible_name(format!("{} · {caption}", l.t("Palette", "Paleta")))
-                            .on_hover_text(caption);
+                        let keys = formatted
+                            .contains(&item.detail)
+                            .then_some(item.detail.as_str());
+                        let (icon, ink) = looks::row(&item.action);
+                        let response =
+                            palette_list::row(
+                                ui,
+                                &palette_list::Row {
+                                    icon: Some(icon),
+                                    ink,
+                                    label: item.shown.as_ref().map_or(&item.title, |s| &s.label),
+                                    detail: match (&item.shown, keys) {
+                                        (_, Some(_)) => "",
+                                        (Some(shown), None) => &shown.detail,
+                                        (None, None) => &item.detail,
+                                    },
+                                    keys,
+                                    badge: item.shown.as_ref().filter(|s| s.described).map(|_| {
+                                        (l.t("only described", "tylko opisane"), Ink::Claim)
+                                    }),
+                                    name: &format!("{} · {caption}", l.t("Palette", "Paleta")),
+                                    at: index == self.cursor,
+                                },
+                            );
                         if step != 0 && index == self.cursor {
                             response.scroll_to_me(None);
                         }
@@ -390,6 +427,7 @@ impl Palette {
                     });
                 }
             });
+        ui.add_space(4.0);
         if total > 100 {
             ui.weak(l.t(
                 "Narrow your search to see more results",
@@ -400,31 +438,6 @@ impl Palette {
     }
 }
 
-/// The picture of the kind of thing a row goes to; commands have none.
-fn kind_icon(action: &Action) -> Option<crate::icons::Icon> {
-    use crate::icons::Icon;
-    let kind = match action {
-        Action::OpenPage(kind) => *kind,
-        Action::OpenProjected(page) => page.kind(),
-        Action::OpenDocument(_) => PageKind::Record,
-        Action::OpenPoint(_) => PageKind::Data,
-        Action::SelectProject(_) => PageKind::Project,
-        _ => return None,
-    };
-    Some(match kind {
-        PageKind::Claim => Icon::Claims,
-        PageKind::Finding => Icon::Findings,
-        PageKind::Run => Icon::History,
-        PageKind::Data => Icon::Datasets,
-        PageKind::Record => Icon::Evidence,
-        PageKind::Project => Icon::Projects,
-        PageKind::Lab => Icon::Labs,
-        PageKind::Help => Icon::Help,
-        PageKind::Graph => Icon::Relations,
-        _ => Icon::Inspector,
-    })
-}
-
 /// Whether the row goes somewhere; the others are commands.
 fn is_page(action: &Action) -> bool {
     matches!(
@@ -433,19 +446,33 @@ fn is_page(action: &Action) -> bool {
     )
 }
 
+/// Comparing and narrowing open a page, and are commands too.
+fn is_command_page(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::OpenProjected(Page::ClaimCompare(_) | Page::ClaimImpact(_))
+    )
+}
+
 fn find_items<'a>(mode: Mode, query: &str, items: impl Iterator<Item = &'a Item>) -> Vec<&'a Item> {
     let query = fold(query.trim());
     let mut ranked = items
         .filter_map(|item| {
-            if matches!(item.action, Action::OpenPoint(_)) != (mode == Mode::Points) {
+            if matches!(item.action, Action::OpenPoint(_)) != (mode == Mode::Points)
+                || matches!(item.action, Action::Part(_)) != (mode == Mode::Parts)
+            {
                 return None;
             }
             let page = is_page(&item.action);
             if query.is_empty() {
-                return (mode == Mode::Points || page == (mode == Mode::Pages))
-                    .then_some((0, item));
+                return match mode {
+                    Mode::Points | Mode::Parts => true,
+                    Mode::Pages => page,
+                    Mode::Commands => !page || is_command_page(&item.action),
+                }
+                .then_some((0, item));
             }
-            if mode == Mode::Commands && page {
+            if mode == Mode::Commands && page && !is_command_page(&item.action) {
                 return None;
             }
             let title = fold(&item.title);

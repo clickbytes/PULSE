@@ -1,7 +1,30 @@
 use super::*;
+use crate::solution::look::view_pane;
 use pulse::solution::Impact;
 
+mod versions;
+
 pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
+    let l = board.l;
+    let count = board
+        .start_changes
+        .map(|changes| {
+            changes.repositories.len() + changes.added_sources.len() + changes.removed_sources.len()
+        })
+        .filter(|count| *count > 0)
+        .map(|count| count.to_string());
+    view_pane::show(
+        ui,
+        "since-last-visit",
+        l.t("Since you last looked", "Od ostatniego przeglądu"),
+        count.as_deref(),
+        true,
+        |ui| since(board, ui),
+    );
+    versions::show(board, ui);
+}
+
+fn since(board: &mut Board<'_>, ui: &mut Ui) {
     let l = board.l;
     let Some(changes) = board.start_changes else {
         ui.label(if *board.start_basis == Basis::Unavailable {
@@ -15,6 +38,7 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
         offer(board, ui);
         return;
     };
+    offer(board, ui);
     ui.weak(board.start_basis.title(l));
     if changes.manifest_changed {
         ui.label(l.t(
@@ -50,12 +74,25 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
         } else {
             l.t("Changed source", "Zmienione źródło")
         };
-        ui.horizontal_wrapped(|ui| {
-            ui.label(format!("{change} · {repo}"));
-            if board.w.view.unavailable.contains_key(*repo) {
-                ui.weak(l.t("Source unavailable", "Źródło niedostępne"));
-            }
-        });
+        crate::solution::look::row::line(
+            ui,
+            |ui| {
+                let (mark, _) =
+                    ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
+                let ink = crate::solution::look::Ink::Blue.color();
+                crate::solution::look::sign::sign(
+                    ui,
+                    mark,
+                    crate::solution::look::sign::Sign::Changed,
+                    ink,
+                );
+                ui.label(format!("{change} · {repo}"));
+                if board.w.view.unavailable.contains_key(*repo) {
+                    ui.weak(l.t("Source unavailable", "Źródło niedostępne"));
+                }
+            },
+            |_| {},
+        );
         if let Some(paths) = changes.files.get(*repo) {
             let other: Vec<_> = paths
                 .iter()
@@ -98,7 +135,6 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
             );
         });
     }
-    offer(board, ui);
 }
 
 pub(super) fn offer(board: &mut Board<'_>, ui: &mut Ui) {
@@ -110,16 +146,21 @@ pub(super) fn offer(board: &mut Board<'_>, ui: &mut Ui) {
     {
         return;
     }
-    let response = ui.add_enabled(
-        board.can_acknowledge_visit,
-        egui::Button::new(l.t("I have seen these", "Widziałem te zmiany")),
-    );
+    let response = ui
+        .add_enabled_ui(board.can_acknowledge_visit, |ui| {
+            crate::solution::look::button(
+                ui,
+                l.t("I have seen these", "Widziałem te zmiany"),
+                crate::solution::look::ButtonStyle::Outline,
+            )
+        })
+        .inner;
     if !board.can_acknowledge_visit {
         response.on_disabled_hover_text(l.t(
             "Confirm a visit after a complete live read with window state storage enabled.",
             "Potwierdź wizytę po pełnym odczycie bieżących źródeł z włączonym zapisem stanu okna.",
         ));
-    } else if widgets::reveal_focus(response).clicked() {
+    } else if response.clicked() {
         board.acknowledge_visit = true;
     }
 }

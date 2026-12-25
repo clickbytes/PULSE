@@ -1,3 +1,4 @@
+mod menu_line;
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use pulse::solution::Mapping;
@@ -34,7 +35,7 @@ fn browser(width: f32, copies: usize) -> (tempfile::TempDir, Harness<'static, Pu
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     for _ in 0..800 {
         h.step();
-        if h.query_by_label("2 / 2 sources").is_some() {
+        if h.query_by_label("2 of 2 folders found").is_some() {
             h.run();
             return (temp, h);
         }
@@ -44,6 +45,7 @@ fn browser(width: f32, copies: usize) -> (tempfile::TempDir, Harness<'static, Pu
 }
 
 fn press(h: &mut Harness<'_, PulseApp>, label: &str) {
+    menu_line::reveal(h, label);
     h.get_by_label(label).focus();
     h.run();
     assert!(h.get_by_label(label).is_focused());
@@ -52,6 +54,8 @@ fn press(h: &mut Harness<'_, PulseApp>, label: &str) {
 }
 
 fn search(h: &mut Harness<'_, PulseApp>, query: &str) {
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run();
     h.get_by_label("Search research").focus();
     h.run();
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);

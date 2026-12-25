@@ -9,9 +9,11 @@ use pulse::{
     verification::Task,
 };
 
+mod sections;
 #[cfg(test)]
 mod tests;
 mod view;
+mod why;
 
 pub(super) use view::show;
 
@@ -43,7 +45,6 @@ pub(super) struct ViewRow {
 #[derive(Debug)]
 pub(super) struct Summary {
     pub experiment: String,
-    pub project: String,
     pub node: String,
     pub alias: String,
     pub revision: i64,
@@ -74,6 +75,12 @@ pub(super) struct Summary {
     pub other_wording: bool,
     /// Declared `tests` relations: target, qualification, whether it has a record.
     pub tests: Vec<(String, String, bool)>,
+    /// How many steps the history file lists.
+    pub steps: usize,
+    /// The revisions the history file lists: number, where it applies, first step.
+    pub versions: Vec<(i64, String, String)>,
+    /// Each step saying "Supported" that is older than a result that disagrees, and that result.
+    pub older: Vec<(String, String, String)>,
 }
 
 impl Summary {
@@ -192,14 +199,14 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
         .collect();
     let findings = findings(experiment);
     let target = format!("{}@{}", claim.alias, claim.revision);
+    let older = record.map_or_else(Vec::new, |record| {
+        problems::older_supports(experiment, record)
+            .into_iter()
+            .map(|(step, run)| (step.status.clone(), step.id.clone(), run.finding.clone()))
+            .collect()
+    });
     Some(Summary {
         experiment: experiment.id.clone(),
-        project: w
-            .manifest
-            .nodes
-            .iter()
-            .find(|node| node.id == experiment.node)
-            .map_or_else(|| experiment.node.clone(), |node| node.name.clone()),
         node: experiment.node.clone(),
         alias: claim.alias.clone(),
         revision: claim.revision,
@@ -256,6 +263,13 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
             .get(&experiment.repo)
             .map(|version| version.revision.clone()),
         rows: evaluation.samples.len(),
+        steps: record.map_or(0, |record| record.milestones.len()),
+        versions: record
+            .into_iter()
+            .flat_map(|record| &record.revision_history)
+            .map(|entry| (entry.revision, entry.scope.clone(), entry.from.clone()))
+            .collect(),
+        older,
         checks: tasks.map(|_| {
             let assessed = current
                 .iter()

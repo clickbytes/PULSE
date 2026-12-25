@@ -1,4 +1,5 @@
 //! A13 local window exercise in isolated child processes.
+mod menu_line;
 use eframe::egui::{self, accesskit::Role};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -129,6 +130,7 @@ fn settle(h: &mut Window) {
 }
 
 fn press(h: &mut Window, caption: &str) {
+    menu_line::reveal(h, caption);
     h.query_all_by_label(caption)
         .find(|node| node.accesskit_node().role() != Role::Label)
         .unwrap_or_else(|| panic!("action unavailable: {caption}"))
@@ -176,7 +178,7 @@ fn live(root: &Path, git_negative: bool) {
     app.open_solution(&root.join("solution.json"), &root.join("mapping.json"));
     let mut h = build(app);
     if git_negative {
-        assert!(h.query_by_label("2 / 3 sources").is_some());
+        assert!(h.query_by_label("2 of 3 folders found").is_some());
         assert!(h
             .query_all_by_label_contains("Git executable unavailable")
             .next()
@@ -288,8 +290,14 @@ fn retained(root: &Path) {
     );
     press(&mut h, "Reopen snapshot");
     assert!(h.query_by_label("Historical snapshot").is_some());
+    // The menu is where a draft would be offered.
+    h.get_by_label("More").click();
+    h.run();
+    h.get_by_label("Projects");
     assert!(h.query_by_label("Draft claim").is_none());
-    assert!(h.query_by_label("2 / 2 sources").is_some());
+    h.key_press(egui::Key::Escape);
+    h.run();
+    assert!(h.query_by_label("2 of 2 folders found").is_some());
     if h.query_by_label("Selected sample  ·  A-02  ·  18.4 ms")
         .is_none()
     {

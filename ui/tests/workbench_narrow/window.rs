@@ -1,4 +1,6 @@
 //! The window at 400 by 700 on the demo lab, and the two checks every page gets.
+#[path = "../menu_line/mod.rs"]
+mod menu_line;
 use eframe::egui::{self, accesskit::Role, Key, Modifiers};
 use egui_kittest::{
     kittest::{By, NodeT, Queryable},
@@ -134,6 +136,7 @@ pub fn press(h: &mut Window, modifiers: Modifiers, key: Key) {
 
 /// A control found by its whole label, focused and pressed. Only for getting to a page.
 pub fn click(h: &mut Window, label: &str) {
+    menu_line::reveal(h, label);
     h.query_all_by_label(label)
         .find(is_control)
         .unwrap_or_else(|| panic!("No control \"{label}\""))

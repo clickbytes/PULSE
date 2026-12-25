@@ -1,0 +1,341 @@
+//! What the pictures of `snapshot_workbench.rs` share: the demo window and the steps to a state.
+#[path = "../menu_line/mod.rs"]
+mod menu_line;
+use eframe::egui::{self, accesskit::Role, Key, Modifiers};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness, Node,
+};
+use pulse::{
+    solution::{digest, Mapping, Workspace},
+    verification::{Action, FrozenSample, Outcome, VerificationStore},
+};
+use pulse_ui::PulseApp;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+pub type WorkbenchWindow = Harness<'static, PulseApp>;
+
+pub const WIDE: egui::Vec2 = egui::vec2(1440., 900.);
+pub const OVER_LIMIT: &str = "Point S013 is over the limit";
+
+pub fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_owned()
+}
+
+pub fn demo_mapping() -> Mapping {
+    let examples = root().join("docs/examples/experiments");
+    let mut mapping: Mapping =
+        serde_json::from_slice(&fs::read(examples.join("local.json")).unwrap()).unwrap();
+    for entry in mapping.values_mut() {
+        entry.path = root().join(&entry.path);
+    }
+    mapping
+}
+
+/// `ready` is a text the first page shows: a lab with an unmapped folder opens on the setup page.
+pub fn open(mapping: &Mapping, size: egui::Vec2, ready: &str) -> WorkbenchWindow {
+    let manifest = root().join("docs/examples/experiments/history.solution.json");
+    let map = tempfile::NamedTempFile::new().unwrap();
+    serde_json::to_writer(map.as_file(), mapping).unwrap();
+    let mut app = PulseApp::new(None);
+    app.open_solution(&manifest, map.path());
+    let mut h = Harness::builder()
+        .with_size(size)
+        .with_step_dt(1.0 / 60.0)
+        .with_max_steps(30)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+    expect(&mut h, ready);
+    // A blinking caret would differ from run to run.
+    h.ctx
+        .all_styles_mut(|s| s.visuals.text_cursor.blink = false);
+    h.run();
+    h
+}
+
+pub fn demo() -> WorkbenchWindow {
+    open(&demo_mapping(), WIDE, "Palette")
+}
+
+pub fn has(h: &WorkbenchWindow, text: &str) -> bool {
+    h.query_all_by_label_contains(text).next().is_some()
+}
+
+pub fn expect(h: &mut WorkbenchWindow, text: &str) {
+    for _ in 0..400 {
+        h.step();
+        if has(h, text) {
+            h.run();
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let shown: Vec<_> = h
+        .root()
+        .children_recursive()
+        .filter_map(|node| {
+            let node = node.accesskit_node();
+            node.label().or_else(|| node.value())
+        })
+        .collect();
+    panic!("Workbench did not render {text}; shown: {shown:?}");
+}
+
+/// A control found by its whole label.
+pub fn click(h: &mut WorkbenchWindow, label: &str) {
+    menu_line::reveal(h, label);
+    h.query_all_by_label(label)
+        .find(|node| matches!(node.accesskit_node().role(), Role::Button | Role::Link))
+        .unwrap_or_else(|| {
+            let shown: Vec<_> = h
+                .root()
+                .children_recursive()
+                .filter_map(|node| node.accesskit_node().label())
+                .collect();
+            panic!("No control \"{label}\"; shown: {shown:?}")
+        })
+        .focus();
+    h.run();
+    press(h, Modifiers::NONE, Key::Enter);
+}
+
+/// The lowest button or link with this text: a panel row when a page says the same sentence.
+pub fn control<'a>(h: &'a WorkbenchWindow, text: &'a str) -> Node<'a> {
+    h.query_all_by_label_contains(text)
+        .filter(|node| {
+            matches!(
+                node.accesskit_node().role(),
+                Role::Button | Role::Link | Role::CheckBox | Role::RadioButton
+            )
+        })
+        .max_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        .unwrap_or_else(|| panic!("No control with \"{text}\""))
+}
+
+pub fn activate(h: &mut WorkbenchWindow, text: &str) {
+    expect(h, text);
+    control(h, text).focus();
+    h.run();
+    h.key_press(Key::Enter);
+    h.run();
+}
+
+pub fn type_into(h: &mut WorkbenchWindow, name: &str, text: &str) {
+    h.query_all_by_label_contains(name)
+        .find(|node| {
+            matches!(
+                node.accesskit_node().role(),
+                Role::TextInput | Role::MultilineTextInput
+            )
+        })
+        .unwrap_or_else(|| panic!("No editor \"{name}\""))
+        .focus();
+    h.run();
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.event(egui::Event::Text(text.into()));
+    h.run();
+}
+
+/// `run`, but a spinner over a background read does not fail the test.
+pub fn settle(h: &mut WorkbenchWindow) {
+    for _ in 0..100 {
+        if h.try_run().is_ok() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    panic!("The window did not settle");
+}
+
+pub fn press(h: &mut WorkbenchWindow, modifiers: Modifiers, key: Key) {
+    h.key_press_modifiers(modifiers, key);
+    settle(h);
+}
+
+pub fn palette(h: &mut WorkbenchWindow, query: &str) {
+    press(h, Modifiers::COMMAND, Key::P);
+    h.event(egui::Event::Text(query.into()));
+    h.run();
+    press(h, Modifiers::NONE, Key::Enter);
+}
+
+/// The project pages, opened from the lab overview; the palette only selects a project.
+pub fn open_project(h: &mut WorkbenchWindow, index: usize) {
+    palette(h, "Lab overview");
+    expect(h, "A lab is a set of projects that you open together.");
+    h.query_all_by_label("Open project")
+        .nth(index)
+        .expect("Open project link")
+        .focus();
+    settle(h);
+    press(h, Modifiers::NONE, Key::Enter);
+}
+
+pub fn show_panel(h: &mut WorkbenchWindow, panel: &str) {
+    palette(h, &format!("Show panel · {panel}"));
+}
+
+pub fn tree_buttons<'a>(
+    h: &'a WorkbenchWindow,
+    label: &'a str,
+) -> impl Iterator<Item = Node<'a>> + 'a {
+    h.query_all_by_label(label)
+        .filter(|node| node.accesskit_node().role() == Role::Button)
+        .filter(|node| node.rect().left() < 260.)
+}
+
+pub fn seed_claim(h: &WorkbenchWindow) -> Node<'_> {
+    // Both projects declare C-017@2. SEED is first in manifest order.
+    tree_buttons(h, "C-017@2")
+        .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        .expect("SEED claim tree row")
+}
+
+/// The result's token on the claim page: not the tree row of the same name at the left.
+pub fn result_token<'a>(h: &'a WorkbenchWindow, code: &'a str) -> Node<'a> {
+    h.query_all_by_label(code)
+        .find(|node| {
+            matches!(node.accesskit_node().role(), Role::Button | Role::Link)
+                && node.rect().left() > 360.
+        })
+        .unwrap_or_else(|| panic!("No result token \"{code}\" on the page"))
+}
+
+pub fn focus_tree_row(h: &mut WorkbenchWindow, label: &str) {
+    tree_buttons(h, label)
+        .next()
+        .unwrap_or_else(|| panic!("No tree row \"{label}\""))
+        .focus();
+    settle(h);
+}
+
+pub fn open_claim(h: &mut WorkbenchWindow) {
+    palette(h, "C-017");
+    expect(h, "Claim tab · C-017@2");
+}
+
+pub fn open_point(h: &mut WorkbenchWindow) {
+    press(h, Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::M);
+    activate(h, OVER_LIMIT);
+    expect(h, "Tab · Measurements · S013");
+    // "Can I rely on this?" is not drawn for a point opened this way: workbench_problems.rs.
+}
+
+pub fn capture_workbench(h: &mut WorkbenchWindow, name: &str) {
+    h.event(egui::Event::PointerGone);
+    h.run();
+    h.snapshot(name);
+}
+
+/// Rests the pointer long enough for a delayed card, without moving it away.
+pub fn rest_on(h: &mut WorkbenchWindow, at: egui::Pos2) {
+    h.event(egui::Event::PointerMoved(at));
+    for _ in 0..60 {
+        h.step();
+    }
+    h.run();
+}
+
+/// A check of S013 with a proposed finding that nobody judged. The folder is the same on every
+/// run, so no random path can reach a picture.
+pub struct Proposal {
+    pub database: PathBuf,
+    pub mapping: Mapping,
+    pub data: PathBuf,
+}
+
+pub fn proposal(name: &str, copy_seed: bool) -> Proposal {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("pulse-pictures")
+        .join(name);
+    if dir.exists() {
+        fs::remove_dir_all(&dir).unwrap();
+    }
+    fs::create_dir_all(&dir).unwrap();
+    let mut mapping = demo_mapping();
+    let data = dir.join("seed");
+    if copy_seed {
+        fs::create_dir(&data).unwrap();
+        for entry in fs::read_dir(root().join("fixtures/seed")).unwrap() {
+            let entry = entry.unwrap();
+            fs::copy(entry.path(), data.join(entry.file_name())).unwrap();
+        }
+        mapping.get_mut("seed-data").unwrap().path = data.clone();
+    }
+    let manifest = root().join("docs/examples/experiments/history.solution.json");
+    let workspace = Workspace::load(fs::read_to_string(manifest).unwrap(), &mapping).unwrap();
+    let target = FrozenSample::from_experiment(&workspace, "seed-grid", "fine", "S013").unwrap();
+    let database = dir.join("checks.sqlite");
+    let mut store = VerificationStore::open(&database).unwrap();
+    let queue = Action::Queue {
+        target: Box::new(target),
+        requested_by: "Test analyst".into(),
+    };
+    let Outcome::Queued { task, attempt } = store.execute("queue", &queue).unwrap() else {
+        panic!("expected a queued task");
+    };
+    let run = Action::Run {
+        task: task.clone(),
+        attempt: attempt.clone(),
+    };
+    store.execute("run", &run).unwrap();
+    let propose = Action::Propose {
+        task,
+        attempt,
+        author: "Test analyst".into(),
+    };
+    store.execute("propose", &propose).unwrap();
+    Proposal {
+        database,
+        mapping,
+        data,
+    }
+}
+
+/// The data file and the checksum the rule file declares for it, so PULSE can recalculate.
+pub fn change_data(data: &Path) {
+    let replace = |path: &Path, from: &str, to: &str| {
+        let text = fs::read_to_string(path).unwrap();
+        assert!(text.contains(from), "{from} not in {}", path.display());
+        fs::write(path, text.replace(from, to)).unwrap();
+    };
+    let csv = data.join("seed.csv");
+    let bare = || {
+        digest(&fs::read(&csv).unwrap())
+            .rsplit(':')
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    let before = bare();
+    replace(
+        &csv,
+        "S013,0.0125,1.0160212182758726,fine",
+        "S013,0.0125,1.0176413437983374,fine",
+    );
+    replace(&data.join("manifest.json"), &before, &bare());
+}
+
+pub fn load_tasks(h: &mut WorkbenchWindow, database: &Path) {
+    click(h, "Checks");
+    type_into(h, "Local SQLite file", database.to_str().unwrap());
+    type_into(h, "Your name", "Test reviewer");
+    click(h, "Load tasks");
+    expect(h, "Test analyst");
+    click(h, "Research");
+}
+
+pub fn open_review(h: &mut WorkbenchWindow, database: &Path) {
+    load_tasks(h, database);
+    show_panel(h, "To review");
+    expect(h, "Waiting for your judgement");
+    activate(h, "local check of point S013");
+    expect(h, "Your judgement");
+}

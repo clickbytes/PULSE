@@ -1,4 +1,6 @@
 use super::*;
+use crate::icons::Icon;
+use crate::solution::look::{self, Ink};
 use pulse::solution::experiment::history::HistoryProjection;
 use pulse::solution::Kind;
 use std::collections::BTreeMap;
@@ -6,23 +8,23 @@ use std::collections::BTreeMap;
 pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
     let w = board.w;
     let l = board.l;
-    crate::widgets::record_title(ui, &board.title(&w.manifest.entry));
+    let title = board.title(&w.manifest.entry);
     let projects: Vec<_> = w
         .manifest
         .nodes
         .iter()
         .filter(|node| node.kind == Kind::Research)
         .collect();
+    let counted = counted(l, w, projects.len());
+    look::page_title(ui, "", &title, |ui| {
+        ui.weak(&counted);
+    });
     if projects.is_empty() {
         ui.label(l.t("No research projects", "Brak projektów badawczych"));
     }
-
-    ui.weak(format!(
-        "{} · {}",
-        l.t("Research projects", "Projekty badawcze"),
-        projects.len()
-    ));
-    about(ui, l, w);
+    about(ui, l);
+    let tasks = board.tasks.map(|tasks| tasks.all());
+    let rows = problems::collect(w, tasks, board.staleness, l);
     let page = widgets::page_with_labels(
         ui,
         "lab-overview-projects",
@@ -32,32 +34,76 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
     );
     for project in &projects[page] {
         ui.push_id(&project.id, |ui| {
-            card(ui, &project.name, |ui| {
-                project_status::show(ui, l, w, board.start_changes, &project.id);
-                let target = TreeTarget::Study(project.id.clone());
-                if let Some(page) = link(ui, w, &target, l.t("Open project", "Otwórz projekt")) {
-                    board.page_out = Some(page);
-                }
-                summary(board, ui, project);
-            });
+            let target = TreeTarget::Study(project.id.clone());
+            let page = explorer::open_page(w, &target);
+            let mut opened = None;
+            page_sections::section(ui, &project.name, Icon::Projects);
+            look::card_with_tools(
+                ui,
+                Some(Icon::Projects),
+                &project.name,
+                None,
+                |ui| {
+                    let Some(page) = page else { return };
+                    let end = egui::Layout::right_to_left(egui::Align::Center);
+                    ui.with_layout(end, |ui| {
+                        let words = l.t("Open", "Otwórz");
+                        let response = look::button(ui, words, look::ButtonStyle::Soft);
+                        let name = l.t("Open project", "Otwórz projekt");
+                        let enabled = response.enabled();
+                        response.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::Role::Button, enabled, name)
+                        });
+                        if response.clicked() {
+                            opened = Some((page, response.id));
+                        }
+                    });
+                },
+                |ui| {
+                    if project_status::changed(board.start_changes, &project.id) {
+                        ui.colored_label(theme::AMBER(), l.t("Changed", "Zmieniony"));
+                    }
+                    summary(board, ui, project, &rows);
+                },
+            );
+            if opened.is_some() {
+                board.page_out = opened;
+            }
         });
     }
-    board.provenance(ui);
+    names(ui, l, w);
 }
 
-/// What a lab is, whether its folders are here, and which names two projects both use.
-fn about(ui: &mut Ui, l: Lang, w: &SolutionView) {
+fn counted(l: Lang, w: &SolutionView, projects: usize) -> String {
+    let total = w.manifest.repositories.len();
+    let found = total.saturating_sub(w.view.unavailable.len());
+    let missing = total - found;
+    if l.0 {
+        let mut words = format!("Projekty: {projects} · znalezione foldery: {found}");
+        if missing > 0 {
+            words = format!("{words} · brakujące: {missing}");
+        }
+        words
+    } else {
+        let project = if projects == 1 { "project" } else { "projects" };
+        let folder = if found == 1 { "folder" } else { "folders" };
+        let mut words = format!("{projects} {project} · {found} {folder} found");
+        if missing > 0 {
+            words = format!("{words}, {missing} missing");
+        }
+        words
+    }
+}
+
+fn about(ui: &mut Ui, l: Lang) {
     ui.label(l.t(
         "A lab is a set of projects that you open together.",
         "Laboratorium to zestaw projektów otwieranych razem.",
     ));
-    let total = w.manifest.repositories.len();
-    ui.label(format!(
-        "{}: {} {} {total}",
-        l.t("Folders found", "Znalezione foldery"),
-        total.saturating_sub(w.view.unavailable.len()),
-        l.t("of", "z")
-    ));
+}
+
+/// Names that two projects both use, for different things.
+fn names(ui: &mut Ui, l: Lang, w: &SolutionView) {
     let mut claims: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     let mut datasets: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for experiment in w.view.experiments.values() {
@@ -77,21 +123,76 @@ fn about(ui: &mut Ui, l: Lang, w: &SolutionView) {
             .or_default()
             .insert(project);
     }
+    let mut shared = false;
     for (names, meaning) in [
         (claims, l.t("different claims", "różne tezy")),
         (datasets, l.t("different data sets", "różne zbiory danych")),
     ] {
         for (name, projects) in names.iter().filter(|(_, projects)| projects.len() > 1) {
             let projects = projects.iter().copied().collect::<Vec<_>>().join(", ");
+            shared = true;
             ui.weak(format!(
                 "{name} {} {projects}: {meaning}.",
                 l.t("is used in", "występuje w")
             ));
         }
     }
+    if shared {
+        ui.weak(l.t(
+            "A number only counts inside its own project.",
+            "Numer liczy się tylko wewnątrz swojego projektu.",
+        ));
+    }
 }
 
-fn summary(board: &mut Board<'_>, ui: &mut Ui, project: &pulse::solution::Node) {
+/// What waits in a project, and whether its folders are here.
+fn state(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str, decisions: usize, over: usize) {
+    let folders = w
+        .manifest
+        .nodes
+        .iter()
+        .filter(|node| node.id == project)
+        .flat_map(|node| &node.bindings)
+        .map(|binding| explorer::binding_availability(w, &binding.repo, &binding.root))
+        .collect::<Vec<_>>();
+    look::row::line(
+        ui,
+        |ui| {
+            if decisions > 0 {
+                let words = match (l.0, decisions) {
+                    (true, _) => format!("◆ Do Twojej decyzji: {decisions}"),
+                    (false, 1) => "◆ 1 thing needs your decision".to_owned(),
+                    (false, _) => format!("◆ {decisions} things need your decision"),
+                };
+                ui.colored_label(theme::ACCENT_TEXT(), words);
+            }
+            if over > 0 {
+                let words = match (l.0, over) {
+                    (true, _) => format!("▲ Punkty ponad limitem: {over}"),
+                    (false, 1) => "▲ 1 point is over the limit".to_owned(),
+                    (false, _) => format!("▲ {over} points are over the limit"),
+                };
+                look::pill(ui, &words, Ink::Rose);
+            }
+        },
+        |ui| {
+            if folders.contains(&Some(false)) {
+                ui.colored_label(theme::AMBER(), l.t("folder not found", "brak folderu"));
+            } else if !folders.is_empty() && folders.iter().all(|found| *found == Some(true)) {
+                ui.weak(l.t("folder found", "folder znaleziony"));
+            } else {
+                ui.weak(l.t("folder not checked", "folderu nie sprawdzono"));
+            }
+        },
+    );
+}
+
+fn summary(
+    board: &mut Board<'_>,
+    ui: &mut Ui,
+    project: &pulse::solution::Node,
+    rows: &[problems::Row],
+) {
     let w = board.w;
     let l = board.l;
     let experiments: Vec<_> = w
@@ -125,11 +226,16 @@ fn summary(board: &mut Board<'_>, ui: &mut Ui, project: &pulse::solution::Node) 
             "Brak zapisanego pytania badawczego",
         ));
     } else {
-        ui.strong(l.t("Research questions", "Pytania badawcze"));
         for ((_, question), id) in questions {
             let target = TreeTarget::Question(id.clone());
-            if let Some(page) = link(ui, w, &target, question) {
+            let strong = egui::RichText::new(question.as_str())
+                .strong()
+                .color(theme::TEXT());
+            if let Some(page) = link(ui, w, &target, strong) {
                 board.page_out = Some(page);
+            }
+            if let Some(words) = explorer::naming(w, &target).summary {
+                ui.weak(words);
             }
         }
         for &(key, doc) in &documents {
@@ -142,6 +248,19 @@ fn summary(board: &mut Board<'_>, ui: &mut Ui, project: &pulse::solution::Node) 
             }
         }
     }
+
+    let decisions = rows
+        .iter()
+        .filter(|row| row.family == problems::Family::Decision)
+        .filter(|row| row.projects.contains(&project.id))
+        .count();
+    let over = experiments
+        .iter()
+        .filter_map(|reference| w.view.experiments.get(&reference.id))
+        .flat_map(|experiment| experiment.evaluation.samples.values())
+        .filter(|sample| sample.exceeds)
+        .count();
+    state(ui, l, w, &project.id, decisions, over);
 
     let mut claims = documents
         .iter()
@@ -174,35 +293,33 @@ fn summary(board: &mut Board<'_>, ui: &mut Ui, project: &pulse::solution::Node) 
             }
         }
     }
-    ui.label(format!(
-        "{} {claims} · {} {} · {} {findings}",
-        l.t("Claims", "Tezy"),
-        l.t("Experiments", "Eksperymenty"),
-        experiments.len(),
-        l.t("Findings", "Wyniki")
-    ));
-    if latest.is_empty() {
-        ui.weak(l.t(
-            "No declared recent runs",
-            "Brak zadeklarowanych ostatnich przebiegów",
+    ui.horizontal_wrapped(|ui| {
+        ui.weak(format!(
+            "{} {claims} · {} {} · {} {findings}",
+            l.t("Claims", "Tezy"),
+            l.t("Experiments", "Eksperymenty"),
+            experiments.len(),
+            l.t("Findings", "Wyniki")
         ));
-    } else {
+        if latest.is_empty() {
+            ui.weak(l.t(
+                "· No declared recent runs",
+                "· Brak zadeklarowanych ostatnich przebiegów",
+            ));
+            return;
+        }
         ui.weak(l.t(
-            "Latest declared runs by experiment",
-            "Ostatnie zadeklarowane przebiegi według eksperymentu",
+            "· Latest declared runs:",
+            "· Ostatnie zadeklarowane przebiegi:",
         ));
         for (experiment, run, target) in latest {
             let target = TreeTarget::Run(workbench::ClaimKey::new(experiment), target);
-            if let Some(page) = link(
-                ui,
-                w,
-                &target,
-                &format!("{} · {} · {}", experiment.id, run.at, run.id),
-            ) {
+            let words = format!("{} · {} · {}", experiment.id, run.at, run.id);
+            if let Some(page) = link(ui, w, &target, words) {
                 board.page_out = Some(page);
             }
         }
-    }
+    });
 
     for reference in &experiments {
         let Some(experiment) = w.view.experiments.get(&reference.id) else {
@@ -217,13 +334,7 @@ fn summary(board: &mut Board<'_>, ui: &mut Ui, project: &pulse::solution::Node) 
         if exceeded > 0 {
             let target = TreeTarget::Dataset(experiment.id.clone());
             ui.horizontal_wrapped(|ui| {
-                ui.colored_label(
-                    theme::AMBER(),
-                    format!(
-                        "{exceeded} {}",
-                        l.t("recomputed exceedances", "przeliczone przekroczenia")
-                    ),
-                );
+                ui.weak(l.t("Over the limit in", "Ponad limitem w"));
                 if let Some(page) = link(ui, w, &target, &experiment.id) {
                     board.page_out = Some(page);
                 }
@@ -243,7 +354,7 @@ fn summary(board: &mut Board<'_>, ui: &mut Ui, project: &pulse::solution::Node) 
         }
     }
     if !missing.is_empty() {
-        ui.strong(l.t("Unavailable sources", "Niedostępne źródła"));
+        look::label(ui, l.t("Unavailable sources", "Niedostępne źródła"));
         for ((repo, root), reason) in missing {
             let target = TreeTarget::Binding(project.id.clone(), repo.clone(), root.clone());
             let label = format!("{repo} / {root}");
@@ -278,7 +389,7 @@ fn link(
     ui: &mut Ui,
     w: &SolutionView,
     target: &TreeTarget,
-    label: &str,
+    label: impl Into<egui::WidgetText>,
 ) -> Option<(Page, egui::Id)> {
     let page = explorer::open_page(w, target)?;
     let response = ui
@@ -314,9 +425,13 @@ mod tests {
         let h = Harness::builder()
             .with_context_setup(theme::apply)
             .with_size(egui::vec2(900., 600.))
-            .build_ui(move |ui| about(ui, Lang(false), &workspace));
+            .build_ui(move |ui| {
+                ui.label(counted(Lang(false), &workspace, 2));
+                about(ui, Lang(false));
+                names(ui, Lang(false), &workspace);
+            });
         h.get_by_label("A lab is a set of projects that you open together.");
-        h.get_by_label("Folders found: 2 of 2");
+        h.get_by_label("2 projects · 2 folders found");
         h.get_by_label("C-017 is used in SEED, SYNAPSE: different claims.");
         h.get_by_label("D-031 is used in SEED, SYNAPSE: different data sets.");
     }
@@ -348,7 +463,7 @@ mod tests {
         testkit::settle(&mut h);
         testkit::click(&mut h, "Research");
         testkit::click(&mut h, "Open lab overview");
-        h.get_by_label("Research projects · 2");
+        h.get_by_label("2 projects · 1 folder found, 1 missing");
         h.get_by_label("Which recorded workloads exceed their individual latency budgets?");
         h.get_by_label("Claims 1 · Experiments 1 · Findings 2");
         h.get_by_label("seed-grid · R-041 · RUN-041");

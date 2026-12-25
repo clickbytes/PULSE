@@ -117,7 +117,7 @@ fn comparison_of_versions() {
             expect(h, "comparison of versions");
         },
         |h, l| {
-            tab_and_enter(h, l.t("Back to the claim", "Wróć do tezy"));
+            tab_and_enter(h, l.t("Open claim version 2", "Otwórz tezę, wersja 2"));
             assert!(has(h, l.t("History of this claim", "Historia tej tezy")));
         },
     );

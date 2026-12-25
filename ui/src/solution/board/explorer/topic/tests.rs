@@ -85,7 +85,8 @@ fn history_projects_topics_with_pinned_claims_runs_and_data() {
     }
 
     let questions = group(seed, "questions");
-    assert_eq!(titles(questions), ["Q-grid"]);
+    // The history names hypothesis H-03 and no record holds it, so a row says so.
+    assert_eq!(titles(questions), ["Q-grid", "H-03"]);
     assert_eq!(
         questions.children[0].target,
         TreeTarget::Question("seed-grid".into())

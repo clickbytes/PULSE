@@ -3,11 +3,11 @@ use super::{
     files::{self, FileUse, SourceStatus},
     names, *,
 };
+use crate::solution::look;
 use pulse::solution::Provider;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(in crate::solution::board) enum Surface {
-    Inspector,
     Page,
     Preview,
 }
@@ -592,59 +592,48 @@ pub(in crate::solution::board) fn draw(
     let data = resolve(l, w, target);
     let mut invoked = None;
     let interactive = surface != Surface::Preview;
-    let body = |ui: &mut Ui| {
+    if interactive {
+        look::page_title(ui, &data.kind, &data.title, |_| {});
+    } else {
         ui.weak(data.kind);
-        if surface != Surface::Preview {
-            crate::widgets::record_title(ui, &data.title);
+    }
+    if let Some(message) = data.status {
+        ui.label(message);
+    }
+    for line in data.summary.into_iter().take(4) {
+        ui.label(line);
+    }
+    if !data.links.is_empty() {
+        look::hairline(ui);
+        look::label(ui, l.t("Connections", "Powiązania"));
+        let range = if interactive {
+            widgets::page_with_labels(
+                ui,
+                ("explorer-connections", format!("{target:?}")),
+                data.links.len(),
+                l.t("Previous connections", "Poprzednie powiązania"),
+                l.t("Next connections", "Następne powiązania"),
+            )
+        } else {
+            0..data.links.len().min(4)
+        };
+        for (label, linked, action) in &data.links[range] {
+            if interactive {
+                let link = widgets::reveal_focus(ui.link(label));
+                if link.clicked() {
+                    invoked = Some((linked.clone(), *action, link.id));
+                }
+            } else {
+                ui.label(label);
+            }
         }
-        if let Some(message) = data.status {
-            ui.label(message);
-        }
-        for line in data.summary.into_iter().take(4) {
+    }
+    if !data.source.is_empty() {
+        look::hairline(ui);
+        look::label(ui, l.t("Provenance", "Pochodzenie"));
+        for line in data.source {
             ui.label(line);
         }
-        if !data.links.is_empty() {
-            ui.separator();
-            ui.weak(l.t("Connections", "Powiązania"));
-            let range = if interactive {
-                widgets::page_with_labels(
-                    ui,
-                    ("explorer-connections", format!("{target:?}")),
-                    data.links.len(),
-                    l.t("Previous connections", "Poprzednie powiązania"),
-                    l.t("Next connections", "Następne powiązania"),
-                )
-            } else {
-                0..data.links.len().min(4)
-            };
-            for (label, linked, action) in &data.links[range] {
-                if interactive {
-                    let link = widgets::reveal_focus(ui.link(label));
-                    if link.clicked() {
-                        invoked = Some((linked.clone(), *action, link.id));
-                    }
-                } else {
-                    ui.label(label);
-                }
-            }
-        }
-        if !data.source.is_empty() {
-            ui.separator();
-            ui.weak(l.t("Provenance", "Pochodzenie"));
-            for line in data.source {
-                ui.label(line);
-            }
-        }
-        if surface == Surface::Inspector {
-            if let Some(action) = draw_actions(ui, l, w, target) {
-                invoked = Some(action);
-            }
-        }
-    };
-    if surface == Surface::Inspector {
-        card(ui, l.t("Details", "Szczegóły"), body);
-    } else {
-        body(ui);
     }
     invoked
 }
@@ -691,7 +680,10 @@ fn draw_actions(
             if !enabled && matches!(action, Action::Uses | Action::Source | Action::Setup) {
                 continue;
             }
-            let button = widgets::reveal_focus(ui.add_enabled(enabled, egui::Button::new(label)))
+            let button = ui
+                .add_enabled(enabled, |ui: &mut Ui| {
+                    look::button(ui, label, look::ButtonStyle::Soft)
+                })
                 .accessible_name(name);
             if button.clicked() {
                 invoked = Some((target.clone(), action, button.id));
@@ -700,6 +692,9 @@ fn draw_actions(
     });
     invoked
 }
+
+mod inspector;
+pub(in crate::solution::board) use inspector::pane;
 
 #[cfg(test)]
 mod tests;

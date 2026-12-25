@@ -37,6 +37,7 @@ fn explicit_controls_keep_observation_and_editorial_decision_separate() {
         .with_size(egui::vec2(1280., 1080.))
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     h.run();
+    crate::solution::testkit::reveal(&mut h, "Checks");
     h.get_by_label("Checks").click();
     h.run();
     for label in [

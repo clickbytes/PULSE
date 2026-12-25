@@ -204,8 +204,9 @@ fn recomputed(
                 }
             }
             actions.push(uses(w, l, &TreeTarget::Claim(key.clone())));
-            actions.push(narrow(l));
+            actions.push(narrow(l, exp));
             actions.extend(from_point(w, tasks, staleness, l, point));
+            actions.extend(not_yet(l));
             actions.push(review(l, &exp.node));
             rows.push(Row {
                 id: format!("over:{}:{id}", exp.id),
@@ -227,6 +228,7 @@ fn recomputed(
                 links: Vec::new(),
                 actions,
                 projects: [exp.node.clone()].into(),
+                declared: false,
             });
         }
         // A challenging result that is not already told by one of the points above.
@@ -242,9 +244,10 @@ fn recomputed(
                 run_offer(run.map(|(_, target)| target)),
                 finding_offer(&relation.source),
                 uses(w, l, &TreeTarget::Claim(key.clone())),
-                narrow(l),
+                narrow(l, exp),
             ];
             actions.extend(from_point(w, tasks, staleness, l, point));
+            actions.extend(not_yet(l));
             actions.push(review(l, &exp.node));
             rows.push(Row {
                 id: format!("challenge:{}:{}", exp.id, relation.source),
@@ -269,6 +272,7 @@ fn recomputed(
                 links: Vec::new(),
                 actions,
                 projects: [exp.node.clone()].into(),
+                declared: false,
             });
         }
     }
@@ -342,6 +346,7 @@ fn measured(
                 links: Vec::new(),
                 actions,
                 projects: [doc.node.clone()].into(),
+                declared: false,
             });
         }
     }
@@ -438,6 +443,7 @@ fn waiting(
             links: Vec::new(),
             actions: vec![review(l, node.as_deref().unwrap_or(&w.manifest.entry))],
             projects: node.into_iter().collect(),
+            declared: false,
         });
     }
 }

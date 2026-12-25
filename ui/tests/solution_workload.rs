@@ -1,6 +1,7 @@
 #![cfg(windows)]
 
 //! Opt-in Windows process measurements for the headless solution window.
+mod menu_line;
 use eframe::egui;
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -359,6 +360,7 @@ fn focus(h: &mut Window, caption: &str, role: Option<egui::accesskit::Role>) {
 }
 
 fn press(h: &mut Window, caption: &str) {
+    menu_line::reveal(h, caption);
     focus(h, caption, None);
     h.key_press(egui::Key::Enter);
     h.run();
@@ -402,7 +404,7 @@ fn window_workload_worker() {
                 h.state_mut()
                     .open_solution(&root.join(WORKSPACE), &root.join(MAPPING))
             },
-            |h| h.query_by_label("3 / 3 sources").is_some(),
+            |h| h.query_by_label("3 of 3 folders found").is_some(),
         ),
     ];
     focus(

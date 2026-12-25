@@ -34,7 +34,7 @@ fn workspace(width: f32, copies: usize) -> (tempfile::TempDir, Harness<'static, 
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     for _ in 0..800 {
         h.step();
-        if h.query_by_label("2 / 2 sources").is_some() {
+        if h.query_by_label("2 of 2 folders found").is_some() {
             h.run();
             return (temp, h);
         }
@@ -65,7 +65,8 @@ fn narrow_study_back_returns_to_the_browser_row_and_forward_to_content() {
     h.run();
     assert!(h.query_by_role(egui::accesskit::Role::TextInput).is_none());
     press(&mut h, "Back");
-    assert!(h.query_by_label("Search research").is_some());
+    // The drawer is back on the Lab panel; search lives in Find.
+    assert!(h.query_by_label("By topic").is_some());
     assert!(h.query_all_by_label("SEED").any(|node| node.is_focused()));
     h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowRight);
     h.run();

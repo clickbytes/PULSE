@@ -106,6 +106,7 @@ pub(super) fn collect(
             links: Vec::new(),
             actions,
             projects: place.project.into_iter().collect(),
+            declared: false,
         });
     }
 }

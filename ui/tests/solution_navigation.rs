@@ -42,6 +42,8 @@ fn keyboard_history_restores_the_document_tab_and_survives_reload() {
     h.query_all_by_label(replication).next().unwrap().click();
     h.run();
 
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run();
     h.get_by_label("Search research").focus();
     h.run();
     h.event(egui::Event::Text("C-0013".into()));
@@ -129,13 +131,13 @@ fn experiments(
     let started = std::time::Instant::now();
     while started.elapsed() < Duration::from_secs(60) {
         h.step();
-        if h.query_by_label("2 / 2 sources").is_some() {
+        if h.query_by_label("2 of 2 folders found").is_some() {
             h.run();
             return (temp, h);
         }
         std::thread::sleep(Duration::from_millis(5));
     }
-    panic!("the label \"2 / 2 sources\" was not rendered within 60 s of opening the experiment fixture")
+    panic!("the label \"2 of 2 folders found\" was not rendered within 60 s of opening the experiment fixture")
 }
 
 fn press(h: &mut Harness<'_, PulseApp>, label: &str) {
@@ -147,6 +149,8 @@ fn press(h: &mut Harness<'_, PulseApp>, label: &str) {
 }
 
 fn search(h: &mut Harness<'_, PulseApp>, query: &str) {
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run();
     h.get_by_label("Search research").focus();
     h.run();
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);

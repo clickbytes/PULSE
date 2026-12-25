@@ -66,7 +66,7 @@ fn claim_tree_click_and_double_click_do_different_things() {
         .click();
     h.run();
     h.get_by_label("Claim · SEED");
-    assert!(h.query_by_label("Revision 2").is_none());
+    assert!(h.query_by_label("Claim C-017, version 2").is_none());
     assert!(h.query_by_label(CLAIM_TAB).is_none());
 
     // Let the first click expire, then queue both clicks without an intervening
@@ -79,7 +79,7 @@ fn claim_tree_click_and_double_click_do_different_things() {
     row.click();
     row.click();
     h.run();
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     h.get_by_label(CLAIM_TAB);
 
     // The projected card and tree may share the alias. The row lives at left.
@@ -96,7 +96,7 @@ fn claim_tree_click_and_double_click_do_different_things() {
     h.run();
     h.get_by_label("SYNAPSE").click();
     h.run();
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     assert!(h.query_by_label("Claim · SEED").is_none());
 }
 
@@ -115,10 +115,10 @@ fn keyboard_follows_exact_seed_provenance_and_back_restores_focus() {
     h.event(egui::Event::Text(CLAIM.into()));
     h.run();
     h.get_by_label("Claim · SEED");
-    assert!(h.query_by_label("Revision 2").is_none());
+    assert!(h.query_by_label("Claim C-017, version 2").is_none());
     h.key_press(Key::Enter);
     h.run();
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
 
     h.query_all_by_label(FINDING)
         .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Link)
@@ -191,12 +191,12 @@ fn keyboard_follows_exact_seed_provenance_and_back_restores_focus() {
     assert!(h.get_by_label(OPEN_RUN).is_focused());
     back(&mut h);
     h.get_by_label("Claim · SEED");
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     assert!(h.query_all_by_label(FINDING).any(|node| {
         node.accesskit_node().role() == egui::accesskit::Role::Link && node.is_focused()
     }));
     back(&mut h);
-    assert!(h.query_by_label("Revision 2").is_none());
+    assert!(h.query_by_label("Claim C-017, version 2").is_none());
     assert!(h.query_all_by_label(CLAIM).any(|node| node.is_focused()));
 
     assert_eq!(fs::read(&db).unwrap(), original_db);

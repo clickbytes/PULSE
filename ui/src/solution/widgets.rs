@@ -77,37 +77,33 @@ pub(super) fn dashboard_card(
 }
 
 fn section(ui: &mut Ui, title: &str, heading_focus: Option<bool>, draw: impl FnOnce(&mut Ui)) {
-    egui::Frame::group(ui.style())
-        .fill(theme::PANEL())
-        .corner_radius(theme::radius::CARD())
-        .inner_margin(12)
-        .show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            let heading =
-                theme::heading(title, theme::size::BODY() + 2.).color(theme::ACCENT_TEXT());
-            if let Some(restore) = heading_focus {
-                let response =
-                    reveal_focus(ui.add(
-                        egui::Label::new(heading).sense(egui::Sense::focusable_noninteractive()),
-                    ));
-                if restore {
-                    response.request_focus();
-                    response.scroll_to_me(None);
-                }
-                if response.has_focus() {
-                    ui.painter().rect_stroke(
-                        response.rect.expand(3.),
-                        3.,
-                        ui.visuals().selection.stroke,
-                        egui::StrokeKind::Outside,
-                    );
-                }
-            } else {
-                ui.label(heading);
+    let width = ui.available_width();
+    ui.vertical(|ui| {
+        ui.set_min_width(width);
+        ui.add_space(6.);
+        let heading = theme::heading(title, theme::size::BODY()).color(theme::TEXT());
+        if let Some(restore) = heading_focus {
+            let response = reveal_focus(
+                ui.add(egui::Label::new(heading).sense(egui::Sense::focusable_noninteractive())),
+            );
+            if restore {
+                response.request_focus();
+                response.scroll_to_me(None);
             }
-            ui.add_space(3.0);
-            draw(ui);
-        });
+            if response.has_focus() {
+                ui.painter().rect_stroke(
+                    response.rect.expand(3.),
+                    3.,
+                    ui.visuals().selection.stroke,
+                    egui::StrokeKind::Outside,
+                );
+            }
+        } else {
+            ui.label(heading);
+        }
+        crate::solution::look::hairline(ui);
+        draw(ui);
+    });
 }
 pub(super) fn field(ui: &mut Ui, title: &str, text: &mut String) {
     text_field(ui, title, text, 1);

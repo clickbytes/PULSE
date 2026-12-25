@@ -1,5 +1,6 @@
 use super::steps::counted;
 use super::*;
+use crate::solution::look;
 
 pub(super) fn claim_at(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>) {
     let (l, w) = (b.l, b.w);
@@ -12,7 +13,7 @@ pub(super) fn claim_at(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>) {
         l.t("The claim at step", "Teza na etapie"),
         shown.axis.steps[shown.index].id
     );
-    card(ui, &title, |ui| {
+    look::card(ui, None, &title, None, |ui| {
         ui.label(format!(
             "{}: {}",
             l.t("State, as the file gives it", "Stan według pliku"),
@@ -77,7 +78,7 @@ pub(super) fn claim_at(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>) {
             )
         };
         versions::link(b, ui, label, page);
-        ui.separator();
+        look::hairline(ui);
         ui.strong(format!(
             "{}: {} · {}: {}",
             l.t("Results for", "Wyniki za"),
@@ -144,7 +145,7 @@ pub(super) fn with_now(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>) {
         l.t("now, step", "teraz, etap"),
         shown.axis.steps[last].id
     );
-    card(ui, &title, |ui| {
+    look::card(ui, None, &title, None, |ui| {
         let word =
             |at: &At| versions::status_word(l, &at.status, !at.disagreeing.is_empty()).to_owned();
         ui.label(format!(

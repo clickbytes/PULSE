@@ -1,4 +1,5 @@
 use super::*;
+use crate::solution::look::{self, Ink};
 use experiment::{
     history::{AuthoredHistory, AuthoredRelation, AuthoredRun, HistoryProjection},
     Experiment,
@@ -118,14 +119,16 @@ pub(in crate::solution) fn finding_page(
     finding: &str,
     restore_focus: bool,
 ) -> Option<HistoryTarget> {
-    crate::widgets::record_title(ui, finding);
-    ui.weak(l.t("Declared finding", "Zadeklarowany wynik"));
+    let caption = l.t("Declared finding", "Zadeklarowany wynik");
+    look::page_title(ui, caption, finding, |_| {});
     let Some((record, run)) = declared_history(experiment).and_then(|record| {
         let run = record.runs.iter().find(|run| run.finding == finding)?;
         Some((record, run))
     }) else {
-        ui.colored_label(
-            theme::AMBER(),
+        look::notice(
+            ui,
+            Ink::Amber,
+            "",
             l.t("Finding unavailable", "Wynik niedostępny"),
         );
         return None;
@@ -135,23 +138,20 @@ pub(in crate::solution) fn finding_page(
         .iter()
         .filter(|relation| relation.source == finding)
     {
-        let role = if relation.role == "supports" {
-            l.t("Supports", "Wspiera")
+        let (role, ink) = if relation.role == "supports" {
+            (l.t("Supports", "Wspiera"), Ink::Green)
         } else {
-            l.t("Challenges", "Podważa")
+            (l.t("Challenges", "Podważa"), Ink::Rose)
         };
-        ui.label(format!("{role} · {}", relation.target));
+        look::pill(ui, &format!("{role} · {}", relation.target), ink);
         ui.label(&relation.qualification);
     }
     ui.weak(format!(
         "{} / {}",
         experiment.repo, record.provenance.history.path
     ));
-    let action = reveal_focus(ui.button(format!(
-        "{} · {}",
-        l.t("Open run", "Otwórz przebieg"),
-        run.id
-    )));
+    let words = format!("{} · {}", l.t("Open run", "Otwórz przebieg"), run.id);
+    let action = look::button(ui, &words, look::ButtonStyle::Soft);
     if restore_focus {
         action.request_focus();
         action.scroll_to_me(None);
@@ -168,11 +168,13 @@ pub(in crate::solution) fn run_page(
     target: &HistoryTarget,
     restore_focus: bool,
 ) -> Option<ExperimentFocus> {
-    crate::widgets::record_title(ui, &target.run);
-    ui.weak(l.t("Declared run", "Zadeklarowany przebieg"));
+    let caption = l.t("Declared run", "Zadeklarowany przebieg");
+    look::page_title(ui, caption, &target.run, |_| {});
     let Some((record, run)) = target.declared_run(experiment) else {
-        ui.colored_label(
-            theme::AMBER(),
+        look::notice(
+            ui,
+            Ink::Amber,
+            "",
             l.t("Run unavailable", "Przebieg niedostępny"),
         );
         return None;
@@ -451,7 +453,7 @@ fn run_destination(
     } else {
         format!("{} · {}", l.t("Open view", "Otwórz widok"), run.view)
     };
-    let action = reveal_focus(ui.button(label));
+    let action = look::button(ui, &label, look::ButtonStyle::Soft);
     if restore_focus {
         action.request_focus();
         action.scroll_to_me(None);

@@ -1,5 +1,6 @@
 //! What the lab holds now, at the head of the start page, and what in it was made up.
 use super::*;
+use crate::solution::look::{self, Ink};
 use pulse::{
     solution::{experiment::history::HistoryProjection, staleness::Staleness},
     verification::Task,
@@ -78,49 +79,29 @@ pub(in crate::solution) fn made_up_runs(w: &SolutionView) -> Option<Vec<String>>
     runs
 }
 
-/// Returns true when the person asks to see what needs attention.
-pub(super) fn show(ui: &mut Ui, l: Lang, summary: &Summary) -> bool {
+/// The head of the start page; `resume` draws the way back in between. Returns true when the
+/// person asks to see what needs attention.
+pub(super) fn show(
+    ui: &mut Ui,
+    l: Lang,
+    summary: &Summary,
+    resume: &mut dyn FnMut(&mut Ui),
+) -> bool {
     let mut wanted = false;
-    card(ui, &summary.who, |ui| {
-        count(
-            ui,
-            l.t("Missing or broken", "Brakuje lub uszkodzone"),
-            summary.missing,
-        );
-        count(
-            ui,
-            l.t("Need your decision", "Do Twojej decyzji"),
-            summary.decisions,
-        );
-        match summary.outdated {
-            Some(outdated) => count(
-                ui,
-                l.t("Checks out of date", "Nieaktualne sprawdzenia"),
-                outdated,
-            ),
-            None => {
-                ui.weak(l.t(
-                    "Checks out of date: not known, no check database is open",
-                    "Nieaktualne sprawdzenia: nie wiadomo, nie otwarto bazy sprawdzeń",
-                ));
-            }
-        }
-        count(
-            ui,
-            l.t("Waiting for judgement", "Czeka na ocenę"),
-            summary.judgement,
-        );
-        wanted = widgets::reveal_focus(
-            ui.button(l.t("Show what needs attention", "Pokaż, co wymaga uwagi")),
-        )
-        .clicked();
-    });
+    let start = PageKind::Start.title(l);
+    look::page_band(ui, start, &summary.who, |ui| counts(ui, l, summary));
+    resume(ui);
+    let attention = l.t("Show what needs attention", "Pokaż, co wymaga uwagi");
+    let mut ask = |ui: &mut Ui| {
+        wanted |= look::button(ui, attention, look::ButtonStyle::Soft).clicked();
+    };
     if let Some(runs) = &summary.made_up {
-        card(ui, l.t("What is made up", "Co jest zmyślone"), |ui| {
-            ui.label(l.t(
-                "This lab holds made-up test data.",
-                "To laboratorium zawiera zmyślone dane testowe.",
-            ));
+        let caption = l.t("What is made up", "Co jest zmyślone");
+        let title = l.t(
+            "This lab holds made-up test data.",
+            "To laboratorium zawiera zmyślone dane testowe.",
+        );
+        look::notice_with(ui, Ink::Amber, caption, title, |ui| {
             if !runs.is_empty() {
                 ui.label(format!(
                     "{}: {}.",
@@ -131,16 +112,48 @@ pub(super) fn show(ui: &mut Ui, l: Lang, summary: &Summary) -> bool {
                     runs.join(", ")
                 ));
             }
+            ask(ui);
         });
+    } else {
+        ask(ui);
     }
     wanted
 }
 
-fn count(ui: &mut Ui, label: &str, count: usize) {
-    let line = format!("{label}: {count}");
-    if count > 0 {
-        ui.colored_label(theme::AMBER(), line);
-    } else {
-        ui.label(line);
-    }
+fn counts(ui: &mut Ui, l: Lang, summary: &Summary) {
+    look::row::tools(ui, |ui| {
+        count(
+            ui,
+            summary.missing,
+            l.t("things are missing", "rzeczy brakuje"),
+        );
+        count(
+            ui,
+            summary.decisions,
+            l.t("need your decision", "czeka na Twoją decyzję"),
+        );
+        match summary.outdated {
+            Some(outdated) => count(
+                ui,
+                outdated,
+                l.t("checks out of date", "nieaktualnych sprawdzeń"),
+            ),
+            None => {
+                ui.weak(l.t(
+                    "Checks out of date: not known, no check database is open",
+                    "Nieaktualne sprawdzenia: nie wiadomo, nie otwarto bazy sprawdzeń",
+                ));
+            }
+        }
+        count(
+            ui,
+            summary.judgement,
+            l.t("waiting for your judgement", "czeka na Twoją ocenę"),
+        );
+    });
+}
+
+fn count(ui: &mut Ui, count: usize, words: &str) {
+    let ink = if count > 0 { Ink::Amber } else { Ink::Muted };
+    look::stat(ui, ink, &count.to_string(), words);
 }

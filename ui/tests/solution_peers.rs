@@ -1,3 +1,4 @@
+mod menu_line;
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use pulse::solution::Mapping;
@@ -12,6 +13,7 @@ const SELECTED: &str = "Selected sample  ·  A-02  ·  18.4 ms";
 type Window = Harness<'static, PulseApp>;
 
 fn press(h: &mut Window, caption: &str) {
+    menu_line::reveal(h, caption);
     h.get_by_label(caption).focus();
     h.run();
     assert!(h.get_by_label(caption).is_focused());
@@ -61,9 +63,9 @@ fn open_question(unmapped: Option<&str>) -> (tempfile::TempDir, Window) {
     wait_for(
         &mut h,
         if unmapped.is_some() {
-            "2 / 3 sources"
+            "2 of 3 folders found"
         } else {
-            "3 / 3 sources"
+            "3 of 3 folders found"
         },
     );
 

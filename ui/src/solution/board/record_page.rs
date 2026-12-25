@@ -1,5 +1,6 @@
 //! Where a declared result or run comes from, how its rule is repeated and what it cannot show.
 use super::{claim_compare as versions, formula, workbench::ClaimKey, *};
+use crate::solution::look;
 use pulse::{
     command::{ExperimentFocus, Location},
     rules::Method,
@@ -177,8 +178,7 @@ pub(super) fn facts(w: &SolutionView, l: Lang, key: &ClaimKey, finding: &str) ->
 }
 
 fn heading(ui: &mut Ui, text: &str) {
-    ui.add_space(6.);
-    ui.strong(text);
+    look::label(ui, text);
 }
 
 fn rows(b: &mut Board<'_>, ui: &mut Ui, sources: &[Source]) {
@@ -193,6 +193,7 @@ fn rows(b: &mut Board<'_>, ui: &mut Ui, sources: &[Source]) {
                     }
                 }
             });
+            look::hairline(ui);
         });
     }
 }

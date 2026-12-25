@@ -33,7 +33,10 @@ fn solution(
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     for _ in 0..200 {
         h.step();
-        if h.query_all_by_label("3 / 3 sources").next().is_some() {
+        if h.query_all_by_label("3 of 3 folders found")
+            .next()
+            .is_some()
+        {
             return (temp, h);
         }
         std::thread::sleep(Duration::from_millis(5));
@@ -72,11 +75,15 @@ fn narrow_graph_keeps_both_directions_discoverable_and_opens_exact_edge() {
     h.get_by_label("Browse").click();
     h.run();
     open_study(&mut h, "Isolated study");
-    h.get_by_label("Study relationships · 0");
+    // A study with no links has no fold for them.
+    assert!(h.query_by_label_contains("Study relationships").is_none());
     h.get_by_label("Browse").click();
     h.run();
     open_study(&mut h, "Opóźnienia");
     h.get_by_label("Browse").click();
+    h.run();
+    // Search and its document list live in Find.
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run();
     h.get_by_label("C-0013 · Opóźnienia · papers")
         .scroll_to_me();
@@ -149,6 +156,9 @@ fn graph_and_table_share_bounded_category_pages() {
         map.get_mut("papers").unwrap().path = papers;
     });
     h.get_by_label("Browse").click();
+    h.run();
+    // Search and its document list live in Find.
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run();
     h.get_by_label("C-0013 · Opóźnienia · papers").click();
     h.run();

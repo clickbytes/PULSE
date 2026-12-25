@@ -1,10 +1,15 @@
 use super::{
-    super::claim_compare::link,
+    super::claim_compare::{described, finding_token, link, role_pill},
+    super::page_sections::section,
     narrow::{self, Choice, Verdict},
     saved_checks::inputs,
     *,
 };
+use crate::solution::look::columns::Width;
+use crate::solution::look::{self, ButtonStyle, Ink};
 use pulse::solution::staleness::SharedKey;
+
+const TITLE: f32 = 17.0;
 
 #[derive(Clone, Default)]
 struct Typed {
@@ -23,21 +28,30 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
         || collect(w, tasks, b.staleness, key),
     );
     let Some(impact) = &*cached else {
-        ui.colored_label(theme::AMBER(), l.t("Claim unavailable", "Teza niedostępna"));
+        let words = l.t("Claim unavailable", "Teza niedostępna");
+        look::notice(ui, Ink::Amber, "", words);
         return;
     };
     let s = &impact.summary;
-    crate::widgets::record_title(
-        ui,
-        &format!(
-            "{} {}?",
-            l.t(
-                "What changes if you narrow claim",
-                "Co się zmieni, gdy zawęzisz tezę"
-            ),
-            s.alias
+    let title = format!(
+        "{} {}?",
+        l.t(
+            "What changes if you narrow claim",
+            "Co się zmieni, gdy zawęzisz tezę"
         ),
+        s.alias
     );
+    let title = egui::RichText::new(title)
+        .font(crate::fonts::sized(crate::fonts::Role::Title, TITLE))
+        .color(theme::TEXT());
+    ui.add(egui::Label::new(title).wrap());
+    body(b, ui, key, impact);
+}
+
+/// What the page is for, the range, everything it would touch, then the two ways on.
+fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, impact: &Impact) {
+    let l = b.l;
+    let s = &impact.summary;
     ui.label(format!(
         "{} {}. {}",
         l.t(
@@ -51,17 +65,36 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
         )
     ));
     ui.weak(&s.statement);
-    let typed: Typed = ui
-        .data(|data| data.get_temp(typed_id(s)))
-        .unwrap_or_default();
-    let range =
-        impact.range.and_then(
-            |present| match narrow::choice(&typed.from, &typed.to, present) {
-                Choice::Range(from, to) => Some((from, to)),
-                _ => None,
-            },
-        );
-    ui.horizontal_wrapped(|ui| {
+    let chosen = range_fields(ui, l, impact);
+    linked(b, ui, key, impact, chosen);
+    stays(ui, l, impact);
+    look::hairline(ui);
+    others(ui, l, impact);
+    buttons(b, ui, key, impact, chosen);
+    let saved = l.t(
+        "Inputs of saved checks",
+        "Dane wejściowe zapisanych sprawdzeń",
+    );
+    section(ui, saved, crate::icons::Icon::Check);
+    look::card(ui, None, saved, None, |ui| inputs(b, ui, impact));
+    if !impact.shared.is_empty() {
+        let same = l.t("Same data", "Te same dane");
+        section(ui, same, crate::icons::Icon::Datasets);
+        look::card(ui, None, same, None, |ui| shared(ui, l, impact));
+    }
+    mentioned(b, ui, impact);
+}
+
+fn buttons(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    key: &ClaimKey,
+    impact: &Impact,
+    range: Option<(f64, f64)>,
+) {
+    let l = b.l;
+    let s = &impact.summary;
+    look::row::tools(ui, |ui| {
         let label = match range {
             Some(_) => l.t(
                 "Start a claim draft with this range",
@@ -69,7 +102,7 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
             ),
             None => l.t("Start a claim draft", "Zacznij szkic tezy"),
         };
-        if widgets::reveal_focus(ui.button(label))
+        if look::button(ui, label, ButtonStyle::Primary)
             .on_hover_text(l.t(
                 "Opens the draft form; a chosen range becomes its scope. No link to a result is removed.",
                 "Otwiera formularz szkicu; wybrany zakres staje się jego zakresem. Żadne powiązanie z wynikiem nie znika.",
@@ -83,45 +116,42 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
                 None => b.draft_request = true,
             }
         }
-        link(
-            b,
-            ui,
-            l.t("Back to the claim", "Wróć do tezy"),
-            Page::Claim(key.clone()),
-        );
+        let back = l.t("Cancel", "Anuluj");
+        let response = look::button(ui, back, ButtonStyle::Outline).on_hover_text(l.t(
+            "Back to the claim. Nothing was saved.",
+            "Powrót do tezy. Nic nie zapisano.",
+        ));
+        if response.clicked() {
+            b.page_out = Some((Page::Claim(key.clone()), response.id));
+        }
     });
-    let mut chosen = None;
-    card(ui, l.t("A narrower range", "Węższy zakres"), |ui| {
-        chosen = range_fields(ui, l, impact);
-    });
-    let title = format!(
-        "{} {}",
-        l.t("Links of version", "Powiązania wersji"),
-        s.revision
+    ui.weak(l.t(
+        "This opens a draft only. No link to a result is removed.",
+        "To otwiera tylko szkic. Żadne powiązanie z wynikiem nie znika.",
+    ));
+}
+
+/// Records of the project that name the claim, after everything that decides.
+fn mentioned(b: &mut Board<'_>, ui: &mut Ui, impact: &Impact) {
+    let l = b.l;
+    let w = b.w;
+    let s = &impact.summary;
+    let mentions = versions::kept(
+        ui.ctx(),
+        versions::read_of(w),
+        ("mentions", &s.node, &s.alias),
+        || claim_page::mentions(w, &s.node, &s.alias),
     );
-    card(ui, &title, |ui| linked(b, ui, key, impact, chosen));
-    let title = format!(
-        "{} {}",
-        l.t("Stays with version", "Zostaje w wersji"),
-        s.revision
-    );
-    card(ui, &title, |ui| stays(ui, l, impact));
-    card(
-        ui,
-        l.t(
-            "Inputs of saved checks",
-            "Dane wejściowe zapisanych sprawdzeń",
-        ),
-        |ui| inputs(b, ui, impact),
-    );
-    if !impact.shared.is_empty() {
-        card(ui, l.t("Same data", "Te same dane"), |ui| {
-            shared(ui, l, impact)
-        });
+    let pages = widgets::page(ui, l, "claim-impact-mentions", mentions.len());
+    for key in &mentions[pages] {
+        let Some(doc) = w.view.documents.get(key) else {
+            continue;
+        };
+        if let Some(page) = explorer::open_page(w, &TreeTarget::Document(key.clone())) {
+            let label = format!("{} · {}", l.t("Named in", "Wymieniona w"), b.label(doc));
+            ui.push_id(key, |ui| link(b, ui, &label, page));
+        }
     }
-    card(ui, l.t("Other projects", "Inne projekty"), |ui| {
-        others(ui, l, impact)
-    });
 }
 
 fn typed_id(s: &Summary) -> egui::Id {
@@ -142,16 +172,21 @@ fn range_fields(ui: &mut Ui, l: Lang, impact: &Impact) -> Option<(f64, f64)> {
     }
     let id = typed_id(s);
     let mut typed: Typed = ui.data(|data| data.get_temp(id)).unwrap_or_default();
-    widgets::field(
-        ui,
-        l.t("Narrower range from s =", "Węższy zakres od s ="),
-        &mut typed.from,
-    );
-    widgets::field(
-        ui,
-        l.t("Narrower range to s =", "Węższy zakres do s ="),
-        &mut typed.to,
-    );
+    let two = [Width::Share(1.), Width::Share(1.)];
+    look::columns::columns(ui, &two, 16.0, |ui, i| {
+        let (label, value, end) = if i == 0 {
+            let label = l.t("Narrower range from s =", "Węższy zakres od s =");
+            (label, &mut typed.from, present.0)
+        } else {
+            let label = l.t("Narrower range to s =", "Węższy zakres do s =");
+            (label, &mut typed.to, present.1)
+        };
+        let label = ui.label(label);
+        let field = egui::TextEdit::singleline(value)
+            .desired_width(f32::INFINITY)
+            .hint_text(end.to_string());
+        widgets::reveal_focus(ui.add(field).labelled_by(label.id));
+    });
     let choice = narrow::choice(&typed.from, &typed.to, present);
     ui.data_mut(|data| data.insert_temp(id, typed));
     let message = match choice {
@@ -170,7 +205,7 @@ fn range_fields(ui: &mut Ui, l: Lang, impact: &Impact) -> Option<(f64, f64)> {
             "Ten zakres nie jest węższy od obecnego.",
         ),
     };
-    ui.colored_label(theme::AMBER(), message);
+    look::notice(ui, Ink::Amber, "", message);
     None
 }
 
@@ -182,7 +217,6 @@ fn linked(
     range: Option<(f64, f64)>,
 ) {
     let l = b.l;
-    let w = b.w;
     if impact.links.is_empty() {
         ui.weak(l.t(
             "No findings linked to this revision",
@@ -191,23 +225,27 @@ fn linked(
     }
     for row in &impact.links {
         ui.push_id((&row.finding, &row.role), |ui| {
-            ui.horizontal_wrapped(|ui| {
-                let response = widgets::reveal_focus(ui.link(&row.finding));
-                if response.clicked() {
-                    b.page_out =
-                        Some((Page::Finding(key.clone(), row.finding.clone()), response.id));
-                }
-                ui.label(versions::role_word(l, &row.role));
-                ui.weak(&row.qualification);
-                ui.weak(l.t("only described", "tylko opisane"));
-            });
-            if let Some(range) = range {
-                effect(ui, l, row, range);
-            }
+            look::row::line(
+                ui,
+                |ui| {
+                    let response = finding_token(ui, &row.finding, &row.role);
+                    if response.clicked() {
+                        b.page_out =
+                            Some((Page::Finding(key.clone(), row.finding.clone()), response.id));
+                    }
+                    role_pill(ui, l, &row.role);
+                    ui.weak(&row.qualification);
+                    if let Some(range) = range {
+                        ui.end_row();
+                        effect(ui, l, row, range);
+                    }
+                },
+                |ui| described(ui, l),
+            );
         });
     }
     for (target, qualification, written) in &impact.summary.tests {
-        ui.horizontal_wrapped(|ui| {
+        look::row::strip(ui, |ui| {
             ui.label(format!("{} {target}", l.t("Tests", "Sprawdza")));
             ui.weak(qualification);
             if !written {
@@ -219,23 +257,6 @@ fn linked(
                 "Cannot be told from points what a narrower range does to this link.",
                 "Z punktów nie da się powiedzieć, co węższy zakres robi z tym powiązaniem.",
             ));
-        }
-    }
-    let s = &impact.summary;
-    let mentions = versions::kept(
-        ui.ctx(),
-        versions::read_of(w),
-        ("mentions", &s.node, &s.alias),
-        || claim_page::mentions(w, &s.node, &s.alias),
-    );
-    let pages = widgets::page(ui, l, "claim-impact-mentions", mentions.len());
-    for key in &mentions[pages] {
-        let Some(doc) = w.view.documents.get(key) else {
-            continue;
-        };
-        if let Some(page) = explorer::open_page(w, &TreeTarget::Document(key.clone())) {
-            let label = format!("{} · {}", l.t("Named in", "Wymieniona w"), b.label(doc));
-            ui.push_id(key, |ui| link(b, ui, &label, page));
         }
     }
 }

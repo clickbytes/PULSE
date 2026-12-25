@@ -19,6 +19,8 @@ pub(super) struct Card {
     pub written_for: Option<i64>,
     pub exact: Vec<String>,
     pub described_only: bool,
+    /// Needs attention lists it among what waits for a decision.
+    pub waits: bool,
     pub links: Vec<String>,
 }
 
@@ -151,6 +153,12 @@ fn claim(l: Lang, card: &mut Card, experiment: &Experiment) {
     card.exact.push(claim.text.clone());
     let disagrees = lineage::claim_findings(experiment).any(|r| r.role == "challenges");
     card.warn = disagrees;
+    card.waits = disagrees
+        || experiment
+            .evaluation
+            .samples
+            .values()
+            .any(|sample| sample.exceeds);
     card.status = versions::declared(experiment)
         .and_then(|record| versions::latest_step(record, claim.revision))
         .map(|step| versions::status_word(l, &step.status, disagrees).to_owned())
@@ -230,6 +238,7 @@ pub(super) fn collect(l: Lang, w: &SolutionView, target: &TreeTarget) -> Card {
                 card.status = (!says.is_empty()).then(|| says.join("; "));
                 card.exact = words;
                 card.warn = disagrees;
+                card.waits = disagrees;
                 card.title = lineage::experiment_runs(experiment)
                     .find(|(run, _)| run.finding == *finding)
                     .map(|(run, _)| point_line(l, experiment, &run.view, run.sample.as_deref()));

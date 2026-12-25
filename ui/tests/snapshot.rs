@@ -69,7 +69,7 @@ fn capture_workbench(h: &mut WorkbenchWindow, name: &str) {
 
 #[test]
 fn snapshot_workbench_tree_topic() {
-    let mut h = workbench_snapshot(true, "Experiment results · 3");
+    let mut h = workbench_snapshot(true, "Open lab overview");
     h.get_by_label("By topic");
     seed_claim(&h).focus();
     h.run();
@@ -84,7 +84,7 @@ fn snapshot_workbench_tree_topic() {
 
 #[test]
 fn snapshot_workbench_tree_files() {
-    let mut h = workbench_snapshot(true, "Experiment results · 3");
+    let mut h = workbench_snapshot(true, "Open lab overview");
     h.get_by_label("Files").click();
     h.run();
     tree_buttons(&h, "seed.csv")
@@ -104,7 +104,7 @@ fn snapshot_workbench_tree_files() {
 
 #[test]
 fn snapshot_workbench_tree_unmapped() {
-    let mut h = workbench_snapshot(false, "1 / 2 sources");
+    let mut h = workbench_snapshot(false, "1 of 2 folders found");
     h.query_all_by_label("Research")
         .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
         .expect("Research toolbar button")
@@ -128,16 +128,23 @@ fn snapshot_workbench_tree_unmapped() {
 
 #[test]
 fn snapshot_workbench_history() {
-    let mut h = workbench_snapshot(true, "Experiment results · 3");
+    let mut h = workbench_snapshot(true, "Open lab overview");
     seed_claim(&h).focus();
     h.run();
     h.key_press(Key::Enter);
     h.run();
-    h.get_by_label("Revision 2");
+    // The page says it and the status bar at the bottom says it again: the page is meant.
+    let status_bar = h.ctx.content_rect().bottom() - 30.;
+    assert!(h
+        .query_all_by_label("Claim C-017, version 2")
+        .any(|node| node.rect().bottom() < status_bar));
     h.snapshot("workbench_claim_1440");
+    // A token on the claim page (a link); the tree row of the same name is at the left.
     h.query_all_by_label("F-057")
-        .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Link)
-        .expect("F-057 link on the SEED claim card")
+        .find(|node| {
+            node.accesskit_node().role() == egui::accesskit::Role::Link && node.rect().left() > 360.
+        })
+        .expect("F-057 token on the SEED claim card")
         .click();
     h.run();
     for link in ["Open run · RUN-041", "Open sample · fine · S013"] {
@@ -148,6 +155,9 @@ fn snapshot_workbench_history() {
     h.get_by_label("SEED · seed-grid · S013");
     h.get_by_label("Grid coverage · 17 / 17");
     h.get_by_label("Over limit · +0.34 %");
+    // The search results, scoped to this experiment's view, live in Find.
+    h.get_by_label("Find panel").click();
+    h.run();
     for _ in 0..400 {
         h.step();
         if h.query_by_label("Experiment results · 2").is_some() {
@@ -156,6 +166,8 @@ fn snapshot_workbench_history() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     h.get_by_label("Experiment results · 2");
+    h.get_by_label("Lab panel").click();
+    h.run();
     h.event(eframe::egui::Event::PointerGone);
     h.run();
     h.snapshot("workbench_sample_1440");

@@ -627,6 +627,7 @@ fn from_accepted_finding_attaches_only_its_exact_sample() {
         s.message
     );
     assert!(!s.drafts.shown && s.inbox.shown);
+    reveal(&mut h, "Draft claim");
     h.get_by_label("Draft claim").click_accesskit();
     h.run();
     h.get_by_label(&attached);

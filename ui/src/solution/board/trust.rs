@@ -1,6 +1,11 @@
 //! "Can I rely on this?": questions about one point, view, data set, result or claim, answered from
 //! what was read. What no file or record holds is said to be not written down.
 use super::{claim_compare as versions, workbench::ClaimKey, *};
+use crate::solution::look::{
+    self,
+    trust_item::{trust_item, Trust, TrustItem},
+    view_pane,
+};
 use pulse::{command::ExperimentFocus, solution::experiment::Experiment};
 
 mod answers;
@@ -12,6 +17,10 @@ pub(super) use answers::collect;
 
 /// The first answers are the ten counted questions; the rest are about judgement and currency.
 pub(super) const COUNTED: usize = 10;
+
+/// Where the words of a `.trust-item` start, past its padding and sign.
+const UNDER_SIGN: f32 = 36.0;
+const ITEM_PAD: i8 = 12;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Question {
@@ -161,58 +170,66 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, subject: &Subject) {
     if answers.is_empty() {
         return;
     }
-    let title = format!(
-        "{} · {} {} {COUNTED} {}",
-        l.t("Can I rely on this?", "Czy można na tym polegać?"),
+    let title = l.t("Can I rely on this?", "Czy można na tym polegać?");
+    let count = format!(
+        "{} {} {COUNTED} {}",
         answered(&answers),
         l.t("of", "z"),
         l.t("answered", "z odpowiedzią")
     );
-    let header = widgets::folding(title)
-        .id_salt(("trust", format!("{subject:?}")))
-        .default_open(true)
-        .show(ui, |ui| {
+    let key = format!("trust {subject:?}");
+    view_pane::show(ui, &key, title, Some(&count), false, |ui| {
+        inset(ui, |ui| {
             ui.weak(l.t(
                 "✓ from the records · ◆ worth a look · ○ not written down · — does not apply",
                 "✓ z zapisów · ◆ warto sprawdzić · ○ nie zapisano · — nie dotyczy",
             ));
-            for (index, answer) in answers.iter().enumerate() {
-                if index == COUNTED {
-                    ui.separator();
-                    ui.strong(l.t("Judgement and currency", "Ocena i aktualność"));
-                }
-                ui.push_id(index, |ui| row(b, ui, answer));
-            }
         });
-    widgets::reveal_focus(header.header_response);
+        for (index, answer) in answers.iter().enumerate() {
+            if index == COUNTED {
+                look::hairline(ui);
+                let judged = l.t("Judgement and currency", "Ocena i aktualność");
+                inset(ui, |ui| {
+                    look::label(ui, judged);
+                });
+            }
+            ui.push_id(index, |ui| row(b, ui, answer));
+        }
+    });
+}
+
+/// The padding the items of the list have, for what stands between them.
+fn inset(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    let margin = egui::Margin::symmetric(ITEM_PAD, 3);
+    egui::Frame::new().inner_margin(margin).show(ui, add);
 }
 
 fn row(b: &mut Board<'_>, ui: &mut Ui, answer: &Answer) {
     let l = b.l;
-    let weak = ui.visuals().weak_text_color();
-    let (shape, color, meaning) = match answer.state {
-        State::Answered => (
-            "✓",
-            theme::ACCENT_TEXT(),
-            l.t("from the records", "z zapisów"),
-        ),
-        State::Look => ("◆", theme::AMBER(), l.t("worth a look", "warto sprawdzić")),
-        State::NotRecorded => ("○", weak, l.t("not written down", "nie zapisano")),
-        State::NotApplicable => ("—", weak, l.t("does not apply", "nie dotyczy")),
+    let (state, meaning) = match answer.state {
+        State::Answered => (Trust::Recorded, l.t("from the records", "z zapisów")),
+        State::Look => (Trust::Warn, l.t("worth a look", "warto sprawdzić")),
+        State::NotRecorded => (Trust::NotRecorded, l.t("not written down", "nie zapisano")),
+        State::NotApplicable => (Trust::NotApplicable, l.t("does not apply", "nie dotyczy")),
     };
-    ui.horizontal_wrapped(|ui| {
-        ui.colored_label(color, shape).on_hover_text(meaning);
-        ui.strong(answer.question.label(l));
-    });
-    if matches!(answer.state, State::Answered | State::Look) {
-        ui.label(&answer.value);
-    } else {
-        ui.weak(&answer.value);
-    }
+    let question = answer.question.label(l);
+    let label = format!("{question}: {meaning}, {}", answer.value);
+    let item = TrustItem {
+        state,
+        name: question,
+        value: &answer.value,
+        note: "",
+        badge: None,
+        label: &label,
+        acts: false,
+    };
+    trust_item(ui, &item).on_hover_text(meaning);
     if let Some((label, page)) = &answer.opens {
-        claim_compare::link(b, ui, label, page.clone());
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(UNDER_SIGN);
+            claim_compare::link(b, ui, label, page.clone());
+        });
     }
-    ui.add_space(4.);
 }
 
 impl Question {

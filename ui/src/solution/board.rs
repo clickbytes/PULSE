@@ -8,6 +8,7 @@ mod dashboard;
 mod data_schema;
 mod decisions;
 mod document;
+mod editor_strip;
 mod experiments;
 mod explorer;
 mod figures;
@@ -20,6 +21,7 @@ mod map_page;
 mod measurements;
 mod missing_folder;
 mod old_results;
+mod page_sections;
 mod pages;
 mod parts_overlay;
 mod problems;
@@ -44,6 +46,8 @@ mod work_demo;
 mod work_log;
 mod workbench;
 mod workbench_navigation;
+use super::controls::TopRequest;
+use super::look::{command_center, logo, title_bar};
 use super::*;
 use navigation::{BoardState, BrowserTarget, Focus, HistoryStep};
 use parts_overlay::PartId;
@@ -75,6 +79,8 @@ struct Board<'a> {
     experiment_result_focus: bool,
     tree_action: Option<explorer::Intent>,
     tree_selection: Option<TreeTarget>,
+    /// The page in front, which Details follows when nothing is selected in the tree.
+    open_page: Option<Page>,
     detail_action: Option<(TreeTarget, explorer::Action)>,
     page_out: Option<(Page, egui::Id)>,
     page_panel: Option<Panel>,
@@ -121,10 +127,20 @@ pub(super) fn attention_counts(
     problems::counts(w, tasks, staleness)
 }
 
-/// The lab's checks as the files alone answer them, for the status bar.
-pub(super) fn lab_checks(w: &SolutionView, l: Lang) -> Option<String> {
+/// The checks of the whole lab as the files alone answer them.
+fn lab_rows(w: &SolutionView) -> Vec<checks_overview::Row> {
     let scope = w.manifest.scope(&w.manifest.entry);
-    let rows = checks_overview::collect(w, None, &scope, None);
+    checks_overview::collect(w, None, &scope, None)
+}
+
+fn over_limit(w: &SolutionView) -> usize {
+    let over = checks_overview::Status::Over;
+    lab_rows(w).iter().filter(|row| row.status == over).count()
+}
+
+/// The lab's checks, for the status bar.
+pub(super) fn lab_checks(w: &SolutionView, l: Lang) -> Option<String> {
+    let rows = lab_rows(w);
     if rows.is_empty() {
         return None;
     }
@@ -146,6 +162,62 @@ pub(super) fn lab_checks(w: &SolutionView, l: Lang) -> Option<String> {
 }
 
 impl Studio {
+    /// The part of the top bar that moves through the research; `board_contents` takes up what
+    /// was asked in the same frame.
+    pub(super) fn board_items(&mut self, ui: &mut Ui, l: Lang, w: &SolutionView, narrow: bool) {
+        use crate::icons::Icon;
+        let can_back = !self.nav.history.is_empty() || self.workbench.segment.can_step(false);
+        let can_forward = !self.nav.forward.is_empty() || self.workbench.segment.can_step(true);
+        let back = ui
+            .add_enabled_ui(can_back, |ui| {
+                title_bar::tool(ui, Icon::Back, l.t("Back", "Wstecz"), false)
+            })
+            .inner
+            .on_hover_text("Alt+←");
+        if back.clicked() {
+            let keyboard = !back.clicked_by(egui::PointerButton::Primary);
+            self.top_request = Some(TopRequest::Back { keyboard });
+        }
+        let forward = ui
+            .add_enabled_ui(can_forward, |ui| {
+                title_bar::tool(ui, Icon::Forward, l.t("Forward", "Dalej"), false)
+            })
+            .inner
+            .on_hover_text("Alt+→");
+        if forward.clicked() {
+            self.top_request = Some(TopRequest::Forward);
+        }
+        logo::show(ui, !narrow);
+        if narrow {
+            let words = l.t("Browse", "Przeglądaj");
+            let browse = title_bar::button(ui, Icon::Explorer, words, words, false)
+                .on_hover_text(l.t("Search research · Ctrl+K", "Szukaj w badaniach · Ctrl+K"));
+            self.browse_id = Some(browse.id);
+            if browse.clicked() {
+                self.top_request = Some(TopRequest::Browse);
+            }
+        }
+        let palette = l.t("Palette", "Paleta");
+        let search = if narrow {
+            title_bar::tool(ui, Icon::Search, palette, false)
+        } else {
+            let room = ui.available_width() - title_bar::trailing_width(ui) - 12.;
+            let width = command_center::width_for(ui.ctx().content_rect().width())
+                .min(room)
+                .max(120.);
+            ui.add_space(((room - width) / 2.).max(0.));
+            let words = l.t("Search or type a command", "Szukaj lub wpisz polecenie");
+            let entry = &w.manifest.entry;
+            let node = w.manifest.nodes.iter().find(|n| &n.id == entry);
+            let title = node.map_or(entry.as_str(), |n| &n.name);
+            let lab = format!("{} {title}", l.t("Lab", "Lab"));
+            command_center::show(ui, words, &lab, palette, width)
+        };
+        if search.on_hover_text("Ctrl+P").clicked() {
+            self.top_request = Some(TopRequest::Palette);
+        }
+    }
+
     pub(super) fn board(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
         self.routes.poll(ui);
         let scope = ui.make_persistent_id((
@@ -194,7 +266,7 @@ impl Studio {
             window.active(Place::Bottom),
         );
         let mut command = palette.shortcut(ui.ctx());
-        let narrow = ui.available_width() < crate::NARROW_WIDTH;
+        let narrow = ui.available_width() < workbench_layout::NARROW;
         if !palette.is_open() {
             if let Some(action) = workbench_layout::layout_shortcut(ui) {
                 if narrow && action == LayoutCommand::Toggle(Place::Left) {
@@ -202,6 +274,9 @@ impl Studio {
                     if self.drawer != window.visible(Place::Left) {
                         window.apply(action);
                     }
+                } else if hidden_bottom(narrow, action, &window) {
+                    self.drawer = false;
+                    window.apply(LayoutCommand::Enlarge(Place::Bottom));
                 } else {
                     window.apply(action);
                     if let (true, LayoutCommand::Show(panel)) = (narrow, action) {
@@ -316,6 +391,7 @@ impl Studio {
             experiment_result_focus,
             tree_action: None,
             tree_selection,
+            open_page: active_tab.clone(),
             detail_action: None,
             page_out: None,
             page_panel: None,
@@ -348,6 +424,14 @@ impl Studio {
             draft_sample: None,
             draft_scope: None,
         };
+        let counts = workbench_layout::Counts {
+            changed: changed_sources,
+            review: review_queue::judgeable(&review_queue::listed(&b, ui)),
+            attention: attention.0 + attention.1,
+            over: over_limit(w),
+            open_tasks: todo::open(l, w, b.tasks.map_or(&[][..], |t| t.all()), &b.scope),
+        };
+        let mut open_settings = false;
         let mut next_page = None;
         let mut close_page = None;
         let mut open_sample = None;
@@ -370,188 +454,151 @@ impl Studio {
             Panel::Log,
             Panel::Details,
         ];
-        let mut draw_tabs = |ui: &mut Ui, b: &mut Board<'_>| {
+        let draw_tabs = |ui: &mut Ui, b: &mut Board<'_>, picks: &mut editor_strip::Picks| {
             for key in &b.nav.tabs {
                 if let Some(d) = w.view.documents.get(key) {
                     let active = page.is_none() && b.nav.current.document.as_ref() == Some(key);
-                    let response = ui
-                        .push_id(("tab", key), |ui| ui.selectable_label(active, b.label(d)))
-                        .inner;
+                    let label = b.label(d);
+                    let shown = editor_strip::tab(
+                        ui,
+                        l,
+                        egui::Id::unique(("editor-tab", key)),
+                        PageKind::Record,
+                        &label,
+                        &label,
+                        active,
+                    );
                     if active && restore_content {
-                        response.request_focus();
+                        shown.response.request_focus();
                     }
-                    if response.clicked() {
+                    if shown.response.clicked() {
                         b.out = Some(Navigate::Document(key.clone()));
                     }
-                    if ui
-                        .small_button("×")
-                        .on_hover_text(l.t("Close", "Zamknij"))
-                        .clicked()
-                    {
+                    if shown.close.is_some_and(|close| close.clicked()) {
                         b.out = Some(Navigate::Close(key.clone()))
                     }
                 }
             }
             for (index, tab) in workbench.tabs.iter().enumerate() {
                 let title = tab.title(l, w);
-                ui.push_id(("workbench-tab", index), |ui| {
-                    let response = ui
-                        .selectable_label(
-                            active_tab
-                                .as_ref()
-                                .is_some_and(|active| active.same_tab(tab)),
-                            &title,
-                        )
-                        .accessible_name(format!(
-                            "{} · {}",
-                            if tab.kind() == PageKind::Claim {
-                                l.t("Claim tab", "Karta tezy")
-                            } else {
-                                l.t("Tab", "Karta")
-                            },
-                            title
-                        ));
-                    if active_tab
-                        .as_ref()
-                        .is_some_and(|active| active.same_tab(tab))
-                        && restore_content
-                        && return_focus.is_none()
-                    {
-                        response.request_focus();
+                let name = format!(
+                    "{} · {title}",
+                    if tab.kind() == PageKind::Claim {
+                        l.t("Claim tab", "Karta tezy")
+                    } else {
+                        l.t("Tab", "Karta")
                     }
-                    if response.clicked() && active_tab.as_ref() != Some(tab) {
-                        next_page = Some((tab.clone(), Some(ReturnFocus::Button(response.id))));
+                );
+                let active = active_tab
+                    .as_ref()
+                    .is_some_and(|active| active.same_tab(tab));
+                // Two versions of one claim keep the number that tells them apart.
+                let spoken = match tab {
+                    Page::Claim(_) => {
+                        let (claim, _) = editor_strip::spoken(l, &title);
+                        let shared = workbench.tabs.iter().any(|other| {
+                            other != tab
+                                && matches!(other, Page::Claim(_))
+                                && editor_strip::spoken(l, &other.title(l, w)).0 == claim
+                        });
+                        (!shared).then_some(claim)
                     }
-                    if ui
-                        .small_button("×")
-                        .on_hover_text(l.t("Close page", "Zamknij stronę"))
-                        .clicked()
-                    {
-                        close_page = Some(tab.clone());
-                    }
-                });
+                    _ => None,
+                };
+                let shown = editor_strip::tab(
+                    ui,
+                    l,
+                    egui::Id::unique(("editor-tab", "workbench", index)),
+                    tab.kind(),
+                    spoken.as_deref().unwrap_or(&title),
+                    &name,
+                    active,
+                );
+                if active && restore_content && return_focus.is_none() {
+                    shown.response.request_focus();
+                }
+                if shown.response.clicked() && active_tab.as_ref() != Some(tab) {
+                    picks.open = Some((tab.clone(), Some(ReturnFocus::Button(shown.response.id))));
+                }
+                if shown.close.is_some_and(|close| close.clicked()) {
+                    picks.close = Some(tab.clone());
+                }
             }
         };
+        let mut picks = editor_strip::Picks::default();
         let mut parts: Vec<(PartId, egui::Rect)> = Vec::new();
-        let top_bar = ui.horizontal_wrapped(|ui| {
-            let back = ui
-                .add_enabled(
-                    !self.nav.history.is_empty() || workbench.segment.can_step(false),
-                    egui::Button::new(l.t("Back", "Wstecz")),
-                )
-                .on_hover_text("Alt+←");
-            if back.clicked() {
+        let home = |kind| {
+            Page::Workspace(
+                kind,
+                pulse::command::Location {
+                    node: w.manifest.entry.clone(),
+                    ..Default::default()
+                },
+            )
+        };
+        match self.top_request.take() {
+            Some(TopRequest::Back { keyboard }) => {
                 b.out = Some(Navigate::Back);
-                restore_drawer = !back.clicked_by(egui::PointerButton::Primary);
+                restore_drawer = keyboard;
             }
-            if ui
-                .add_enabled(
-                    !self.nav.forward.is_empty() || workbench.segment.can_step(true),
-                    egui::Button::new(l.t("Forward", "Dalej")),
-                )
-                .on_hover_text("Alt+→")
-                .clicked()
-            {
-                b.out = Some(Navigate::Forward)
-            }
-            if narrow {
-                let browse = widgets::reveal_focus(ui.button(l.t("Browse", "Przeglądaj")))
-                    .on_hover_text(l.t("Search research · Ctrl+K", "Szukaj w badaniach · Ctrl+K"));
-                if restore_content && self.nav.current.document.is_none() {
-                    browse.request_focus();
+            Some(TopRequest::Forward) => b.out = Some(Navigate::Forward),
+            Some(TopRequest::Browse) => {
+                state.toggle_drawer(&mut self.drawer);
+                if self.drawer && !window.visible(Place::Left) {
+                    window.apply(LayoutCommand::Show(window.active(Place::Left)));
                 }
-                if browse.clicked() {
-                    state.toggle_drawer(&mut self.drawer);
-                    if self.drawer && !window.visible(Place::Left) {
-                        window.apply(LayoutCommand::Show(window.active(Place::Left)));
+            }
+            Some(TopRequest::Palette) => palette.open(ui.ctx(), workbench_palette::Mode::Pages),
+            Some(TopRequest::Help(id)) => b.page_out = Some((home(PageKind::Help), id)),
+            Some(TopRequest::Attention) => b.panel_request = Some(Panel::Problems),
+            Some(TopRequest::Details) => window.apply(LayoutCommand::Toggle(Place::Right)),
+            Some(TopRequest::Bottom) => {
+                let toggle = LayoutCommand::Toggle(Place::Bottom);
+                if hidden_bottom(narrow, toggle, &window) {
+                    self.drawer = false;
+                    window.apply(LayoutCommand::Enlarge(Place::Bottom));
+                } else {
+                    window.apply(toggle);
+                    if narrow && window.visible(Place::Bottom) {
+                        self.drawer = false;
+                        window.apply(LayoutCommand::Enlarge(Place::Bottom));
                     }
                 }
             }
-            let search = if narrow {
-                l.t("Palette", "Paleta")
-            } else {
-                l.t("Search or type a command", "Szukaj lub wpisz polecenie")
-            };
-            let search = ui.button(search).accessible_name(l.t("Palette", "Paleta"));
-            if widgets::reveal_focus(search)
-                .on_hover_text("Ctrl+P")
-                .clicked()
-            {
-                palette.open(ui.ctx(), workbench_palette::Mode::Pages);
-            }
-            if !narrow {
-                let help =
-                    widgets::reveal_focus(ui.button(l.t("Help", "Pomoc"))).on_hover_text("F1");
-                if help.clicked() {
-                    b.page_out = Some((
-                        Page::Workspace(
-                            PageKind::Help,
-                            pulse::command::Location {
-                                node: w.manifest.entry.clone(),
-                                ..Default::default()
-                            },
-                        ),
-                        help.id,
-                    ));
-                }
-            }
-            let start_label = b
-                .start_changes
-                .filter(|changes| !changes.repositories.is_empty())
-                .map_or_else(
-                    || PageKind::Start.title(l).into(),
-                    |changes| {
-                        format!(
-                            "{} · {}",
-                            PageKind::Start.title(l),
-                            changes.repositories.len()
-                        )
-                    },
-                );
-            let start = widgets::reveal_focus(ui.button(start_label))
-                .accessible_name(l.t("Open start page", "Otwórz stronę startową"))
-                .on_hover_text(l.t(
-                    "Resume work and inspect changes",
-                    "Wznów pracę i sprawdź zmiany",
-                ));
-            if start.clicked() {
-                b.page_out = Some((
-                    Page::Workspace(
-                        PageKind::Start,
-                        pulse::command::Location {
-                            node: w.manifest.entry.clone(),
-                            ..Default::default()
-                        },
-                    ),
-                    start.id,
-                ));
-            }
-            if !narrow
-                && widgets::reveal_focus(ui.button(l.t("Split", "Podziel")))
-                    .on_hover_text("Ctrl+\\")
-                    .clicked()
-            {
-                command = Some(PaletteAction::Split);
-            }
-            if !narrow && ui.button(l.t("Reset layout", "Przywróć układ")).clicked() {
-                window.apply(LayoutCommand::Reset);
-            }
-            let node = page
-                .as_ref()
-                .map_or(self.nav.current.node.as_str(), Page::node);
-            ui.strong(b.title(node));
-            if !narrow {
-                draw_tabs(ui, &mut b);
-            }
-        });
-        if narrow && (!self.nav.tabs.is_empty() || !workbench.tabs.is_empty()) {
-            egui::ScrollArea::horizontal()
-                .id_salt("compact-tabs")
-                .max_height(30.)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| draw_tabs(ui, &mut b));
-                });
+            Some(TopRequest::Parts) => command = Some(PaletteAction::ShowParts),
+            Some(TopRequest::Start(id)) => b.page_out = Some((home(PageKind::Start), id)),
+            Some(TopRequest::Split) => command = Some(PaletteAction::Split),
+            Some(TopRequest::Reset) => window.apply(LayoutCommand::Reset),
+            None => {}
+        }
+        if let Some(id) = self
+            .browse_id
+            .filter(|_| restore_content && self.nav.current.document.is_none())
+        {
+            ui.memory_mut(|memory| memory.request_focus(id));
+        }
+        let area = ui.available_rect_before_wrap();
+        let places = frame_of(area, &window, workbench.split.is_some());
+        let heading = b
+            .title(
+                page.as_ref()
+                    .map_or(self.nav.current.node.as_str(), Page::node),
+            )
+            .to_string();
+        if narrow {
+            tab_row(ui, |ui| {
+                ui.strong(&heading);
+                draw_tabs(ui, &mut b, &mut picks);
+            });
+        } else {
+            look::workbench::paint(ui.painter(), &places);
+        }
+        if narrow {
+            let row = egui::Rect::from_min_size(
+                ui.cursor().min,
+                egui::vec2(ui.available_width(), look::workbench::RAIL_ROW),
+            );
+            ui.painter().rect_filled(row, 0.0, theme::CHROME());
         }
         if narrow {
             ui.allocate_ui_with_layout(
@@ -572,7 +619,7 @@ impl Studio {
                             Panel::Details,
                         ],
                         &mut self.drawer,
-                        changed_sources,
+                        &counts,
                     )
                 },
             );
@@ -652,82 +699,137 @@ impl Studio {
                         .map(|experiment| (&experiment.id, &experiment.view)),
                 );
                 scroll(ui, key, |ui| {
-                    let restore_link = matches!(return_focus, Some(ReturnFocus::Link));
-                    match &page {
-                        Some(Page::Claim(key)) => {
-                            if let Some((finding, id)) = claim_page::show(b, ui, key) {
-                                next_page = Some((
-                                    Page::Finding(key.clone(), finding),
-                                    Some(ReturnFocus::Button(id)),
-                                ));
-                            }
-                            trust::section(b, ui, &TreeTarget::Claim(key.clone()));
-                            return;
-                        }
-                        Some(Page::Review(key)) => {
-                            review_page::show(b, ui, key);
-                            return;
-                        }
-                        Some(Page::ClaimImpact(key)) => {
-                            claim_impact::show(b, ui, key);
-                            return;
-                        }
-                        Some(Page::ClaimCompare(key)) => {
-                            claim_compare::show(b, ui, key);
-                            return;
-                        }
-                        Some(Page::Finding(key, finding)) => {
-                            if let Some(exp) = key.resolve(w) {
-                                if let Some(target) =
-                                    lineage::finding_page(ui, l, exp, finding, restore_link)
-                                {
+                    look::stack::page(ui, |ui| {
+                        let restore_link = matches!(return_focus, Some(ReturnFocus::Link));
+                        match &page {
+                            Some(Page::Claim(key)) => {
+                                if let Some((finding, id)) = claim_page::show(b, ui, key) {
                                     next_page = Some((
-                                        Page::Run(key.clone(), target),
-                                        Some(ReturnFocus::Link),
+                                        Page::Finding(key.clone(), finding),
+                                        Some(ReturnFocus::Button(id)),
                                     ));
                                 }
-                                record_page::section(b, ui, key, finding);
-                                independence::section(b, ui, key, finding);
-                                trust::section(
-                                    b,
-                                    ui,
-                                    &TreeTarget::Finding(key.clone(), finding.clone()),
-                                );
-                            } else {
-                                ui.label(l.t(
-                                    "Declared finding unavailable",
-                                    "Zadeklarowany wynik niedostępny",
-                                ));
+                                trust::section(b, ui, &TreeTarget::Claim(key.clone()));
+                                return;
                             }
-                            return;
-                        }
-                        Some(Page::Run(key, target)) => {
-                            if let Some(exp) = key.resolve(w) {
+                            Some(Page::Review(key)) => {
+                                review_page::show(b, ui, key);
+                                return;
+                            }
+                            Some(Page::ClaimImpact(key)) => {
+                                claim_impact::show(b, ui, key);
+                                return;
+                            }
+                            Some(Page::ClaimCompare(key)) => {
+                                claim_compare::show(b, ui, key);
+                                return;
+                            }
+                            Some(Page::Finding(key, finding)) => {
+                                if let Some(exp) = key.resolve(w) {
+                                    if let Some(target) =
+                                        lineage::finding_page(ui, l, exp, finding, restore_link)
+                                    {
+                                        next_page = Some((
+                                            Page::Run(key.clone(), target),
+                                            Some(ReturnFocus::Link),
+                                        ));
+                                    }
+                                    record_page::section(b, ui, key, finding);
+                                    independence::section(b, ui, key, finding);
+                                    trust::section(
+                                        b,
+                                        ui,
+                                        &TreeTarget::Finding(key.clone(), finding.clone()),
+                                    );
+                                } else {
+                                    ui.label(l.t(
+                                        "Declared finding unavailable",
+                                        "Zadeklarowany wynik niedostępny",
+                                    ));
+                                }
+                                return;
+                            }
+                            Some(Page::Run(key, target)) => {
+                                if let Some(exp) = key.resolve(w) {
+                                    if let Some(focus) =
+                                        lineage::run_page(ui, l, exp, target, restore_link)
+                                    {
+                                        open_sample = Some(target.clone());
+                                        b.out = Some(Navigate::Experiment {
+                                            node: target.node.clone(),
+                                            focus,
+                                        });
+                                    }
+                                    record_page::run_section(b, ui, key, target);
+                                } else {
+                                    ui.label(l.t(
+                                        "Declared run unavailable",
+                                        "Zadeklarowany przebieg niedostępny",
+                                    ));
+                                }
+                                return;
+                            }
+                            Some(Page::Sample(location, target)) => {
+                                let restore_view = match &return_focus {
+                                    Some(ReturnFocus::View(view)) => Some(view.as_str()),
+                                    _ => None,
+                                };
                                 if let Some(focus) =
-                                    lineage::run_page(ui, l, exp, target, restore_link)
+                                    b.workbench_sample(ui, target, location, restore_view)
                                 {
+                                    sample_view_origin =
+                                        Some(ReturnFocus::View(focus.view.clone()));
                                     open_sample = Some(target.clone());
                                     b.out = Some(Navigate::Experiment {
                                         node: target.node.clone(),
                                         focus,
                                     });
                                 }
-                                record_page::run_section(b, ui, key, target);
-                            } else {
-                                ui.label(l.t(
-                                    "Declared run unavailable",
-                                    "Zadeklarowany przebieg niedostępny",
-                                ));
+                                return;
                             }
-                            return;
+                            Some(Page::Explorer(target, _)) => {
+                                b.draw_explorer_details(ui, target, explorer::Surface::Page);
+                                return;
+                            }
+                            Some(Page::Workspace(kind, location)) => {
+                                match kind {
+                                    PageKind::Compare => {
+                                        if let Some(panel) =
+                                            tab_comparison(location).or_else(|| {
+                                                comparison
+                                                    .as_deref()
+                                                    .filter(|c| c.matches(location))
+                                            })
+                                        {
+                                            if panel.show(ui, l) {
+                                                close_page = page.clone();
+                                            }
+                                        } else {
+                                            ui.label(l.t(
+                                                "Choose a saved comparison from a document.",
+                                                "Wybierz zapis do porównania na karcie dokumentu.",
+                                            ));
+                                        }
+                                    }
+                                    PageKind::Review => {
+                                        crate::widgets::record_title(ui, kind.title(l));
+                                        if let Some(cmd) = self.reviews.display(ui, l, w) {
+                                            b.out = Some(cmd);
+                                        }
+                                    }
+                                    _ => b.workspace_page(ui, *kind, location),
+                                }
+                                return;
+                            }
+                            None => {}
                         }
-                        Some(Page::Sample(location, target)) => {
+                        if let Some(target) = &run {
                             let restore_view = match &return_focus {
                                 Some(ReturnFocus::View(view)) => Some(view.as_str()),
                                 _ => None,
                             };
                             if let Some(focus) =
-                                b.workbench_sample(ui, target, location, restore_view)
+                                b.workbench_sample(ui, target, current, restore_view)
                             {
                                 sample_view_origin = Some(ReturnFocus::View(focus.view.clone()));
                                 open_sample = Some(target.clone());
@@ -738,166 +840,122 @@ impl Studio {
                             }
                             return;
                         }
-                        Some(Page::Explorer(target, _)) => {
-                            b.draw_explorer_details(ui, target, explorer::Surface::Page);
-                            return;
+                        b.path_report(ui);
+                        if let Some(cmd) = self.reviews.display(ui, l, w) {
+                            b.out = Some(cmd)
                         }
-                        Some(Page::Workspace(kind, location)) => {
-                            match kind {
-                                PageKind::Compare => {
-                                    if let Some(panel) = tab_comparison(location).or_else(|| {
-                                        comparison.as_deref().filter(|c| c.matches(location))
-                                    }) {
-                                        if panel.show(ui, l) {
-                                            close_page = page.clone();
-                                        }
-                                    } else {
-                                        ui.label(l.t(
-                                            "Choose a saved comparison from a document.",
-                                            "Wybierz zapis do porównania na karcie dokumentu.",
-                                        ));
-                                    }
-                                }
-                                PageKind::Review => {
-                                    crate::widgets::record_title(ui, kind.title(l));
-                                    if let Some(cmd) = self.reviews.display(ui, l, w) {
-                                        b.out = Some(cmd);
-                                    }
-                                }
-                                _ => b.workspace_page(ui, *kind, location),
-                            }
-                            return;
-                        }
-                        None => {}
-                    }
-                    if let Some(target) = &run {
-                        let restore_view = match &return_focus {
-                            Some(ReturnFocus::View(view)) => Some(view.as_str()),
-                            _ => None,
-                        };
-                        if let Some(focus) = b.workbench_sample(ui, target, current, restore_view) {
-                            sample_view_origin = Some(ReturnFocus::View(focus.view.clone()));
-                            open_sample = Some(target.clone());
-                            b.out = Some(Navigate::Experiment {
-                                node: target.node.clone(),
-                                focus,
-                            });
-                        }
-                        return;
-                    }
-                    b.path_report(ui);
-                    if let Some(cmd) = self.reviews.display(ui, l, w) {
-                        b.out = Some(cmd)
-                    }
-                    if let Some(d) = b
-                        .nav
-                        .current
-                        .document
-                        .as_ref()
-                        .and_then(|k| w.view.documents.get(k))
-                    {
-                        Board::document_title(ui, d);
-                        let records = widgets::reveal_focus(
-                            ui.button(l.t("Open in Records", "Otwórz w rekordach")),
-                        );
-                        if records.clicked() {
-                            next_page = Some((
-                                Page::Workspace(PageKind::Record, current.clone()),
-                                Some(ReturnFocus::Button(records.id)),
-                            ));
-                        }
-                        if let Some(target) = records::Target::resolve(w, d) {
-                            if records::button(ui, l, restore_records_focus) {
-                                inspect_record = Some(target);
-                            }
-                        }
-                        match self.comparison_actions.show(
-                            ui,
-                            l,
-                            current,
-                            self.pending.is_none(),
-                            &self.prefs,
-                            &self.save_path,
-                        ) {
-                            Some(comparison_actions::Action::Compare(path)) => compare = Some(path),
-                            Some(comparison_actions::Action::Changed)
-                                if comparison.as_ref().is_some_and(|c| c.matches(current)) =>
-                            {
-                                *comparison = None;
-                            }
-                            _ => {}
-                        }
-                        if comparison
+                        if let Some(d) = b
+                            .nav
+                            .current
+                            .document
                             .as_ref()
-                            .is_some_and(|c| c.matches(&b.nav.current) && c.show(ui, l))
+                            .and_then(|k| w.view.documents.get(k))
                         {
-                            *comparison = None;
-                            self.comparison_actions.closed(ui);
-                        }
-                        if comparison.as_ref().is_some_and(|c| c.matches(current)) {
-                            let button = widgets::reveal_focus(ui.button(
-                                l.t("Open comparison in tab", "Otwórz porównanie w karcie"),
-                            ));
-                            if button.clicked() {
-                                pin_comparison = true;
+                            Board::document_title(ui, d);
+                            let records = widgets::reveal_focus(
+                                ui.button(l.t("Open in Records", "Otwórz w rekordach")),
+                            );
+                            if records.clicked() {
                                 next_page = Some((
-                                    Page::Workspace(PageKind::Compare, current.clone()),
-                                    Some(ReturnFocus::Button(button.id)),
+                                    Page::Workspace(PageKind::Record, current.clone()),
+                                    Some(ReturnFocus::Button(records.id)),
                                 ));
                             }
-                        }
-                        b.document(ui, d)
-                    } else {
-                        let m = &w.manifest;
-                        b.relationships(
-                            ui,
-                            relations::EntityKind::Study,
-                            &format!("{}/{}/{}", m.lab_id, m.solution_id, b.nav.current.node),
-                        );
-                        let rows = lists.dashboard(w, &b.nav.current.node, &b.scope);
-                        let mut shown = false;
-                        for kind in layout::visible(
-                            &w.manifest.widgets,
-                            &self.prefs.hidden,
-                            b.nav.current.experiment.is_some(),
-                            self.basis != Basis::Previous,
-                        ) {
-                            let focus_heading = restore_dashboard && !shown;
-                            shown = true;
-                            ui.push_id(kind as u8, |ui| {
-                                let title = if kind == Widget::Changes {
-                                    self.basis.title(l)
-                                } else {
-                                    l.title(kind)
-                                };
-                                widgets::dashboard_card(ui, title, focus_heading, |ui| {
-                                    if kind == Widget::Changes && self.changes.is_none() {
-                                        if self.basis == Basis::Unavailable {
-                                            ui.weak(l.t(
-                                                "Check the saved snapshot in Setup.",
-                                                "Sprawdź zapis w konfiguracji.",
-                                            ));
-                                        } else {
-                                            ui.weak(l.t("First load", "Pierwszy odczyt"));
-                                        }
+                            if let Some(target) = records::Target::resolve(w, d) {
+                                if records::button(ui, l, restore_records_focus) {
+                                    inspect_record = Some(target);
+                                }
+                            }
+                            match self.comparison_actions.show(
+                                ui,
+                                l,
+                                current,
+                                self.pending.is_none(),
+                                &self.prefs,
+                                &self.save_path,
+                            ) {
+                                Some(comparison_actions::Action::Compare(path)) => {
+                                    compare = Some(path)
+                                }
+                                Some(comparison_actions::Action::Changed)
+                                    if comparison.as_ref().is_some_and(|c| c.matches(current)) =>
+                                {
+                                    *comparison = None;
+                                }
+                                _ => {}
+                            }
+                            if comparison
+                                .as_ref()
+                                .is_some_and(|c| c.matches(&b.nav.current) && c.show(ui, l))
+                            {
+                                *comparison = None;
+                                self.comparison_actions.closed(ui);
+                            }
+                            if comparison.as_ref().is_some_and(|c| c.matches(current)) {
+                                let button = widgets::reveal_focus(ui.button(
+                                    l.t("Open comparison in tab", "Otwórz porównanie w karcie"),
+                                ));
+                                if button.clicked() {
+                                    pin_comparison = true;
+                                    next_page = Some((
+                                        Page::Workspace(PageKind::Compare, current.clone()),
+                                        Some(ReturnFocus::Button(button.id)),
+                                    ));
+                                }
+                            }
+                            b.document(ui, d)
+                        } else {
+                            let m = &w.manifest;
+                            b.relationships(
+                                ui,
+                                relations::EntityKind::Study,
+                                &format!("{}/{}/{}", m.lab_id, m.solution_id, b.nav.current.node),
+                            );
+                            let rows = lists.dashboard(w, &b.nav.current.node, &b.scope);
+                            let mut shown = false;
+                            for kind in layout::visible(
+                                &w.manifest.widgets,
+                                &self.prefs.hidden,
+                                b.nav.current.experiment.is_some(),
+                                self.basis != Basis::Previous,
+                            ) {
+                                let focus_heading = restore_dashboard && !shown;
+                                shown = true;
+                                ui.push_id(kind as u8, |ui| {
+                                    let title = if kind == Widget::Changes {
+                                        self.basis.title(l)
                                     } else {
-                                        b.widget(ui, kind, self.changes.as_ref(), rows);
-                                    }
+                                        l.title(kind)
+                                    };
+                                    widgets::dashboard_card(ui, title, focus_heading, |ui| {
+                                        if kind == Widget::Changes && self.changes.is_none() {
+                                            if self.basis == Basis::Unavailable {
+                                                ui.weak(l.t(
+                                                    "Check the saved snapshot in Setup.",
+                                                    "Sprawdź zapis w konfiguracji.",
+                                                ));
+                                            } else {
+                                                ui.weak(l.t("First load", "Pierwszy odczyt"));
+                                            }
+                                        } else {
+                                            b.widget(ui, kind, self.changes.as_ref(), rows);
+                                        }
+                                    });
                                 });
-                            });
+                            }
+                            if !shown && layout::empty(ui, l) {
+                                layout::restore(&mut self.prefs.hidden, &w.manifest.widgets);
+                                recovered_dashboard = true;
+                                ui.ctx().request_repaint();
+                            }
                         }
-                        if !shown && layout::empty(ui, l) {
-                            layout::restore(&mut self.prefs.hidden, &w.manifest.widgets);
-                            recovered_dashboard = true;
-                            ui.ctx().request_repaint();
+                        if inline_details {
+                            look::label(ui, l.t("Details", "Szczegóły"));
+                            explorer::pane(b, ui)
                         }
-                    }
-                    if inline_details {
-                        b.details_or_provenance(ui)
-                    }
+                    })
                 });
             };
-        let left = window.visible(Place::Left);
         let right = window.visible(Place::Right);
         let bottom = window.visible(Place::Bottom);
         let enlarged = window.enlarged();
@@ -914,26 +972,36 @@ impl Studio {
                            tree: &mut explorer::State,
                            utility_page: &mut Option<Page>| {
             match left_panel {
-                Panel::Lab | Panel::Find => {
-                    if left_panel == Panel::Lab {
-                        card(ui, l.t("Research", "Badania"), |ui| {
-                            if workbench_preview_open {
-                                ui.disable();
-                            }
-                            b.tree_action = tree.draw(
-                                ui,
-                                l,
-                                w,
-                                b.tree_selection.as_ref(),
-                                &tree_active,
-                                b.start_changes,
-                            );
-                        });
-                        if inline_details && b.tree_selection.is_some() {
-                            b.details_or_provenance(ui);
-                        }
+                Panel::Lab => {
+                    if workbench_preview_open {
+                        ui.disable();
                     }
-                    b.browser(ui, w, query, global, lists);
+                    let tasks = b.tasks.map(|tasks| tasks.all());
+                    let problems = problems::collect(b.w, tasks, b.staleness, l);
+                    tree.attention = explorer::Attention::new(&problems);
+                    b.tree_action = tree.draw(
+                        ui,
+                        l,
+                        w,
+                        b.tree_selection.as_ref(),
+                        &tree_active,
+                        b.start_changes,
+                    );
+                    if inline_details && b.tree_selection.is_some() {
+                        explorer::pane(b, ui);
+                    }
+                }
+                Panel::Find => {
+                    b.browser(ui, w, query, global, lists, |ui, b| {
+                        if workbench_preview_open {
+                            ui.disable();
+                        }
+                        crate::solution::look::label(ui, l.t("In the tree", "W drzewie"));
+                        let found = tree.find(ui, l, w, b.tree_selection.as_ref(), b.start_changes);
+                        if found.is_some() {
+                            b.tree_action = found;
+                        }
+                    });
                 }
                 Panel::Records => b.record_list(ui, lists, utility_page),
                 Panel::Changes => visit_changes::show(b, ui),
@@ -965,89 +1033,69 @@ impl Studio {
              split: &SplitPane,
              comparison: Option<&comparison::ComparisonPanel>| {
                 let item = &split.current;
-                ui.horizontal_wrapped(|ui| {
-                    ui.strong(item.title(l, w));
-                    for (forward, label) in [
-                        (false, l.t("Pane back", "Panel wstecz")),
-                        (true, l.t("Pane forward", "Panel dalej")),
-                    ] {
-                        if ui
-                            .add_enabled(split.can_step(forward), egui::Button::new(label))
-                            .clicked()
-                        {
-                            split_action = Some(SplitAction::Step(forward));
-                        }
-                    }
-                    if ui
-                        .button(l.t("Activate pane", "Uaktywnij stronę"))
-                        .clicked()
-                    {
-                        split_action = Some(SplitAction::Activate);
-                    }
-                    if ui.button(l.t("Close split", "Zamknij podział")).clicked() {
-                        split_action = Some(SplitAction::Close);
-                    }
-                });
+                if let Some(action) = editor_strip::split_head(ui, b, split) {
+                    split_action = Some(action);
+                }
                 scroll(ui, "split", |ui| {
-                    if let Some(id) = split_focus {
-                        ui.memory_mut(|m| m.request_focus(id));
-                    }
-                    let primary = b.out.take();
-                    let primary_page = b.page_out.take();
-                    let next = match item {
-                        Page::Workspace(PageKind::Compare, loc) => {
-                            if let Some(panel) = tab_comparison(loc)
-                                .or_else(|| comparison.filter(|panel| panel.matches(loc)))
-                            {
-                                if panel.show(ui, l) {
-                                    split_action = Some(SplitAction::Close);
+                    look::stack::page(ui, |ui| {
+                        if let Some(id) = split_focus {
+                            ui.memory_mut(|m| m.request_focus(id));
+                        }
+                        let primary = b.out.take();
+                        let primary_page = b.page_out.take();
+                        let next = match item {
+                            Page::Workspace(PageKind::Compare, loc) => {
+                                if let Some(panel) = tab_comparison(loc)
+                                    .or_else(|| comparison.filter(|panel| panel.matches(loc)))
+                                {
+                                    if panel.show(ui, l) {
+                                        split_action = Some(SplitAction::Close);
+                                    }
+                                } else {
+                                    ui.label(
+                                        l.t("Comparison unavailable", "Porównanie niedostępne"),
+                                    );
                                 }
-                            } else {
-                                ui.label(l.t("Comparison unavailable", "Porównanie niedostępne"));
+                                None
                             }
-                            None
+                            Page::Workspace(PageKind::Review, _) => {
+                                b.out = self.reviews.display(ui, l, w);
+                                None
+                            }
+                            _ => pages::secondary(ui, b, item),
+                        };
+                        if let Some((page, origin)) = next {
+                            split_action = Some(SplitAction::Open(page, origin));
+                        } else if let Some((page, id)) = b.page_out.take() {
+                            split_action = Some(SplitAction::Open(page, Some(id)));
+                        } else if let Some(action) = b.out.take() {
+                            let mut nav = Navigation::default();
+                            nav.current = pages::context(w, item, &b.nav.current);
+                            if nav.apply(w, action).is_ok() {
+                                split_action = Some(SplitAction::Open(
+                                    pages::native_page(&nav.current),
+                                    ui.memory(|m| m.focused()),
+                                ));
+                            }
                         }
-                        Page::Workspace(PageKind::Review, _) => {
-                            b.out = self.reviews.display(ui, l, w);
-                            None
-                        }
-                        _ => pages::secondary(ui, b, item),
-                    };
-                    if let Some((page, origin)) = next {
-                        split_action = Some(SplitAction::Open(page, origin));
-                    } else if let Some((page, id)) = b.page_out.take() {
-                        split_action = Some(SplitAction::Open(page, Some(id)));
-                    } else if let Some(action) = b.out.take() {
-                        let mut nav = Navigation::default();
-                        nav.current = pages::context(w, item, &b.nav.current);
-                        if nav.apply(w, action).is_ok() {
-                            split_action = Some(SplitAction::Open(
-                                pages::native_page(&nav.current),
-                                ui.memory(|m| m.focused()),
-                            ));
-                        }
-                    }
-                    b.out = primary;
-                    b.page_out = primary_page;
+                        b.out = primary;
+                        b.page_out = primary_page;
+                    })
                 });
             };
-        parts.push((PartId::TopBar, top_bar.response.rect));
+        parts.push((
+            PartId::TopBar,
+            self.title_rect.unwrap_or(egui::Rect::NOTHING),
+        ));
         let center_kind = active_tab
             .as_ref()
             .map_or_else(|| pages::native_page(&self.nav.current).kind(), Page::kind);
         help_page::track(ui.ctx(), center_kind, b.tree_selection.as_ref());
-        let size = ui.available_size();
-        let bottom_height = if bottom && !narrow {
-            if enlarged == Some(Place::Bottom) {
-                size.y * 0.57
-            } else {
-                (size.y * 0.25).clamp(85., 220.)
-            }
-        } else {
-            0.
-        };
         if narrow {
-            let height = (size.y - 22.).max(20.);
+            let size = ui.available_size();
+            // The status line stands under the part, one gap further down.
+            let gap = ui.spacing().item_spacing.y;
+            let height = (size.y - look::workbench::STATUS - gap).max(20.);
             let part = if self.drawer {
                 PartId::Panel(window.active(Place::Left))
             } else if bottom && enlarged == Some(Place::Bottom) {
@@ -1063,139 +1111,196 @@ impl Studio {
                 |ui| {
                     ui.set_max_height(height);
                     if self.drawer {
-                        workbench_layout::panel_controls(ui, l, &mut window, Place::Left, PANELS);
+                        workbench_layout::panel_controls(
+                            ui,
+                            l,
+                            &mut window,
+                            Place::Left,
+                            PANELS,
+                            &counts,
+                            |_| {},
+                        );
                         self.drawer &= window.visible(Place::Left);
-                        scroll(ui, "drawer", |ui| {
-                            render_left(
-                                ui,
-                                &mut b,
-                                &mut self.query,
-                                &mut self.global,
-                                &mut self.lists,
-                                &mut workbench.explorer,
-                                &mut utility_page,
-                            )
+                        padded(ui, |ui| {
+                            scroll(ui, "drawer", |ui| {
+                                render_left(
+                                    ui,
+                                    &mut b,
+                                    &mut self.query,
+                                    &mut self.global,
+                                    &mut self.lists,
+                                    &mut workbench.explorer,
+                                    &mut utility_page,
+                                )
+                            })
                         });
                     } else if bottom && enlarged == Some(Place::Bottom) {
-                        workbench_layout::panel_controls(ui, l, &mut window, Place::Bottom, PANELS);
-                        scroll(ui, "workbench-bottom", |ui| {
-                            b.bottom_panel(ui, bottom_panel)
+                        workbench_layout::panel_controls(
+                            ui,
+                            l,
+                            &mut window,
+                            Place::Bottom,
+                            PANELS,
+                            &counts,
+                            |ui| {
+                                if bottom_panel == Panel::Problems {
+                                    problems::scope_switch(ui, l, w);
+                                }
+                            },
+                        );
+                        padded(ui, |ui| {
+                            scroll(ui, "workbench-bottom", |ui| {
+                                b.bottom_panel(ui, bottom_panel)
+                            })
                         });
                     } else if right && enlarged == Some(Place::Right) {
-                        workbench_layout::panel_controls(ui, l, &mut window, Place::Right, PANELS);
-                        scroll(ui, "compact-details", |ui| b.details_or_provenance(ui));
+                        workbench_layout::panel_controls(
+                            ui,
+                            l,
+                            &mut window,
+                            Place::Right,
+                            PANELS,
+                            &counts,
+                            |_| {},
+                        );
+                        padded(ui, |ui| {
+                            scroll(ui, "compact-details", |ui| explorer::pane(&mut b, ui))
+                        });
                     } else {
-                        content(ui, &mut b, &mut self.lists, &mut self.comparison);
+                        editor_strip::path_line(ui, &b, page.as_ref());
+                        page_sections::primary(ui, |ui| {
+                            content(ui, &mut b, &mut self.lists, &mut self.comparison)
+                        });
                     }
                 },
             );
             parts.push((part, area.response.rect));
         } else {
-            let side = (size.x * 0.24).clamp(212., 310.);
-            let width = |shown, place| {
-                if shown {
-                    if enlarged == Some(place) {
-                        size.x * 0.40
-                    } else {
-                        side
-                    }
-                } else {
-                    0.
-                }
-            };
-            let (left_width, right_width) = (width(left, Place::Left), width(right, Place::Right));
-            let rail_width = 28.;
-            let fixed = rail_width + 8. * (1 + usize::from(left) + usize::from(right)) as f32;
-            let desired_center = if workbench.split.is_some() {
-                540.
-            } else {
-                320.
-            };
-            let side_budget = (size.x - fixed - desired_center).max(0.);
-            let total_side_width = left_width + right_width;
-            let scale = if total_side_width > side_budget {
-                side_budget / total_side_width
-            } else {
-                1.
-            };
-            let (left_width, right_width) = (left_width * scale, right_width * scale);
-            let center = size.x - left_width - right_width - fixed;
-            let primary = if workbench.split.is_some() {
-                (center - 8.) / 2.
-            } else {
-                center
-            };
             let (left_panel, right_panel) =
                 (window.active(Place::Left), window.active(Place::Right));
-            ui.horizontal_top(|ui| {
-                let mut pane = |part, width, f: &mut dyn FnMut(&mut Ui)| {
-                    let height = (size.y - bottom_height - 18.).max(20.);
-                    let size = egui::vec2(width, height);
-                    let area = ui.allocate_ui_with_layout(
-                        size,
-                        egui::Layout::top_down(egui::Align::Min),
-                        |ui| {
-                            ui.set_max_size(size);
-                            f(ui);
-                        },
-                    );
-                    parts.push((
-                        part,
-                        egui::Rect::from_min_size(area.response.rect.min, size),
-                    ));
+            let mut rail = region(ui, "rail", places.rail, egui::Vec2::ZERO);
+            egui::ScrollArea::vertical()
+                .id_salt("activity-rail")
+                .show(&mut rail, |ui| {
+                    open_settings |= workbench_layout::rail(ui, l, &mut window, PANELS, &counts);
+                });
+            parts.push((PartId::Rail, places.rail));
+            if let Some(rect) = places.left {
+                let mut side = region(ui, "left", rect, egui::Vec2::ZERO);
+                workbench_layout::panel_controls(
+                    &mut side,
+                    l,
+                    &mut window,
+                    Place::Left,
+                    PANELS,
+                    &counts,
+                    |_| {},
+                );
+                padded(&mut side, |ui| {
+                    scroll(ui, "browser", |ui| {
+                        render_left(
+                            ui,
+                            &mut b,
+                            &mut self.query,
+                            &mut self.global,
+                            &mut self.lists,
+                            &mut workbench.explorer,
+                            &mut utility_page,
+                        )
+                    })
+                });
+                parts.push((PartId::Panel(left_panel), rect));
+            }
+            if let Some(center) = places.center {
+                let body = center;
+                let (first, second) = if workbench.split.is_some() {
+                    let middle = body.center().x;
+                    (
+                        body.with_max_x(middle - 0.5),
+                        Some(body.with_min_x(middle + 0.5)),
+                    )
+                } else {
+                    (body, None)
                 };
-                pane(PartId::Rail, rail_width, &mut |ui| {
-                    egui::ScrollArea::vertical()
-                        .id_salt("activity-rail")
-                        .show(ui, |ui| {
-                            workbench_layout::rail(ui, l, &mut window, PANELS, changed_sources);
-                        });
-                });
-                if left {
-                    pane(PartId::Panel(left_panel), left_width, &mut |ui| {
-                        workbench_layout::panel_controls(ui, l, &mut window, Place::Left, PANELS);
-                        scroll(ui, "browser", |ui| {
-                            render_left(
-                                ui,
-                                &mut b,
-                                &mut self.query,
-                                &mut self.global,
-                                &mut self.lists,
-                                &mut workbench.explorer,
-                                &mut utility_page,
-                            )
-                        })
-                    });
-                }
-                pane(PartId::Page(center_kind), primary, &mut |ui| {
-                    content(ui, &mut b, &mut self.lists, &mut self.comparison)
-                });
-                if let Some(item) = &workbench.split {
-                    pane(PartId::Page(item.current.kind()), primary, &mut |ui| {
-                        render_secondary(ui, &mut b, item, self.comparison.as_deref())
-                    });
-                }
-                if right {
-                    pane(PartId::Panel(right_panel), right_width, &mut |ui| {
-                        workbench_layout::panel_controls(ui, l, &mut window, Place::Right, PANELS);
-                        scroll(ui, "provenance", |ui| b.details_or_provenance(ui))
-                    });
-                }
-            });
-            if bottom {
-                let area = ui.allocate_ui_with_layout(
-                    egui::vec2(size.x, bottom_height),
-                    egui::Layout::top_down(egui::Align::Min),
+                let mut main = region(ui, "page", first, egui::Vec2::ZERO);
+                let shown = window.visible(Place::Right);
+                let ((), (split, details)) = look::editor_group::top(
+                    &mut main,
+                    "editor",
+                    |ui| draw_tabs(ui, &mut b, &mut picks),
                     |ui| {
-                        ui.set_max_height(bottom_height);
-                        workbench_layout::panel_controls(ui, l, &mut window, Place::Bottom, PANELS);
-                        scroll(ui, "workbench-bottom", |ui| {
-                            b.bottom_panel(ui, bottom_panel)
-                        });
+                        let split = editor_strip::split_tool(ui, l, workbench.split.is_some());
+                        (split, editor_strip::details_tool(ui, l, shown))
                     },
                 );
-                parts.push((PartId::Panel(bottom_panel), area.response.rect));
+                picks.split |= split;
+                if details {
+                    window.apply(LayoutCommand::Toggle(Place::Right));
+                    ui.ctx().request_repaint();
+                }
+                editor_strip::path_line(&mut main, &b, page.as_ref());
+                page_sections::primary(&mut main, |ui| {
+                    content(ui, &mut b, &mut self.lists, &mut self.comparison)
+                });
+                parts.push((PartId::Page(center_kind), first));
+                if let (Some(rect), Some(item)) = (second, &workbench.split) {
+                    ui.painter().vline(
+                        rect.left() - 0.5,
+                        rect.y_range(),
+                        egui::Stroke::new(1.0, theme::LINE()),
+                    );
+                    let mut beside = region(ui, "beside", rect, egui::Vec2::ZERO);
+                    render_secondary(&mut beside, &mut b, item, self.comparison.as_deref());
+                    parts.push((PartId::Page(item.current.kind()), rect));
+                }
             }
+            if let Some(rect) = places.right {
+                let mut side = region(ui, "right", rect, egui::Vec2::ZERO);
+                workbench_layout::panel_controls(
+                    &mut side,
+                    l,
+                    &mut window,
+                    Place::Right,
+                    PANELS,
+                    &counts,
+                    |_| {},
+                );
+                padded(&mut side, |ui| {
+                    scroll(ui, "provenance", |ui| explorer::pane(&mut b, ui))
+                });
+                parts.push((PartId::Panel(right_panel), rect));
+            }
+            if let Some(rect) = places.bottom {
+                let mut low = region(ui, "bottom", rect, egui::Vec2::ZERO);
+                workbench_layout::panel_controls(
+                    &mut low,
+                    l,
+                    &mut window,
+                    Place::Bottom,
+                    PANELS,
+                    &counts,
+                    |ui| {
+                        if bottom_panel == Panel::Problems {
+                            problems::scope_switch(ui, l, w);
+                        }
+                    },
+                );
+                padded(&mut low, |ui| {
+                    scroll(ui, "workbench-bottom", |ui| {
+                        b.bottom_panel(ui, bottom_panel)
+                    })
+                });
+                parts.push((PartId::Panel(bottom_panel), rect));
+            }
+        }
+        if picks.split {
+            command = Some(PaletteAction::Split);
+        }
+        if let Some(open) = picks.open.take() {
+            next_page = Some(open);
+        }
+        if picks.close.is_some() {
+            close_page = picks.close.take();
         }
         match (split_action, workbench.split.as_mut()) {
             (Some(SplitAction::Activate), Some(split)) => {
@@ -1224,11 +1329,12 @@ impl Studio {
         }
         let selected_title = b.tree_selection.as_ref().map(|target| {
             let title = explorer::title(l, w, target);
-            match title.split_once('@') {
-                Some((alias, revision)) => {
-                    format!("{alias}, {} {revision}", l.t("version", "wersja"))
+            match target {
+                TreeTarget::Claim(_) => {
+                    let (claim, version) = editor_strip::spoken(l, &title);
+                    version.map_or(claim.clone(), |version| format!("{claim}, {version}"))
                 }
-                None => title,
+                _ => title,
             }
         });
         let show_work_status = bottom && bottom_panel == Panel::Work
@@ -1236,18 +1342,14 @@ impl Studio {
                 .as_ref()
                 .is_some_and(|page| page.kind() == PageKind::Followups);
         let work_waiting = show_work_status && work_demo::waiting(ui, w, &b.scope_node);
-        let status = ui.scope(|ui| {
-            workbench_layout::status(
-                ui,
-                l,
-                w,
-                changed_sources,
-                attention,
-                work_waiting,
-                selected_title,
-            )
+        let mut foot = (!narrow).then(|| region(ui, "status", places.status, egui::Vec2::ZERO));
+        let status = foot.as_mut().unwrap_or(ui).scope(|ui| {
+            workbench_layout::status(ui, l, w, &counts, attention, work_waiting, selected_title)
         });
         parts.push((PartId::Status, status.response.rect));
+        if !narrow {
+            ui.advance_cursor_after_rect(area);
+        }
         if let Some(panel) = status.inner {
             window.apply(LayoutCommand::Show(panel));
             if narrow {
@@ -1266,6 +1368,11 @@ impl Studio {
                     window.apply(LayoutCommand::Enlarge(panel.place()));
                 }
             }
+            ui.ctx().request_repaint();
+        }
+        if open_settings {
+            self.drafts.shown = false;
+            self.settings = true;
             ui.ctx().request_repaint();
         }
         self.inspect = inspect_record;
@@ -1329,6 +1436,15 @@ impl Studio {
         if palette.is_open() {
             if workbench.palette_items.is_empty() {
                 workbench.palette_items = pages::palette_items(w, l, &current, &selected);
+                for section in page_sections::list(ui.ctx()) {
+                    workbench.palette_items.push(workbench_palette::Item {
+                        title: section.title.clone(),
+                        detail: String::new(),
+                        aliases: String::new(),
+                        action: PaletteAction::Part(section.title),
+                        shown: None,
+                    });
+                }
                 if can_acknowledge_visit {
                     workbench.palette_items.push(workbench_palette::Item {
                         title: l
@@ -1339,6 +1455,7 @@ impl Studio {
                             .t("Widziałem te zmiany", "I have seen these changes")
                             .into(),
                         action: PaletteAction::SeenChanges,
+                        shown: None,
                     });
                 }
             }
@@ -1351,7 +1468,7 @@ impl Studio {
             let origin = ui.memory(|m| m.focused()).map(ReturnFocus::Button);
             match action {
                 PaletteAction::OpenDocument(key) => b.out = Some(Navigate::Document(key)),
-                PaletteAction::SelectProject(node) => b.out = Some(Navigate::Node(node)),
+                PaletteAction::Part(title) => page_sections::go(ui.ctx(), &title),
                 PaletteAction::OpenProjected(page) | PaletteAction::OpenPoint(page) => {
                     next_page = Some((page, origin))
                 }
@@ -1380,6 +1497,9 @@ impl Studio {
                         if self.drawer != window.visible(Place::Left) {
                             window.apply(action);
                         }
+                    } else if hidden_bottom(narrow, action, &window) {
+                        self.drawer = false;
+                        window.apply(LayoutCommand::Enlarge(Place::Bottom));
                     } else {
                         window.apply(action);
                     }
@@ -1459,12 +1579,16 @@ impl Studio {
             ui.ctx().request_repaint();
         }
         if let Some(item) = &workbench.preview {
-            let mut shown = true;
-            egui::Window::new(l.t("Quick look", "Szybki podgląd"))
-                .id(ui.make_persistent_id("quick-look"))
-                .open(&mut shown)
-                .show(ui.ctx(), |ui| pages::preview(ui, l, w, item));
-            if !shown
+            let chosen = editor_strip::quick_look(ui, l, w, item, &parts);
+            if chosen == editor_strip::Quick::Open {
+                next_page = Some((
+                    item.clone(),
+                    workbench.preview_return.take().map(ReturnFocus::Button),
+                ));
+                workbench.preview = None;
+                workbench.preview_tree_return = None;
+                ui.ctx().request_repaint();
+            } else if chosen == editor_strip::Quick::Close
                 || (!palette.is_open() && ui.input(|input| input.key_pressed(egui::Key::Escape)))
             {
                 workbench.preview = None;
@@ -1684,6 +1808,83 @@ impl Studio {
         self.workbench = workbench;
     }
 }
+/// The row of open pages above the pages.
+const TAB_STRIP: f32 = 32.;
+const PAGE_MARGIN: egui::Vec2 = egui::vec2(14., 8.);
+
+/// Where the places of the research window stand, for what the layout shows.
+fn frame_of(
+    area: egui::Rect,
+    window: &workbench_layout::Layout,
+    split: bool,
+) -> look::workbench::Frame {
+    let size = area.size();
+    let enlarged = window.enlarged();
+    let width = |place| {
+        window.visible(place).then(|| match place {
+            _ if enlarged == Some(place) => size.x * 0.40,
+            Place::Right => (size.x * 0.223).clamp(212., 320.),
+            _ => (size.x * 0.21).clamp(212., 300.),
+        })
+    };
+    let bottom = window.visible(Place::Bottom).then(|| {
+        if enlarged == Some(Place::Bottom) {
+            size.y * 0.57
+        } else {
+            (size.y * 0.27).clamp(110., 230.)
+        }
+    });
+    look::workbench::frame(
+        area,
+        &look::workbench::Open {
+            status: look::workbench::STATUS,
+            left: width(Place::Left),
+            right: width(Place::Right),
+            bottom,
+            center_least: if split { 540. } else { 320. },
+            ..Default::default()
+        },
+    )
+}
+
+/// In a narrow window an open bottom panel shows only when it takes the page.
+fn hidden_bottom(narrow: bool, action: LayoutCommand, window: &workbench_layout::Layout) -> bool {
+    narrow
+        && action == LayoutCommand::Toggle(Place::Bottom)
+        && window.visible(Place::Bottom)
+        && window.enlarged() != Some(Place::Bottom)
+}
+
+/// A place of the window: ids of its own, drawn and clipped inside `rect`.
+fn region(ui: &mut Ui, salt: &str, rect: egui::Rect, margin: egui::Vec2) -> Ui {
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .scope_id(ui.id().with(("place", salt)))
+            .max_rect(rect.shrink2(margin))
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
+    child.set_clip_rect(rect.intersect(ui.clip_rect()));
+    child
+}
+
+/// The body of a panel inside its margin.
+fn padded(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(8, 6))
+        .show(ui, add);
+}
+
+/// The open pages in one row that scrolls sideways.
+fn tab_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    egui::ScrollArea::horizontal()
+        .id_salt("compact-tabs")
+        .max_height(30.)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.horizontal(add);
+        });
+}
+
 fn scroll(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, draw: impl FnOnce(&mut Ui)) {
     egui::ScrollArea::vertical()
         .id_salt(id)
@@ -1694,6 +1895,11 @@ fn scroll(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, draw: impl Fn
 impl Board<'_> {
     fn utility_link(&mut self, ui: &mut Ui, panel: Panel, label: &str, page: Page) {
         let response = widgets::reveal_focus(ui.link(label));
+        self.utility_follow(response, panel, page);
+    }
+
+    /// What a link or an entry that leads to a page does, however it is drawn.
+    fn utility_follow(&mut self, response: egui::Response, panel: Panel, page: Page) {
         if self
             .restore_utility
             .as_ref()
@@ -1706,27 +1912,6 @@ impl Board<'_> {
         if response.clicked() {
             self.page_out = Some((page, response.id));
             self.page_panel = Some(panel);
-        }
-    }
-
-    fn details_or_provenance(&mut self, ui: &mut Ui) {
-        if let Some(target) = self.tree_selection.clone() {
-            if let TreeTarget::Study(project) = &target {
-                project_status::show(ui, self.l, self.w, self.start_changes, project);
-            }
-            self.draw_explorer_details(ui, &target, explorer::Surface::Inspector);
-            // The page may show the same sections; both panes give their contents the same base id.
-            ui.push_id("details", |ui| {
-                trust::section(self, ui, &target);
-                if let TreeTarget::Finding(key, finding) = &target {
-                    independence::section(self, ui, key, finding);
-                }
-            });
-        } else {
-            if let Some(focus) = self.nav.current.experiment.clone() {
-                ui.push_id("details", |ui| trust::focus_section(self, ui, &focus));
-            }
-            self.provenance(ui);
         }
     }
 
@@ -1766,22 +1951,21 @@ impl Board<'_> {
     fn document_row(&mut self, ui: &mut Ui, key: &str, browser: bool) {
         let d = &self.w.view.documents[key];
         let label = self.label(d);
+        let title = d.fields.get("title").cloned();
         ui.push_id(key, |ui| {
             let selected = self.nav.current.document.as_deref() == Some(key);
             let command = Navigate::Document(key.to_owned());
             if browser {
-                self.browser_action(
-                    ui,
-                    selected,
-                    &label,
-                    command,
-                    BrowserTarget::Document(key.into()),
-                );
+                let mut row = look::result_row::ResultRow::new(&label);
+                row.icon = Some((crate::icons::Icon::Evidence, look::Ink::Other));
+                row.detail = title.as_deref().unwrap_or_default();
+                row.selected = selected;
+                self.browser_action(ui, &row, command, BrowserTarget::Document(key.into()));
             } else {
                 action(ui, selected, &label, command, &mut self.out);
-            }
-            if let Some(title) = d.fields.get("title") {
-                ui.weak(title);
+                if let Some(title) = &title {
+                    ui.weak(title);
+                }
             }
         });
     }
@@ -1792,6 +1976,7 @@ impl Board<'_> {
         q: &mut String,
         all: &mut bool,
         lists: &mut lists::Lists,
+        tree: impl FnOnce(&mut Ui, &mut Self),
     ) {
         let l = self.l;
         let search = widgets::reveal_focus(ui.add(
@@ -1813,6 +1998,7 @@ impl Board<'_> {
         if search.changed() || scope_changed {
             self.browser_focus = None;
         }
+        tree(ui, self);
         let scope = if *all {
             &self.w.manifest.entry
         } else {
@@ -1834,11 +2020,14 @@ impl Board<'_> {
         };
         if !self.w.manifest.experiments.is_empty() {
             let hits = &hits.experiments;
-            ui.weak(format!(
-                "{} · {}",
-                l.t("Experiment results", "Wyniki eksperymentów"),
-                hits.len()
-            ));
+            crate::solution::look::label(
+                ui,
+                &format!(
+                    "{} · {}",
+                    l.t("Experiment results", "Wyniki eksperymentów"),
+                    hits.len()
+                ),
+            );
             let page = ("experiment-results", scope, q.trim());
             if let Some(BrowserTarget::Experiment(id, view, sample)) = &self.browser_focus {
                 if let Some(rank) = hits.iter().position(|hit| {
@@ -1859,11 +2048,10 @@ impl Board<'_> {
             }
         }
         let hits = &hits.documents;
-        ui.weak(format!(
-            "{} · {}",
-            l.t("Documents", "Dokumenty"),
-            hits.len()
-        ));
+        crate::solution::look::label(
+            ui,
+            &format!("{} · {}", l.t("Documents", "Dokumenty"), hits.len()),
+        );
         let page = (&scope, q.as_str());
         if let Some(BrowserTarget::Document(key)) = &self.browser_focus {
             if let Some(rank) = hits.iter().position(|hit| hit == key) {
@@ -1901,10 +2089,13 @@ impl Board<'_> {
             focus.id == hit.experiment && focus.view == hit.view && focus.sample == hit.sample
         });
         ui.push_id((&hit.experiment, &hit.view, &hit.sample), |ui| {
+            let mut row = look::result_row::ResultRow::new(&label);
+            row.icon = Some((crate::icons::Icon::Experiments, look::Ink::Experiment));
+            row.detail = &detail;
+            row.selected = selected;
             self.browser_action(
                 ui,
-                selected,
-                &label,
+                &row,
                 Navigate::Experiment {
                     node: hit.node.clone(),
                     focus: ExperimentFocus {
@@ -1920,19 +2111,17 @@ impl Board<'_> {
                     hit.sample.clone(),
                 ),
             );
-            ui.weak(detail);
         });
     }
 
     fn browser_action(
         &mut self,
         ui: &mut Ui,
-        selected: bool,
-        label: &str,
+        row: &look::result_row::ResultRow<'_>,
         command: Navigate,
         target: BrowserTarget,
     ) {
-        let response = widgets::reveal_focus(ui.selectable_label(selected, label));
+        let response = look::result_row::result_row(ui, row);
         if self.browser_focus.as_ref() == Some(&target) {
             Self::restore_browser_focus(response.clone());
             self.browser_focus = None;

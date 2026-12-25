@@ -2,8 +2,10 @@ use super::super::decisions::{
     decision_word, endpoint_project, journal, journal_loaded, no_journal,
     role_word as journal_role, utc,
 };
+use super::super::page_sections::section;
 use super::super::todo::check_place;
 use super::*;
+use crate::solution::look;
 use pulse::solution::relations::EntityKind;
 
 pub(super) fn judgements(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment) {
@@ -13,7 +15,8 @@ pub(super) fn judgements(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment
         "Judgements, not placed on the steps",
         "Oceny poza osią etapów",
     );
-    card(ui, title, |ui| {
+    section(ui, title, crate::icons::Icon::Decisions);
+    look::card(ui, None, title, None, |ui| {
         ui.weak(l.t(
             "Nothing written down links a judgement to a history step, so none counts in the state at a step.",
             "Nic zapisanego nie łączy oceny z etapem historii, więc ocen nie wlicza się do stanu na etapie.",
@@ -34,15 +37,23 @@ pub(super) fn judgements(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment
                     ));
                 }
                 for row in &rows[widgets::page(ui, l, "history-judged", rows.len())] {
-                    ui.label(format!(
-                        "{} · {} · {}: {}",
-                        decision_word(l, row.decision),
-                        versions::version(l, row.revision),
-                        l.t("Reviewer", "Oceniający"),
-                        row.reviewer
-                    ));
-                    ui.weak(&row.reason);
-                    ui.weak(check_place(l, &row.task, &row.attempt));
+                    look::row::line(
+                        ui,
+                        |ui| {
+                            ui.label(format!(
+                                "{} · {} · {}: {}",
+                                decision_word(l, row.decision),
+                                versions::version(l, row.revision),
+                                l.t("Reviewer", "Oceniający"),
+                                row.reviewer
+                            ));
+                            ui.end_row();
+                            ui.weak(&row.reason);
+                            ui.end_row();
+                            ui.weak(check_place(l, &row.task, &row.attempt));
+                        },
+                        |_| {},
+                    );
                 }
             }
         }
@@ -75,20 +86,28 @@ pub(super) fn judgements(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment
                 claim.key.clone()
             };
             ui.push_id(&entry.id, |ui| {
-                ui.label(format!(
-                    "{} · {} · {name}",
-                    utc(entry.occurred_at),
-                    journal_role(l, entry.role)
-                ));
-                ui.weak(format!(
-                    "#{} · {}: {}",
-                    entry.sequence,
-                    l.t("Reviewer", "Oceniający"),
-                    entry.reviewer
-                ));
-                if let Some(page) = explorer::open_page(w, &target) {
-                    versions::link(b, ui, l.t("Open source", "Otwórz źródło"), page);
-                }
+                look::row::line(
+                    ui,
+                    |ui| {
+                        ui.label(format!(
+                            "{} · {} · {name}",
+                            utc(entry.occurred_at),
+                            journal_role(l, entry.role)
+                        ));
+                        ui.end_row();
+                        ui.weak(format!(
+                            "#{} · {}: {}",
+                            entry.sequence,
+                            l.t("Reviewer", "Oceniający"),
+                            entry.reviewer
+                        ));
+                        if let Some(page) = explorer::open_page(w, &target) {
+                            let open = l.t("Open source", "Otwórz źródło");
+                            versions::link(b, ui, open, page);
+                        }
+                    },
+                    |_| {},
+                );
             });
         }
     });

@@ -7,8 +7,11 @@ use pulse::{
 };
 use std::sync::Arc;
 
+mod panel;
 #[cfg(test)]
 pub(super) mod tests;
+
+pub(super) use panel::show;
 
 pub(super) const ACTOR: &str = "workbench-actor";
 
@@ -453,72 +456,4 @@ pub(super) fn queue_button(
         ui.weak(error);
     }
     queued
-}
-
-/// The left panel "To review".
-pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
-    let l = b.l;
-    let items = listed(b, ui);
-    let count = judgeable(&items);
-    let heading = egui::Id::unique("review-queue-heading");
-    let title = format!(
-        "{} ({count})",
-        l.t("Waiting for your judgement", "Czeka na twoją ocenę")
-    );
-    widgets::anchor(ui, heading, egui::RichText::new(title).strong(), true);
-    if b.tasks.is_none() {
-        ui.weak(l.t(
-            "No local check database is open, so nothing can be judged here.",
-            "Nie otwarto lokalnej bazy sprawdzeń, więc nie ma tu czego ocenić.",
-        ));
-        let open = ui.button(l.t("Open local checks", "Otwórz lokalne sprawdzenia"));
-        if widgets::reveal_focus(open).clicked() {
-            b.open_checks = true;
-        }
-    } else if count == 0 {
-        ui.label(l.t(
-            "Nothing is waiting for your judgement.",
-            "Nic nie czeka na twoją ocenę.",
-        ));
-    }
-    let name = items
-        .iter()
-        .any(|item| item.queue.is_some())
-        .then(|| actor(b, ui));
-    let range = widgets::page(ui, l, "review-queue", items.len());
-    let start = range.start;
-    for (index, item) in items[range].iter().enumerate() {
-        let first_unchecked = item.kind == Kind::Unchecked
-            && (index == 0 || items[start + index - 1].kind != Kind::Unchecked);
-        ui.separator();
-        if first_unchecked {
-            ui.strong(l.t("Not checked here yet", "Jeszcze tu nie sprawdzone"));
-        }
-        ui.push_id(&item.id, |ui| {
-            match &item.page {
-                Some(page) => b.utility_link(ui, Panel::Review, &item.title, page.clone()),
-                None => {
-                    ui.label(&item.title);
-                }
-            }
-            ui.weak(&item.detail);
-            if let Some(note) = &item.note {
-                ui.label(note);
-            }
-            if let Some((target, name)) = item.queue.as_ref().zip(name.as_deref()) {
-                let label = l.t("Queue a local check", "Zleć lokalne sprawdzenie");
-                let queued = queue_button(b, ui, label, name, |w| {
-                    FrozenSample::from_experiment(
-                        w,
-                        &target.experiment,
-                        &target.view,
-                        &target.sample,
-                    )
-                });
-                if queued {
-                    widgets::refocus(ui, heading);
-                }
-            }
-        });
-    }
 }

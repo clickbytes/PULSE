@@ -10,7 +10,7 @@ use pulse::{
     },
     verification::{CheckResult, Decision, Task},
 };
-use wording::{draw, group_title, tally};
+use wording::{body, draw, group_title, line, tally};
 
 #[cfg(test)]
 mod tests;
@@ -327,6 +327,7 @@ fn rows(b: &Board<'_>) -> Vec<Row> {
 pub(super) fn show_panel(b: &mut Board<'_>, ui: &mut Ui) {
     let rows = rows(b);
     header(b, ui, &rows);
+    database_note(b, ui);
     let mut groups: Vec<(&str, Vec<&Row>)> = Vec::new();
     for row in &rows {
         match groups.iter_mut().find(|(group, _)| *group == row.group) {
@@ -354,15 +355,35 @@ pub(super) fn show_results(b: &mut Board<'_>, ui: &mut Ui) {
     header(b, ui, &rows);
     // Over the limit first, then what waits for a decision.
     rows.sort_by_key(|row| (row.status != Status::Over, !row.waiting(), row.status));
+    table(b, ui, &rows);
+    // Under the table, so that the results are in sight in a low panel.
+    database_note(b, ui);
+    footer(b, ui);
+}
+
+/// One line per check. The chosen one, at first the first one, shows the rest under its line;
+/// a check of the local database always does, because it has things to do.
+fn table(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
     let l = b.l;
+    let slot = egui::Id::unique("check-results-chosen");
+    let chosen: Option<egui::Id> = ui.data(|data| data.get_temp(slot));
+    let chosen = chosen.filter(|id| rows.iter().any(|row| row.id(Panel::Results) == *id));
     let range = widgets::page(ui, l, "check-results", rows.len());
-    for row in &rows[range] {
+    let start = range.start;
+    for (index, row) in rows[range].iter().enumerate() {
         row_scope(ui, Panel::Results, row, |ui| {
-            ui.strong(group_title(b, row));
-            draw(b, ui, row, Panel::Results);
+            let id = row.id(Panel::Results);
+            let open = chosen.map_or(start + index == 0, |chosen| chosen == id);
+            let name = format!("{} · {}", group_title(b, row), row.subject(l));
+            let head = line(ui, l, &name, &row.result(l), row, true);
+            if head.clicked() {
+                ui.data_mut(|data| data.insert_temp(slot, id));
+            }
+            if open || row.local.is_some() {
+                ui.indent("check", |ui| body(b, ui, row, Panel::Results));
+            }
         });
     }
-    footer(b, ui);
 }
 
 fn header(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
@@ -378,15 +399,6 @@ fn header(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
             l.t("Local check database", "Lokalna baza sprawdzeń"),
             tally(l, rows.iter().filter(|row| row.local.is_some()))
         ));
-    } else {
-        ui.weak(l.t(
-            "No local check database is open, so queued checks and decisions are not shown.",
-            "Nie otwarto lokalnej bazy sprawdzeń, więc zlecone sprawdzenia i decyzje nie są widoczne.",
-        ));
-        let open = ui.button(l.t("Open local checks", "Otwórz lokalne sprawdzenia"));
-        if widgets::reveal_focus(open).clicked() {
-            b.open_checks = true;
-        }
     }
     ui.colored_label(
         theme::AMBER(),
@@ -395,11 +407,70 @@ fn header(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
             "W granicy w sprawdzonych punktach nie znaczy, że wszędzie.",
         ),
     );
+    only_declared(b, ui);
     if rows.is_empty() {
         ui.label(l.t(
             "No checks for the selected part of the lab.",
             "Brak sprawdzeń dla wybranej części laboratorium.",
         ));
+    }
+}
+
+/// What the history file only says was run, and what it says a claim tests without a record.
+/// Neither is a check PULSE made, so they are counted apart.
+fn only_declared(b: &Board<'_>, ui: &mut Ui) {
+    let l = b.l;
+    let mut runs = 0;
+    let mut not_run = 0;
+    for experiment in b.w.view.experiments.values() {
+        if !b.scope.contains(&experiment.node) {
+            continue;
+        }
+        runs += lineage::experiment_runs(experiment).count();
+        let claim = &experiment.evaluation.claim;
+        not_run += super::claim_compare::declared(experiment)
+            .into_iter()
+            .flat_map(|record| {
+                let target = format!("{}@{}", record.claim, claim.revision);
+                record
+                    .relations
+                    .iter()
+                    .filter(move |r| r.role == "tests" && r.source == target)
+            })
+            .filter(|relation| {
+                !b.w.view.documents.values().any(|document| {
+                    document.node == experiment.node && document.id == relation.target
+                })
+            })
+            .count();
+    }
+    if runs + not_run > 0 {
+        ui.weak(format!(
+            "{}: {runs} · {}: {not_run}",
+            l.t(
+                "Only described runs, not run by PULSE",
+                "Przebiegi tylko opisane, nieuruchomione przez PULSE"
+            ),
+            l.t(
+                "Tests with no record, not run",
+                "Testy bez zapisu, nieuruchomione"
+            )
+        ));
+    }
+}
+
+fn database_note(b: &mut Board<'_>, ui: &mut Ui) {
+    if b.tasks.is_some() {
+        return;
+    }
+    let l = b.l;
+    ui.weak(l.t(
+        "No local check database is open, so queued checks and decisions are not shown.",
+        "Nie otwarto lokalnej bazy sprawdzeń, więc zlecone sprawdzenia i decyzje nie są widoczne.",
+    ));
+    let open = ui.button(l.t("Open local checks", "Otwórz lokalne sprawdzenia"));
+    if widgets::reveal_focus(open).clicked() {
+        b.open_checks = true;
     }
 }
 

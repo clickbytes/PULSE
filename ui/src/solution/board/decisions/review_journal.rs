@@ -109,6 +109,11 @@ pub(super) fn journal_row(
     let mut concerns = vec![
         project_line(l, w, project),
         format!("{}: {}", l.t("Based on", "Na podstawie"), inputs.join(", ")),
+        l.t(
+            "Not compared with the current files.",
+            "Nie porównano z bieżącymi plikami.",
+        )
+        .to_owned(),
     ];
     if !entry.circular_basis.is_empty() {
         let circular: Vec<_> = entry

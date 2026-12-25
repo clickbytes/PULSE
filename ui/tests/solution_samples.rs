@@ -53,7 +53,7 @@ impl Fixture {
             .with_size(egui::vec2(width, 950.))
             .with_max_steps(30)
             .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
-        wait_for(&mut h, "3 / 3 sources");
+        wait_for(&mut h, "3 of 3 folders found");
         h
     }
 }
@@ -76,6 +76,9 @@ fn narrow_sample_table_and_plot_share_selection_with_explicit_missing_values() {
     );
     let mut h = fixture.open(560.);
     h.get_by_label("Browse").click();
+    h.run();
+    // Search and its document list live in Find.
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run();
     h.get_by_label(PAPER).click();
     h.run();
@@ -249,6 +252,9 @@ fn signed_preview_keeps_the_selected_measurement_across_filter_and_mode_changes(
     let mut h = fixture.open(560.);
     h.get_by_label("Browse").click();
     h.run();
+    // Search and its document list live in Find.
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run();
     h.get_by_label(PAPER).click();
     h.run();
     h.get_by_label("Samples · absolute magnitude").click();
@@ -326,6 +332,9 @@ fn signed_table_wraps_a_long_sample_key_inside_a_narrow_card() {
     let fixture = Fixture::new(&serde_json::to_vec(&series).unwrap());
     let mut h = fixture.open(440.);
     h.get_by_label("Browse").click();
+    h.run();
+    // Search and its document list live in Find.
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run();
     h.get_by_label(PAPER).click();
     h.run();

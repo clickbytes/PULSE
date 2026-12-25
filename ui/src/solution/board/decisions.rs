@@ -1,6 +1,8 @@
 //! What was decided, by whom, why and where that is written down.
 use super::todo::{check_place, subject};
 use super::*;
+use crate::solution::look;
+mod handover;
 mod review_journal;
 #[cfg(test)]
 pub(super) mod tests;
@@ -117,6 +119,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             ),
         );
     }
+    handover::show(b, ui);
     if tasks.is_none() {
         ui.weak(l.t(
             "No check database is open, so assessments of checks are not listed. Open one in the Checks panel.",
@@ -144,55 +147,63 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
 }
 
 pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row<'_>, reason: bool) {
-    let l = b.l;
     ui.push_id(&row.key, |ui| {
-        ui.separator();
-        ui.horizontal_wrapped(|ui| {
-            ui.strong(&row.title);
-            ui.label(&row.status);
-        });
-        if let Some(who) = &row.who {
-            ui.label(who);
-        }
-        for line in &row.concerns {
-            ui.label(line);
-        }
-        if reason {
-            match &row.reason {
-                Some(text) if text.chars().count() > LONG_REASON => {
-                    widgets::folding(l.t("Reason, as written", "Uzasadnienie, dosłownie"))
-                        .show(ui, |ui| ui.label(text));
-                }
-                Some(text) => {
-                    ui.label(format!("{}: {text}", l.t("Reason", "Uzasadnienie")));
-                }
-                None => {
-                    ui.weak(l.t("No reason written down", "Nie zapisano uzasadnienia"));
-                }
-            }
-            match &row.date {
-                Some(date) => ui.weak(format!("{}: {date}", l.t("Date", "Data"))),
-                None => ui.weak(l.t("No date written down", "Nie zapisano daty")),
-            };
-        }
-        ui.weak(format!(
-            "{}: {}",
-            l.t("Written in", "Zapisane w"),
-            row.written
-        ));
-        if let Some(revision) = &row.revision {
-            identifier(ui, l.t("Revision", "Wersja"), revision);
-        }
-        source(b, ui, panel, row);
+        look::row::line(
+            ui,
+            |ui| {
+                ui.vertical(|ui| written(b, ui, panel, row, reason));
+            },
+            |ui| {
+                look::pill(ui, &row.status, look::Ink::Muted);
+            },
+        );
     });
+}
+
+fn written(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row<'_>, reason: bool) {
+    let l = b.l;
+    ui.strong(&row.title);
+    if let Some(who) = &row.who {
+        ui.label(who);
+    }
+    for line in &row.concerns {
+        ui.label(line);
+    }
+    if reason {
+        match &row.reason {
+            Some(text) if text.chars().count() > LONG_REASON => {
+                widgets::folding(l.t("Reason, as written", "Uzasadnienie, dosłownie"))
+                    .show(ui, |ui| ui.label(text));
+            }
+            Some(text) => {
+                ui.label(format!("{}: {text}", l.t("Reason", "Uzasadnienie")));
+            }
+            None => {
+                ui.weak(l.t("No reason written down", "Nie zapisano uzasadnienia"));
+            }
+        }
+        match &row.date {
+            Some(date) => ui.weak(format!("{}: {date}", l.t("Date", "Data"))),
+            None => ui.weak(l.t("No date written down", "Nie zapisano daty")),
+        };
+    }
+    ui.weak(format!(
+        "{}: {}",
+        l.t("Written in", "Zapisane w"),
+        row.written
+    ));
+    if let Some(revision) = &row.revision {
+        identifier(ui, l.t("Revision", "Wersja"), revision);
+    }
+    source(b, ui, panel, row);
 }
 
 fn source(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row<'_>) {
     let l = b.l;
     if let Some(target) = row.check {
         if pinned_matches(ui, b.w, target) {
-            let button = ui.button(l.t("Show pinned sample", "Pokaż przypiętą próbkę"));
-            if widgets::reveal_focus(button).clicked() {
+            let words = l.t("Show pinned sample", "Pokaż przypiętą próbkę");
+            if look::button(ui, words, look::ButtonStyle::Outline).clicked() {
                 b.out = Some(crate::solution::pins::source(target));
                 widgets::show_content(ui);
             }

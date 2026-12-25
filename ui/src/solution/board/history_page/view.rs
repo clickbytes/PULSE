@@ -2,20 +2,20 @@ use super::chosen::{claim_at, with_now};
 use super::judgements::judgements;
 use super::steps::steps;
 use super::*;
+use crate::solution::look::{self, ButtonStyle, Ink};
 use pulse::solution::experiment::history::HistoryProjection;
 
-/// Narrower than this, the chosen state goes above the list of steps.
-const TWO_COLUMNS: f32 = 900.;
-
 pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
+    body(b, ui, loc);
+}
+
+fn body(b: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
     let (l, w) = (b.l, b.w);
-    crate::widgets::record_title(ui, PageKind::History.title(l));
     let Some(experiment) = subject(w, loc) else {
+        look::label(ui, PageKind::History.title(l));
         if loc.experiment.is_some() {
-            ui.colored_label(
-                theme::AMBER(),
-                l.t("Experiment unavailable", "Eksperyment niedostępny"),
-            );
+            let words = l.t("Experiment unavailable", "Eksperyment niedostępny");
+            look::notice(ui, Ink::Amber, "", words);
         }
         choose(b, ui, &loc.node);
         return;
@@ -31,14 +31,11 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, loc: &Loc
             ));
         }
         Some(HistoryProjection::Unavailable { reason }) => {
-            ui.colored_label(
-                theme::AMBER(),
-                l.t(
-                    "The history file could not be used",
-                    "Nie można użyć pliku historii",
-                ),
+            let caption = l.t(
+                "The history file could not be used",
+                "Nie można użyć pliku historii",
             );
-            ui.label(reason);
+            look::notice(ui, Ink::Amber, caption, reason);
         }
         Some(HistoryProjection::Available(record)) => {
             earlier = timeline(b, ui, key, experiment, record);
@@ -62,14 +59,16 @@ fn header(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, experiment: &Experimen
         claim.alias,
         l.t("history", "historia")
     );
-    let title = egui::RichText::new(title).strong();
+    let title = egui::RichText::new(title)
+        .font(crate::fonts::sized(crate::fonts::Role::Title, 19.0))
+        .color(theme::TEXT());
     widgets::anchor(ui, heading(), title, true);
+    ui.add(egui::Label::new(claim_now(l, experiment)).wrap());
     ui.weak(format!(
         "{} · {}",
         experiment.evaluation.scope.project, experiment.id
     ));
-    ui.label(claim_now(l, experiment));
-    ui.horizontal_wrapped(|ui| {
+    look::row::tools(ui, |ui| {
         versions::link(
             b,
             ui,
@@ -86,7 +85,7 @@ fn header(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, experiment: &Experimen
             "Other histories here. No order is written down between their steps and these.",
             "Inne historie w tym miejscu. Nie zapisano kolejności między ich etapami a tymi.",
         ));
-        ui.horizontal_wrapped(|ui| {
+        look::row::strip(ui, |ui| {
             for other in others {
                 let page = Page::Workspace(PageKind::History, versions::location(other));
                 versions::link(b, ui, &other.id, page);
@@ -159,10 +158,8 @@ fn timeline(
         return false;
     };
     if record.synthetic {
-        ui.colored_label(
-            theme::AMBER(),
-            l.t("Made-up test data", "Zmyślone dane testowe"),
-        );
+        let words = l.t("Made-up test data", "Zmyślone dane testowe");
+        look::pill(ui, words, Ink::Amber);
     }
     ui.weak(l.t(
         "The history file gives the order of the steps and no dates. Steps, runs and results are only described in it.",
@@ -180,21 +177,19 @@ fn timeline(
         .unwrap_or(last);
     let mut picked = None;
     if index < last {
-        ui.horizontal_wrapped(|ui| {
-            ui.colored_label(
-                theme::AMBER(),
-                format!(
-                    "{} {}",
-                    l.t("As it was at step", "Stan na etapie"),
-                    axis.steps[index].id
-                ),
-            )
-            .on_hover_text(earlier_hint(l));
+        look::row::strip(ui, |ui| {
+            let words = format!(
+                "{} {}",
+                l.t("As it was at step", "Stan na etapie"),
+                axis.steps[index].id
+            );
+            look::pill(ui, &words, Ink::Amber).on_hover_text(earlier_hint(l));
             ui.label(l.t(
                 "You are looking at an earlier state.",
                 "Oglądasz wcześniejszy stan.",
             ));
-            if widgets::reveal_focus(ui.button(l.t("Back to now", "Wróć do teraz"))).clicked() {
+            let back = l.t("Back to now", "Wróć do teraz");
+            if look::button(ui, back, ButtonStyle::Soft).clicked() {
                 picked = Some(last);
                 widgets::refocus(ui, heading());
             }
@@ -206,17 +201,9 @@ fn timeline(
         axis,
         index,
     };
-    if ui.available_width() >= TWO_COLUMNS {
-        ui.columns(2, |columns| {
-            steps(b, &mut columns[0], &shown, &mut picked);
-            claim_at(b, &mut columns[1], &shown);
-            with_now(b, &mut columns[1], &shown);
-        });
-    } else {
-        claim_at(b, ui, &shown);
-        with_now(b, ui, &shown);
-        steps(b, ui, &shown, &mut picked);
-    }
+    steps(b, ui, &shown, &mut picked);
+    claim_at(b, ui, &shown);
+    with_now(b, ui, &shown);
     for row in &shown.axis.tests {
         ui.weak(format!(
             "{}: {} {} {} · {}",

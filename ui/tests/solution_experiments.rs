@@ -22,7 +22,10 @@ fn demo(width: f32) -> (tempfile::TempDir, Harness<'static, PulseApp>) {
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     for _ in 0..800 {
         h.step();
-        if h.query_all_by_label("2 / 2 sources").next().is_some() {
+        if h.query_all_by_label("2 of 2 folders found")
+            .next()
+            .is_some()
+        {
             h.run();
             return (tmp, h);
         }

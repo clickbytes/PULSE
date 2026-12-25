@@ -2,6 +2,7 @@ use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use pulse_ui::PulseApp;
 use std::path::Path;
+mod menu_line;
 mod support;
 
 #[test]
@@ -28,7 +29,7 @@ fn committed_record_opens_existing_inspector() {
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     for _ in 0..400 {
         h.step();
-        if h.query_all_by_label_contains("1 / 1 sources")
+        if h.query_all_by_label_contains("1 of 1 folders found")
             .next()
             .is_some()
         {
@@ -37,7 +38,10 @@ fn committed_record_opens_existing_inspector() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     h.run();
-    h.get_by_label("1 / 1 sources");
+    h.get_by_label("1 of 1 folders found");
+    // Search and its document list live in Find.
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run();
     let record = "C-0001 · Obserwacje · notebook";
     h.get_by_label(record).scroll_to_me();
     h.run();
@@ -145,12 +149,15 @@ fn records_round_trip_uses_the_project_and_captured_commit_even_with_a_shared_al
     };
     for _ in 0..800 {
         h.step();
-        if h.query_by_label("2 / 2 sources").is_some() {
+        if h.query_by_label("2 of 2 folders found").is_some() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    h.get_by_label("2 / 2 sources");
+    h.get_by_label("2 of 2 folders found");
+    // Search and its document list live in Find.
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    h.run();
     h.get_by_label("Whole solution").click();
     h.run();
     open_alias(
@@ -218,7 +225,7 @@ fn demo(width: f32) -> Harness<'static, PulseApp> {
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     for _ in 0..200 {
         h.step();
-        if h.query_all_by_label_contains("3 / 3 sources")
+        if h.query_all_by_label_contains("3 of 3 folders found")
             .next()
             .is_some()
         {
@@ -232,6 +239,8 @@ fn demo(width: f32) -> Harness<'static, PulseApp> {
 #[test]
 fn equal_file_counts_have_separate_disclosures() {
     let mut h = demo(1420.);
+    h.get_by_label("Session, checksums and files").click();
+    h.run();
     assert_eq!(h.query_all_by_label("Files · 1").count(), 2);
     h.query_all_by_label("Files · 1").next().unwrap().click();
     h.run();
@@ -275,6 +284,7 @@ fn wide_navigation() {
     h.get_by_label_contains("A-02").click();
     h.run();
     h.get_by_label_contains("Selected sample");
+    menu_line::reveal(&mut h, "PL / EN");
     h.get_by_label("PL / EN").click();
     h.run();
     h.get_by_label("Mediana");
@@ -293,6 +303,7 @@ fn temporary_setup_and_widgets_are_reversible() {
     h.get_by_label("Research").click();
     h.run();
     h.get_by_label("Research overview");
+    menu_line::reveal(&mut h, "Projects");
     h.get_by_label("Projects").click();
     h.run();
     h.get_by_label("Research solution…").click();
@@ -303,6 +314,9 @@ fn temporary_setup_and_widgets_are_reversible() {
 fn narrow_drawer() {
     let mut h = demo(560.);
     h.get_by_label("Browse").click();
+    h.run();
+    // Search and its document list live in Find.
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
     h.run();
     h.get_by_label_contains("C-0013 · Replikacja")
         .scroll_to_me();

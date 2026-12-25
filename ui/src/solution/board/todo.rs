@@ -46,6 +46,15 @@ pub(super) struct Item<'t> {
     pub row: Row<'t>,
 }
 
+/// How many of them are still to be done.
+pub(super) fn open(l: Lang, w: &SolutionView, tasks: &[Task], scope: &BTreeSet<String>) -> usize {
+    let items = collect(l, w, tasks, scope);
+    items
+        .iter()
+        .filter(|item| item.group != Group::Closed)
+        .count()
+}
+
 /// Ordered by group; records come before the check database inside a group.
 pub(super) fn collect<'t>(
     l: Lang,
@@ -196,8 +205,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     for item in &open[range] {
         if group != Some(item.group) {
             group = Some(item.group);
-            ui.add_space(6.);
-            ui.heading(item.group.title(l));
+            crate::solution::look::label(ui, item.group.title(l));
         }
         draw(b, ui, Panel::Tasks, &item.row, false);
     }

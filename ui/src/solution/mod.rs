@@ -13,6 +13,7 @@ mod inbox;
 mod layout;
 mod lineage;
 mod lists;
+mod look;
 mod navigation;
 mod pins;
 mod records;
@@ -136,6 +137,11 @@ pub(crate) struct Studio {
     message: String,
     failed: bool,
     drawer: bool,
+    /// What the top bar asked of the research window, in this frame.
+    top_request: Option<controls::TopRequest>,
+    /// The button that opens the browser of a narrow window.
+    browse_id: Option<egui::Id>,
+    title_rect: Option<egui::Rect>,
     replay: Option<String>,
     opened_from: OpenedFrom,
     pending: Option<mpsc::Receiver<Result<Outcome>>>,
@@ -752,11 +758,14 @@ impl Studio {
             self.reload()
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::CHROME()).inner_margin(14))
+            .frame(egui::Frame::new().fill(theme::CHROME()))
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(8., 7.);
+                ui.spacing_mut().item_spacing.y = 0.;
                 if self.wizard.is_some() {
-                    self.wizard_toolbar(ui, lang);
+                    egui::Frame::new()
+                        .inner_margin(14)
+                        .show(ui, |ui| self.wizard_toolbar(ui, lang));
                 } else {
                     self.toolbar(ui, lang, w.as_deref());
                 }
@@ -768,63 +777,76 @@ impl Studio {
                 {
                     self.inbox.cancel_attachment();
                 }
-                if self.pending.is_some() {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(lang.t("Reading…", "Odczyt…"));
-                    });
-                }
-                if !self.message.is_empty() {
-                    ui.colored_label(
-                        if self.failed {
-                            theme::ROSE()
-                        } else {
-                            theme::GREEN()
-                        },
-                        &self.message,
-                    );
-                }
-                ui.separator();
-                if self.wizard.is_some() {
-                    self.draw_wizard(ui, lang);
-                } else if self.startup.shown {
-                    egui::ScrollArea::vertical()
-                        .id_salt("startup-review")
+                if self.pending.is_some() || !self.message.is_empty() {
+                    egui::Frame::new()
+                        .inner_margin(egui::Margin::symmetric(14, 4))
                         .show(ui, |ui| {
-                            ui.add_enabled_ui(self.pending.is_none(), |ui| {
-                                self.review_list(ui, lang)
-                            });
+                            if self.pending.is_some() {
+                                ui.horizontal(|ui| {
+                                    ui.spinner();
+                                    ui.label(lang.t("Reading…", "Odczyt…"));
+                                });
+                            }
+                            if !self.message.is_empty() {
+                                ui.colored_label(
+                                    if self.failed {
+                                        theme::ROSE()
+                                    } else {
+                                        theme::GREEN()
+                                    },
+                                    &self.message,
+                                );
+                            }
                         });
-                } else if self.settings || w.is_none() {
-                    egui::ScrollArea::vertical()
-                        .id_salt("setup")
-                        .show(ui, |ui| self.setup(ui, lang, w.as_deref()));
-                } else if let Some(w) = w {
-                    if self.drafts.shown {
-                        self.draft_view(ui, lang, &w);
-                    } else if self.inbox.shown {
-                        egui::ScrollArea::vertical()
-                            .id_salt(("inbox", self.inbox.detail_open()))
-                            .show(ui, |ui| self.inbox_view(ui, lang, &w));
-                    } else if self.checks.shown {
-                        egui::ScrollArea::vertical()
-                            .id_salt(("local-checks", self.inbox.focus.is_some()))
-                            .show(ui, |ui| {
-                                self.checks_panel(ui, lang, &w);
-                                if self.inbox.focus.is_none() || self.inbox.handoff().is_some() {
-                                    self.exchange_panel(ui, lang, &w);
-                                }
-                                if self.inbox.focus.is_none() || self.inbox.editorial().is_some() {
-                                    self.editorial_panel(ui, lang, &w);
-                                }
-                                if self.inbox.requested {
-                                    self.load_inbox(&w, None);
-                                }
-                            });
-                    } else {
-                        self.board(ui, lang, &w);
-                    }
                 }
+                // The research window draws to the edges; every other view keeps a margin.
+                let margin: i8 = if self.board_shown() { 0 } else { 14 };
+                egui::Frame::new().inner_margin(margin).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(8., 7.);
+                    if self.wizard.is_some() {
+                        self.draw_wizard(ui, lang);
+                    } else if self.startup.shown {
+                        egui::ScrollArea::vertical()
+                            .id_salt("startup-review")
+                            .show(ui, |ui| {
+                                ui.add_enabled_ui(self.pending.is_none(), |ui| {
+                                    self.review_list(ui, lang)
+                                });
+                            });
+                    } else if self.settings || w.is_none() {
+                        egui::ScrollArea::vertical()
+                            .id_salt("setup")
+                            .show(ui, |ui| self.setup(ui, lang, w.as_deref()));
+                    } else if let Some(w) = w {
+                        if self.drafts.shown {
+                            self.draft_view(ui, lang, &w);
+                        } else if self.inbox.shown {
+                            egui::ScrollArea::vertical()
+                                .id_salt(("inbox", self.inbox.detail_open()))
+                                .show(ui, |ui| self.inbox_view(ui, lang, &w));
+                        } else if self.checks.shown {
+                            egui::ScrollArea::vertical()
+                                .id_salt(("local-checks", self.inbox.focus.is_some()))
+                                .show(ui, |ui| {
+                                    self.checks_panel(ui, lang, &w);
+                                    if self.inbox.focus.is_none() || self.inbox.handoff().is_some()
+                                    {
+                                        self.exchange_panel(ui, lang, &w);
+                                    }
+                                    if self.inbox.focus.is_none()
+                                        || self.inbox.editorial().is_some()
+                                    {
+                                        self.editorial_panel(ui, lang, &w);
+                                    }
+                                    if self.inbox.requested {
+                                        self.load_inbox(&w, None);
+                                    }
+                                });
+                        } else {
+                            self.board(ui, lang, &w);
+                        }
+                    }
+                });
             });
     }
 }

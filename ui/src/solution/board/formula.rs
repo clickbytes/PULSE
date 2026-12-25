@@ -1,4 +1,5 @@
 use super::*;
+use crate::solution::look;
 use pulse::{
     command::{ExperimentFocus, Location},
     rules::Method,
@@ -17,7 +18,8 @@ pub(super) fn location(exp: &Experiment) -> Location {
 }
 
 pub(super) fn open_button(ui: &mut Ui, l: Lang, exp: &Experiment) -> Option<(Page, egui::Id)> {
-    let response = widgets::reveal_focus(ui.button(l.t("Open formula", "Otwórz formułę")));
+    let words = l.t("Open formula", "Otwórz formułę");
+    let response = look::button(ui, words, look::ButtonStyle::Soft);
     response.clicked().then(|| {
         (
             Page::Workspace(PageKind::Formula, location(exp)),
@@ -58,15 +60,15 @@ pub(super) fn show(
             l.t("Each sample supplies its own time budget. Only deviations above the threshold exceed the rule.", "Każda próbka określa własny budżet czasu. Regułę przekraczają odchylenia powyżej progu."),
         ),
     };
-    crate::widgets::record_title(ui, PageKind::Formula.title(l));
-    ui.weak(format!(
+    let caption = format!(
         "{} · {} · {}",
         evaluation.scope.project,
         exp.id,
         method.id()
-    ));
+    );
+    look::page_title(ui, &caption, PageKind::Formula.title(l), |_| {});
     card(ui, l.t("Rule and parameters", "Reguła i parametry"), |ui| {
-        ui.monospace(format!("Δ = {}", method.formula()));
+        look::formula(ui, &format!("Δ = {}", method.formula()));
         ui.label(format!("{} · {threshold}", l.t("Threshold", "Próg")));
         ui.label(inputs);
         ui.label(assumption);

@@ -20,6 +20,11 @@ const GROUPS: [&str; 8] = [
     "sources",
 ];
 
+/// Whether the group is one of the kinds, not a stand-in for a missing record.
+pub(super) fn known(group: &str) -> bool {
+    group == "runs" || GROUPS.contains(&group)
+}
+
 pub(super) fn group_title(l: Lang, group: &str) -> &str {
     match group {
         "questions" => l.t("Questions", "Pytania"),
@@ -137,6 +142,7 @@ fn project_rows(
     for reference in experiments {
         experiment_rows(w, reference, &mut rows);
     }
+    unwritten(w, project, experiments, &mut rows);
     let mut bound_series = BTreeSet::new();
     for binding in project
         .bindings
@@ -196,8 +202,37 @@ fn project_rows(
         .collect()
 }
 
+/// A hypothesis the history names and no record holds gets a row that says so.
+fn unwritten(
+    w: &SolutionView,
+    project: &ManifestNode,
+    experiments: &[&ExperimentRef],
+    rows: &mut BTreeMap<&'static str, Vec<Node>>,
+) {
+    let named: BTreeSet<&str> = experiments
+        .iter()
+        .filter_map(|reference| w.view.experiments.get(&reference.id))
+        .filter_map(|experiment| match &experiment.history {
+            Some(HistoryProjection::Available(record)) => Some(record),
+            _ => None,
+        })
+        .flat_map(|record| &record.relations)
+        .filter(|relation| relation.role == "tests")
+        .map(|relation| relation.target.as_str())
+        .filter(|id| !w.view.documents.values().any(|doc| doc.id == *id))
+        .collect();
+    for id in named {
+        let target = TreeTarget::Group(project.id.clone(), format!("missing:{id}"));
+        rows.entry("questions")
+            .or_default()
+            .push(Node::new(target, id));
+    }
+}
+
 fn group_row(project: &str, group: &'static str, mut children: Vec<Node>) -> Node {
-    children.sort_by(|a, b| a.title.cmp(&b.title));
+    // A stand-in for a missing record goes after the records.
+    let missing = |row: &Node| matches!(&row.target, TreeTarget::Group(..));
+    children.sort_by(|a, b| (missing(a), &a.title).cmp(&(missing(b), &b.title)));
     let mut row = Node::new(
         TreeTarget::Group(project.into(), group.into()),
         group_title(Lang(false), group),

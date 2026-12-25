@@ -1,5 +1,6 @@
 //! Fictional follow-up workflow from the Workbench mockup (O40).
 use super::*;
+use crate::solution::look::{self, columns::Width, Ink};
 use pulse::command::Location;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -173,10 +174,14 @@ pub(super) fn page(ui: &mut Ui, l: Lang, w: &SolutionView, loc: &Location) {
 
 fn followups(ui: &mut Ui, l: Lang, demo: &mut Demo) {
     let owner = ui.make_persistent_id("followups");
-    example(ui, l);
-    crate::widgets::record_title(
+    look::page_title(
         ui,
+        l.t(
+            "Example · simulated activity",
+            "Przykład · działanie symulowane",
+        ),
         l.t("Experiments side by side", "Eksperymenty obok siebie"),
+        |_| {},
     );
     ui.label(l.t(
         "Is point S013 really over the limit?",
@@ -184,14 +189,12 @@ fn followups(ui: &mut Ui, l: Lang, demo: &mut Demo) {
     ));
     let asks = demo.note.is_none();
     if asks {
-        card(ui, l.t("Waits for you", "Czeka na Ciebie"), |ui| {
-            ui.colored_label(
-                theme::AMBER(),
-                l.t(
-                    "What should the AI change before it measures again?",
-                    "Co AI ma zmienić przed kolejnym pomiarem?",
-                ),
-            );
+        let caption = l.t("Waits for you", "Czeka na Ciebie");
+        let question = l.t(
+            "What should the AI change before it measures again?",
+            "Co AI ma zmienić przed kolejnym pomiarem?",
+        );
+        look::notice_with(ui, Ink::Amber, caption, question, |ui| {
             ui.label(l.t(
                 "A and B gave the same answer. You may know something the AI does not.",
                 "A i B dały tę samą odpowiedź. Możesz wiedzieć coś, czego AI nie wie.",
@@ -200,9 +203,10 @@ fn followups(ui: &mut Ui, l: Lang, demo: &mut Demo) {
         });
     }
     if ui.available_width() >= 440. {
-        ui.columns(2, |panes| {
-            measured_pair(&mut panes[0], l, true);
-            measured_pair(&mut panes[1], l, false);
+        // Not `ui.columns`: it justifies, and the words get stretched apart.
+        let widths = [Width::Share(1.0), Width::Share(1.0)];
+        look::columns::columns(ui, &widths, 18.0, |ui, column| {
+            measured_pair(ui, l, column == 0);
         });
     } else {
         measured_pair(ui, l, true);
@@ -243,7 +247,7 @@ fn decision(ui: &mut Ui, l: Lang, demo: &mut Demo, owner: egui::Id) {
     } else {
         (None, l.t("Reopen review", "Wznów ocenę"))
     };
-    let trigger = widgets::reveal_focus(ui.button(label));
+    let trigger = look::button(ui, label, look::ButtonStyle::Primary);
     if demo.focus_next == Some(owner) {
         trigger.request_focus();
         demo.focus_next = None;
@@ -293,7 +297,11 @@ fn measured_pair(ui: &mut Ui, l: Lang, first: bool) {
         )
     };
     card(ui, heading, |ui| {
-        ui.weak(l.t("planned by the AI", "zaplanowany przez AI"));
+        look::pill(
+            ui,
+            l.t("planned by the AI", "zaplanowany przez AI"),
+            Ink::Muted,
+        );
         ui.label(if first {
             l.t(
                 "One high reading may be chance, so the same point is measured three more times.",
@@ -317,7 +325,7 @@ fn measured_pair(ui: &mut Ui, l: Lang, first: bool) {
             l.t("Largest difference", "Największa różnica"),
             largest.into(),
         );
-        ui.colored_label(theme::AMBER(), l.t("Over the limit", "Powyżej progu"));
+        look::pill(ui, l.t("Over the limit", "Powyżej progu"), Ink::Rose);
     });
 }
 

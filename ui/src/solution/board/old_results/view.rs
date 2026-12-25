@@ -1,13 +1,20 @@
 //! The section other panels and pages embed.
 use super::super::decisions::{decision_word, in_scope, project_line};
+use super::super::review_queue;
 use super::super::todo::check_place;
 use super::*;
+use pulse::solution::staleness::{Sources, Staleness};
+use pulse::verification::Task;
 
 pub(in crate::solution::board) fn section(b: &mut Board<'_>, ui: &mut Ui) {
     let (l, w) = (b.l, b.w);
     let title = l.t("Out of date results", "Nieaktualne wyniki");
     let Some(staleness) = b.staleness else {
         ui.strong(title);
+        if let Some(tasks) = b.tasks {
+            failed(ui, l, w, tasks.all());
+            return;
+        }
         ui.weak(l.t(
             "No check database is open, so saved checks and judgements are not compared with the current files.",
             "Nie otwarto bazy sprawdzeń, więc zapisanych sprawdzeń i ocen nie porównano z bieżącymi plikami.",
@@ -201,4 +208,30 @@ pub(in crate::solution::board) fn record(ui: &mut Ui, l: Lang, task: &Task) {
             }
         }
     });
+}
+
+/// The database is open but the comparison did not work out: say what stopped it.
+fn failed(ui: &mut Ui, l: Lang, w: &SolutionView, tasks: &[Task]) {
+    let made = problems::made(w, Some(tasks), None, l);
+    let slot = egui::Id::unique("old-results-read-error");
+    let error = review_queue::kept(ui, slot, made, || {
+        Staleness::project(&Sources {
+            current: w,
+            prior: None,
+            tasks,
+            journal: None,
+        })
+        .err()
+        .map(|error| error.to_string())
+    });
+    ui.colored_label(
+        theme::AMBER(),
+        l.t(
+            "The saved checks and judgements could not be compared with the current files.",
+            "Nie udało się porównać zapisanych sprawdzeń i ocen z bieżącymi plikami.",
+        ),
+    );
+    if let Some(error) = error.as_deref() {
+        ui.weak(error);
+    }
 }

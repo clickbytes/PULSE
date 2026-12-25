@@ -1,3 +1,4 @@
+mod menu_line;
 use eframe::egui;
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -170,7 +171,7 @@ impl Corpus {
             .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
         settle(
             &mut h,
-            &format!("{} / {} sources", self.targets, self.targets),
+            &format!("{} of {} folders found", self.targets, self.targets),
         );
         println!(
             "width={width:.0} open_ms={:.2}",
@@ -199,6 +200,7 @@ fn press(h: &mut Harness<'_, PulseApp>, caption: &str) {
 }
 
 fn submit(h: &mut Harness<'_, PulseApp>, caption: &str) {
+    menu_line::reveal(h, caption);
     h.get_by_label(caption).focus();
     h.run();
     assert!(h.get_by_label(caption).is_focused(), "{caption}");
@@ -225,6 +227,10 @@ fn browse(h: &mut Harness<'_, PulseApp>) {
 
 fn open_study(h: &mut Harness<'_, PulseApp>, caption: &str) {
     browse(h);
+    // The tree filter lives in Find, with the matching rows under it.
+    if h.query_by_label("Filter tree").is_none() {
+        press(h, "Find panel");
+    }
     type_into(h, "Filter tree", caption);
     h.query_all_by_label(caption)
         .find(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
@@ -247,7 +253,8 @@ fn exercise(corpus: &Corpus, width: f32) {
     let journal_ms = started.elapsed().as_secs_f64() * 1_000.;
 
     open_study(&mut h, "Isolated study");
-    h.get_by_label("Study relationships · 0");
+    // A study with no links has no fold for them.
+    assert!(h.query_by_label_contains("Study relationships").is_none());
     open_study(&mut h, "Adversarial study");
     browse(&mut h);
     type_into(&mut h, "Search research", "C-0001");

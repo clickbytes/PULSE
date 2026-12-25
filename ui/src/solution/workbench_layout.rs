@@ -1,11 +1,18 @@
-use super::{widgets::Lang, SolutionView};
-use crate::{icons, theme, widgets::reveal_focus};
+use super::{
+    look::{activity_bar, panel, side_panel, status_bar, title_bar, Ink},
+    widgets::Lang,
+    SolutionView,
+};
+use crate::{icons, theme};
 use eframe::egui::{self, Key, KeyboardShortcut, Modifiers, Ui};
 use icons::Icon;
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
 
 mod follows;
 pub(super) use follows::Follows;
+
+/// Below this window width there is one place at a time (the pages and their old margins).
+pub(super) const NARROW: f32 = crate::NARROW_WIDTH + 28.;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -352,7 +359,7 @@ impl Default for Layout {
             },
             bottom: Region {
                 panel: Panel::Problems,
-                open: false,
+                open: true,
             },
             right: Region {
                 panel: Panel::Details,
@@ -422,8 +429,107 @@ impl Layout {
 }
 
 /// One opener per supported panel, with a selected state and accessible name.
-pub(super) fn rail(ui: &mut Ui, l: Lang, layout: &mut Layout, available: &[Panel], changed: usize) {
-    show_rail(ui, l, layout, available, None, changed);
+/// What is counted on the rail and the panel tabs; a panel without a count has nothing to count.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Counts {
+    /// Folders that changed since the last visit.
+    pub changed: usize,
+    /// Items that wait for a judgement.
+    pub review: usize,
+    /// Missing information and things that need a decision.
+    pub attention: usize,
+    /// Checks over their limit.
+    pub over: usize,
+    /// Open tasks.
+    pub open_tasks: usize,
+}
+
+fn count_of(panel: Panel, counts: &Counts) -> Option<usize> {
+    match panel {
+        Panel::Changes => Some(counts.changed),
+        Panel::Review => Some(counts.review),
+        Panel::Problems => Some(counts.attention),
+        Panel::Results => Some(counts.over),
+        Panel::Tasks => Some(counts.open_tasks),
+        _ => None,
+    }
+    .filter(|count| *count > 0)
+}
+
+fn rail_name(l: Lang, title: &str) -> String {
+    if l.0 {
+        format!("Panel {title}")
+    } else {
+        format!("{title} panel")
+    }
+}
+
+fn rail_hint(title: &str, count: Option<usize>) -> String {
+    count.map_or_else(|| title.into(), |count| format!("{title} · {count}"))
+}
+
+fn pick(layout: &mut Layout, drawer: Option<&mut bool>, panel: Panel, selected: bool) {
+    let place = panel.place();
+    if let Some(drawer) = drawer.filter(|_| place == Place::Left) {
+        *drawer = !selected;
+    }
+    layout.apply(if selected && layout.visible(place) {
+        LayoutCommand::Toggle(place)
+    } else {
+        LayoutCommand::Show(panel)
+    });
+}
+
+/// The column of icons: what the left place can show, and the settings at the foot, which are
+/// asked for by the returned value.
+pub(super) fn rail(
+    ui: &mut Ui,
+    l: Lang,
+    layout: &mut Layout,
+    available: &[Panel],
+    counts: &Counts,
+) -> bool {
+    let seen: &Layout = layout;
+    let (mut picked, mut settings) = (None, false);
+    activity_bar::show(
+        ui,
+        |ui| {
+            for spec in PANELS
+                .iter()
+                .filter(|spec| spec.place == Place::Left && available.contains(&spec.panel))
+            {
+                let title = spec.panel.title(l);
+                let count = count_of(spec.panel, counts);
+                let badge = count.map(|count| count.to_string());
+                let item = activity_bar::Item {
+                    icon: spec.icon,
+                    label: title,
+                    name: &rail_name(l, title),
+                    hint: &rail_hint(title, count),
+                    active: seen.visible(spec.place) && seen.active(spec.place) == spec.panel,
+                    badge: badge.as_deref(),
+                };
+                if activity_bar::item(ui, &item).clicked() {
+                    picked = Some((spec.panel, item.active));
+                }
+            }
+        },
+        |ui| {
+            let item = activity_bar::Item {
+                icon: Icon::Settings,
+                label: l.t("Settings", "Ustawienia"),
+                name: l.t("Setup", "Konfiguracja"),
+                hint: l.t("Setup", "Konfiguracja"),
+                active: false,
+                badge: None,
+            };
+            settings = activity_bar::item(ui, &item).clicked();
+        },
+    );
+    if let Some((panel, selected)) = picked {
+        pick(layout, None, panel, selected);
+    }
+    settings
 }
 
 pub(super) fn compact_rail(
@@ -432,119 +538,157 @@ pub(super) fn compact_rail(
     layout: &mut Layout,
     available: &[Panel],
     drawer: &mut bool,
-    changed: usize,
+    counts: &Counts,
 ) {
-    show_rail(ui, l, layout, available, Some(drawer), changed);
-}
-
-fn show_rail(
-    ui: &mut Ui,
-    l: Lang,
-    layout: &mut Layout,
-    available: &[Panel],
-    mut drawer: Option<&mut bool>,
-    changed: usize,
-) {
+    ui.spacing_mut().item_spacing.x = 2.;
+    let mut picked = None;
     for spec in PANELS.iter().filter(|spec| available.contains(&spec.panel)) {
         let title = spec.panel.title(l);
-        let name = if l.0 {
-            format!("Panel {title}")
-        } else {
-            format!("{title} panel")
-        };
-        let visible = if spec.place == Place::Left {
-            drawer
-                .as_deref()
-                .copied()
-                .unwrap_or_else(|| layout.visible(spec.place))
-        } else {
-            layout.visible(spec.place)
+        // The bottom panel is open by default and shows here only when it takes the page.
+        let visible = match spec.place {
+            Place::Left => *drawer,
+            Place::Bottom => layout.enlarged() == Some(Place::Bottom),
+            Place::Right => layout.visible(spec.place),
         };
         let selected = visible && layout.active(spec.place) == spec.panel;
-        let icon = icons::image_sized(spec.icon, ui.visuals().text_color(), 16.0);
-        let response = reveal_focus(ui.add(egui::Button::image(icon).selected(selected)));
-        response.widget_info(|| {
-            egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, &name)
-        });
-        let hint = if spec.panel == Panel::Changes && changed > 0 {
+        let count = count_of(spec.panel, counts).filter(|_| spec.panel == Panel::Changes);
+        let response = title_bar::tool(ui, spec.icon, &rail_name(l, title), selected)
+            .on_hover_text(rail_hint(title, count));
+        if let Some(count) = count {
             ui.painter().text(
                 response.rect.right_top() + egui::vec2(-1., 0.),
                 egui::Align2::RIGHT_TOP,
-                if changed > 99 {
+                if count > 99 {
                     "99+".into()
                 } else {
-                    changed.to_string()
+                    count.to_string()
                 },
-                egui::FontId::proportional(8.),
+                super::look::font(9., true),
                 theme::AMBER(),
             );
-            format!("{title} · {changed}")
-        } else {
-            title.into()
-        };
-        if response.on_hover_text(hint).clicked() {
-            if let Some(drawer) = drawer.as_deref_mut().filter(|_| spec.place == Place::Left) {
-                *drawer = !selected;
+        }
+        if response.clicked() {
+            picked = Some((spec.panel, selected));
+        }
+    }
+    if let Some((panel, selected)) = picked {
+        pick(layout, Some(drawer), panel, selected);
+        if !selected && panel.place() == Place::Bottom {
+            *drawer = false;
+            if layout.enlarged() != Some(Place::Bottom) {
+                layout.apply(LayoutCommand::Enlarge(Place::Bottom));
             }
-            let command = if selected && layout.visible(spec.place) {
-                LayoutCommand::Toggle(spec.place)
-            } else {
-                LayoutCommand::Show(spec.panel)
-            };
-            layout.apply(command);
         }
     }
 }
 
+/// The tools of the Lab panel stand in its head; the tree takes the chosen one as it draws.
+#[derive(Clone, Copy)]
+pub(super) enum TreeTool {
+    Reveal,
+    Collapse,
+}
+
+pub(super) fn take_tree_tool(ctx: &egui::Context) -> Option<TreeTool> {
+    ctx.data_mut(|data| data.remove_temp::<Option<TreeTool>>(egui::Id::unique("lab-panel-tool")))
+        .flatten()
+}
+
+fn tree_tools(ui: &mut Ui, l: Lang) {
+    let mut chosen = None;
+    let reveal = l.t("Reveal active page", "Pokaż otwartą stronę");
+    if side_panel::tool(ui, Icon::Target, reveal, false).clicked() {
+        chosen = Some(TreeTool::Reveal);
+    }
+    let collapse = l.t("Collapse all", "Zwiń wszystko");
+    if side_panel::tool(ui, Icon::CollapseAll, collapse, false).clicked() {
+        chosen = Some(TreeTool::Collapse);
+    }
+    if let Some(chosen) = chosen {
+        ui.ctx()
+            .data_mut(|data| data.insert_temp(egui::Id::unique("lab-panel-tool"), Some(chosen)));
+    }
+}
+
+/// The head of a place: the tabs of the bottom panel or the title of a side, and its tools.
 pub(super) fn panel_controls(
     ui: &mut Ui,
     l: Lang,
     layout: &mut Layout,
     place: Place,
     available: &[Panel],
+    counts: &Counts,
+    lead: impl FnOnce(&mut Ui),
 ) {
     ui.push_id(place as u8, |ui| {
-        ui.horizontal_wrapped(|ui| {
-            for panel in available
-                .iter()
-                .copied()
-                .filter(|panel| place == Place::Bottom && panel.place() == place)
-            {
-                let selected = layout.active(place) == panel;
-                let title = panel.title(l);
-                let name = format!("{} · {title}", l.t("Panel tab", "Karta panelu"));
-                if reveal_focus(ui.selectable_label(selected, title))
-                    .accessible_name(name)
-                    .clicked()
-                {
-                    layout.apply(LayoutCommand::Show(panel));
-                }
+        let active = layout.active(place);
+        let title = active.title(l);
+        let enlarged = layout.enlarged() == Some(place);
+        let tools = |ui: &mut Ui| {
+            if active == Panel::Lab {
+                tree_tools(ui, l);
             }
-            let title = layout.active(place).title(l);
-            if place == Place::Left {
-                ui.strong(title);
-            }
-            let (icon, size) = if layout.enlarged() == Some(place) {
-                ("↙", l.t("Restore panel size", "Przywróć rozmiar panelu"))
+            let (icon, size) = if enlarged {
+                (
+                    Icon::Shrink,
+                    l.t("Restore panel size", "Przywróć rozmiar panelu"),
+                )
             } else {
-                ("↗", l.t("Enlarge panel", "Powiększ panel"))
+                (Icon::Expand, l.t("Enlarge panel", "Powiększ panel"))
             };
-            if reveal_focus(ui.small_button(icon))
-                .accessible_name(format!("{size} · {title}"))
-                .on_hover_text(size)
-                .clicked()
-            {
-                layout.apply(LayoutCommand::Enlarge(place));
+            let mut command = None;
+            lead(ui);
+            if side_panel::tool(ui, icon, &format!("{size} · {title}"), false).clicked() {
+                command = Some(LayoutCommand::Enlarge(place));
             }
             let hide = l.t("Hide panel", "Ukryj panel");
-            if reveal_focus(ui.small_button("−"))
-                .accessible_name(format!("{hide} · {title}"))
-                .on_hover_text(hide)
-                .clicked()
-            {
-                layout.apply(LayoutCommand::Toggle(place));
+            if side_panel::tool(ui, Icon::Minus, &format!("{hide} · {title}"), false).clicked() {
+                command = Some(LayoutCommand::Toggle(place));
             }
-        });
+            command
+        };
+        let command = match place {
+            Place::Left => side_panel::head(ui, side_panel::Side::Left, title, tools),
+            Place::Right => side_panel::head(ui, side_panel::Side::Right, title, tools),
+            Place::Bottom => {
+                let shown: Vec<Panel> = Panel::all()
+                    .filter(|panel| panel.place() == place && available.contains(panel))
+                    // The log is opened by a command and has a tab only while it is shown.
+                    .filter(|panel| *panel != Panel::Log || active == Panel::Log)
+                    .collect();
+                let words: Vec<(String, Option<String>)> = shown
+                    .iter()
+                    .map(|panel| {
+                        (
+                            format!("{} · {}", l.t("Panel tab", "Karta panelu"), panel.title(l)),
+                            count_of(*panel, counts).map(|count| count.to_string()),
+                        )
+                    })
+                    .collect();
+                let tabs: Vec<panel::Tab<'_>> = shown
+                    .iter()
+                    .zip(&words)
+                    .map(|(panel, (name, count))| panel::Tab {
+                        label: match panel {
+                            Panel::Results => l.t("Checks", "Sprawdzenia"),
+                            panel => panel.title(l),
+                        },
+                        name,
+                        hint: "",
+                        count: count.as_deref(),
+                        ink: Ink::Muted,
+                        active: *panel == active,
+                    })
+                    .collect();
+                let (clicked, command) = panel::head(ui, &tabs, tools);
+                clicked
+                    .map(|index| LayoutCommand::Show(shown[index]))
+                    .or(command)
+            }
+        };
+        if let Some(command) = command {
+            layout.apply(command);
+        }
     });
 }
 
@@ -558,75 +702,107 @@ pub(super) fn layout_shortcut(ui: &Ui) -> Option<LayoutCommand> {
     })
 }
 
+/// The line about the lab: what you are at and what waits, then where the files are.
 pub(super) fn status(
     ui: &mut Ui,
     l: Lang,
     w: &SolutionView,
-    changed_sources: usize,
+    counts: &Counts,
     (issues, decisions): (usize, usize),
     work_waiting: bool,
     selected: Option<String>,
 ) -> Option<Panel> {
     // The narrow window keeps one line of status.
-    let wide = ui.available_width() >= crate::NARROW_WIDTH;
-    ui.horizontal_wrapped(|ui| {
-        ui.weak(&w.manifest.lab_id);
-        if let Some(selected) = selected.filter(|_| wide) {
-            ui.label(selected);
-        }
-        let total = w.manifest.repositories.len();
-        let unavailable = w.view.unavailable.len();
-        let found = total.saturating_sub(unavailable);
-        ui.label(if l.0 {
-            format!("Znalezione foldery: {found} z {total}")
-        } else {
-            format!("{found} of {total} folders found")
-        });
-        if unavailable > 0 {
-            ui.colored_label(
-                theme::AMBER(),
-                format!("{unavailable} {}", l.t("unavailable", "niedostępnych")),
-            );
-        }
-        let attention = [
-            (issues, l.t("missing or broken", "brakujące lub uszkodzone")),
-            (decisions, l.t("need your decision", "do Twojej decyzji")),
-        ]
-        .into_iter()
-        .filter(|(count, _)| *count > 0)
-        .map(|(count, words)| format!("{count} {words}"))
-        .collect::<Vec<_>>()
-        .join(" · ");
-        let show_problems =
-            !attention.is_empty() && reveal_focus(ui.small_button(attention)).clicked();
-        let show_changes = changed_sources > 0
-            && reveal_focus(
-                ui.small_button(format!("{} · {changed_sources}", Panel::Changes.title(l))),
-            )
-            .clicked();
-        let show_checks = wide
-            && super::board::lab_checks(w, l).is_some_and(|line| {
-                reveal_focus(ui.small_button(line))
-                    .on_hover_text(Panel::Checks.title(l))
-                    .clicked()
-            });
-        let show_work = work_waiting
-            && reveal_focus(ui.small_button(l.t(
-                "AI example · 1 awaiting your decision",
-                "Przykład AI · 1 sprawa czeka na decyzję",
-            )))
-            .clicked();
-        if show_problems {
-            Some(Panel::Problems)
-        } else if show_changes {
-            Some(Panel::Changes)
-        } else if show_checks {
-            Some(Panel::Checks)
-        } else {
-            show_work.then_some(Panel::Work)
-        }
-    })
-    .inner
+    let wide = ui.available_width() >= NARROW;
+    let mut entries: Vec<(Option<Icon>, String, &str, Option<Panel>)> = Vec::new();
+    if let Some(selected) = selected.filter(|_| wide) {
+        let hint = l.t("What you are looking at", "Na co teraz patrzysz");
+        entries.push((Some(Icon::Head), selected, hint, None));
+    }
+    let attention = [
+        (issues, missing(l, issues)),
+        (
+            decisions,
+            match decisions {
+                1 => l.t("needs your decision", "do Twojej decyzji"),
+                _ => l.t("need your decision", "do Twojej decyzji"),
+            },
+        ),
+    ]
+    .into_iter()
+    .filter(|(count, _)| *count > 0)
+    .map(|(count, words)| format!("{count} {words}"))
+    .collect::<Vec<_>>()
+    .join(" · ");
+    if !attention.is_empty() {
+        let hint = Panel::Problems.title(l);
+        entries.push((None, attention, hint, Some(Panel::Problems)));
+    }
+    if counts.changed > 0 {
+        let title = Panel::Changes.title(l);
+        let text = format!("{title} · {}", counts.changed);
+        entries.push((None, text, title, Some(Panel::Changes)));
+    }
+    if let Some(line) = super::board::lab_checks(w, l).filter(|_| wide) {
+        entries.push((None, line, Panel::Checks.title(l), Some(Panel::Checks)));
+    }
+    if work_waiting {
+        let text = l.t(
+            "AI example · 1 awaiting your decision",
+            "Przykład AI · 1 sprawa czeka na decyzję",
+        );
+        entries.push((None, text.into(), Panel::Work.title(l), Some(Panel::Work)));
+    }
+    let end = entries.len();
+    if wide {
+        // PULSE only reads the files it was pointed at; what it writes are new files that were
+        // asked for and its own stores.
+        let text = l.t(
+            "On this computer · your files are not changed",
+            "Na tym komputerze · twoje pliki nie są zmieniane",
+        );
+        let hint = l.t(
+            "PULSE reads your files. It writes its own stores and new files you ask for.",
+            "PULSE czyta twoje pliki. Zapisuje własne bazy i nowe pliki, o które poprosisz.",
+        );
+        entries.push((None, text.into(), hint, None));
+    }
+    let unavailable = w.view.unavailable.len();
+    let missing_at = (unavailable > 0).then_some(entries.len());
+    if unavailable > 0 {
+        let words = l.t("unavailable", "niedostępnych");
+        entries.push((None, format!("{unavailable} {words}"), "", None));
+    }
+    entries.push((Some(Icon::Projects), folders_found(l, w), "", None));
+    let items: Vec<status_bar::Item<'_>> = entries
+        .iter()
+        .enumerate()
+        .map(|(index, (icon, text, hint, panel))| status_bar::Item {
+            icon: *icon,
+            text,
+            hint,
+            tone: (missing_at == Some(index)).then_some(Ink::Amber),
+            click: panel.is_some(),
+        })
+        .collect();
+    status_bar::show(ui, &items, end).and_then(|index| entries[index].3)
+}
+
+pub(super) fn folders_found(l: Lang, w: &SolutionView) -> String {
+    let total = w.manifest.repositories.len();
+    let found = total.saturating_sub(w.view.unavailable.len());
+    if l.0 {
+        format!("Znalezione foldery: {found} z {total}")
+    } else {
+        format!("{found} of {total} folders found")
+    }
+}
+
+fn missing(l: Lang, count: usize) -> &'static str {
+    match count {
+        1 => l.t("thing is missing", "brak w zapisie"),
+        _ => l.t("things are missing", "braki w zapisie"),
+    }
 }
 
 #[cfg(test)]
@@ -712,7 +888,7 @@ mod tests {
                         Lang(false),
                         layout,
                         &[Panel::Lab, Panel::Find, Panel::Problems],
-                        0,
+                        &Counts::default(),
                     );
                 },
                 Layout::default(),

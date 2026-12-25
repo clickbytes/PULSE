@@ -7,6 +7,7 @@ fn document(title: &str, detail: &str, key: &str) -> Item {
         detail: detail.into(),
         aliases: key.into(),
         action: Action::OpenDocument(key.into()),
+        shown: None,
     }
 }
 
@@ -21,6 +22,7 @@ fn localized_search_ranks_exact_titles_and_keeps_source_keys() {
             detail: "Alt+F12".into(),
             aliases: "Quick look".into(),
             action: Action::PeekSelected,
+            shown: None,
         },
     ];
     let results = find_items(Mode::Pages, "scisla", items.iter());
@@ -113,6 +115,7 @@ fn a_colon_lists_points_and_nothing_else() {
             detail: "SEED · seed-grid".into(),
             aliases: String::new(),
             action: Action::OpenPoint(Page::Workspace(PageKind::Data, Default::default())),
+            shown: None,
         },
     ];
     for (mode, query, found) in [

@@ -7,6 +7,7 @@ use super::{
     },
     *,
 };
+use crate::solution::look::{self, Ink};
 use pulse::solution::staleness::{Absent, FileRole, InputChange, InputRef};
 
 fn input_name(l: Lang, input: &InputRef) -> String {
@@ -128,7 +129,7 @@ pub(super) fn inputs(b: &mut Board<'_>, ui: &mut Ui, impact: &Impact) {
     let pages = widgets::page(ui, l, "claim-impact-stale", stale.len());
     for row in &stale[pages] {
         ui.push_id(&row.task, |ui| {
-            ui.colored_label(theme::AMBER(), heading(l, row));
+            look::pill(ui, heading(l, row), Ink::Amber);
             if let Some(task) = tasks.iter().find(|task| task.id == row.task) {
                 let subject = todo::subject(l, b.w, &task.target);
                 match subject.page {
@@ -139,7 +140,7 @@ pub(super) fn inputs(b: &mut Board<'_>, ui: &mut Ui, impact: &Impact) {
                 }
             }
             answers(ui, l, row);
-            ui.separator();
+            look::hairline(ui);
         });
     }
     ui.weak(l.t(

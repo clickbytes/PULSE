@@ -1,5 +1,6 @@
 use super::parts_overlay::{follows_words, place_name, PartId};
 use super::*;
+use crate::solution::look;
 use crate::solution::workbench_layout::{Follows, Layout};
 use crate::solution::workbench_palette;
 use crate::theme;
@@ -15,22 +16,19 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
 /// Every row comes from the registry the window itself is built from. Returns
 /// true when the reader asked to see the parts on the window.
 fn draw(ui: &mut Ui, l: Lang, layout: &Layout) -> bool {
-    ui.weak(l.t(
+    let caption = l.t(
         "For the people who design PULSE",
         "Dla osób projektujących PULSE",
-    ));
-    let asked = ui
-        .horizontal_wrapped(|ui| {
-            crate::widgets::record_title(ui, PageKind::Framework.title(l));
-            let button = crate::widgets::reveal_focus(
-                ui.button(l.t("Show it on the window", "Pokaż to na oknie")),
-            );
-            if button.clicked() {
-                button.request_focus();
-            }
-            button.clicked()
-        })
-        .inner;
+    );
+    let mut asked = false;
+    look::page_title(ui, caption, PageKind::Framework.title(l), |ui| {
+        let words = l.t("Show it on the window", "Pokaż to na oknie");
+        let button = look::button(ui, words, look::ButtonStyle::Soft);
+        if button.clicked() {
+            button.request_focus();
+        }
+        asked = button.clicked();
+    });
 
     section(
         ui,
@@ -140,6 +138,7 @@ fn section(ui: &mut Ui, title: &str, note: &str) {
     ui.add_space(14.);
     ui.heading(title);
     ui.weak(note);
+    look::hairline(ui);
 }
 
 fn contexts(ui: &mut Ui, l: Lang) {
@@ -147,7 +146,8 @@ fn contexts(ui: &mut Ui, l: Lang) {
         ui.horizontal(|ui| {
             ui.add_space(depth as f32 * 18.);
             ui.vertical(|ui| {
-                egui::Frame::group(ui.style()).show(ui, |ui| {
+                let flat = egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 6));
+                flat.show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal_wrapped(|ui| {
                         ui.colored_label(theme::ACCENT_TEXT(), context.name(l));
@@ -275,7 +275,7 @@ fn stacked<const N: usize>(ui: &mut Ui, head: [&str; N], cells: [&str; N]) {
             ui.label(cell);
         });
     }
-    ui.separator();
+    look::hairline(ui);
 }
 
 fn table<const N: usize>(ui: &mut Ui, shares: [f32; N], head: [&str; N], rows: Vec<[String; N]>) {
@@ -310,7 +310,7 @@ fn line<const N: usize>(ui: &mut Ui, widths: [f32; N], cells: [&str; N], head: b
             );
         }
     });
-    ui.separator();
+    look::hairline(ui);
 }
 
 #[cfg(test)]

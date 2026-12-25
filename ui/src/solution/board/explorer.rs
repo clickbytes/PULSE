@@ -11,9 +11,9 @@ use workbench::ClaimKey;
 
 pub(super) use actions::source;
 pub(super) use actions::{active_target, dispatch, lost_pin, open_page, Dispatch};
-pub(super) use details::{connections, draw as details, title, Surface};
+pub(super) use details::{connections, draw as details, pane, title, Surface};
 pub(super) use names::naming;
-pub(super) use view::{Action, Intent, SavedTree, State, TreeReturn};
+pub(super) use view::{Action, Attention, Intent, SavedTree, State, TreeReturn};
 
 pub(super) fn binding_availability(w: &SolutionView, repo: &str, root: &str) -> Option<bool> {
     match files::scope_status(w, repo, root) {
@@ -36,7 +36,7 @@ struct Node {
 impl Node {
     fn label(&self, l: Lang) -> &str {
         match &self.target {
-            TreeTarget::Group(_, group) => topic::group_title(l, group),
+            TreeTarget::Group(_, group) if topic::known(group) => topic::group_title(l, group),
             _ => &self.title,
         }
     }

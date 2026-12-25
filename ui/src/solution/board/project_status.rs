@@ -42,7 +42,7 @@ pub(super) fn show(
                 ),
             );
         }
-        if available > 0 {
+        if available > 0 && unavailable > 0 {
             ui.weak(format!(
                 "{available} {}",
                 l.t("source bindings available", "dostępnych powiązań źródeł")

@@ -1,5 +1,11 @@
 //! How a check row reads and what it offers: state, coverage, result, limit, source, actions.
+use super::super::review_queue;
 use super::*;
+use crate::solution::look::{
+    check_item::{check_item, CheckItem},
+    sign::Sign,
+    Ink,
+};
 use crate::solution::widgets::residuals::signed;
 use pulse::verification::Action;
 
@@ -13,14 +19,13 @@ impl Status {
         }
     }
 
-    pub(super) fn mark(self, ui: &mut Ui, l: Lang) {
-        let (shape, color) = match self {
-            Self::Over => ("▲", theme::ROSE()),
-            Self::Unavailable => ("—", ui.visuals().weak_text_color()),
-            Self::NotRun => ("○", ui.visuals().weak_text_color()),
-            Self::Within => ("✓", theme::GREEN()),
-        };
-        ui.colored_label(color, format!("{shape} {}", self.word(l)));
+    pub(super) fn sign(self) -> (Sign, Ink) {
+        match self {
+            Self::Over => (Sign::Above, Ink::Rose),
+            Self::Unavailable => (Sign::NotApplicable, Ink::Muted),
+            Self::NotRun => (Sign::NotRun, Ink::Muted),
+            Self::Within => (Sign::Within, Ink::Green),
+        }
     }
 }
 
@@ -298,14 +303,51 @@ pub(super) fn group_title(b: &Board<'_>, row: &Row) -> String {
     }
 }
 
+/// One check in one line: its sign, what was checked and what came out.
+pub(super) fn line(
+    ui: &mut Ui,
+    l: Lang,
+    name: &str,
+    detail: &str,
+    row: &Row,
+    acts: bool,
+) -> egui::Response {
+    let label = format!("{name} · {}", row.status.word(l));
+    check_item(
+        ui,
+        &CheckItem {
+            level: 0,
+            open: None,
+            sign: Some(row.status.sign()),
+            name,
+            kind: "",
+            detail,
+            label: &label,
+            selected: false,
+            acts,
+            wrap: true,
+        },
+    )
+}
+
 pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, row: &Row, panel: Panel) {
     let l = b.l;
-    row.status.mark(ui, l);
+    let subject = row.subject(l);
+    let head = line(ui, l, &subject, row.status.word(l), row, row.open.is_some());
+    if let Some(page) = row.open.as_ref().filter(|_| head.clicked()) {
+        b.page_out = Some((page.clone(), head.id));
+        b.page_panel = Some(panel);
+    }
+    body(b, ui, row, panel);
+}
+
+/// Everything under the line of a check.
+pub(super) fn body(b: &mut Board<'_>, ui: &mut Ui, row: &Row, panel: Panel) {
+    let l = b.l;
     if row.waiting() {
         let words = l.t("Waiting for your decision", "Czeka na twoją decyzję");
         ui.colored_label(theme::AMBER(), format!("◆ {words}"));
     }
-    ui.label(row.subject(l));
     ui.label(row.result(l));
     if row.problem.is_none() {
         ui.weak(row.coverage(l));
@@ -354,8 +396,8 @@ fn actions(b: &mut Board<'_>, ui: &mut Ui, local: &LocalTask) {
     let l = b.l;
     match local.stage {
         Stage::Queued => {
-            let run = ui.button(l.t("Run check", "Wykonaj sprawdzenie"));
-            if widgets::reveal_focus(run).clicked() {
+            let run = free(ui, l, b.busy, l.t("Run check", "Wykonaj sprawdzenie"));
+            if run.clicked() {
                 b.store_action = Some(Action::Run {
                     task: local.task.clone(),
                     attempt: local.attempt.clone(),
@@ -372,7 +414,7 @@ fn actions(b: &mut Board<'_>, ui: &mut Ui, local: &LocalTask) {
             let requester = b.requester.trim();
             let again = ui
                 .add_enabled(
-                    !requester.is_empty(),
+                    !requester.is_empty() && !b.busy,
                     egui::Button::new(l.t("Run again", "Uruchom ponownie")),
                 )
                 .on_hover_text(l.t(
@@ -386,6 +428,9 @@ fn actions(b: &mut Board<'_>, ui: &mut Ui, local: &LocalTask) {
                     requested_by: requester.into(),
                 });
             }
+            if b.busy {
+                ui.weak(review_queue::busy_note(l));
+            }
             if requester.is_empty() {
                 ui.weak(l.t(
                     "To run again, type your name in local checks.",
@@ -394,4 +439,15 @@ fn actions(b: &mut Board<'_>, ui: &mut Ui, local: &LocalTask) {
             }
         }
     }
+}
+
+/// A button of the check store. While another action runs a click would be dropped, so it waits.
+fn free(ui: &mut Ui, l: Lang, busy: bool, words: &str) -> egui::Response {
+    let response = ui
+        .add_enabled(!busy, egui::Button::new(words))
+        .on_disabled_hover_text(review_queue::busy_note(l));
+    if busy {
+        ui.weak(review_queue::busy_note(l));
+    }
+    widgets::reveal_focus(response)
 }

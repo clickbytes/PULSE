@@ -1,4 +1,5 @@
 use super::*;
+use crate::solution::look::{self, Ink};
 use pulse::{
     command::Location,
     solution::experiment::{history::HistoryProjection, ExperimentRef},
@@ -14,7 +15,29 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
     else {
         return;
     };
-    crate::widgets::record_title(ui, &project.name);
+    let l = board.l;
+    let title = format!("{} {}", l.t("Project", "Projekt"), project.name);
+    let (challenged, made_up) = standing(board.w, &loc.node);
+    let incomplete = project.bindings.iter().any(|binding| {
+        explorer::binding_availability(board.w, &binding.repo, &binding.root) == Some(false)
+    });
+    look::page_title(ui, "", &title, |ui| {
+        if incomplete {
+            let words = l.t(
+                "Cannot be fully read: a folder is missing",
+                "Nie da się odczytać w całości: brakuje folderu",
+            );
+            look::pill(ui, words, Ink::Amber);
+        }
+        if made_up {
+            let words = l.t("Made-up test data", "Zmyślone dane testowe");
+            look::pill(ui, words, Ink::Amber);
+        }
+        if challenged {
+            let words = l.t("Its claim is challenged", "Jego teza jest podważona");
+            look::pill(ui, words, Ink::Rose);
+        }
+    });
     project_status::show(ui, board.l, board.w, board.start_changes, &loc.node);
     if let Some(target) = missing_folder::show(ui, board.l, board.w, &loc.node) {
         board.detail_action = Some((target, explorer::Action::Setup));
@@ -29,6 +52,21 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
     if let Some(page) = overview(ui, board.l, board.w, &loc.node) {
         board.page_out = Some(page);
     }
+}
+
+/// Whether a declared result disagrees with a claim of the project, and whether its data are made up.
+fn standing(w: &SolutionView, project: &str) -> (bool, bool) {
+    let mut challenged = false;
+    let mut made_up = false;
+    for experiment in w.view.experiments.values() {
+        if experiment.node != project {
+            continue;
+        }
+        challenged |=
+            lineage::claim_findings(experiment).any(|relation| relation.role == "challenges");
+        made_up |= claim_compare::declared(experiment).is_some_and(|record| record.synthetic);
+    }
+    (challenged, made_up)
 }
 
 fn overview(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<(Page, egui::Id)> {
@@ -253,8 +291,10 @@ impl Links<'_> {
             ui.label(&protocol.description);
         }
         let Some(exp) = exp else {
-            ui.colored_label(
-                theme::AMBER(),
+            look::notice(
+                ui,
+                Ink::Amber,
+                "",
                 l.t("Experiment unavailable", "Eksperyment niedostępny"),
             );
             if let Some(reason) = w.view.experiment_problems.get(&reference.id) {
@@ -297,6 +337,7 @@ impl Links<'_> {
                     .take(range.len())
                 {
                     ui.push_id(&run.id, |ui| {
+                        look::hairline(ui);
                         ui.horizontal_wrapped(|ui| {
                             ui.weak(PageKind::Run.title(l));
                             self.page(ui, &run.id, Page::Run(claim.clone(), target));
@@ -326,8 +367,10 @@ impl Links<'_> {
                 }
             }
             Some(HistoryProjection::Unavailable { reason }) => {
-                ui.colored_label(
-                    theme::AMBER(),
+                look::notice(
+                    ui,
+                    Ink::Amber,
+                    "",
                     l.t(
                         "Declared history unavailable",
                         "Zadeklarowana historia niedostępna",

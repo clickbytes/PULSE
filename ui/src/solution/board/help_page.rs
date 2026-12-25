@@ -1,8 +1,10 @@
-//! Help: first steps, the parts of the window, the words, the marks and the keys. It starts with
-//! the page and the selected thing the reader came from.
+//! Help: the words, first steps, the parts of the window, the marks and the keys. The words of
+//! the page and the selected thing the reader came from are marked.
 use super::claim_compare::status_word;
+use super::page_sections;
 use super::parts_overlay::PartId;
 use super::*;
+use crate::solution::look;
 use crate::solution::workbench_palette;
 use pulse::command::Location;
 
@@ -122,17 +124,23 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
 fn draw(ui: &mut Ui, l: Lang, came: &Came, thing: Option<&str>) -> Option<(Ask, egui::Id)> {
     let mut asked = None;
     let mut button = |ui: &mut Ui, label: &str, ask: Ask| {
-        let response = widgets::reveal_focus(ui.button(label));
+        let response = look::button(ui, label, look::ButtonStyle::Soft);
         if response.clicked() {
             asked = Some((ask, response.id));
         }
     };
-    crate::widgets::record_title(ui, PageKind::Help.title(l));
-    ui.weak(l.t(
+    let caption = l.t(
         "Plain words for the screens of PULSE",
         "Proste słowa do ekranów PULSE",
-    ));
+    );
+    look::page_title(ui, caption, PageKind::Help.title(l), |_| {});
     let here = entries(came);
+    section(ui, l.t("What do these words mean?", "Co znaczą te słowa?"));
+    for term in Term::ALL {
+        let (word, meaning) = term.words(l);
+        entry(ui, word, meaning, here.contains(&term));
+    }
+
     where_from(ui, l, came, thing, &here);
 
     section(ui, l.t("First steps", "Pierwsze kroki"));
@@ -168,16 +176,9 @@ fn draw(ui: &mut Ui, l: Lang, came: &Came, thing: Option<&str>) -> Option<(Ask, 
     for part in parts {
         entry(ui, &part.name(l), part.about(l), false);
     }
-    ui.add_space(6.);
-    ui.strong(l.t("Pages", "Strony"));
+    look::label(ui, l.t("Pages", "Strony"));
     for kind in PageKind::all() {
         entry(ui, kind.title(l), kind.about(l), came.page == Some(kind));
-    }
-
-    section(ui, l.t("What do these words mean?", "Co znaczą te słowa?"));
-    for term in Term::ALL {
-        let (word, meaning) = term.words(l);
-        entry(ui, word, meaning, here.contains(&term));
     }
 
     section(
@@ -216,7 +217,9 @@ fn where_from(ui: &mut Ui, l: Lang, came: &Came, thing: Option<&str>, here: &[Te
 
 fn section(ui: &mut Ui, title: &str) {
     ui.add_space(14.);
+    page_sections::section(ui, title, crate::icons::Icon::Help);
     ui.heading(title);
+    look::hairline(ui);
 }
 
 fn entry(ui: &mut Ui, word: &str, meaning: &str, here: bool) {
@@ -228,6 +231,7 @@ fn entry(ui: &mut Ui, word: &str, meaning: &str, here: bool) {
         }
         ui.label(meaning);
     });
+    look::hairline(ui);
 }
 
 fn first_steps(l: Lang) -> [(&'static str, &'static str); 5] {

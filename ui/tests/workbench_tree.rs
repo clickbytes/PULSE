@@ -105,6 +105,17 @@ fn button<'a>(h: &'a Window, label: &'a str) -> Node<'a> {
         .unwrap_or_else(|| panic!("No button named {label}"))
 }
 
+/// The first tree row with this name below the row of one folder. Rows fill the panel, so their
+/// left edge no longer tells two files of the same name apart.
+fn under<'a>(h: &'a Window, folder: &str, name: &'a str) -> Node<'a> {
+    let top = button(h, folder).rect().top();
+    h.query_all_by_label(name)
+        .filter(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
+        .filter(|node| node.rect().top() > top)
+        .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        .unwrap_or_else(|| panic!("No {name} under {folder}"))
+}
+
 fn visible(h: &Window, node: &Node<'_>) {
     let viewport = h.ctx.content_rect();
     assert!(
@@ -161,7 +172,33 @@ fn enter(h: &mut Window, label: &str) {
     key(h, Key::Enter);
 }
 
+/// The tree filter is typed and read in Find; the Lab tree then shows the matching rows.
+fn in_find<T>(h: &mut Window, act: impl FnOnce(&mut Window) -> T) -> T {
+    let away = !present(h, TREE_FILTER);
+    if away {
+        click(h, "Find panel");
+    }
+    let out = act(h);
+    if away {
+        click(h, "Lab panel");
+    }
+    out
+}
+
+fn tree_filter(h: &mut Window) -> String {
+    in_find(h, |h| {
+        h.get_by_label(TREE_FILTER)
+            .accesskit_node()
+            .value()
+            .unwrap_or_default()
+    })
+}
+
 fn filter(h: &mut Window, value: &str) {
+    in_find(h, |h| type_filter(h, value));
+}
+
+fn type_filter(h: &mut Window, value: &str) {
     h.get_by_label(TREE_FILTER).focus();
     h.run();
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
@@ -252,23 +289,17 @@ fn tree_click_keyboard_peek_and_open_share_the_exact_claim() {
     row.click();
     h.run();
     h.get_by_label(CLAIM_TAB);
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     history(&mut h, false);
     assert!(button(&h, CLAIM).is_focused());
-    assert!(!present(&h, "Revision 2"));
+    assert!(!present(&h, "Claim C-017, version 2"));
     enter(&mut h, CLAIM);
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     assert_eq!(h.query_all_by_label(CLAIM_TAB).count(), 1);
     filter(&mut h, "no-matching-claim");
     h.get_by_label("No matching tree entries");
     h.get_by_label("Open selected item");
     click(&mut h, "Reveal active page");
-    assert!(h
-        .get_by_label(TREE_FILTER)
-        .accesskit_node()
-        .value()
-        .unwrap_or_default()
-        .is_empty());
     assert!(
         h.query_all_by_label(CLAIM).any(|node| node.is_focused()),
         "Reveal left focus on button {:?}, text input {:?}",
@@ -279,6 +310,7 @@ fn tree_click_keyboard_peek_and_open_share_the_exact_claim() {
             .find(|node| node.is_focused())
             .map(|node| node.accesskit_node().label())
     );
+    assert!(tree_filter(&mut h).is_empty());
 }
 
 #[test]
@@ -296,21 +328,9 @@ fn files_and_topics_keep_independent_filters_and_restore_the_tree_on_back() {
     history(&mut h, false);
     h.get_by_label("Open run · RUN-041");
     assert!(button(&h, "seed.csv").is_focused());
-    assert_eq!(
-        h.get_by_label(TREE_FILTER)
-            .accesskit_node()
-            .value()
-            .as_deref(),
-        Some("seed.csv")
-    );
+    assert_eq!(tree_filter(&mut h), "seed.csv");
     click(&mut h, "By topic");
-    assert_eq!(
-        h.get_by_label(TREE_FILTER)
-            .accesskit_node()
-            .value()
-            .as_deref(),
-        Some("F-057")
-    );
+    assert_eq!(tree_filter(&mut h), "F-057");
     assert!(!h
         .query_all_by_label("seed.csv")
         .any(|node| node.accesskit_node().role() == egui::accesskit::Role::Button));
@@ -382,19 +402,25 @@ fn files_open_scoped_record_and_back_reveals_its_own_occurrence() {
     );
     click(&mut h, "Files");
     filter(&mut h, "C-0013.md");
-    focus(&mut h, "C-0013.md");
-    let papers = button(&h, "C-0013.md").accesskit_node().id();
+    under(&h, "papers", "C-0013.md").focus();
+    h.run();
+    let papers = under(&h, "papers", "C-0013.md").accesskit_node().id();
     click(&mut h, "By topic");
     h.get_by_label("Research document");
     h.get_by_label("lab-01/latency/papers/claims/C-0013.md");
     click(&mut h, "Files");
     h.get_by_label("File");
-    enter(&mut h, "C-0013.md");
+    under(&h, "papers", "C-0013.md").focus();
+    h.run();
+    key(&mut h, Key::Enter);
     assert!(present(&h, "papers / claims/C-0013.md"));
     assert!(!present(&h, "model / study/claims/C-0013.md"));
     history(&mut h, false);
-    assert!(button(&h, "C-0013.md").is_focused());
-    assert_eq!(button(&h, "C-0013.md").accesskit_node().id(), papers);
+    assert!(under(&h, "papers", "C-0013.md").is_focused());
+    assert_eq!(
+        under(&h, "papers", "C-0013.md").accesskit_node().id(),
+        papers
+    );
     history(&mut h, true);
     assert!(present(&h, "papers / claims/C-0013.md"));
 }
@@ -412,15 +438,9 @@ fn claim_source_opens_the_exact_captured_contract_and_back_restores_the_tree() {
     assert!(button(&h, "manifest.json").is_focused());
 
     history(&mut h, false);
-    assert_eq!(
-        h.get_by_label(TREE_FILTER)
-            .accesskit_node()
-            .value()
-            .as_deref(),
-        Some("entire restricted interval")
-    );
     assert_eq!(button(&h, CLAIM).accesskit_node().id(), row_id);
     assert!(button(&h, CLAIM).is_focused());
+    assert_eq!(tree_filter(&mut h), "entire restricted interval");
 }
 
 #[test]
@@ -520,7 +540,7 @@ fn repeated_project_occurrences_keep_separate_branches_and_one_claim_tab() {
     click(&mut h, "Collapse Second group");
     enter(&mut h, CLAIM);
     assert_eq!(h.query_all_by_label(CLAIM_TAB).count(), 1);
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
 }
 
 #[test]
@@ -683,10 +703,7 @@ fn missing_source_keeps_manifest_declarations_and_shows_its_own_setup_action() {
     assert!(h
         .query_all_by_label("SYNAPSE")
         .any(|node| { node.accesskit_node().id() == binding && node.is_focused() }));
-    assert_eq!(
-        h.get_by_label(TREE_FILTER).value().as_deref(),
-        Some("synapse-data")
-    );
+    assert_eq!(tree_filter(&mut h), "synapse-data");
 }
 
 #[test]
@@ -696,17 +713,11 @@ fn compact_tree_returns_to_the_visible_claim_row() {
         click(&mut h, "Browse");
         filter(&mut h, "C-017");
         enter(&mut h, CLAIM);
-        h.get_by_label("Revision 2");
+        h.get_by_label("Claim C-017, version 2");
         history(&mut h, false);
         assert!(button(&h, CLAIM).is_focused(), "Width {width}");
         visible(&h, &button(&h, CLAIM));
-        assert_eq!(
-            h.get_by_label(TREE_FILTER)
-                .accesskit_node()
-                .value()
-                .as_deref(),
-            Some("C-017")
-        );
+        assert_eq!(tree_filter(&mut h), "C-017");
     }
 }
 
@@ -727,7 +738,8 @@ fn find_shortcut_restores_the_lab_filter_and_focused_row_with_escape() {
             h.get_by_label("Search research").is_focused(),
             "Width {width}"
         );
-        assert!(h.query_by_label(TREE_FILTER).is_none());
+        // The tree filter lives in Find, beside the search field.
+        assert!(h.query_by_label(TREE_FILTER).is_some());
         h.event(egui::Event::Text("seed-grid".into()));
         h.run();
         key(&mut h, Key::Escape);
@@ -737,15 +749,12 @@ fn find_shortcut_restores_the_lab_filter_and_focused_row_with_escape() {
                 .any(|node| node.is_focused()),
             "Width {width}"
         );
-        assert_eq!(
-            h.get_by_label(TREE_FILTER)
-                .accesskit_node()
-                .value()
-                .as_deref(),
-            Some("entire restricted interval"),
-            "Width {width}"
-        );
         assert_eq!(button(&h, CLAIM).accesskit_node().id(), row_id);
         assert!(button(&h, CLAIM).is_focused(), "Width {width}");
+        assert_eq!(
+            tree_filter(&mut h),
+            "entire restricted interval",
+            "Width {width}"
+        );
     }
 }

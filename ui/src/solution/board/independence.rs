@@ -1,6 +1,7 @@
 //! Whether two results are two separate confirmations: which of them rest on the same data file
 //! and on the same points of it.
 use super::{claim_compare as versions, workbench::ClaimKey, *};
+use crate::solution::look::{self, view_pane, Ink};
 use pulse::solution::staleness::{SharedKey, Staleness};
 
 #[cfg(test)]
@@ -143,10 +144,10 @@ pub(super) fn sentence(l: Lang, shared: usize) -> String {
 pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, finding: &str) {
     let l = b.l;
     let compared = compare(b.w, b.staleness, key, finding);
-    let header = widgets::folding(l.t("Separate confirmation?", "Osobne potwierdzenie?"))
-        .id_salt(("independence", &key.experiment, finding))
-        .default_open(true)
-        .show(ui, |ui| {
+    let title = l.t("Separate confirmation?", "Osobne potwierdzenie?");
+    let pane = format!("independence {:?}", (&key.experiment, finding));
+    view_pane::show(ui, &pane, title, None, false, |ui| {
+        look::stack::feed(ui, |ui| {
             let Some(compared) = compared else {
                 ui.weak(l.t(
                     "The run behind this result is not written down, so nothing can be compared.",
@@ -156,7 +157,7 @@ pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, finding: &
             };
             draw(b, ui, finding, &compared);
         });
-    widgets::reveal_focus(header.header_response);
+    });
 }
 
 fn draw(b: &mut Board<'_>, ui: &mut Ui, finding: &str, compared: &Compared) {
@@ -170,27 +171,36 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, finding: &str, compared: &Compared) {
     let range = widgets::page(ui, l, "independence-others", compared.others.len());
     for other in &compared.others[range] {
         ui.push_id((&other.experiment, &other.finding), |ui| {
-            if other.experiment == compared.experiment {
-                ui.strong(format!("{finding} · {}", other.finding));
-            } else {
-                ui.strong(format!(
-                    "{finding} · {} ({})",
-                    other.finding, other.experiment
-                ));
-            }
-            if other.shared > 0 {
-                ui.colored_label(theme::AMBER(), sentence(l, other.shared));
-            } else {
-                ui.label(sentence(l, 0));
-            }
-            if other.declared {
-                ui.weak(l.t(
-                    "The history file also says that one run reused the inputs of the other.",
-                    "Plik historii także mówi, że jeden przebieg użył wejść drugiego.",
-                ));
-            }
-            let label = format!("{} {}", l.t("Show result", "Pokaż wynik"), other.finding);
-            claim_compare::link(b, ui, &label, other.page.clone());
+            look::row::line(
+                ui,
+                |ui| {
+                    if other.experiment == compared.experiment {
+                        ui.strong(format!("{finding} · {}", other.finding));
+                    } else {
+                        ui.strong(format!(
+                            "{finding} · {} ({})",
+                            other.finding, other.experiment
+                        ));
+                    }
+                    ui.end_row();
+                    if other.shared > 0 {
+                        look::notice(ui, Ink::Amber, "", &sentence(l, other.shared));
+                    } else {
+                        ui.label(sentence(l, 0));
+                    }
+                    if other.declared {
+                        ui.end_row();
+                        ui.weak(l.t(
+                            "The history file also says that one run reused the inputs of the other.",
+                            "Plik historii także mówi, że jeden przebieg użył wejść drugiego.",
+                        ));
+                    }
+                    ui.end_row();
+                    let label = format!("{} {}", l.t("Show result", "Pokaż wynik"), other.finding);
+                    claim_compare::link(b, ui, &label, other.page.clone());
+                },
+                |_| {},
+            );
         });
     }
     let range = widgets::page(ui, l, "independence-local", compared.local.len());

@@ -1,9 +1,10 @@
 use super::*;
+use crate::solution::look::font;
 use crate::solution::workbench_layout::{layout_bindings, Follows};
 use crate::theme;
 use eframe::egui::{
     self, pos2, vec2, Color32, Id, Key, KeyboardShortcut, Modifiers, Pos2, Rect, Sense, Stroke,
-    StrokeKind, TextStyle, Vec2,
+    StrokeKind, Vec2,
 };
 
 const OPENED: &str = "workbench-parts-overlay-opener";
@@ -53,12 +54,12 @@ impl PartId {
     pub(super) fn about(self, l: Lang) -> &'static str {
         match self {
             Self::TopBar => l.t(
-                "Back and forward, search and the open tabs.",
-                "Wstecz i dalej, szukanie i otwarte karty.",
+                "Back and forward, search, help and everything else under \"More\".",
+                "Wstecz i dalej, szukanie, pomoc i cała reszta pod „Więcej”.",
             ),
             Self::Rail => l.t(
-                "Chooses what the panels show.",
-                "Wybiera, co pokazują panele.",
+                "Chooses what the left panel shows. Settings is at its foot.",
+                "Wybiera, co pokazuje lewy panel. Na dole są ustawienia.",
             ),
             Self::Panel(panel) => panel.about(l),
             Self::Page(kind) => kind.about(l),
@@ -197,20 +198,20 @@ fn contents(ui: &mut Ui, l: Lang, parts: &[(PartId, Rect)]) -> bool {
 fn label(ui: &mut Ui, l: Lang, part: PartId, rect: Rect, taken: &mut Vec<Rect>) {
     let screen = ui.ctx().content_rect();
     let mut lines = vec![
-        (part.name(l), TextStyle::Body, theme::ACCENT_TEXT()),
-        (part.about(l).to_owned(), TextStyle::Body, theme::TEXT()),
+        (part.name(l), font(11.5, true), theme::ACCENT_TEXT()),
+        (part.about(l).to_owned(), font(11.5, false), theme::TEXT()),
         (
             format!(
                 "{}: {}",
                 l.t("Follows", "Zależy od"),
                 follows_words(l, part.follows())
             ),
-            TextStyle::Small,
+            font(11.0, false),
             theme::TEXT_3(),
         ),
     ];
     if let Some(keys) = part.keys(ui.ctx(), l) {
-        lines.push((keys, TextStyle::Small, theme::TEXT_3()));
+        lines.push((keys, font(11.0, false), theme::TEXT_3()));
     }
     let spoken = lines
         .iter()
@@ -220,10 +221,7 @@ fn label(ui: &mut Ui, l: Lang, part: PartId, rect: Rect, taken: &mut Vec<Rect>) 
     let width = rect.width().clamp(220., 300.).min(screen.width() - 8.) - 2. * PAD;
     let galleys: Vec<_> = lines
         .into_iter()
-        .map(|(text, style, color)| {
-            let font = style.resolve(ui.style());
-            (ui.painter().layout(text, font, color, width), color)
-        })
+        .map(|(text, font, color)| (ui.painter().layout(text, font, color, width), color))
         .collect();
     let height = galleys
         .iter()
@@ -233,9 +231,15 @@ fn label(ui: &mut Ui, l: Lang, part: PartId, rect: Rect, taken: &mut Vec<Rect>) 
     let size = vec2(width, height) + Vec2::splat(2. * PAD);
     let at = place(screen, taken, rect.min + Vec2::splat(PAD), size);
     taken.push(at);
-    ui.painter().rect_filled(at, 4., theme::RAISED());
+    ui.painter().rect_filled(at, 3., theme::ACCENT_SOFT());
     ui.painter()
-        .rect_stroke(at, 4., Stroke::new(1., theme::ACCENT()), StrokeKind::Inside);
+        .rect_stroke(at, 3., Stroke::new(1., theme::ACCENT()), StrokeKind::Inside);
+    ui.painter().extend(egui::Shape::dashed_line(
+        &[at.left_bottom(), at.right_bottom()],
+        Stroke::new(1., theme::ACCENT_TEXT()),
+        4.,
+        3.,
+    ));
     let mut cursor = at.min + Vec2::splat(PAD);
     for (galley, color) in galleys {
         let step = galley.size().y + GAP;

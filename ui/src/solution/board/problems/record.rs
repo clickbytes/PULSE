@@ -87,6 +87,7 @@ fn sources(rows: &mut Vec<Row>, w: &SolutionView, l: Lang) {
             links,
             actions,
             projects: w.manifest.uses(repo).map(|(n, _)| n.id.clone()).collect(),
+            declared: false,
         });
     }
 }
@@ -138,6 +139,7 @@ fn experiment_problems(rows: &mut Vec<Row>, w: &SolutionView, l: Lang) {
                 ),
             ],
             projects: reference.map(|e| e.node.clone()).into_iter().collect(),
+            declared: false,
         });
     }
 }
@@ -220,6 +222,7 @@ fn read_problems(rows: &mut Vec<Row>, w: &SolutionView, l: Lang) {
             links: Vec::new(),
             actions,
             projects: target.into_iter().map(|(node, _)| node).collect(),
+            declared: false,
         });
     }
 }
@@ -280,6 +283,7 @@ fn schemas(rows: &mut Vec<Row>, w: &SolutionView, l: Lang) {
             links: Vec::new(),
             actions,
             projects: found.into_iter().map(|(node, _)| node).collect(),
+            declared: false,
         });
     }
 }

@@ -1,7 +1,9 @@
 use super::*;
 use crate::solution::board::workbench::ClaimKey;
-use crate::solution::workbench_palette::{Action, Item};
+use crate::solution::workbench_palette::{Action, Item, Shown};
 use pulse::command::ExperimentFocus;
+
+mod rows;
 
 pub(in crate::solution::board) fn native_page(loc: &Location) -> Page {
     let kind = if loc.document.is_some() {
@@ -94,6 +96,7 @@ pub(in crate::solution::board) fn palette_items(
             detail: String::new(),
             aliases: kind.title(Lang(!l.0)).into(),
             action: Action::OpenPage(kind),
+            shown: None,
         })
         .collect();
     items.extend(
@@ -101,11 +104,18 @@ pub(in crate::solution::board) fn palette_items(
             .nodes
             .iter()
             .filter(|node| node.kind == Kind::Research)
-            .map(|node| Item {
-                title: node.name.clone(),
-                detail: l.t("Project", "Projekt").into(),
-                aliases: node.id.clone(),
-                action: Action::SelectProject(node.id.clone()),
+            .map(|node| {
+                let location = Location {
+                    node: node.id.clone(),
+                    ..Default::default()
+                };
+                Item {
+                    title: node.name.clone(),
+                    detail: l.t("Project", "Projekt").into(),
+                    aliases: node.id.clone(),
+                    action: Action::OpenProjected(Page::Workspace(PageKind::Project, location)),
+                    shown: Some(rows::project(l, w, &node.id, &node.name)),
+                }
             }),
     );
     items.extend(w.view.documents.iter().map(|(key, doc)| {
@@ -121,6 +131,7 @@ pub(in crate::solution::board) fn palette_items(
             detail: format!("{project} · {} / {}", doc.repo, doc.path),
             aliases: key.clone(),
             action: Action::OpenDocument(key.clone()),
+            shown: None,
         }
     }));
     for experiment in w.view.experiments.values() {
@@ -137,11 +148,17 @@ pub(in crate::solution::board) fn palette_items(
                 Some(stands) => format!("{detail} · {stands}"),
                 None => detail.clone(),
             };
+            let shown = rows::page(l, experiment, &page);
+            let mut aliases = format!("{} · {}", key.label(), page.kind().title(Lang(!l.0)));
+            if let Some(shown) = &shown {
+                aliases = format!("{aliases} · {}", shown.label);
+            }
             items.push(Item {
                 title: page.title(l, w),
                 detail,
-                aliases: format!("{} · {}", key.label(), page.kind().title(Lang(!l.0))),
+                aliases,
                 action: Action::OpenProjected(page),
+                shown,
             })
         };
         append(Page::Claim(key.clone()));
@@ -159,6 +176,7 @@ pub(in crate::solution::board) fn palette_items(
             append(Page::Run(key.clone(), target));
         }
     }
+    items.extend(rows::records(w, l));
     items.extend(points(w, l));
     for (english, polish, action) in [
         ("Settings", "Ustawienia", Action::OpenSettings),
@@ -169,6 +187,7 @@ pub(in crate::solution::board) fn palette_items(
             detail: String::new(),
             aliases: l.t(polish, english).into(),
             action,
+            shown: None,
         });
     }
     items
@@ -207,6 +226,7 @@ fn points(w: &SolutionView, l: Lang) -> Vec<Item> {
                 title: id.clone(),
                 detail: format!("{project} · {} · {value}{over}", experiment.id),
                 aliases: String::new(),
+                shown: None,
                 action: Action::OpenPoint(Page::Workspace(
                     PageKind::Data,
                     Location {

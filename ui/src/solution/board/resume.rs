@@ -1,5 +1,11 @@
 //! Durable pointers into a live workspace. Preferences carry only navigation and source identities.
+use super::page_sections::section;
 use super::*;
+use crate::icons::Icon;
+use crate::solution::look::{
+    self,
+    columns::{columns, Width},
+};
 use pulse::command::{ExperimentFocus, Location};
 
 #[cfg(test)]
@@ -341,100 +347,141 @@ pub(super) fn start(
     target: Option<&Page>,
     changes: Option<&Changes>,
     basis: &Basis,
-    head: impl FnOnce(&mut Ui),
+    head: impl FnOnce(&mut Ui, &mut dyn FnMut(&mut Ui)),
 ) -> Option<(Page, egui::Id)> {
-    crate::widgets::record_title(ui, PageKind::Start.title(l));
-    ui.weak(format!(
-        "{} / {}",
-        w.manifest.lab_id, w.manifest.solution_id
-    ));
     let mut next = None;
-    if let Some(page) = target {
-        let label = format!(
-            "{} · {}",
-            l.t("Continue where you left off", "Wznów pracę"),
-            page.title(l, w)
-        );
-        let button = widgets::reveal_focus(ui.button(label));
-        if button.clicked() {
-            next = Some((page.clone(), button.id));
-        }
-    } else {
-        ui.weak(l.t(
-            "No place to continue from is saved yet",
-            "Nie zapisano jeszcze miejsca, od którego można wznowić",
-        ));
-    }
-    head(ui);
-    card(ui, l.t("What changed", "Co się zmieniło"), |ui| {
-        if let Some(changes) = changes {
-            ui.weak(basis.title(l));
-            ui.label(format!(
-                "{} · {} / {}",
-                l.t(
-                    "Changed sources and affected projects",
-                    "Zmienione źródła i objęte projekty"
-                ),
-                changes.repositories.len(),
-                changes.affected.len()
-            ));
-            if changes.manifest_changed {
-                ui.label(l.t(
-                    "Solution manifest changed",
-                    "Zmieniono manifest rozwiązania",
-                ));
-            }
-            let projects = widgets::page_with_labels(
-                ui,
-                "start-affected",
-                changes.affected.len(),
-                l.t("Previous projects", "Poprzednie projekty"),
-                l.t("Next projects", "Następne projekty"),
+    head(ui, &mut |ui| {
+        if let Some(page) = target {
+            let label = format!(
+                "{} · {}",
+                l.t("Continue where you left off", "Wznów pracę"),
+                page.title(l, w)
             );
-            for name in &changes.affected[projects] {
-                ui.label(explorer::title(l, w, &TreeTarget::Study(name.clone())));
-            }
-            let repositories = widgets::page_with_labels(
-                ui,
-                "start-repositories",
-                changes.repositories.len(),
-                l.t("Previous sources", "Poprzednie źródła"),
-                l.t("Next sources", "Następne źródła"),
-            );
-            for repo in &changes.repositories[repositories] {
-                let paths = changes.files.get(repo).map_or(&[][..], Vec::as_slice);
-                let title = format!(
-                    "{repo} · {} · {}",
-                    l.t("Changed files", "Zmienione pliki"),
-                    paths.len()
-                );
-                ui.push_id(repo, |ui| {
-                    if paths.is_empty() {
-                        ui.label(title);
-                    } else {
-                        ui.collapsing(title, |ui| {
-                            let files = widgets::page_with_labels(
-                                ui,
-                                "start-files",
-                                paths.len(),
-                                l.t("Previous files", "Poprzednie pliki"),
-                                l.t("Next files", "Następne pliki"),
-                            );
-                            for path in &paths[files] {
-                                ui.label(path);
-                            }
-                        });
-                    }
-                });
-            }
-        } else if *basis == Basis::Unavailable {
-            ui.weak(basis.title(l));
+            look::row::tools(ui, |ui| {
+                let words = l.t("Continue where you left off", "Wznów pracę");
+                let button = look::button(ui, words, look::ButtonStyle::Primary);
+                // The page it opens stays in the name.
+                let enabled = button.enabled();
+                button
+                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &label));
+                if button.clicked() {
+                    next = Some((page.clone(), button.id));
+                }
+                ui.weak(format!("{} {}", l.t("Opens", "Otwiera"), page.title(l, w)));
+            });
         } else {
             ui.weak(l.t(
-                "No visit or previous read to compare yet",
-                "Brak wizyty lub poprzedniego odczytu do porównania",
+                "No place to continue from is saved yet",
+                "Nie zapisano jeszcze miejsca, od którego można wznowić",
             ));
         }
     });
+    let halves = [Width::Share(1.0), Width::Share(1.0)];
+    columns(ui, &halves, 18.0, |ui, column| {
+        if column == 0 {
+            left_off(ui, l, w, target);
+        } else {
+            since(ui, l, w, changes, basis);
+        }
+    });
     next
+}
+
+fn left_off(ui: &mut Ui, l: Lang, w: &SolutionView, target: Option<&Page>) {
+    let title = l.t("Where you left off", "Gdzie skończyłeś");
+    section(ui, title, Icon::History);
+    look::card(ui, Some(Icon::History), title, None, |ui| {
+        if let Some(page) = target {
+            let last = l.t("Last page", "Ostatnia strona");
+            look::key_value(ui, last, &page.title(l, w), |_| {});
+            // No run of a check carries a time.
+            let check = l.t("Last check", "Ostatnie sprawdzenie");
+            let absent = l.t("not written down", "nie zapisano");
+            look::key_value(ui, check, absent, |_| {});
+            ui.weak(format!("{}/{}", w.manifest.lab_id, w.manifest.solution_id));
+        } else {
+            ui.weak(l.t("No page is saved yet", "Nie zapisano jeszcze strony"));
+        }
+    });
+}
+
+fn since(ui: &mut Ui, l: Lang, w: &SolutionView, changes: Option<&Changes>, basis: &Basis) {
+    let title = l.t("Since you last looked", "Od ostatniego przeglądu");
+    let count = changes.map(|changes| changes.repositories.len());
+    section(ui, title, Icon::Refresh);
+    look::card(ui, Some(Icon::Refresh), title, count, |ui| {
+        look::label(ui, l.t("What changed", "Co się zmieniło"));
+        what_changed(ui, l, w, changes, basis);
+    });
+}
+
+fn what_changed(ui: &mut Ui, l: Lang, w: &SolutionView, changes: Option<&Changes>, basis: &Basis) {
+    if let Some(changes) = changes {
+        ui.weak(basis.title(l));
+        ui.label(format!(
+            "{} · {} / {}",
+            l.t(
+                "Changed sources and affected projects",
+                "Zmienione źródła i objęte projekty"
+            ),
+            changes.repositories.len(),
+            changes.affected.len()
+        ));
+        if changes.manifest_changed {
+            ui.label(l.t(
+                "Solution manifest changed",
+                "Zmieniono manifest rozwiązania",
+            ));
+        }
+        let projects = widgets::page_with_labels(
+            ui,
+            "start-affected",
+            changes.affected.len(),
+            l.t("Previous projects", "Poprzednie projekty"),
+            l.t("Next projects", "Następne projekty"),
+        );
+        for name in &changes.affected[projects] {
+            ui.label(explorer::title(l, w, &TreeTarget::Study(name.clone())));
+        }
+        let repositories = widgets::page_with_labels(
+            ui,
+            "start-repositories",
+            changes.repositories.len(),
+            l.t("Previous sources", "Poprzednie źródła"),
+            l.t("Next sources", "Następne źródła"),
+        );
+        for repo in &changes.repositories[repositories] {
+            let paths = changes.files.get(repo).map_or(&[][..], Vec::as_slice);
+            let title = format!(
+                "{repo} · {} · {}",
+                l.t("Changed files", "Zmienione pliki"),
+                paths.len()
+            );
+            ui.push_id(repo, |ui| {
+                if paths.is_empty() {
+                    ui.label(title);
+                } else {
+                    ui.collapsing(title, |ui| {
+                        let files = widgets::page_with_labels(
+                            ui,
+                            "start-files",
+                            paths.len(),
+                            l.t("Previous files", "Poprzednie pliki"),
+                            l.t("Next files", "Następne pliki"),
+                        );
+                        for path in &paths[files] {
+                            ui.label(path);
+                        }
+                    });
+                }
+            });
+        }
+    } else if *basis == Basis::Unavailable {
+        ui.weak(basis.title(l));
+    } else {
+        ui.weak(l.t(
+            "No visit or previous read to compare yet",
+            "Brak wizyty lub poprzedniego odczytu do porównania",
+        ));
+    }
 }

@@ -4,6 +4,13 @@ Makieta zawiera 41 stanów widoku i 9 scenariuszy. Poniżej jest 40 prac wdroże
 
 [Audyt pokrycia makiety w Rust](docs/WORKBENCH-MOCKUP-GAPS-PL.md) zawiera status każdej pozycji, różnice w poszczególnych stanach, przebiegi odbiorowe i luki w komendach.
 
+### Wygląd i układ według makiety (2026-12-25)
+
+- **Zrobione.** Wspólne części wyglądu (`ui/src/solution/look`) i nowa rama okna; strony, panele i menu „More” korzystają z nich. Obrazy testowe obejmują 39 z 41 stanów makiety.
+- **Zostaje, wady.** Pusty panel Records; „2 steps of the claim” zamiast 8 w Files; nachodzące karty nakładki części okna; ucięte nazwy dolnych zakładek; podwójny wpis w palecie komend; ikona ✓ przy wyniku podważającym tezę.
+- **Zostaje, różnice.** Wyszukiwanie bez „Where is this used?”, mapa bez filtrów, układ Checks, podgląd bez przycisku otwarcia. Pełna lista: [audyt](docs/WORKBENCH-MOCKUP-GAPS-PL.md).
+- **Do sprawdzenia.** Świeże obrazy Start, hover, review i stale oraz karta przy odsyłaczu F-057.
+
 ### Batch 1 · Przegląd laboratorium i projektu
 
 - **17 · Laboratorium.** Start prowadzi do listy projektów z pytaniami, licznikami, ostatnimi przebiegami w zadeklarowanej kolejności, przekroczeniami progów oraz odsyłaczami do niedostępnych źródeł.

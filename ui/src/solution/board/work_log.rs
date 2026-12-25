@@ -43,6 +43,8 @@ pub(super) struct Line {
     pub source: String,
     pub revision: Option<String>,
     pub page: Option<Page>,
+    /// What a file says happened; PULSE did not see it.
+    pub declared: bool,
 }
 
 impl Line {
@@ -53,6 +55,7 @@ impl Line {
             source: source.into(),
             revision: None,
             page: None,
+            declared: false,
         }
     }
 
@@ -237,7 +240,7 @@ fn evaluated(l: Lang, w: &SolutionView, experiment: &Experiment, lines: &mut Vec
             );
             let runs: Vec<_> = history.runs.iter().map(|run| run.id.as_str()).collect();
             if !runs.is_empty() {
-                lines.push(Line::new(
+                let note = Line::new(
                     Tag::Note,
                     format!(
                         "{} {}. {}",
@@ -246,7 +249,11 @@ fn evaluated(l: Lang, w: &SolutionView, experiment: &Experiment, lines: &mut Vec
                         l.t("PULSE did not run them.", "PULSE ich nie uruchamiał.")
                     ),
                     source(&record.path),
-                ));
+                );
+                lines.push(Line {
+                    declared: true,
+                    ..note
+                });
             }
         }
         Some(HistoryProjection::Unavailable { reason }) => lines.push(Line::new(
@@ -381,10 +388,6 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             scope: &b.scope,
         },
     );
-    ui.weak(l.t(
-        "No time is shown unless one is recorded. Reading and calculating come first, then records opened, then the check database, then the review journal. The check database records the order within a task, not between tasks.",
-        "Czas widać tylko tam, gdzie go zapisano. Najpierw odczyty i obliczenia, potem otwarte rekordy, baza sprawdzeń i dziennik ocen. Baza sprawdzeń zapisuje kolejność w obrębie zadania, nie między zadaniami.",
-    ));
     if tasks.is_none() {
         ui.weak(l.t(
             "No check database is open, so its actions are not listed.",
@@ -402,19 +405,36 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         .skip(range.start)
     {
         ui.push_id(index, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(format!("[{}]", line.tag.title(l)));
-                ui.label(&line.text);
-            });
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(&line.source);
-                if let Some(revision) = &line.revision {
-                    identifier(ui, l.t("Revision", "Wersja"), revision);
-                }
-                if let Some(page) = line.page {
-                    b.utility_link(ui, Panel::Log, l.t("Open", "Otwórz"), page);
-                }
-            });
+            entry(b, ui, line);
+            crate::solution::look::hairline(ui);
         });
     }
+    ui.weak(l.t(
+        "No time is shown unless one is recorded. Reading and calculating come first, then records opened, then the check database, then the review journal. The check database records the order within a task, not between tasks.",
+        "Czas widać tylko tam, gdzie go zapisano. Najpierw odczyty i obliczenia, potem otwarte rekordy, baza sprawdzeń i dziennik ocen. Baza sprawdzeń zapisuje kolejność w obrębie zadania, nie między zadaniami.",
+    ));
+}
+
+/// One thing that happened: what kind, what it says, where from and its fingerprint.
+fn entry(b: &mut Board<'_>, ui: &mut Ui, line: Line) {
+    let l = b.l;
+    ui.horizontal_wrapped(|ui| {
+        let tag = egui::RichText::new(format!("[{}]", line.tag.title(l)));
+        let font = crate::solution::look::mono(11.0);
+        ui.label(tag.font(font).color(theme::TEXT_3()));
+        ui.label(&line.text);
+        ui.weak(&line.source);
+        if let Some(revision) = &line.revision {
+            ui.weak(l.t("Revision", "Wersja"));
+            let short: String = revision.chars().take(18).collect();
+            crate::widgets::copy_identifier(ui, short, revision);
+        }
+        if line.declared {
+            let words = l.t("only described", "tylko opisane");
+            crate::solution::look::origin(ui, crate::solution::look::Origin::Declared, words);
+        }
+        if let Some(page) = line.page {
+            b.utility_link(ui, Panel::Log, l.t("Open", "Otwórz"), page);
+        }
+    });
 }

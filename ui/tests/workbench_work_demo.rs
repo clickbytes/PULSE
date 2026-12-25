@@ -49,7 +49,7 @@ fn workbench(width: f32) -> Window {
 #[test]
 fn example_work_panel_opens_followups_and_retains_deferred_results() {
     let mut h = workbench(1440.);
-    click(&mut h, "AI at work panel");
+    click(&mut h, "Panel tab · AI at work");
     h.get_by_label("1 needs your decision");
     h.get_by_label("AI example · 1 awaiting your decision");
     click(&mut h, "Compare the experiments");

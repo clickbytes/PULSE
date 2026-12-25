@@ -1,4 +1,5 @@
 use super::*;
+use crate::solution::look::{self, Ink};
 use pulse::command::Location;
 mod palette;
 pub(super) use palette::{context, native_page, palette_items, preview};
@@ -11,13 +12,33 @@ impl Board<'_> {
         out: &mut Option<Page>,
     ) {
         let rows = lists.dashboard(self.w, &self.scope_node, &self.scope);
+        let title = self.title(&self.scope_node);
+        crate::solution::look::label(ui, &format!("{} · {title}", self.l.t("Records", "Rekordy")));
+        if rows.groups.is_empty() {
+            crate::solution::look::empty(
+                ui,
+                self.l.t(
+                    "No records are written here. Claims and results from the lab files are in the Lab tree.",
+                    "Nie zapisano tu rekordów. Tezy i wyniki z plików laboratorium są w drzewie Lab.",
+                ),
+            );
+            return;
+        }
         for (group, records) in
             &rows.groups[widgets::page(ui, self.l, "records-groups", rows.groups.len())]
         {
-            ui.collapsing(self.l.kind(group), |ui| {
+            let count = records.len().to_string();
+            let kind = self.l.kind(group);
+            crate::solution::look::view_pane::show(ui, group, &kind, Some(&count), false, |ui| {
                 for key in &records[widgets::page(ui, self.l, group, records.len())] {
                     let doc = &self.w.view.documents[key];
-                    if widgets::reveal_focus(ui.button(self.label(doc))).clicked() {
+                    let label = self.label(doc);
+                    let mut row = crate::solution::look::result_row::ResultRow::new(&label);
+                    row.icon = Some((
+                        crate::icons::Icon::Evidence,
+                        crate::solution::look::Ink::Other,
+                    ));
+                    if crate::solution::look::result_row::result_row(ui, &row).clicked() {
                         *out = Some(Page::Workspace(
                             PageKind::Record,
                             Location {
@@ -81,7 +102,7 @@ impl Board<'_> {
                     self.resume_target.as_ref(),
                     self.start_changes,
                     self.start_basis,
-                    |ui| wanted = start_summary::show(ui, l, &summary),
+                    |ui, back| wanted = start_summary::show(ui, l, &summary, back),
                 ) {
                     self.page_out = Some(page);
                 }
@@ -116,7 +137,7 @@ impl Board<'_> {
             }
             PageKind::Graph => {
                 let w = self.w;
-                crate::widgets::record_title(ui, kind.title(l));
+                look::page_title(ui, "", kind.title(l), |_| {});
                 if let Some(key) = &loc.document {
                     self.relationships_page(ui, relations::EntityKind::Document, key);
                 } else if let Some(experiment) = loc
@@ -125,7 +146,11 @@ impl Board<'_> {
                     .and_then(|focus| w.view.experiments.get(&focus.id))
                 {
                     map_page::show(self, ui, experiment);
-                } else {
+                } else if map_page::show_scope(self, ui, &loc.node) == 0 {
+                    ui.label(l.t(
+                        "No claim with results is loaded here, so there is no map of results and data. Below are the links written between studies.",
+                        "Nie wczytano tu tezy z wynikami, więc nie ma mapy wyników i danych. Poniżej powiązania zapisane między badaniami.",
+                    ));
                     let m = &self.w.manifest;
                     self.relationships_page(
                         ui,
@@ -138,15 +163,17 @@ impl Board<'_> {
                 if let Some(focus) = &loc.experiment {
                     if let Some(exp) = self.w.view.experiments.get(&focus.id) {
                         let (title, line) = measurements::heading(l, exp);
-                        crate::widgets::record_title(ui, &title);
-                        ui.weak(line);
-                        if let Some(page) = formula::open_button(ui, l, exp) {
+                        let mut rule = None;
+                        look::page_title(ui, &line, &title, |ui| {
+                            rule = formula::open_button(ui, l, exp);
+                        });
+                        if let Some(page) = rule {
                             self.page_out = Some(page);
                         }
                         let source = format!("{}/{}", exp.repo, exp.dataset.path);
                         if let Some(schema) = self.w.view.declared_data.get(&source) {
                             if !schema.usable {
-                                ui.colored_label(theme::AMBER(), l.t(
+                                look::notice(ui, Ink::Amber, "", l.t(
                                     "The declared schema has mismatches. Measurements use the pinned experiment contract.",
                                     "Zadeklarowany schemat ma rozbieżności. Pomiary korzystają z przypiętego kontraktu eksperymentu.",
                                 ));
@@ -184,6 +211,8 @@ impl Board<'_> {
                                 focus: cursor,
                             });
                         }
+                        // The point's own page answers this, as claim and result pages do.
+                        trust::focus_section(self, ui, focus);
                         return;
                     }
                 }

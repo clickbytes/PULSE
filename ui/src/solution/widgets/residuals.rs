@@ -1,5 +1,6 @@
 //! Signed observations. The rule supplies classification independently of the drawing scale.
 use super::*;
+use crate::solution::look;
 
 #[cfg(test)]
 mod tests;
@@ -51,75 +52,36 @@ pub(in crate::solution) fn residuals(
             .join(" / "),
         l.t("■ Over limit", "■ Przekroczenie"),
     ));
-    let (area, response) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width().max(1.), 112.),
-        egui::Sense::CLICK,
+    let xs: Vec<f64> = (0..points.len()).map(|i| i as f64).collect();
+    let values: Vec<f64> = points.iter().map(|p| p.value).collect();
+    let over: Vec<bool> = points.iter().map(|p| p.exceeds).collect();
+    let lines: Vec<(f64, String)> = limits.iter().map(|&v| (v, signed(v, unit))).collect();
+    let last = points.len() - 1;
+    let mut ticks: Vec<usize> = (0..5).map(|k| k * last / 4).collect();
+    ticks.dedup();
+    let ticks: Vec<(f64, String)> = ticks
+        .into_iter()
+        .map(|i| (i as f64, points[i].id.to_owned()))
+        .collect();
+    let drawn = look::plot(
+        ui,
+        &look::Plot {
+            name: &label,
+            xs: &xs,
+            ticks: &ticks,
+            bounds: Some((-scale, scale)),
+            series: &[look::Series {
+                name: &label,
+                values: &values,
+            }],
+            limits: &lines,
+            over: &over,
+            chosen: points.iter().position(|p| selected == Some(p.id)),
+        },
     );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &label));
-    let painter = ui.painter_at(area);
-    let stride = area.width() / points.len() as f32;
-    let at = |pos: egui::Pos2| (((pos.x - area.left()) / stride) as usize).min(points.len() - 1);
-    let hovered = response.hover_pos().map(at);
-    let zero = area.center().y;
-    let y = |v: f64| zero - (v / scale) as f32 * (area.height() / 2. - 9.);
-    for (i, p) in points.iter().enumerate() {
-        if selected == Some(p.id) || hovered == Some(i) {
-            let left = area.left() + i as f32 * stride;
-            let band = egui::Rect::from_min_max(
-                egui::pos2(left, area.top()),
-                egui::pos2(left + stride, area.bottom()),
-            );
-            let color = if selected == Some(p.id) {
-                theme::ACCENT_TEXT().gamma_multiply(0.20)
-            } else {
-                ui.visuals().text_color().gamma_multiply(0.13)
-            };
-            painter.rect_filled(band, 2., color);
-        }
-    }
-    painter.hline(area.x_range(), zero, (1., ui.visuals().weak_text_color()));
-    for threshold in limits {
-        let mut x = area.left();
-        while x < area.right() {
-            painter.hline(
-                x..=(x + 5.).min(area.right()),
-                y(threshold),
-                (1.5, theme::AMBER()),
-            );
-            x += 9.;
-        }
-    }
-    let marker = (stride * 0.28).clamp(1.0, 4.);
-    for (i, p) in points.iter().enumerate() {
-        let x = area.left() + (i as f32 + 0.5) * stride;
-        let tip = egui::pos2(x, y(p.value));
-        let color = if p.exceeds {
-            theme::ROSE()
-        } else {
-            theme::ACCENT()
-        };
-        painter.line_segment(
-            [egui::pos2(x, zero), tip],
-            ((stride * 0.48).clamp(1., 7.), color),
-        );
-        if p.exceeds {
-            painter.rect_filled(
-                egui::Rect::from_center_size(tip, egui::Vec2::splat(marker * 2.)),
-                0.,
-                color,
-            );
-        } else {
-            painter.circle_filled(tip, marker.min(2.5), color);
-        }
-        if selected == Some(p.id) {
-            painter.circle_stroke(tip, marker + 2.5, (2., ui.visuals().text_color()));
-        } else if hovered == Some(i) {
-            painter.circle_stroke(tip, marker + 1.5, (1., ui.visuals().text_color()));
-        }
-    }
-    if let Some(i) = hovered {
+    if let Some(i) = drawn.hovered {
         let p = &points[i];
-        response.clone().on_hover_ui(|ui| {
+        drawn.response.on_hover_ui(|ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label(egui::RichText::new(p.id).font(crate::widgets::id_font()));
                 ui.label(&p.signed_value);
@@ -131,10 +93,7 @@ pub(in crate::solution) fn residuals(
             });
         });
     }
-    response
-        .interact_pointer_pos()
-        .filter(|_| response.clicked())
-        .map(at)
+    drawn.picked
 }
 
 pub(in crate::solution) fn signed(value: f64, unit: &str) -> String {

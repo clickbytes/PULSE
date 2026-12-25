@@ -1,3 +1,4 @@
+mod menu_line;
 use eframe::egui::{self, Key, Modifiers};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -38,6 +39,7 @@ fn wait_for(h: &mut Window, ready: impl Fn(&Window) -> bool, description: &str) 
 }
 
 fn click(h: &mut Window, label: &str) {
+    menu_line::reveal(h, label);
     h.get_by_label(label).scroll_to_me();
     h.run();
     h.get_by_label(label).click();
@@ -90,7 +92,7 @@ fn start_lab_and_project_reach_the_exact_finding_and_run() {
     let mut h = seed(1440.);
     click(&mut h, "Open start page");
     click(&mut h, "Lab overview");
-    h.get_by_label("Research projects · 2");
+    h.get_by_label("2 projects · 2 folders found");
     h.query_all_by_label("Open project").next().unwrap().click();
     h.run();
     use egui::accesskit::Role;
@@ -213,10 +215,12 @@ fn declared_schema_opens_from_the_tree_and_explains_mismatches() {
         .is_some());
 
     click(&mut h, "Files");
+    click(&mut h, "Find panel");
     h.get_by_label("Filter tree").focus();
     h.run();
     h.event(egui::Event::Text("valid.csv".into()));
     h.run();
+    click(&mut h, "Lab panel");
     h.query_all_by_label("valid.csv").next().unwrap().focus();
     h.run();
     click(&mut h, "Declared data schema · Temperature scan");
@@ -275,25 +279,27 @@ fn committed_record_uses_a_workbench_tab_and_the_same_navigation_history() {
 fn project_return_restores_the_claim_and_selection() {
     let mut h = seed(1440.);
     tree_open(&mut h, "C-017@2");
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     h.get_by_label("Claim · SEED");
     tree_open(&mut h, "SYNAPSE");
-    assert!(h.query_by_label("Revision 2").is_none());
+    assert!(h.query_by_label("Claim C-017, version 2").is_none());
     tree_open(&mut h, "SEED");
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     h.get_by_label("Claim · SEED");
     assert_eq!(h.query_all_by_label("Claim tab · C-017@2").count(), 1);
     palette(&mut h, Modifiers::COMMAND, "SYNAPSE");
-    assert!(h.query_by_label("Revision 2").is_none());
+    assert!(h.query_by_label("Claim C-017, version 2").is_none());
+    // The palette row "SEED · Project" opens the project page, not the claim left behind.
     palette(&mut h, Modifiers::COMMAND, "SEED");
-    h.get_by_label("Revision 2");
+    assert!(h.query_by_label("Claim C-017, version 2").is_none());
+    h.get_by_label("Tab · Project");
 }
 
 #[test]
 fn palette_finds_the_exact_claim_from_the_lab() {
     let mut h = seed(1440.);
     palette(&mut h, Modifiers::COMMAND, "C-017");
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     palette(&mut h, Modifiers::COMMAND, "F-057");
     h.get_by_label("Declared finding");
     h.get_by_label("Challenges · C-017@2");
@@ -324,12 +330,16 @@ fn command_palette_controls_split_and_panels() {
     click(&mut h, "Close split");
     assert!(h.query_by_label("Activate pane").is_none());
 
-    click(&mut h, "Needs attention panel");
-    h.get_by_label("No source issues in this read");
-    click(&mut h, "Needs attention panel");
-    assert!(h.query_by_label("No source issues in this read").is_none());
+    // The panel is open from the start; its head hides it and the reset brings it back.
+    h.get_by_label("Missing or broken information · 5");
+    click(&mut h, "Hide panel · Needs attention");
+    assert!(h
+        .query_by_label("Missing or broken information · 5")
+        .is_none());
+    click(&mut h, "More");
     click(&mut h, "Reset layout");
-    h.get_by_label("Search research");
+    h.get_by_label("Missing or broken information · 5");
+    h.get_by_label("By topic");
     h.get_by_label("2 of 2 folders found");
     h.get_by_label_contains("Lab checks:");
 }
@@ -340,21 +350,27 @@ fn split_follows_links_and_keeps_its_own_back_and_forward_trail() {
     tree_open(&mut h, "C-017@2");
     h.key_press_modifiers(Modifiers::COMMAND, Key::Backslash);
     h.run();
-    assert_eq!(h.query_all_by_label("Revision 2").count(), 2);
+    assert_eq!(h.query_all_by_label("Claim C-017, version 2").count(), 2);
 
+    // The results stand below the reasons, so the link may be under the edge of the pane.
+    h.query_all_by_label("F-057")
+        .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .unwrap()
+        .scroll_to_me();
+    h.run();
     h.query_all_by_label("F-057")
         .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
         .unwrap()
         .click();
     h.run();
     assert!(
-        h.get_by_label("Revision 2").rect().left()
+        h.get_by_label("Claim C-017, version 2").rect().left()
             < h.get_by_label("Declared finding").rect().left()
     );
     h.get_by_label("Open run · RUN-041");
 
     click(&mut h, "Pane back");
-    assert_eq!(h.query_all_by_label("Revision 2").count(), 2);
+    assert_eq!(h.query_all_by_label("Claim C-017, version 2").count(), 2);
     assert!(h.query_by_label("Declared finding").is_none());
     assert!(h
         .query_all_by_label("F-057")
@@ -366,7 +382,7 @@ fn split_follows_links_and_keeps_its_own_back_and_forward_trail() {
     click(&mut h, "Activate pane");
     assert!(
         h.get_by_label("Declared finding").rect().left()
-            < h.get_by_label("Revision 2").rect().left()
+            < h.get_by_label("Claim C-017, version 2").rect().left()
     );
 }
 
@@ -383,7 +399,9 @@ fn claim_uses_show_the_relations_of_the_exact_revision() {
     h.query_all_by_label("F-057")
         .find(|node| node.rect().left() >= graph_left)
         .expect("finding in graph")
-        .click();
+        .focus();
+    h.run();
+    h.key_press(Key::Enter);
     h.run();
     h.get_by_label("Challenges · C-017@2");
     click(&mut h, "Back");
@@ -398,13 +416,13 @@ fn compact_workbench_explains_split_and_keeps_the_claim_open() {
     let mut h = seed(780.);
     h.key_press_modifiers(Modifiers::COMMAND, Key::B);
     h.run();
-    h.get_by_label("Search research");
+    h.get_by_label("By topic");
     tree_open(&mut h, "C-017@2");
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     h.key_press_modifiers(Modifiers::COMMAND, Key::Backslash);
     h.run();
     h.get_by_label("Splitting needs a wider window.");
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     assert!(h.query_by_label("Activate pane").is_none());
 }
 

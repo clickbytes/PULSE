@@ -45,6 +45,15 @@ pub enum Icon {
     Check,
     Link,
     Grid,
+    Back,
+    Forward,
+    Refresh,
+    Settings,
+    More,
+    Expand,
+    Shrink,
+    Minus,
+    CollapseAll,
 }
 
 struct Def {
@@ -261,6 +270,55 @@ const DEFS: &[Def] = &[
         "layout-grid",
         r#"<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>"#,
     ),
+    def(
+        Icon::Back,
+        "back",
+        "arrow-left",
+        r#"<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>"#,
+    ),
+    def(
+        Icon::Forward,
+        "forward",
+        "arrow-right",
+        r#"<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>"#,
+    ),
+    def(
+        Icon::Refresh,
+        "refresh",
+        "refresh-cw",
+        r#"<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>"#,
+    ),
+    def(
+        Icon::Settings,
+        "settings",
+        "settings",
+        r#"<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051 a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>"#,
+    ),
+    def(
+        Icon::More,
+        "more",
+        "ellipsis",
+        r#"<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>"#,
+    ),
+    def(
+        Icon::Expand,
+        "expand",
+        "maximize",
+        r#"<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>"#,
+    ),
+    def(
+        Icon::Shrink,
+        "shrink",
+        "minimize",
+        r#"<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>"#,
+    ),
+    def(Icon::Minus, "minus", "minus", r#"<path d="M5 12h14"/>"#),
+    def(
+        Icon::CollapseAll,
+        "collapse all",
+        "chevrons-down-up",
+        r#"<path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/>"#,
+    ),
 ];
 
 impl Icon {
@@ -298,6 +356,15 @@ impl Icon {
         Icon::Check,
         Icon::Link,
         Icon::Grid,
+        Icon::Back,
+        Icon::Forward,
+        Icon::Refresh,
+        Icon::Settings,
+        Icon::More,
+        Icon::Expand,
+        Icon::Shrink,
+        Icon::Minus,
+        Icon::CollapseAll,
     ];
 
     fn def(self) -> &'static Def {

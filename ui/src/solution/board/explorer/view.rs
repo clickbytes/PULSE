@@ -1,13 +1,24 @@
+mod describe;
+mod marks;
+mod on_page;
 mod rows;
 mod signals;
 #[cfg(test)]
 mod tests;
 
 use super::*;
+use crate::solution::look::{
+    legend::legend,
+    segmented,
+    sign::Sign,
+    tree::{tree_item, TreeItem},
+    Ink,
+};
+use crate::solution::workbench_layout::{take_tree_tool, TreeTool};
+pub(in crate::solution::board) use marks::Attention;
 use rows::{locate, passes_filter, Row, VisibleRows};
 
 const PAGE_SIZE: usize = 32;
-const DISCLOSURE_SIZE: f32 = 20.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 enum Mode {
@@ -105,6 +116,9 @@ pub(in crate::solution::board) struct State {
     filter_cleared: bool,
     seek: String,
     last_seek: Option<f64>,
+    pub(in crate::solution::board) attention: Attention,
+    /// The height of what stands under the rows, measured when last drawn.
+    below: f32,
 }
 
 struct TreeProjection {
@@ -307,7 +321,10 @@ impl State {
             .find(|node| node.id == w.manifest.entry && node.kind == Kind::Group)
             .map_or(w.manifest.lab_id.as_str(), |node| node.name.as_str());
         let lab = ui
-            .button(lab_title)
+            .add(
+                egui::Button::new(crate::theme::heading(lab_title, crate::theme::size::BODY()))
+                    .frame(false),
+            )
             .accessible_name(l.t("Open lab overview", "Otwórz przegląd laboratorium"))
             .on_hover_text(PageKind::Lab.title(l));
         if std::mem::take(&mut self.focus_lab) {
@@ -332,42 +349,27 @@ impl State {
         } else {
             format!("{projects} projects · {found} of {total} folders found")
         });
-        ui.weak(l.t(
-            "! folder missing · Limit: over the limit",
-            "! brak folderu · Próg: ponad limitem",
-        ));
         let mut switched = false;
         let mut context = None;
-        ui.horizontal_wrapped(|ui| {
-            for mode in [Mode::Topic, Mode::Files] {
-                if ui
-                    .selectable_label(self.mode == mode, mode.title(l))
-                    .clicked()
-                    && self.mode != mode
-                {
-                    let (target, project) = self.switch_mode(w, mode, selected);
-                    context = project;
-                    if let Some(target) = target {
-                        intent = Some(Intent::Select(target));
-                    }
-                    switched = true;
+        let modes = [Mode::Topic, Mode::Files];
+        if let Some(chosen) = segmented(ui, &modes.map(|mode| mode.title(l)), self.mode.index()) {
+            if self.mode != modes[chosen] {
+                let (target, project) = self.switch_mode(w, modes[chosen], selected);
+                context = project;
+                if let Some(target) = target {
+                    intent = Some(Intent::Select(target));
                 }
+                switched = true;
             }
-        });
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .small_button(l.t("Reveal active page", "Pokaż otwartą stronę"))
-                .clicked()
-            {
+        }
+        match take_tree_tool(ui.ctx()).filter(|_| ui.is_enabled()) {
+            Some(TreeTool::Reveal) => {
                 if let Some(target) = self.reveal(w, active, l) {
                     intent = Some(Intent::Select(target));
                     ui.ctx().request_repaint();
                 }
             }
-            if ui
-                .small_button(l.t("Collapse all", "Zwiń wszystko"))
-                .clicked()
-            {
+            Some(TreeTool::Collapse) => {
                 let view = &mut self.views[self.mode.index()];
                 view.branches = Arc::default();
                 view.collapse_all = true;
@@ -375,13 +377,79 @@ impl State {
                 view.page = 0;
                 self.filter_cleared = false;
             }
-        });
+            None => {}
+        }
         if self.filter_cleared {
             ui.weak(l.t(
                 "Tree filter cleared to reveal the row",
                 "Wyczyszczono filtr, aby pokazać wiersz",
             ));
         }
+        let filter = self.views[self.mode.index()].filter.clone();
+        if !filter.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.weak(format!(
+                    "{}: “{filter}”",
+                    l.t("Filtered in Find", "Filtr z widoku Znajdź")
+                ));
+                if ui
+                    .small_button(l.t("Clear tree filter", "Wyczyść filtr drzewa"))
+                    .clicked()
+                {
+                    let view = &mut self.views[self.mode.index()];
+                    view.filter.clear();
+                    view.page = 0;
+                }
+            });
+        }
+        let top = ui.cursor().top();
+        let visible = (ui.clip_rect().bottom() - top - self.below).max(96.0);
+        intent = self.listing(
+            ui,
+            l,
+            w,
+            selected,
+            changes,
+            (switched, context),
+            visible,
+            intent,
+        );
+        let under = ui.cursor().top();
+        legend(
+            ui,
+            &[
+                (Sign::Tension, Ink::Claim, l.t("to decide", "do decyzji")),
+                (
+                    Sign::Above,
+                    Ink::Rose,
+                    l.t("over the limit", "ponad limitem"),
+                ),
+                (
+                    Sign::Missing,
+                    Ink::Amber,
+                    l.t("folder missing", "brak folderu"),
+                ),
+                (Sign::Changed, Ink::Blue, l.t("changed", "zmienione")),
+            ],
+        );
+        on_page::show(ui, l);
+        let below = ui.cursor().top() - under + ui.spacing().item_spacing.y;
+        if (below - self.below).abs() > 0.5 {
+            self.below = below;
+            ui.ctx().request_repaint();
+        }
+        intent
+    }
+
+    /// The tree filter and, while something is typed, the matching rows; drawn in Find.
+    pub fn find(
+        &mut self,
+        ui: &mut Ui,
+        l: Lang,
+        w: &SolutionView,
+        selected: Option<&TreeTarget>,
+        changes: Option<&Changes>,
+    ) -> Option<Intent> {
         let mode = self.mode;
         self.roots(mode, w);
         let view = &mut self.views[mode.index()];
@@ -400,6 +468,26 @@ impl State {
             view.page = 0;
             self.filter_cleared = false;
         }
+        if self.views[mode.index()].filter.is_empty() {
+            return None;
+        }
+        self.listing(ui, l, w, selected, changes, (false, None), 240.0, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn listing(
+        &mut self,
+        ui: &mut Ui,
+        l: Lang,
+        w: &SolutionView,
+        selected: Option<&TreeTarget>,
+        changes: Option<&Changes>,
+        (switched, context): (bool, Option<RowKey>),
+        height: f32,
+        mut intent: Option<Intent>,
+    ) -> Option<Intent> {
+        let mode = self.mode;
+        self.roots(mode, w);
         let rows = self.visible_rows(mode, l);
         let signals = &self.projections[mode.index()]
             .as_ref()
@@ -458,18 +546,13 @@ impl State {
         let mut peek_target = None;
         let first = view.page * PAGE_SIZE;
         let last = first.saturating_add(PAGE_SIZE).min(rows.len());
-        let window = ui.ctx().content_rect();
-        let height: f32 = if window.width() < crate::NARROW_WIDTH {
-            280.0
-        } else {
-            360.0
-        };
-        let height = height.min((window.height() - 230.0).max(96.0));
         egui::ScrollArea::vertical()
             .id_salt(("workbench-tree-rows", mode.index()))
             .max_height(height)
-            .auto_shrink([false, true])
+            .auto_shrink([false, ui.ctx().content_rect().width() < crate::NARROW_WIDTH])
             .show(ui, |ui| {
+                // The lines of the levels run unbroken from row to row.
+                ui.spacing_mut().item_spacing.y = 0.0;
                 for index in first..last {
                     let row = rows
                         .get(index)
@@ -482,87 +565,73 @@ impl State {
                         mode.index(),
                         format!("{:?}", row.key),
                     ));
-                    let response = ui
+                    let (response, turned) = ui
                         .scope_builder(egui::UiBuilder::new().scope_id(row_id), |ui| {
-                            ui.horizontal(|ui| {
-                                ui.add_space(row.key.0.len().saturating_sub(1).min(5) as f32 * 8.);
-                                let label = row.node.label(l);
-                                if row.node.children.is_empty() {
-                                    ui.add_space(DISCLOSURE_SIZE);
-                                } else {
-                                    let verb = if open {
-                                        l.t("Collapse", "Zwiń")
-                                    } else {
-                                        l.t("Expand", "Rozwiń")
-                                    };
-                                    let chevron = crate::icons::image_sized(
-                                        crate::widgets::chevron_icon(open),
-                                        theme::TEXT_3(),
-                                        12.0,
-                                    );
-                                    if ui
-                                        .add(
-                                            egui::Button::image(chevron)
-                                                .min_size(egui::Vec2::splat(DISCLOSURE_SIZE))
-                                                .frame_when_inactive(false),
-                                        )
-                                        .accessible_name(format!("{verb} {label}"))
-                                        .clicked()
-                                    {
-                                        view.set_open(row.key.clone(), !open);
-                                        ui.ctx().request_repaint();
-                                    }
-                                }
-                                let code = row.node.code.as_ref().map(|id| id.replace('@', " v"));
-                                let mut data = crate::widgets::TreeRow::new(label);
-                                data.detail_below = code.as_deref();
-                                data.truncate_label = true;
-                                data.selected = selected == Some(&row.node.target)
-                                    && selected_row == Some(index);
-                                data.icon = Some((icon(&row.node.target), crate::theme::TEXT_3()));
-                                data.is_id = matches!(
-                                    &row.node.target,
-                                    TreeTarget::Claim(_)
-                                        | TreeTarget::Document(_)
-                                        | TreeTarget::Finding(..)
-                                        | TreeTarget::Run(..)
-                                ) && code.is_none();
-                                let signal = signals.get(row.node, row.open).or_else(|| match &row
-                                    .node
-                                    .target
-                                {
+                            let label = row.node.label(l);
+                            let verb = if open {
+                                l.t("Collapse", "Zwiń")
+                            } else {
+                                l.t("Expand", "Rozwiń")
+                            };
+                            let fold = format!("{verb} {label}");
+                            let signal = signals.get(row.node, row.open).or_else(|| {
+                                match &row.node.target {
                                     TreeTarget::Study(project)
                                         if project_status::changed(changes, project) =>
                                     {
                                         Some(signals::Signal::Changed)
                                     }
                                     _ => None,
+                                }
+                            });
+                            let marks = self.attention.marks(w, &row.node.target, signal);
+                            let code = describe::words(l, w, row.node);
+                            let unwritten = describe::missing(&row.node.target)
+                                .map(|id| format!("{} {id}", l.t("Hypothesis", "Hipoteza")));
+                            let label = unwritten.as_deref().unwrap_or(label);
+                            let (response, turned) = tree_item(
+                                ui,
+                                &TreeItem {
+                                    level: row.key.0.len().saturating_sub(1).min(8),
+                                    fold: (!row.node.children.is_empty())
+                                        .then_some((open, fold.as_str())),
+                                    icon: icon(&row.node.target),
+                                    ink: ink(&row.node.target),
+                                    name: label,
+                                    code: code.as_deref(),
+                                    marks: &marks,
+                                    selected: selected == Some(&row.node.target)
+                                        && selected_row == Some(index),
+                                    quiet: matches!(&row.node.target, TreeTarget::Group(..))
+                                        && unwritten.is_none()
+                                        || signals.get(row.node, true)
+                                            == Some(signals::Signal::Unavailable),
+                                    strong: matches!(&row.node.target, TreeTarget::Study(_)),
+                                },
+                            );
+                            let hint = row_tooltip(&row, l, signal);
+                            let has_card = thing_card::has_card(&row.node.target);
+                            // A screen reader hears the state, or what the card shows.
+                            let spoken = signal
+                                .map(|signal| signal.label(l).to_owned())
+                                .or_else(|| has_card.then(|| hint.clone()));
+                            if let Some(spoken) = spoken {
+                                ui.ctx().accesskit_node_builder(response.id, |node| {
+                                    node.set_description(spoken);
                                 });
-                                if let Some(signal) = signal {
-                                    data.pill = Some((signal.badge(l), theme::AMBER()));
-                                }
-                                let response = crate::widgets::tree_row(ui, data);
-                                let response = widgets::reveal_focus(response);
-                                let hint = row_tooltip(&row, l, signal);
-                                let has_card = thing_card::has_card(&row.node.target);
-                                // A screen reader hears the state, or what the card shows.
-                                let spoken = signal
-                                    .map(|signal| signal.label(l).to_owned())
-                                    .or_else(|| has_card.then(|| hint.clone()));
-                                if let Some(spoken) = spoken {
-                                    ui.ctx().accesskit_node_builder(response.id, |node| {
-                                        node.set_description(spoken);
-                                    });
-                                }
-                                if has_card {
-                                    response
-                                } else {
-                                    response.on_hover_text(hint)
-                                }
-                            })
-                            .inner
+                            }
+                            let response = if has_card {
+                                response
+                            } else {
+                                response.on_hover_text(hint)
+                            };
+                            (response, turned)
                         })
                         .inner;
+                    if turned {
+                        view.set_open(row.key.clone(), !open);
+                        ui.ctx().request_repaint();
+                    }
                     let restoring = self.restore_focus && current_row == Some(index);
                     if restoring {
                         response.request_focus();
@@ -764,6 +833,23 @@ fn row_tooltip(row: &Row<'_>, l: Lang, signal: Option<signals::Signal>) -> Strin
     .join("\n")
 }
 
+fn ink(target: &TreeTarget) -> Ink {
+    match target {
+        TreeTarget::Lab | TreeTarget::Study(_) => Ink::Project,
+        TreeTarget::Claim(_) => Ink::Claim,
+        TreeTarget::Question(_) => Ink::Question,
+        TreeTarget::Experiment(_) => Ink::Experiment,
+        TreeTarget::Run(..) => Ink::Run,
+        TreeTarget::Finding(..) => Ink::Finding,
+        TreeTarget::Dataset(_) | TreeTarget::DeclaredData(..) | TreeTarget::View(..) => Ink::Data,
+        TreeTarget::Binding(..)
+        | TreeTarget::Directory(..)
+        | TreeTarget::File(..)
+        | TreeTarget::Document(_) => Ink::Other,
+        TreeTarget::Group(..) => Ink::Muted,
+    }
+}
+
 fn icon(target: &TreeTarget) -> crate::icons::Icon {
     use crate::icons::Icon;
     match target {
@@ -779,6 +865,7 @@ fn icon(target: &TreeTarget) -> crate::icons::Icon {
         }
         TreeTarget::Binding(..) | TreeTarget::Directory(..) => Icon::Sources,
         TreeTarget::File(..) | TreeTarget::Document(_) => Icon::Evidence,
+        TreeTarget::Group(_, group) if group.starts_with(describe::MISSING) => Icon::Hypotheses,
         TreeTarget::Group(_, group) => match group.as_str() {
             "claims" => Icon::Claims,
             "questions" => Icon::Questions,

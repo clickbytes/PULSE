@@ -1,6 +1,13 @@
-//! The head of a project page: what is over its limit, what waits for the person, and what the
-//! project is built from. The declared records follow below it.
+//! The head of a project page: the question, what is claimed, what waits for the person, how it
+//! is tested and what it is built from. The declared records follow below it.
+use super::page_sections::section;
 use super::*;
+use crate::icons::Icon;
+use crate::solution::look::{
+    self,
+    columns::{columns, Width},
+    Ink,
+};
 use pulse::{
     command::{ExperimentFocus, Location},
     rules::SampleInput,
@@ -33,18 +40,139 @@ pub(super) fn show(
         .filter(|experiment| experiment.node == project)
         .collect();
     let mut choice = None;
-    for experiment in &experiments {
-        disputed(ui, l, experiment);
-    }
+    question(ui, l, w, project);
+    claimed(ui, l, &experiments, &mut choice);
+    decisions(ui, l, rows, project, &mut choice);
+    let halves = [Width::Share(1.0), Width::Share(1.0)];
+    columns(ui, &halves, 18.0, |ui, column| {
+        if column == 0 {
+            tested(ui, l, w, project);
+        } else {
+            built_from(ui, l, w, &experiments, &mut choice);
+            folders(ui, l, w, project, &mut choice);
+            files(ui, l, w, project, &mut choice);
+        }
+    });
     for experiment in &experiments {
         ui.push_id(("over", &experiment.id), |ui| {
             over(ui, l, experiment, &mut choice)
         });
     }
-    decisions(ui, l, rows, project, &mut choice);
-    built_from(ui, l, w, &experiments, &mut choice);
-    files(ui, l, w, project, &mut choice);
     choice
+}
+
+/// The folders of the project and whether each is here.
+fn folders(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str, choice: &mut Option<Choice>) {
+    let Some(node) = w.manifest.nodes.iter().find(|node| node.id == project) else {
+        return;
+    };
+    let mut shown = BTreeSet::new();
+    for binding in &node.bindings {
+        if !shown.insert((&binding.repo, &binding.root)) {
+            continue;
+        }
+        let found = explorer::binding_availability(w, &binding.repo, &binding.root);
+        let target =
+            TreeTarget::Binding(project.into(), binding.repo.clone(), binding.root.clone());
+        ui.push_id(("folder", &binding.repo, &binding.root), |ui| {
+            look::row::line(
+                ui,
+                |ui| match explorer::open_page(w, &target) {
+                    Some(page) => link(ui, &binding.repo, page, choice),
+                    None => {
+                        ui.label(&binding.repo);
+                    }
+                },
+                |ui| match found {
+                    Some(true) => {
+                        ui.weak(l.t("found", "znaleziony"));
+                    }
+                    Some(false) => {
+                        ui.colored_label(theme::AMBER(), l.t("not found", "nie znaleziono"));
+                    }
+                    None => {
+                        ui.weak(l.t("not checked", "nie sprawdzono"));
+                    }
+                },
+            );
+        });
+    }
+}
+
+fn heading(ui: &mut Ui, words: &str, icon: Icon) {
+    section(ui, words, icon);
+    look::label(ui, words);
+}
+
+fn exact(ui: &mut Ui, words: &str) {
+    ui.add(egui::Label::new(egui::RichText::new(words).strong()).wrap());
+}
+
+fn question(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) {
+    let mut asked = BTreeSet::new();
+    for reference in &w.manifest.experiments {
+        let note = reference.lineage.as_ref();
+        let Some(question) = note.and_then(|note| note.question.as_ref()) else {
+            continue;
+        };
+        if reference.node != project || !asked.insert(&question.text) {
+            continue;
+        }
+        if asked.len() == 1 {
+            heading(ui, l.t("The question", "Pytanie"), Icon::Questions);
+        }
+        exact(ui, &question.text);
+        if let Some(words) = &question.summary {
+            ui.weak(words);
+        }
+    }
+}
+
+fn claimed(ui: &mut Ui, l: Lang, experiments: &[&Experiment], choice: &mut Option<Choice>) {
+    if experiments.is_empty() {
+        return;
+    }
+    heading(ui, l.t("What is claimed", "Co się twierdzi"), Icon::Claims);
+    for experiment in experiments {
+        ui.push_id(("claimed", &experiment.id), |ui| {
+            let claim = &experiment.evaluation.claim;
+            exact(ui, &claim.text);
+            disputed(ui, l, experiment);
+            let words = format!(
+                "{} {}, {} {}",
+                l.t("Claim", "Teza"),
+                claim.alias,
+                l.t("version", "wersja"),
+                claim.revision
+            );
+            let page = Page::Claim(workbench::ClaimKey::new(experiment));
+            link(ui, &words, page, choice);
+        });
+    }
+}
+
+fn tested(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) {
+    let mut first = true;
+    for reference in &w.manifest.experiments {
+        let note = reference.lineage.as_ref();
+        let Some(protocol) = note.and_then(|note| note.protocol.as_ref()) else {
+            continue;
+        };
+        if reference.node != project {
+            continue;
+        }
+        if std::mem::take(&mut first) {
+            heading(
+                ui,
+                l.t("How it is tested", "Jak się to sprawdza"),
+                Icon::Experiments,
+            );
+        }
+        exact(ui, &protocol.description);
+        if let Some(words) = &reference.summary {
+            ui.weak(words);
+        }
+    }
 }
 
 fn link(ui: &mut Ui, label: &str, page: Page, choice: &mut Option<Choice>) {
@@ -60,16 +188,14 @@ fn disputed(ui: &mut Ui, l: Lang, experiment: &Experiment) {
         return;
     }
     let claim = &experiment.evaluation.claim;
-    ui.colored_label(
-        theme::AMBER(),
-        format!(
-            "{}, {} {}: {}",
-            claim.alias,
-            l.t("version", "wersja"),
-            claim.revision,
-            l.t("a result disagrees", "jeden wynik się nie zgadza")
-        ),
+    let words = format!(
+        "{}, {} {}: {}",
+        claim.alias,
+        l.t("version", "wersja"),
+        claim.revision,
+        l.t("a result disagrees", "jeden wynik się nie zgadza")
     );
+    look::pill(ui, &words, Ink::Rose);
 }
 
 fn files(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str, choice: &mut Option<Choice>) {
@@ -85,7 +211,10 @@ fn files(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str, choice: &mut Opt
             TreeTarget::Binding(project.into(), binding.repo.clone(), binding.root.clone());
         if let Some(page) = explorer::open_page(w, &target) {
             let label = format!("{}: {}", l.t("Show its files", "Pokaż pliki"), binding.repo);
-            link(ui, &label, page, choice);
+            let button = look::button(ui, &label, look::ButtonStyle::Soft);
+            if button.clicked() {
+                *choice = Some(Choice::Open(page, button.id));
+            }
         }
     }
 }
@@ -107,7 +236,6 @@ fn over(ui: &mut Ui, l: Lang, experiment: &Experiment, choice: &mut Option<Choic
         format!("{} points are over the limit", exceeding.len())
     };
     card(ui, &title, |ui| {
-        ui.label(&experiment.evaluation.claim.text);
         let range = widgets::page(ui, l, "project-over", exceeding.len());
         for (id, sample) in &exceeding[range] {
             let line = match sample.input {
@@ -122,10 +250,10 @@ fn over(ui: &mut Ui, l: Lang, experiment: &Experiment, choice: &mut Option<Choic
                 SampleInput::Exponential { .. } => format!(
                     "{id}: {} {}, {} {} {}",
                     l.t("differs by", "różni się o"),
-                    widgets::residuals::signed(sample.value, experiment.evaluation.method.unit()),
+                    widgets::residuals::signed(sample.value, "%"),
                     l.t("allowed", "dozwolone"),
                     experiment.evaluation.threshold,
-                    experiment.evaluation.method.unit()
+                    "%"
                 ),
             };
             match point(experiment, id) {
@@ -184,39 +312,53 @@ fn decisions(
         .iter()
         .filter(|row| row.projects.contains(project))
         .partition(|row| row.family == problems::Family::Record);
-    card(
-        ui,
-        l.t("Needs your decision", "Wymaga Twojej decyzji"),
-        |ui| {
-            if waiting.is_empty() {
-                ui.weak(l.t(
-                    "Nothing is waiting for your decision",
-                    "Nic nie czeka na Twoją decyzję",
-                ));
-            }
-            for row in waiting.iter().take(DECISIONS) {
-                ui.push_id(&row.id, |ui| match &row.page {
-                    Ok(page) => link(ui, &row.title, page.clone(), choice),
-                    Err(_) => {
-                        ui.label(&row.title);
+    let title = l.t("Needs your decision", "Wymaga Twojej decyzji");
+    section(ui, title, Icon::Alert);
+    look::card(ui, Some(Icon::Alert), title, Some(waiting.len()), |ui| {
+        if waiting.is_empty() {
+            ui.weak(l.t(
+                "Nothing is waiting for your decision",
+                "Nic nie czeka na Twoją decyzję",
+            ));
+        }
+        for row in waiting.iter().take(DECISIONS) {
+            ui.push_id(&row.id, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.colored_label(theme::ACCENT_TEXT(), "◆");
+                    match &row.page {
+                        Ok(page) => link(ui, &row.title, page.clone(), choice),
+                        Err(_) => {
+                            ui.label(&row.title);
+                        }
                     }
                 });
-            }
-            if waiting.len() > DECISIONS || !missing.is_empty() {
-                let label = format!(
-                    "{}: {}",
-                    l.t(
-                        "Show all, with the pieces of missing information",
-                        "Pokaż wszystko, z brakującymi informacjami"
-                    ),
-                    missing.len()
-                );
-                if widgets::reveal_focus(ui.button(label)).clicked() {
-                    *choice = Some(Choice::Attention);
+                if !row.detail.is_empty() {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(&row.detail)
+                                .size(11.5)
+                                .color(theme::TEXT_3()),
+                        )
+                        .truncate(),
+                    );
                 }
+            });
+            look::hairline(ui);
+        }
+        if waiting.len() > DECISIONS || !missing.is_empty() {
+            let label = format!(
+                "{}: {}",
+                l.t(
+                    "Show all, with the pieces of missing information",
+                    "Pokaż wszystko, z brakującymi informacjami"
+                ),
+                missing.len()
+            );
+            if look::button(ui, &label, look::ButtonStyle::Link).clicked() {
+                *choice = Some(Choice::Attention);
             }
-        },
-    );
+        }
+    });
 }
 
 fn built_from(
@@ -229,35 +371,32 @@ fn built_from(
     if experiments.is_empty() {
         return;
     }
-    card(
-        ui,
-        l.t("What it is built from", "Z czego jest zbudowany"),
-        |ui| {
-            let range = widgets::page(ui, l, "project-built-from", experiments.len());
-            for experiment in &experiments[range] {
-                ui.push_id(&experiment.id, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        let label = format!(
-                            "{} · {}: {}",
-                            experiment.dataset.path,
-                            l.t("points", "punkty"),
-                            experiment.evaluation.samples.len()
-                        );
-                        let target = TreeTarget::Dataset(experiment.id.clone());
-                        match explorer::open_page(w, &target) {
-                            Some(page) => link(ui, &label, page, choice),
-                            None => {
-                                ui.label(label);
-                            }
+    let title = l.t("What it is built from", "Z czego jest zbudowany");
+    heading(ui, title, Icon::Sources);
+    let range = widgets::page(ui, l, "project-built-from", experiments.len());
+    for experiment in &experiments[range] {
+        ui.push_id(&experiment.id, |ui| {
+            look::row::line(
+                ui,
+                |ui| {
+                    let label = format!(
+                        "{} · {}: {}",
+                        experiment.dataset.path,
+                        l.t("points", "punkty"),
+                        experiment.evaluation.samples.len()
+                    );
+                    let target = TreeTarget::Dataset(experiment.id.clone());
+                    match explorer::open_page(w, &target) {
+                        Some(page) => link(ui, &label, page, choice),
+                        None => {
+                            ui.label(label);
                         }
-                        ui.weak(format!(
-                            "{} · {}",
-                            experiment.repo,
-                            l.t("folder found", "folder znaleziony")
-                        ));
-                    });
-                });
-            }
-        },
-    );
+                    }
+                },
+                |ui| {
+                    ui.weak(l.t("found", "znaleziony"));
+                },
+            );
+        });
+    }
 }

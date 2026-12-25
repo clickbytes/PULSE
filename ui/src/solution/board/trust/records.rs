@@ -58,7 +58,24 @@ pub(super) fn decided(l: Lang, exp: &Experiment) -> Answer {
     let previous = versions::previous_revision(exp, &[]);
     let contested =
         previous.and_then(|previous| versions::contested_between(record, previous, revision));
-    let mut state = if before.is_some() {
+    // Some step stands before the results; it counts only if the records say that a step up to
+    // there wrote the claim down precisely or set where a revision of it applies.
+    let set_before = first.is_some_and(|at| {
+        steps[..at].iter().any(|step| {
+            step.status == "Formalized"
+                || record
+                    .revision_history
+                    .iter()
+                    .any(|entry| entry.from == step.id)
+        })
+    });
+    if before.is_some() && !set_before {
+        value.push_str(l.t(
+            " No step before it is written as setting the rule or the range.",
+            " Żaden wcześniejszy krok nie jest zapisany jako ustalający regułę lub zakres.",
+        ));
+    }
+    let mut state = if set_before {
         State::Answered
     } else {
         State::NotRecorded

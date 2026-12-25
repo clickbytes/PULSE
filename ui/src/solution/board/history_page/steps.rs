@@ -1,4 +1,10 @@
+use super::super::page_sections::section;
 use super::*;
+use crate::solution::look::{
+    self,
+    timeline::{timeline, timeline_item, TimelineItem},
+    Ink,
+};
 
 pub(super) fn steps(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, picked: &mut Option<usize>) {
     let l = b.l;
@@ -10,42 +16,46 @@ pub(super) fn steps(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, picked: &
             "Etapy w kolejności z pliku"
         )
     );
-    card(ui, &title, |ui| {
+    section(ui, &title, crate::icons::Icon::History);
+    look::label(ui, &title);
+    ui.scope(|ui| {
         widgets::follow_selection(
             ui,
             "history-step-anchor",
             "history-steps",
             Some(shown.index),
         );
-        for i in widgets::page(ui, l, "history-steps", len) {
-            let step = &shown.axis.steps[i];
-            ui.push_id(&step.id, |ui| {
-                ui.separator();
-                let disagrees = i <= shown.index
-                    && state(&shown.axis, i).is_some_and(|at| !at.disagreeing.is_empty());
-                let label = format!(
-                    "{} {} · {}",
-                    l.t("Step", "Etap"),
-                    step.id,
-                    versions::status_word(l, &step.status, disagrees)
-                );
-                let choice = ui.selectable_label(i == shown.index, label);
-                if widgets::reveal_focus(choice).clicked() {
-                    *picked = Some(i);
-                }
-                if i > shown.index {
-                    ui.weak(l.t("After the chosen step", "Po wybranym etapie"));
-                    return;
-                }
-                widgets::excerpt(
-                    ui,
-                    &step.text,
-                    l.t("Show the whole note", "Pokaż całą notatkę"),
-                    l.t("Hide the whole note", "Zwiń notatkę"),
-                );
-                changes(b, ui, shown, i);
-            });
-        }
+        let range = widgets::page(ui, l, "history-steps", len);
+        timeline(ui, |ui| {
+            for i in range {
+                let step = &shown.axis.steps[i];
+                ui.push_id(&step.id, |ui| {
+                    let disagrees = i <= shown.index
+                        && state(&shown.axis, i).is_some_and(|at| !at.disagreeing.is_empty());
+                    let label = format!(
+                        "{} {} · {}",
+                        l.t("Step", "Etap"),
+                        step.id,
+                        versions::status_word(l, &step.status, disagrees)
+                    );
+                    let note = format!("“{}”", step.text);
+                    let item = TimelineItem {
+                        token: &step.id,
+                        title: &label,
+                        text: &note,
+                        selected: i == shown.index,
+                    };
+                    if timeline_item(ui, &item).clicked() {
+                        *picked = Some(i);
+                    }
+                    if i > shown.index {
+                        ui.weak(l.t("After the chosen step", "Po wybranym etapie"));
+                    } else if i == shown.index {
+                        changes(b, ui, shown, i);
+                    }
+                });
+            }
+        });
     });
 }
 
@@ -99,7 +109,7 @@ fn changes(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, i: usize) {
 
 fn run_row(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, found: &Found) {
     let l = b.l;
-    ui.horizontal_wrapped(|ui| {
+    look::row::strip(ui, |ui| {
         ui.label(l.t("Run", "Przebieg"));
         run_link(b, ui, shown, &found.run);
         ui.label(l.t("result", "wynik"));
@@ -142,16 +152,24 @@ fn run_link(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, run: &str) {
         .find(|(row, _)| row.id == run)
         .map(|(_, target)| target);
     match target {
-        Some(target) => versions::link(b, ui, run, Page::Run(shown.key.clone(), target)),
+        Some(target) => {
+            let response = look::token_link(ui, run, Ink::Run);
+            if response.clicked() {
+                b.page_out = Some((Page::Run(shown.key.clone(), target), response.id));
+            }
+        }
         None => {
-            ui.label(run);
+            look::token(ui, run, Ink::Muted);
         }
     }
 }
 
 fn finding_link(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, finding: &str) {
-    let page = Page::Finding(shown.key.clone(), finding.to_owned());
-    versions::link(b, ui, finding, page);
+    let response = look::token_link(ui, finding, Ink::Finding);
+    if response.clicked() {
+        let page = Page::Finding(shown.key.clone(), finding.to_owned());
+        b.page_out = Some((page, response.id));
+    }
 }
 
 pub(super) fn counted(
@@ -170,13 +188,18 @@ pub(super) fn counted(
             revision,
         ),
         |ui| {
-            ui.horizontal_wrapped(|ui| {
-                finding_link(b, ui, shown, &row.relation.finding);
-                ui.label(versions::role_word(l, &row.relation.role));
-                run_link(b, ui, shown, &row.run);
-            });
-            ui.weak(&row.relation.qualification);
-            shared(ui, l, row.shared_with.as_deref());
+            look::row::line(
+                ui,
+                |ui| {
+                    finding_link(b, ui, shown, &row.relation.finding);
+                    versions::role_pill(ui, l, &row.relation.role);
+                    run_link(b, ui, shown, &row.run);
+                    ui.end_row();
+                    ui.weak(&row.relation.qualification);
+                    shared(ui, l, row.shared_with.as_deref());
+                },
+                |ui| versions::described(ui, l),
+            );
         },
     );
 }

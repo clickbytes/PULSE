@@ -138,7 +138,7 @@ fn restarted_window_opens_the_saved_card_and_start_links_back_to_it() {
         .with_size(egui::vec2(1440., 960.))
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     testkit::settle(&mut h);
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     h.get_by_label("Claim · SEED");
     let studio = &mut h.state_mut().model.solution;
     let start = Page::Workspace(PageKind::Start, studio.nav.current.clone());
@@ -149,7 +149,7 @@ fn restarted_window_opens_the_saved_card_and_start_links_back_to_it() {
     testkit::click(&mut h, "synapse-data · Changed files · 1");
     h.get_by_label("expected.json");
     testkit::click(&mut h, "Continue where you left off · C-017@2");
-    h.get_by_label("Revision 2");
+    h.get_by_label("Claim C-017, version 2");
     let git = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     assert!(
         !PulseApp::with_state(Some(git), Some(state))

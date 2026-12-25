@@ -1,7 +1,10 @@
 //! The map of one claim: data, run, result and claim, one line per declared result.
+use super::page_sections;
 use super::{workbench::ClaimKey, *};
+use crate::solution::look;
 use pulse::solution::experiment::Experiment;
 
+mod picture;
 #[cfg(test)]
 mod tests;
 
@@ -38,7 +41,49 @@ pub(super) fn paths(experiment: &Experiment) -> Vec<Path> {
         .collect()
 }
 
+/// How a result stands to the claim, in the words of the window's language.
+fn role_words(l: Lang, role: &str) -> &str {
+    match role {
+        "supports" => l.t("supports", "wspiera"),
+        "challenges" => l.t("challenges", "podważa"),
+        other => other,
+    }
+}
+
+/// The maps of every claim at a project, or in the whole lab. Returns how many were drawn.
+pub(super) fn show_scope(b: &mut Board<'_>, ui: &mut Ui, node: &str) -> usize {
+    let w = b.w;
+    let lab = w
+        .manifest
+        .nodes
+        .iter()
+        .any(|held| held.id == node && held.kind == Kind::Group);
+    let found: Vec<_> = w
+        .view
+        .experiments
+        .values()
+        .filter(|experiment| lab || experiment.node == node)
+        .collect();
+    for experiment in &found {
+        // With several maps on one page each says whose it is.
+        let whose = w
+            .manifest
+            .nodes
+            .iter()
+            .find(|held| found.len() > 1 && held.id == experiment.node)
+            .map_or_else(String::new, |held| format!(" · {}", held.name));
+        ui.push_id(("map-of", &experiment.id), |ui| {
+            draw(b, ui, experiment, &whose)
+        });
+    }
+    found.len()
+}
+
 pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment) {
+    draw(b, ui, experiment, "");
+}
+
+fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, whose: &str) {
     let l = b.l;
     let w = b.w;
     let key = ClaimKey::new(experiment);
@@ -50,7 +95,12 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment) {
         l.t("version", "wersja"),
         claim.revision
     );
-    ui.strong(key.label());
+    page_sections::section(
+        ui,
+        &format!("{}{whose}", l.t("Map of connections", "Mapa powiązań")),
+        crate::icons::Icon::Relations,
+    );
+    ui.strong(format!("{}{whose}", key.label()));
     let data = explorer::open_page(w, &TreeTarget::Dataset(experiment.id.clone()));
     let data_label = format!(
         "{} {}",
@@ -69,8 +119,18 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment) {
         "These links are only described in the history file.",
         "Te powiązania są tylko opisane w pliku historii.",
     ));
+    // More results than this would be drawn over one another.
+    if paths.len() <= 3 {
+        picture::draw(b, ui, experiment, &paths);
+    }
+    page_sections::section(
+        ui,
+        &format!("{}{whose}", l.t("Summary", "Podsumowanie")),
+        crate::icons::Icon::Evidence,
+    );
+    look::label(ui, &format!("{}{whose}", l.t("Summary", "Podsumowanie")));
     for path in paths {
-        ui.separator();
+        look::hairline(ui);
         ui.push_id(("map-path", &path.finding), |ui| {
             ui.horizontal_wrapped(|ui| {
                 if let Some(page) = &data {
@@ -89,7 +149,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment) {
                         response.id,
                     ));
                 }
-                ui.label(&path.role);
+                ui.label(role_words(l, &path.role));
                 ui.weak(&path.qualification);
                 ui.weak("→");
                 claim_compare::link(b, ui, &claim_label, Page::Claim(key.clone()));

@@ -1,5 +1,6 @@
 //! A project folder that is not there: said first and plainly, with the way to point to it.
 use super::*;
+use crate::solution::look::{self, Ink};
 
 #[cfg(test)]
 mod tests;
@@ -21,15 +22,13 @@ pub(super) fn show(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Opt
             .get(&binding.repo)
             .or_else(|| w.receipt.missing.get(&binding.repo));
         ui.push_id(("missing-folder", &binding.repo), |ui| {
-            card(ui, l.t("A folder is missing", "Brakuje folderu"), |ui| {
-                ui.colored_label(
-                    theme::AMBER(),
-                    if l.0 {
-                        format!("Nie znaleziono folderu {}", binding.repo)
-                    } else {
-                        format!("Folder {} was not found", binding.repo)
-                    },
-                );
+            let caption = l.t("A folder is missing", "Brakuje folderu");
+            let title = if l.0 {
+                format!("Nie znaleziono folderu {}", binding.repo)
+            } else {
+                format!("Folder {} was not found", binding.repo)
+            };
+            look::notice_with(ui, Ink::Amber, caption, &title, |ui| {
                 match reason.map(String::as_str) {
                     Some("unmapped") => {
                         ui.label(l.t(
@@ -43,8 +42,8 @@ pub(super) fn show(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Opt
                     None => {}
                 }
                 ui.label(l.t("Nothing was deleted.", "Niczego nie usunięto."));
-                let find = ui.button(l.t("Find the folder…", "Wskaż folder…"));
-                if widgets::reveal_focus(find).clicked() {
+                let words = l.t("Find the folder…", "Wskaż folder…");
+                if look::button(ui, words, look::ButtonStyle::Primary).clicked() {
                     chosen = Some(TreeTarget::Binding(
                         project.to_owned(),
                         binding.repo.clone(),
