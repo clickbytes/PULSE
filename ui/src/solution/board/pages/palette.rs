@@ -153,12 +153,15 @@ pub(in crate::solution::board) fn palette_items(
             if let Some(shown) = &shown {
                 aliases = format!("{aliases} · {}", shown.label);
             }
-            // The tree shows the short name, so typing it has to find the claim.
-            if let Page::Claim(key) = &page {
-                let target = TreeTarget::Claim(key.clone());
-                if let Some(name) = explorer::naming(w, &target).name {
-                    aliases = format!("{aliases} · {name}");
-                }
+            // The tree shows the short name, so typing it has to find the row.
+            let named = match &page {
+                Page::Claim(key) => Some(TreeTarget::Claim(key.clone())),
+                Page::Finding(key, id) => Some(TreeTarget::Finding(key.clone(), id.clone())),
+                Page::Run(key, run) => Some(TreeTarget::Run(key.clone(), run.clone())),
+                _ => None,
+            };
+            if let Some(name) = named.and_then(|target| explorer::naming(w, &target).name) {
+                aliases = format!("{aliases} · {name}");
             }
             items.push(Item {
                 title: page.title(l, w),

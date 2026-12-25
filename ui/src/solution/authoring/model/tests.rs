@@ -335,6 +335,9 @@ fn nested_budget_declaration_checks_portable_identity_before_reading_sources() {
         name: None,
         summary: None,
         claim: None,
+        runs: Default::default(),
+        results: Default::default(),
+        data: None,
         lineage: Some(notes()),
         history: None,
     };

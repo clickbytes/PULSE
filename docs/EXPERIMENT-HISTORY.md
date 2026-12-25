@@ -43,10 +43,10 @@ The optional projection is omitted when history is undeclared. The [source reade
 
 ## Inspect the synthetic record
 
-Run these commands from the PULSE checkout with the local binary available.
+Run these commands from the PULSE checkout with the local binary available. The file they open is the example above plus names in words, which the window shows beside the codes.
 
 ```powershell
-$solution = "docs/examples/experiments/history.solution.json"
+$solution = "docs/examples/experiments/named.solution.json"
 $map = "docs/examples/experiments/local.json"
 pulse solution history $solution --map $map --experiment seed-grid
 pulse solution history $solution --map $map --experiment seed-grid --run RUN-041

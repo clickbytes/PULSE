@@ -1,4 +1,5 @@
-//! The short name and plain summary a lab file may give a question, claim or experiment.
+//! The short name and plain summary a lab file may give a question, claim, experiment, run,
+//! result or data set.
 use super::{
     actions::{experiment_ref, question},
     *,
@@ -39,8 +40,23 @@ pub(in crate::solution::board) fn naming<'a>(
                 Naming::of(&reference.name, &reference.summary)
             }),
         TreeTarget::Claim(key) => claim(w, key),
+        TreeTarget::Run(_, run) => record(
+            experiment_ref(w, &run.experiment).and_then(|reference| reference.runs.get(&run.run)),
+        ),
+        TreeTarget::Finding(key, id) => record(
+            experiment_ref(w, &key.experiment).and_then(|reference| reference.results.get(id)),
+        ),
+        TreeTarget::Dataset(id) => {
+            record(experiment_ref(w, id).and_then(|reference| reference.data.as_ref()))
+        }
         _ => Naming::default(),
     }
+}
+
+fn record(written: Option<&experiment::RecordNaming>) -> Naming<'_> {
+    written.map_or_else(Naming::default, |words| {
+        Naming::of(&words.name, &words.summary)
+    })
 }
 
 fn claim<'a>(w: &'a SolutionView, key: &ClaimKey) -> Naming<'a> {

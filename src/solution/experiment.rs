@@ -2,6 +2,7 @@
 use super::{manifest::safe, source::Readout, Error, Result};
 use crate::rules::{self, Evaluation};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub mod history;
 pub mod lineage;
@@ -22,6 +23,15 @@ pub struct ExperimentRef {
     pub summary: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub claim: Option<ClaimNaming>,
+    /// Words for runs of the history, by the id of the run.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub runs: BTreeMap<String, RecordNaming>,
+    /// Words for results of the history, by the id of the result.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub results: BTreeMap<String, RecordNaming>,
+    /// Words for the data set of the experiment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<RecordNaming>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lineage: Option<lineage::LineageNote>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -34,6 +44,16 @@ pub struct ExperimentRef {
 #[serde(deny_unknown_fields)]
 pub struct ClaimNaming {
     pub revision: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+}
+
+/// Words for a run, a result or a data set, which have no field for them of their own.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecordNaming {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

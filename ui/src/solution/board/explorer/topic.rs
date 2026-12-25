@@ -310,7 +310,7 @@ fn experiment_rows(
         .keys()
         .map(|name| Arc::new(Node::new(TreeTarget::View(id.clone(), name.clone()), name)))
         .collect();
-    rows.entry("data").or_default().push(row);
+    rows.entry("data").or_default().push(titled(w, row));
 
     for (run, target) in lineage::experiment_runs(experiment) {
         let mut row = Node::new(TreeTarget::Run(claim.clone(), target), &run.id);
@@ -318,7 +318,7 @@ fn experiment_rows(
             || run.view.clone(),
             |sample| format!("{} · {sample}", run.view),
         ));
-        rows.entry("runs").or_default().push(row);
+        rows.entry("runs").or_default().push(titled(w, row));
 
         let mut row = Node::new(
             TreeTarget::Finding(claim.clone(), run.finding.clone()),
@@ -336,7 +336,7 @@ fn experiment_rows(
                 .then(|| snippet(&first.qualification))
                 .flatten()
         });
-        rows.entry("findings").or_default().push(row);
+        rows.entry("findings").or_default().push(titled(w, row));
     }
 }
 
