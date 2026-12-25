@@ -249,6 +249,7 @@ fn a_changed_value_shows_the_old_answer_and_the_new_one() {
     assert!(has(&h, OUTDATED));
     assert!(has(&h, OLD_ANSWER), "the recorded value is kept");
     assert!(has(&h, NEW_ANSWER), "the value of the new file is shown");
+    assert!(has(&h, "Made-up test data"), "changed data stay made up");
     assert_eq!(stored(&files), before, "rereading writes nothing");
 }
 

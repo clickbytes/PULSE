@@ -1,5 +1,5 @@
 //! Where a declared result or run comes from, how its rule is repeated and what it cannot show.
-use super::{claim_compare as versions, formula, workbench::ClaimKey, *};
+use super::{formula, workbench::ClaimKey, *};
 use crate::solution::look;
 use pulse::{
     command::{ExperimentFocus, Location},
@@ -127,7 +127,7 @@ pub(super) fn facts(w: &SolutionView, l: Lang, key: &ClaimKey, finding: &str) ->
         ),
     };
     let mut limits = Vec::new();
-    if versions::declared(experiment).is_some_and(|record| record.synthetic) {
+    if start_summary::says_synthetic(experiment) {
         limits.push(
             l.t(
                 "The points are made-up test data.",

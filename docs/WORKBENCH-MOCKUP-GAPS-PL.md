@@ -41,7 +41,7 @@ Tabele punktów i stanów opisują stan z 2026-12-25.
 | 27 | Częściowe | Find pokazuje „Where is this used?” z grupami. Brakuje grupy „Checks”; identyfikatory H-03 i pytań nie są rozpoznawane. |
 | 28 | Częściowe | Są relacje dokumentów, dane, historia i dziennik ocen. Brakuje spójnego odwzorowania wszystkich typów z rejestru. |
 | 29 | Częściowe | Są „Can I rely on this?”, wiersz o wspólnych 9 punktach i karta niezależności. |
-| 30 | Częściowe | Po zmianie danych sprawdzenie jest liczone jako „Out of date”, a stary wynik zostaje. Na tym widoku znika pigułka „Made-up test data”. |
+| 30 | Częściowe | Po zmianie danych sprawdzenie jest liczone jako „Out of date”, a stary wynik zostaje. Oznaczenie „Made-up test data” zostaje w górnym pasku. Środek pokazuje pomiary zamiast tezy i nie ma przycisku „Check again”. |
 | 31 | Częściowe | Needs attention ma dwie rodziny, rozwinięty wiersz i menu działań. Po wyborze wiersza wyjaśnienie jest pod krawędzią panelu. |
 | 32 | Częściowe | Jest jedna kolejka przeliczeń i zadań. Lewy panel to wysokie bloki z uciętymi stanami zamiast zwartej listy. |
 | 33 | Częściowe | Kolejka To review i karta oceny działają dla lokalnych sprawdzeń. Część formularza i „For and against” jest poniżej ekranu. |
@@ -128,6 +128,6 @@ Wynik porównania obrazów: **pasują 4, celowo inne są 3, różni się 33, bez
 ## Weryfikacja audytu
 
 - Stan z 2026-12-25 po ostatnim scaleniu: obrazy 1440 × 900 zestawione z makietą (przebieg z 10:40). Ocena jest wzrokowa, nie pikselowa, i surowsza niż poprzednia.
-- Pełne testy tego stanu: 1102 zaliczone, 22 ignorowane, 1 nieudany. Był to obraz galerii z nową ikoną, później przyjęty.
+- Pełne testy z porównaniem obrazów: 1160 zaliczonych, 22 pominięte, 1 różnica obrazu `stale`, przyjęta: wróciło oznaczenie zmyślonych danych.
 - Clippy z `-D warnings` nie zgłasza uwag.
 - Scenariuszy, komend i pozycji planowanych nie sprawdzano ponownie; ich opis pochodzi z poprzedniego audytu.

@@ -349,7 +349,7 @@ pub(super) fn current(
     staleness: Option<&Staleness>,
     read: &Read<'_>,
 ) -> Answer {
-    if let Some(HistoryProjection::Unavailable { reason }) = &read.exp.history {
+    if let Some(HistoryProjection::Unavailable { reason, .. }) = &read.exp.history {
         return Answer::new(
             Question::Current,
             State::Look,

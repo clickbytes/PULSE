@@ -106,7 +106,7 @@ pub(super) fn experiment_rows(w: &SolutionView, target: &FrozenSample, l: Lang) 
         };
     };
     let evaluation = &experiment.evaluation;
-    let made_up = versions::declared(experiment).is_some_and(|record| record.synthetic);
+    let made_up = start_summary::says_synthetic(experiment);
     let mut header = format!(
         "{} · {} {} · {} {}",
         short(&experiment.dataset.path),

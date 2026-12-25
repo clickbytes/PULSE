@@ -299,7 +299,7 @@ fn identity(l: Lang, w: &SolutionView, read: &Read<'_>) -> Answer {
     let exp = read.exp;
     let data = &exp.evaluation.dataset;
     let short = data.sha256.get(..12).unwrap_or(&data.sha256);
-    let synthetic = versions::declared(exp).is_some_and(|record| record.synthetic);
+    let synthetic = start_summary::says_synthetic(exp);
     let made_up = if synthetic {
         l.t(" · made-up test data", " · zmyślone dane testowe")
     } else {

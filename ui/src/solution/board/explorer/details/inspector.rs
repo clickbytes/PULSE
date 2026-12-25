@@ -202,7 +202,7 @@ fn made_up(w: &SolutionView, node: Option<&str>) -> bool {
             .experiments
             .values()
             .filter(|exp| node.is_none_or(|node| exp.node == node))
-            .any(|exp| versions::declared(exp).is_some_and(|record| record.synthetic))
+            .any(start_summary::says_synthetic)
 }
 
 fn weak(ui: &mut Ui, words: impl Into<String>) {

@@ -64,23 +64,29 @@ fn who(l: Lang, w: &SolutionView) -> String {
     )
 }
 
-/// Whether any history says its runs are made up, without listing them.
-pub(in crate::solution) fn says_made_up(w: &SolutionView) -> bool {
-    w.view.experiments.values().any(|experiment| {
-        matches!(&experiment.history, Some(HistoryProjection::Available(history)) if history.synthetic)
-    })
+/// Whether the history of this experiment says its data are made up. It still says so after a data
+/// file changed and the history no longer fits it.
+pub(super) fn says_synthetic(experiment: &experiment::Experiment) -> bool {
+    let history = experiment.history.as_ref();
+    history.is_some_and(HistoryProjection::says_synthetic)
 }
 
-/// The runs of histories that say they are made up; None when no history says so.
+/// Whether any history says its runs are made up, without listing them.
+pub(in crate::solution) fn says_made_up(w: &SolutionView) -> bool {
+    w.view.experiments.values().any(says_synthetic)
+}
+
+/// The runs of histories that say they are made up; None when no history says so. Empty when the
+/// history says so and can no longer be listed.
 pub(in crate::solution) fn made_up_runs(w: &SolutionView) -> Option<Vec<String>> {
     let mut runs = None;
     for experiment in w.view.experiments.values() {
-        let Some(HistoryProjection::Available(history)) = &experiment.history else {
+        if !says_synthetic(experiment) {
             continue;
-        };
-        if history.synthetic {
-            runs.get_or_insert_with(Vec::new)
-                .extend(history.runs.iter().map(|run| run.id.clone()));
+        }
+        let known = runs.get_or_insert_with(Vec::new);
+        if let Some(HistoryProjection::Available(history)) = &experiment.history {
+            known.extend(history.runs.iter().map(|run| run.id.clone()));
         }
     }
     runs

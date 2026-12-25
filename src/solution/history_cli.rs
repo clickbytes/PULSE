@@ -37,7 +37,7 @@ pub(super) fn project(w: &Workspace, id: &str, run: Option<&str>) -> Result<Valu
     };
     let history = match &experiment.history {
         Some(HistoryProjection::Available(history)) => history,
-        Some(HistoryProjection::Unavailable { reason }) => {
+        Some(HistoryProjection::Unavailable { reason, .. }) => {
             return Err(Error(format!("authored history unavailable: {reason}")))
         }
         None => return Err(Error("no history declared for this experiment".into())),

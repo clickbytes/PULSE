@@ -30,7 +30,7 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
                 "Dla tego eksperymentu nie wskazano pliku historii, więc nie ma etapów do pokazania.",
             ));
         }
-        Some(HistoryProjection::Unavailable { reason }) => {
+        Some(HistoryProjection::Unavailable { reason, .. }) => {
             let caption = l.t(
                 "The history file could not be used",
                 "Nie można użyć pliku historii",

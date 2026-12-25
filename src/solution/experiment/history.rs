@@ -55,7 +55,22 @@ impl HistoryBinding {
 #[serde(tag = "status", content = "detail", rename_all = "snake_case")]
 pub enum HistoryProjection {
     Available(Box<AuthoredHistory>),
-    Unavailable { reason: String },
+    Unavailable {
+        reason: String,
+        /// The history file itself is intact and says its data are made up. Not part of the output.
+        #[serde(skip)]
+        synthetic: bool,
+    },
+}
+
+impl HistoryProjection {
+    /// Whether the declared history says the data are made up, also when it no longer fits them.
+    pub fn says_synthetic(&self) -> bool {
+        match self {
+            Self::Available(history) => history.synthetic,
+            Self::Unavailable { synthetic, .. } => *synthetic,
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -152,8 +167,21 @@ pub(super) fn project(
 ) -> HistoryProjection {
     match resolve(reference, binding, readout, evaluation) {
         Ok(history) => HistoryProjection::Available(Box::new(history)),
-        Err(error) => HistoryProjection::Unavailable { reason: error.0 },
+        Err(error) => HistoryProjection::Unavailable {
+            reason: error.0,
+            synthetic: intact_and_synthetic(binding, readout),
+        },
     }
+}
+
+fn intact_and_synthetic(binding: &HistoryBinding, readout: &Readout) -> bool {
+    readout
+        .text
+        .get(&binding.path)
+        .filter(|raw| raw.len() as u64 <= PAYLOAD_LIMIT)
+        .filter(|raw| digest(raw.as_bytes()) == binding.sha256)
+        .and_then(|raw| serde_json::from_str::<RawHistory>(raw).ok())
+        .is_some_and(|history| history.synthetic)
 }
 
 fn resolve(

@@ -259,7 +259,7 @@ pub(super) fn compare(
             })
             .map(|step| step.id),
         history_problem: match experiment.history.as_ref() {
-            Some(HistoryProjection::Unavailable { reason }) => Some(reason.clone()),
+            Some(HistoryProjection::Unavailable { reason, .. }) => Some(reason.clone()),
             _ => None,
         },
         current,

@@ -239,7 +239,7 @@ pub(in crate::solution) fn history(
                         HistoryProjection::Available(record) => {
                             selected = available(ui, l, experiment, revision, record, focus);
                         }
-                        HistoryProjection::Unavailable { reason } => {
+                        HistoryProjection::Unavailable { reason, .. } => {
                             ui.colored_label(
                                 theme::AMBER(),
                                 l.t(

@@ -1,5 +1,5 @@
 //! Which file the measurements page shows, and the rows behind its chart as a table.
-use super::{claim_compare as versions, *};
+use super::*;
 use crate::solution::look;
 use pulse::{
     command::ExperimentFocus,
@@ -25,7 +25,7 @@ pub(super) fn heading(l: Lang, experiment: &Experiment) -> (String, String) {
         experiment.evaluation.samples.len(),
         l.t("points", "punktów")
     );
-    if versions::declared(experiment).is_some_and(|record| record.synthetic) {
+    if start_summary::says_synthetic(experiment) {
         line.push_str(" · ");
         line.push_str(l.t("made-up test data", "zmyślone dane testowe"));
     }

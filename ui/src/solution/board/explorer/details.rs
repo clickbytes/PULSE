@@ -237,8 +237,9 @@ fn resolve(l: Lang, w: &SolutionView, target: &TreeTarget) -> Details {
                         Action::Open,
                     ));
                 }
-                if let Some(experiment::history::HistoryProjection::Unavailable { reason }) =
-                    &exp.history
+                if let Some(experiment::history::HistoryProjection::Unavailable {
+                    reason, ..
+                }) = &exp.history
                 {
                     model.status = Some(reason.clone());
                 }

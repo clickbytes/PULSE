@@ -256,7 +256,7 @@ fn evaluated(l: Lang, w: &SolutionView, experiment: &Experiment, lines: &mut Vec
                 });
             }
         }
-        Some(HistoryProjection::Unavailable { reason }) => lines.push(Line::new(
+        Some(HistoryProjection::Unavailable { reason, .. }) => lines.push(Line::new(
             Tag::Missing,
             format!(
                 "{} {} · {reason}",

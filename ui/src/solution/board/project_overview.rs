@@ -64,7 +64,7 @@ fn standing(w: &SolutionView, project: &str) -> (bool, bool) {
         }
         challenged |=
             lineage::claim_findings(experiment).any(|relation| relation.role == "challenges");
-        made_up |= claim_compare::declared(experiment).is_some_and(|record| record.synthetic);
+        made_up |= start_summary::says_synthetic(experiment);
     }
     (challenged, made_up)
 }
@@ -366,7 +366,7 @@ impl Links<'_> {
                     });
                 }
             }
-            Some(HistoryProjection::Unavailable { reason }) => {
+            Some(HistoryProjection::Unavailable { reason, .. }) => {
                 look::notice(
                     ui,
                     Ink::Amber,

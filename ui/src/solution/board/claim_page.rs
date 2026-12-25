@@ -213,7 +213,9 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
         statement: claim.text.clone(),
         history: match experiment.history.as_ref() {
             Some(HistoryProjection::Available(_)) => History::Listed,
-            Some(HistoryProjection::Unavailable { reason }) => History::Unavailable(reason.clone()),
+            Some(HistoryProjection::Unavailable { reason, .. }) => {
+                History::Unavailable(reason.clone())
+            }
             None => History::Missing,
         },
         step: record.and_then(|record| versions::latest_step(record, claim.revision)),

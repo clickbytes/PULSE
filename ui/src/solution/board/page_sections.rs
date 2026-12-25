@@ -3,9 +3,11 @@
 //! A page says `section(ui, title, icon)` right before it draws a heading. Only the first page is
 //! listed: the frame wraps it in `primary`, so calls from Details or a second pane do nothing.
 //!
-//!     use super::page_sections::section;            // `super::super::` one level deeper
-//!     section(ui, l.t("What it says", "Co mówi"), crate::icons::Icon::Evidence);
-//!     ui.heading(l.t("What it says", "Co mówi"));   // the heading as before
+//! ```text
+//! use super::page_sections::section;            // `super::super::` one level deeper
+//! section(ui, l.t("What it says", "Co mówi"), crate::icons::Icon::Evidence);
+//! ui.heading(l.t("What it says", "Co mówi"));   // the heading as before
+//! ```
 //!
 //! The title is what the list shows and what a click scrolls to: keep it unique on the page.
 use super::*;
