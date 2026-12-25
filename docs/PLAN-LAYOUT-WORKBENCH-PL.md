@@ -102,12 +102,14 @@ Każdy etap kończy się obrazami z prawdziwego okna obok makiety i osobnym PR.
 
 ### Stan etapów 2–4 (2026-12-25, gałąź `iter/workbench-layout`)
 
+Otwarte prace tego planu są od 2026-12-25 w issues repozytorium: epik #25 i jego zadania. Numery stoją niżej przy każdej otwartej pozycji.
+
 **Etap 2, pierwszy widok.**
 - Zrobione: po otwarciu labu rozwinięty jest tylko projekt otwartej strony (A5). Projekt raz otwarty zostaje rozwinięty, dopóki człowiek go nie zwinie.
 - Zrobione: wiersz otwartej strony jest zaznaczony w drzewie także wtedy, gdy stronę otwarto z palety.
 - Zrobione: drzewo nie ma już stron po 32 wiersze. Buduje wiersze widoczne w panelu oraz wiersz z fokusem klawiatury, gdy ten jest poza widokiem.
-- Otwarte: świeże okno nadal nie otwiera kart Start i tezy (A2, A3). Policzone skutki zmiany: 64 testy do poprawy (47 obrazów i 17 testów zachowania, które zakładają pusty pasek kart albo dawny widok „Measurements” w środku) i 22 niepewne. Kolejność prac: funkcja otwierająca pierwszy widok bez wpisu w historii „Wstecz”, jej wywołanie w `resume_workbench`, karta Start zachowana po ponownym uruchomieniu, `resumable_page`, potem testy i obrazy.
-- Otwarte: nazwy w przykładach z README oraz nazwy przebiegów, wyników i części danych (A4).
+- Otwarte: świeże okno nadal nie otwiera kart Start i tezy (A2, A3). Policzone skutki zmiany: 64 testy do poprawy (47 obrazów i 17 testów zachowania, które zakładają pusty pasek kart albo dawny widok „Measurements” w środku) i 22 niepewne. Kolejność prac: funkcja otwierająca pierwszy widok bez wpisu w historii „Wstecz”, jej wywołanie w `resume_workbench`, karta Start zachowana po ponownym uruchomieniu, `resumable_page`, potem testy i obrazy. Zadanie #26.
+- Otwarte: nazwy w przykładach z README oraz nazwy przebiegów, wyników i części danych (A4). Zadanie #27.
 
 **Etap 3, znaki i pismo.**
 - Zrobione: 15 rysunków z `theme/icons.json` i jedna funkcja `icons::of(Thing)`. Ten sam rodzaj ma ten sam znak w drzewie, na kartach, w nagłówku Details, na mapie i w palecie. Panele i polecenia mają znaki z makiety. Wynik, który przeczy tezie, ma trójkąt ostrzeżenia w drzewie, na karcie, na mapie i w palecie; reguła jest w jednym miejscu, `lineage::disagrees`.
@@ -117,12 +119,12 @@ Każdy etap kończy się obrazami z prawdziwego okna obok makiety i osobnym PR.
 - D1 zrobione: „Can I rely on this?” w panelu Details jest zwinięte, a nagłówek pokazuje licznik odpowiedzi. Na stronach tezy, wyniku i punktu część zostaje rozwinięta.
 - D2 zrobione: stan i pigułki tezy stoją w jednym pasku, kod tezy na jego prawym końcu. Części strony idą w kolejności makiety.
 - D3 zrobione: lewy panel Checks to drzewo (projekt, eksperyment, sprawdzenie) po jednym wierszu 22 px. Opis sprawdzenia pokazuje się pod wybranym wierszem, a sprawdzenie czekające na działanie człowieka ma go od razu. Dolny panel Check results ma wiersze zamiast tabeli.
-- D4 w części: strzałki mapy mają słowa („read by”, „gave”), jest legenda rodzajów i przycisk historii tezy. Otwarte: filtry oraz węzły eksperymentu i hipotezy.
+- D4 w części: strzałki mapy mają słowa („read by”, „gave”), jest legenda rodzajów i przycisk historii tezy. Otwarte: filtry oraz węzły eksperymentu i hipotezy (#29).
 - D5 zrobione: paleta pokazuje najpierw rzeczy (tezy, wyniki, przebiegi, dane, decyzje, eksperymenty, hipotezy), strony na końcu. Polecenia idą w kolejności makiety.
-- D6 otwarte: strona pomiarów to dawny widok eksperymentu, w którym przyciski rozwijają się w miejscu. Wymaga przepisania, nie przestawienia.
+- D6 otwarte: strona pomiarów to dawny widok eksperymentu, w którym przyciski rozwijają się w miejscu. Wymaga przepisania, nie przestawienia (#28).
 - D7 zrobione: nagłówek Details ma narzędzia „otwórz”, „podgląd” i „użycia”. Narzędzie, którego wybrana rzecz nie obsługuje, jest wyszarzone. „Sprawdź” pominięte, bo w makiecie tylko udaje działanie. „Powiększ panel” zniknęło z nagłówka Details i zostało w palecie.
 - Odstępy z etapu 1 doszły do pozostałych paneli: What changed, Checks, Find, Records, To review, Decisions, To do, Log, AI at work i Check results.
-- Start ma kartę „First steps” z odsyłaczem do pomocy.
+- Start ma kartę „First steps” z odsyłaczem do pomocy. Karta „Recent” jest otwarta (#30).
 
 **Sprawdzenie po tych zmianach.** Testy okna z rysowaniem obrazów: 844 zaliczone, 0 niezaliczonych, 11 pominiętych; clippy z `-D warnings` bez uwag. `tools/layout_compare.py` zgłasza to samo co po etapie 1: 2 z 234 miejsc różnią się o więcej niż 2 px (dwa rzędy kart przy 1200 px, celowo), 21 jest tylko na jednym z obrazów.
 
@@ -151,7 +153,7 @@ Nowy lab od razu pokazał rzeczy, których mały przykład nie pokazywał:
 
 | Nr | Co widać | Etap |
 |---|---|---|
-| E1 | Drzewo dzieli się na dwie strony (Previous, Next), więc drugi projekt jest przecięty | 2 |
-| E2 | Zbiór danych otwarty z palety pokazuje pustą stronę „Select a data view” | 4 |
-| E3 | Oś wykresu pokazuje s (od −1,1 do 0) zamiast lat, bo kontrakt nie ma na to pola | 4 |
+| E1 | Drzewo dzieliło się na dwie strony (Previous, Next), więc drugi projekt był przecięty | poprawione |
+| E2 | Zbiór danych otwarty z palety pokazuje pustą stronę „Select a data view” (#31) | 4 |
+| E3 | Oś wykresu pokazuje s (od −1,1 do 0) zamiast lat, bo kontrakt nie ma na to pola (#32) | 4 |
 | E4 | Paleta nie znajdowała tezy ani eksperymentu po krótkiej nazwie | poprawione |

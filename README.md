@@ -62,6 +62,7 @@ These are local research actions. Draft export creates an external Markdown file
 | LINKZ, agents, MCP, skills, LAMB | [Integrations](docs/INTEGRATIONS.md) |
 | Choices, risks and unresolved research | [Decision register](docs/DECISIONS.md) |
 | Implementation order | [Roadmap](ROADMAP.md) |
+| Open work and how far it is | [Issues](https://github.com/clickbytes/PULSE/issues); a goal that takes several has the label `epic` |
 | Testable outcomes | [Acceptance](docs/ACCEPTANCE.md) · [Fixture contract](contracts/README.md) |
 | The Rust core, its commands and what was verified | [CLI](docs/CLI.md) · [Implementation report](docs/IMPLEMENTATION-REPORT.md) · [Iteration log](docs/ITERATIONS.md) |
 | The first read-only window (M2 slice): how it was planned, its keys and its reviews | [Plan of iteration 2](docs/PLAN-IT2.md) · [Keyboard walkthrough](docs/UI-WALKTHROUGH.md) · [Review of the view layer](docs/REVIEW-UI1.md) · [Review of the window](docs/REVIEW-UI2.md) |
