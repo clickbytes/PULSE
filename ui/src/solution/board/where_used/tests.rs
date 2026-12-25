@@ -1,6 +1,6 @@
 use super::*;
-use pulse::solution::{Mapping, Workspace};
-use std::{fs, path::Path};
+use pulse::solution::{Document, Mapping, Mention, Workspace};
+use std::{collections::BTreeMap, fs, path::Path};
 
 fn example() -> Workspace {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -31,14 +31,18 @@ fn a_claim_id_lists_its_places_in_the_open_project_and_names_the_other() {
         [
             (Group::Written, 1),
             (Group::Links, 3),
-            (Group::Attention, 6),
+            (Group::Attention, 5),
             (Group::Checks, 2),
         ]
     );
     assert_eq!(
         summary(Lang(false), &found),
-        "Where C-017 is used in SEED · 12 references in 4 groups"
+        "Where C-017 is used in SEED · 11 references in 4 groups"
     );
+    // The example records no `covers`, so there is no row about a range (D48).
+    assert!(!group(&found, Group::Attention)
+        .iter()
+        .any(|item| item.name.contains("about a range")));
     assert_eq!(found.others.len(), 1);
     assert_eq!(found.others[0].0, "SYNAPSE");
     assert!(found
@@ -47,4 +51,127 @@ fn a_claim_id_lists_its_places_in_the_open_project_and_names_the_other() {
         .flat_map(|(_, i)| i)
         .all(|i| i.open.is_some()));
     assert!(find(Lang(false), &w, None, None, "seed", "nothing").is_none());
+}
+
+fn counts(found: &Found) -> Vec<(Group, usize)> {
+    found
+        .groups
+        .iter()
+        .map(|(group, items)| (*group, items.len()))
+        .collect()
+}
+
+fn group(found: &Found, wanted: Group) -> &[Item] {
+    let held = found.groups.iter().find(|(group, _)| *group == wanted);
+    &held.expect("the group").1
+}
+
+/// Adds a record of the project `seed`, as if a file had it. Returns its key.
+fn write_down(w: &mut Workspace, id: &str, path: &str, links: &[&str]) -> String {
+    let key = format!("seed/seed-data/{path}");
+    let links = links
+        .iter()
+        .map(|to| {
+            let mention = Mention::Resolved { key: (*to).into() };
+            ((*to).to_owned(), mention)
+        })
+        .collect();
+    let document = Document {
+        node: "seed".into(),
+        repo: "seed-data".into(),
+        path: path.into(),
+        id: id.into(),
+        kind: "note".into(),
+        fields: BTreeMap::new(),
+        raw: String::new(),
+        links,
+        measurement: None,
+    };
+    w.view.documents.insert(key.clone(), document);
+    key
+}
+
+#[test]
+fn a_hypothesis_that_is_not_written_down_lists_the_claim_that_tests_it() {
+    let w = example();
+    for typed in ["H-03", "h-03"] {
+        let found = find(Lang(false), &w, None, None, "seed", typed).unwrap();
+        assert_eq!(found.id, "H-03");
+        assert_eq!(
+            counts(&found),
+            [
+                (Group::Written, 1),
+                (Group::Links, 1),
+                (Group::Attention, 1),
+            ]
+        );
+        let written = &group(&found, Group::Written)[0];
+        assert_eq!(written.name, "Hypothesis H-03");
+        assert_eq!(
+            written.second,
+            "named in the history file, not written down"
+        );
+        assert!(written.described);
+        let link = &group(&found, Group::Links)[0];
+        assert_eq!(link.name, "Claim C-017 tests H-03");
+        assert_eq!(link.second, "one observable only");
+        assert!(group(&found, Group::Attention)[0]
+            .name
+            .contains("Hypothesis H-03"));
+        assert!(found
+            .groups
+            .iter()
+            .flat_map(|(_, items)| items)
+            .all(|item| item.open.is_some()));
+        assert!(matches!(written.open, Some(Page::Claim(_))));
+        assert!(matches!(link.open, Some(Page::Claim(_))));
+    }
+}
+
+#[test]
+fn a_question_id_lists_its_experiment_and_claim() {
+    let w = example();
+    let found = find(Lang(false), &w, None, None, "seed", "q-grid").unwrap();
+    assert_eq!(counts(&found), [(Group::Written, 1), (Group::Links, 2)]);
+    let written = &group(&found, Group::Written)[0];
+    assert_eq!(written.name, "Question Q-grid");
+    assert!(written.second.starts_with("Does evaluating"));
+    let links = group(&found, Group::Links);
+    assert_eq!(links[0].name, "Experiment seed-grid");
+    assert_eq!(links[1].name, "Claim C-017");
+    assert!(matches!(links[1].open, Some(Page::Claim(_))));
+    assert!(written.open.is_some() && links.iter().all(|item| item.open.is_some()));
+}
+
+#[test]
+fn a_written_hypothesis_lists_the_claims_that_test_it() {
+    let mut w = example();
+    write_down(&mut w, "H-03", "hypotheses/H-03.md", &[]);
+    let found = find(Lang(false), &w, None, None, "seed", "H-03").unwrap();
+    let written = &group(&found, Group::Written)[0];
+    assert_eq!(written.name, "H-03");
+    assert_eq!(written.second, "seed-data/hypotheses/H-03.md");
+    let links = group(&found, Group::Links);
+    assert_eq!(links.len(), 1);
+    assert_eq!(links[0].name, "Claim C-017 tests H-03");
+    assert!(matches!(links[0].open, Some(Page::Claim(_))));
+}
+
+#[test]
+fn a_question_written_as_a_record_comes_up_as_the_record_with_its_experiments() {
+    let mut w = example();
+    let note = write_down(&mut w, "N-1", "notes/N-1.md", &[]);
+    write_down(&mut w, "Q-grid", "questions/Q-grid.md", &[&note]);
+    let found = find(Lang(false), &w, None, None, "seed", "Q-grid").unwrap();
+    let written = &group(&found, Group::Written)[0];
+    assert_eq!(written.name, "Q-grid");
+    assert_eq!(written.second, "seed-data/questions/Q-grid.md");
+    let links: Vec<_> = group(&found, Group::Links)
+        .iter()
+        .map(|item| (item.name.as_str(), item.second.as_str()))
+        .collect();
+    assert_eq!(links.len(), 3, "{links:?}");
+    assert_eq!(links[0].1, "mentioned in it");
+    assert_eq!(links[1], ("Experiment seed-grid", "asks this question"));
+    assert_eq!(links[2].0, "Claim C-017");
 }

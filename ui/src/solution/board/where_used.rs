@@ -2,7 +2,12 @@
 use super::{lineage, workbench::ClaimKey, *};
 use crate::solution::look::{sign::Sign, Ink};
 use pulse::{
-    solution::{experiment::Experiment, staleness::Staleness},
+    solution::{
+        experiment::{
+            history::AuthoredRelation, lineage::AuthoredQuestion, Experiment, ExperimentRef,
+        },
+        staleness::Staleness,
+    },
     verification::Task,
 };
 
@@ -51,6 +56,31 @@ enum Thing<'a> {
     Experiment(&'a Experiment),
     Run(&'a Experiment, &'a str),
     Record(&'a str),
+    /// A hypothesis no record writes down: its project and id.
+    Hypothesis(&'a str, &'a str),
+    /// The first experiment of a project that asks the question.
+    Question(&'a ExperimentRef),
+}
+
+fn asked(reference: &ExperimentRef) -> Option<&AuthoredQuestion> {
+    reference.lineage.as_ref()?.question.as_ref()
+}
+
+/// The claims of one project that the history files say test `id`, each with what they say.
+fn testing<'a>(
+    w: &'a SolutionView,
+    node: &'a str,
+    id: &'a str,
+) -> impl Iterator<Item = (&'a Experiment, &'a AuthoredRelation)> + 'a {
+    w.view
+        .experiments
+        .values()
+        .filter(move |exp| exp.node == node)
+        .flat_map(move |exp| {
+            map_page::test_relations(exp)
+                .filter(move |relation| relation.target == id)
+                .map(move |relation| (exp, relation))
+        })
 }
 
 impl<'a> Thing<'a> {
@@ -62,16 +92,19 @@ impl<'a> Thing<'a> {
             | Self::Experiment(exp)
             | Self::Run(exp, _) => &exp.node,
             Self::Record(key) => w.view.documents.get(*key).map_or("", |doc| &doc.node),
+            Self::Hypothesis(node, _) => node,
+            Self::Question(reference) => &reference.node,
         }
     }
 
     fn id(&self, w: &'a SolutionView) -> &'a str {
         match self {
             Self::Claim(exp) => &exp.evaluation.claim.alias,
-            Self::Finding(_, id) | Self::Run(_, id) => id,
+            Self::Finding(_, id) | Self::Run(_, id) | Self::Hypothesis(_, id) => id,
             Self::Dataset(exp) => &exp.evaluation.dataset.alias,
             Self::Experiment(exp) => &exp.id,
             Self::Record(key) => w.view.documents.get(*key).map_or(key, |doc| &doc.id),
+            Self::Question(reference) => asked(reference).map_or("", |question| &question.id),
         }
     }
 
@@ -83,6 +116,11 @@ impl<'a> Thing<'a> {
             Self::Experiment(exp) => TreeTarget::Experiment(exp.id.clone()),
             Self::Run(exp, id) => return run_page(exp, id),
             Self::Record(key) => TreeTarget::Document((*key).into()),
+            Self::Hypothesis(node, id) => {
+                let (exp, _) = testing(w, node, id).next()?;
+                TreeTarget::Claim(ClaimKey::new(exp))
+            }
+            Self::Question(reference) => TreeTarget::Question(reference.id.clone()),
         };
         explorer::open_page(w, &target)
     }
@@ -113,6 +151,29 @@ fn things<'a>(w: &'a SolutionView, typed: &str) -> Vec<Thing<'a>> {
         }
         if let Some((run, _)) = lineage::experiment_runs(exp).find(|(run, _)| is(&run.id)) {
             things.push(Thing::Run(exp, &run.id));
+        }
+        // A written one is found below, as the record it is.
+        if let Some(id) = map_page::tested(exp).into_iter().find(|id| is(id)) {
+            let listed = things
+                .iter()
+                .any(|thing| matches!(thing, Thing::Hypothesis(node, _) if *node == exp.node));
+            if !listed && map_page::written(w, exp, id).is_none() {
+                things.push(Thing::Hypothesis(&exp.node, id));
+            }
+        }
+    }
+    for reference in &w.manifest.experiments {
+        let listed = things
+            .iter()
+            .any(|thing| matches!(thing, Thing::Question(held) if held.node == reference.node));
+        // A question written down as a record is found below, as that record.
+        let written = w
+            .view
+            .documents
+            .values()
+            .any(|doc| doc.node == reference.node && is(&doc.id));
+        if !listed && !written && asked(reference).is_some_and(|question| is(&question.id)) {
+            things.push(Thing::Question(reference));
         }
     }
     for (key, doc) in &w.view.documents {
@@ -219,13 +280,25 @@ fn written(l: Lang, w: &SolutionView, thing: &Thing<'_>) -> Item {
                 .get(*key)
                 .map_or_else(String::new, |doc| format!("{}/{}", doc.repo, doc.path)),
         ),
+        Thing::Hypothesis(..) => (
+            format!("{} {id}", l.t("Hypothesis", "Hipoteza")),
+            l.t(
+                "named in the history file, not written down",
+                "wymieniona w pliku historii, nie zapisana",
+            )
+            .to_owned(),
+        ),
+        Thing::Question(reference) => (
+            format!("{} {id}", l.t("Question", "Pytanie")),
+            asked(reference).map_or_else(String::new, |question| question.text.clone()),
+        ),
     };
     Item {
         sign: Sign::Info,
         ink: Ink::Accent,
         name,
         second,
-        described: false,
+        described: matches!(thing, Thing::Hypothesis(..)),
         open: thing.page(w),
     }
 }
@@ -239,6 +312,39 @@ fn links(l: Lang, w: &SolutionView, tasks: Option<&[Task]>, thing: &Thing<'_>) -
         second,
         described: true,
         open: Some(Page::Claim(ClaimKey::new(exp))),
+    };
+    let tests_item = |exp: &Experiment, relation: &AuthoredRelation| {
+        let name = format!(
+            "{} {} {} {}",
+            l.t("Claim", "Teza"),
+            exp.evaluation.claim.alias,
+            l.t("tests", "testuje"),
+            relation.target
+        );
+        claim_item(exp, name, relation.qualification.clone())
+    };
+    // The experiments of a project that ask the question of that id, each with its claim.
+    let asking_items = |items: &mut Vec<Item>, node: &str, id: &str| {
+        let asking = w.manifest.experiments.iter().filter(|reference| {
+            reference.node == node
+                && asked(reference).is_some_and(|question| question.id.eq_ignore_ascii_case(id))
+        });
+        for reference in asking {
+            let target = TreeTarget::Experiment(reference.id.clone());
+            items.push(Item {
+                sign: Sign::Declared,
+                ink: Ink::Muted,
+                name: format!("{} {}", l.t("Experiment", "Eksperyment"), reference.id),
+                second: l.t("asks this question", "stawia to pytanie").into(),
+                described: true,
+                open: explorer::open_page(w, &target),
+            });
+            if let Some(exp) = w.view.experiments.get(&reference.id) {
+                let claim = &exp.evaluation.claim;
+                let name = format!("{} {}", l.t("Claim", "Teza"), claim.alias);
+                items.push(claim_item(exp, name, claim.text.clone()));
+            }
+        }
     };
     match thing {
         Thing::Claim(exp) => {
@@ -326,7 +432,17 @@ fn links(l: Lang, w: &SolutionView, tasks: Option<&[Task]>, thing: &Thing<'_>) -
                     open: explorer::open_page(w, &target),
                 });
             }
+            for (exp, relation) in testing(w, &doc.node, &doc.id) {
+                items.push(tests_item(exp, relation));
+            }
+            asking_items(&mut items, &doc.node, &doc.id);
         }
+        Thing::Hypothesis(node, id) => {
+            for (exp, relation) in testing(w, node, id) {
+                items.push(tests_item(exp, relation));
+            }
+        }
+        Thing::Question(first) => asking_items(&mut items, &first.node, thing.id(w)),
     }
     items
 }
@@ -363,6 +479,8 @@ fn checks(
                 row.group == exp.id && row.view.as_deref().is_some_and(|v| views.contains(&v))
             }
             Thing::Record(key) => row.group == *key,
+            // No row of the queue is about either.
+            Thing::Hypothesis(..) | Thing::Question(_) => false,
         })
         .map(|row| {
             let (sign, ink) = row.status.sign();

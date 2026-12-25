@@ -1,0 +1,41 @@
+{
+ "pulse": "data-v1",
+ "name": "last-9000-years",
+ "title": "IntCal20, last 9,000 years",
+ "path": "last-9000-years.csv",
+ "format": "csv",
+ "hash": "sha256:4f3cd47a3eb63beb5cf35cc67222783b3d650dcc2de8817a1805f18963418859",
+ "schema": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "string"
+   },
+   {
+    "name": "age",
+    "type": "integer",
+    "unit": "years",
+    "title": "Calendar age before 1950"
+   },
+   {
+    "name": "s",
+    "type": "number"
+   },
+   {
+    "name": "observed",
+    "type": "number"
+   },
+   {
+    "name": "grid",
+    "type": "string"
+   }
+  ]
+ },
+ "shape": {
+  "kind": "series",
+  "x": "age",
+  "y": [
+   "observed"
+  ]
+ }
+}

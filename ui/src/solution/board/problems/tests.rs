@@ -1,6 +1,6 @@
 use super::{view, *};
 use pulse::{
-    solution::{Mapping, Workspace},
+    solution::{digest, experiment::history::HistoryProjection, Mapping, Workspace},
     verification::{Attempt, Observation, ProposedFinding},
 };
 use std::{fs, path::Path};
@@ -19,6 +19,39 @@ fn demo(change: impl FnOnce(&mut serde_json::Value, &mut Mapping)) -> Workspace 
         serde_json::from_slice(&fs::read(examples.join("history.solution.json")).unwrap()).unwrap();
     change(&mut manifest, &mut mapping);
     Workspace::load(manifest.to_string(), &mapping).unwrap()
+}
+
+/// The demo lab on a copy of SEED whose history says of the published revision what `covers` and,
+/// if given, `scope` say. The lab file pins the changed bytes.
+fn covering(covers: Option<&str>, scope: Option<&str>) -> Workspace {
+    let seed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/seed");
+    let copy = tempfile::tempdir().unwrap();
+    for name in ["history.json", "manifest.json", "seed.csv"] {
+        fs::write(copy.path().join(name), fs::read(seed.join(name)).unwrap()).unwrap();
+    }
+    let file = copy.path().join("history.json");
+    let mut history: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    let revision = &mut history["revision_history"][1];
+    assert_eq!(revision["revision"], 2);
+    if let Some(covers) = covers {
+        revision["covers"] = covers.into();
+    }
+    if let Some(scope) = scope {
+        revision["scope"] = scope.into();
+    }
+    let bytes = serde_json::to_vec(&history).unwrap();
+    fs::write(&file, &bytes).unwrap();
+    let w = demo(|manifest, mapping| {
+        mapping.get_mut("seed-data").unwrap().path = copy.path().to_owned();
+        assert_eq!(manifest["experiments"][0]["id"], "seed-grid");
+        manifest["experiments"][0]["history"]["sha256"] = digest(&bytes).into();
+    });
+    // Without this a history that no longer loads would also give no row.
+    assert!(matches!(
+        w.view.experiments["seed-grid"].history,
+        Some(HistoryProjection::Available(_))
+    ));
+    w
 }
 
 fn row<'a>(rows: &'a [Row], id: &str) -> &'a Row {
@@ -90,13 +123,13 @@ fn a_seed_point_over_the_limit_needs_a_decision_and_opens_that_point() {
     );
     assert_eq!(
         ids(Family::Decision),
-        ["over", "over", "shared", "range", "older", "changed"]
+        ["over", "over", "shared", "older", "changed"]
     );
     assert_eq!(
         row(&rows, "over:synapse-budget:S002").title,
         "Point S002 is over the limit: 16 ms, limit 12 ms"
     );
-    assert_eq!(counts(&w, None, None), (5, 6));
+    assert_eq!(counts(&w, None, None), (5, 5));
 }
 
 #[test]
@@ -188,7 +221,7 @@ fn an_unmapped_source_is_a_record_issue_with_a_way_to_setup() {
         Family::Record
     );
     assert!(rows.iter().all(|row| !row.id.starts_with("over:synapse")));
-    assert_eq!(counts(&w, None, None), (6, 5));
+    assert_eq!(counts(&w, None, None), (6, 4));
 }
 
 #[test]
@@ -198,4 +231,52 @@ fn a_read_with_nothing_wrong_has_no_rows() {
     });
     assert!(collect(&w, Some(&[]), None, Lang(false)).is_empty());
     assert_eq!(counts(&w, None, None), (0, 0));
+}
+
+#[test]
+fn a_range_row_needs_a_recorded_range() {
+    for (covers, raised) in [
+        (Some("range"), true),
+        (Some("points"), false),
+        (None, false),
+    ] {
+        let rows = collect(&covering(covers, None), None, None, Lang(false));
+        let found = rows.iter().any(|row| row.id == "range:seed-grid");
+        assert_eq!(found, raised, "{covers:?}");
+    }
+    let rows = collect(&covering(Some("range"), None), None, None, Lang(false));
+    let range = row(&rows, "range:seed-grid");
+    assert_eq!(range.family, Family::Decision);
+    assert_eq!(
+        range.title,
+        "A claim about a range is checked only at 17 points"
+    );
+}
+
+#[test]
+fn the_wording_of_a_scope_does_not_decide() {
+    let w = covering(Some("range"), Some("sampled points"));
+    let rows = collect(&w, None, None, Lang(false));
+    let range = row(&rows, "range:seed-grid");
+    assert!(range.detail.contains("sampled points"), "{}", range.detail);
+}
+
+#[test]
+fn the_radiocarbon_lab_raises_the_range_row_only_over_a_declared_grid() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let example = root.join("docs/examples/radiocarbon");
+    let mut mapping: Mapping =
+        serde_json::from_slice(&fs::read(example.join("local.json")).unwrap()).unwrap();
+    for source in mapping.values_mut() {
+        source.path = root.join(&source.path);
+    }
+    let manifest = fs::read_to_string(example.join("radiocarbon.solution.json")).unwrap();
+    let w = Workspace::load(manifest, &mapping).unwrap();
+    let rows = collect(&w, None, None, Lang(false));
+    let ranges: Vec<_> = rows
+        .iter()
+        .map(|row| row.id.as_str())
+        .filter(|id| id.starts_with("range:"))
+        .collect();
+    assert_eq!(ranges, ["range:last-9000-years"]);
 }

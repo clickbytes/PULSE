@@ -458,3 +458,36 @@ fn the_frame_says_the_data_are_made_up_and_offers_search_and_help() {
     click(&mut h, "Help");
     h.get_by_label("Tab · Help");
 }
+
+#[test]
+fn a_fresh_lab_opens_start_and_the_first_claim() {
+    let h = seed(1440.);
+    h.get_by_label("Tab · Start");
+    h.get_by_label("Claim tab · C-017@2");
+    assert_eq!(h.query_all_by_label_contains("Tab · ").count(), 1);
+    assert_eq!(h.query_all_by_label_contains("Claim tab · ").count(), 1);
+    on_page(&h, "Claim C-017, version 2");
+    assert!(h.get_by_label("Back").accesskit_node().is_disabled());
+    // Details says what it is about: the claim in front, not the lab.
+    h.get_by_label("Claim · SEED");
+}
+
+#[test]
+fn closing_the_first_tabs_shows_start_and_then_the_old_view() {
+    let mut h = seed(1440.);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::W);
+    h.run();
+    assert!(h.query_by_label("Claim tab · C-017@2").is_none());
+    h.get_by_label("Tab · Start");
+    assert!(on_pages(&h, "Claim C-017, version 2").is_empty());
+    assert!(h.query_all_by_label("Where you left off").next().is_some());
+    assert!(h.get_by_label("Back").accesskit_node().is_disabled());
+
+    h.key_press_modifiers(Modifiers::COMMAND, Key::W);
+    h.run();
+    assert_eq!(h.query_all_by_label_contains("Tab · ").count(), 0);
+    assert_eq!(h.query_all_by_label_contains("Claim tab · ").count(), 0);
+    assert!(h.query_all_by_label("Where you left off").next().is_none());
+    assert!(on_pages(&h, "Claim C-017, version 2").is_empty());
+    assert!(h.get_by_label("Back").accesskit_node().is_disabled());
+}

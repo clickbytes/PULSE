@@ -162,7 +162,7 @@ pub(super) fn records(w: &SolutionView, l: Lang) -> Vec<Item> {
             ),
             false,
             explorer::open_page(w, &TreeTarget::Dataset(id.clone())),
-            None,
+            explorer::naming(w, &TreeTarget::Dataset(id.clone())).name,
         );
         let protocol = w
             .manifest

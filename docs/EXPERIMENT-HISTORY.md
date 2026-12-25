@@ -31,9 +31,29 @@ Attach it to the explicitly scoped `seed-grid` experiment. Its solution manifest
 
 Use raw SHA-256 for the three declared digests. Preserve normal provider source stamps and byte counts in the projected provenance, since Git source stamps represent blob objects and are not the raw SHA-256 binding. Validate raw contract and history digests from the verified UTF-8 previews and the dataset digest by reusing the hash already verified by evaluation. The view provenance should identify the exact solution lab, solution, study, repository and revision, the three artifact paths and stamps, and the scoped bundle/claim/dataset identity. A receipt pin can then reopen the same binding and report missing or incorrect history explicitly even when a newer live workspace resolves.
 
+## Names in the lab file
+
+An experiment of the lab file may carry a `name` and a `summary` for itself, its claim and its question, and for its runs, its results and its data set (D47). Runs and results are named by their ids in the history. All are optional; the codes stay beside the names. A name is one line, and no words are blank. A build from before the last three fields refuses a lab file that has them.
+
+```json
+"runs": {"RUN-041": {"name": "Fine check, every point"}},
+"results": {"F-057": {"name": "Fine points: S013 is over the limit"}},
+"data": {"name": "Made-up values compared with exp(s)"}
+```
+
 ## Real histories
 
 The format `research-history-v1` has the same fields and checks. Its file states with `synthetic` whether the data are made up, so published data can be declared too. `seed-history-v1` still accepts made-up data only. Example: [radiocarbon dating](examples/radiocarbon/README.md).
+
+## What a claim's scope covers
+
+A revision in `revision_history` may carry `covers`, which is `points` or `range`: whether the claim at that revision speaks of the checked points only or of a whole range.
+
+```json
+{"revision": 2, "from": "EX-1", "scope": "the last 9,000 years", "covers": "range"}
+```
+
+The field is optional. Without it nothing is recorded, so the window raises no row about a range; it does not guess from the wording of the scope (D48). The SEED history is a baseline fixture and does not carry it. A build from before the field refuses a history that has it.
 
 ## Validation and projection
 
@@ -43,10 +63,10 @@ The optional projection is omitted when history is undeclared. The [source reade
 
 ## Inspect the synthetic record
 
-Run these commands from the PULSE checkout with the local binary available.
+Run these commands from the PULSE checkout with the local binary available. The file they open is the example above plus names in words, which the window shows beside the codes.
 
 ```powershell
-$solution = "docs/examples/experiments/history.solution.json"
+$solution = "docs/examples/experiments/named.solution.json"
 $map = "docs/examples/experiments/local.json"
 pulse solution history $solution --map $map --experiment seed-grid
 pulse solution history $solution --map $map --experiment seed-grid --run RUN-041

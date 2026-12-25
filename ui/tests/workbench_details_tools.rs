@@ -84,6 +84,10 @@ fn filter(h: &mut Window, value: &str) {
 /// The claim selected in the tree and not opened, with its three tools once each.
 fn claim_selected() -> (tempfile::TempDir, Window) {
     let (temp, mut h) = wide();
+    // The window opens with the claim in a tab; these tests start with it closed.
+    assert_eq!(count(&h, CLAIM_TAB), 1);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::W);
+    h.run();
     filter(&mut h, "entire restricted interval");
     click(&mut h, CLAIM);
     assert_eq!(count(&h, CLAIM_TAB), 0);

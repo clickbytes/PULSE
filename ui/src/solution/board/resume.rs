@@ -1,5 +1,6 @@
 //! Durable pointers into a live workspace. Preferences carry only navigation and source identities.
 use super::page_sections::section;
+use super::workbench::ClaimKey;
 use super::*;
 use crate::icons::Icon;
 use crate::solution::look::{
@@ -10,6 +11,17 @@ use pulse::command::{ExperimentFocus, Location};
 
 #[cfg(test)]
 mod tests;
+
+/// How many of the pages last opened are kept for one lab.
+const RECENT: usize = 8;
+
+/// The pages the Start page offers to open.
+pub(super) struct StartPages {
+    /// Where "Continue where you left off" leads.
+    pub(super) target: Option<Page>,
+    /// The pages last opened that are still there, the newest first.
+    pub(super) recent: Vec<Page>,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -249,6 +261,7 @@ impl Studio {
         let Some(key) = self.resume_key(w) else {
             return;
         };
+        // An entry this build cannot read counts as none here; it is still not written over.
         let Some(saved) = self
             .prefs
             .resume
@@ -256,6 +269,17 @@ impl Studio {
             .and_then(SavedEntry::known)
             .cloned()
         else {
+            let start = Location {
+                node: w.manifest.entry.clone(),
+                ..Location::default()
+            };
+            let claim = w
+                .manifest
+                .experiments
+                .iter()
+                .find_map(|listed| w.view.experiments.get(&listed.id))
+                .map(ClaimKey::new);
+            workbench.open_first_view(start, claim);
             return;
         };
         if let Some(nav) = saved.navigation(w) {
@@ -306,10 +330,14 @@ impl Studio {
     ) {
         self.error(reason);
         self.resume_fallback = Some(self.nav.current.clone());
-        workbench.open(
-            Page::Workspace(PageKind::Start, self.nav.current.clone()),
-            None,
-        );
+        // A Start tab that is already there is brought to the front, not doubled.
+        let start = workbench
+            .tabs
+            .iter()
+            .find(|page| page.kind() == PageKind::Start)
+            .cloned()
+            .unwrap_or_else(|| Page::Workspace(PageKind::Start, self.nav.current.clone()));
+        workbench.open(start, None);
     }
 
     pub(super) fn remember_workbench(&mut self, w: &Arc<SolutionView>, workbench: &Workbench) {
@@ -330,6 +358,7 @@ impl Studio {
                 return;
             }
             self.resume_fallback = None;
+            self.remember_page(w, &key, workbench);
             if !matches!(
                 self.prefs.resume.get(&key),
                 Some(SavedEntry::Unsupported(_))
@@ -338,18 +367,73 @@ impl Studio {
             }
         }
     }
+
+    /// Puts the page in front at the head of the lab's recent pages, once. Entries this build
+    /// cannot read are kept.
+    fn remember_page(&mut self, w: &SolutionView, key: &str, workbench: &Workbench) {
+        // With no tab and no record open the middle shows what a reload left there.
+        if workbench.tabs.is_empty() && self.nav.current.document.is_none() {
+            return;
+        }
+        let Some(page) = workbench.opened_page(&self.nav.current) else {
+            return;
+        };
+        // A comparison is opened again from its archive, not from a list.
+        if page.kind() == PageKind::Compare {
+            return;
+        }
+        let mut probe = Workbench::default();
+        probe.open(page, None);
+        // Start is never captured, so it is never listed.
+        let Some(saved) = SavedResume::capture(w, &self.nav, &probe) else {
+            return;
+        };
+        let Some(page) = saved.page.clone() else {
+            return;
+        };
+        let list = self.prefs.recent_pages.entry(key.to_owned()).or_default();
+        list.retain(|entry| {
+            entry
+                .known()
+                .and_then(|old| old.page.as_ref())
+                .is_none_or(|old| !old.same_tab(&page))
+        });
+        list.insert(0, SavedEntry::Known(saved));
+        let mut known = 0;
+        list.retain(|entry| {
+            known += usize::from(entry.known().is_some());
+            entry.known().is_none() || known <= RECENT
+        });
+    }
+
+    /// The recent pages of this lab whose sources are as they were when they were opened.
+    pub(super) fn recent_pages(&self, w: &SolutionView) -> Vec<Page> {
+        let Some(key) = self.resume_key(w) else {
+            return Vec::new();
+        };
+        self.prefs
+            .recent_pages
+            .get(&key)
+            .into_iter()
+            .flatten()
+            .filter_map(SavedEntry::known)
+            .filter(|saved| saved.navigation(w).is_some())
+            .filter_map(|saved| saved.page.clone())
+            .collect()
+    }
 }
 
 pub(super) fn start(
     ui: &mut Ui,
     l: Lang,
     w: &SolutionView,
-    target: Option<&Page>,
+    pages: &StartPages,
     changes: Option<&Changes>,
     basis: &Basis,
     head: impl FnOnce(&mut Ui, &mut dyn FnMut(&mut Ui)),
 ) -> Option<(Page, egui::Id)> {
     let mut next = None;
+    let target = pages.target.as_ref();
     head(ui, &mut |ui| {
         if let Some(page) = target {
             let label = format!(
@@ -381,6 +465,9 @@ pub(super) fn start(
     columns(ui, &halves, 18.0, |ui, column| {
         if column == 0 {
             left_off(ui, l, w, target);
+            if let Some(opened) = recent(ui, l, w, &pages.recent) {
+                next = Some(opened);
+            }
             if let Some(help) = first_steps(ui, l, w) {
                 next = Some(help);
             }
@@ -407,6 +494,34 @@ fn left_off(ui: &mut Ui, l: Lang, w: &SolutionView, target: Option<&Page>) {
             ui.weak(l.t("No page is saved yet", "Nie zapisano jeszcze strony"));
         }
     });
+}
+
+/// The pages last opened in this lab, each a link with the name of its project.
+fn recent(ui: &mut Ui, l: Lang, w: &SolutionView, pages: &[Page]) -> Option<(Page, egui::Id)> {
+    let title = l.t("Recent", "Ostatnie");
+    section(ui, title, Icon::Clock);
+    look::card(ui, Some(Icon::Clock), title, None, |ui| {
+        if pages.is_empty() {
+            ui.weak(l.t(
+                "No page has been opened yet",
+                "Nie otwarto jeszcze żadnej strony",
+            ));
+        }
+        let mut next = None;
+        for page in pages {
+            look::row::tools(ui, |ui| {
+                let button = look::button(ui, &page.title(l, w), look::ButtonStyle::Link);
+                let project = w.manifest.nodes.iter().find(|node| node.id == page.node());
+                if let Some(project) = project {
+                    ui.weak(&project.name);
+                }
+                if button.clicked() {
+                    next = Some((page.clone(), button.id));
+                }
+            });
+        }
+        next
+    })
 }
 
 /// The first questions of the Help page, where work starts.

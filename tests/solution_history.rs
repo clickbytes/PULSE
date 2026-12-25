@@ -1,5 +1,7 @@
 use pulse::solution::{
-    digest, experiment::history::HistoryProjection, Local, Manifest, Mapping, Provider, Workspace,
+    digest,
+    experiment::history::{HistoryProjection, ScopeCover},
+    Local, Manifest, Mapping, Provider, Workspace,
 };
 use serde_json::{json, Value};
 use std::{fs, path::Path, process::Command};
@@ -325,4 +327,51 @@ fn git_history_uses_the_captured_commit_and_refuses_a_missing_blob() {
     let reopened = Workspace::reopen(&receipt, &map).unwrap();
     assert!(reopened.view.unavailable.contains_key("seed-data"));
     assert!(!reopened.view.experiments.contains_key("seed-grid"));
+}
+
+/// SEED read from a copy whose history records `covers` for its second scope revision.
+fn covering(covers: &str) -> Workspace {
+    let dir = tempfile::tempdir().unwrap();
+    let map = copy(dir.path());
+    let mut history: Value = serde_json::from_slice(HISTORY).unwrap();
+    history["revision_history"][1]["covers"] = json!(covers);
+    let bytes = serde_json::to_vec(&history).unwrap();
+    fs::write(dir.path().join("history.json"), &bytes).unwrap();
+    let mut solution: Value = serde_json::from_str(SOLUTION).unwrap();
+    solution["experiments"][0]["history"]["sha256"] = json!(digest(&bytes));
+    read(&solution.to_string(), &map)
+}
+
+#[test]
+fn a_scope_without_covers_still_loads() {
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = read(SOLUTION, &copy(dir.path()));
+    let history = &workspace.view.experiments["seed-grid"].history;
+    let Some(HistoryProjection::Available(record)) = history else {
+        panic!("{history:?}");
+    };
+    assert!(record.revision_history.iter().all(|r| r.covers.is_none()));
+    let written = serde_json::to_value(history).unwrap();
+    for revision in written["detail"]["revision_history"].as_array().unwrap() {
+        assert!(revision.get("covers").is_none(), "{revision}");
+    }
+}
+
+#[test]
+fn a_recorded_cover_loads_and_is_written_back() {
+    for (word, cover) in [("points", ScopeCover::Points), ("range", ScopeCover::Range)] {
+        let workspace = covering(word);
+        let history = &workspace.view.experiments["seed-grid"].history;
+        let Some(HistoryProjection::Available(record)) = history else {
+            panic!("{history:?}");
+        };
+        assert_eq!(record.revision_history[1].covers, Some(cover));
+        let written = serde_json::to_value(history).unwrap();
+        assert_eq!(written["detail"]["revision_history"][1]["covers"], word);
+    }
+}
+
+#[test]
+fn another_word_for_what_is_covered_makes_the_history_unavailable() {
+    unavailable(&covering("everything"), "unknown variant `everything`");
 }

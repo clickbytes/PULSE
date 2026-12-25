@@ -109,6 +109,11 @@ fn a16_claim_to_recipient_and_fresh_window() {
     let temp = tempfile::tempdir().unwrap();
     let db = temp.path().join("journey.sqlite");
     let mut h = open(&db);
+    // The lab has no experiments, so it opens on the Start tab alone; the claim list is under it.
+    h.get_by_label("Tab · Start");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+    settle(&mut h);
+    assert!(h.query_by_label("Tab · Start").is_none());
     let claim = "C-0013 · Opóźnienia · papers";
     h.query_all_by_label(claim).next().unwrap().scroll_to_me();
     h.run();

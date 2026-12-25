@@ -1,8 +1,9 @@
-//! The map of one claim: data, run, result and claim, one line per declared result.
+//! The map of one claim: experiment, data, run, result, claim and tested hypothesis, one line
+//! per declared result.
 use super::page_sections;
 use super::{workbench::ClaimKey, *};
 use crate::solution::look;
-use pulse::solution::experiment::Experiment;
+use pulse::solution::experiment::{history::AuthoredRelation, Experiment};
 
 mod picture;
 #[cfg(test)]
@@ -39,6 +40,108 @@ pub(super) fn paths(experiment: &Experiment) -> Vec<Path> {
             }
         })
         .collect()
+}
+
+/// The relations of the history file that say what this version of the claim tests.
+pub(super) fn test_relations<'a>(
+    experiment: &'a Experiment,
+) -> impl Iterator<Item = &'a AuthoredRelation> + 'a {
+    let claim = ClaimKey::new(experiment).label();
+    claim_compare::declared(experiment)
+        .into_iter()
+        .flat_map(|record| &record.relations)
+        .filter(move |relation| relation.role == "tests" && relation.source == claim)
+}
+
+/// What the history file says that this version of the claim tests, each once.
+pub(super) fn tested(experiment: &Experiment) -> Vec<&str> {
+    let mut found = Vec::new();
+    for relation in test_relations(experiment) {
+        let target = relation.target.as_str();
+        if !found.contains(&target) {
+            found.push(target);
+        }
+    }
+    found
+}
+
+/// The key of the record in the project of this experiment that writes down `id`.
+pub(super) fn written<'a>(
+    w: &'a SolutionView,
+    experiment: &Experiment,
+    id: &str,
+) -> Option<&'a str> {
+    w.view
+        .documents
+        .iter()
+        .find(|(_, doc)| doc.node == experiment.node && doc.id == id)
+        .map(|(key, _)| key.as_str())
+}
+
+/// The name the history file gives the experiment, or else the lab's.
+fn experiment_id(experiment: &Experiment) -> &str {
+    claim_compare::declared(experiment).map_or(&experiment.id, |record| &record.artifact_experiment)
+}
+
+/// The lines of the summary that are not about one result: the experiment behind the runs and
+/// what the claim tests. A map with many results has no picture, so they are said here.
+fn around(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    experiment: &Experiment,
+    paths: &[Path],
+    claim_label: &str,
+) {
+    let l = b.l;
+    let w = b.w;
+    let runs: Vec<&str> = paths
+        .iter()
+        .filter_map(|path| path.run.as_ref().map(|(id, _, _)| id.as_str()))
+        .collect();
+    if !runs.is_empty() {
+        look::hairline(ui);
+        ui.push_id("map-experiment", |ui| {
+            ui.horizontal_wrapped(|ui| {
+                let words = format!(
+                    "{} {}",
+                    l.t("Experiment", "Eksperyment"),
+                    experiment_id(experiment)
+                );
+                let target = TreeTarget::Experiment(experiment.id.clone());
+                match explorer::open_page(w, &target) {
+                    Some(page) => claim_compare::link(b, ui, &words, page),
+                    None => {
+                        ui.label(words);
+                    }
+                }
+                ui.label(l.t("describes", "opisuje"));
+                ui.weak("→");
+                ui.weak(runs.join(", "));
+            });
+        });
+    }
+    let key = ClaimKey::new(experiment);
+    for target in tested(experiment) {
+        look::hairline(ui);
+        ui.push_id(("map-tests", target), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                claim_compare::link(b, ui, claim_label, Page::Claim(key.clone()));
+                ui.label(l.t("tests", "testuje"));
+                ui.weak("→");
+                let words = format!("{} {target}", l.t("Hypothesis", "Hipoteza"));
+                let page = written(w, experiment, target).and_then(|record| {
+                    explorer::open_page(w, &TreeTarget::Document(record.to_owned()))
+                });
+                match page {
+                    Some(page) => claim_compare::link(b, ui, &words, page),
+                    None => {
+                        ui.label(words);
+                        ui.weak(l.t("not written down", "nie zapisana"));
+                    }
+                }
+            });
+        });
+    }
 }
 
 /// How a result stands to the claim, in the words of the window's language.
@@ -113,6 +216,8 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, whose: &str) {
             "No declared findings for this revision.",
             "Brak zadeklarowanych wyników dla tej rewizji.",
         ));
+        // What the claim tests does not depend on a result.
+        around(b, ui, experiment, &paths, &claim_label);
         return;
     }
     ui.weak(l.t(
@@ -144,6 +249,7 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, whose: &str) {
         crate::icons::Icon::Evidence,
     );
     look::label(ui, &format!("{}{whose}", l.t("Summary", "Podsumowanie")));
+    around(b, ui, experiment, &paths, &claim_label);
     for path in paths {
         look::hairline(ui);
         ui.push_id(("map-path", &path.finding), |ui| {

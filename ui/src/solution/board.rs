@@ -86,7 +86,7 @@ struct Board<'a> {
     page_out: Option<(Page, egui::Id)>,
     page_panel: Option<Panel>,
     restore_utility: Option<(Panel, Page)>,
-    resume_target: Option<Page>,
+    start_pages: resume::StartPages,
     start_changes: Option<&'a Changes>,
     start_basis: &'a Basis,
     acknowledge_visit: bool,
@@ -194,6 +194,11 @@ fn tab_id(tab: &Page) -> egui::Id {
                 .experiment
                 .as_ref()
                 .and_then(|focus| focus.sample.as_ref())
+        ),
+        Page::Workspace(PageKind::Data, location) if location.experiment.is_some() => format!(
+            "data {} {:?}",
+            location.node,
+            location.experiment.as_ref().map(|focus| &focus.id)
         ),
         other => format!("{other:?}"),
     };
@@ -408,6 +413,20 @@ impl Studio {
             self.error(e);
         }
         let attention = self.attention.counts();
+        // Each recent page is checked against its sources, so only while Start is on screen.
+        let start_on_screen = [
+            active_tab.as_ref(),
+            workbench.split.as_ref().map(|split| &split.current),
+            workbench.preview.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|page| page.kind() == PageKind::Start);
+        let recent = if start_on_screen {
+            self.recent_pages(w)
+        } else {
+            Vec::new()
+        };
         let mut b = Board {
             graph: self.reviews.graph(w),
             routes: &mut self.routes,
@@ -438,11 +457,14 @@ impl Studio {
                 Some(ReturnFocus::UtilityPanel(panel, page)) => Some((*panel, page.clone())),
                 _ => None,
             },
-            resume_target: self
-                .resume_fallback
-                .is_none()
-                .then(|| workbench.resumable_page(w, &self.nav.current))
-                .flatten(),
+            start_pages: resume::StartPages {
+                target: self
+                    .resume_fallback
+                    .is_none()
+                    .then(|| workbench.resumable_page(w, &self.nav.current))
+                    .flatten(),
+                recent,
+            },
             start_changes: self.changes.as_ref(),
             start_basis: &self.basis,
             acknowledge_visit: false,
@@ -1674,7 +1696,16 @@ impl Studio {
         }
         if let Some(tab) = close_page {
             if page.as_ref().is_some_and(|active| active.same_tab(&tab)) {
-                workbench.step(false);
+                // Back past the earlier places of the same tab; the strip drops it below.
+                while workbench
+                    .segment
+                    .page()
+                    .is_some_and(|shown| shown.same_tab(&tab))
+                {
+                    if !workbench.step(false) {
+                        workbench.leave(&tab);
+                    }
+                }
             } else if active_tab
                 .as_ref()
                 .is_some_and(|active| active.same_tab(&tab))
@@ -2004,7 +2035,12 @@ impl Board<'_> {
         if self
             .restore_utility
             .as_ref()
-            .is_some_and(|(source, target)| *source == panel && target.same_tab(&page))
+            .is_some_and(|(source, target)| {
+                // One tab holds every point of a data set, but each point has its own link.
+                *source == panel
+                    && (*target == page
+                        || matches!(page, Page::Sample(..)) && target.same_tab(&page))
+            })
         {
             self.restore_utility = None;
             response.request_focus();

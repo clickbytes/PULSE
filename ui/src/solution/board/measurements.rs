@@ -1,4 +1,5 @@
 //! Which file the measurements page shows, and the rows behind its chart as a table.
+use super::experiments::Place;
 use super::*;
 use crate::solution::look;
 use pulse::{
@@ -89,65 +90,112 @@ pub(super) fn rows(experiment: &Experiment, view: &str) -> Vec<Row> {
         .collect()
 }
 
-/// The table under the chart, of a scan open until it is folded. Choosing a row chooses the same point as the chart does.
-pub(super) fn table(
-    ui: &mut Ui,
-    l: Lang,
-    experiment: &Experiment,
-    cursor: &mut ExperimentFocus,
-) -> bool {
+/// The height of the table on the tab, from the mockup.
+const TABLE_HEIGHT: f32 = 255.0;
+
+/// The button that folds the table of the card. Returns whether the table is open.
+fn table_switch(ui: &mut Ui, l: Lang, method: Method) -> bool {
     let id = ui.make_persistent_id("measured-values");
-    let mut open = ui.data(|data| {
-        data.get_temp::<bool>(id)
-            .unwrap_or(experiment.evaluation.method == Method::ExpV1)
-    });
-    look::hairline(ui);
+    let mut open = ui.data(|data| data.get_temp::<bool>(id).unwrap_or(method == Method::ExpV1));
     let toggle = l.t("Measured values", "Zmierzone wartości");
     if look::toggle_button(ui, toggle, open).clicked() {
         open = !open;
         ui.data_mut(|data| data.insert_temp(id, open));
     }
-    if !open {
+    open
+}
+
+/// What of the table has to be on screen before it can scroll to a row.
+const TABLE_SEEN: f32 = 80.0;
+
+/// What the table last saw chosen: the view and the point.
+type Choice = (String, Option<String>);
+
+fn choice_id(ui: &Ui, experiment: &Experiment) -> egui::Id {
+    ui.make_persistent_id(("measured-values-chosen", &experiment.id))
+}
+
+/// Whether the choice is new since the table was last on screen. A row is brought into view once
+/// for each choice; after that the person scrolls freely.
+fn newly_chosen(ui: &Ui, experiment: &Experiment, cursor: &ExperimentFocus) -> bool {
+    let top = ui.next_widget_position().y;
+    let seen = ui.clip_rect();
+    // Off screen there is nothing to scroll in: the table follows when it comes into view.
+    if top + TABLE_SEEN > seen.bottom() || top + TABLE_HEIGHT - TABLE_SEEN < seen.top() {
+        return false;
+    }
+    let id = choice_id(ui, experiment);
+    let now: Choice = (cursor.view.clone(), cursor.sample.clone());
+    ui.data_mut(|data| {
+        let changed = data.get_temp::<Choice>(id).as_ref() != Some(&now);
+        data.insert_temp(id, now);
+        changed
+    })
+}
+
+/// The table under the chart. On the tab of a data set it always shows and scrolls; on the card
+/// that of a scan is open until it is folded. Choosing a row chooses the same point as the chart
+/// does.
+pub(super) fn table(
+    ui: &mut Ui,
+    l: Lang,
+    experiment: &Experiment,
+    cursor: &mut ExperimentFocus,
+    place: Place,
+) -> bool {
+    look::hairline(ui);
+    if place == Place::Card && !table_switch(ui, l, experiment.evaluation.method) {
         return false;
     }
     let rows = rows(experiment, &cursor.view);
     let range = widgets::page(ui, l, ("measured-values", &cursor.view), rows.len());
     let start = range.start;
     let mut chosen = None;
-    egui::ScrollArea::horizontal()
-        .id_salt("measured-values-scroll")
-        .show(ui, |ui| {
-            egui::Grid::new("measured-values-grid")
-                .striped(true)
-                .show(ui, |ui| {
-                    for name in columns(l, experiment.evaluation.method) {
-                        ui.weak(name);
+    let area = match place {
+        Place::Card => egui::ScrollArea::horizontal(),
+        Place::Tab => egui::ScrollArea::both().max_height(TABLE_HEIGHT),
+    };
+    let follow = place == Place::Tab && newly_chosen(ui, experiment, cursor);
+    area.id_salt("measured-values-scroll").show(ui, |ui| {
+        egui::Grid::new("measured-values-grid")
+            .striped(true)
+            .show(ui, |ui| {
+                for name in columns(l, experiment.evaluation.method) {
+                    ui.weak(name);
+                }
+                ui.end_row();
+                for (offset, row) in rows[range].iter().enumerate() {
+                    let selected = cursor.sample.as_deref() == Some(row.sample.as_str());
+                    let response = ui.selectable_label(selected, &row.sample);
+                    let label = format!("{} {}", l.t("Row", "Wiersz"), row.sample);
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(egui::Role::Button, true, selected, &label)
+                    });
+                    if follow && selected {
+                        // The scroll area of the table takes this; the page stays put.
+                        response.scroll_to_me(Some(egui::Align::Center));
+                    }
+                    if widgets::reveal_focus(response).clicked() {
+                        chosen = Some((row.sample.clone(), start + offset));
+                    }
+                    for cell in &row.cells {
+                        ui.monospace(cell);
+                    }
+                    if row.over {
+                        ui.colored_label(theme::ROSE(), l.t("over the limit", "ponad granicą"));
                     }
                     ui.end_row();
-                    for (offset, row) in rows[range].iter().enumerate() {
-                        let selected = cursor.sample.as_deref() == Some(row.sample.as_str());
-                        let response = ui.selectable_label(selected, &row.sample);
-                        let label = format!("{} {}", l.t("Row", "Wiersz"), row.sample);
-                        response.widget_info(|| {
-                            egui::WidgetInfo::selected(egui::Role::Button, true, selected, &label)
-                        });
-                        if widgets::reveal_focus(response).clicked() {
-                            chosen = Some((row.sample.clone(), start + offset));
-                        }
-                        for cell in &row.cells {
-                            ui.monospace(cell);
-                        }
-                        if row.over {
-                            ui.colored_label(theme::ROSE(), l.t("over the limit", "ponad granicą"));
-                        }
-                        ui.end_row();
-                    }
-                });
-        });
+                }
+            });
+    });
     let Some((sample, rank)) = chosen else {
         return false;
     };
     cursor.sample = Some(sample);
     cursor.rank = Some(rank);
+    // A row picked here is already on screen; the table stays where it is.
+    let id = choice_id(ui, experiment);
+    let now: Choice = (cursor.view.clone(), cursor.sample.clone());
+    ui.data_mut(|data| data.insert_temp(id, now));
     true
 }

@@ -220,3 +220,129 @@ fn a_narrow_window_keeps_the_route_to_the_comparison_and_back() {
     click(&mut h, "Back");
     assert!(control(&h, COMPARE).is_focused());
 }
+
+/// The search box of the Find panel, which also answers "Where is this used?".
+const SEARCH: &str = "Search research";
+/// Right of this stand the pages: the rail and the left panel end before it.
+const LEFT_PANEL_END: f32 = 380.0;
+
+fn find_panel(h: &mut Window) {
+    palette(h, "Show panel · Find");
+    expect(h, SEARCH);
+}
+
+/// Replaces what the search box holds and waits until the search is over.
+fn search(h: &mut Window, typed: &str) {
+    h.get_by_label(SEARCH).focus();
+    h.run();
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.event(egui::Event::Text(typed.into()));
+    h.run_steps(3);
+    for _ in 0..400 {
+        h.step();
+        if !has(h, "Searching research…") {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    h.run();
+    let held = h.get_by_label(SEARCH).accesskit_node().value();
+    assert_eq!(held.as_deref(), Some(typed));
+}
+
+/// Is this inside the left panel and inside the window?
+fn in_left_panel(node: &Node<'_>) -> bool {
+    let rect = node.rect();
+    rect.center().x < LEFT_PANEL_END && rect.top() >= 0.0 && rect.bottom() <= 960.0
+}
+
+/// The one thing of the left panel with this role and these words; a page may say them too.
+fn found<'a>(h: &'a Window, role: Role, words: &'a str) -> Node<'a> {
+    let mut all = h
+        .query_all_by_label(words)
+        .filter(|node| node.accesskit_node().role() == role && in_left_panel(node));
+    let first = all
+        .next()
+        .unwrap_or_else(|| panic!("\"{words}\" is not on screen in the left panel"));
+    assert!(all.next().is_none(), "\"{words}\" stands twice");
+    first
+}
+
+fn is_front(h: &Window, tab: &str) -> bool {
+    h.get_by_label(tab).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+}
+
+#[test]
+fn a_hypothesis_or_question_id_typed_into_find_shows_where_it_is_used() {
+    let mut h = seed(1440.);
+    find_panel(&mut h);
+    for typed in ["H-03", "h-03"] {
+        search(&mut h, typed);
+        found(
+            &h,
+            Role::Label,
+            "Where H-03 is used in SEED · 3 references in 3 groups",
+        );
+        found(&h, Role::Link, "Hypothesis H-03");
+        found(&h, Role::Link, "Claim C-017 tests H-03");
+    }
+    search(&mut h, "Q-grid");
+    found(
+        &h,
+        Role::Label,
+        "Where Q-grid is used in SEED · 3 references in 2 groups",
+    );
+    for words in ["Question Q-grid", "Experiment seed-grid", "Claim C-017"] {
+        found(&h, Role::Link, words);
+    }
+}
+
+#[test]
+fn a_listed_item_of_where_used_opens_its_page_in_front() {
+    let mut h = seed(1440.);
+    // The first view holds the claim already; without it the click has to open it.
+    expect(&mut h, CLAIM_TAB);
+    press(&mut h, Modifiers::COMMAND, Key::W);
+    assert!(h.query_by_label(CLAIM_TAB).is_none());
+    find_panel(&mut h);
+
+    search(&mut h, "H-03");
+    found(&h, Role::Link, "Claim C-017 tests H-03").click();
+    h.run();
+    expect(&mut h, STATEMENT);
+    assert!(is_front(&h, CLAIM_TAB));
+
+    search(&mut h, "Q-grid");
+    assert!(h.query_by_label("Tab · seed-grid").is_none());
+    found(&h, Role::Link, "Experiment seed-grid").click();
+    h.run();
+    expect(&mut h, "Tab · seed-grid");
+    assert!(is_front(&h, "Tab · seed-grid"));
+    assert!(!is_front(&h, CLAIM_TAB));
+}
+
+#[test]
+fn an_id_that_names_nothing_draws_no_group_of_where_used() {
+    let mut h = seed(1440.);
+    find_panel(&mut h);
+    let summaries = |h: &Window| {
+        ["reference in", "references in"]
+            .iter()
+            .flat_map(|words| h.query_all_by_label_contains(words))
+            .filter(in_left_panel)
+            .count()
+    };
+    let links = |h: &Window| {
+        h.query_all_by_role(Role::Link)
+            .filter(in_left_panel)
+            .count()
+    };
+    // A known id first, so that the queries below are shown to see a result.
+    search(&mut h, "H-03");
+    assert_eq!(summaries(&h), 1);
+    assert!(links(&h) >= 2);
+
+    search(&mut h, "H-99");
+    assert_eq!(summaries(&h), 0);
+    assert_eq!(links(&h), 0);
+}

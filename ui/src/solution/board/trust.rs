@@ -144,7 +144,12 @@ pub(super) fn answered(answers: &[Answer]) -> usize {
 }
 
 pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, room: Room) {
-    if let Some(subject) = subject(b.w, target, b.nav.current.experiment.as_ref()) {
+    // A page of measurements carries its own point; a click on it does not move the lab.
+    let shown = match b.open_page.as_ref() {
+        Some(Page::Workspace(PageKind::Data, at)) => at.experiment.clone(),
+        _ => b.nav.current.experiment.clone(),
+    };
+    if let Some(subject) = subject(b.w, target, shown.as_ref()) {
         draw(b, ui, &subject, room);
     }
 }

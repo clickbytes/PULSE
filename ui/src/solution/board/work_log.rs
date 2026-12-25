@@ -13,6 +13,12 @@ use pulse::solution::relations::RelationshipIndex;
 use pulse::verification::Task;
 use stores::{recorded, store};
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread built the lines of the log.
+    pub(super) static BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Tag {
     Read,
@@ -383,20 +389,31 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     }
     let (w, graph, nav) = (b.w, b.graph, b.nav);
     let tasks = b.tasks.map(|tasks| tasks.all());
-    let lines = collect(
-        l,
-        &Sources {
-            w,
-            graph,
-            tasks: tasks.unwrap_or_default(),
-            visited: nav
-                .history
-                .iter()
-                .chain(std::iter::once(&nav.current))
-                .collect(),
-            scope: &b.scope,
-        },
+    let visited = || nav.history.iter().chain(std::iter::once(&nav.current));
+    // The serial of the journal stands for the graph, the keys for what was opened.
+    let made = (
+        problems::made(w, tasks, b.staleness, l),
+        b.reads.1,
+        b.scope.clone(),
+        visited()
+            .filter_map(|at| at.document.clone())
+            .collect::<Vec<String>>(),
     );
+    let id = egui::Id::unique("log-lines-kept");
+    let lines = review_queue::kept(ui, id, made, || {
+        #[cfg(test)]
+        BUILDS.with(|n| n.set(n.get() + 1));
+        collect(
+            l,
+            &Sources {
+                w,
+                graph,
+                tasks: tasks.unwrap_or_default(),
+                visited: visited().collect(),
+                scope: &b.scope,
+            },
+        )
+    });
     if tasks.is_none() {
         look::stack::words(ui, |ui| {
             ui.weak(l.t(
@@ -409,12 +426,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         look::stack::words(ui, |ui| ui.weak(no_journal(l)));
     }
     let range = look::stack::words(ui, |ui| widgets::page(ui, l, "work-log", lines.len()));
-    for (index, line) in lines
-        .into_iter()
-        .enumerate()
-        .take(range.end)
-        .skip(range.start)
-    {
+    for (index, line) in lines.iter().enumerate().take(range.end).skip(range.start) {
         ui.push_id(index, |ui| {
             look::stack::words(ui, |ui| {
                 // A long line wraps; its rows keep their gap.
@@ -433,7 +445,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
 }
 
 /// One thing that happened: what kind, what it says, where from and its fingerprint.
-fn entry(b: &mut Board<'_>, ui: &mut Ui, line: Line) {
+fn entry(b: &mut Board<'_>, ui: &mut Ui, line: &Line) {
     let l = b.l;
     ui.horizontal_wrapped(|ui| {
         let tag = egui::RichText::new(format!("[{}]", line.tag.title(l)));
@@ -450,8 +462,8 @@ fn entry(b: &mut Board<'_>, ui: &mut Ui, line: Line) {
             let words = l.t("only described", "tylko opisane");
             crate::solution::look::origin(ui, crate::solution::look::Origin::Declared, words);
         }
-        if let Some(page) = line.page {
-            b.utility_link(ui, Panel::Log, l.t("Open", "Otwórz"), page);
+        if let Some(page) = &line.page {
+            b.utility_link(ui, Panel::Log, l.t("Open", "Otwórz"), page.clone());
         }
     });
 }

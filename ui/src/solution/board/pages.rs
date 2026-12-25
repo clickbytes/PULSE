@@ -124,7 +124,7 @@ impl Board<'_> {
                     ui,
                     l,
                     self.w,
-                    self.resume_target.as_ref(),
+                    &self.start_pages,
                     self.start_changes,
                     self.start_basis,
                     |ui, back| wanted = start_summary::show(ui, l, &summary, back),
@@ -140,7 +140,13 @@ impl Board<'_> {
                 {
                     old_results::section(self, ui);
                 }
-                visit_changes::offer(self, ui);
+                // The What changed panel, when it stands beside the page, has this button already.
+                let beside = ui.ctx().content_rect().width() >= workbench_layout::NARROW
+                    && self.layout.visible(Place::Left)
+                    && self.layout.active(Place::Left) == Panel::Changes;
+                if !beside {
+                    visit_changes::offer(self, ui);
+                }
                 let overview = widgets::reveal_focus(ui.button(PageKind::Lab.title(l)));
                 if overview.clicked() {
                     self.page_out = explorer::open_page(self.w, &TreeTarget::Lab)
@@ -188,56 +194,91 @@ impl Board<'_> {
                 if let Some(focus) = &loc.experiment {
                     if let Some(exp) = self.w.view.experiments.get(&focus.id) {
                         let (title, line) = measurements::heading(l, exp);
+                        let source = format!("{}/{}", exp.repo, exp.dataset.path);
+                        let schema = self.w.view.declared_data.get(&source);
+                        // What the file holds stands open from the start when the data do not
+                        // fit what was declared.
+                        let about = egui::Id::unique(("measurements-about", &source));
+                        let mut open = schema.is_some_and(|schema| {
+                            ui.data(|data| data.get_temp::<bool>(about))
+                                .unwrap_or(!schema.usable)
+                        });
                         let mut rule = None;
                         look::page_title(ui, &line, &title, |ui| {
+                            if schema.is_some() {
+                                let words = l.t("About this data", "O tych danych");
+                                if look::toggle_button(ui, words, open).clicked() {
+                                    open = !open;
+                                    ui.data_mut(|data| data.insert_temp(about, open));
+                                }
+                            }
                             rule = formula::open_button(ui, l, exp);
                         });
                         if let Some(page) = rule {
                             self.page_out = Some(page);
                         }
-                        let source = format!("{}/{}", exp.repo, exp.dataset.path);
-                        if let Some(schema) = self.w.view.declared_data.get(&source) {
-                            if !schema.usable {
-                                look::notice(ui, Ink::Amber, "", l.t(
-                                    "The declared schema has mismatches. Measurements use the pinned experiment contract.",
-                                    "Zadeklarowany schemat ma rozbieżności. Pomiary korzystają z przypiętego kontraktu eksperymentu.",
-                                ));
-                            }
-                            egui::CollapsingHeader::new(
-                                l.t("Declared data schema", "Zadeklarowany schemat danych"),
-                            )
-                            .default_open(!schema.usable)
-                            .show(ui, |ui| {
-                                data_schema::show(ui, l, self.w, &source);
-                            });
+                        if schema.is_some_and(|schema| !schema.usable) {
+                            look::notice(ui, Ink::Amber, "", l.t(
+                                "The declared schema has mismatches. Measurements use the pinned experiment contract.",
+                                "Zadeklarowany schemat ma rozbieżności. Pomiary korzystają z przypiętego kontraktu eksperymentu.",
+                            ));
                         }
-                        if !exp.evaluation.views.contains_key(&focus.view) {
-                            ui.label(l.t("Select a data view", "Wybierz widok danych"));
-                            for name in exp.evaluation.views.keys() {
-                                if widgets::reveal_focus(ui.button(name)).clicked() {
-                                    self.out = Some(Navigate::Experiment {
-                                        node: exp.node.clone(),
-                                        focus: pulse::command::ExperimentFocus {
-                                            id: exp.id.clone(),
-                                            view: name.clone(),
-                                            ..Default::default()
-                                        },
-                                    });
-                                }
+                        if open {
+                            data_schema::show(ui, l, self.w, &source);
+                        }
+                        // A data set opened as a whole names no view: its measurements show at
+                        // once, in the view with the most points. The page and its row in the
+                        // tree stay as they are.
+                        let views = &exp.evaluation.views;
+                        let mut shown = focus.clone();
+                        if !views.contains_key(&shown.view) {
+                            if let Some((name, view)) =
+                                views.iter().max_by_key(|(_, view)| view.ids.len())
+                            {
+                                shown.view.clone_from(name);
+                                shown.rank = shown
+                                    .sample
+                                    .as_ref()
+                                    .and_then(|id| view.ids.iter().position(|row| row == id));
                             }
-                            return;
+                        }
+                        if views.is_empty() {
+                            ui.label(l.t("Measurements unavailable", "Pomiary niedostępne"));
                         }
                         let revision = &self.w.receipt.versions[&exp.repo].revision;
-                        let mut cursor = focus.clone();
-                        if super::experiments::experiment(ui, l, exp, revision, &mut cursor, false)
-                        {
-                            self.out = Some(Navigate::Experiment {
-                                node: loc.node.clone(),
-                                focus: cursor,
-                            });
+                        let mut cursor = shown.clone();
+                        let mut changed = super::experiments::experiment(
+                            ui,
+                            l,
+                            exp,
+                            revision,
+                            &mut cursor,
+                            false,
+                            super::experiments::Place::Tab,
+                            schema,
+                        );
+                        // Each opens by its own button, as on the card: one click.
+                        let sample = self.lineage.draw(ui, l, &exp.id);
+                        let back = self.history_focus.as_ref();
+                        let history = lineage::history(ui, l, exp, revision, back);
+                        if let Some(pick) = history {
+                            cursor = pick.focus;
+                            changed = true;
+                        } else if let Some(sample) = sample {
+                            cursor = sample;
+                            changed = true;
+                        }
+                        // The tab carries its own place: a choice made on it opens the same
+                        // page at the new place, as a step that Back undoes.
+                        if changed {
+                            let mut at = loc.clone();
+                            at.experiment = Some(cursor);
+                            let origin =
+                                ui.memory(|m| m.focused()).unwrap_or_else(|| ui.scope_id());
+                            self.page_out = Some((Page::Workspace(kind, at), origin));
                         }
                         // The point's own page answers this, as claim and result pages do.
-                        trust::focus_section(self, ui, focus, trust::Room::Page);
+                        trust::focus_section(self, ui, &shown, trust::Room::Page);
                         return;
                     }
                 }

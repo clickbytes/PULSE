@@ -15,8 +15,14 @@ pub(super) use review_journal::{
 
 const LONG_REASON: usize = 400;
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread built the rows of the panel.
+    pub(super) static BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// One record with the place it is written in. To do rows share this shape.
-pub(super) struct Row<'t> {
+pub(super) struct Row {
     pub key: String,
     pub title: String,
     pub status: String,
@@ -27,17 +33,17 @@ pub(super) struct Row<'t> {
     pub revision: Option<String>,
     pub reason: Option<String>,
     pub page: Option<Page>,
-    pub check: Option<&'t FrozenSample>,
+    pub check: Option<FrozenSample>,
 }
 
-pub(super) fn collect<'t>(
+pub(super) fn collect(
     l: Lang,
     w: &SolutionView,
     graph: &RelationshipIndex,
-    tasks: &'t [Task],
+    tasks: &[Task],
     scope: &BTreeSet<String>,
-) -> Vec<Row<'t>> {
-    let mut rows: Vec<Row<'t>> = w
+) -> Vec<Row> {
+    let mut rows: Vec<Row> = w
         .view
         .documents
         .iter()
@@ -82,7 +88,7 @@ pub(super) fn collect<'t>(
                 revision: None,
                 reason: Some(assessment.reason.clone()).filter(|r| !r.trim().is_empty()),
                 page: subject.page.clone(),
-                check: Some(&task.target),
+                check: Some(task.target.clone()),
             });
         }
     }
@@ -107,8 +113,23 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     ui.spacing_mut().item_spacing.y = 0.0;
     let (l, w, graph) = (b.l, b.w, b.graph);
     let tasks = b.tasks.map(|tasks| tasks.all());
-    let rows = collect(l, w, graph, tasks.unwrap_or_default(), &b.scope);
-    let waiting = todo::awaiting_judgement(w, tasks.unwrap_or_default(), &b.scope);
+    // The serial of the journal stands for the graph the rows were read from.
+    let made = (
+        problems::made(w, tasks, b.staleness, l),
+        b.reads.1,
+        b.scope.clone(),
+    );
+    let id = egui::Id::unique("decision-rows-kept");
+    let built = review_queue::kept(ui, id, made, || {
+        #[cfg(test)]
+        BUILDS.with(|n| n.set(n.get() + 1));
+        let tasks = tasks.unwrap_or_default();
+        (
+            collect(l, w, graph, tasks, &b.scope),
+            todo::awaiting_judgement(w, tasks, &b.scope),
+        )
+    });
+    let (rows, waiting) = (&built.0, built.1);
     if waiting > 0 {
         look::stack::words(ui, |ui| {
             ui.colored_label(
@@ -165,7 +186,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     }
 }
 
-pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row<'_>, reason: bool) {
+pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row, reason: bool) {
     ui.push_id(&row.key, |ui| {
         look::row::line(
             ui,
@@ -179,7 +200,7 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row<'_>, 
     });
 }
 
-fn written(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row<'_>, reason: bool) {
+fn written(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row, reason: bool) {
     let l = b.l;
     ui.strong(&row.title);
     if let Some(who) = &row.who {
@@ -217,9 +238,9 @@ fn written(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row<'_>, reason: 
     source(b, ui, panel, row);
 }
 
-fn source(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row<'_>) {
+fn source(b: &mut Board<'_>, ui: &mut Ui, panel: Panel, row: &Row) {
     let l = b.l;
-    if let Some(target) = row.check {
+    if let Some(target) = &row.check {
         if pinned_matches(ui, b.w, target) {
             let words = l.t("Show pinned sample", "Pokaż przypiętą próbkę");
             if look::button(ui, words, look::ButtonStyle::Outline).clicked() {
@@ -258,7 +279,7 @@ fn pinned_matches(ui: &Ui, w: &SolutionView, target: &FrozenSample) -> bool {
     matches
 }
 
-pub(super) fn document_row(l: Lang, w: &SolutionView, key: &str, doc: &Document) -> Row<'static> {
+pub(super) fn document_row(l: Lang, w: &SolutionView, key: &str, doc: &Document) -> Row {
     let target = TreeTarget::Document(key.to_owned());
     let title = field(doc, "title").unwrap_or_else(|| explorer::title(l, w, &target));
     let mut concerns = vec![project_line(l, w, Some(&doc.node))];

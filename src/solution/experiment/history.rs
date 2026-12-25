@@ -117,6 +117,17 @@ pub struct ClaimScopeRevision {
     pub revision: i64,
     pub from: String,
     pub scope: String,
+    /// What the claim speaks of, when the file records it. The wording of the scope never tells.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covers: Option<ScopeCover>,
+}
+
+/// Whether a claim speaks of single points or of a whole range.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScopeCover {
+    Points,
+    Range,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
