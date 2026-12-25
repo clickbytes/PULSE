@@ -11,6 +11,7 @@ use crate::solution::look::{
     legend::legend,
     segmented,
     sign::Sign,
+    stack,
     tree::{tree_item, TreeItem},
     Ink,
 };
@@ -19,6 +20,16 @@ pub(in crate::solution::board) use marks::Attention;
 use rows::{locate, passes_filter, Row, VisibleRows};
 
 const PAGE_SIZE: usize = 32;
+/// `.stack.head`: the name of the lab is 14 px in a line of 1.4, the counts 12 px, and the switch
+/// stands 7 px under them.
+const NAME: f32 = 14.0;
+const NAME_LINE: f32 = 19.0;
+const COUNTS: f32 = 12.0;
+const COUNTS_LINE: f32 = 17.0;
+const SWITCH_GAP: f32 = 7.0;
+/// `.tree`: 4px 0 8px around the rows.
+const TREE_TOP: f32 = 4.0;
+const TREE_BOTTOM: f32 = 8.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 enum Mode {
@@ -320,13 +331,41 @@ impl State {
             .iter()
             .find(|node| node.id == w.manifest.entry && node.kind == Kind::Group)
             .map_or(w.manifest.lab_id.as_str(), |node| node.name.as_str());
-        let lab = ui
-            .add(
-                egui::Button::new(crate::theme::heading(lab_title, crate::theme::size::BODY()))
-                    .frame(false),
-            )
+        let projects = w
+            .manifest
+            .nodes
+            .iter()
+            .filter(|node| node.kind == Kind::Research)
+            .count();
+        let total = w.manifest.repositories.len();
+        let found = total.saturating_sub(w.view.unavailable.len());
+        let counts = if l.0 {
+            format!("Projekty: {projects} · znalezione foldery: {found} z {total}")
+        } else {
+            format!("{projects} projects · {found} of {total} folders found")
+        };
+        let modes = [Mode::Topic, Mode::Files];
+        // The rows of the panel touch; each part keeps its own distance from the edges.
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let (lab, chosen) = stack::head(ui, |ui| {
+            let lab = stack::line(ui, NAME_LINE, |ui| {
+                let name = egui::RichText::new(lab_title)
+                    .font(crate::solution::look::font(NAME, true))
+                    .color(crate::theme::TEXT());
+                ui.add(egui::Button::new(name).frame(false))
+            })
             .accessible_name(l.t("Open lab overview", "Otwórz przegląd laboratorium"))
             .on_hover_text(PageKind::Lab.title(l));
+            stack::line(ui, COUNTS_LINE, |ui| {
+                let words = egui::RichText::new(counts)
+                    .font(crate::solution::look::font(COUNTS, false))
+                    .color(crate::theme::TEXT_3());
+                ui.label(words)
+            });
+            ui.add_space(SWITCH_GAP);
+            let chosen = segmented(ui, &modes.map(|mode| mode.title(l)), self.mode.index());
+            (lab, chosen)
+        });
         if std::mem::take(&mut self.focus_lab) {
             lab.request_focus();
             lab.scroll_to_me(None);
@@ -336,23 +375,9 @@ impl State {
             origin.focus_lab = true;
             intent = Some(Intent::Invoke(TreeTarget::Lab, Action::Open, origin));
         }
-        let projects = w
-            .manifest
-            .nodes
-            .iter()
-            .filter(|node| node.kind == Kind::Research)
-            .count();
-        let total = w.manifest.repositories.len();
-        let found = total.saturating_sub(w.view.unavailable.len());
-        ui.weak(if l.0 {
-            format!("Projekty: {projects} · znalezione foldery: {found} z {total}")
-        } else {
-            format!("{projects} projects · {found} of {total} folders found")
-        });
         let mut switched = false;
         let mut context = None;
-        let modes = [Mode::Topic, Mode::Files];
-        if let Some(chosen) = segmented(ui, &modes.map(|mode| mode.title(l)), self.mode.index()) {
+        if let Some(chosen) = chosen {
             if self.mode != modes[chosen] {
                 let (target, project) = self.switch_mode(w, modes[chosen], selected);
                 context = project;
@@ -380,26 +405,30 @@ impl State {
             None => {}
         }
         if self.filter_cleared {
-            ui.weak(l.t(
-                "Tree filter cleared to reveal the row",
-                "Wyczyszczono filtr, aby pokazać wiersz",
-            ));
+            stack::note(ui, |ui| {
+                ui.weak(l.t(
+                    "Tree filter cleared to reveal the row",
+                    "Wyczyszczono filtr, aby pokazać wiersz",
+                ))
+            });
         }
         let filter = self.views[self.mode.index()].filter.clone();
         if !filter.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(format!(
-                    "{}: “{filter}”",
-                    l.t("Filtered in Find", "Filtr z widoku Znajdź")
-                ));
-                if ui
-                    .small_button(l.t("Clear tree filter", "Wyczyść filtr drzewa"))
-                    .clicked()
-                {
-                    let view = &mut self.views[self.mode.index()];
-                    view.filter.clear();
-                    view.page = 0;
-                }
+            stack::note(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.weak(format!(
+                        "{}: “{filter}”",
+                        l.t("Filtered in Find", "Filtr z widoku Znajdź")
+                    ));
+                    if ui
+                        .small_button(l.t("Clear tree filter", "Wyczyść filtr drzewa"))
+                        .clicked()
+                    {
+                        let view = &mut self.views[self.mode.index()];
+                        view.filter.clear();
+                        view.page = 0;
+                    }
+                })
             });
         }
         let top = ui.cursor().top();
@@ -520,25 +549,27 @@ impl State {
         let pages = rows.len().div_ceil(PAGE_SIZE);
         view.page = view.page.min(pages - 1);
         if pages > 1 {
-            ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(view.page != 0, egui::Button::new(l.t("Previous", "Wstecz")))
-                    .accessible_name(l.t("Previous tree page", "Poprzednia strona drzewa"))
-                    .clicked()
-                {
-                    view.page -= 1;
-                }
-                ui.weak(format!("{} / {}", view.page + 1, pages));
-                if ui
-                    .add_enabled(
-                        view.page + 1 < pages,
-                        egui::Button::new(l.t("Next", "Dalej")),
-                    )
-                    .accessible_name(l.t("Next tree page", "Następna strona drzewa"))
-                    .clicked()
-                {
-                    view.page += 1;
-                }
+            stack::note(ui, |ui| {
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(view.page != 0, egui::Button::new(l.t("Previous", "Wstecz")))
+                        .accessible_name(l.t("Previous tree page", "Poprzednia strona drzewa"))
+                        .clicked()
+                    {
+                        view.page -= 1;
+                    }
+                    ui.weak(format!("{} / {}", view.page + 1, pages));
+                    if ui
+                        .add_enabled(
+                            view.page + 1 < pages,
+                            egui::Button::new(l.t("Next", "Dalej")),
+                        )
+                        .accessible_name(l.t("Next tree page", "Następna strona drzewa"))
+                        .clicked()
+                    {
+                        view.page += 1;
+                    }
+                })
             });
         }
         let mut focused = None;
@@ -553,6 +584,7 @@ impl State {
             .show(ui, |ui| {
                 // The lines of the levels run unbroken from row to row.
                 ui.spacing_mut().item_spacing.y = 0.0;
+                ui.add_space(TREE_TOP);
                 for index in first..last {
                     let row = rows
                         .get(index)
@@ -673,6 +705,7 @@ impl State {
                         focused = Some((index, open));
                     }
                 }
+                ui.add_space(TREE_BOTTOM);
             });
         if let Some(target) = open_target {
             return Some(Intent::Invoke(target, Action::Open, self.origin()));

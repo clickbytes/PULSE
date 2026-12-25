@@ -95,3 +95,20 @@ pub(in crate::solution) fn show<R>(
     }
     open.then(|| add(ui))
 }
+
+/// The same for a body of sentences: they stand in from the edges of the head, as in
+/// `.view-pane-body`. A body of rows that reach the edges uses `show`.
+pub(in crate::solution) fn show_words<R>(
+    ui: &mut Ui,
+    key: &str,
+    title: &str,
+    count: Option<&str>,
+    first: bool,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
+    show(ui, key, title, count, first, |ui| {
+        // The head and its body touch, whatever the panel keeps between its parts.
+        ui.add_space(-ui.spacing().item_spacing.y);
+        super::stack::fold(ui, add)
+    })
+}

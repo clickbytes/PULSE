@@ -34,6 +34,11 @@ pub(super) struct PanelState {
 
 /// Room kept for "What you can do" beside the chosen row.
 const BUTTON: f32 = 130.0;
+/// `.panel-section`: 22 px high, and 2 px under the rows of the group before it.
+const SECTION: f32 = 22.0;
+const SECTION_GAP: f32 = 2.0;
+/// Between the sentences under the list.
+const NOTES_GAP: f32 = 4.0;
 
 /// What the rows were made from. The language is part of it because the rows hold sentences.
 #[derive(Clone, Debug, PartialEq)]
@@ -161,6 +166,8 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     }
     let mut order = Vec::new();
     let mut step = None;
+    // The heads of the groups and the rows reach the edges of the panel and touch each other.
+    ui.spacing_mut().item_spacing.y = 0.0;
     for family in [Family::Record, Family::Decision] {
         let total = rows.iter().filter(|row| row.family == family).count();
         let list: Vec<&Row> = rows
@@ -177,20 +184,24 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         if focus {
             state.head = None;
         }
-        heading(ui, l, family, list.len(), focus);
+        heading(ui, l, family, list.len(), focus, family == Family::Record);
         if total == 0 {
-            ui.label(match family {
-                Family::Record => l.t(
-                    "No source issues in this read",
-                    "Brak problemów ze źródłami w tym odczycie",
-                ),
-                Family::Decision => l.t(
-                    "Nothing in this read waits for a decision. That does not show the claims hold.",
-                    "W tym odczycie nic nie czeka na decyzję. To nie dowodzi, że tezy są prawdziwe.",
-                ),
+            look::stack::words(ui, |ui| {
+                ui.label(match family {
+                    Family::Record => l.t(
+                        "No source issues in this read",
+                        "Brak problemów ze źródłami w tym odczycie",
+                    ),
+                    Family::Decision => l.t(
+                        "Nothing in this read waits for a decision. That does not show the claims hold.",
+                        "W tym odczycie nic nie czeka na decyzję. To nie dowodzi, że tezy są prawdziwe.",
+                    ),
+                })
             });
         } else if list.is_empty() {
-            ui.weak(l.t("None for this project", "Brak dla tego projektu"));
+            look::stack::words(ui, |ui| {
+                ui.weak(l.t("None for this project", "Brak dla tego projektu"))
+            });
         }
         let pager = ("problems", family);
         if let Some(rank) = list
@@ -213,31 +224,35 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             ui.ctx().request_repaint();
         }
     }
-    ui.separator();
-    if tasks.is_none() {
+    ui.add_space(NOTES_GAP);
+    look::hairline(ui);
+    look::stack::words(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = NOTES_GAP;
+        if tasks.is_none() {
+            ui.weak(l.t(
+                "No local check database is open, so waiting local checks are not listed.",
+                "Nie otwarto bazy sprawdzeń, więc czekających sprawdzeń nie ma na liście.",
+            ));
+        }
         ui.weak(l.t(
-            "No local check database is open, so waiting local checks are not listed.",
-            "Nie otwarto bazy sprawdzeń, więc czekających sprawdzeń nie ma na liście.",
+            "Missing information can be fixed. Things that need your decision do not go to zero: each ends in a decision with a reason.",
+            "Braki można uzupełnić. Spraw do decyzji nie ubywa przez naprawę: każda kończy się decyzją z powodem.",
         ));
-    }
-    ui.weak(l.t(
-        "Missing information can be fixed. Things that need your decision do not go to zero: each ends in a decision with a reason.",
-        "Braki można uzupełnić. Spraw do decyzji nie ubywa przez naprawę: każda kończy się decyzją z powodem.",
-    ));
-    let lab = Location {
-        node: w.manifest.entry.clone(),
-        ..Default::default()
-    };
-    b.utility_link(
-        ui,
-        PANEL,
-        l.t("Inspect source details", "Sprawdź pochodzenie źródeł"),
-        Page::Workspace(PageKind::Lab, lab),
-    );
+        let lab = Location {
+            node: w.manifest.entry.clone(),
+            ..Default::default()
+        };
+        b.utility_link(
+            ui,
+            PANEL,
+            l.t("Inspect source details", "Sprawdź pochodzenie źródeł"),
+            Page::Workspace(PageKind::Lab, lab),
+        );
+    });
     ui.data_mut(|data| data.insert_temp(key, state));
 }
 
-fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize, focus: bool) {
+fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize, focus: bool, first: bool) {
     let (label, hint) = match family {
         Family::Record => (
             l.t(
@@ -258,11 +273,21 @@ fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize, focus: bool) {
         ),
     };
     let name = format!("{label} · {count}");
+    if !first {
+        ui.add_space(SECTION_GAP);
+    }
     let (rect, response) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width(), HEIGHT),
+        egui::vec2(ui.available_width(), look::tall(SECTION)),
         egui::Sense::focusable_noninteractive(),
     );
     ui.painter().rect_filled(rect, 0.0, theme::RAISED());
+    if !first {
+        ui.painter().hline(
+            rect.x_range(),
+            rect.top() + 0.5,
+            egui::Stroke::new(1.0, theme::LINE()),
+        );
+    }
     let words = look::capitals_galley(ui, label, 11.0, 0.6, theme::TEXT_2(), rect.width() - 56.0);
     let at = egui::pos2(rect.left() + 12.0, rect.center().y - words.size().y / 2.0);
     let right = at.x + words.size().x;

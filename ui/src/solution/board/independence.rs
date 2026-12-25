@@ -146,7 +146,7 @@ pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, finding: &
     let compared = compare(b.w, b.staleness, key, finding);
     let title = l.t("Separate confirmation?", "Osobne potwierdzenie?");
     let pane = format!("independence {:?}", (&key.experiment, finding));
-    view_pane::show(ui, &pane, title, None, false, |ui| {
+    view_pane::show_words(ui, &pane, title, None, false, |ui| {
         look::stack::feed(ui, |ui| {
             let Some(compared) = compared else {
                 ui.weak(l.t(

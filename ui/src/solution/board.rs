@@ -1027,7 +1027,7 @@ impl Studio {
                         b.start_changes,
                     );
                     if inline_details && b.tree_selection.is_some() {
-                        explorer::pane(b, ui);
+                        look::stack::side(ui, |ui| explorer::pane(b, ui));
                     }
                 }
                 Panel::Find => {
@@ -1166,7 +1166,7 @@ impl Studio {
                             |_| {},
                         );
                         self.drawer &= window.visible(Place::Left);
-                        padded(ui, |ui| {
+                        body(ui, places_rows(left_panel), |ui| {
                             scroll(ui, "drawer", |ui| {
                                 render_left(
                                     ui,
@@ -1193,7 +1193,7 @@ impl Studio {
                                 }
                             },
                         );
-                        padded(ui, |ui| {
+                        body(ui, places_rows(bottom_panel), |ui| {
                             scroll(ui, "workbench-bottom", |ui| {
                                 b.bottom_panel(ui, bottom_panel)
                             })
@@ -1208,8 +1208,10 @@ impl Studio {
                             &counts,
                             |_| {},
                         );
-                        padded(ui, |ui| {
-                            scroll(ui, "compact-details", |ui| explorer::pane(&mut b, ui))
+                        body(ui, true, |ui| {
+                            scroll(ui, "compact-details", |ui| {
+                                look::stack::side(ui, |ui| explorer::pane(&mut b, ui))
+                            })
                         });
                     } else {
                         editor_strip::path_line(ui, &b, page.as_ref());
@@ -1241,7 +1243,7 @@ impl Studio {
                     &counts,
                     |_| {},
                 );
-                padded(&mut side, |ui| {
+                body(&mut side, places_rows(left_panel), |ui| {
                     scroll(ui, "browser", |ui| {
                         render_left(
                             ui,
@@ -1310,8 +1312,10 @@ impl Studio {
                     &counts,
                     |_| {},
                 );
-                padded(&mut side, |ui| {
-                    scroll(ui, "provenance", |ui| explorer::pane(&mut b, ui))
+                body(&mut side, true, |ui| {
+                    scroll(ui, "provenance", |ui| {
+                        look::stack::side(ui, |ui| explorer::pane(&mut b, ui))
+                    })
                 });
                 parts.push((PartId::Panel(right_panel), rect));
             }
@@ -1330,7 +1334,7 @@ impl Studio {
                         }
                     },
                 );
-                padded(&mut low, |ui| {
+                body(&mut low, places_rows(bottom_panel), |ui| {
                     scroll(ui, "workbench-bottom", |ui| {
                         b.bottom_panel(ui, bottom_panel)
                     })
@@ -1854,6 +1858,13 @@ impl Studio {
     }
 }
 
+/// The sizes of the places (`components/shell/window.json` of the mockup). The sides give way
+/// only when the pages would keep less than `CENTER_LEAST`.
+const LEFT_WIDTH: f32 = 300.;
+const RIGHT_WIDTH: f32 = 320.;
+const BOTTOM_HEIGHT: f32 = 230.;
+const CENTER_LEAST: f32 = 420.;
+
 /// Where the places of the research window stand, for what the layout shows.
 fn frame_of(
     area: egui::Rect,
@@ -1865,15 +1876,15 @@ fn frame_of(
     let width = |place| {
         window.visible(place).then(|| match place {
             _ if enlarged == Some(place) => size.x * 0.40,
-            Place::Right => (size.x * 0.223).clamp(212., 320.),
-            _ => (size.x * 0.21).clamp(212., 300.),
+            Place::Right => RIGHT_WIDTH,
+            _ => LEFT_WIDTH,
         })
     };
     let bottom = window.visible(Place::Bottom).then(|| {
         if enlarged == Some(Place::Bottom) {
             size.y * 0.57
         } else {
-            (size.y * 0.27).clamp(110., 230.)
+            BOTTOM_HEIGHT.min(size.y * 0.4)
         }
     });
     look::workbench::frame(
@@ -1883,7 +1894,7 @@ fn frame_of(
             left: width(Place::Left),
             right: width(Place::Right),
             bottom,
-            center_least: if split { 540. } else { 320. },
+            center_least: if split { 540. } else { CENTER_LEAST },
             ..Default::default()
         },
     )
@@ -1909,11 +1920,27 @@ fn region(ui: &mut Ui, salt: &str, rect: egui::Rect, margin: egui::Vec2) -> Ui {
     child
 }
 
-/// The body of a panel inside its margin.
+/// The body of a panel that does not place its own rows yet, inside a margin.
 fn padded(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(8, 6))
         .show(ui, add);
+}
+
+/// The body of a panel under its head, with nothing between them. A panel whose rows reach the
+/// edges (`own`) gets the whole place; each of its parts keeps its own distance from the edges.
+fn body(ui: &mut Ui, own: bool, add: impl FnOnce(&mut Ui)) {
+    ui.add_space(-ui.spacing().item_spacing.y);
+    if own {
+        add(ui);
+    } else {
+        padded(ui, add);
+    }
+}
+
+/// The panels that place their own rows, as the mockup does.
+fn places_rows(panel: Panel) -> bool {
+    matches!(panel, Panel::Lab | Panel::Problems)
 }
 
 /// The open pages in one row that scrolls sideways.

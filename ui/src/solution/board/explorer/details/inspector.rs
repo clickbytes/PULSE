@@ -114,9 +114,32 @@ fn code<'a>(w: &'a SolutionView, target: &'a TreeTarget) -> Option<&'a str> {
     }
 }
 
+/// `.token` and `.pill` are 22 px high; a line of the head is as tall as they are, not as a button.
+const HEAD_LINE: f32 = 22.0;
+
+/// The line that names the thing and, under it, the line of its states: the parts below start
+/// at one height however long the states are.
+fn head_lines(ui: &mut Ui, name: impl FnOnce(&mut Ui), states: &[(&str, Ink)]) {
+    let line = look::tall(HEAD_LINE);
+    let least = std::mem::replace(&mut ui.spacing_mut().interact_size.y, line);
+    look::row::strip(ui, name);
+    if !states.is_empty() {
+        look::row::strip(ui, |ui| {
+            for (words, ink) in states {
+                look::pill(ui, words, *ink);
+            }
+        });
+    }
+    ui.spacing_mut().interact_size.y = least;
+}
+
 fn head(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, kind: &str) {
     let pills = pills(b, target);
-    look::row::strip(ui, |ui| {
+    let states: Vec<(&str, Ink)> = pills
+        .iter()
+        .map(|(words, ink)| (words.as_str(), *ink))
+        .collect();
+    let name = |ui: &mut Ui| {
         if let Some(code) = code(b.w, target) {
             look::token(ui, code, Ink::Text);
         } else {
@@ -129,10 +152,8 @@ fn head(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, kind: &str) {
             icons::paint(ui, icon, rect, theme::TEXT_2());
         }
         ui.weak(kind);
-        for (words, ink) in &pills {
-            look::pill(ui, words, *ink);
-        }
-    });
+    };
+    head_lines(ui, name, &states);
 }
 
 /// Only states that a file or a read says; nothing is said where nothing is wrong.
@@ -222,7 +243,7 @@ fn about(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, fo
         .filter(|words| words.is_some())
         .count();
     let title = l.t("About this item", "O tym elemencie");
-    view_pane::show(ui, "details-about", title, None, true, |ui| {
+    view_pane::show_words(ui, "details-about", title, None, true, |ui| {
         // A page about a file or record shows its words itself; they are not repeated beside it.
         let shown = follows && matches!(target, TreeTarget::Document(_) | TreeTarget::File(..));
         let id = match target {

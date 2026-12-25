@@ -178,7 +178,7 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, subject: &Subject) {
         l.t("answered", "z odpowiedzią")
     );
     let key = format!("trust {subject:?}");
-    view_pane::show(ui, &key, title, Some(&count), false, |ui| {
+    view_pane::show_words(ui, &key, title, Some(&count), false, |ui| {
         inset(ui, |ui| {
             ui.weak(l.t(
                 "✓ from the records · ◆ worth a look · ○ not written down · — does not apply",

@@ -1,6 +1,6 @@
 # Układ okna a makieta v2: analiza i plan
 
-**Stan na 2026-12-25, wersja `f5ce106` (PR #24 scalony).** Dokument odpowiada na pytanie, dlaczego okno PULSE wygląda inaczej niż `design/mockup/workbench.html`, i co po kolei zmienić. Lista różnic stan po stanie jest w [audycie](WORKBENCH-MOCKUP-GAPS-PL.md).
+**Stan na 2026-12-25.** Analiza powstała na wersji `f5ce106` (PR #24 scalony). Etapy 0 i 1 z §4 są zrobione na gałęzi `iter/workbench-layout`; tabela B pokazuje liczby sprzed zmiany i po niej. Dokument odpowiada na pytanie, dlaczego okno PULSE wygląda inaczej niż `design/mockup/workbench.html`, i co po kolei zmienić. Lista różnic stan po stanie jest w [audycie](WORKBENCH-MOCKUP-GAPS-PL.md).
 
 ## 1. Wniosek
 
@@ -12,7 +12,19 @@ Poprzednie porównanie tego nie pokazało z dwóch powodów:
 
 ## 2. Jak mierzono
 
-Prawdziwy program (wydanie `release`) uruchomiony poza ekranem i makieta w Edge, oba w rozmiarach 1200 × 760, 1440 × 900 i 1920 × 1020. Liczby w §3 są z obrazów 1440 × 900.
+Pierwszy pomiar: prawdziwy program (wydanie `release`) uruchomiony poza ekranem i makieta w Edge, oba w rozmiarach 1200 × 760, 1440 × 900 i 1920 × 1020.
+
+Od etapu 0 mierzy skrypt:
+
+```
+py -3 -X utf8 tools/layout_compare.py            # tabela: miejsce, makieta / program, trzy rozmiary
+py -3 -X utf8 tools/layout_compare.py --check    # kod wyjścia 1, gdy coś różni się o więcej niż 2 px
+py -3 -X utf8 tools/layout_compare.py --dump     # każdy znaleziony wiersz i pas tła
+```
+
+- Makietę rysuje Edge albo Chrome bez okna, z czcionkami programu (`ui/assets/fonts`) wpisanymi do kopii strony. Różnica na obrazie jest więc różnicą układu, a nie czcionki komputera. Grubości powyżej 450 rysuje Inter Medium, tak jak program.
+- Program jest brany z obrazów testowych `ui/tests/snapshots/workbench_first_view_<szerokość>.png` (okno zaraz po starcie) i `workbench_claim_<szerokość>.png` (otwarta teza). Obrazy testowe nie mają już ramki 8 px: obraz 1440 × 900 jest co do piksela taki sam jak zrzut prawdziwego okna poza ekranem (0 różnych pikseli na 1 296 000).
+- Skrypt czyta same piksele: linie ramki, wiersze tekstu i ikon w każdym panelu oraz pasy innego tła (zaznaczony wiersz, nagłówek części zwijanej, nagłówek grupy).
 
 ## 3. Co się różni i dlaczego
 
@@ -28,21 +40,32 @@ Prawdziwy program (wydanie `release`) uruchomiony poza ekranem i makieta w Edge,
 
 ### B. Odstępy w panelach
 
-| Miejsce | Makieta | Program | Różnica |
-|---|---|---|---|
-| Ramka: pasek ikon, lewy, prawy, stopka | x = 64, 364, 1120; y = 36, 878 | tak samo | 0–1 px |
-| Lewy panel: początek nazwy labu | x 84, y 76 | x 72, y 91 | 12 px w lewo, 15 px niżej |
-| Lewy panel: pierwszy wiersz drzewa (SEED) | y 164 | y 182 | 18 px niżej |
-| Zaznaczony wiersz drzewa | tło na całą szerokość panelu | ramka z wcięciem 8 px | inny kształt |
-| Details: treść | x 1138, y 84 | x 1129, y 90 | 9 px w lewo, 6 px niżej |
-| Dolny panel: pierwszy nagłówek grupy | y 691, tło na całą szerokość | y 706, wcięte | 15 px niżej |
-| Dolny panel: odstęp między wierszami | 24 px | 31 px | mieści się o ćwierć mniej wierszy |
-| Lewy i prawy panel przy oknie 1200 px | 300 i 320 px | 252 i 268 px | program zwęża je proporcjonalnie |
+Liczby ze skryptu, w pikselach. Położenie jest liczone od lewej krawędzi panelu i od jego górnej krawędzi; „y” to środek wiersza.
 
-Trzy przyczyny w kodzie (`ui/src/solution/board.rs`):
-1. `padded` daje każdemu panelowi margines 8 × 6 px. W makiecie panel nie ma marginesu, a każdy element ma własne wcięcie.
-2. Ogólny odstęp egui między elementami dokłada się do wysokości wierszy (24 + 7 px).
-3. Szerokości boków są ułamkiem szerokości okna zamiast stałych 300 i 320 px.
+| Miejsce | Makieta | Program przed | Program po etapie 1 |
+|---|---|---|---|
+| Lewy i prawy panel przy oknie 1200 px, szerokość | 300 i 320 | 252 i 268 | 300 i 320 |
+| Dolny panel przy oknie 760 px, wysokość | 230 | 195 | 230 |
+| Lewy: nazwa labu, od lewej i y | 20 i 44 | 8 i 60 | 20 i 45 |
+| Lewy: linia liczników, od lewej i y | 20 i 63,5 | 8 i 88,5 | 21 i 64,5 |
+| Lewy: przełącznik „By topic / Files”, y | 93 | 117 | 93 |
+| Lewy: pierwszy wiersz drzewa, od lewej i y | 8 i 134 | 16 i 152 | 8 i 134 |
+| Lewy: zaznaczony wiersz, odstęp od obu krawędzi | 0 | 9 | 1 (obwódka klawiatury) |
+| Details: pierwszy wiersz, od lewej i y | 16 i 51 | 8 i 61 | 16 i 52 |
+| Details: pierwsza część zwijana, góra i od lewej | 97 i 16 | 110 (79 przy 1920) i 8 | 97 i 16 |
+| Dolny: nagłówek grupy pod kartami, od lewej, wysokość | 0, 0, 22 | 13, 8, 24 | 0, 0, 22 |
+| Dolny: tekst nagłówka grupy, od lewej | 12 | 20 | 12 |
+| Dolny: pierwszy wiersz, od lewej i y | 37 i 33,5 | 44 i 56 | 36 i 34 |
+| Dolny: odstęp między wierszami | 24 | 31 | 24 |
+
+Razem skrypt porównuje 39 miejsc w trzech rozmiarach i dwóch stanach programu (234 liczby). Przed zmianą 115 różniło się o więcej niż 2 px. Po etapie 1 różnią się 2, obie to ta sama rzecz: przy oknie 1200 px karty dolnego panelu stoją w dwóch rzędach (§5). 21 miejsc nie da się porównać w obrazie zaraz po starcie, bo nic nie jest tam zaznaczone i Details nie opisuje tezy. To sprawa etapu 2.
+
+Trzy przyczyny w kodzie (`ui/src/solution/board.rs`) i co się z nimi stało:
+1. `padded` dawał każdemu panelowi margines 8 × 6 px. W makiecie panel nie ma marginesu, a każdy element ma własne wcięcie. **Po zmianie:** panele Lab, Details i Needs attention sięgają krawędzi, a wcięcia mają ich części (`look/stack.rs`: `head`, `side`, `fold`, `words`). Pozostałe panele (Find, What changed, Checks, To review, Records, Decisions, To do, AI at work, Output) zachowują stary margines do etapu 4, w którym zmienia się ich treść.
+2. Ogólny odstęp egui między elementami dokładał się do wysokości wierszy (24 + 7 px). **Po zmianie:** wiersze paneli z punktu 1 stykają się, a odstępy są podane wprost. Między nagłówkiem panelu a jego treścią nie ma już 7 px.
+3. Szerokości boków były ułamkiem szerokości okna. **Po zmianie:** 300 i 320 px, dolny panel 230 px. Boki zwężają się dopiero wtedy, gdy na strony zostałoby mniej niż 420 px (okno węższe niż 1104 px).
+
+W Details kod z rodzajem i pigułki stanu stoją teraz w dwóch osobnych wierszach, jak w makiecie. Dzięki temu części pod nimi zaczynają się na tej samej wysokości w każdym rozmiarze okna.
 
 ### C. Znaki i pismo
 
@@ -70,9 +93,9 @@ Każdy etap kończy się obrazami z prawdziwego okna obok makiety i osobnym PR.
 
 | Etap | Co | Gotowe, gdy |
 |---|---|---|
-| **0. Uczciwa miara** | Obrazy testowe bez ramki 8 px. Obrazy zaraz po starcie, w trzech rozmiarach. Makieta rysowana z czcionką Inter. Skrypt mierzący położenie wierszy | Tabela B powstaje sama i pokazuje dzisiejsze różnice |
-| **1. Odstępy** | Usunąć `padded` i ogólny odstęp z paneli; wcięcia przenieść do elementów według CSS makiety; stałe szerokości boków; zaznaczenie na całą szerokość | Każda pozycja z tabeli B różni się o najwyżej 2 px, w trzech rozmiarach |
-| **2. Pierwszy widok** | Świeże okno otwiera Start i ostatnią albo pierwszą tezę; rozwinięty tylko bieżący projekt; przykłady w README z nazwami; nazwy przebiegów, wyników i części danych | Okno po starcie ma te same karty i to samo zaznaczenie co makieta (A2–A5) |
+| **0. Uczciwa miara** (zrobione 2026-12-25) | Obrazy testowe bez ramki 8 px. Obrazy zaraz po starcie, w trzech rozmiarach. Makieta rysowana z czcionką Inter. Skrypt mierzący położenie wierszy | Tabela B powstaje sama i pokazuje dzisiejsze różnice |
+| **1. Odstępy** (zrobione 2026-12-25 dla paneli Lab, Details i Needs attention) | Usunąć `padded` i ogólny odstęp z paneli; wcięcia przenieść do elementów według CSS makiety; stałe szerokości boków; zaznaczenie na całą szerokość | Każda pozycja z tabeli B różni się o najwyżej 2 px, w trzech rozmiarach. Wyjątek: dwa rzędy kart przy 1200 px (§5) |
+| **2. Pierwszy widok** | Świeże okno otwiera Start i ostatnią albo pierwszą tezę; rozwinięty tylko bieżący projekt; wiersz otwartej strony zaznaczony w drzewie także wtedy, gdy otwarto ją z palety; przykłady w README z nazwami; nazwy przebiegów, wyników i części danych | Okno po starcie ma te same karty i to samo zaznaczenie co makieta (A2–A5), a skrypt nie zgłasza miejsc nie do porównania |
 | **3. Znaki i pismo** | Ikony rodzajów z `theme/icons.json`; odmiana SemiBold tam, gdzie makieta ma 600–700 | Ten sam rodzaj ma ten sam znak w drzewie, kartach, Details, mapie i palecie |
 | **4. Treść stron** | D1–D7, w kolejności: Details i teza, pomiary, Checks, mapa, paleta | Stan jest „pasuje” albo różnica jest zapisana jako celowa |
 | **5. Repozytorium w nowym oknie** | half-life-3 otwiera się w tej samej ramce: rekordy w lewym panelu, dokument jako karta, Inspector jako Details, Queue i History w dolnym panelu | `cargo run -p pulse-ui --release` bez argumentów pokazuje nowe okno i nic ze starego nie zginęło |
@@ -86,6 +109,7 @@ Każdy etap kończy się obrazami z prawdziwego okna obok makiety i osobnym PR.
 - Zdań „In plain words” i etykiet „example only”, dopóki zapisy ich nie mają.
 - Zadań i przebiegów wymyślonych na potrzeby makiety.
 - Liczników 4, 5 i 9: program liczy prawdziwe wiersze.
+- Kart dolnego panelu uciętych do pierwszych liter. Przy oknie 1200 px makieta pokazuje „NEE…”, „C…”, „DE…”, „T…”, „A…” w jednym rzędzie. Program przenosi karty, które się nie mieszczą, do drugiego rzędu, więc nagłówek ma tam 70 zamiast 35 px. Skrypt to zgłasza i tak ma zostać.
 
 ## 6. Decyzje właściciela
 

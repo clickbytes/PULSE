@@ -5,6 +5,51 @@ use eframe::egui::{self, Key, Modifiers};
 mod workbench_pictures;
 use workbench_pictures::*;
 
+/// The sizes the layout is measured at against the mockup (docs/PLAN-LAYOUT-WORKBENCH-PL.md).
+const SMALL: egui::Vec2 = egui::vec2(1200., 760.);
+const LARGE: egui::Vec2 = egui::vec2(1920., 1020.);
+
+/// What a person sees right after the program starts.
+fn first_view(size: egui::Vec2) {
+    let mut h = open_lab("named.solution.json", &demo_mapping(), size, "Palette");
+    capture_workbench(&mut h, &format!("workbench_first_view_{}", size.x));
+}
+
+#[test]
+fn snapshot_workbench_first_view_small() {
+    first_view(SMALL);
+}
+
+#[test]
+fn snapshot_workbench_first_view() {
+    first_view(WIDE);
+}
+
+#[test]
+fn snapshot_workbench_first_view_large() {
+    first_view(LARGE);
+}
+
+/// The claim page at the other two sizes; `snapshot_workbench_claim` draws it at 1440.
+fn claim_at(size: egui::Vec2) {
+    let mut h = open(&demo_mapping(), size, "Open lab overview");
+    seed_claim(&h).focus();
+    h.run();
+    press(&mut h, Modifiers::NONE, Key::Enter);
+    expect(&mut h, "Claim tab · C-017@2");
+    capture_workbench(&mut h, &format!("workbench_claim_{}", size.x));
+}
+
+#[test]
+fn snapshot_workbench_claim_small() {
+    claim_at(SMALL);
+}
+
+#[test]
+fn snapshot_workbench_claim_large() {
+    claim_at(LARGE);
+}
+
 #[test]
 fn snapshot_workbench_needs_attention() {
     let mut h = demo();

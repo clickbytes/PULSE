@@ -11,6 +11,7 @@ Makieta zawiera 41 stanów widoku i 9 scenariuszy. Poniżej jest 40 prac wdroże
 - **Porównanie obrazów.** Z 41 stanów: 4 pasują, 3 są celowo inne, 33 się różnią (10 w drobnych sprawach), 1 bez obrazu. Pełna lista: [audyt](docs/WORKBENCH-MOCKUP-GAPS-PL.md).
 - **Testy.** Pełny przebieg z porównaniem obrazów: 1160 zaliczonych, 22 pominięte, 1 różnica obrazu `stale` (wróciło oznaczenie „Made-up test data”), przyjęta jako nowy wzorzec. Clippy z `-D warnings` bez uwag.
 - **Dalszy plan.** Przyczyny różnic w układzie, pomiary i etapy: [analiza układu](docs/PLAN-LAYOUT-WORKBENCH-PL.md).
+- **Układ, etapy 0 i 1 (2026-12-25).** Obrazy testowe są bez ramki 8 px i zgadzają się co do piksela z prawdziwym oknem. `tools/layout_compare.py` mierzy położenie paneli i wierszy w makiecie i w programie. Panele Lab, Details i Needs attention mają wcięcia z CSS makiety, boki mają stałe 300 i 320 px, dolny panel 230 px. Z 234 mierzonych miejsc o więcej niż 2 px różnią się 2 (celowo: dwa rzędy kart przy 1200 px); przed zmianą 115.
 - **Znane i otwarte.** Panele Log, Decisions i Tasks budują listy w każdej klatce. Zakres tezy jako przedział jest zgadywany po słowie „point”. Nowy wygląd działa tylko dla labu; zwykłe repozytorium otwiera się w starym oknie. „Where is this used?” nie rozpoznaje H-03 ani identyfikatorów pytań.
 
 ### Batch 1 · Przegląd laboratorium i projektu
