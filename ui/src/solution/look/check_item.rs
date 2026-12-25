@@ -47,7 +47,15 @@ pub(in crate::solution) fn check_item(ui: &mut Ui, item: &CheckItem<'_>) -> Resp
     } else {
         (width_of(ui, item.detail, font(DETAIL, false)) + GAP).min((width - lead - RIGHT) * 0.6)
     };
-    let room = width - lead - RIGHT - reserved;
+    // The kind stands between the name and the detail and takes its share too: without it a
+    // cut name would leave the kind to push the detail off the line.
+    let kind_room = if item.kind.is_empty() {
+        0.0
+    } else {
+        let whole = width_of(ui, item.kind, font(KIND, false)) + GAP;
+        whole.min((width - lead - RIGHT - reserved) * 0.5)
+    };
+    let room = width - lead - RIGHT - reserved - kind_room;
     let lines = (item.wrap && width_of(ui, item.name, font(NAME, false)) > room)
         .then(|| wrapped(ui, item.name, font(NAME, false), theme::TEXT_2(), room));
     let height = lines
@@ -83,7 +91,7 @@ pub(in crate::solution) fn check_item(ui: &mut Ui, item: &CheckItem<'_>) -> Resp
                 item.name,
                 font(NAME, false),
                 theme::TEXT_2(),
-                right - x - reserved,
+                right - x - reserved - kind_room,
             );
             whole = !name.elided;
             put(ui, x, y, name)

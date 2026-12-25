@@ -656,41 +656,58 @@ fn draw_actions(
     } else {
         (l.t("Open", "Otwórz"), l.t("Setup", "Konfiguracja"))
     };
+    let head = crate::solution::workbench_layout::details_head_drawn(ui.ctx());
+    let shown: Vec<_> = [
+        (
+            Action::Open,
+            open,
+            l.t("Open selected item", "Otwórz wybraną pozycję"),
+        ),
+        (
+            Action::Peek,
+            l.t("Peek", "Podejrzyj"),
+            l.t("Peek selected item", "Podejrzyj wybraną pozycję"),
+        ),
+        (
+            Action::Uses,
+            l.t("Uses", "Użycia"),
+            l.t("Find uses", "Znajdź użycia"),
+        ),
+        (
+            Action::Source,
+            l.t("Source", "Źródło"),
+            l.t("Show source", "Pokaż źródło"),
+        ),
+        (
+            Action::Setup,
+            setup,
+            l.t("Open source setup", "Otwórz konfigurację źródła"),
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(action, label, name)| {
+        // Outside a folder the tools in the head of the panel stand for these three.
+        let in_head = head && matches!(action, Action::Open | Action::Peek | Action::Uses);
+        if in_head && !folder {
+            return None;
+        }
+        // A folder keeps its buttons; the tool in the head owns the shared name.
+        let name = if in_head { label } else { name };
+        if action == Action::Source && matches!(target, TreeTarget::File(..)) {
+            return None;
+        }
+        let enabled = dispatch(w, target, action).is_some();
+        if !enabled && matches!(action, Action::Uses | Action::Source | Action::Setup) {
+            return None;
+        }
+        Some((action, label, name, enabled))
+    })
+    .collect();
+    if shown.is_empty() {
+        return None;
+    }
     ui.horizontal_wrapped(|ui| {
-        for (action, label, name) in [
-            (
-                Action::Open,
-                open,
-                l.t("Open selected item", "Otwórz wybraną pozycję"),
-            ),
-            (
-                Action::Peek,
-                l.t("Peek", "Podejrzyj"),
-                l.t("Peek selected item", "Podejrzyj wybraną pozycję"),
-            ),
-            (
-                Action::Uses,
-                l.t("Uses", "Użycia"),
-                l.t("Find uses", "Znajdź użycia"),
-            ),
-            (
-                Action::Source,
-                l.t("Source", "Źródło"),
-                l.t("Show source", "Pokaż źródło"),
-            ),
-            (
-                Action::Setup,
-                setup,
-                l.t("Open source setup", "Otwórz konfigurację źródła"),
-            ),
-        ] {
-            if action == Action::Source && matches!(target, TreeTarget::File(..)) {
-                continue;
-            }
-            let enabled = dispatch(w, target, action).is_some();
-            if !enabled && matches!(action, Action::Uses | Action::Source | Action::Setup) {
-                continue;
-            }
+        for (action, label, name, enabled) in shown {
             let button = ui
                 .add_enabled(enabled, |ui: &mut Ui| {
                     look::button(ui, label, look::ButtonStyle::Soft)

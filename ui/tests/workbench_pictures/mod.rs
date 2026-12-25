@@ -240,7 +240,7 @@ pub fn open_point(h: &mut WorkbenchWindow) {
     press(h, Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::M);
     activate(h, OVER_LIMIT);
     expect(h, "Tab · Measurements · S013");
-    // "Can I rely on this?" is not drawn for a point opened this way: workbench_problems.rs.
+    // "Can I rely on this?" starts folded: a picture of its answers opens it first.
 }
 
 pub fn capture_workbench(h: &mut WorkbenchWindow, name: &str) {

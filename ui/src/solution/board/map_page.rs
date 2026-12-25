@@ -123,6 +123,21 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, whose: &str) {
     if paths.len() <= 3 {
         picture::draw(b, ui, experiment, &paths);
     }
+    // The claim page offers the history on the same condition: the experiment has one.
+    if experiment.history.is_some() {
+        let words = l.t("History of this claim", "Historia tej tezy");
+        let response = look::button_with_icon(
+            ui,
+            crate::icons::Icon::Clock,
+            words,
+            look::ButtonStyle::Soft,
+        );
+        if response.clicked() {
+            let location = claim_compare::location(experiment);
+            let page = Page::Workspace(PageKind::History, location);
+            b.page_out = Some((page, response.id));
+        }
+    }
     page_sections::section(
         ui,
         &format!("{}{whose}", l.t("Summary", "Podsumowanie")),

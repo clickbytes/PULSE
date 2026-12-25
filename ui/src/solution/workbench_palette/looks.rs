@@ -5,22 +5,25 @@ use crate::solution::look::Ink;
 
 pub(in crate::solution) fn kind_look(kind: PageKind) -> (Icon, Ink) {
     match kind {
-        PageKind::Start => (Icon::Labs, Ink::Muted),
-        PageKind::Lab | PageKind::Project => (Icon::Projects, Ink::Project),
-        PageKind::Claim => (Icon::Target, Ink::Claim),
-        PageKind::Impact => (Icon::Alert, Ink::Claim),
+        PageKind::Start => (crate::icons::of(crate::icons::Thing::Lab), Ink::Muted),
+        PageKind::Lab => (Icon::Folder, Ink::Project),
+        PageKind::Project => (crate::icons::of(crate::icons::Thing::Project), Ink::Project),
+        PageKind::Claim => (crate::icons::of(crate::icons::Thing::Claim), Ink::Claim),
+        PageKind::Impact => (Icon::Conflicts, Ink::Claim),
         PageKind::Compare => (Icon::Inspector, Ink::Muted),
-        PageKind::Finding => (Icon::Check, Ink::Finding),
-        PageKind::Run => (Icon::History, Ink::Run),
-        PageKind::Data => (Icon::Grid, Ink::Data),
-        PageKind::Record | PageKind::Object => (Icon::Evidence, Ink::Other),
-        PageKind::Formula => (Icon::Experiments, Ink::Muted),
-        PageKind::History => (Icon::History, Ink::Muted),
-        PageKind::Followups => (Icon::Tasks, Ink::Muted),
-        PageKind::Graph => (Icon::Relations, Ink::Muted),
+        PageKind::Finding => (crate::icons::of(crate::icons::Thing::Result), Ink::Finding),
+        PageKind::Run => (crate::icons::of(crate::icons::Thing::Run), Ink::Run),
+        PageKind::Data => (crate::icons::of(crate::icons::Thing::Data), Ink::Data),
+        PageKind::Record | PageKind::Object => {
+            (crate::icons::of(crate::icons::Thing::File), Ink::Other)
+        }
+        PageKind::Formula => (Icon::Code, Ink::Muted),
+        PageKind::History => (Icon::Clock, Ink::Muted),
+        PageKind::Followups => (Icon::Flask, Ink::Muted),
+        PageKind::Graph => (Icon::Branch, Ink::Muted),
         PageKind::Review => (Icon::Queue, Ink::Muted),
-        PageKind::Help => (Icon::Help, Ink::Muted),
-        PageKind::Framework => (Icon::Grid, Ink::Muted),
+        PageKind::Help => (Icon::Flask, Ink::Muted),
+        PageKind::Framework => (Icon::Cube, Ink::Muted),
     }
 }
 
@@ -32,12 +35,16 @@ pub(super) fn row(action: &Action) -> (Icon, Ink) {
         Action::OpenDocument(_) => return kind_look(PageKind::Record),
         Action::OpenPoint(_) => return kind_look(PageKind::Data),
         Action::Part(_) => Icon::Evidence,
-        Action::Layout(_) | Action::Split | Action::ClosePage => Icon::Inspector,
+        Action::Layout(_) | Action::Split => Icon::Inspector,
+        Action::ClosePage => Icon::Close,
         Action::OpenSelected | Action::PeekSelected => Icon::Open,
         Action::FindSelected => Icon::Search,
-        Action::FixSelected => Icon::Alert,
-        Action::ShowParts | Action::OpenSettings => Icon::Grid,
-        Action::Back | Action::Forward | Action::Reload => Icon::History,
+        Action::FixSelected => Icon::Conflicts,
+        Action::ShowParts => Icon::Grid,
+        Action::OpenSettings => Icon::Gear,
+        Action::Back => Icon::Back,
+        Action::Forward => Icon::Forward,
+        Action::Reload => Icon::Refresh,
         Action::SeenChanges => Icon::Check,
     };
     (icon, Ink::Muted)

@@ -10,7 +10,7 @@ use pulse::{
     },
     verification::{CheckResult, Decision, Task},
 };
-use wording::{body, draw, group_title, tally};
+use wording::{body, branch, draw, group_title, line_label, subject_title, tally};
 
 mod results;
 #[cfg(test)]
@@ -364,34 +364,85 @@ fn rows(b: &Board<'_>) -> Vec<Row> {
 }
 
 pub(super) fn show_panel(b: &mut Board<'_>, ui: &mut Ui) {
+    // The heads of the panes and the lines of the tree touch each other, as in the mockup.
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let l = b.l;
     let rows = rows(b);
-    header(b, ui, &rows);
-    database_note(b, ui);
-    let mut groups: Vec<(&str, Vec<&Row>)> = Vec::new();
+    let mut groups: Vec<(&str, &str, Vec<&Row>)> = Vec::new();
     for row in &rows {
-        match groups.iter_mut().find(|(group, _)| *group == row.group) {
-            Some((_, members)) => members.push(row),
-            None => groups.push((&row.group, vec![row])),
+        match groups
+            .iter_mut()
+            .find(|(node, group, _)| *node == row.node && *group == row.group)
+        {
+            Some((.., members)) => members.push(row),
+            None => groups.push((&row.node, &row.group, vec![row])),
         }
     }
-    let l = b.l;
-    for (group, members) in &groups[widgets::page(ui, l, "check-groups", groups.len())] {
-        let title = group_title(b, members[0]);
-        ui.push_id(("check-group", group), |ui| {
-            // One line, the whole name on hover.
-            let header = egui::CollapsingHeader::new(&title)
-                .wrap_mode(egui::TextWrapMode::Truncate)
-                .default_open(true);
-            let shown = header.show(ui, |ui| {
-                let range = widgets::page(ui, l, ("check-rows", group), members.len());
-                for row in &members[range] {
-                    row_scope(ui, Panel::Checks, row, |ui| draw(b, ui, row, Panel::Checks));
-                }
-            });
-            shown.header_response.on_hover_text(&title);
-        });
+    // The groups of one project stand together, the projects in the order they came.
+    let mut nodes: Vec<&str> = Vec::new();
+    for (node, ..) in &groups {
+        if !nodes.contains(node) {
+            nodes.push(*node);
+        }
     }
-    footer(b, ui);
+    groups.sort_by_key(|(node, ..)| nodes.iter().position(|known| known == node));
+    let title = l.t("All checks", "Wszystkie sprawdzenia");
+    crate::solution::look::view_pane::show(ui, "checks-all", title, None, true, |ui| {
+        inset(ui, |ui| header(b, ui, &rows));
+        if b.tasks.is_none() {
+            inset(ui, |ui| database_note(b, ui));
+        }
+        let chosen = ui.make_persistent_id((Panel::Checks as u8, "chosen-check"));
+        let range = beside(ui, |ui| widgets::page(ui, l, "check-groups", groups.len()));
+        let mut project = None;
+        let mut open = true;
+        for (node, group, members) in &groups[range] {
+            // A check whose project is not known stands without the line of a project.
+            let level = usize::from(!node.is_empty());
+            if project != Some(*node) {
+                project = Some(*node);
+                open = node.is_empty() || {
+                    let name = b.title(node);
+                    let label = format!("{} {name}", l.t("Project", "Projekt"));
+                    branch(ui, ("project", *node), 0, &name, &label)
+                };
+            }
+            if !open {
+                continue;
+            }
+            let (name, label) = (subject_title(l, members[0]), group_title(b, members[0]));
+            if !branch(ui, ("group", *node, *group), level, &name, &label) {
+                continue;
+            }
+            let range = beside(ui, |ui| {
+                widgets::page(ui, l, ("check-rows", group), members.len())
+            });
+            for row in &members[range] {
+                row_scope(ui, Panel::Checks, row, |ui| {
+                    draw(b, ui, row, Panel::Checks, level + 1, chosen)
+                });
+            }
+        }
+        inset(ui, |ui| footer(b, ui));
+    });
+}
+
+/// `.panel-body > .stack` and `.view-pane-body`: sentences stand in from the edges, 6 px between
+/// two of them.
+fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    crate::solution::look::stack::words(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        add(ui)
+    })
+}
+
+/// For a pager between two lines of the tree: inset at the sides only, so that it takes no height
+/// while there is one page.
+fn beside<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(12, 0))
+        .show(ui, add)
+        .inner
 }
 
 pub(super) fn show_results(b: &mut Board<'_>, ui: &mut Ui) {

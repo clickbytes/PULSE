@@ -89,7 +89,7 @@ impl Studio {
                         self.attention_button(ui, l);
                         let help = l.t("Help", "Pomoc");
                         let word = if tight { "" } else { help };
-                        let response = title_bar::button(ui, Icon::Labs, word, help, false)
+                        let response = title_bar::button(ui, Icon::Flask, word, help, false)
                             .on_hover_text("F1");
                         if response.clicked() {
                             self.top_request = Some(TopRequest::Help(response.id));
@@ -114,7 +114,12 @@ impl Studio {
             // Where there is no status bar the top bar says how many folders were found.
             if !self.board_shown() {
                 let text = workbench_layout::folders_found(l, w);
-                note(ui, Icon::Projects, &text, None);
+                note(
+                    ui,
+                    crate::icons::of(crate::icons::Thing::Folder),
+                    &text,
+                    None,
+                );
             }
         }
     }
@@ -283,7 +288,7 @@ impl Studio {
     fn file_notes(&self, ui: &mut Ui, l: Lang, w: &SolutionView) {
         if super::board::says_made_up(w) {
             let text = l.t("Made-up test data", "Zmyślone dane testowe");
-            note(ui, Icon::Alert, text, Some(Ink::Amber));
+            note(ui, Icon::Conflicts, text, Some(Ink::Amber));
         }
         if self.replay.is_some() {
             let text = l.t("Historical snapshot", "Zapis historyczny");
@@ -291,7 +296,7 @@ impl Studio {
         }
         if !w.view.problems.is_empty() {
             let warnings = format!("{} {}", w.view.problems.len(), l.t("warnings", "ostrzeżeń"));
-            note(ui, Icon::Alert, &warnings, Some(Ink::Amber));
+            note(ui, Icon::Conflicts, &warnings, Some(Ink::Amber));
         }
     }
 

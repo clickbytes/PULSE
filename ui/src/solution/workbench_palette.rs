@@ -492,8 +492,44 @@ fn find_items<'a>(mode: Mode, query: &str, items: impl Iterator<Item = &'a Item>
                 })
         })
         .collect::<Vec<_>>();
-    ranked.sort_by_key(|(rank, _)| *rank);
+    // With nothing typed the commands stand in the mockup's order; typed queries keep theirs.
+    let listed = mode == Mode::Commands && query.is_empty();
+    ranked.sort_by_key(|(rank, item)| {
+        let place = if listed {
+            command_place(&item.action)
+        } else {
+            0
+        };
+        (*rank, place)
+    });
     ranked.into_iter().map(|(_, item)| item).collect()
+}
+
+/// The order of the commands of the mockup's list (`design/mockup/workbench/content/app/palette.json`,
+/// "run"; what each does is named in `commands.json`). A command the mockup does not list comes
+/// after these and keeps its place.
+fn command_place(action: &Action) -> u8 {
+    use LayoutCommand::{Show, Toggle};
+    match action {
+        Action::Layout(Show(Panel::Lab)) => 0,
+        Action::Layout(Show(Panel::Find)) => 1,
+        Action::Layout(Show(Panel::Changes)) => 2,
+        Action::Layout(Show(Panel::Checks)) => 3,
+        Action::Layout(Show(Panel::Review)) => 4,
+        Action::Layout(Show(Panel::Records)) => 5,
+        Action::Layout(Toggle(Place::Left)) => 6,
+        Action::Layout(Toggle(Place::Bottom)) => 7,
+        Action::Layout(Toggle(Place::Right)) => 8,
+        Action::Split => 9,
+        Action::Layout(Show(Panel::Problems)) => 10,
+        Action::OpenProjected(Page::ClaimCompare(_)) => 11,
+        Action::OpenProjected(Page::ClaimImpact(_)) => 12,
+        Action::SeenChanges => 13,
+        Action::Reload => 14,
+        Action::OpenSettings => 15,
+        Action::Layout(Show(Panel::Log)) => 16,
+        _ => u8::MAX,
+    }
 }
 
 fn fold(text: &str) -> String {

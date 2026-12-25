@@ -655,7 +655,7 @@ fn files_stay_within_the_declared_binding_components() {
 }
 
 #[test]
-fn large_file_branch_bounds_page_rows_and_can_reach_later_files() {
+fn large_file_branch_builds_only_rows_in_view_and_keys_reach_both_ends() {
     let temp = tempfile::tempdir().unwrap();
     let local_seed = temp.path().join("seed");
     copy_seed_fixture(&local_seed);
@@ -667,19 +667,144 @@ fn large_file_branch_bounds_page_rows_and_can_reach_later_files() {
     });
     click(&mut h, "Files");
     filter(&mut h, "bulk-");
-    let on_page = h
+    let built = h
         .query_all_by_label_contains("bulk-")
         .filter(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
         .count();
-    assert!(
-        (1..=32).contains(&on_page),
-        "{on_page} file rows on the first page"
-    );
-    h.get_by_label("bulk-000.bin");
-    click(&mut h, "Next tree page");
+    // Rows of the viewport + 2 neighbours + 1 held row: the window is 900 high and a row 24, so
+    // no more than 37 rows and the two cut ones show.
+    assert!((1..=42).contains(&built), "{built} file rows are built");
+    assert!(!present(&h, "bulk-095.bin"));
+
+    focus(&mut h, "bulk-000.bin");
+    key(&mut h, Key::End);
+    let last = button(&h, "bulk-095.bin");
+    assert!(last.is_focused());
+    visible(&h, &last);
     assert!(!present(&h, "bulk-000.bin"));
-    click(&mut h, "Previous tree page");
+
+    key(&mut h, Key::Home);
+    assert!(button(&h, "SEED").is_focused());
     h.get_by_label("bulk-000.bin");
+}
+
+/// The demo lab with a folder of more files than the panel shows, filtered to them.
+fn long_tree() -> (tempfile::TempDir, Window) {
+    let temp = tempfile::tempdir().unwrap();
+    let local_seed = temp.path().join("seed");
+    copy_seed_fixture(&local_seed);
+    for n in 0..96 {
+        fs::write(local_seed.join(format!("bulk-{n:03}.bin")), [n]).unwrap();
+    }
+    let mut h = seed("history.solution.json", 1440., |mapping, _| {
+        mapping.get_mut("seed-data").unwrap().path = local_seed;
+    });
+    click(&mut h, "Files");
+    filter(&mut h, "bulk-");
+    (temp, h)
+}
+
+fn built_files(h: &Window) -> usize {
+    h.query_all_by_label_contains("bulk-")
+        .filter(|node| node.accesskit_node().role() == egui::accesskit::Role::Button)
+        .count()
+}
+
+/// The scroll to a far row takes several frames; the row must keep the focus through them.
+#[test]
+fn a_far_row_keeps_the_focus_while_the_tree_scrolls_to_it() {
+    let (_temp, mut h) = long_tree();
+    focus(&mut h, "bulk-000.bin");
+    h.key_press(Key::End);
+    for _ in 0..3 {
+        h.step();
+        // Rows of the viewport (37 and two cut ones) + 2 neighbours + 1 held row.
+        assert!(built_files(&h) <= 42, "{}", built_files(&h));
+    }
+    h.run();
+    assert!(button(&h, "bulk-095.bin").is_focused());
+    key(&mut h, Key::ArrowUp);
+    assert!(button(&h, "bulk-094.bin").is_focused());
+}
+
+#[test]
+fn the_focused_row_keeps_the_focus_when_the_wheel_scrolls_it_away() {
+    let (_temp, mut h) = long_tree();
+    focus(&mut h, "bulk-000.bin");
+    let at = button(&h, "bulk-000.bin").rect().center();
+    h.event(egui::Event::PointerMoved(at));
+    for _ in 0..12 {
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0., -200.),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(4);
+    }
+    h.run();
+    // Still built, above the window, and still the focused one.
+    let row = button(&h, "bulk-000.bin");
+    assert!(row.is_focused());
+    assert!(!h.ctx.content_rect().contains(row.rect().center()));
+    key(&mut h, Key::ArrowDown);
+    let next = button(&h, "bulk-001.bin");
+    assert!(next.is_focused());
+    visible(&h, &next);
+}
+
+/// Presses until the named row has the focus; a row has few stops of its own.
+fn tab_to(h: &mut Window, label: &str, back: bool) {
+    let modifiers = if back {
+        Modifiers::SHIFT
+    } else {
+        Modifiers::NONE
+    };
+    for _ in 0..3 {
+        h.key_press_modifiers(modifiers, Key::Tab);
+        h.run();
+        if button(h, label).is_focused() {
+            visible(h, &button(h, label));
+            return;
+        }
+    }
+    panic!("Tab left the tree before {label}");
+}
+
+/// Through more rows than the panel shows, past its foot and back past its head.
+#[test]
+fn tab_goes_from_row_to_row_past_both_edges_of_the_panel() {
+    let (_temp, mut h) = long_tree();
+    focus(&mut h, "bulk-000.bin");
+    for n in 1..60 {
+        tab_to(&mut h, &format!("bulk-{n:03}.bin"), false);
+    }
+    for n in (0..59).rev() {
+        tab_to(&mut h, &format!("bulk-{n:03}.bin"), true);
+    }
+}
+
+#[test]
+fn a_chevron_keeps_the_focus_when_the_wheel_scrolls_its_row_away() {
+    let (_temp, mut h) = long_tree();
+    focus(&mut h, "Collapse SEED");
+    let at = button(&h, "Collapse SEED").rect().center();
+    h.event(egui::Event::PointerMoved(at));
+    for _ in 0..12 {
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0., -200.),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(4);
+    }
+    h.run();
+    assert!(button(&h, "Collapse SEED").is_focused());
+    key(&mut h, Key::Space);
+    h.get_by_label("Expand SEED");
 }
 
 #[test]

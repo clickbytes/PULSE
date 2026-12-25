@@ -748,7 +748,12 @@ impl Studio {
                                         Some(ReturnFocus::Button(id)),
                                     ));
                                 }
-                                trust::section(b, ui, &TreeTarget::Claim(key.clone()));
+                                trust::section(
+                                    b,
+                                    ui,
+                                    &TreeTarget::Claim(key.clone()),
+                                    trust::Room::Page,
+                                );
                                 return;
                             }
                             Some(Page::Review(key)) => {
@@ -779,6 +784,7 @@ impl Studio {
                                         b,
                                         ui,
                                         &TreeTarget::Finding(key.clone(), finding.clone()),
+                                        trust::Room::Page,
                                     );
                                 } else {
                                     ui.label(l.t(
@@ -1031,33 +1037,38 @@ impl Studio {
                     }
                 }
                 Panel::Find => {
-                    b.browser(ui, w, query, global, lists, |ui, b| {
-                        if workbench_preview_open {
-                            ui.disable();
-                        }
-                        crate::solution::look::label(ui, l.t("In the tree", "W drzewie"));
-                        let found = tree.find(ui, l, w, b.tree_selection.as_ref(), b.start_changes);
-                        if found.is_some() {
-                            b.tree_action = found;
-                        }
+                    look::stack::fold(ui, |ui| {
+                        b.browser(ui, w, query, global, lists, |ui, b| {
+                            if workbench_preview_open {
+                                ui.disable();
+                            }
+                            crate::solution::look::label(ui, l.t("In the tree", "W drzewie"));
+                            let found =
+                                tree.find(ui, l, w, b.tree_selection.as_ref(), b.start_changes);
+                            if found.is_some() {
+                                b.tree_action = found;
+                            }
+                        });
                     });
                 }
                 Panel::Records => b.record_list(ui, lists, utility_page),
                 Panel::Changes => visit_changes::show(b, ui),
                 Panel::Checks => checks_overview::show_panel(b, ui),
                 Panel::Review => {
-                    review_queue::show(b, ui);
-                    ui.separator();
-                    if ui
-                        .button(l.t("Open review page", "Otwórz stronę ocen"))
-                        .clicked()
-                    {
-                        *utility_page =
-                            Some(Page::Workspace(PageKind::Review, b.nav.current.clone()));
-                    }
-                    if let Some(cmd) = self.reviews.display(ui, l, w) {
-                        b.out = Some(cmd);
-                    }
+                    look::stack::fold(ui, |ui| {
+                        review_queue::show(b, ui);
+                        ui.separator();
+                        if ui
+                            .button(l.t("Open review page", "Otwórz stronę ocen"))
+                            .clicked()
+                        {
+                            *utility_page =
+                                Some(Page::Workspace(PageKind::Review, b.nav.current.clone()));
+                        }
+                        if let Some(cmd) = self.reviews.display(ui, l, w) {
+                            b.out = Some(cmd);
+                        }
+                    });
                 }
                 _ => {}
             }
@@ -1434,7 +1445,7 @@ impl Studio {
         }
         let tree_intent = b.tree_action.take().or_else(|| {
             b.detail_action.take().map(|(target, action)| {
-                explorer::Intent::Invoke(target, action, workbench.explorer.origin())
+                explorer::Intent::Invoke(target, action, Box::new(workbench.explorer.origin()))
             })
         });
         if let Some(intent) = tree_intent {
@@ -1442,6 +1453,7 @@ impl Studio {
                 explorer::Intent::Select(target) => workbench.segment.select(target),
                 explorer::Intent::Invoke(target, action, origin) => {
                     use explorer::Dispatch;
+                    let origin = *origin;
                     match explorer::dispatch(w, &target, action) {
                         Some(Dispatch::Navigate(cmd)) => {
                             tree_native_origin = Some(ReturnFocus::Tree(origin));
@@ -1938,9 +1950,25 @@ fn body(ui: &mut Ui, own: bool, add: impl FnOnce(&mut Ui)) {
     }
 }
 
-/// The panels that place their own rows, as the mockup does.
+/// The panels that keep their own distance from the edges, as the mockup does: rows and heads
+/// reach them, and sentences bring the inset of `look::stack`. Only Details is not listed: it
+/// stands in the right place and takes its inset from `look::stack::side`.
 fn places_rows(panel: Panel) -> bool {
-    matches!(panel, Panel::Lab | Panel::Problems)
+    matches!(
+        panel,
+        Panel::Lab
+            | Panel::Find
+            | Panel::Records
+            | Panel::Changes
+            | Panel::Checks
+            | Panel::Review
+            | Panel::Problems
+            | Panel::Results
+            | Panel::Decisions
+            | Panel::Tasks
+            | Panel::Log
+            | Panel::Work
+    )
 }
 
 /// The open pages in one row that scrolls sideways.
@@ -2030,7 +2058,10 @@ impl Board<'_> {
             let command = Navigate::Document(key.to_owned());
             if browser {
                 let mut row = look::result_row::ResultRow::new(&label);
-                row.icon = Some((crate::icons::Icon::Evidence, look::Ink::Other));
+                row.icon = Some((
+                    crate::icons::of(crate::icons::Thing::File),
+                    look::Ink::Other,
+                ));
                 row.detail = title.as_deref().unwrap_or_default();
                 row.selected = selected;
                 self.browser_action(ui, &row, command, BrowserTarget::Document(key.into()));
@@ -2164,7 +2195,10 @@ impl Board<'_> {
         });
         ui.push_id((&hit.experiment, &hit.view, &hit.sample), |ui| {
             let mut row = look::result_row::ResultRow::new(&label);
-            row.icon = Some((crate::icons::Icon::Experiments, look::Ink::Experiment));
+            row.icon = Some((
+                crate::icons::of(crate::icons::Thing::Experiment),
+                look::Ink::Experiment,
+            ));
             row.detail = &detail;
             row.selected = selected;
             self.browser_action(

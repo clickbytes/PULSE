@@ -80,7 +80,7 @@ pub(super) fn split_tool(ui: &mut Ui, l: Lang, on: bool) -> bool {
 /// The control that shows Details again after they were hidden.
 pub(super) fn details_tool(ui: &mut Ui, l: Lang, on: bool) -> bool {
     let name = l.t("Show or hide Details", "Pokaż lub ukryj Szczegóły");
-    editor_group::tool(ui, Icon::Expand, name, "F4", on).clicked()
+    editor_group::tool(ui, Icon::Corners, name, "F4", on).clicked()
 }
 
 /// "C-017@2" said in words: the claim and then its version.

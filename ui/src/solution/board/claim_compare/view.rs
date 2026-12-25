@@ -181,7 +181,7 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, comparison: &Comparison)
         });
     });
     let results = l.t("Results added or lost", "Wyniki dodane i utracone");
-    section(ui, results, Icon::Findings);
+    section(ui, results, crate::icons::of(crate::icons::Thing::Result));
     look::card(ui, None, results, None, |ui| {
         evidence(b, ui, key, comparison, previous)
     });

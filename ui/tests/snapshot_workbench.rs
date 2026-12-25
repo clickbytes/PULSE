@@ -2,6 +2,7 @@
 //! `UPDATE_SNAPSHOTS=1` writes new images; they land in `ui/tests/snapshots/`.
 #![cfg(feature = "snapshots")]
 use eframe::egui::{self, Key, Modifiers};
+use egui_kittest::kittest::Queryable;
 mod workbench_pictures;
 use workbench_pictures::*;
 
@@ -64,6 +65,16 @@ fn snapshot_workbench_needs_attention() {
 fn snapshot_workbench_point_trust() {
     let mut h = demo();
     open_point(&mut h);
+    // The part starts folded; the head in Details, the rightmost one, opens it.
+    let head = "Can I rely on this?";
+    expect(&mut h, head);
+    h.query_all_by_label(head)
+        .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .unwrap()
+        .focus();
+    h.run();
+    press(&mut h, Modifiers::NONE, Key::Enter);
+    expect(&mut h, "How many measurements?");
     capture_workbench(&mut h, "workbench_point_trust_1440");
 }
 
@@ -283,6 +294,9 @@ fn snapshot_workbench_hover() {
     expect(&mut h, "F-057");
     // The token stands low on the page: without the bottom panel nothing lies over it.
     click(&mut h, "Hide panel · Needs attention");
+    // The card of the results stands below the first screen of the claim.
+    result_token(&h, "F-057").scroll_to_me();
+    h.run();
     let at = result_token(&h, "F-057").rect().center();
     rest_on(&mut h, at);
     assert!(

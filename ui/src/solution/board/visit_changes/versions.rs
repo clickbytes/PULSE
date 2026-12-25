@@ -41,7 +41,7 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
         l.t("Versions of claim", "Wersje tezy"),
         claim.alias
     );
-    view_pane::show(ui, "claim-versions", &title, Some(&count), false, |ui| {
+    view_pane::show_words(ui, "claim-versions", &title, Some(&count), false, |ui| {
         for entry in &versions {
             let current = entry.revision == claim.revision;
             look::token(

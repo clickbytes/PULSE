@@ -337,7 +337,7 @@ pub(super) fn experiment(
         Method::ExpV1 => l.t("Differences from exp(s)", "Różnice od exp(s)"),
         Method::BudgetV1 => l.t("Differences from the budget", "Różnice od budżetu"),
     };
-    super::page_sections::section(ui, title, crate::icons::Icon::Datasets);
+    super::page_sections::section(ui, title, crate::icons::of(crate::icons::Thing::Data));
     let (drawn, picked) = chart::both_grids(ui, l, exp, cursor.sample.as_deref(), unit);
     let mut focus = None;
     if !drawn {

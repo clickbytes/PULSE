@@ -367,7 +367,8 @@ pub(super) fn start(
                 if button.clicked() {
                     next = Some((page.clone(), button.id));
                 }
-                ui.weak(format!("{} {}", l.t("Opens", "Otwiera"), page.title(l, w)));
+                let opens = format!("{} {}", l.t("Opens", "Otwiera"), page.title(l, w));
+                ui.label(look::text(opens, 12.0, false).color(theme::TEXT_3()));
             });
         } else {
             ui.weak(l.t(
@@ -380,6 +381,9 @@ pub(super) fn start(
     columns(ui, &halves, 18.0, |ui, column| {
         if column == 0 {
             left_off(ui, l, w, target);
+            if let Some(help) = first_steps(ui, l, w) {
+                next = Some(help);
+            }
         } else {
             since(ui, l, w, changes, basis);
         }
@@ -389,8 +393,8 @@ pub(super) fn start(
 
 fn left_off(ui: &mut Ui, l: Lang, w: &SolutionView, target: Option<&Page>) {
     let title = l.t("Where you left off", "Gdzie skończyłeś");
-    section(ui, title, Icon::History);
-    look::card(ui, Some(Icon::History), title, None, |ui| {
+    section(ui, title, Icon::Clock);
+    look::card(ui, Some(Icon::Clock), title, None, |ui| {
         if let Some(page) = target {
             let last = l.t("Last page", "Ostatnia strona");
             look::key_value(ui, last, &page.title(l, w), |_| {});
@@ -405,11 +409,32 @@ fn left_off(ui: &mut Ui, l: Lang, w: &SolutionView, target: Option<&Page>) {
     });
 }
 
+/// The first questions of the Help page, where work starts.
+fn first_steps(ui: &mut Ui, l: Lang, w: &SolutionView) -> Option<(Page, egui::Id)> {
+    let title = l.t("First steps", "Pierwsze kroki");
+    section(ui, title, Icon::Play);
+    look::card(ui, Some(Icon::Play), title, None, |ui| {
+        for (question, answer) in super::help_page::first_steps(l) {
+            ui.label(question);
+            ui.weak(answer);
+        }
+        let words = l.t("Open help", "Otwórz pomoc");
+        let button = look::button(ui, words, look::ButtonStyle::Link);
+        let at = Location {
+            node: w.manifest.entry.clone(),
+            ..Default::default()
+        };
+        button
+            .clicked()
+            .then_some((Page::Workspace(PageKind::Help, at), button.id))
+    })
+}
+
 fn since(ui: &mut Ui, l: Lang, w: &SolutionView, changes: Option<&Changes>, basis: &Basis) {
     let title = l.t("Since you last looked", "Od ostatniego przeglądu");
     let count = changes.map(|changes| changes.repositories.len());
-    section(ui, title, Icon::Refresh);
-    look::card(ui, Some(Icon::Refresh), title, count, |ui| {
+    section(ui, title, Icon::Clock);
+    look::card(ui, Some(Icon::Clock), title, count, |ui| {
         look::label(ui, l.t("What changed", "Co się zmieniło"));
         what_changed(ui, l, w, changes, basis);
     });

@@ -44,6 +44,9 @@ pub(super) mod sign;
 pub(super) mod stack;
 mod stat;
 pub(super) mod status_bar;
+// The mockup's `Table`. Nothing draws it since Check results became a list of lines, as in the
+// mockup; the page of a data set is the next place that needs it.
+#[allow(dead_code)]
 pub(super) mod table;
 pub(super) mod timeline;
 pub(super) mod title_bar;

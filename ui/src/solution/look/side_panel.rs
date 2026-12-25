@@ -99,5 +99,6 @@ pub(in crate::solution) fn tool(ui: &mut Ui, icon: Icon, name: &str, on: bool) -
     ring(ui, &response, TOOL_RADIUS);
     let enabled = ui.is_enabled();
     response.widget_info(|| WidgetInfo::selected(egui::Role::Button, enabled, on, name));
-    response.on_hover_text(name)
+    // A tool that cannot be pressed still says what it is.
+    response.on_hover_text(name).on_disabled_hover_text(name)
 }

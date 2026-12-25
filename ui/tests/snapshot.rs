@@ -122,6 +122,11 @@ fn snapshot_workbench_tree_unmapped() {
         seed.click();
         h.run();
     }
+    // Only the project of the open page starts unfolded; the other one is unfolded by hand.
+    if let Some(synapse) = h.query_by_label("Expand SYNAPSE") {
+        synapse.click();
+        h.run();
+    }
     h.get_by_label("Q-budget");
     h.get_by_label("synapse-budget");
     tree_buttons(&h, "synapse-data")

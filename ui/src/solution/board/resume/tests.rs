@@ -274,3 +274,52 @@ fn retained_compare_resumes_and_rejects_replaced_or_missing_receipts() {
         Some(PageKind::Start)
     );
 }
+
+#[test]
+fn start_shows_the_first_steps_of_help_and_links_to_the_help_page() {
+    use crate::{solution::testkit, PulseApp};
+    use egui_kittest::{kittest::Queryable, Harness};
+
+    let temp = tempfile::tempdir().unwrap();
+    let state = temp.path().join("window.json");
+    let mut first = Studio::default();
+    open_manifest(&mut first, seed());
+    first.active = true;
+    let mut previous_app = PulseApp::with_state(None, Some(state.clone()));
+    previous_app.model.solution = first;
+    previous_app.save_now();
+
+    let app = PulseApp::with_state(None, Some(state));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1440., 960.))
+        .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
+    testkit::settle(&mut h);
+    let studio = &mut h.state_mut().model.solution;
+    let start = Page::Workspace(PageKind::Start, studio.nav.current.clone());
+    studio.workbench.open(start, None);
+    h.run();
+    // The list of the parts of the page names the card too.
+    assert!(h.query_all_by_label("First steps").next().is_some());
+    for (question, answer) in super::super::help_page::first_steps(Lang(false)) {
+        h.get_by_label(question);
+        h.get_by_label(answer);
+    }
+    h.get_by_label("Open help").focus();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert_eq!(
+        h.state()
+            .model
+            .solution
+            .workbench
+            .segment
+            .page()
+            .map(Page::kind),
+        Some(PageKind::Help)
+    );
+    assert!(h
+        .query_all_by_label("What do these words mean?")
+        .next()
+        .is_some());
+}

@@ -1,6 +1,6 @@
 # Układ okna a makieta v2: analiza i plan
 
-**Stan na 2026-12-25.** Analiza powstała na wersji `f5ce106` (PR #24 scalony). Etapy 0 i 1 z §4 są zrobione na gałęzi `iter/workbench-layout`; tabela B pokazuje liczby sprzed zmiany i po niej. Dokument odpowiada na pytanie, dlaczego okno PULSE wygląda inaczej niż `design/mockup/workbench.html`, i co po kolei zmienić. Lista różnic stan po stanie jest w [audycie](WORKBENCH-MOCKUP-GAPS-PL.md).
+**Stan na 2026-12-25.** Analiza powstała na wersji `f5ce106` (PR #24 scalony). Etapy 0 i 1 z §4 są zrobione na gałęzi `iter/workbench-layout`, a z etapów 2–4 to, co wylicza „Stan etapów 2–4” w §4; tabela B pokazuje liczby sprzed zmiany etapu 1 i po niej. Dokument odpowiada na pytanie, dlaczego okno PULSE wygląda inaczej niż `design/mockup/workbench.html`, i co po kolei zmienić. Lista różnic stan po stanie jest w [audycie](WORKBENCH-MOCKUP-GAPS-PL.md).
 
 ## 1. Wniosek
 
@@ -100,6 +100,31 @@ Każdy etap kończy się obrazami z prawdziwego okna obok makiety i osobnym PR.
 | **4. Treść stron** | D1–D7, w kolejności: Details i teza, pomiary, Checks, mapa, paleta | Stan jest „pasuje” albo różnica jest zapisana jako celowa |
 | **5. Repozytorium w nowym oknie** | half-life-3 otwiera się w tej samej ramce: rekordy w lewym panelu, dokument jako karta, Inspector jako Details, Queue i History w dolnym panelu | `cargo run -p pulse-ui --release` bez argumentów pokazuje nowe okno i nic ze starego nie zginęło |
 
+### Stan etapów 2–4 (2026-12-25, gałąź `iter/workbench-layout`)
+
+**Etap 2, pierwszy widok.**
+- Zrobione: po otwarciu labu rozwinięty jest tylko projekt otwartej strony (A5). Projekt raz otwarty zostaje rozwinięty, dopóki człowiek go nie zwinie.
+- Zrobione: wiersz otwartej strony jest zaznaczony w drzewie także wtedy, gdy stronę otwarto z palety.
+- Zrobione: drzewo nie ma już stron po 32 wiersze. Buduje wiersze widoczne w panelu oraz wiersz z fokusem klawiatury, gdy ten jest poza widokiem.
+- Otwarte: świeże okno nadal nie otwiera kart Start i tezy (A2, A3). Policzone skutki zmiany: 64 testy do poprawy (47 obrazów i 17 testów zachowania, które zakładają pusty pasek kart albo dawny widok „Measurements” w środku) i 22 niepewne. Kolejność prac: funkcja otwierająca pierwszy widok bez wpisu w historii „Wstecz”, jej wywołanie w `resume_workbench`, karta Start zachowana po ponownym uruchomieniu, `resumable_page`, potem testy i obrazy.
+- Otwarte: nazwy w przykładach z README oraz nazwy przebiegów, wyników i części danych (A4).
+
+**Etap 3, znaki i pismo.**
+- Zrobione: 15 rysunków z `theme/icons.json` i jedna funkcja `icons::of(Thing)`. Ten sam rodzaj ma ten sam znak w drzewie, na kartach, w nagłówku Details, na mapie i w palecie. Panele i polecenia mają znaki z makiety. Wynik, który przeczy tezie, ma w drzewie trójkąt ostrzeżenia.
+- Nie robimy: odmiany SemiBold. Właściciel odrzucił ją 17 grudnia jako za ciężką (zapis w `ui/assets/fonts/README.md`), więc C2 zostaje różnicą celową, dopóki ta decyzja się nie zmieni.
+- Otwarte: karta i wiersz palety wyniku, który przeczy tezie, mają jeszcze ptaszek zamiast trójkąta.
+
+**Etap 4, treść stron.**
+- D1 zrobione: „Can I rely on this?” w panelu Details jest zwinięte, a nagłówek pokazuje licznik odpowiedzi. Na stronach tezy, wyniku i punktu część zostaje rozwinięta.
+- D2 zrobione: stan i pigułki tezy stoją w jednym pasku, kod tezy na jego prawym końcu. Części strony idą w kolejności makiety.
+- D3 zrobione: lewy panel Checks to drzewo (projekt, eksperyment, sprawdzenie) po jednym wierszu 22 px. Opis sprawdzenia pokazuje się pod wybranym wierszem, a sprawdzenie czekające na działanie człowieka ma go od razu. Dolny panel Check results ma wiersze zamiast tabeli.
+- D4 w części: strzałki mapy mają słowa („read by”, „gave”), jest legenda rodzajów i przycisk historii tezy. Otwarte: filtry oraz węzły eksperymentu i hipotezy.
+- D5 zrobione: paleta pokazuje najpierw rzeczy (tezy, wyniki, przebiegi, dane, decyzje, eksperymenty, hipotezy), strony na końcu. Polecenia idą w kolejności makiety.
+- D6 otwarte: strona pomiarów to dawny widok eksperymentu, w którym przyciski rozwijają się w miejscu. Wymaga przepisania, nie przestawienia.
+- D7 zrobione: nagłówek Details ma narzędzia „otwórz”, „podgląd” i „użycia”. Narzędzie, którego wybrana rzecz nie obsługuje, jest wyszarzone. „Sprawdź” pominięte, bo w makiecie tylko udaje działanie. „Powiększ panel” zniknęło z nagłówka Details i zostało w palecie.
+- Odstępy z etapu 1 doszły do pozostałych paneli: What changed, Checks, Find, Records, To review, Decisions, To do, Log, AI at work i Check results.
+- Start ma kartę „First steps” z odsyłaczem do pomocy.
+
 **Kolejność ma powód.** Etap 1 zmienia prawie wszystkie obrazy, więc musi być przed treścią. Etap 5 jest największy i korzysta z poprawionej ramki. O37 (jedno okno dla rekordów i badań) już go przesądza.
 
 **Jak pracować.** Etapy 0–1 robi jedna osoba, bo dotykają wspólnych plików. Etapy 3 i 4 można dzielić między agentów według stron.
@@ -113,8 +138,8 @@ Każdy etap kończy się obrazami z prawdziwego okna obok makiety i osobnym PR.
 
 ## 6. Decyzje właściciela
 
-1. **Pismo.** 17 grudnia wybrany został Inter bez odmiany SemiBold. Makieta używa pogrubień. Propozycja: zostaje Inter, a SemiBold dochodzi tylko w nazwach i nagłówkach.
-2. **„Can I rely on this?” w Details.** Propozycja: zwinięta sekcja pod powiązaniami, z licznikiem odpowiedzi w nagłówku.
+1. **Pismo.** 17 grudnia wybrany został Inter bez odmiany SemiBold, bo okno wyglądało za ciężko. Makieta używa pogrubień. Stan 2026-12-25: decyzja z 17 grudnia obowiązuje, SemiBold nie wraca. Gdyby miał wrócić tylko w nazwach i nagłówkach, plik jest w `ui/assets/fonts/dev/`, a lista 16 miejsc w CSS makiety jest policzona.
+2. **„Can I rely on this?” w Details.** Zrobione 2026-12-25: sekcja jest zwinięta i ma licznik odpowiedzi w nagłówku. Stoi tam, gdzie w makiecie (między opisem a powiązaniami), a nie pod powiązaniami.
 3. **Etap 5 wcześniej?** Rozstrzygnięte 2026-12-25: nie. half-life-3 zniknęło z zapisanego stanu programu, a do klikania służy lab z §7.
 
 ## 7. Lab do klikania: datowanie radiowęglem

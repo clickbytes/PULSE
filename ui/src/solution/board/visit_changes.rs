@@ -5,6 +5,8 @@ use pulse::solution::Impact;
 mod versions;
 
 pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
+    // The heads of the panes touch each other, as in the mockup's side panel.
+    ui.spacing_mut().item_spacing.y = 0.0;
     let l = board.l;
     let count = board
         .start_changes
@@ -13,7 +15,7 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
         })
         .filter(|count| *count > 0)
         .map(|count| count.to_string());
-    view_pane::show(
+    view_pane::show_words(
         ui,
         "since-last-visit",
         l.t("Since you last looked", "Od ostatniego przeglądu"),

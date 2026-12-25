@@ -166,19 +166,20 @@ fn context_restore_recovers_both_modes_without_requesting_keyboard_focus() {
     let mut state = State::default();
     state.views[Mode::Topic.index()].filter = "C-017".into();
     state.views[Mode::Files.index()].filter = "seed.csv".into();
-    state.views[Mode::Files.index()].page = 3;
+    let remembered = Some(RowKey(vec![file()]));
+    state.views[Mode::Files.index()].row = remembered.clone();
     state.focus_lab = true;
     let origin = state.origin();
 
     state.mode = Mode::Files;
     state.views[Mode::Topic.index()].filter.clear();
     state.views[Mode::Files.index()].filter.clear();
-    state.views[Mode::Files.index()].page = 0;
+    state.views[Mode::Files.index()].row = None;
     state.restore_context(origin.clone());
     assert!(state.mode == Mode::Topic);
     assert_eq!(state.views[Mode::Topic.index()].filter, "C-017");
     assert_eq!(state.views[Mode::Files.index()].filter, "seed.csv");
-    assert_eq!(state.views[Mode::Files.index()].page, 3);
+    assert_eq!(state.views[Mode::Files.index()].row, remembered);
     assert!(!state.restore_focus);
     assert!(!state.focus_lab);
 
@@ -240,8 +241,9 @@ fn pinned_source_and_threshold_signals_are_exposed_without_changing_row_names() 
 
     let mut state = State::default();
     state.reveal(&w, &TreeTarget::Study("synapse".into()), lang);
-    let h = Harness::builder()
-        .with_size(egui::vec2(1000.0, 900.0))
+    // Tall enough for both projects unfolded: only the rows in view are built.
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1000.0, 1600.0))
         .with_context_setup(crate::theme::apply)
         .build_ui_state(
             |ui, (w, state)| {
@@ -263,6 +265,9 @@ fn pinned_source_and_threshold_signals_are_exposed_without_changing_row_names() 
             .as_deref(),
         Some("Recomputed threshold exceedance")
     );
+    // The second project starts folded.
+    h.get_by_label("Expand SYNAPSE").click();
+    h.run();
     for label in ["Q-budget", "seed-data/unknown-subroot"] {
         let description = h
             .get_by_label(label)
@@ -306,4 +311,175 @@ fn the_tree_says_how_many_projects_and_folders_it_holds() {
         );
     use egui_kittest::kittest::Queryable;
     h.get_by_label("2 projects · 1 of 2 folders found");
+}
+
+fn study_of(id: &str) -> TreeTarget {
+    TreeTarget::Study(id.into())
+}
+
+fn project_open(state: &mut State, id: &str) -> bool {
+    let rows = state.visible_rows(Mode::Topic, Lang(false));
+    let rank = rows.rank(&RowKey(vec![study_of(id)])).unwrap();
+    let open = rows.get(rank).unwrap().open;
+    open
+}
+
+#[test]
+fn a_project_that_was_read_stays_unfolded_when_another_page_opens() {
+    let w = research(TWO_PROJECTS);
+    let mut state = State::default();
+    state.follow_active(&w, &study_of("latency"));
+    assert!(project_open(&mut state, "latency"));
+    assert!(!project_open(&mut state, "replication"));
+
+    state.follow_active(&w, &study_of("replication"));
+    assert!(project_open(&mut state, "latency"));
+    assert!(project_open(&mut state, "replication"));
+}
+
+#[test]
+fn a_page_change_does_not_reopen_projects_after_collapse_all() {
+    let w = research(TWO_PROJECTS);
+    let mut state = State::default();
+    state.follow_active(&w, &study_of("latency"));
+    let view = &mut state.views[Mode::Topic.index()];
+    view.branches = Arc::default();
+    view.collapse_all = true;
+
+    state.follow_active(&w, &study_of("replication"));
+    assert!(state.views[Mode::Topic.index()].branches.is_empty());
+    assert!(!project_open(&mut state, "latency"));
+    assert!(!project_open(&mut state, "replication"));
+}
+
+#[test]
+fn the_offered_project_stays_unfolded_when_a_page_of_another_opens() {
+    let w = research(TWO_PROJECTS);
+    let mut state = State::default();
+    let projects: Vec<_> = state
+        .roots(Mode::Topic, &w)
+        .iter()
+        .map(|node| node.target.clone())
+        .collect();
+    let open = |state: &mut State, project: &TreeTarget| {
+        let rows = state.visible_rows(Mode::Topic, Lang(false));
+        let rank = rows.rank(&RowKey(vec![project.clone()])).unwrap();
+        let open = rows.get(rank).unwrap().open;
+        open
+    };
+
+    state.follow_active(&w, &TreeTarget::Lab);
+    assert!(open(&mut state, &projects[0]));
+    assert!(!open(&mut state, &projects[1]));
+
+    state.follow_active(&w, &projects[1]);
+    assert!(open(&mut state, &projects[0]));
+    assert!(open(&mut state, &projects[1]));
+}
+
+#[test]
+fn a_claim_page_unfolds_its_own_project_among_the_files() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let examples = root.join("docs/examples/experiments");
+    let mut map: Mapping =
+        serde_json::from_slice(&std::fs::read(examples.join("local.json")).unwrap()).unwrap();
+    for source in map.values_mut() {
+        source.path = root.join(&source.path);
+    }
+    let raw = std::fs::read_to_string(examples.join("history.solution.json")).unwrap();
+    let w = Workspace::load(raw, &map).unwrap();
+    for (own, other) in [
+        ("seed-grid", "synapse-budget"),
+        ("synapse-budget", "seed-grid"),
+    ] {
+        let mut state = State {
+            mode: Mode::Files,
+            ..State::default()
+        };
+        let claim = TreeTarget::Claim(ClaimKey::new(&w.view.experiments[own]));
+        state.follow_active(&w, &claim);
+        let rows = state.visible_rows(Mode::Files, Lang(false));
+        let open = |experiment: &str| {
+            let project = study_of(&w.view.experiments[experiment].node);
+            let rank = rows.rank(&RowKey(vec![project])).unwrap();
+            let open = rows.get(rank).unwrap().open;
+            open
+        };
+        assert!(open(own), "{own}");
+        assert!(!open(other), "{other}");
+    }
+}
+
+#[test]
+fn projects_on_a_row_come_outermost_first_and_include_the_row_itself() {
+    let outer = study_of("outer");
+    let inner = study_of("inner");
+    let group = TreeTarget::Group("inner".into(), "claims".into());
+    let row = RowKey(vec![outer.clone(), inner.clone(), group, record()]);
+    let both = [
+        RowKey(vec![outer.clone()]),
+        RowKey(vec![outer.clone(), inner.clone()]),
+    ];
+    assert_eq!(projects_on(&row), both);
+    assert_eq!(projects_on(&RowKey(vec![outer, inner])), both);
+}
+
+#[test]
+fn the_row_of_the_open_page_is_marked_until_another_row_is_picked() {
+    use egui_kittest::{
+        kittest::{NodeT, Queryable},
+        Harness,
+    };
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let examples = root.join("docs/examples/experiments");
+    let mut map: Mapping =
+        serde_json::from_slice(&std::fs::read(examples.join("local.json")).unwrap()).unwrap();
+    for source in map.values_mut() {
+        source.path = root.join(&source.path);
+    }
+    let raw = std::fs::read_to_string(examples.join("history.solution.json")).unwrap();
+    let w = Workspace::load(raw, &map).unwrap();
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(320.0, 900.0))
+        .with_context_setup(crate::theme::apply)
+        .build_ui_state(
+            move |ui, (state, selected): &mut (State, Option<TreeTarget>)| {
+                let active = study_of("synapse");
+                state.draw(ui, Lang(false), &w, selected.as_ref(), &active, None);
+            },
+            (State::default(), None),
+        );
+    h.run();
+    let marked = |h: &Harness<'_, (State, Option<TreeTarget>)>, label: &str| {
+        h.get_by_label(label).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+    };
+    h.get_by_label("Collapse SYNAPSE");
+    h.get_by_label("Expand SEED");
+    assert!(marked(&h, "SYNAPSE"));
+    assert!(!marked(&h, "SEED"));
+
+    h.state_mut().1 = Some(study_of("seed"));
+    h.run();
+    assert!(marked(&h, "SEED"));
+    assert!(!marked(&h, "SYNAPSE"));
+}
+
+#[test]
+fn a_result_that_disagrees_with_its_claim_has_the_warning_sign() {
+    use crate::icons::Icon;
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let examples = root.join("docs/examples/experiments");
+    let mut map: Mapping =
+        serde_json::from_slice(&std::fs::read(examples.join("local.json")).unwrap()).unwrap();
+    for source in map.values_mut() {
+        source.path = root.join(&source.path);
+    }
+    let raw = std::fs::read_to_string(examples.join("history.solution.json")).unwrap();
+    let w = Workspace::load(raw, &map).unwrap();
+    let key = ClaimKey::new(&w.view.experiments["seed-grid"]);
+    let sign = |id: &str| kinds::icon_in(&w, &TreeTarget::Finding(key.clone(), id.into()));
+    assert_eq!(sign("F-057"), Icon::Conflicts);
+    assert_eq!(sign("F-042"), Icon::Check);
 }

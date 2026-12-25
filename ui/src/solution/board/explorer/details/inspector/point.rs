@@ -49,7 +49,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui, focus: &ExperimentFocus) {
         look::key_value(ui, l.t("Allowed", "Dozwolone"), &limit, |_| {});
         look::key_value(ui, l.t("Grid", "Siatka"), &focus.view, |_| {});
     });
-    trust::focus_section(b, ui, focus);
+    trust::focus_section(b, ui, focus, trust::Room::Details);
     look::hairline(ui);
     look::label(ui, l.t("Links", "Powiązania"));
     let data = TreeTarget::Dataset(focus.id.clone());

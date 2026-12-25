@@ -200,6 +200,32 @@ fn checks_panel(h: &mut Window) {
     expect(h, "Recomputed from the files");
 }
 
+/// The line of the fine view that PULSE recomputes itself.
+const FINE_LINE: &str = "View fine · each point against the limit";
+
+/// Shows what is written under one check of the left panel, unless it already shows.
+fn open_check(h: &mut Window, name: &str) {
+    let folded = {
+        let line = h
+            .query_all_by_label_contains(name)
+            .find(|node| {
+                let label = node.accesskit_node().label();
+                is_control(node) && label.is_some_and(|label| label.starts_with(name))
+            })
+            .unwrap_or_else(|| panic!("No check \"{name}\""));
+        let folded = line.accesskit_node().toggled() != Some(egui::accesskit::Toggled::True);
+        if folded {
+            line.focus();
+        }
+        folded
+    };
+    if folded {
+        h.run();
+        h.key_press(Key::Enter);
+        h.run();
+    }
+}
+
 /// The window with the database open, before anything changes.
 fn opened(files: &Files) -> Window {
     let mut h = window(files);
@@ -230,6 +256,7 @@ fn reading_unchanged_data_again_marks_nothing() {
     let files = files();
     let mut h = opened(&files);
     reread(&mut h, &files);
+    open_check(&mut h, FINE_LINE);
     assert!(has(&h, OLD_ANSWER));
     assert!(!has(&h, OUTDATED));
     assert!(!has(&h, NEW_ANSWER));
@@ -248,6 +275,7 @@ fn a_changed_value_shows_the_old_answer_and_the_new_one() {
 
     assert!(has(&h, OUTDATED));
     assert!(has(&h, OLD_ANSWER), "the recorded value is kept");
+    open_check(&mut h, FINE_LINE);
     assert!(has(&h, NEW_ANSWER), "the value of the new file is shown");
     assert!(has(&h, "Made-up test data"), "changed data stay made up");
     assert_eq!(stored(&files), before, "rereading writes nothing");
@@ -277,6 +305,7 @@ fn data_that_cannot_be_recalculated_keeps_the_old_answer() {
 
     assert!(has(&h, OUTDATED));
     assert!(has(&h, OLD_ANSWER));
+    open_check(&mut h, "seed-grid · Cannot be calculated");
     assert!(has(&h, "could not be loaded"));
     assert!(!has(&h, NEW_ANSWER));
     assert_eq!(stored(&files), before);

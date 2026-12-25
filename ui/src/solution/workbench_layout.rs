@@ -73,7 +73,7 @@ const PANELS: &[PanelSpec] = &[
     PanelSpec::new(
         Panel::Lab,
         Place::Left,
-        Icon::Explorer,
+        Icon::Folder,
         "Lab",
         "Laboratorium",
         Some(Key::E),
@@ -89,7 +89,7 @@ const PANELS: &[PanelSpec] = &[
     PanelSpec::new(
         Panel::Changes,
         Place::Left,
-        Icon::History,
+        Icon::Branch,
         "What changed",
         "Co się zmieniło",
         Some(Key::G),
@@ -105,7 +105,7 @@ const PANELS: &[PanelSpec] = &[
     PanelSpec::new(
         Panel::Review,
         Place::Left,
-        Icon::Evidence,
+        Icon::Queue,
         "To review",
         "Do oceny",
         None,
@@ -113,7 +113,7 @@ const PANELS: &[PanelSpec] = &[
     PanelSpec::new(
         Panel::Records,
         Place::Left,
-        Icon::Sources,
+        Icon::File,
         "Records",
         "Rekordy",
         None,
@@ -121,7 +121,7 @@ const PANELS: &[PanelSpec] = &[
     PanelSpec::new(
         Panel::Problems,
         Place::Bottom,
-        Icon::Alert,
+        Icon::Conflicts,
         "Needs attention",
         "Wymaga uwagi",
         Some(Key::M),
@@ -129,7 +129,7 @@ const PANELS: &[PanelSpec] = &[
     PanelSpec::new(
         Panel::Results,
         Place::Bottom,
-        Icon::Findings,
+        Icon::Check,
         "Check results",
         "Wyniki sprawdzeń",
         None,
@@ -137,7 +137,7 @@ const PANELS: &[PanelSpec] = &[
     PanelSpec::new(
         Panel::Decisions,
         Place::Bottom,
-        Icon::Decisions,
+        Icon::Branch,
         "Decisions",
         "Decyzje",
         None,
@@ -145,7 +145,7 @@ const PANELS: &[PanelSpec] = &[
     PanelSpec::new(
         Panel::Tasks,
         Place::Bottom,
-        Icon::Tasks,
+        Icon::Check,
         "To do",
         "Do zrobienia",
         None,
@@ -153,7 +153,7 @@ const PANELS: &[PanelSpec] = &[
     PanelSpec::new(
         Panel::Log,
         Place::Bottom,
-        Icon::Queue,
+        Icon::File,
         "Log",
         "Dziennik",
         None,
@@ -161,7 +161,7 @@ const PANELS: &[PanelSpec] = &[
     PanelSpec::new(
         Panel::Work,
         Place::Bottom,
-        Icon::Tasks,
+        Icon::Play,
         "AI at work",
         "Praca AI",
         None,
@@ -516,7 +516,7 @@ pub(super) fn rail(
         },
         |ui| {
             let item = activity_bar::Item {
-                icon: Icon::Settings,
+                icon: Icon::Gear,
                 label: l.t("Settings", "Ustawienia"),
                 name: l.t("Setup", "Konfiguracja"),
                 hint: l.t("Setup", "Konfiguracja"),
@@ -594,6 +594,76 @@ pub(super) fn take_tree_tool(ctx: &egui::Context) -> Option<TreeTool> {
         .flatten()
 }
 
+/// A tool in the head of Details, taken by the Details pane in the same or the next frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::solution) enum DetailsTool {
+    Open,
+    Peek,
+    Uses,
+}
+
+pub(in crate::solution) fn take_details_tool(ctx: &egui::Context) -> Option<DetailsTool> {
+    ctx.data_mut(|data| data.remove_temp::<Option<DetailsTool>>(egui::Id::unique("details-tool")))
+        .flatten()
+}
+
+/// Whether the head with the tools stands over Details in this pass. The head of a side is drawn
+/// before its body; a window without one keeps the buttons under Details.
+pub(in crate::solution) fn details_head_drawn(ctx: &egui::Context) -> bool {
+    let drawn = ctx.data(|data| data.get_temp::<u64>(egui::Id::unique("details-head-pass")));
+    drawn == Some(ctx.cumulative_pass_nr())
+}
+
+/// What the thing shown in Details can do: open, quick look, uses. The pane says it; the head,
+/// drawn before the pane, reads it in the next pass.
+pub(in crate::solution) fn set_details_can(ctx: &egui::Context, can: [bool; 3]) {
+    let id = egui::Id::unique("details-can");
+    if ctx.data(|data| data.get_temp::<[bool; 3]>(id)) != Some(can) {
+        ctx.data_mut(|data| data.insert_temp(id, can));
+        ctx.request_repaint();
+    }
+}
+
+/// Their names are those the buttons under Details had. A tool the thing shown has no use for
+/// is drawn but cannot be pressed.
+fn details_tools(ui: &mut Ui, l: Lang) {
+    let pass = ui.ctx().cumulative_pass_nr();
+    ui.ctx()
+        .data_mut(|data| data.insert_temp(egui::Id::unique("details-head-pass"), pass));
+    let can = ui
+        .ctx()
+        .data(|data| data.get_temp::<[bool; 3]>(egui::Id::unique("details-can")))
+        .unwrap_or([true; 3]);
+    let mut chosen = None;
+    let tools = [
+        (
+            DetailsTool::Open,
+            Icon::Enter,
+            l.t("Open selected item", "Otwórz wybraną pozycję"),
+        ),
+        (
+            DetailsTool::Peek,
+            Icon::Corners,
+            l.t("Peek selected item", "Podejrzyj wybraną pozycję"),
+        ),
+        (
+            DetailsTool::Uses,
+            Icon::Search,
+            l.t("Find uses", "Znajdź użycia"),
+        ),
+    ];
+    for ((tool, icon, name), can) in tools.into_iter().zip(can) {
+        let drawn = ui.add_enabled(can, |ui: &mut Ui| side_panel::tool(ui, icon, name, false));
+        if drawn.clicked() {
+            chosen = Some(tool);
+        }
+    }
+    if let Some(chosen) = chosen {
+        ui.ctx()
+            .data_mut(|data| data.insert_temp(egui::Id::unique("details-tool"), Some(chosen)));
+    }
+}
+
 fn tree_tools(ui: &mut Ui, l: Lang) {
     let mut chosen = None;
     let reveal = l.t("Reveal active page", "Pokaż otwartą stronę");
@@ -628,21 +698,28 @@ pub(super) fn panel_controls(
             if active == Panel::Lab {
                 tree_tools(ui, l);
             }
+            if active == Panel::Details {
+                details_tools(ui, l);
+            }
             let (icon, size) = if enlarged {
                 (
                     Icon::Shrink,
                     l.t("Restore panel size", "Przywróć rozmiar panelu"),
                 )
             } else {
-                (Icon::Expand, l.t("Enlarge panel", "Powiększ panel"))
+                (Icon::Corners, l.t("Enlarge panel", "Powiększ panel"))
             };
             let mut command = None;
             lead(ui);
-            if side_panel::tool(ui, icon, &format!("{size} · {title}"), false).clicked() {
+            // The mockup's Details head has no tool to enlarge the panel, and its quick look is
+            // drawn with the same four corners. The command stays in the palette; the way back
+            // from an enlarged panel stays here.
+            let sizes = enlarged || active != Panel::Details;
+            if sizes && side_panel::tool(ui, icon, &format!("{size} · {title}"), false).clicked() {
                 command = Some(LayoutCommand::Enlarge(place));
             }
             let hide = l.t("Hide panel", "Ukryj panel");
-            if side_panel::tool(ui, Icon::Minus, &format!("{hide} · {title}"), false).clicked() {
+            if side_panel::tool(ui, Icon::Close, &format!("{hide} · {title}"), false).clicked() {
                 command = Some(LayoutCommand::Toggle(place));
             }
             command
@@ -773,7 +850,12 @@ pub(super) fn status(
         let words = l.t("unavailable", "niedostępnych");
         entries.push((None, format!("{unavailable} {words}"), "", None));
     }
-    entries.push((Some(Icon::Projects), folders_found(l, w), "", None));
+    entries.push((
+        Some(crate::icons::of(crate::icons::Thing::Folder)),
+        folders_found(l, w),
+        "",
+        None,
+    ));
     let items: Vec<status_bar::Item<'_>> = entries
         .iter()
         .enumerate()

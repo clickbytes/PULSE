@@ -1,5 +1,6 @@
 //! Open work from task records and from the local check database.
 use super::*;
+use crate::solution::look;
 #[cfg(test)]
 mod tests;
 use super::decisions::{document_row, draw, field, in_scope, observation_line, project_line, Row};
@@ -184,37 +185,51 @@ fn check_item<'t>(
 }
 
 pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
+    // The stack reaches the edges of the panel; what stands in it brings its own inset.
+    ui.spacing_mut().item_spacing.y = 0.0;
     let (l, w) = (b.l, b.w);
     let tasks = b.tasks.map(|tasks| tasks.all());
     let mut open = collect(l, w, tasks.unwrap_or_default(), &b.scope);
     let closed = open.split_off(open.partition_point(|item| item.group != Group::Closed));
     if tasks.is_none() {
-        ui.weak(l.t(
-            "No check database is open, so queued checks are not listed. Open one in the Checks panel.",
-            "Nie otwarto bazy sprawdzeń, więc brakuje zleconych sprawdzeń. Otwórz ją w panelu Sprawdzenia.",
-        ));
+        look::stack::words(ui, |ui| {
+            ui.weak(l.t(
+                "No check database is open, so queued checks are not listed. Open one in the Checks panel.",
+                "Nie otwarto bazy sprawdzeń, więc brakuje zleconych sprawdzeń. Otwórz ją w panelu Sprawdzenia.",
+            ))
+        });
     }
     if open.is_empty() {
-        ui.label(l.t(
-            "No open task is written down in what was read here.",
-            "W odczytanym materiale nie ma tu otwartych zadań.",
-        ));
+        look::stack::words(ui, |ui| {
+            ui.label(l.t(
+                "No open task is written down in what was read here.",
+                "W odczytanym materiale nie ma tu otwartych zadań.",
+            ))
+        });
     }
-    let range = widgets::page(ui, l, "todo-rows", open.len());
+    let range = look::stack::words(ui, |ui| widgets::page(ui, l, "todo-rows", open.len()));
     let mut group = None;
     for item in &open[range] {
         if group != Some(item.group) {
             group = Some(item.group);
-            crate::solution::look::label(ui, item.group.title(l));
+            look::stack::words(ui, |ui| {
+                look::label(ui, item.group.title(l));
+            });
         }
-        draw(b, ui, Panel::Tasks, &item.row, false);
+        // `.row.line` has no inset at its sides.
+        look::stack::words(ui, |ui| draw(b, ui, Panel::Tasks, &item.row, false));
     }
     if !closed.is_empty() {
-        widgets::folding(format!("{} · {}", Group::Closed.title(l), closed.len())).show(ui, |ui| {
-            let range = widgets::page(ui, l, "todo-closed", closed.len());
-            for item in &closed[range] {
-                draw(b, ui, Panel::Tasks, &item.row, false);
-            }
+        look::stack::words(ui, |ui| {
+            widgets::folding(format!("{} · {}", Group::Closed.title(l), closed.len())).show(
+                ui,
+                |ui| {
+                    let range = widgets::page(ui, l, "todo-closed", closed.len());
+                    for item in &closed[range] {
+                        draw(b, ui, Panel::Tasks, &item.row, false);
+                    }
+                },
+            );
         });
     }
 }

@@ -132,3 +132,105 @@ fn a_colon_lists_points_and_nothing_else() {
         );
     }
 }
+
+fn command(title: &str, action: Action) -> Item {
+    Item {
+        title: title.into(),
+        detail: String::new(),
+        aliases: String::new(),
+        action,
+        shown: None,
+    }
+}
+
+#[test]
+fn with_nothing_typed_the_commands_stand_in_the_order_of_the_mockup() {
+    use LayoutCommand::{Reset, Show, Toggle};
+    let claim = serde_json::json!({
+        "node": "seed",
+        "experiment": "seed-grid",
+        "revision": {"alias": "C-017", "revision": 2},
+        "contract_stamp": "stamp",
+    });
+    let compare = Action::OpenProjected(Page::ClaimCompare(
+        serde_json::from_value(claim.clone()).unwrap(),
+    ));
+    let impact = Action::OpenProjected(Page::ClaimImpact(serde_json::from_value(claim).unwrap()));
+    // Reset, the window parts and the results have no counterpart in the mockup's list.
+    let items = [
+        Action::Layout(Reset),
+        Action::Layout(Show(Panel::Log)),
+        Action::OpenSettings,
+        Action::Reload,
+        Action::SeenChanges,
+        impact.clone(),
+        Action::ShowParts,
+        compare.clone(),
+        Action::Layout(Show(Panel::Problems)),
+        Action::Split,
+        Action::Layout(Toggle(Place::Right)),
+        Action::Layout(Toggle(Place::Bottom)),
+        Action::Layout(Toggle(Place::Left)),
+        Action::Layout(Show(Panel::Records)),
+        Action::Layout(Show(Panel::Review)),
+        Action::Layout(Show(Panel::Checks)),
+        Action::Layout(Show(Panel::Changes)),
+        Action::Layout(Show(Panel::Find)),
+        Action::Layout(Show(Panel::Lab)),
+        Action::Layout(Show(Panel::Results)),
+    ]
+    .map(|action| command("Show panel", action));
+    let listed: Vec<_> = find_items(Mode::Commands, "", items.iter())
+        .into_iter()
+        .map(|item| item.action.clone())
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            Action::Layout(Show(Panel::Lab)),
+            Action::Layout(Show(Panel::Find)),
+            Action::Layout(Show(Panel::Changes)),
+            Action::Layout(Show(Panel::Checks)),
+            Action::Layout(Show(Panel::Review)),
+            Action::Layout(Show(Panel::Records)),
+            Action::Layout(Toggle(Place::Left)),
+            Action::Layout(Toggle(Place::Bottom)),
+            Action::Layout(Toggle(Place::Right)),
+            Action::Split,
+            Action::Layout(Show(Panel::Problems)),
+            compare,
+            impact,
+            Action::SeenChanges,
+            Action::Reload,
+            Action::OpenSettings,
+            Action::Layout(Show(Panel::Log)),
+            Action::Layout(Reset),
+            Action::ShowParts,
+            Action::Layout(Show(Panel::Results)),
+        ]
+    );
+}
+
+#[test]
+fn a_typed_command_query_is_not_put_in_the_listed_order() {
+    let items = [
+        command(
+            "Show panel · Log",
+            Action::Layout(LayoutCommand::Show(Panel::Log)),
+        ),
+        command(
+            "Show panel · Explorer",
+            Action::Layout(LayoutCommand::Show(Panel::Lab)),
+        ),
+        command("Panel", Action::ShowParts),
+    ];
+    let found: Vec<_> = find_items(Mode::Commands, "panel", items.iter())
+        .into_iter()
+        .map(|item| item.title.as_str())
+        .collect();
+    // The exact title first; equal ranks stay as they were given, the log before the explorer.
+    assert_eq!(
+        found,
+        ["Panel", "Show panel · Log", "Show panel · Explorer"]
+    );
+}

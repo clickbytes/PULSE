@@ -54,6 +54,36 @@ pub enum Icon {
     Shrink,
     Minus,
     CollapseAll,
+    /// A box in three dimensions.
+    Cube,
+    /// A play triangle.
+    Play,
+    /// A page with a turned corner and lines.
+    File,
+    /// A cross.
+    Close,
+    /// A terminal window with a prompt.
+    Terminal,
+    /// Angle brackets and a slash.
+    Code,
+    /// The return arrow.
+    Enter,
+    /// Four corners.
+    Corners,
+    /// A cog.
+    Gear,
+    /// A line that forks.
+    Branch,
+    /// A ring, its centre and four ticks.
+    Aim,
+    /// A laboratory flask.
+    Flask,
+    /// A folder with a tab.
+    Folder,
+    /// Three linked nodes.
+    Network,
+    /// A clock face.
+    Clock,
 }
 
 struct Def {
@@ -62,7 +92,7 @@ struct Def {
     icon: Icon,
     /// The concept word code and tests use.
     name: &'static str,
-    /// The Lucide icon name.
+    /// The Lucide icon name, or `mockup-<name>` for a drawing of the mockup's `theme/icons.json`.
     lucide: &'static str,
     /// The SVG elements inside the `<svg>`, geometry only.
     inner: &'static str,
@@ -319,6 +349,96 @@ const DEFS: &[Def] = &[
         "chevrons-down-up",
         r#"<path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/>"#,
     ),
+    def(
+        Icon::Cube,
+        "cube",
+        "mockup-cube",
+        r#"<path d="M12 2l9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10"/>"#,
+    ),
+    def(
+        Icon::Play,
+        "play",
+        "mockup-play",
+        r#"<path d="M6 4l13 8-13 8Z"/>"#,
+    ),
+    def(
+        Icon::File,
+        "file",
+        "mockup-file",
+        r#"<path d="M5 2h9l5 5v15H5ZM14 2v6h5M8 12h8M8 16h6"/>"#,
+    ),
+    def(
+        Icon::Close,
+        "close",
+        "mockup-x",
+        r#"<path d="M5 5l14 14M19 5L5 19"/>"#,
+    ),
+    def(
+        Icon::Terminal,
+        "terminal",
+        "mockup-term",
+        r#"<path d="M3 4h18v16H3ZM6 9l4 3-4 3M12 16h5"/>"#,
+    ),
+    def(
+        Icon::Code,
+        "code",
+        "mockup-code",
+        r#"<path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18"/>"#,
+    ),
+    def(
+        Icon::Enter,
+        "enter",
+        "mockup-enter",
+        r#"<path d="M20 5v10H4m6-6-6 6 6 6"/>"#,
+    ),
+    def(
+        Icon::Corners,
+        "corners",
+        "mockup-expand",
+        r#"<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>"#,
+    ),
+    def(
+        Icon::Gear,
+        "gear",
+        "mockup-gear",
+        r#"<path d="M12 8a4 4 0 1 0 .1 0ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2M20 12a8 8 0 1 0-16 0 8 8 0 1 0 16 0"/>"#,
+    ),
+    def(
+        Icon::Branch,
+        "branch",
+        "mockup-branch",
+        r#"<path d="M6 2v13m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6ZM18 9q0 6-9 8"/>"#,
+    ),
+    def(
+        Icon::Aim,
+        "aim",
+        "mockup-target",
+        r#"<path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 1v5M12 18v5M1 12h5M18 12h5"/>"#,
+    ),
+    def(
+        Icon::Flask,
+        "flask",
+        "mockup-flask",
+        r#"<path d="M9 3h6M10 3v7L4 20q0 1 2 1h12q2 0 2-1l-6-10V3M8 14h8"/>"#,
+    ),
+    def(
+        Icon::Folder,
+        "folder",
+        "mockup-folder",
+        r#"<path d="M3 19V5h7l2 3h9v11Z"/>"#,
+    ),
+    def(
+        Icon::Network,
+        "network",
+        "mockup-link",
+        r#"<path d="M12 8a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM5 22a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM19 22a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM12 8v4M5 16v-4h14v4"/>"#,
+    ),
+    def(
+        Icon::Clock,
+        "clock",
+        "mockup-clock",
+        r#"<path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2"/>"#,
+    ),
 ];
 
 impl Icon {
@@ -365,6 +485,21 @@ impl Icon {
         Icon::Shrink,
         Icon::Minus,
         Icon::CollapseAll,
+        Icon::Cube,
+        Icon::Play,
+        Icon::File,
+        Icon::Close,
+        Icon::Terminal,
+        Icon::Code,
+        Icon::Enter,
+        Icon::Corners,
+        Icon::Gear,
+        Icon::Branch,
+        Icon::Aim,
+        Icon::Flask,
+        Icon::Folder,
+        Icon::Network,
+        Icon::Clock,
     ];
 
     fn def(self) -> &'static Def {
@@ -450,6 +585,39 @@ pub fn for_tab(title: &str) -> Icon {
         "Evidence" => Icon::Evidence,
         "History" => Icon::History,
         _ => Icon::Inspector,
+    }
+}
+
+/// A kind of thing in a lab, as the mockup's framework names them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Thing {
+    Lab,
+    Project,
+    Question,
+    Hypothesis,
+    Claim,
+    Experiment,
+    Run,
+    Result,
+    Data,
+    Folder,
+    File,
+}
+
+/// The one sign of a kind of thing: the same in the tree, on tabs, in Details, on the map and
+/// in the palette, and the one the mockup draws for it. `const` for the tables that hold it.
+pub const fn of(thing: Thing) -> Icon {
+    match thing {
+        Thing::Lab | Thing::Experiment => Icon::Flask,
+        Thing::Project => Icon::Cube,
+        Thing::Question => Icon::Search,
+        Thing::Hypothesis => Icon::Branch,
+        Thing::Claim => Icon::Aim,
+        Thing::Run => Icon::Play,
+        Thing::Result => Icon::Check,
+        Thing::Data => Icon::Grid,
+        Thing::Folder => Icon::Folder,
+        Thing::File => Icon::File,
     }
 }
 
@@ -559,5 +727,81 @@ mod tests {
         }
         assert_eq!(for_kind("question"), for_kind("questions"));
         assert_ne!(for_kind("whatever"), for_kind("claims"));
+    }
+
+    fn mockup(file: &str) -> serde_json::Value {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../design/mockup/workbench")
+            .join(file);
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn every_mockup_drawing_is_the_one_in_the_mockup() {
+        let icons = mockup("theme/icons.json");
+        let mut checked = 0;
+        for d in DEFS {
+            let Some(name) = d.lucide.strip_prefix("mockup-") else {
+                continue;
+            };
+            let path = icons["icons"][name]["path"]
+                .as_str()
+                .unwrap_or_else(|| panic!("the mockup has no drawing {name}"));
+            assert_eq!(d.inner, format!(r#"<path d="{path}"/>"#), "{}", d.name);
+            checked += 1;
+        }
+        assert_eq!(checked, 15);
+    }
+
+    /// The kinds the rows of the mockup's tree have, each with its sign.
+    fn rows(value: &serde_json::Value, seen: &mut HashSet<String>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                let kind = map.get("kind").and_then(|kind| kind.as_str());
+                let icon = map.get("icon").and_then(|icon| icon.as_str());
+                if let (Some(kind), Some(icon)) = (kind, icon) {
+                    let thing = match kind {
+                        "Project" => Some(Thing::Project),
+                        "Question" => Some(Thing::Question),
+                        "Claim" => Some(Thing::Claim),
+                        "Experiment" => Some(Thing::Experiment),
+                        "Run" => Some(Thing::Run),
+                        "Data set" | "Part of a data set" => Some(Thing::Data),
+                        "Hypothesis" => Some(Thing::Hypothesis),
+                        "Folder" => Some(Thing::Folder),
+                        "File" => Some(Thing::File),
+                        _ => None,
+                    };
+                    if let Some(thing) = thing {
+                        let drawn = match icon {
+                            "cube" => Icon::Cube,
+                            "search" => Icon::Search,
+                            "target" => Icon::Aim,
+                            "flask" => Icon::Flask,
+                            "play" => Icon::Play,
+                            "grid" => Icon::Grid,
+                            "branch" => Icon::Branch,
+                            "folder" => Icon::Folder,
+                            "file" => Icon::File,
+                            other => panic!("{kind} is drawn with {other}"),
+                        };
+                        assert_eq!(of(thing), drawn, "{kind}");
+                        seen.insert(kind.to_owned());
+                    }
+                }
+                map.values().for_each(|value| rows(value, seen));
+            }
+            serde_json::Value::Array(list) => list.iter().for_each(|value| rows(value, seen)),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn every_kind_of_thing_has_the_sign_the_mockup_draws() {
+        let mut seen = HashSet::new();
+        rows(&mockup("content/lab/rows.json"), &mut seen);
+        assert_eq!(seen.len(), 10, "{seen:?}");
+        // A result's row says its state with a check or a triangle; the kind itself is the check.
+        assert_eq!(of(Thing::Result), Icon::Check);
     }
 }
