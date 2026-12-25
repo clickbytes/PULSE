@@ -152,6 +152,14 @@ fn status(l: Lang, availability: SourceStatus<'_>) -> String {
     }
 }
 
+pub(in crate::solution::board) fn connections(
+    w: &SolutionView,
+    l: Lang,
+    target: &TreeTarget,
+) -> Vec<(String, TreeTarget, Action)> {
+    resolve(l, w, target).links
+}
+
 fn resolve(l: Lang, w: &SolutionView, target: &TreeTarget) -> Details {
     let mut model = Details::new(l, w, target);
     match target {

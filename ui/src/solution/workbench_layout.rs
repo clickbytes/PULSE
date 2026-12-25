@@ -411,8 +411,8 @@ impl Layout {
 }
 
 /// One opener per supported panel, with a selected state and accessible name.
-pub(super) fn rail(ui: &mut Ui, l: Lang, layout: &mut Layout, available: &[Panel]) {
-    show_rail(ui, l, layout, available, None);
+pub(super) fn rail(ui: &mut Ui, l: Lang, layout: &mut Layout, available: &[Panel], changed: usize) {
+    show_rail(ui, l, layout, available, None, changed);
 }
 
 pub(super) fn compact_rail(
@@ -421,8 +421,9 @@ pub(super) fn compact_rail(
     layout: &mut Layout,
     available: &[Panel],
     drawer: &mut bool,
+    changed: usize,
 ) {
-    show_rail(ui, l, layout, available, Some(drawer));
+    show_rail(ui, l, layout, available, Some(drawer), changed);
 }
 
 fn show_rail(
@@ -431,6 +432,7 @@ fn show_rail(
     layout: &mut Layout,
     available: &[Panel],
     mut drawer: Option<&mut bool>,
+    changed: usize,
 ) {
     for spec in PANELS.iter().filter(|spec| available.contains(&spec.panel)) {
         let title = spec.panel.title(l);
@@ -453,7 +455,23 @@ fn show_rail(
         response.widget_info(|| {
             egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, &name)
         });
-        if response.on_hover_text(title).clicked() {
+        let hint = if spec.panel == Panel::Changes && changed > 0 {
+            ui.painter().text(
+                response.rect.right_top() + egui::vec2(-1., 0.),
+                egui::Align2::RIGHT_TOP,
+                if changed > 99 {
+                    "99+".into()
+                } else {
+                    changed.to_string()
+                },
+                egui::FontId::proportional(8.),
+                theme::AMBER(),
+            );
+            format!("{title} · {changed}")
+        } else {
+            title.into()
+        };
+        if response.on_hover_text(hint).clicked() {
             if let Some(drawer) = drawer.as_deref_mut().filter(|_| spec.place == Place::Left) {
                 *drawer = !selected;
             }
@@ -529,7 +547,13 @@ pub(super) fn layout_shortcut(ui: &Ui) -> Option<LayoutCommand> {
     })
 }
 
-pub(super) fn status(ui: &mut Ui, l: Lang, w: &SolutionView, work_waiting: bool) -> bool {
+pub(super) fn status(
+    ui: &mut Ui,
+    l: Lang,
+    w: &SolutionView,
+    changed_sources: usize,
+    work_waiting: bool,
+) -> Option<Panel> {
     ui.horizontal_wrapped(|ui| {
         ui.weak(&w.manifest.lab_id);
         let total = w.manifest.repositories.len();
@@ -551,12 +575,22 @@ pub(super) fn status(ui: &mut Ui, l: Lang, w: &SolutionView, work_waiting: bool)
                 format!("{} {}", w.view.problems.len(), l.t("warnings", "ostrzeżeń")),
             );
         }
-        work_waiting
+        let show_changes = changed_sources > 0
+            && reveal_focus(
+                ui.small_button(format!("{} · {changed_sources}", Panel::Changes.title(l))),
+            )
+            .clicked();
+        let show_work = work_waiting
             && reveal_focus(ui.small_button(l.t(
                 "AI example · 1 awaiting your decision",
                 "Przykład AI · 1 sprawa czeka na decyzję",
             )))
-            .clicked()
+            .clicked();
+        if show_changes {
+            Some(Panel::Changes)
+        } else {
+            show_work.then_some(Panel::Work)
+        }
     })
     .inner
 }
@@ -644,6 +678,7 @@ mod tests {
                         Lang(false),
                         layout,
                         &[Panel::Lab, Panel::Find, Panel::Problems],
+                        0,
                     );
                 },
                 Layout::default(),

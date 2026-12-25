@@ -63,6 +63,11 @@ pub(in crate::solution::board) fn palette_items(
                 selected.kind() == *kind
             }
             PageKind::Formula => false,
+            PageKind::Project => w
+                .manifest
+                .nodes
+                .iter()
+                .any(|node| node.id == location.node && node.kind == Kind::Research),
             PageKind::Data => {
                 location
                     .experiment

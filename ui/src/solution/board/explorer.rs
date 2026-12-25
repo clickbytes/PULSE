@@ -10,8 +10,16 @@ use workbench::ClaimKey;
 
 pub(super) use actions::source;
 pub(super) use actions::{active_target, dispatch, lost_pin, open_page, Dispatch};
-pub(super) use details::{draw as details, title, Surface};
+pub(super) use details::{connections, draw as details, title, Surface};
 pub(super) use view::{Action, Intent, SavedTree, State, TreeReturn};
+
+pub(super) fn binding_availability(w: &SolutionView, repo: &str, root: &str) -> Option<bool> {
+    match files::scope_status(w, repo, root) {
+        files::SourceStatus::Available => Some(true),
+        files::SourceStatus::Unmapped | files::SourceStatus::Unavailable(_) => Some(false),
+        files::SourceStatus::UnknownSubroot => None,
+    }
+}
 
 #[derive(Clone)]
 struct Node {

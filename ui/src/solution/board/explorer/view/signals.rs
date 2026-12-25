@@ -6,6 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) enum Signal {
+    Changed,
     Exceedance,
     Unavailable,
 }
@@ -13,6 +14,7 @@ pub(super) enum Signal {
 impl Signal {
     pub fn badge(self, l: Lang) -> &'static str {
         match self {
+            Self::Changed => l.t("Changed", "Zmiana"),
             Self::Exceedance => l.t("Limit", "Próg"),
             Self::Unavailable => "!",
         }
@@ -20,6 +22,10 @@ impl Signal {
 
     pub fn label(self, l: Lang) -> &'static str {
         match self {
+            Self::Changed => l.t(
+                "Changes affect this project",
+                "Zmiany dotyczą tego projektu",
+            ),
             Self::Exceedance => l.t(
                 "Recomputed threshold exceedance",
                 "Przeliczone przekroczenie progu",

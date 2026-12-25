@@ -6,11 +6,15 @@ mod document;
 mod experiments;
 mod explorer;
 mod formula;
+mod lab_overview;
 mod pages;
+mod project_overview;
+mod project_status;
 mod provenance;
 mod relationships;
 mod resume;
 pub(super) use resume::SavedResume;
+mod visit_changes;
 mod work_demo;
 mod workbench;
 mod workbench_navigation;
@@ -46,9 +50,13 @@ struct Board<'a> {
     tree_selection: Option<TreeTarget>,
     detail_action: Option<(TreeTarget, explorer::Action)>,
     page_out: Option<(Page, egui::Id)>,
+    page_panel: Option<Panel>,
+    restore_utility: Option<(Panel, Page)>,
     resume_target: Option<Page>,
     start_changes: Option<&'a Changes>,
     start_basis: &'a Basis,
+    acknowledge_visit: bool,
+    can_acknowledge_visit: bool,
     restore_work_focus: bool,
 }
 
@@ -74,6 +82,12 @@ impl Studio {
     }
 
     fn board_contents(&mut self, ui: &mut Ui, l: Lang, w: &Arc<SolutionView>) {
+        let changed_sources = self.changes.as_ref().map_or(0, |changes| {
+            changes
+                .repositories
+                .len()
+                .max(usize::from(changes.manifest_changed))
+        });
         let state_id = ui.make_persistent_id("solution-navigation");
         let restore_records_focus = self.take_records_focus();
         let mut state = BoardState::take(ui, w, &self.nav, state_id);
@@ -134,6 +148,15 @@ impl Studio {
             self.drawer = narrow;
         }
         let restore_work_focus = matches!(return_focus, Some(ReturnFocus::WorkPanel));
+        if let Some(ReturnFocus::UtilityPanel(panel, _)) = &return_focus {
+            window.apply(LayoutCommand::Show(*panel));
+            if narrow {
+                self.drawer = panel.place() == Place::Left;
+                if !self.drawer {
+                    window.apply(LayoutCommand::Enlarge(panel.place()));
+                }
+            }
+        }
         if restore_work_focus {
             window.apply(LayoutCommand::Show(Panel::Work));
             if narrow && window.enlarged() != Some(Place::Bottom) {
@@ -178,6 +201,7 @@ impl Studio {
                 }
             }
         }
+        let can_acknowledge_visit = self.can_acknowledge_workbench_visit(w);
         let mut b = Board {
             graph: self.reviews.graph(w),
             routes: &mut self.routes,
@@ -202,6 +226,11 @@ impl Studio {
             tree_selection,
             detail_action: None,
             page_out: None,
+            page_panel: None,
+            restore_utility: match &return_focus {
+                Some(ReturnFocus::UtilityPanel(panel, page)) => Some((*panel, page.clone())),
+                _ => None,
+            },
             resume_target: self
                 .resume_fallback
                 .is_none()
@@ -209,6 +238,8 @@ impl Studio {
                 .flatten(),
             start_changes: self.changes.as_ref(),
             start_basis: &self.basis,
+            acknowledge_visit: false,
+            can_acknowledge_visit,
             restore_work_focus,
         };
         let mut next_page = None;
@@ -412,6 +443,7 @@ impl Studio {
                             Panel::Details,
                         ],
                         &mut self.drawer,
+                        changed_sources,
                     )
                 },
             );
@@ -735,8 +767,14 @@ impl Studio {
                             if workbench_preview_open {
                                 ui.disable();
                             }
-                            b.tree_action =
-                                tree.draw(ui, l, w, b.tree_selection.as_ref(), &tree_active);
+                            b.tree_action = tree.draw(
+                                ui,
+                                l,
+                                w,
+                                b.tree_selection.as_ref(),
+                                &tree_active,
+                                b.start_changes,
+                            );
                         });
                         if inline_details && b.tree_selection.is_some() {
                             b.details_or_provenance(ui);
@@ -745,17 +783,7 @@ impl Studio {
                     b.browser(ui, w, query, global, lists);
                 }
                 Panel::Records => b.record_list(ui, lists, utility_page),
-                Panel::Changes => {
-                    if let Some(changes) = &self.changes {
-                        let rows = lists.dashboard(w, &b.scope_node, &b.scope);
-                        b.widget(ui, Widget::Changes, Some(changes), rows);
-                    } else {
-                        ui.label(l.t(
-                            "No previous visit to compare",
-                            "Brak poprzedniej wizyty do porównania",
-                        ));
-                    }
-                }
+                Panel::Changes => visit_changes::show(b, ui),
                 Panel::Checks => {
                     b.experiments(ui);
                 }
@@ -945,7 +973,7 @@ impl Studio {
                     egui::ScrollArea::vertical()
                         .id_salt("activity-rail")
                         .show(ui, |ui| {
-                            workbench_layout::rail(ui, l, &mut window, PANELS);
+                            workbench_layout::rail(ui, l, &mut window, PANELS, changed_sources);
                         });
                 });
                 if left {
@@ -1006,7 +1034,9 @@ impl Studio {
             _ => {}
         }
         if let Some((item, origin)) = b.page_out.take() {
-            let focus = if item.kind() == PageKind::Followups && bottom_panel == Panel::Work {
+            let focus = if let Some(panel) = b.page_panel {
+                ReturnFocus::UtilityPanel(panel, item.clone())
+            } else if item.kind() == PageKind::Followups && bottom_panel == Panel::Work {
                 ReturnFocus::WorkPanel
             } else {
                 ReturnFocus::Button(origin)
@@ -1021,11 +1051,13 @@ impl Studio {
                 .as_ref()
                 .is_some_and(|page| page.kind() == PageKind::Followups);
         let work_waiting = show_work_status && work_demo::waiting(ui, w, &b.scope_node);
-        if workbench_layout::status(ui, l, w, work_waiting) {
-            window.apply(LayoutCommand::Show(Panel::Work));
+        if let Some(panel) = workbench_layout::status(ui, l, w, changed_sources, work_waiting) {
+            window.apply(LayoutCommand::Show(panel));
             if narrow {
-                self.drawer = false;
-                window.apply(LayoutCommand::Enlarge(Place::Bottom));
+                self.drawer = panel.place() == Place::Left;
+                if !self.drawer {
+                    window.apply(LayoutCommand::Enlarge(panel.place()));
+                }
             }
             ui.ctx().request_repaint();
         }
@@ -1237,6 +1269,7 @@ impl Studio {
             out,
             history_origin,
             browser_origin,
+            acknowledge_visit,
             ..
         } = b;
         if let Some((page, origin)) = next_page {
@@ -1261,6 +1294,9 @@ impl Studio {
             }
             self.drawer = false;
             ui.ctx().request_repaint();
+        }
+        if acknowledge_visit {
+            self.acknowledge_workbench_visit(w);
         }
         if let Some(path) = compare {
             self.compare_archive(w, path);
@@ -1383,8 +1419,28 @@ fn scroll(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, draw: impl Fn
 }
 
 impl Board<'_> {
+    fn utility_link(&mut self, ui: &mut Ui, panel: Panel, label: &str, page: Page) {
+        let response = widgets::reveal_focus(ui.link(label));
+        if self
+            .restore_utility
+            .as_ref()
+            .is_some_and(|(source, target)| *source == panel && target.same_tab(&page))
+        {
+            self.restore_utility = None;
+            response.request_focus();
+            response.scroll_to_me(None);
+        }
+        if response.clicked() {
+            self.page_out = Some((page, response.id));
+            self.page_panel = Some(panel);
+        }
+    }
+
     fn details_or_provenance(&mut self, ui: &mut Ui) {
         if let Some(target) = self.tree_selection.clone() {
+            if let TreeTarget::Study(project) = &target {
+                project_status::show(ui, self.l, self.w, self.start_changes, project);
+            }
             self.draw_explorer_details(ui, &target, explorer::Surface::Inspector);
         } else {
             self.provenance(ui);

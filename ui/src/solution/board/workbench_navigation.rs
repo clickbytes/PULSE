@@ -128,6 +128,7 @@ impl Page {
 pub(super) enum ReturnFocus {
     Tree(explorer::TreeReturn),
     Button(egui::Id),
+    UtilityPanel(Panel, Page),
     WorkPanel,
     Link,
     View(String),

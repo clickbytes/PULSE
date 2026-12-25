@@ -121,6 +121,7 @@ pub(crate) struct Studio {
     wizard: Option<wizard::Wizard>,
     settings: bool,
     setup_source: Option<String>,
+    workbench_visit_dir: Option<PathBuf>,
     keep: bool,
     confirm: bool,
     basis: Basis,
@@ -217,6 +218,7 @@ enum Outcome {
     DocumentDiff(Box<comparison::ComparisonPanel>),
     ArchiveComparisonFailed(Box<comparison::ArchiveFailure>),
     Compared(Changes),
+    WorkbenchVisit(Box<visits::WorkbenchVisit>),
     Captured(
         String,
         Option<Visit>,
@@ -542,6 +544,7 @@ impl Studio {
                     .t("Included in startup review", "Dodano do przeglądu")
                     .into();
             }
+            Ok(Outcome::WorkbenchVisit(visit)) => self.install_workbench_visit(*visit),
             Ok(Outcome::Captured(s, visit, registration)) => {
                 if let Some(reg) = registration {
                     self.registered(reg);

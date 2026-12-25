@@ -57,6 +57,29 @@ impl Board<'_> {
                 for problem in &self.w.view.problems {
                     ui.colored_label(theme::AMBER(), problem);
                 }
+                let affected: Vec<_> = self
+                    .w
+                    .manifest
+                    .nodes
+                    .iter()
+                    .flat_map(|node| node.bindings.iter().map(move |binding| (node, binding)))
+                    .filter(|(_, binding)| {
+                        explorer::binding_availability(self.w, &binding.repo, &binding.root)
+                            == Some(false)
+                    })
+                    .collect();
+                let range = widgets::page(ui, l, "problem-bindings", affected.len());
+                for (node, binding) in &affected[range] {
+                    let target = TreeTarget::Binding(
+                        node.id.clone(),
+                        binding.repo.clone(),
+                        binding.root.clone(),
+                    );
+                    if let Some(page) = explorer::open_page(self.w, &target) {
+                        let label = format!("{} · {}/{}", node.name, binding.repo, binding.root);
+                        self.utility_link(ui, Panel::Problems, &label, page);
+                    }
+                }
                 if ui
                     .button(l.t("Inspect source details", "Sprawdź pochodzenie źródeł"))
                     .clicked()
@@ -135,6 +158,12 @@ impl Board<'_> {
                     self.start_basis,
                 ) {
                     self.page_out = Some(page);
+                }
+                visit_changes::offer(self, ui);
+                let overview = widgets::reveal_focus(ui.button(PageKind::Lab.title(l)));
+                if overview.clicked() {
+                    self.page_out = explorer::open_page(self.w, &TreeTarget::Lab)
+                        .map(|page| (page, overview.id));
                 }
             }
             PageKind::Followups => work_demo::page(ui, l, self.w, loc),
@@ -277,13 +306,8 @@ impl Board<'_> {
                     self.changes_note(ui);
                 }
             }
-            PageKind::Lab | PageKind::Project => {
-                crate::widgets::record_title(ui, &self.title(&loc.node));
-                workbench::details(ui, l, self.w, &TreeTarget::Study(loc.node.clone()));
-                if kind == PageKind::Lab {
-                    self.provenance(ui);
-                }
-            }
+            PageKind::Lab => lab_overview::show(self, ui),
+            PageKind::Project => project_overview::show(self, ui, loc),
             PageKind::Help => {
                 crate::widgets::record_title(ui, kind.title(l));
                 ui.label(l.t("Ctrl+P · Open a page", "Ctrl+P · Otwórz stronę"));

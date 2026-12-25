@@ -148,6 +148,11 @@ impl PulseApp {
         if let Some(prefs) = saved.layout.as_ref().and_then(|v| v.get("solutions")) {
             app.model.solution.restore(prefs);
         }
+        if store.is_some() {
+            app.model
+                .solution
+                .set_workbench_visit_location(state_path.as_deref());
+        }
         app.autosave = state_path.is_some();
         app.model.store = store;
         if let Some(path) = solution {

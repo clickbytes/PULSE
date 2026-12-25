@@ -86,6 +86,39 @@ fn seed(width: f32) -> Window {
 }
 
 #[test]
+fn start_lab_and_project_reach_the_exact_finding_and_run() {
+    let mut h = seed(1440.);
+    click(&mut h, "Open start page");
+    click(&mut h, "Lab overview");
+    h.get_by_label("Research projects · 2");
+    h.query_all_by_label("Open project").next().unwrap().click();
+    h.run();
+    use egui::accesskit::Role;
+    assert!(h
+        .query_all_by_label("Q-grid")
+        .any(|node| node.accesskit_node().role() == Role::Link));
+    h.query_all_by_label("F-057")
+        .find(|node| node.accesskit_node().role() == Role::Link)
+        .unwrap()
+        .scroll_to_me();
+    h.run();
+    h.query_all_by_label("F-057")
+        .find(|node| node.accesskit_node().role() == Role::Link)
+        .unwrap()
+        .click();
+    h.run();
+    h.get_by_label("Tab · F-057");
+    click(&mut h, "Open run · RUN-041");
+    h.get_by_label("Tab · RUN-041");
+    click(&mut h, "Open sample · fine · S013");
+    h.get_by_label("Tab · S013");
+    click(&mut h, "Back");
+    click(&mut h, "Back");
+    h.get_by_label("Tab · F-057");
+    assert!(h.get_by_label("Open run · RUN-041").is_focused());
+}
+
+#[test]
 fn formula_pages_keep_the_scoped_rule_and_link_to_its_measurements() {
     let mut h = seed(1440.);
     palette(&mut h, Modifiers::COMMAND, "Formula seed-grid");

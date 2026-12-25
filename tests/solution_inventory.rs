@@ -50,6 +50,30 @@ fn receipt(workspace: &Workspace, root: &Path) -> Receipt {
 }
 
 #[test]
+fn source_declarations_distinguish_addition_and_removal_from_availability() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut map = mapping(temp.path(), Provider::Folder);
+    write(&map["source"].path.join("kept/file.txt"), b"unchanged");
+    write(&map["extra"].path.join("data.txt"), b"shared");
+    let raw = manifest("same", "data");
+    let old = Workspace::load(raw.clone(), &map).unwrap();
+    let prior = receipt(&old, temp.path());
+    let extra = map.remove("extra").unwrap();
+    map.insert("new-source".into(), extra);
+    let latest = Inventory::load(raw.replace("\"extra\"", "\"new-source\""), &map).unwrap();
+    let changes = latest.changes(&prior).unwrap();
+    assert_eq!(
+        changes.added_sources.into_iter().collect::<Vec<_>>(),
+        ["new-source"]
+    );
+    assert_eq!(
+        changes.removed_sources.into_iter().collect::<Vec<_>>(),
+        ["extra"]
+    );
+    assert!(changes.manifest_changed);
+}
+
+#[test]
 fn folder_inventory_matches_exact_live_state_and_discloses_changed_and_missing_sources() {
     let temp = tempfile::tempdir().unwrap();
     let map = mapping(temp.path(), Provider::Folder);

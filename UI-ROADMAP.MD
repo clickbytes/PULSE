@@ -4,6 +4,14 @@ Makieta zawiera 41 stanów widoku i 9 scenariuszy. Poniżej jest 40 prac wdroże
 
 [Audyt pokrycia makiety w Rust](docs/WORKBENCH-MOCKUP-GAPS-PL.md) zawiera status każdej pozycji, różnice w poszczególnych stanach, przebiegi odbiorowe i luki w komendach.
 
+### Batch 1 · Przegląd laboratorium i projektu
+
+- **17 · Laboratorium.** Start prowadzi do listy projektów z pytaniami, licznikami, ostatnimi przebiegami w zadeklarowanej kolejności, przekroczeniami progów oraz odsyłaczami do niedostępnych źródeł.
+- **18 · Projekt.** Przegląd łączy zadeklarowane pytania, tezy, formuły, eksperymenty, przebiegi, dane i wyniki. Decyzje są pokazywane jako przypięte rekordy projektu.
+- **30–31 · Aktualność źródeł.** Przeglądy i Szczegóły pokazują dostępność źródeł oraz zarejestrowane zmiany. Panel problemów prowadzi do konkretnego powiązania katalogu. Zmiana źródła wskazuje materiał do sprawdzenia. Ocena aktualności konkretnego wniosku wymaga osobnego dowodu.
+- **36 · Zmiany od wizyty.** Panel grupuje udokumentowane zmiany według projektu i prowadzi do dostępnych źródeł. „Widziałem te zmiany” zapisuje podstawę porównania po pełnym odczycie z aktywnym zapisem stanu. Start, drzewo, pasek ikon i stopka korzystają z tej samej podstawy.
+- **Odbiór headless na Windows.** Przejście od Start przez przeglądy labu i projektu do wyniku F-057, przebiegu RUN-041 i próbki S013. Odczyt zmienionego pliku, powrót z fokusem, potwierdzenie wizyty i ponowne otwarcie sprawdzono przy szerokościach 1440 i 560.
+
 ### Wdrożenie punktów 16, 21, 25, 37 i 38
 
 - **16 · Start i wznowienie.** Po uruchomieniu bez jawnego celu Workbench otwiera ponownie ostatnie aktywne rozwiązanie i odtwarza kartę, projekt oraz zaznaczenie po sprawdzeniu przypięć. Start pokazuje zmiany i podstawę porównania. Wznowienie porównania odczytuje to samo przypięte archiwum w tle. Brak pliku lub zmiana jego tożsamości kieruje do Start z powodem.

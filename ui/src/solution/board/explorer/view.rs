@@ -297,6 +297,7 @@ impl State {
         w: &SolutionView,
         selected: Option<&TreeTarget>,
         active: &TreeTarget,
+        changes: Option<&Changes>,
     ) -> Option<Intent> {
         let mut intent = None;
         let lab_title = w
@@ -506,7 +507,17 @@ impl State {
                                         | TreeTarget::Finding(..)
                                         | TreeTarget::Run(..)
                                 );
-                                let signal = signals.get(row.node, row.open);
+                                let signal = signals.get(row.node, row.open).or_else(|| match &row
+                                    .node
+                                    .target
+                                {
+                                    TreeTarget::Study(project)
+                                        if project_status::changed(changes, project) =>
+                                    {
+                                        Some(signals::Signal::Changed)
+                                    }
+                                    _ => None,
+                                });
                                 if let Some(signal) = signal {
                                     data.pill = Some((signal.badge(l), theme::AMBER()));
                                 }

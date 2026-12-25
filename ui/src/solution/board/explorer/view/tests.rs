@@ -245,7 +245,7 @@ fn pinned_source_and_threshold_signals_are_exposed_without_changing_row_names() 
         .with_context_setup(crate::theme::apply)
         .build_ui_state(
             |ui, (w, state)| {
-                state.draw(ui, lang, w, None, &TreeTarget::Lab);
+                state.draw(ui, lang, w, None, &TreeTarget::Lab, None);
             },
             (w, state),
         );
