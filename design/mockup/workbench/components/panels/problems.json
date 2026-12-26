@@ -4,17 +4,27 @@
   "kind": "panel",
   "doc": "What needs attention, in two families: missing information, and things that need a decision.",
   "origin": "computed",
-  "input": { "problems": "lab.problems", "doc": "lab.groups[lab.group].doc", "chosen": "selection.problem", "fixes": "selection.fixes" },
-  "state": { "scope": { "type": "text", "default": "all", "doc": "\"all\" for the whole lab, \"current\" for the page in front." } },
+  "input": { "problems": "lab.problems", "kind": "lab.documents[lab.groups[lab.group].doc].page", "doc": "lab.groups[lab.group].doc", "chosen": "selection.problem", "fixes": "selection.fixes" },
+  "state": { "scope": { "type": "text", "default": "auto", "doc": "\"all\" for the whole lab, \"current\" for the page in front, \"auto\" for the page in front when it shows a record and the whole lab otherwise." } },
   "commands": ["go", "offerFixes", "select"],
   "badge": [{ "type": "Badge", "props": { "text": "{@problems.total.count}", "hint": "{@problems.total.hint}" } }],
   "tools": [
     {
       "id": "scope",
       "type": "Segmented",
+      "when": { "all": [{ "all": [{ "not": { "path": "@kind", "eq": "start" } }, { "not": { "path": "@kind", "eq": "lab" } }, { "not": { "path": "@kind", "eq": "project" } }, { "not": { "path": "@kind", "eq": "review" } }, { "not": { "path": "@kind", "eq": "help" } }, { "not": { "path": "@kind", "eq": "framework" } }] }, { "not": { "path": "$scope", "eq": "current" } }] },
       "props": {
         "value": "$scope",
-        "options": [{ "value": "all", "label": "{@w.scope_all}" }, { "value": "current", "label": "{@w.scope_current}" }]
+        "options": [{ "value": "all", "label": "{@w.scope_all}" }, { "value": "auto", "label": "{@w.scope_current}" }]
+      }
+    },
+    {
+      "id": "scope_lab",
+      "type": "Segmented",
+      "when": { "any": [{ "not": { "all": [{ "not": { "path": "@kind", "eq": "start" } }, { "not": { "path": "@kind", "eq": "lab" } }, { "not": { "path": "@kind", "eq": "project" } }, { "not": { "path": "@kind", "eq": "review" } }, { "not": { "path": "@kind", "eq": "help" } }, { "not": { "path": "@kind", "eq": "framework" } }] } }, { "path": "$scope", "eq": "current" }] },
+      "props": {
+        "value": "$scope",
+        "options": [{ "value": "auto", "label": "{@w.scope_all}" }, { "value": "current", "label": "{@w.scope_current}" }]
       }
     }
   ],
@@ -30,6 +40,13 @@
           "template": [
             {
               "type": "PanelSection",
+              "when": { "any": [{ "path": "$scope", "eq": "current" }, { "all": [{ "path": "$scope", "eq": "auto" }, { "all": [{ "not": { "path": "@kind", "eq": "start" } }, { "not": { "path": "@kind", "eq": "lab" } }, { "not": { "path": "@kind", "eq": "project" } }, { "not": { "path": "@kind", "eq": "review" } }, { "not": { "path": "@kind", "eq": "help" } }, { "not": { "path": "@kind", "eq": "framework" } }] }] }] },
+              "props": { "label": "{@f.value.label}", "hint": "{@f.value.hint}" },
+              "origin": "computed"
+            },
+            {
+              "type": "PanelSection",
+              "when": { "not": { "any": [{ "path": "$scope", "eq": "current" }, { "all": [{ "path": "$scope", "eq": "auto" }, { "all": [{ "not": { "path": "@kind", "eq": "start" } }, { "not": { "path": "@kind", "eq": "lab" } }, { "not": { "path": "@kind", "eq": "project" } }, { "not": { "path": "@kind", "eq": "review" } }, { "not": { "path": "@kind", "eq": "help" } }, { "not": { "path": "@kind", "eq": "framework" } }] }] }] } },
               "props": { "label": "{@f.value.label}", "count": "{@f.value.count}", "countTone": "{@f.value.tone}", "hint": "{@f.value.hint}" },
               "origin": "computed"
             },
@@ -41,7 +58,7 @@
                 "where": {
                   "all": [
                     { "path": "@p.family", "eq": "@f.key" },
-                    { "any": [{ "path": "$scope", "eq": "all" }, { "path": "@p.at[@doc]", "truthy": true }] }
+                    { "any": [{ "not": { "any": [{ "path": "$scope", "eq": "current" }, { "all": [{ "path": "$scope", "eq": "auto" }, { "all": [{ "not": { "path": "@kind", "eq": "start" } }, { "not": { "path": "@kind", "eq": "lab" } }, { "not": { "path": "@kind", "eq": "project" } }, { "not": { "path": "@kind", "eq": "review" } }, { "not": { "path": "@kind", "eq": "help" } }, { "not": { "path": "@kind", "eq": "framework" } }] }] }] } }, { "path": "@p.at[@doc]", "truthy": true }] }
                   ]
                 }
               },
@@ -50,6 +67,7 @@
             }
           ]
         },
+        { "type": "Text", "when": { "any": [{ "path": "$scope", "eq": "current" }, { "all": [{ "path": "$scope", "eq": "auto" }, { "all": [{ "not": { "path": "@kind", "eq": "start" } }, { "not": { "path": "@kind", "eq": "lab" } }, { "not": { "path": "@kind", "eq": "project" } }, { "not": { "path": "@kind", "eq": "review" } }, { "not": { "path": "@kind", "eq": "help" } }, { "not": { "path": "@kind", "eq": "framework" } }] }] }] }, "props": { "text": "{@w.only_this_page}", "style": "small", "tone": "muted" }, "origin": "static" },
         { "type": "Text", "props": { "text": "{@w.missing_information_can_be}", "style": "small", "tone": "muted" }, "origin": "static" }
       ],
       "origin": "computed",

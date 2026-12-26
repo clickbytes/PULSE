@@ -3,4 +3,6 @@
 .panel-tabs { display: flex; flex: 0 1 auto; align-items: stretch; gap: 2px; min-width: 0; height: 100%; }
 .panel-head .segmented { margin-right: var(--space-s); padding: 2px; }
 .panel-head .segmented button { padding: 2px var(--space-s); font-size: var(--type-small-size); line-height: var(--type-small-line); }
+.panel.folded .panel-head { height: 34px; border-bottom: 0; } /* with the line above it the strip is 35 px */
+.panel.folded .panel-head:hover { background: var(--raised); }
 .panel-body { flex: 1; min-height: 0; overflow: auto; }

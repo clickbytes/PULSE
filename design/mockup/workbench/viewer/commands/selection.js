@@ -1,7 +1,11 @@
 /* What the person points at. A value that is not known leaves the old one in place. */
 
-export function select({ selection }, values) {
+export function select({ selection, app, lab, content }, values) {
   for (const [name, value] of Object.entries(values)) if (value !== null && value !== undefined) selection[name] = value;
+  // Details opens for something the page is not: a point on it, or a thing other than the record the page shows
+  const front = content.lab.documents[lab.groups[lab.split ? lab.group : 0].doc] || {};
+  const other = values.id && values.id !== front.selects;
+  if (other || (values.point !== null && values.point !== undefined)) app.places.right.open = true;
 }
 export function peek({ selection }, { id }) { selection.peek = id; }
 export function hover({ selection }, { id }) { selection.hover = id; }

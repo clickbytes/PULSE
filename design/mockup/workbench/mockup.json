@@ -29,9 +29,9 @@
     "claim": { "do": [] },
     "question": { "do": [{ "do": "open", "doc": "Q-grid", "select": { "id": "Q-grid" } }] },
     "hover": { "do": [{ "do": "hover", "id": "F-057" }] },
-    "problem": { "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }] },
+    "problem": { "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }, { "do": "show", "panel": "problems" }] },
     "quickfix": {
-      "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }, { "do": "offerFixes", "problem": "P1" }]
+      "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }, { "do": "show", "panel": "problems" }, { "do": "offerFixes", "problem": "P1" }]
     },
     "peek": { "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13 } }, { "do": "peek", "id": "C-017" }] },
     "checks": { "do": [{ "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }] },
@@ -52,8 +52,7 @@
     "review-reason": {
       "do": [
         { "do": "open", "doc": "Review", "view": { "reason": "Example reason typed by the reviewer." } },
-        { "do": "show", "panel": "review" },
-        { "do": "togglePlace", "place": "bottom" }
+        { "do": "show", "panel": "review" }
       ]
     },
     "trust": {
@@ -62,7 +61,7 @@
         { "do": "show", "panel": "details", "view": { "aboutFolded": true } }
       ]
     },
-    "independence": { "do": [{ "do": "open", "doc": "F-057", "select": { "id": "F-057" } }] },
+    "independence": { "do": [{ "do": "open", "doc": "F-057", "select": { "id": "F-057" } }, { "do": "show", "panel": "details" }] },
     "stale": { "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }] },
     "review-scope": {
       "do": [
@@ -77,8 +76,7 @@
             "reason": "Example reason typed by the reviewer."
           }
         },
-        { "do": "show", "panel": "review" },
-        { "do": "togglePlace", "place": "bottom" }
+        { "do": "show", "panel": "review" }
       ]
     },
     "review-raw": {
@@ -89,13 +87,12 @@
     },
     "help": { "do": [{ "do": "open", "doc": "Help" }] },
     "lab": { "do": [{ "do": "open", "doc": "Lab", "select": { "id": "lab" } }] },
-    "project": { "do": [{ "do": "open", "doc": "SEED", "select": { "id": "SEED" } }, { "do": "togglePlace", "place": "bottom" }] },
+    "project": { "do": [{ "do": "open", "doc": "SEED", "select": { "id": "SEED" } }] },
     "project-synapse": {
       "do": [
         { "do": "open", "doc": "SYNAPSE", "select": { "id": "SYNAPSE" } },
         { "do": "fold", "row": "SEED" },
-        { "do": "reveal", "rows": ["SYNAPSE"] },
-        { "do": "togglePlace", "place": "bottom" }
+        { "do": "reveal", "rows": ["SYNAPSE"] }
       ]
     },
     "folder": { "do": [{ "do": "select", "id": "folder-seed" }] },
@@ -105,13 +102,12 @@
         { "do": "setFolders", "to": "missing" },
         { "do": "open", "doc": "SYNAPSE", "select": { "id": "folder-synapse" } },
         { "do": "fold", "row": "SEED" },
-        { "do": "reveal", "rows": ["SYNAPSE"] },
-        { "do": "togglePlace", "place": "bottom" }
+        { "do": "reveal", "rows": ["SYNAPSE"] }
       ]
     },
     "tree-card": { "do": [{ "do": "show", "panel": "explorer", "view": { "card": "SEED/C-017" } }] },
     "datatype": {
-      "do": [{ "do": "open", "doc": "Data", "select": { "id": "D-031" }, "view": { "about": true } }, { "do": "togglePlace", "place": "bottom" }]
+      "do": [{ "do": "open", "doc": "Data", "select": { "id": "D-031" }, "view": { "about": true } }]
     },
     "work": { "do": [{ "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } }, { "do": "show", "panel": "work" }] },
     "steer": {
@@ -121,7 +117,7 @@
         { "do": "steer", "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points.", "reason": "broken" }
       ]
     },
-    "framework": { "do": [{ "do": "open", "doc": "Framework" }, { "do": "togglePlace", "place": "bottom" }] },
+    "framework": { "do": [{ "do": "open", "doc": "Framework" }] },
     "frames": { "do": [{ "do": "showParts" }] }
   },
   "scenarios": {
@@ -169,7 +165,7 @@
         },
         {
           "caption": "„What you can do” (Ctrl+.) pokazuje cztery działania i przy każdym mówi, co utworzy. Żadne nie zapisuje decyzji bez powodu; „Narrow the claim (as a draft; it will say “range narrowed after a failed test”)” ma ostrzeżenie w samej etykiecie.",
-          "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }, { "do": "offerFixes", "problem": "P1" }]
+          "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }, { "do": "show", "panel": "problems" }, { "do": "offerFixes", "problem": "P1" }]
         },
         {
           "caption": "„Narrow the claim” niczego nie zapisuje: najpierw widać, co by się zmieniło („What changes if I narrow the claim?”), a zapis szkicu wymaga powodu.",
@@ -228,8 +224,7 @@
           "caption": "Formularz „Judge this result” w stanie domyślnym: nic nie jest wybrane. Pytania: „What did you look at?”, „Your signature means:”, „Did you find a mistake in this result?” (No mistake found / Found a mistake), „Why? (required)”. Nad przyciskami stoi uwaga „Note: point S013 is over the limit (0.34%, limit 0.2%).” Przyciski „Count this result against the claim”, „Do not count this result” i „Not enough to decide” są wyłączone, dopóki nie ma wniosku i powodu. Dla starego statusu formularz brzmi „Judge the claim again”, a dla nowej wersji „Accept version 2” / „Keep version 1 for now”.",
           "do": [
             { "do": "open", "doc": "Review", "select": { "id": "C-017", "review": 0 } },
-            { "do": "show", "panel": "review" },
-            { "do": "togglePlace", "place": "bottom" }
+            { "do": "show", "panel": "review" }
           ]
         },
         {
@@ -246,8 +241,7 @@
                 "reason": "Example reason typed by the reviewer."
               }
             },
-            { "do": "show", "panel": "review" },
-            { "do": "togglePlace", "place": "bottom" }
+            { "do": "show", "panel": "review" }
           ]
         }
       ]
@@ -306,19 +300,19 @@
       "steps": [
         {
           "caption": "Lab to dwa projekty otwarte razem. Kliknięcie nazwy labu otwiera tę stronę: pytanie każdego projektu, jego stan i to, czy folder się znalazł.",
-          "do": [{ "do": "open", "doc": "Lab", "select": { "id": "lab" } }, { "do": "togglePlace", "place": "bottom" }]
+          "do": [{ "do": "open", "doc": "Lab", "select": { "id": "lab" } }]
         },
         {
           "caption": "Projekt rozwija się w drzewie, a po kliknięciu pokazuje przegląd: o co pyta, co twierdzi, co wymaga decyzji, jak to sprawdzono i z czego się składa. Ten sam projekt streszcza panel Details po prawej.",
-          "do": [{ "do": "open", "doc": "SEED", "select": { "id": "SEED" } }, { "do": "togglePlace", "place": "bottom" }]
+          "do": [{ "do": "open", "doc": "SEED", "select": { "id": "SEED" } }, { "do": "show", "panel": "details" }]
         },
         {
           "caption": "W drzewie stoi krótka nazwa. Po najechaniu myszą widać, co to dokładnie jest: najpierw prostym zdaniem, potem dokładnymi słowami z pliku.",
-          "do": [{ "do": "show", "panel": "explorer", "view": { "card": "SEED/C-017" } }, { "do": "togglePlace", "place": "bottom" }]
+          "do": [{ "do": "show", "panel": "explorer", "view": { "card": "SEED/C-017" } }]
         },
         {
           "caption": "Widok „Files” pokazuje prawdziwe pliki i to, co PULSE z nich czyta. Plik, którego PULSE nie używa, też jest widoczny, z dopiskiem „not used”.",
-          "do": [{ "do": "select", "id": "file-csv" }, { "do": "reveal", "mode": "files" }, { "do": "togglePlace", "place": "bottom" }]
+          "do": [{ "do": "select", "id": "file-csv" }, { "do": "reveal", "mode": "files" }]
         },
         {
           "caption": "Przykład: folder projektu SYNAPSE zniknął. Znak „!” stoi przy projekcie i przy folderze. Pytanie i metoda zostają, bo są w pliku labu. PULSE mówi, gdzie szukał i że nic nie zostało usunięte.",
@@ -326,8 +320,7 @@
             { "do": "setFolders", "to": "missing" },
             { "do": "open", "doc": "SYNAPSE", "select": { "id": "folder-synapse" } },
             { "do": "fold", "row": "SEED" },
-            { "do": "reveal", "rows": ["SYNAPSE"] },
-            { "do": "togglePlace", "place": "bottom" }
+            { "do": "reveal", "rows": ["SYNAPSE"] }
           ]
         }
       ]
@@ -392,11 +385,11 @@
       "steps": [
         {
           "caption": "Okno ma pięć kontekstów, jeden w drugim: program, lab, projekt, strona i zaznaczenie. Ta strona rysuje się z jednego pliku, z którego korzysta cała makieta.",
-          "do": [{ "do": "open", "doc": "Framework" }, { "do": "togglePlace", "place": "bottom" }]
+          "do": [{ "do": "open", "doc": "Framework" }]
         },
         {
           "caption": "Alt+F pokazuje to na samym oknie. Każda część mówi, jak się nazywa i za czym podąża. Details podąża za zaznaczeniem, a nie za otwartą stroną.",
-          "do": [{ "do": "showParts" }]
+          "do": [ { "do": "show", "panel": "details" }, { "do": "showParts" }]
         },
         {
           "caption": "Inny panel na dole i inna strona, ten sam szkielet. Zmienia się tylko to, za czym podążają.",

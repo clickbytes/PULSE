@@ -4,7 +4,9 @@ import { classes, el } from '../core/dom.js';
 
 export default function Workbench(cx) {
   const large = cx.flag('showBottom') && cx.flag('bottomLarge');
-  const bottom = cx.flag('showBottom') ? el('div', { class: 'window-bottom', style: large ? null : 'height:' + cx.raw('bottomHeight') + 'px' }, cx.slot('bottom')) : null;
+  // the strip of tabs never goes away; folded, the bottom place is as high as that strip
+  const open = cx.flag('showBottom');
+  const bottom = el('div', { class: classes('window-bottom', !open && 'folded'), style: open && !large ? 'height:' + cx.raw('bottomHeight') + 'px' : null }, cx.slot('bottom'));
   return [
     el('div', { class: classes('window', large && 'bottom-large') },
       el('div', { class: 'window-top' }, cx.slot('top')),

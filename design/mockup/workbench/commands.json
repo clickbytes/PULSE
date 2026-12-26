@@ -26,7 +26,7 @@
     "select": {
       "doc": "Selects a thing, a point, a problem or an item to review. What is left out or empty stays as it was.",
       "args": { "id": "text?", "point": "number?", "problem": "text?", "review": "number?" },
-      "changes": ["selection"]
+      "changes": ["selection", "app", "lab"]
     },
     "peek": { "doc": "Shows a thing as a quick look over the page; null closes it.", "args": { "id": "text?" }, "changes": ["selection"] },
     "peekSelected": { "doc": "Shows the selected thing as a quick look.", "args": {}, "changes": ["selection"], "runs": ["peek", "toast"] },

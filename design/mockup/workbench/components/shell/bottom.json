@@ -15,6 +15,7 @@
     {
       "id": "panel",
       "type": "Panel",
+      "props": { "open": { "path": "@shown.open", "truthy": true } },
       "slots": {
         "tabs": [
           {
@@ -27,7 +28,15 @@
             "template": [
               {
                 "type": "PanelTab",
-                "props": { "label": "{@p.value.label}", "active": { "path": "@shown.panel", "eq": "@p.key" } },
+                "when": { "all": [{ "path": "@shown.open", "truthy": true }, { "path": "@shown.panel", "eq": "@p.key" }] },
+                "props": { "label": "{@p.value.label}", "hint": "{@w.fold_tab_hint}", "active": true },
+                "on": { "click": [{ "do": "togglePlace", "place": "bottom" }] },
+                "slots": { "badge": [{ "type": "Use", "props": { "component": "{@p.value.component}", "slot": "badge" } }] }
+              },
+              {
+                "type": "PanelTab",
+                "when": { "not": { "all": [{ "path": "@shown.open", "truthy": true }, { "path": "@shown.panel", "eq": "@p.key" }] } },
+                "props": { "label": "{@p.value.label}", "hint": "{@w.open_tab_hint}" },
                 "on": { "click": [{ "do": "show", "panel": "@p.key" }] },
                 "slots": { "badge": [{ "type": "Use", "props": { "component": "{@p.value.component}", "slot": "badge" } }] }
               }
@@ -36,9 +45,17 @@
           }
         ],
         "tools": [
-          { "type": "Use", "props": { "component": "{@panel.component}", "slot": "tools" } },
+          { "type": "Use", "when": { "path": "@shown.open", "truthy": true }, "props": { "component": "{@panel.component}", "slot": "tools" } },
+          {
+            "id": "open",
+            "type": "Button",
+            "when": { "not": { "path": "@shown.open", "truthy": true } },
+            "props": { "icon": "expand", "variant": "icon", "hint": "{@w.open_hint}" },
+            "on": { "click": [{ "do": "togglePlace", "place": "bottom" }] }
+          },
           {
             "id": "large",
+            "when": { "path": "@shown.open", "truthy": true },
             "type": "Button",
             "props": { "icon": "expand", "variant": "icon", "hint": "{@w.large_hint}", "active": { "path": "@shown.large", "truthy": true } },
             "on": { "click": [{ "do": "enlarge", "place": "bottom" }] }
@@ -46,6 +63,7 @@
           {
             "id": "close",
             "type": "Button",
+            "when": { "path": "@shown.open", "truthy": true },
             "props": { "icon": "x", "variant": "icon", "hint": "{@w.close_hint}" },
             "on": { "click": [{ "do": "togglePlace", "place": "bottom" }] }
           }

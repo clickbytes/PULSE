@@ -9,4 +9,6 @@
 .window-right { display: flex; flex: none; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--raised); }
 .window-status { flex: none; height: 22px; border-top: 1px solid var(--line); background: var(--chrome); }
 .window.bottom-large .window-pages { display: none; }
+/* below 1200 px there is room for one side panel only: Details lies where the tree was until it is closed */
+@media (max-width: 1199px) { .window-middle:has(> .window-right) > .window-left { display: none; } }
 .window.bottom-large .window-bottom { flex: 1; }
