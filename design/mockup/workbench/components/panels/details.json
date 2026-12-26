@@ -121,11 +121,9 @@
               ]
             },
             { "type": "Text", "props": { "text": "{@thing.title}" } },
-            { "type": "Hairline" },
             { "type": "KeyValue", "props": { "key": "{@w.version}", "value": "{@thing.rev}" } },
             { "type": "Text", "props": { "text": "{@thing.revNote}", "style": "small", "tone": "muted" } },
-            { "type": "Text", "props": { "text": "{@thing.statusNote}", "style": "small", "tone": "muted" } },
-            { "type": "Hairline" }
+            { "type": "Text", "props": { "text": "{@thing.statusNote}", "style": "small", "tone": "muted" } }
           ],
           "origin": "computed"
         },
@@ -140,7 +138,6 @@
           "when": { "path": "@independence", "truthy": true },
           "props": { "component": "parts.independence", "args": { "id": "@id" } }
         },
-        { "type": "Hairline" },
         { "type": "Label", "props": { "text": "{@w.links}" } },
         {
           "type": "Repeat",
@@ -160,7 +157,6 @@
           ],
           "origin": "declared"
         },
-        { "type": "Hairline" },
         { "type": "Label", "props": { "text": "{@w.where_this_comes_from}" } },
         { "id": "stack_summary", "type": "Text", "props": { "text": "{@stack.text}", "tone": "muted" }, "origin": "computed" },
         {

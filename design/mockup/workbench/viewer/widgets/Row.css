@@ -1,5 +1,18 @@
 .row { display: flex; align-items: center; gap: var(--space-s); }
-.row.line { flex-wrap: wrap; gap: var(--space-s); min-height: var(--row-list); padding: var(--space-s) 0; border-bottom: 1px solid var(--line); }
+.row.line { flex-wrap: wrap; gap: var(--space-s); min-height: var(--row-list); padding: var(--space-xs) 0; }
+/* under a heading the first line starts at once: the heading brings its own 8 */
+:is(.label, .card-head) + .row.line { padding-top: 0; }
+/* sign | text that wraps in its own column | addition, which keeps its side */
+.row.split { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(50%); align-content: start; align-items: baseline; column-gap: var(--space-s); }
+.row.split.signed { grid-template-columns: auto minmax(0, 1fr) fit-content(50%); }
+.row.split.signed > :first-child { align-self: start; margin-top: 2px; } /* own drawing: a sign of 16 in a line of 20 */
+.row-body { min-width: 0; overflow-wrap: anywhere; }
+.row.line > .row-body { line-height: var(--type-body-line); }
+.row.line > .row-body > :not(:last-child) { margin-right: var(--space-xs); }
+.row.line > .row-body > p { display: inline; }
+.row.line > .row-body button { padding-top: 0; padding-bottom: 0; vertical-align: baseline; }
+.row.strip > .row-body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
+.row-aside { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-xs) var(--space-s); }
 /* a sentence in a line stands level with what is next to it */
 .row.line > p { margin: 0; }
 .row.line button { text-align: left; white-space: normal; }

@@ -1,9 +1,12 @@
-.key-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); min-height: var(--row-list); padding: var(--space-s) 0; border-bottom: 1px solid var(--line); }
+.key-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) var(--space-s); }
+/* 8 between the fields of a group; the note of a value belongs to it and stands 4 under it */
+.key-value:not(:first-child), :is(small, p).text + .key-value { margin-top: var(--space-s); }
+.key-value + :is(small, p).text { display: block; margin-top: var(--space-xs); margin-bottom: 0; }
 .key-value > .grow { min-width: 110px; color: var(--text_3); }
 /* on a page the key has a column of its own and the value follows it; more lines of the value hang under its start */
 .stack.page .key-value {
   display: flow-root;
-  padding: var(--space-s) 0 var(--space-s) calc(180px + var(--space-s)); /* own drawing: the column of the key */
+  padding: 0 0 0 calc(180px + var(--space-s)); /* own drawing: the column of the key */
 }
 .stack.page .key-value > .grow {
   float: left; width: 180px; min-width: 0;
@@ -18,3 +21,5 @@
   width: 112px;
   margin-left: calc(-112px - var(--space-s)); /* own drawing: the column of the key */
 }
+.stack.page .key-value + :is(small, p).text { padding-left: calc(180px + var(--space-s)); } /* own drawing: the note stands under the value */
+.stack.page .columns .key-value + :is(small, p).text { padding-left: calc(112px + var(--space-s)); } /* own drawing: the column of the key */
