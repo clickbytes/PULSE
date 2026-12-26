@@ -21,7 +21,7 @@
           {
             "state": "notrecorded",
             "label": "Was it repeated?",
-            "value": "not written down · each point was measured once",
+            "value": "not written down · the file has one value for each point",
             "origin": "computed",
             "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
             "note": "",
@@ -123,7 +123,7 @@
           {
             "state": "notrecorded",
             "label": "Was it repeated?",
-            "value": "not written down · each point was measured once",
+            "value": "not written down · the file has one value for each point",
             "origin": "computed",
             "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
             "note": "",
@@ -225,7 +225,7 @@
           {
             "state": "notrecorded",
             "label": "Was it repeated?",
-            "value": "not written down · each point was measured once",
+            "value": "not written down · the file has one value for each point",
             "origin": "computed",
             "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
             "note": "",
@@ -327,7 +327,7 @@
           {
             "state": "notrecorded",
             "label": "Was it repeated?",
-            "value": "not written down · each point was measured once",
+            "value": "not written down · the file has one value for each point",
             "origin": "computed",
             "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
             "note": "",

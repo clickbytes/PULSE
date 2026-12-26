@@ -508,7 +508,7 @@
                 "icon": "folder",
                 "level": 2,
                 "kind": "Folder",
-                "summary": "PULSE looked for this folder and did not find it. Nothing was deleted.",
+                "summary": "PULSE looked for this folder and did not find it. PULSE deleted nothing.",
                 "mark": "missing",
                 "markHint": "This folder was not found",
                 "opens": { "select": { "id": "folder-synapse" } }
@@ -683,7 +683,7 @@
             "icon": "folder",
             "level": 1,
             "kind": "Folder",
-            "summary": "PULSE looked for this folder and did not find it. Nothing was deleted.",
+            "summary": "PULSE looked for this folder and did not find it. PULSE deleted nothing.",
             "mark": "missing",
             "markHint": "This folder was not found",
             "opens": { "select": { "id": "folder-synapse" } }

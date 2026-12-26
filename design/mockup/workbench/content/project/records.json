@@ -50,7 +50,7 @@
     "F-057": {
       "kind": "Result",
       "title": "Fine grid: S013 over the limit",
-      "desc": "At s = 0.0125 the fine grid gives +0.34%. Repeat with a different generator before changing the model.",
+      "desc": "At s = 0.0125 the fine grid gives +0.34%.",
       "state": "disagrees with claim C-017",
       "icon": "alert",
       "color": "kind_conflict",
@@ -168,8 +168,8 @@
     "SEED": {
       "kind": "Project",
       "title": "SEED",
-      "desc": "Explore a family of unitless quantities that depend on one parameter.",
-      "state": "in progress",
+      "desc": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
+      "state": "its claim is challenged",
       "icon": "cube",
       "color": "kind_project",
       "real": {
