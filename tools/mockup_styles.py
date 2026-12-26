@@ -3,6 +3,7 @@
     place      viewer/widgets/X.css belongs to the widget X: each of its rules names something that X draws
     classes    a class that no code draws has no rule
     colours    no colour is written in a sheet; theme/tokens.json names them, the sheets say var(--name)
+    measures   theme/tokens.json also names the text roles, gaps and row heights (mockup_bundle.variables)
     theme      every colour and every icon of theme/ is used by something
 """
 from __future__ import annotations
@@ -63,7 +64,7 @@ def looks(sheets: dict, code: dict, contracts: dict, tokens: dict, signs: dict, 
     # a widget also draws the values its contract allows, such as the tone or the state of a row
     drawn = words(everything) | {w for text in strings(contracts) for w in WORD.findall(text)} | {*tokens["marks"], *tokens["origins"], *signs}
     inner = set(re.findall(r"(--[\w-]+)\s*:", "\n".join([*sheets.values(), everything])))
-    known = {*(f"--{name}" for name in tokens["colors"]), *inner}
+    known = {*(f"--{name}" for name in mockup_bundle.variables(tokens)), *inner}
     for name, css in sheets.items():
         where, own = f"viewer/{name}", code.get(name[:-4] + ".js")
         if name.startswith("widgets/") and own is None:

@@ -353,6 +353,17 @@ class Styles(unittest.TestCase):
             self.assertIn("is written in the sheet", self.looks(".x { background: " + value + "; }"), value)
         self.assertIn("uses --pink, which theme/tokens.json does not name", self.looks(".x { color: var(--pink); }"))
 
+    def test_a_measure_has_the_name_the_theme_gives_it(self):
+        tokens = {**self.TOKENS, "type": {"doc": "d", "caption": {"size": 11, "spacing": 0.6, "weight": 500, "uppercase": True}},
+                  "space": {"doc": "d", "m": 12}, "rows": {"doc": "d", "list": 28}}
+        self.assertEqual(mockup_bundle.variables(tokens), {
+            "rose": "#ff8299", "type-caption-size": "11px", "type-caption-spacing": "0.6px", "type-caption-weight": "500",
+            "type-caption-case": "uppercase", "space-m": "12px", "row-list": "28px"})
+        out: list = []
+        css = ".x { margin: var(--space-m); height: var(--row-list); gap: var(--space-huge); }"
+        mockup_styles.looks({"widgets/X.css": css}, self.CODE, {}, tokens, {"above": "<path/>"}, lambda where, message: out.append(message))
+        self.assertEqual(out, ["uses --space-huge, which theme/tokens.json does not name"])
+
     def test_the_theme_holds_only_what_is_used(self):
         tokens = {**self.TOKENS, "colors": {**self.TOKENS["colors"], "teal": {"value": "#00ffff"}}}
         icons = {"icons": {"play": {"path": "M0"}, "stop": {"path": "M0"}}, "signs": {"above": "<path/>", "gone": "<path fill=\"#ffffff\"/>"}}

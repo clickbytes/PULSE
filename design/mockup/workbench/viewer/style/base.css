@@ -1,5 +1,11 @@
 /* The ground every widget stands on: the plain elements, and the few classes that several widgets share.
-   Colours come from theme/tokens.json as var(--name). What belongs to one widget is next to its code in widgets/. */
+   Colours come from theme/tokens.json as var(--name). What belongs to one widget is next to its code in widgets/.
+   The measures of theme/tokens.json are variables too (tools/mockup_bundle.py writes them):
+     text     --type-ROLE-size, -line, -weight   ROLE: caption, small, body, section, title, mono
+              --type-body-strong (the weight of a name), --type-caption-spacing, --type-caption-case
+     gaps     --space-xs, -s, -m, -l, -xl        4, 8, 12, 16, 24
+     page     --page-column, --page-margin, --page-gap
+     rows     --row-list, --row-table */
 :root {
   color-scheme: dark;
   --sans: Inter, 'Segoe UI', system-ui, sans-serif;
@@ -7,20 +13,20 @@
   --lifted: 0 8px 28px var(--shadow);
 }
 * { box-sizing: border-box; }
-body { margin: 0; overflow: hidden; background: var(--chrome); color: var(--text); font: 13px/1.4 var(--sans); }
+body { margin: 0; overflow: hidden; background: var(--chrome); color: var(--text); font: var(--type-body-weight) var(--type-body-size)/var(--type-body-line) var(--sans); }
 h1, h2, h3, p { margin: 0; }
-h3 { font-size: 13px; }
-h2 { font-size: 13px; font-weight: 650; letter-spacing: -.18px; }
-small { color: var(--text_3); font-size: 12px; }
+h3 { font-size: var(--type-body-size); font-weight: var(--type-body-strong); line-height: var(--type-body-line); }
+h2 { font-size: var(--type-section-size); font-weight: var(--type-section-weight); line-height: var(--type-section-line); }
+small { color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
 button, select, input, textarea { color: inherit; font: inherit; }
 button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; max-width: 100%; padding: 7px 10px;
-  border: 0; border-radius: 4px; background: transparent; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-s); min-width: 0; max-width: 100%; padding: var(--space-xs) var(--space-s);
+  border: 0; border-radius: 4px; background: transparent; font-size: var(--type-body-size); font-weight: var(--type-body-strong); overflow-wrap: anywhere; cursor: pointer;
 }
 button:hover { background: var(--hover); color: var(--text); }
 button:disabled { opacity: .55; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 1px solid var(--accent_text); outline-offset: -1px; }
-select, textarea, input[type=text] { padding: 8px; border: 1px solid var(--line_strong); border-radius: 7px; background: var(--overlay); font-size: 13px; }
+select, textarea, input[type=text] { padding: var(--space-s); border: 1px solid var(--line_strong); border-radius: 7px; background: var(--overlay); font-size: var(--type-body-size); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background: var(--line_strong); background-clip: content-box; }
 
@@ -35,7 +41,7 @@ select, textarea, input[type=text] { padding: 8px; border: 1px solid var(--line_
 /* small buttons in the head of a frame */
 .small-tools { display: inline-flex; flex: none; align-items: center; gap: 2px; }
 .small-tools button { height: 22px; border-radius: 4px; color: var(--text_2); }
-.small-tools .button.icon { min-width: 22px; padding: 3px; }
+.small-tools .button.icon { min-width: 22px; padding: var(--space-xs); }
 .small-tools .glyph { width: 15px; height: 15px; }
 /* the arrow that folds a row or a pane, and the same room without it */
 .fold { flex: none; width: 12px; height: 12px; color: var(--text_3); stroke-width: 2.2; }
@@ -44,8 +50,8 @@ select, textarea, input[type=text] { padding: 8px; border: 1px solid var(--line_
 .sign { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; }
 .sign .glyph { width: 15px; height: 15px; stroke-width: 2; }
 /* the kind of a thing above its name */
-.kind { color: var(--ink, var(--kind_claim)); font-size: 10px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; }
+.kind { color: var(--ink, var(--text_3)); font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); }
 /* a small heading in capitals */
-.caption { color: var(--text_3); font-size: 10px; font-weight: 650; line-height: 1.4; letter-spacing: 1.1px; text-transform: uppercase; }
+.caption { color: var(--text_3); font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); }
 /* drawn instead of a node that cannot be drawn */
-.error-box { margin: 4px; padding: 6px 10px; border: 1px solid var(--rose); border-radius: 4px; background: color-mix(in srgb, var(--rose) 25%, var(--panel)); font: 12px/1.4 var(--mono); white-space: pre-wrap; }
+.error-box { margin: var(--space-xs); padding: var(--space-s) var(--space-m); border: 1px solid var(--rose); border-radius: 4px; background: color-mix(in srgb, var(--rose) 25%, var(--panel)); font: var(--type-mono-weight) var(--type-mono-size)/var(--type-mono-line) var(--mono); white-space: pre-wrap; }

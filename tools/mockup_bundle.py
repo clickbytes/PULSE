@@ -152,10 +152,30 @@ def bundle(viewer: Path) -> str:
     return "'use strict';\nconst $modules = {};\n" + "".join(out)
 
 
-def styles(folder: Path, colors: dict) -> str:
-    """The colours by name, the ground, one sheet per widget, and last how a place changes its widgets."""
+def variables(tokens: dict) -> dict:
+    """The CSS variable of every colour and measure of theme/tokens.json, without the two dashes.
+
+    A colour is --<name>. A measure is --type-<role>-<size|line|weight|strong|spacing|case>,
+    --space-<name>, --page-<name> or --row-<name>.
+    """
+    out = {name: c["value"] for name, c in tokens["colors"].items()}
+    for role, parts in tokens.get("type", {}).items():
+        if role == "doc":
+            continue
+        for part, value in parts.items():
+            if part == "uppercase":
+                out[f"type-{role}-case"] = "uppercase" if value else "none"
+            else:
+                out[f"type-{role}-{part}"] = str(value) if part in ("weight", "strong") else f"{value}px"
+    for group, prefix in (("space", "space"), ("page", "page"), ("rows", "row")):
+        out.update({f"{prefix}-{name}": f"{value}px" for name, value in tokens.get(group, {}).items() if name != "doc"})
+    return out
+
+
+def styles(folder: Path, tokens: dict) -> str:
+    """The colours and measures by name, the ground, one sheet per widget, and last how a place changes its widgets."""
     viewer = folder / "viewer"
-    names = "".join(f"--{name}:{c['value']};" for name, c in colors.items())
+    names = "".join(f"--{name}:{value};" for name, value in variables(tokens).items())
     files = [viewer / "style" / "base.css", *sorted((viewer / "widgets").rglob("*.css"), key=lambda p: p.as_posix()), viewer / "style" / "places.css", viewer / "style" / "tools.css"]
     return "\n".join([f":root{{{names}}}", *(f"/* {p.relative_to(viewer).as_posix()} */\n{read_text(p).strip()}" for p in files)])
 
@@ -172,7 +192,7 @@ def render(folder: Path) -> str:
     viewer = folder / "viewer"
     page = read_text(viewer / "page.html")
     title = model["manifest"]["title"].replace("&", "&amp;").replace("<", "&lt;")
-    parts = {"@@TITLE@@": title, "@@CSS@@": styles(folder, model["theme"]["tokens"]["colors"]), "@@MODEL@@": json_for_script(model), "@@JS@@": bundle(viewer).rstrip("\n")}
+    parts = {"@@TITLE@@": title, "@@CSS@@": styles(folder, model["theme"]["tokens"]), "@@MODEL@@": json_for_script(model), "@@JS@@": bundle(viewer).rstrip("\n")}
     pieces = re.split(r"(@@[A-Z]+@@)", page)
     if sorted(p for p in pieces if p in parts) != sorted(parts):
         raise BundleError("viewer/page.html must hold each of " + ", ".join(parts) + " once")

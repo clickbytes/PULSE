@@ -467,10 +467,24 @@
         "widgets": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } } }
       }
     },
+    "textRole": {
+      "description": "One role of text in theme/tokens.json.",
+      "type": "object",
+      "required": ["size", "line", "weight"],
+      "additionalProperties": false,
+      "properties": {
+        "size": { "type": "integer" },
+        "line": { "type": "integer" },
+        "weight": { "type": "integer" },
+        "strong": { "type": "integer" },
+        "spacing": { "type": "number" },
+        "uppercase": { "type": "boolean" }
+      }
+    },
     "tokens": {
       "description": "theme/tokens.json",
       "type": "object",
-      "required": ["doc", "colors", "tones", "kinds", "marks", "origins"],
+      "required": ["doc", "colors", "type", "space", "page", "rows", "tones", "kinds", "marks", "origins"],
       "additionalProperties": false,
       "properties": {
         "$schema": { "type": "string" },
@@ -487,6 +501,30 @@
               "doc": { "type": "string", "pattern": "\\S" }
             }
           }
+        },
+        "type": {
+          "type": "object",
+          "required": ["doc", "caption", "small", "body", "section", "title", "mono"],
+          "additionalProperties": false,
+          "properties": { "doc": { "type": "string", "pattern": "\\S" }, "caption": { "$ref": "#/$defs/textRole" }, "small": { "$ref": "#/$defs/textRole" }, "body": { "$ref": "#/$defs/textRole" }, "section": { "$ref": "#/$defs/textRole" }, "title": { "$ref": "#/$defs/textRole" }, "mono": { "$ref": "#/$defs/textRole" } }
+        },
+        "space": {
+          "type": "object",
+          "required": ["doc", "xs", "s", "m", "l", "xl"],
+          "additionalProperties": false,
+          "properties": { "doc": { "type": "string", "pattern": "\\S" }, "xs": { "type": "integer" }, "s": { "type": "integer" }, "m": { "type": "integer" }, "l": { "type": "integer" }, "xl": { "type": "integer" } }
+        },
+        "page": {
+          "type": "object",
+          "required": ["doc", "column", "margin", "gap"],
+          "additionalProperties": false,
+          "properties": { "doc": { "type": "string", "pattern": "\\S" }, "column": { "type": "integer" }, "margin": { "type": "integer" }, "gap": { "type": "integer" } }
+        },
+        "rows": {
+          "type": "object",
+          "required": ["doc", "list", "table"],
+          "additionalProperties": false,
+          "properties": { "doc": { "type": "string", "pattern": "\\S" }, "list": { "type": "integer" }, "table": { "type": "integer" } }
         },
         "tones": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } },
         "kinds": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } },
