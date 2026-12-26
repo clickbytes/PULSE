@@ -1,4 +1,8 @@
-.problem-row { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 24px; padding: 2px 12px 2px 36px; color: var(--text_2); font-size: 13px; }
+.problem-row {
+  display: flex; align-items: center; gap: var(--space-s); min-width: 0; min-height: var(--row-list);
+  padding: 2px var(--space-m) 2px 36px; /* own drawing: the signs stand under the name of their group, after its arrow */
+  color: var(--text_2); font-size: var(--type-body-size); line-height: var(--type-body-line);
+}
 .problem-row:hover { background: var(--hover); }
 .problem-row.on { background: var(--selected); color: var(--text); }
 .problem-row-sign { display: inline-flex; flex: none; }
@@ -10,7 +14,7 @@
 .problem-row-sign.tension .glyph { stroke-width: 1; }
 /* the place gives way before the message does */
 .problem-row-text { flex: 0 1 auto; min-width: 0; }
-.problem-row-place { flex: 0 100 auto; min-width: 0; color: var(--text_3); font: 11.5px var(--mono); }
+.problem-row-place { flex: 0 100 auto; min-width: 0; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
 .problem-row-fixes { min-width: 20px; height: 20px; padding: 2px; border-radius: 3px; color: var(--amber); opacity: 0; }
 .problem-row-fixes .glyph { width: 15px; height: 15px; }
 .problem-row:hover .problem-row-fixes, .problem-row.on .problem-row-fixes, .problem-row-fixes:focus-visible { opacity: 1; }

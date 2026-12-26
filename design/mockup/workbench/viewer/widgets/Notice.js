@@ -2,7 +2,7 @@
 
 import { classes, el } from '../core/dom.js';
 
-const COLORS = { warn: 'amber', info: 'accent_text', ok: 'green' };
+const COLORS = { warn: 'amber', info: 'blue', ok: 'green' };
 
 export default function Notice(cx) {
   const tone = cx.raw('tone');

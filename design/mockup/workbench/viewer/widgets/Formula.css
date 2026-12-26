@@ -1,1 +1,1 @@
-.formula { padding: 18px; color: var(--accent_text); font: italic 28px Georgia, serif; text-align: center; }
+.formula { padding: var(--space-l); color: var(--text_2); font: italic var(--type-title-size)/var(--type-title-line) Georgia, serif; text-align: center; }

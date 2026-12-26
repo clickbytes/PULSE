@@ -1,1 +1,2 @@
-.token { padding: 3px 7px; border-radius: 4px; background: var(--overlay); font: 600 11px/1.5 var(--mono); letter-spacing: .4px; }
+/* the id of a thing: a record id, so it is set in the plain face */
+.token { padding: 2px var(--space-s); border-radius: 4px; background: var(--overlay); font-size: var(--type-small-size); line-height: var(--type-small-line); font-weight: var(--type-body-strong); }

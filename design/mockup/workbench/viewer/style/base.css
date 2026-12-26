@@ -15,6 +15,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; overflow: hidden; background: var(--chrome); color: var(--text); font: var(--type-body-weight) var(--type-body-size)/var(--type-body-line) var(--sans); }
 h1, h2, h3, p { margin: 0; }
+b, strong { font-weight: var(--type-body-strong); }
 h3 { font-size: var(--type-body-size); font-weight: var(--type-body-strong); line-height: var(--type-body-line); }
 h2 { font-size: var(--type-section-size); font-weight: var(--type-section-weight); line-height: var(--type-section-line); }
 small { color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }

@@ -4,7 +4,7 @@ import { el, escape, svg } from '../core/dom.js';
 
 // the inside of the drawing, in the units of its viewBox
 const LEFT = 78, RIGHT = 703, TOP = 22, BOTTOM = 277, STEPS = 5, WORDS_APART = 212;
-const LINES = ['green', 'accent_text', 'amber'];
+const LINES = ['blue', 'text_2', 'text_3'];
 const CURVES = { exp: (x, a) => Math.exp(x * a) };
 const short = (x) => Number(Number(x).toPrecision(4));
 
@@ -31,7 +31,7 @@ export default function Plot(cx) {
     return '<path d="M78 ' + Y(y) + 'H703" stroke="' + ink('line') + '"/><text x="66" y="' + (Y(y) + 4) + '" text-anchor="end">' + short(y) + '</text><text x="' + X(x) + '" y="300" text-anchor="middle">' + short(x) + '</text>';
   });
   const limits = limit ? [-limit, limit].map((y) => '<path d="M78 ' + Y(y) + 'H703" stroke="' + ink('amber') + '" stroke-dasharray="5 4"/><text fill="' + ink('amber') + '" x="655" y="' + (Y(y) - 6) + '">' + y + '%</text>') : [];
-  const marker = Number.isFinite(xs[at]) ? ['<path d="M' + X(xs[at]) + ' 20V278" stroke="' + ink('accent_text') + '" stroke-dasharray="4 4"/>'] : [];
+  const marker = Number.isFinite(xs[at]) ? ['<path d="M' + X(xs[at]) + ' 20V278" stroke="' + ink('blue') + '" stroke-dasharray="4 4"/>'] : [];
   const lines = series.flatMap((s, k) => {
     const points = s.values.map((v, i) => [X(xs[i]), Y(v), i, v]).filter((p) => Number.isFinite(p[1]));
     const dots = points.map(([x, y, i, v]) => '<circle cx="' + x + '" cy="' + y + '" r="' + (i === at ? 7 : rows.length > 80 ? 2.5 : 4.7) + '" fill="' + (limit && Math.abs(v) > limit ? ink('rose') : s.color) + '" stroke="' + (i === at ? ink('text') : ink('chrome')) + '" stroke-width="1.5" data-pt="' + i + '"><title>' + escape(s.name) + ' · ' + xs[i] + ' → ' + short(v) + '</title></circle>');

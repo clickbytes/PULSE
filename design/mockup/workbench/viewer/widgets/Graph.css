@@ -4,5 +4,5 @@
 .graph g[role=button] { cursor: pointer; }
 .graph g[role=button]:hover .halo, .graph g:focus .halo { stroke-width: 3; }
 .graph-zoom { position: absolute; right: 9px; bottom: 9px; border: 1px solid var(--line_strong); border-radius: 5px; background: var(--raised); }
-.graph-zoom button { padding: 5px 9px; }
+.graph-zoom button { padding: var(--space-xs) var(--space-s); }
 @media (min-width: 1450px) { .graph > svg { height: 52vh; } }
