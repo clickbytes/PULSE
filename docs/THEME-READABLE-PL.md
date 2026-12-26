@@ -92,3 +92,23 @@ Cyfry w Inter nie są domyślnie równej szerokości, a egui 0.38 nie ma na to u
 
 - **G1:** właściciel ocenia obrazki makiety przed i po (pierwszy widok, teza, pytanie, pomiary; 1440 i 1920) i wybiera: wzorzec dokumentu i chowane panele (tak lub nie), pismo (Inter 17/26, Inter 16/24 albo Literata 17/26), tło (szare albo fioletowe). Wartości fioletowego tła są w załączniku B do UX-RESEARCH-PL.md.
 - **G2:** właściciel ocenia obrazki okna i okno poza ekranem w obu motywach.
+
+## 5. Stan makiety po pracach 26 grudnia 2026
+
+Zrobione na gałęzi `iter/readable-theme`:
+
+- wszystkie strony mają jeden układ: dokument (teza, pytanie, wynik, uruchomienie, eksperyment, hipoteza, porównanie, historia, dane, mapa, wzór, eksperymenty uzupełniające) albo jego gęstą odmianę (start, projekt, lab, pomoc, ocena);
+- 49 stanów narysowanych w 1440x900, 1920x1020 i 1100x800, bez pól błędu;
+- dwa niezależne przeglądy: wygląd (21 uwag, potem drugi przebieg) i zgodność zdań z zapisami (18 zdań poprawionych, liczby bez błędów);
+- nowe kontrole: `tools/mockup_clicks.py` (klika każdą stronę i sprawdza klawiaturę), `tools/test_mockup_graph.py` (napisy na mapie nie zachodzą na siebie), reguły 7–9 w `tools/test_mockup_readable.py`.
+
+Oba tła dają ten sam kontrast tekstu (najsłabiej na zaznaczonym wierszu: `text` 9,7, `text_2` 7,4, `text_3` 4,8), a warstwy różnią się o 1,12–1,15. Wybór tła jest więc sprawą upodobania.
+
+Znane ograniczenia:
+
+- strona „How the window is built” (dla projektantów) ma jeszcze stary układ;
+- przy 1100 px mapa przewija się w bok, bo słowa byłyby za małe;
+- strona oceny ma tytuł w innym miejscu niż dokumenty, bo obok stoi formularz;
+- `tools/layout_compare.py` nie rozpoznaje nowej ramy (szary pasek stanu, zamknięty Details); poprawka należy do fazy 2, razem z oknem;
+- klawiatura jest sprawdzona zdarzeniami w skrypcie, nie prawdziwym klawiszem Tab; czytnik ekranu nie był używany;
+- jasny wygląd nie istnieje.
