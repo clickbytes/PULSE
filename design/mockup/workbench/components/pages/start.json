@@ -39,7 +39,7 @@
             {
               "type": "Stat",
               "props": { "tone": "amber", "value": "{@checks.stale}", "label": "{@w.checks_out_of_date}" },
-              "when": { "path": "@checks.stale", "truthy": true }
+              "when": { "path": "@checks.stale", "gt": 0 }
             }
           ],
           "origin": "computed"
