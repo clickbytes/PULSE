@@ -11,14 +11,15 @@
     "scope": { "type": "map", "default": {}, "doc": "What the person looked at: raw, analysis, conclusion." },
     "meaning": { "type": "text", "default": "", "doc": "What the signature means: reviewed, approved or authored; empty until chosen." },
     "result": { "type": "text", "default": "", "doc": "What the person found: clean or mistake; empty until chosen." },
-    "reason": { "type": "text", "default": "", "doc": "Why, in the person's words. Nothing can be saved without it." }
+    "reason": { "type": "text", "default": "", "doc": "Why, in the person's words. Nothing can be saved without it." },
+    "jump": { "type": "flag", "default": false, "doc": "Changes each time the person asks to be taken to the form." }
   },
   "commands": ["go", "open", "simulate", "toast"],
   "view": [
     {
       "id": "page",
       "type": "Columns",
-      "props": { "widths": ["minmax(0,664px)", "352px"], "gap": 0 },
+      "props": { "widths": ["minmax(360px,664px)", "280px"], "gap": 24 },
       "children": [
         {
           "id": "item",
@@ -32,6 +33,7 @@
               {
                 "type": "DocumentTitle",
                 "props": { "caption": "{@w.claim}", "title": "{@item.title}", "state": "{@item.state}", "tone": "amber", "icon": "inbox" },
+                  "slots": { "tools": [{ "id": "to_form", "type": "Button", "props": { "label": "{@w.judge}", "variant": "soft" }, "on": { "click": [{ "do": "toggle", "state": "$jump" }] } }] },
                 "origin": "computed"
               },
                 {
@@ -224,7 +226,7 @@
         {
           "id": "form",
           "type": "Stack",
-          "props": { "style": "feed", "gap": 24 },
+          "props": { "style": "feed", "gap": 16 },
           "children": [
             {
               "type": "Stack",
@@ -274,7 +276,7 @@
               "props": { "gap": 8 },
               "children": [
                 { "type": "Text", "props": { "text": "{@w.reason}", "style": "bold" } },
-                { "id": "reason", "type": "TextArea", "props": { "value": "$reason", "rows": 2, "label": "{@w.reason}", "placeholder": "{@w.reason_placeholder}" } }
+                { "id": "reason", "type": "TextArea", "props": { "value": "$reason", "jump": "$jump", "rows": 2, "label": "{@w.reason}", "placeholder": "{@w.reason_placeholder}" } }
               ]
             },
             {
@@ -300,7 +302,6 @@
               "type": "Stack",
               "props": { "gap": 8 },
               "children": [
-                { "type": "Use", "props": { "part": "saves" } },
                 { "type": "Use", "props": { "part": "judge", "args": { "label": "@item.form.accept", "look": "primary", "decision": "accept" } } },
                 { "type": "Use", "props": { "part": "judge", "args": { "label": "@item.form.dismiss", "look": "outline", "decision": "dismiss" } } },
                 {
@@ -315,6 +316,7 @@
                     ]
                   }
                 },
+                { "type": "Use", "props": { "part": "saves" } },
                 { "id": "withdraw", "type": "Text", "props": { "text": "{@w.withdraw}", "style": "small", "tone": "muted" }, "origin": "declared" }
               ]
             }

@@ -8,9 +8,12 @@
 .document-tools { display: flex; flex: none; gap: var(--space-s); font-size: var(--type-body-size); line-height: var(--type-body-line); }
 /* beside a title every tool is a button to the eye, the quiet ones too */
 .document-tools .button { padding: var(--space-s) var(--space-m); }
+/* the middle of a tool is the middle of the first line of the state */
+.document-tools { margin-block: calc((var(--type-reading-line) - var(--type-body-line)) / 2 - var(--space-s)); }
 .document-tools .button.plain:not(.on) { border: 1px solid var(--line_strong); background: var(--overlay); }
 /* a second state under the title: its words like the verdict, the explanation as text of a list, the sign by the
    first line */
 .document-title + .row { align-items: flex-start; }
 .document-title + .row > svg { flex: none; margin-top: var(--space-xs); }
 .document-title + .row small { font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.document.dense .document-tools { margin-block: calc(0px - var(--space-s)); }

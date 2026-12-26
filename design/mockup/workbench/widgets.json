@@ -110,7 +110,7 @@
       "events": { "click": [] }
     },
     "TextInput": { "props": { "value": "state!", "placeholder": "text", "label": "text" }, "events": { "change": ["value"] } },
-    "TextArea": { "props": { "value": "state!", "rows": "number!", "placeholder": "text", "label": "text" }, "events": { "change": ["value"] } },
+    "TextArea": { "props": { "value": "state!", "jump": "path", "rows": "number!", "placeholder": "text", "label": "text" }, "events": { "change": ["value"] } },
     "Select": { "props": { "value": "path!", "options": "options!", "label": "text" }, "events": { "change": ["value"] } },
     "Segmented": { "props": { "value": "path!", "options": "options!" }, "events": { "change": ["value"] } },
     "Slider": {
