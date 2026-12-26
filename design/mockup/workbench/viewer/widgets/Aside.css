@@ -1,0 +1,19 @@
+/* Narrow: a part of the column like the others, as far from each other as the sections are. */
+.aside { display: flex; flex-direction: column; gap: var(--page-margin); }
+.document > .aside > * { width: 100%; margin: 0; }
+/* A page wide enough holds it beside the text, both centred as one. The number is page.beside_from of
+   theme/tokens.json: a container query cannot read a variable (tools/test_mockup_aside.py holds them equal). */
+@container page (min-width: 1200px) {
+  .document:has(> .aside) {
+    display: grid; grid-template-columns: var(--page-reading) var(--page-beside); justify-content: center; align-content: start; column-gap: var(--page-beside_gap);
+    /* the row of the last part takes what the side is longer than the text, so that no gap of the text grows */
+    grid-template-rows: repeat(var(--rows-above), auto) 1fr;
+  }
+  .document:has(> .aside) > * { grid-column: 1; align-self: start; max-width: none; margin: 0; }
+  /* from the row of the summary to the last */
+  .document:has(> .aside) > .aside { grid-column: 2; grid-row: var(--from) / -1; gap: var(--space-xl); padding-left: var(--space-xl); border-left: 1px solid var(--line); font-size: var(--type-body-size); line-height: var(--type-body-line); }
+  .document > .aside .section { gap: var(--space-s); }
+  .document > .aside .section > h2 { margin-bottom: 0; font-size: var(--type-body-size); line-height: var(--type-body-line); font-weight: var(--type-body-strong); }
+  /* a wide table or drawing keeps to the column of the text: the room to its right is taken */
+  .document:has(> .aside) .figure.wide { width: auto; max-width: 100%; margin-inline: 0; }
+}

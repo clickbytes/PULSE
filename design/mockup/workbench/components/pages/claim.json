@@ -49,7 +49,7 @@
                   {
                     "id": "review",
                     "type": "Button",
-                    "props": { "label": "{@w.review}", "variant": "soft" },
+                    "props": { "label": "{@w.review}", "variant": "primary" },
                     "on": { "click": [{ "do": "open", "doc": "Review", "select": { "id": "@claim.id" } }] }
                   },
                   {
@@ -87,26 +87,26 @@
             {
               "id": "compare",
               "type": "Button",
-              "props": { "label": "{@w.compare}", "icon": "branch", "variant": "soft" },
+              "props": { "label": "{@w.compare}", "icon": "branch", "variant": "outline" },
               "on": { "click": [{ "do": "open", "doc": "Compare", "select": { "id": "@claim.id" } }] },
               "plan": { "phase": "S3", "status": "planned", "pulse": "src/solution/compare.rs; ui/src/solution/comparison.rs" }
             },
             {
               "id": "history",
               "type": "Button",
-              "props": { "label": "{@w.history}", "icon": "clock", "variant": "soft", "hint": "{@w.history_hint}" },
+              "props": { "label": "{@w.history}", "icon": "clock", "variant": "outline", "hint": "{@w.history_hint}" },
               "on": { "click": [{ "do": "open", "doc": "Timeline" }] }
             },
             {
               "id": "map",
               "type": "Button",
-              "props": { "label": "{@w.map}", "icon": "link", "variant": "soft" },
+              "props": { "label": "{@w.map}", "icon": "link", "variant": "outline" },
               "on": { "click": [{ "do": "open", "doc": "Graph" }] }
             },
             {
               "id": "narrow",
               "type": "Button",
-              "props": { "label": "{@w.narrow}", "icon": "alert", "variant": "soft" },
+              "props": { "label": "{@w.narrow}", "icon": "alert", "variant": "outline" },
               "on": { "click": [{ "do": "set", "state": "$impact", "value": true }] },
               "plan": {
                 "phase": "S3",
@@ -118,13 +118,13 @@
             {
               "id": "references",
               "type": "Button",
-              "props": { "label": "{@w.references}", "icon": "search", "variant": "soft" },
+              "props": { "label": "{@w.references}", "icon": "search", "variant": "outline" },
               "on": { "click": [{ "do": "show", "panel": "search", "view": { "query": "@claim.id" } }] }
             },
             {
               "id": "peek",
               "type": "Button",
-              "props": { "label": "{@w.peek}", "icon": "expand", "variant": "soft" },
+              "props": { "label": "{@w.peek}", "icon": "expand", "variant": "outline" },
               "on": { "click": [{ "do": "peek", "id": "@claim.disagrees" }] }
             }
           ],
@@ -214,14 +214,19 @@
           ]
         },
         {
-          "id": "sources",
-          "type": "Section",
-          "props": { "number": "5", "title": "{@w.references_title}" },
+          "type": "Aside",
           "children": [
-            { "type": "References", "props": { "items": "@article.references" }, "on": { "click": [{ "do": "go", "to": "@event.item.opens" }] } }
+            {
+              "id": "sources",
+              "type": "Section",
+              "props": { "title": "{@w.references_title}" },
+              "children": [
+                { "type": "References", "props": { "items": "@article.references" }, "on": { "click": [{ "do": "go", "to": "@event.item.opens" }] } }
+              ]
+            },
+            { "type": "Notes", "props": { "items": "@article.notes" } }
           ]
         },
-        { "type": "Notes", "props": { "items": "@article.notes" } },
         {
           "id": "lens",
           "type": "CodeLens",
@@ -292,7 +297,7 @@
                 {
                   "id": "apply",
                   "type": "Button",
-                  "props": { "label": "{@w.apply}", "variant": "primary" },
+                  "props": { "label": "{@w.apply}", "variant": "outline" },
                   "on": { "click": [{ "do": "simulate", "effect": "{@w.apply_does}" }, { "do": "set", "state": "$impact", "value": false }] },
                   "plan": { "phase": "S3", "status": "planned", "pulse": "src/solution/draft.rs; docs/CLAIM-DRAFTS.md" }
                 },

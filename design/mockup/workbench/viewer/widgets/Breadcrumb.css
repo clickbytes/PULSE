@@ -1,1 +1,7 @@
 .breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); min-height: 22px; padding: 2px var(--space-l); color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
+/* above a document the path starts where its text starts; other pages keep it at the margin of the window */
+.editor-group:has(> .editor-group-page > .document) .breadcrumb { padding-left: max(var(--page-margin), (100% - var(--page-reading)) / 2); }
+/* the text and what stands beside it are centred as one (Aside.css) */
+@container page (min-width: 1200px) {
+  .editor-group:has(> .editor-group-page > .document > .aside) .breadcrumb { padding-left: max(var(--page-margin), (100% - var(--page-reading) - var(--page-beside_gap) - var(--page-beside)) / 2); }
+}
