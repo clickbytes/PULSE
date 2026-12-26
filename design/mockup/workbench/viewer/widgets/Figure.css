@@ -1,0 +1,9 @@
+/* A table has three lines: above, under its head and below. */
+.figure { display: flex; flex-direction: column; gap: var(--space-s); margin: var(--space-s) 0; }
+.figure figcaption { color: var(--text_3); font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.figure figcaption b { color: var(--text_2); }
+.figure .plot { margin: 0; border: 0; border-radius: 0; background: none; }
+.figure table { border-top: 1px solid var(--line_strong); border-bottom: 1px solid var(--line_strong); font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.figure th, .figure td { padding: var(--space-xs) var(--space-m) var(--space-xs) 0; border-bottom: 0; }
+.figure th:last-child, .figure td:last-child { padding-right: 0; }
+.figure th { border-bottom: 1px solid var(--line_strong); background: none; color: var(--text_2); }

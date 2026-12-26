@@ -11,11 +11,10 @@
     ],
     "C-017": [
       { "label": "What it says", "icon": "file" },
-      { "label": "Where it applies", "icon": "target" },
       { "label": "How it is tested", "icon": "check" },
-      { "label": "Assumptions", "icon": "alert" },
       { "label": "For and against", "icon": "link" },
-      { "label": "Versions", "icon": "branch" }
+      { "label": "Limits", "icon": "alert" },
+      { "label": "References", "icon": "search" }
     ],
     "Compare": [
       { "label": "Where it applies", "icon": "target" },
@@ -40,9 +39,9 @@
     "Graph": [{ "label": "Map of connections", "icon": "branch" }, { "label": "Summary", "icon": "file" }],
     "Help": [{ "label": "What do these words mean?", "icon": "flask" }, { "label": "How to read this screen", "icon": "flask" }],
     "Q-grid": [
-      { "label": "The answer", "icon": "alert" },
       { "label": "How it is checked", "icon": "flask" },
-      { "label": "Related", "icon": "link" },
+      { "label": "What the data show", "icon": "grid" },
+      { "label": "References", "icon": "search" },
       { "label": "Where this comes from", "icon": "file" }
     ],
     "SEED": [

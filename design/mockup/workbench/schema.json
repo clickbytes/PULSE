@@ -504,9 +504,9 @@
         },
         "type": {
           "type": "object",
-          "required": ["doc", "caption", "small", "body", "section", "title", "mono"],
+          "required": ["doc", "caption", "small", "body", "section", "title", "mono", "reading", "chapter", "headline"],
           "additionalProperties": false,
-          "properties": { "doc": { "type": "string", "pattern": "\\S" }, "caption": { "$ref": "#/$defs/textRole" }, "small": { "$ref": "#/$defs/textRole" }, "body": { "$ref": "#/$defs/textRole" }, "section": { "$ref": "#/$defs/textRole" }, "title": { "$ref": "#/$defs/textRole" }, "mono": { "$ref": "#/$defs/textRole" } }
+          "properties": { "doc": { "type": "string", "pattern": "\\S" }, "caption": { "$ref": "#/$defs/textRole" }, "small": { "$ref": "#/$defs/textRole" }, "body": { "$ref": "#/$defs/textRole" }, "section": { "$ref": "#/$defs/textRole" }, "title": { "$ref": "#/$defs/textRole" }, "mono": { "$ref": "#/$defs/textRole" }, "reading": { "$ref": "#/$defs/textRole" }, "chapter": { "$ref": "#/$defs/textRole" }, "headline": { "$ref": "#/$defs/textRole" } }
         },
         "space": {
           "type": "object",
@@ -516,9 +516,9 @@
         },
         "page": {
           "type": "object",
-          "required": ["doc", "column", "margin", "gap"],
+          "required": ["doc", "column", "reading", "margin", "gap"],
           "additionalProperties": false,
-          "properties": { "doc": { "type": "string", "pattern": "\\S" }, "column": { "type": "integer" }, "margin": { "type": "integer" }, "gap": { "type": "integer" } }
+          "properties": { "doc": { "type": "string", "pattern": "\\S" }, "column": { "type": "integer" }, "reading": { "type": "integer" }, "margin": { "type": "integer" }, "gap": { "type": "integer" } }
         },
         "rows": {
           "type": "object",

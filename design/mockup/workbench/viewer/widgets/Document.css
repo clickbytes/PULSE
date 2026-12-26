@@ -1,0 +1,3 @@
+/* The column of a document. Its text is larger than in lists, because it is read and not scanned. */
+.document { display: flex; flex-direction: column; gap: var(--page-margin); padding: var(--page-margin); color: var(--text_2); font-size: var(--type-reading-size); line-height: var(--type-reading-line); }
+.document > * { width: 100%; max-width: var(--page-reading); margin: 0 auto; }

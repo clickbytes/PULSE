@@ -1,0 +1,4 @@
+/* The text of a section stands close to its head; the next section is four times as far. */
+.section { display: flex; flex-direction: column; gap: var(--space-l); }
+.section > h2 { display: flex; gap: var(--space-m); margin-bottom: calc(0px - var(--space-s)); color: var(--text); font-size: var(--type-chapter-size); line-height: var(--type-chapter-line); font-weight: var(--type-chapter-weight); }
+.section-number { color: var(--text_3); }

@@ -2,124 +2,60 @@
   "$schema": "../../schema.json#/$defs/component",
   "id": "pages.claim",
   "kind": "page",
-  "doc": "What is claimed, where it applies, how it is tested, and what speaks for and against it.",
+  "doc": "The claim as a document: the summary, what it says, how it is tested, what speaks for and against it, its limits, notes and references.",
   "origin": "static",
   "props": { "doc": "value" },
-  "input": { "claim": "project.claim", "impact": "project.impact", "seen": "lab.seenAt", "data": "project.data" },
-  "state": { "impact": { "type": "flag", "default": false, "doc": "The preview of what a narrower claim would touch is open." } },
-  "commands": ["go", "hover", "open", "peek", "select", "show", "simulate"],
+  "input": {
+    "claim": "project.claim",
+    "article": "project.article",
+    "impact": "project.impact",
+    "seen": "lab.seenAt",
+    "data": "project.data",
+    "scan": "project.scan",
+    "dataset": "project.dataset"
+  },
+  "state": {
+    "impact": { "type": "flag", "default": false, "doc": "The preview of what a narrower claim would touch is open." },
+    "more": { "type": "flag", "default": false, "doc": "The other tools of the claim are shown." }
+  },
+  "commands": ["go", "open", "peek", "select", "show", "simulate"],
   "view": [
     {
       "id": "page",
-      "type": "Stack",
-      "props": { "style": "page" },
+      "type": "Document",
+      "origin": "declared",
+      "plan": {
+        "phase": "S3",
+        "status": "planned",
+        "pulse": "ui/src/solution/board/document.rs; ui/src/solution/drafts.rs; docs/CLAIM-DRAFTS.md",
+        "note": "Claim editor: header with the derived status and its why, CodeLens, structured fields (statement, quantifier and scope, criterion, assumptions), evidence balance."
+      },
       "children": [
         {
-          "type": "Row",
-          "props": { "style": "strip" },
-          "children": [
-            { "type": "Text", "props": { "text": "{@claim.header.line}", "style": "small", "tone": "muted" } },
-            { "type": "Pill", "props": { "text": "{@claim.header.status}", "tone": "{@claim.header.tone}" } },
-            { "id": "narrowed", "type": "Pill", "props": { "text": "{@claim.header.narrowed.label}", "tone": "amber" } },
-            { "type": "Text", "props": { "text": "{@claim.header.narrowed.steps}", "style": "small", "tone": "muted" } },
-            { "type": "Spacer" },
-            {
-              "id": "code",
-              "type": "Token",
-              "props": { "text": "{@claim.id}", "color": "kind_claim" },
-              "on": { "click": [{ "do": "select", "id": "@claim.id" }] }
-            }
-          ],
-          "origin": "declared"
-        },
-        { "type": "Text", "props": { "text": "{@claim.statement.text}", "style": "h2" }, "origin": "recorded" },
-        {
-          "id": "plain",
-          "type": "Row",
-          "props": { "wrap": true, "style": "inline" },
-          "children": [
-            { "type": "Text", "props": { "text": "{@claim.statement.plain.before}", "tone": "muted" } },
-            { "type": "Term", "props": { "label": "{@claim.statement.plain.term.label}", "meaning": "{@claim.statement.plain.term.meaning}" } },
-            { "type": "Text", "props": { "text": "{@claim.statement.plain.after}", "tone": "muted" } },
-            { "type": "OriginBadge", "props": { "origin": "{@claim.statement.plain.origin}", "source": "{@claim.statement.plain.source}" } }
-          ],
-          "origin": "simulated"
-        },
-        { "type": "Use", "when": { "path": "$impact", "truthy": true }, "props": { "part": "impact" } },
-        {
-          "id": "lens",
-          "type": "CodeLens",
-          "children": [
-            {
-              "type": "Repeat",
-              "props": { "over": "@claim.lens", "as": "l" },
-              "template": [
-                {
-                  "type": "Button",
-                  "props": { "label": "{@l.text}", "variant": "link", "hint": "{@l.hint|maybe}" },
-                  "on": { "click": [{ "do": "run", "commands": "@l.do" }] }
-                }
-              ]
-            },
-            {
-              "id": "seen",
-              "type": "Button",
-              "props": { "label": "{@w.seen}", "variant": "link" },
-              "on": { "click": [{ "do": "show", "panel": "history" }] },
-              "origin": "simulated"
-            }
-          ],
-          "origin": "computed",
-          "plan": {
-            "phase": "S3",
-            "status": "planned",
-            "pulse": "src/solution/relations.rs; src/solution/experiment/lineage.rs ViewOverlap; ui/src/solution/visits.rs",
-            "note": "CodeLens: supports (with how many are independent), challenges, coverage, revisions, last visit seen."
+          "type": "DocumentTitle",
+          "props": {
+            "caption": "{@article.caption}",
+            "title": "{@claim.short}",
+            "state": "{@claim.header.status}",
+            "tone": "{@claim.header.tone}",
+            "icon": "alert"
+          },
+          "slots": {
+            "tools": [
+              {
+                "id": "review",
+                "type": "Button",
+                "props": { "label": "{@w.review}", "variant": "soft" },
+                "on": { "click": [{ "do": "open", "doc": "Review", "select": { "id": "@claim.id" } }] }
+              },
+              {
+                "id": "more",
+                "type": "Button",
+                "props": { "label": "{@w.more}", "variant": "plain", "active": { "path": "$more", "truthy": true } },
+                "on": { "click": [{ "do": "toggle", "state": "$more" }] }
+              }
+            ]
           }
-        },
-        {
-          "type": "Shade",
-          "children": [
-            { "type": "Label", "props": { "text": "{@w.why_it_says_challenged}" } },
-            {
-              "type": "Repeat",
-              "props": { "over": "@claim.why", "as": "r" },
-              "template": [
-                {
-                  "type": "Row",
-                  "props": { "style": "line", "wrap": true },
-                  "children": [
-                    { "type": "Icon", "props": { "name": "{@r.icon}", "tone": "muted" } },
-                    { "type": "Text", "props": { "text": "{@r.text}", "style": "small" } },
-                    { "type": "Spacer" },
-                    { "type": "OriginBadge", "props": { "origin": "{@r.origin}", "source": "{@r.source}" } }
-                  ]
-                }
-              ]
-            }
-          ],
-          "origin": "declared"
-        },
-        {
-          "id": "qualifiers",
-          "type": "Row",
-          "props": { "style": "tools", "wrap": true },
-          "children": [
-            { "type": "Label", "props": { "text": "{@w.worth_knowing}" } },
-            {
-              "type": "Repeat",
-              "props": { "over": "@claim.qualifiers", "as": "q" },
-              "template": [{ "type": "Use", "props": { "part": "qualifier", "args": { "q": "@q" } } }],
-              "origin": "declared"
-            },
-            {
-              "type": "Use",
-              "when": { "path": "@data", "eq": "reimported" },
-              "props": { "part": "qualifier", "args": { "q": "@claim.qualifierStale" } },
-              "origin": "simulated"
-            }
-          ],
-          "origin": "declared"
         },
         {
           "type": "Row",
@@ -168,167 +104,142 @@
               "props": { "label": "{@w.peek}", "icon": "expand", "variant": "soft" },
               "on": { "click": [{ "do": "peek", "id": "@claim.disagrees" }] }
             }
-          ]
+          ],
+          "when": { "path": "$more", "truthy": true }
+        },
+        { "type": "Use", "when": { "path": "$impact", "truthy": true }, "props": { "part": "impact" } },
+        {
+          "type": "Paragraph",
+          "props": { "pieces": "@article.summary", "lead": "{@w.summary}" },
+          "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] }
+        },
+        {
+          "type": "Text",
+          "when": { "path": "@data", "eq": "reimported" },
+          "props": { "text": "{@claim.qualifierStale.label}. {@claim.qualifierStale.text}", "style": "p", "tone": "{@claim.qualifierStale.tone}" },
+          "origin": "simulated"
         },
         {
           "id": "statement",
-          "type": "Card",
-          "props": { "icon": "file", "title": "{@w.statement}" },
+          "type": "Section",
+          "props": { "number": "1", "title": "{@w.statement}" },
           "children": [
-            {
-              "type": "KeyValue",
-              "props": { "key": "{@w.statement}", "value": "{@claim.statement.text}" },
-              "slots": {
-                "after": [{ "type": "OriginBadge", "props": { "origin": "{@claim.statement.origin}", "source": "{@claim.statement.source}" } }]
-              }
-            }
-          ],
-          "origin": "recorded"
-        },
-        {
-          "id": "scope",
-          "type": "Card",
-          "props": { "icon": "target", "title": "{@w.scope}" },
-          "children": [
-            {
-              "type": "KeyValue",
-              "props": { "key": "{@w.applies_to}", "value": "{@claim.quantifier.text}" },
-              "slots": {
-                "after": [{ "type": "OriginBadge", "props": { "origin": "{@claim.quantifier.origin}", "source": "{@claim.quantifier.source}" } }]
-              }
-            },
-            {
-              "type": "KeyValue",
-              "props": { "key": "{@w.scope}", "value": "{@claim.scope.text}" },
-              "slots": {
-                "after": [
-                  { "type": "OriginBadge", "props": { "origin": "{@claim.scope.origin}", "source": "{@claim.scope.source}" } },
-                  { "type": "Use", "props": { "part": "timing", "args": { "timing": "@claim.scope.timing" } } }
-                ]
-              }
-            },
-            { "type": "Text", "props": { "text": "{@claim.scope.timing.detail}", "style": "small", "tone": "muted" } }
-          ],
-          "origin": "declared"
+            { "type": "Paragraph", "props": { "pieces": "@article.exact" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } },
+            { "type": "Paragraph", "props": { "pieces": "@article.narrowed" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } }
+          ]
         },
         {
           "id": "criterion",
-          "type": "Card",
-          "props": { "icon": "check", "title": "{@w.criterion}" },
+          "type": "Section",
+          "props": { "number": "2", "title": "{@w.criterion}" },
           "children": [
-            {
-              "type": "KeyValue",
-              "props": { "key": "{@w.criterion}", "value": "{@claim.criterion.text}" },
-              "slots": {
-                "after": [
-                  { "type": "OriginBadge", "props": { "origin": "{@claim.criterion.origin}", "source": "{@claim.criterion.source}" } },
-                  { "type": "Use", "props": { "part": "timing", "args": { "timing": "@claim.criterion.timing" } } }
-                ]
-              }
-            },
-            { "type": "Text", "props": { "text": "{@claim.criterion.timing.detail}", "style": "small", "tone": "muted" } }
-          ],
-          "origin": "recorded"
-        },
-        {
-          "id": "assumptions",
-          "type": "Card",
-          "props": { "icon": "alert", "title": "{@w.assumptions}" },
-          "children": [
-            {
-              "type": "KeyValue",
-              "props": { "key": "{@w.assumptions}", "value": "{@claim.assumptions.text}" },
-              "slots": {
-                "after": [{ "type": "OriginBadge", "props": { "origin": "{@claim.assumptions.origin}", "source": "{@claim.assumptions.source}" } }]
-              }
-            },
-            {
-              "type": "Row",
-              "props": { "style": "line", "wrap": true },
-              "children": [
-                { "type": "Text", "props": { "text": "{@claim.assumptions.related}", "style": "small", "tone": "muted" } },
-                { "type": "Spacer" },
-                { "type": "OriginBadge", "props": { "origin": "declared", "source": "{@claim.assumptions.relatedSource}" } }
-              ]
-            }
-          ],
-          "origin": "declared"
+            { "type": "Paragraph", "props": { "pieces": "@article.method" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } },
+            { "type": "Equation", "props": { "text": "{@article.formula}", "number": "1" } },
+            { "type": "Paragraph", "props": { "pieces": "@article.timing" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } }
+          ]
         },
         {
           "id": "balance",
-          "type": "Card",
-          "props": { "icon": "link", "title": "{@w.balance}", "count": "{@claim.balance|count}" },
+          "type": "Section",
+          "props": { "number": "3", "title": "{@w.balance}" },
+          "children": [
+            {
+              "type": "Figure",
+              "props": { "kind": "table", "label": "{@article.table.label}", "caption": "{@article.table.caption}", "note": "{@article.table.note}" },
+              "children": [
+                {
+                  "id": "results",
+                  "type": "Table",
+                  "props": {
+                    "rows": "@article.results",
+                    "as": "r",
+                    "columns": [
+                      { "title": "{@w.col_result}", "text": "{@r.name}", "align": "left" },
+                      { "title": "{@w.col_points}", "text": "{@r.points}" },
+                      { "title": "{@w.col_largest}", "text": "{@r.largest}" },
+                      { "title": "{@w.col_limit}", "text": "{@r.limit}" },
+                      { "title": "{@w.col_says}", "text": "{@r.says}", "align": "left", "tone": "{@r.tone}" }
+                    ]
+                  },
+                  "on": { "click": [{ "do": "go", "to": "@event.row.opens" }] }
+                }
+              ],
+              "origin": "declared"
+            },
+            {
+              "type": "Figure",
+              "props": { "kind": "drawing", "label": "{@article.figure.label}", "caption": "{@article.figure.caption}" },
+              "children": [
+                {
+                  "id": "plot",
+                  "type": "Plot",
+                  "props": {
+                    "rows": "@scan",
+                    "x": "s",
+                    "limit": "{@dataset.limit}",
+                    "series": [{ "name": "{@w.line_fine}", "field": "residual" }, { "name": "{@w.line_coarse}", "field": "residual", "every": 2 }]
+                  },
+                  "on": { "point": [{ "do": "select", "point": "@event.i" }] }
+                }
+              ],
+              "origin": "computed"
+            },
+            { "type": "Paragraph", "props": { "pieces": "@article.shared" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } }
+          ]
+        },
+        {
+          "id": "limits",
+          "type": "Section",
+          "props": { "number": "4", "title": "{@w.limits}" },
+          "children": [
+            { "type": "Paragraph", "props": { "pieces": "@article.limits" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } },
+            { "type": "Paragraph", "props": { "pieces": "@article.late" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } }
+          ]
+        },
+        {
+          "id": "sources",
+          "type": "Section",
+          "props": { "number": "5", "title": "{@w.references_title}" },
+          "children": [
+            { "type": "References", "props": { "items": "@article.references" }, "on": { "click": [{ "do": "go", "to": "@event.item.opens" }] } }
+          ]
+        },
+        { "type": "Notes", "props": { "items": "@article.notes" } },
+        {
+          "id": "lens",
+          "type": "CodeLens",
           "children": [
             {
               "type": "Repeat",
-              "props": { "over": "@claim.balance", "as": "b" },
+              "props": { "over": "@claim.lens", "as": "l" },
               "template": [
                 {
-                  "type": "Row",
-                  "props": { "style": "line", "wrap": true },
-                  "children": [
-                    { "type": "Pill", "props": { "text": "{@b.role}", "tone": "{@b.tone}" } },
-                    { "type": "Text", "props": { "text": "{@b.text}", "style": "small" } },
-                    {
-                      "type": "Token",
-                      "props": { "text": "{@b.id}", "color": "{@b.color}" },
-                      "on": { "click": [{ "do": "select", "id": "@b.id" }, { "do": "hover", "id": "@b.id" }] }
-                    },
-                    { "type": "Spacer" },
-                    { "type": "OriginBadge", "props": { "origin": "{@b.origin}", "source": "{@b.source}" } }
-                  ]
-                },
-                { "type": "Text", "props": { "text": "{@b.run} · {@b.coverage}", "style": "small", "tone": "muted" } }
+                  "type": "Button",
+                  "props": { "label": "{@l.text}", "variant": "link", "hint": "{@l.hint|maybe}" },
+                  "on": { "click": [{ "do": "run", "commands": "@l.do" }] }
+                }
               ]
             },
             {
-              "id": "shared",
-              "type": "Notice",
-              "props": { "tone": "warn", "icon": "alert", "caption": "{@w.shared_caption}", "title": "{@w.shared}", "text": "{@claim.shared.text}" },
-              "origin": "computed"
-            },
-            { "type": "Text", "props": { "text": "{@w.nobody_has_judged_version}", "style": "small", "tone": "muted" }, "origin": "static" },
-            {
-              "id": "review",
+              "id": "seen",
               "type": "Button",
-              "props": { "label": "{@w.review}", "variant": "link" },
-              "on": { "click": [{ "do": "open", "doc": "Review", "select": { "id": "@claim.id" } }] }
+              "props": { "label": "{@w.seen}", "variant": "link" },
+              "on": { "click": [{ "do": "show", "panel": "history" }] },
+              "origin": "simulated"
             }
           ],
-          "origin": "declared",
+          "origin": "computed",
           "plan": {
             "phase": "S3",
             "status": "planned",
-            "pulse": "src/solution/evidence.rs ReviewGraph; src/solution/relations.rs",
-            "note": "Evidence listed with origin and coverage. Never summed: shared inputs make two runs one piece of evidence."
+            "pulse": "src/solution/relations.rs; src/solution/experiment/lineage.rs ViewOverlap; ui/src/solution/visits.rs",
+            "note": "CodeLens: supports (with how many are independent), challenges, coverage, revisions, last visit seen."
           }
         }
-      ],
-      "origin": "static",
-      "plan": {
-        "phase": "S3",
-        "status": "planned",
-        "pulse": "ui/src/solution/board/document.rs; ui/src/solution/drafts.rs; docs/CLAIM-DRAFTS.md",
-        "note": "Claim editor: header with the derived status and its why, CodeLens, structured fields (statement, quantifier and scope, criterion, assumptions), evidence balance."
-      }
+      ]
     }
   ],
   "parts": {
-    "qualifier": {
-      "props": { "q": "value" },
-      "view": [
-        { "type": "Pill", "props": { "text": "{@q.label}", "tone": "{@q.tone}" } },
-        { "type": "Text", "props": { "text": "{@q.text}", "style": "small", "tone": "muted" } },
-        { "type": "OriginBadge", "props": { "origin": "{@q.origin}", "source": "{@q.source}" } }
-      ]
-    },
-    "timing": {
-      "props": { "timing": "value" },
-      "view": [
-        { "type": "Pill", "props": { "text": "{@timing.label}", "tone": "{@timing.tone}" } },
-        { "type": "OriginBadge", "props": { "origin": "{@timing.origin}", "source": "{@timing.source}" } }
-      ]
-    },
     "impact": {
       "view": [
         {

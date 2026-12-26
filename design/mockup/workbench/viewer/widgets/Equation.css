@@ -1,0 +1,2 @@
+.equation { display: flex; justify-content: center; position: relative; padding: var(--space-xs) 0; color: var(--text); }
+.equation-number { position: absolute; right: 0; color: var(--text_3); }
