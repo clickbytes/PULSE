@@ -68,17 +68,31 @@ fn lines(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row], declared: &[Declared]) {
             .as_ref()
             .filter(|_| row.local.is_none())
             .map(|view| format!("{} {view} · {}", l.t("View", "Widok"), group_title(b, row)));
+        // The name gets the room first: what is said about the check gives way, and the result
+        // goes under the name when the two do not stand on one line.
+        let name = first.as_deref().unwrap_or(name);
+        let width = |words: &str, size: f32| {
+            let font = egui::FontId::proportional(size);
+            let painter = ui.painter();
+            let galley = painter.layout_no_wrap(words.to_owned(), font, theme::TEXT_2());
+            galley.size().x + 8.0
+        };
+        // What the row takes beside its words: the margins and the sign.
+        let room = ui.available_width() - 60.0 - width(name, 13.0);
+        let beside = width(result, 12.0) <= room;
+        let kind = width(result, 12.0) + width(when, 11.0) <= room;
         let item = CheckItem {
             level: 0,
             open: None,
             sign: Some(sign),
-            name: first.as_deref().unwrap_or(name),
-            kind: when,
-            detail: result,
+            name,
+            kind: if kind { when.as_str() } else { "" },
+            detail: if beside { result.as_str() } else { "" },
             label: &label,
             selected: picked == Some(index),
             acts: true,
-            wrap: false,
+            // A name too long for a row of its own is shown on two lines.
+            wrap: !beside,
         };
         // A scope of its own: the body below takes the scope of the row.
         let id = row.id(Panel::Results);
@@ -94,6 +108,11 @@ fn lines(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row], declared: &[Declared]) {
                 ui.data_mut(|data| data.insert_temp(slot, id));
             }
             ui.ctx().request_repaint();
+        }
+        if !beside {
+            inset(ui, |ui| {
+                ui.weak(result);
+            });
         }
     }
     for index in others {

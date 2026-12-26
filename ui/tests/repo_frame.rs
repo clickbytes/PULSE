@@ -26,7 +26,7 @@ fn with_the_switch_off_the_old_window_is_drawn() {
 
 #[test]
 fn the_fixture_stands_in_the_new_places() {
-    let w = open(WIDE);
+    let mut w = open(WIDE);
     assert_eq!(all_places(&w), [true; 3]);
     assert!(!w.has("Explorer (Ctrl+B)"), "the old rail is gone");
     assert!(w.has("Records panel"));
@@ -39,8 +39,15 @@ fn the_fixture_stands_in_the_new_places() {
     assert!(history.left() > queue.left());
     assert!((history.top() - queue.top()).abs() < 1.0);
     assert!(at(&w, "11 shown of 11").top() > queue.top());
-    // The Inspector on the right.
-    assert!(at(&w, "Hide panel · Details").left() > WIDE.x * 2.0 / 3.0);
+    // The Inspector stands as Details, on the right: empty at first, then with the record chosen.
+    let right = WIDE.x * 2.0 / 3.0;
+    assert!(at(&w, "Hide panel · Details").left() > right);
+    assert!(at(&w, "Inspector preview").left() > right);
+    w.select("Q-0003");
+    w.h.run();
+    assert!(!w.has("Inspector preview"));
+    assert!(at(&w, "Open in tab").left() > right);
+    assert!(at(&w, "Show relations").left() > right);
 }
 
 #[test]

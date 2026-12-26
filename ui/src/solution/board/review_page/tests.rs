@@ -39,13 +39,14 @@ fn nothing_is_chosen_and_no_button_acts_until_everything_is() {
     let form = Form::default();
     assert_eq!(form.missing(EN, "").len(), 5);
     assert!(form.record().is_empty());
-    let sentence = form.saves(EN);
+    assert_eq!(form.saves(EN), None, "no sentence with gaps in it");
+    let missing = form.missing(EN, "Ada");
     for part in [
-        "(what your signature means: not chosen)",
-        "(nothing chosen to look at)",
-        "(finding not chosen)",
+        "what your signature means",
+        "what you looked at",
+        "whether you found a mistake",
     ] {
-        assert!(sentence.contains(part), "{sentence}");
+        assert!(missing.contains(&part), "{missing:?}");
     }
     let reason_only = Form {
         reason: "because".into(),
@@ -64,7 +65,7 @@ fn the_saved_record_holds_what_the_sentence_says() {
     let ids = ("t".into(), "a".into(), "f".into());
     let form = complete();
     assert_eq!(
-        form.saves(EN),
+        form.saves(EN).as_deref().unwrap_or_default(),
         "Clicking a button saves: you checked the original data, the calculation, found no mistake, together with your reason, your name and your choice of button."
     );
     let Some(Action::Assess {
@@ -124,7 +125,8 @@ fn the_card_shows_the_row_the_history_file_and_the_check() {
     assert_eq!(card.original.matches, Some(true));
     assert!(card.original.header.contains("17 rows"));
     let row = card.original.rows.iter().find(|row| row.here).unwrap();
-    assert!(row.text.contains("1.0160212182758726"), "{}", row.text);
+    assert!(row.text.contains("measured 1.01602 "), "{}", row.text);
+    assert!(row.exact.contains("1.0160212182758726"), "{}", row.exact);
     assert!(card.original.rows.iter().all(|row| row.page.is_some()));
     assert!(card
         .log
@@ -169,7 +171,7 @@ fn an_outdated_judgement_keeps_the_old_answer_next_to_the_new_one() {
 }
 
 const COUNT: &str = "Count this result against the claim";
-const FROZEN: &str = "measured 1.0160212182758726";
+const FROZEN: &str = "measured 1.01602 ";
 
 #[test]
 fn after_the_data_changed_the_judgement_shows_and_stores_what_was_checked() {
@@ -279,6 +281,7 @@ fn a_study_that_did_not_load_is_not_said_to_have_removed_the_claim() {
         .iter()
         .all(|line| line.change != Change::Removed));
     assert!(card.frozen.unwrap().contains(FROZEN));
+    assert!(card.frozen_exact.contains("1.0160212182758726"));
 }
 
 #[test]

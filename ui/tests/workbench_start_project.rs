@@ -27,6 +27,15 @@ fn open(
     change: impl FnOnce(&mut Value),
     unmapped: &[&str],
 ) -> (tempfile::TempDir, PathBuf, Window) {
+    open_over(change, unmapped, None)
+}
+
+/// As `open`, with one repository read from another folder.
+fn open_over(
+    change: impl FnOnce(&mut Value),
+    unmapped: &[&str],
+    moved: Option<(&str, &Path)>,
+) -> (tempfile::TempDir, PathBuf, Window) {
     let examples = root().join("docs/examples/experiments");
     let mut lab: Value =
         serde_json::from_slice(&fs::read(examples.join("history.solution.json")).unwrap()).unwrap();
@@ -44,6 +53,9 @@ fn open(
                 .iter()
                 .any(|listed| listed["id"] == repo.as_str())
     });
+    if let Some((repo, folder)) = moved {
+        mapping.get_mut(repo).unwrap().path = folder.to_owned();
+    }
     let temp = tempfile::tempdir().unwrap();
     let manifest = temp.path().join("lab.solution.json");
     let map = temp.path().join("local.json");
@@ -158,7 +170,8 @@ fn counter(h: &Window, words: &str) -> usize {
     let found: Vec<usize> = h
         .query_all_by_label_contains(words)
         .filter_map(|node| {
-            let label = node.accesskit_node().label()?;
+            let node = node.accesskit_node();
+            let label = node.label().or_else(|| node.value())?;
             label.strip_suffix(words)?.trim().parse().ok()
         })
         .collect();
@@ -260,7 +273,16 @@ fn where_you_left_off_says_the_claim_and_lists_the_open_pages_without_start() {
 
 #[test]
 fn a_saved_point_is_named_and_its_row_goes_with_the_page() {
-    let (_temp, manifest, mut h) = demo();
+    // SYNAPSE reads a copy of its data, which the test then changes.
+    let data = tempfile::tempdir().unwrap();
+    for name in ["manifest.json", "synapse.csv"] {
+        fs::copy(
+            root().join("fixtures/synapse").join(name),
+            data.path().join(name),
+        )
+        .unwrap();
+    }
+    let (_temp, _, mut h) = open_over(|_| {}, &[], Some(("synapse-data", data.path())));
     project(&mut h, 1);
     activate(&mut h, "S002: took 16 ms, allowed 12 ms");
     h.get_by_label("Tab · Measurements · S002");
@@ -269,14 +291,18 @@ fn a_saved_point_is_named_and_its_row_goes_with_the_page() {
     // Among the open pages in the words of its tab, and again under "Recent".
     assert_eq!(links(&h, "Measurements · S002"), 2);
 
-    let mut lab: Value = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
-    no_synapse_experiment(&mut lab);
-    fs::write(&manifest, serde_json::to_vec(&lab).unwrap()).unwrap();
+    // The data no longer fit their description, so the point's page goes with the next read.
+    let csv = data.path().join("synapse.csv");
+    let mut rows = fs::read_to_string(&csv).unwrap();
+    rows.push('\n');
+    fs::write(&csv, rows).unwrap();
     h.key_press(Key::F5);
     h.step();
     for _ in 0..600 {
         h.step();
-        if h.query_by_label("Tab · Measurements · S002").is_none()
+        // The tabs are not drawn while the files are read.
+        if h.query_by_label("Tab · Start").is_some()
+            && h.query_by_label("Tab · Measurements · S002").is_none()
             && h.query_by_label("Reading…").is_none()
         {
             break;
@@ -359,14 +385,14 @@ fn a_project_without_experiments_is_not_called_unreadable() {
 /// Selects the tree row and counts the places in Details that say its name.
 fn said_in_details(h: &mut Window, row: &str) -> usize {
     h.query_all_by_role_and_label(Role::Button, row)
-        .find(|node| node.rect().right() <= PAGE.start)
+        .find(|node| node.rect().center().x < PAGE.start)
         .unwrap_or_else(|| panic!("No tree row {row}"))
         .focus();
     h.run();
     h.key_press(Key::Enter);
     h.run();
     h.query_all_by_label(row)
-        .filter(|node| node.rect().left() >= PAGE.end)
+        .filter(|node| node.rect().center().x > PAGE.end)
         .count()
 }
 

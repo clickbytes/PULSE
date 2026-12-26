@@ -48,6 +48,7 @@ fn line(change: Change, text: String) -> Line {
         change,
         text,
         detail: None,
+        exact: None,
         aside: false,
     }
 }
@@ -130,6 +131,7 @@ fn input_lines(
                     change: change_kind,
                     text,
                     detail: Some(detail),
+                    exact: None,
                     aside: false,
                 });
             }
@@ -183,6 +185,7 @@ fn input_lines(
                 )
                 .into(),
             detail: Some(reason.clone()),
+            exact: None,
             aside: false,
         }),
         Recomputed::NotComputed => {}
@@ -312,14 +315,17 @@ pub(super) fn claim_lines(
             Method::ExpV1 => l.t("recalculated by PULSE", "przeliczone przez PULSE"),
             Method::BudgetV1 => l.t("compared by PULSE", "porównane przez PULSE"),
         };
-        changes.push(line(
-            Change::Checked,
+        let (short, exact) = cells(l, frozen.input());
+        let said = |values: String| {
             format!(
-                "{} {sample}: {} ({difference})",
-                l.t("Point", "Punkt"),
-                cells(l, frozen.input())
-            ),
-        ));
+                "{} {sample}: {values} ({difference})",
+                l.t("Point", "Punkt")
+            )
+        };
+        changes.push(Line {
+            exact: Some(said(exact)),
+            ..line(Change::Checked, said(short))
+        });
     }
     // What disagrees is what the person is here to judge.
     declared.sort_by_key(|result| result.role != "challenges");

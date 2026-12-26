@@ -15,6 +15,8 @@ const HEIGHT: f32 = 900.0;
 const STATUS_LINE: f32 = 22.0;
 /// Right of this stand the pages: the rail and the left panel end before it.
 const LEFT_PANEL_END: f32 = 380.0;
+/// Right of this stands Details.
+const DETAILS_LEFT: f32 = 1440.0 - 320.0;
 const CLAIM: &str = "C-017@2";
 const CLAIM_TAB: &str = "Claim tab · C-017@2";
 const HISTORY_TAB: &str = "Tab · History of claim C-017";
@@ -160,11 +162,19 @@ fn count(h: &Window, label: &str) -> usize {
     h.query_all_by_label(label).count()
 }
 
+/// How often the words stand left of Details: on the page or on a card over it. Details follows
+/// the selected row and words the same things.
+fn beside_details(h: &Window, label: &str) -> usize {
+    h.query_all_by_label(label)
+        .filter(|node| node.rect().center().x < DETAILS_LEFT)
+        .count()
+}
+
 /// What stands on the page itself: right of the left panel, left of Details, above the status line.
 fn on_page<'a>(h: &'a Window, label: &'a str) -> Vec<Rect> {
     h.query_all_by_label(label)
         .map(|node| node.rect())
-        .filter(|rect| rect.left() >= LEFT_PANEL_END && rect.left() < 1440.0 - 320.0)
+        .filter(|rect| rect.left() >= LEFT_PANEL_END && rect.left() < DETAILS_LEFT)
         .filter(|rect| rect.center().y < HEIGHT - STATUS_LINE)
         .collect()
 }
@@ -250,7 +260,12 @@ fn on_this_page_lists_six_parts_and_the_other_cards_stay() {
         "Where it is used",
         "For and against · declared findings",
     ] {
-        assert!(!on_page(&h, card).is_empty(), "{card}");
+        // The later cards start below the first screen, so their height is not asked for.
+        let drawn = h.query_all_by_label(card).any(|node| {
+            let left = node.rect().left();
+            (LEFT_PANEL_END..DETAILS_LEFT).contains(&left)
+        });
+        assert!(drawn, "{card}");
     }
 }
 
@@ -321,19 +336,28 @@ fn a_claim_waiting_only_for_a_point_keeps_its_status() {
 fn a_result_card_keeps_its_rows_and_draws_its_whole_title() {
     let lab = unchanged();
     let mut h = on_claim(&lab);
-    let before = [count(&h, "Version"), count(&h, "Status")];
+    let rows = [
+        "Version",
+        "Status",
+        "no version",
+        "Disagrees with claim C-017, version 2",
+    ];
+    let before = rows.map(|row| beside_details(&h, row));
     open_card(&mut h, "F-057");
-    assert_eq!(count(&h, "Version"), before[0] + 1);
-    assert_eq!(count(&h, "Status"), before[1] + 1);
-    h.get_by_label("no version");
-    h.get_by_label("Disagrees with claim C-017, version 2");
+    assert_eq!(
+        rows.map(|row| beside_details(&h, row)),
+        before.map(|n| n + 1)
+    );
     assert!(h.query_by_label("Connected to").is_none());
     assert_eq!(count(&h, DECIDE), 0);
     let title = h
         .query_all_by_label_contains("Point S013, view fine: ")
-        .find(|node| node.accesskit_node().role() == Role::Label)
+        .find(|node| {
+            node.accesskit_node().role() == Role::Label && node.rect().center().x < DETAILS_LEFT
+        })
         .expect("the title of the card");
-    let words = title.accesskit_node().label().unwrap();
+    // A text's words are its value; only a control has them as its label.
+    let words = title.accesskit_node().value().expect("the words");
     assert!(words.ends_with("over the limit"), "{words}");
     // A cut title keeps its words for a screen reader, so only its height shows that all is drawn.
     assert!(title.rect().height() > 24.0, "one line: {:?}", title.rect());

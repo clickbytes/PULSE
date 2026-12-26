@@ -302,7 +302,9 @@ fn a_command_has_its_name_its_second_line_and_its_sign() {
         "Reads the lab's files again"
     ));
     let compare = row(&h, "Palette · Compare · C-017@2");
+    // SYNAPSE's row, which would read the same, is not listed: no project to tell apart.
     assert!(says(&h, compare, "Opens the comparison page"));
+    assert!(!says(&h, compare, "SEED · "), "{:?}", words(&h, compare));
 
     let panels = [
         "Palette · Show the lab",
@@ -319,6 +321,16 @@ fn a_command_has_its_name_its_second_line_and_its_sign() {
     }
     // The comparison is what is done here, so it has the branch, as what changed does.
     assert_eq!(sign(&h, compare), signs[2]);
+
+    // Typed, both are listed, and each names its project.
+    type_text(&mut h, "compare");
+    let twins = named(&h, "Palette · Compare · C-017@2");
+    assert_eq!(twins.len(), 2, "{:?}", rows(&h));
+    for project in ["SEED", "SYNAPSE"] {
+        let line = format!("{project} · Opens the comparison page");
+        let found = twins.iter().filter(|row| says(&h, **row, &line)).count();
+        assert_eq!(found, 1, "{line}");
+    }
 }
 
 #[test]
@@ -570,7 +582,11 @@ fn the_head_of_where_used_folds_the_results_and_keeps_its_count() {
     let mut h = find_c017();
     let summary = h
         .query_all_by_label_contains("references in")
-        .find_map(|node| node.accesskit_node().label())
+        // A plain line of words holds them as its value.
+        .find_map(|node| {
+            let node = node.accesskit_node();
+            node.label().or_else(|| node.value())
+        })
         .expect("the summary");
     let count = summary
         .split(" references")
@@ -597,4 +613,46 @@ fn the_head_of_where_used_folds_the_results_and_keeps_its_count() {
     h.get_by_label(HEAD).click();
     h.run();
     assert!(has(&h, "references in"));
+}
+
+#[test]
+fn the_parts_mode_shows_its_hint_and_a_sign_for_each_part() {
+    const HINT: &str =
+        "Type to search. Start with > for commands, @ for parts of this page, : for points.";
+    let mut h = demo();
+    open_claim(&mut h);
+    search_box(&mut h, "@");
+    assert_eq!(field(&h), "");
+    assert!(painted(&h).iter().any(|(text, ..)| text == HINT));
+
+    let listed = rows(&h);
+    assert!(listed.len() > 1, "{listed:?}");
+    let signs: Vec<_> = listed.iter().map(|(_, rect)| sign(&h, *rect)).collect();
+    for (index, one) in signs.iter().enumerate() {
+        assert!(!signs[..index].contains(one), "{}", listed[index].0);
+    }
+}
+
+#[test]
+fn the_checks_of_where_used_are_on_screen_without_scrolling() {
+    let h = find_c017();
+    let in_left = |rect: Rect| rect.left() > 60. && rect.right() < LEFT_PANEL_END;
+    // The line at the foot of the window: nothing under its top is on screen.
+    let foot = h
+        .query_all_by_label_contains("folders found")
+        .map(|node| node.rect().top())
+        .fold(0., f32::max);
+    let head = h
+        .query_all_by_label("Checks")
+        .find(|node| node.accesskit_node().role() == Role::Label && in_left(node.rect()))
+        .expect("the group of checks")
+        .rect();
+    assert!(head.bottom() <= foot, "{head:?} under {foot}");
+    let first = h
+        .query_all_by_role(Role::Link)
+        .map(|node| node.rect())
+        .filter(|rect| in_left(*rect) && rect.top() >= head.bottom())
+        .min_by(|a, b| a.top().total_cmp(&b.top()))
+        .expect("a check under the head");
+    assert!(first.bottom() <= foot, "{first:?} under {foot}");
 }

@@ -1625,10 +1625,12 @@ impl Studio {
             .unwrap_or_else(|| pages::native_page(&current));
         if palette.is_open() {
             if workbench.palette_items.is_empty() {
-                workbench.palette_items = pages::palette_items(w, l, &current, &selected);
+                // The page in front, not `current`: opening a tab does not move that one.
                 let front = active_tab
                     .clone()
                     .unwrap_or_else(|| pages::native_page(&current));
+                let here = pages::context(w, &front, &current);
+                workbench.palette_items = pages::palette_items(w, l, &here, &selected);
                 let page = match &front {
                     Page::Claim(key) => key.resolve(w).map(|experiment| {
                         let alias = &experiment.evaluation.claim.alias;

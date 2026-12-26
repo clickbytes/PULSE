@@ -412,11 +412,13 @@ fn the_code_on_a_row_opens_that_result() {
 
 #[test]
 fn the_tested_hypothesis_opens_what_the_map_opens() {
+    // A record file is named by a letter and four digits, so the history tests such a name here.
     let mut h = changed_lab(|data| {
-        fs::create_dir(data.join("hypotheses")).unwrap();
+        edit_history(data, |history| history["relations"][2][2] = "H-0001".into());
+        fs::create_dir(data.join("questions")).unwrap();
         fs::write(
-            data.join("hypotheses/H-03.md"),
-            "---\nid: H-03\ntitle: One parameter\n---\n\n## Statement\n\nOne parameter.\n",
+            data.join("questions/H-0001.md"),
+            "---\nid: H-0001\n---\n\n## Statement\n\nOne parameter.\n",
         )
         .unwrap();
     });
@@ -424,7 +426,7 @@ fn the_tested_hypothesis_opens_what_the_map_opens() {
     activate(&mut h, NARROW);
     expect(&mut h, IMPACT_TITLE);
     let before = tabs(&h);
-    press_link(&mut h, "H-03");
+    press_link(&mut h, "H-0001");
     let from_row: Vec<_> = tabs(&h)
         .into_iter()
         .filter(|tab| !before.contains(tab))
@@ -434,7 +436,7 @@ fn the_tested_hypothesis_opens_what_the_map_opens() {
     activate(&mut h, CLAIM_TAB);
     activate(&mut h, "Where is this used?");
     expect(&mut h, "Results and data");
-    press_thing(&mut h, "H-03");
+    press_thing(&mut h, "H-0001");
     // The same page: its tab is chosen again and no other is added.
     assert_eq!(tabs(&h).len(), before.len() + 2);
     let chosen = h.get_by_label(&from_row[0]).accesskit_node().toggled();
@@ -620,11 +622,11 @@ fn what_affects_what_joins_the_data_to_each_result_through_its_run() {
 
 #[test]
 fn a_result_that_disagrees_is_said_so_on_the_map_and_below_it() {
-    let mut h = demo(1440.0, 1200.0);
+    let mut h = demo(1440.0, 2000.0);
     open_map(&mut h);
     one(&h, "disagrees");
-    assert!(h.query_by_label("challenges").is_none());
-    assert!(h.query_by_label_contains("· challenges").is_none());
+    assert!(on_page(&h, "challenges").is_empty());
+    assert!(lines(&h).iter().all(|line| !line.ends_with("· challenges")));
 }
 
 #[test]

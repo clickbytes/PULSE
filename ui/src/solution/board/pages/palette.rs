@@ -189,6 +189,7 @@ pub(in crate::solution::board) fn palette_items(
                 shown.project = Some(project.to_owned());
                 shown.name = name.map(str::to_owned);
                 shown.elsewhere = elsewhere;
+                shown.beside_twin = compares && !elsewhere && front.is_some();
                 if let Some(about) = command_shown(&Action::OpenProjected(page.clone()), "", l) {
                     shown.about = about.about;
                 }

@@ -39,7 +39,7 @@ pub(super) fn show(
         .filter(|experiment| experiment.node == project)
         .collect();
     let mut choice = None;
-    question(ui, l, w, project);
+    question(ui, l, w, project, &mut choice);
     claimed(ui, l, w, project, &experiments, &mut choice);
     let said = only_points_wait(rows, project, &experiments);
     if said {
@@ -59,12 +59,30 @@ pub(super) fn show(
     });
     if !said {
         for experiment in &experiments {
+            if points_wait(rows, project, experiment) {
+                continue;
+            }
             ui.push_id(("over", &experiment.id), |ui| {
                 over(ui, l, experiment, &mut choice)
             });
         }
     }
     choice
+}
+
+/// Whether every point over the limit is already a row of "Needs your decision".
+fn points_wait(rows: &[problems::Row], project: &str, experiment: &Experiment) -> bool {
+    let shown: BTreeSet<_> = rows
+        .iter()
+        .filter(|row| row.projects.contains(project))
+        .filter(|row| row.family != problems::Family::Record)
+        .take(DECISIONS)
+        .map(|row| row.id.as_str())
+        .collect();
+    let samples = experiment.evaluation.samples.iter();
+    samples
+        .filter(|(_, sample)| sample.exceeds)
+        .all(|(id, _)| shown.contains(format!("over:{}:{id}", experiment.id).as_str()))
 }
 
 /// Whether there are points over the limit and nothing else waits for a decision: the points
@@ -148,7 +166,13 @@ fn exact(ui: &mut Ui, words: &str) {
     ui.add(egui::Label::new(egui::RichText::new(words).strong()).wrap());
 }
 
-fn question(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) {
+pub(super) fn question(
+    ui: &mut Ui,
+    l: Lang,
+    w: &SolutionView,
+    project: &str,
+    choice: &mut Option<Choice>,
+) {
     let mut asked = BTreeSet::new();
     for reference in &w.manifest.experiments {
         let note = reference.lineage.as_ref();
@@ -168,6 +192,11 @@ fn question(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) {
         exact(ui, &question.text);
         if let Some(words) = &question.summary {
             ui.weak(words);
+        }
+        let target = TreeTarget::Question(reference.id.clone());
+        if let Some(page) = explorer::open_page(w, &target) {
+            let words = format!("{} {}", l.t("Question", "Pytanie"), question.id);
+            link(ui, &words, page, choice);
         }
     }
 }

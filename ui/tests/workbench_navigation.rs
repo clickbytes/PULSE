@@ -126,7 +126,7 @@ fn start_lab_and_project_reach_the_exact_finding_and_run() {
     h.run();
     use egui::accesskit::Role;
     assert!(h
-        .query_all_by_label("Q-grid")
+        .query_all_by_label("Question Q-grid")
         .any(|node| node.accesskit_node().role() == Role::Link));
     h.query_all_by_label("F-057")
         .find(|node| node.accesskit_node().role() == Role::Link)

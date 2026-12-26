@@ -151,7 +151,7 @@ fn snapshot_workbench_tree_unmapped() {
         .expect("SYNAPSE binding tree row")
         .focus();
     h.run();
-    h.get_by_label("Source is not mapped");
+    h.get_by_label("No folder is chosen for synapse-data yet. Show PULSE where it is.");
     toggle_origin(&mut h);
     h.get_by_label("synapse · synapse-data / .");
     toggle_origin(&mut h);

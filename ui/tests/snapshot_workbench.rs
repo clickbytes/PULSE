@@ -58,17 +58,19 @@ fn snapshot_workbench_needs_attention() {
     expect(&mut h, "Needs your decision");
     activate(&mut h, OVER_LIMIT);
     expect(&mut h, "Tab · Measurements · S013");
+    scroll_bottom_list_to_top(&mut h);
     capture_workbench(&mut h, "workbench_needs_attention_1440");
 }
 
 #[test]
 fn snapshot_workbench_point_trust() {
     let mut h = demo();
-    open_point(&mut h);
+    open_point_by_code(&mut h);
     // "About this item" starts open and "Can I rely on this?" folded; each head turns its part.
     toggle_in_details(&mut h, "About this item");
     toggle_in_details(&mut h, "Can I rely on this?");
     expect(&mut h, "How many measurements?");
+    details_say(&h, "Point in SEED");
     capture_workbench(&mut h, "workbench_point_trust_1440");
 }
 
@@ -105,6 +107,8 @@ fn snapshot_workbench_review() {
     let mut h = open(&p.mapping, WIDE, "Palette");
     open_claim(&mut h);
     open_review(&mut h, &p.database);
+    pick_claim_beside_review(&mut h);
+    details_say(&h, "Claim · SEED");
     capture_workbench(&mut h, "workbench_review_1440");
 }
 
@@ -114,6 +118,7 @@ fn snapshot_workbench_review_filled() {
     let mut h = open(&p.mapping, WIDE, "Palette");
     open_claim(&mut h);
     open_review(&mut h, &p.database);
+    pick_claim_beside_review(&mut h);
     hide_bottom_panel(&mut h);
     for choice in [
         "the original data",
@@ -128,7 +133,7 @@ fn snapshot_workbench_review_filled() {
         "Why? (required)",
         "Point S013 is above the declared limit.",
     );
-    scroll_page_to_top(&mut h);
+    details_say(&h, "Claim · SEED");
     capture_workbench(&mut h, "workbench_review_filled_1440");
 }
 
@@ -208,7 +213,7 @@ fn snapshot_workbench_lab() {
 #[test]
 fn snapshot_workbench_project_seed() {
     let mut h = demo();
-    open_project(&mut h, 0);
+    open_project(&mut h, "SEED");
     hide_bottom_panel(&mut h);
     capture_workbench(&mut h, "workbench_project_seed_1440");
 }
@@ -216,33 +221,36 @@ fn snapshot_workbench_project_seed() {
 #[test]
 fn snapshot_workbench_project_synapse() {
     let mut h = demo();
-    open_project(&mut h, 1);
+    open_project(&mut h, "SYNAPSE");
     click(&mut h, "Collapse SEED");
+    if has(&h, "Expand SYNAPSE") {
+        click(&mut h, "Expand SYNAPSE");
+    }
     expect(&mut h, "Collapse SYNAPSE");
     hide_bottom_panel(&mut h);
     capture_workbench(&mut h, "workbench_project_synapse_1440");
 }
 
 #[test]
-fn snapshot_workbench_project_unmapped() {
+fn snapshot_workbench_state_missing() {
     let mut mapping = demo_mapping();
     assert!(mapping.remove("synapse-data").is_some());
     let mut h = open(&mapping, WIDE, "1 of 2 folders found");
     // With a folder unmapped the window opens on the setup page.
     click(&mut h, "Research");
-    open_project(&mut h, 1);
-    capture_workbench(&mut h, "workbench_project_unmapped_1440");
+    open_project(&mut h, "SYNAPSE");
+    capture_workbench(&mut h, "workbench_state_missing_1440");
 }
 
 /// The folder of SYNAPSE is set and no longer there.
 #[test]
-fn snapshot_workbench_state_missing() {
+fn snapshot_workbench_project_unmapped() {
     let mut mapping = demo_mapping();
     // Inside the checkout, so that the picture shows it without the folder of this computer.
     mapping.get_mut("synapse-data").unwrap().path = root().join("fixtures/synapse-moved-away");
     let mut h = open(&mapping, WIDE, "1 of 2 folders found");
     click(&mut h, "Research");
-    open_project(&mut h, 1);
+    open_project(&mut h, "SYNAPSE");
     click(&mut h, "Collapse SEED");
     if has(&h, "Expand SYNAPSE") {
         click(&mut h, "Expand SYNAPSE");
@@ -250,7 +258,7 @@ fn snapshot_workbench_state_missing() {
     hide_bottom_panel(&mut h);
     focus_tree_row(&mut h, "synapse-data");
     expect(&mut h, "Find the folder…");
-    capture_workbench(&mut h, "workbench_state_missing_1440");
+    capture_workbench(&mut h, "workbench_project_unmapped_1440");
 }
 
 #[test]
@@ -271,6 +279,9 @@ fn snapshot_workbench_framework() {
     palette(&mut h, "How the window is built");
     expect(&mut h, "Contexts");
     hide_bottom_panel(&mut h);
+    seed_claim(&h).focus();
+    settle(&mut h);
+    details_say(&h, "Claim · SEED");
     capture_workbench(&mut h, "workbench_framework_1440");
 }
 
@@ -319,6 +330,9 @@ fn snapshot_workbench_help() {
     open_claim(&mut h);
     press(&mut h, Modifiers::NONE, Key::F1);
     expect(&mut h, "What do these words mean?");
+    seed_claim(&h).focus();
+    settle(&mut h);
+    details_say(&h, "Claim · SEED");
     capture_workbench(&mut h, "workbench_help_1440");
 }
 
@@ -331,7 +345,7 @@ fn snapshot_workbench_what_changed() {
 }
 
 #[test]
-fn snapshot_workbench_hover() {
+fn snapshot_workbench_state_hover() {
     let mut h = demo();
     open_claim(&mut h);
     expect(&mut h, "F-057");
@@ -346,13 +360,13 @@ fn snapshot_workbench_hover() {
         has(&h, "Exact words"),
         "no card under the pointer at {at:?}"
     );
-    h.snapshot("workbench_hover_1440");
+    h.snapshot("workbench_state_hover_1440");
 }
 
 /// The first screen of the claim with the bottom panel open and the card of the result that
 /// disagrees, rested on in the tree: no reference to it stands on this screen of the page.
 #[test]
-fn snapshot_workbench_state_hover() {
+fn snapshot_workbench_hover() {
     let mut h = demo();
     open_claim(&mut h);
     let at = tree_buttons(&h, "F-057")
@@ -362,7 +376,7 @@ fn snapshot_workbench_state_hover() {
         .center();
     rest_on(&mut h, at);
     assert!(has(&h, "Exact words"), "no card under the pointer");
-    h.snapshot("workbench_state_hover_1440");
+    h.snapshot("workbench_hover_1440");
 }
 
 #[test]
@@ -391,6 +405,7 @@ fn snapshot_workbench_start() {
     expect(&mut h, "Continue where you left off");
     seed_claim(&h).focus();
     settle(&mut h);
+    details_say(&h, "Claim · SEED");
     capture_workbench(&mut h, "workbench_start_1440");
 }
 
@@ -423,13 +438,14 @@ fn snapshot_workbench_datatype() {
 #[test]
 fn snapshot_workbench_peek() {
     let mut h = demo();
-    open_point(&mut h);
+    open_point_by_code(&mut h);
     // From the card of the tree row: the point stays selected and in Details.
     let at = seed_claim(&h).rect().center();
     rest_on(&mut h, at);
     h.get_by_label("Quick look").click();
     h.run();
     expect(&mut h, "Close quick look");
+    details_say(&h, "Point in SEED");
     capture_workbench(&mut h, "workbench_peek_1440");
 }
 
@@ -477,9 +493,10 @@ fn snapshot_workbench_review_reason() {
     let mut h = open(&p.mapping, WIDE, "Palette");
     open_claim(&mut h);
     open_review(&mut h, &p.database);
+    pick_claim_beside_review(&mut h);
     hide_bottom_panel(&mut h);
     type_into(&mut h, "Why?", "Point S013 is above the declared limit.");
-    scroll_page_to_top(&mut h);
+    details_say(&h, "Claim · SEED");
     capture_workbench(&mut h, "workbench_review_reason_1440");
 }
 
@@ -489,7 +506,9 @@ fn snapshot_workbench_review_raw() {
     let mut h = open(&p.mapping, WIDE, "Palette");
     open_claim(&mut h);
     open_review(&mut h, &p.database);
+    pick_claim_beside_review(&mut h);
     activate(&mut h, "Original data");
+    details_say(&h, "Claim · SEED");
     capture_workbench(&mut h, "workbench_review_raw_1440");
 }
 
@@ -499,7 +518,9 @@ fn snapshot_workbench_review_audit() {
     let mut h = open(&p.mapping, WIDE, "Palette");
     open_claim(&mut h);
     open_review(&mut h, &p.database);
+    pick_claim_beside_review(&mut h);
     activate(&mut h, "Change log");
+    details_say(&h, "Claim · SEED");
     capture_workbench(&mut h, "workbench_review_audit_1440");
 }
 

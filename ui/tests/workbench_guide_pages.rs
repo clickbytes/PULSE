@@ -241,6 +241,66 @@ fn a_deferred_review_stands_between_the_headline_and_the_note() {
     );
 }
 
+/// The nodes with this label on the page in the middle, from left to right.
+fn across(h: &Window, label: &str) -> Vec<Rect> {
+    let mut found: Vec<Rect> = h
+        .query_all_by_label(label)
+        .map(|node| node.rect())
+        .filter(|rect| rect.left() > 360.0 && rect.right() < 1125.0)
+        .collect();
+    found.sort_by(|a, b| a.left().total_cmp(&b.left()));
+    found
+}
+
+/// One in each of the three columns, all on one line.
+fn level(found: &[Rect], what: &str) {
+    assert_eq!(found.len(), 3, "{what}: {found:?}");
+    for pair in found.windows(2) {
+        assert!(
+            (pair[0].top() - pair[1].top()).abs() <= 1.0,
+            "{what}: {found:?}"
+        );
+        assert!(pair[0].right() <= pair[1].left(), "{what}: {found:?}");
+    }
+}
+
+#[test]
+fn the_three_follow_ups_read_row_by_row_with_the_pill_on_top() {
+    let mut h = followups();
+    click(&mut h, "Write to the AI");
+    write_into(&mut h, "Steering note", "Measure the baseline again");
+    click(&mut h, "Save note and show proposal");
+
+    let names = ["Points", "Baseline", "Limit", "Largest difference"];
+    let rows = names.map(|name| {
+        let found = across(&h, name);
+        level(&found, name);
+        found
+    });
+    let mut pills = across(&h, "Over the limit");
+    pills.extend(across(&h, "Planned"));
+    level(&pills, "pills");
+    for (column, pill) in pills.iter().enumerate() {
+        assert!(pill.bottom() <= rows[0][column].top(), "{pills:?}");
+    }
+    // The same order in every column, one close under the other.
+    for pair in rows.windows(2) {
+        for (above, below) in pair[0].iter().zip(&pair[1]) {
+            assert!((above.left() - below.left()).abs() <= 1.0, "{rows:?}");
+            let step = below.top() - above.top();
+            assert!(step > 0.0 && step <= 75.0, "{step} {rows:?}");
+        }
+    }
+    // A fact a follow-up does not have says so in its place.
+    assert_eq!(across(&h, "Previous").len(), 2);
+    assert_eq!(across(&h, "0.2%").len(), 3);
+    let unwritten = across(&h, "not written down");
+    assert_eq!(unwritten.len(), 2, "{unwritten:?}");
+    for one in unwritten {
+        assert!(one.left() >= rows[0][2].left() - 1.0, "{one:?}");
+    }
+}
+
 // The counter on the tab "AI at work".
 
 /// The words painted inside one tab; a reader of the screen does not hear the number.
@@ -351,6 +411,50 @@ fn help_and_the_guide_write_the_backslash_key_as_a_sign() {
 }
 
 // How the window is built.
+
+/// Is there one filled box that holds all of `inside` and does not reach `outside`?
+fn has_a_card(h: &Window, inside: &[Rect], outside: Rect) -> bool {
+    fn card(shape: &egui::Shape, inside: &[Rect], outside: Rect) -> bool {
+        match shape {
+            egui::Shape::Rect(drawn) => {
+                drawn.fill.a() > 0
+                    && inside.iter().all(|one| drawn.rect.contains_rect(*one))
+                    && !drawn.rect.intersects(outside)
+            }
+            egui::Shape::Vec(shapes) => shapes.iter().any(|shape| card(shape, inside, outside)),
+            _ => false,
+        }
+    }
+    h.output()
+        .shapes
+        .iter()
+        .any(|clipped| card(&clipped.shape, inside, outside))
+}
+
+#[test]
+fn the_guide_begins_with_a_card_that_says_what_the_page_is_and_offers_the_window() {
+    let mut h = window(TALL);
+    palette(&mut h, "How the window is built");
+    expect(&mut h, "Show it on the window");
+    let caption = rect(&h, "For the people who design PULSE");
+    // The tab and the path name the page too; the title is the one under the caption.
+    let title = h
+        .query_all_by_label("How the window is built")
+        .map(|node| node.rect())
+        .find(|title| {
+            (title.left() - caption.left()).abs() <= 1.0
+                && title.top() >= caption.bottom() - 0.5
+                && title.top() - caption.bottom() <= 12.0
+        })
+        .expect("the title under its caption");
+    let button = rect(&h, "Show it on the window");
+    // The sentence goes on after these words.
+    let first = h
+        .get_by_label_contains("Each one lives inside the one above it.")
+        .rect();
+    assert!(title.bottom() <= first.top() && button.bottom() <= first.top());
+    assert!(has_a_card(&h, &[caption, title, button], first));
+}
 
 /// The narrow filled bar at the left edge of the box that holds this pill.
 fn has_an_accent_bar(h: &Window, pill: Rect) -> bool {
@@ -497,15 +601,17 @@ fn each_strip_lies_beside_its_head_and_pushes_the_content_down() {
     let page = strip(&h, PAGE_STRIP);
     assert!(on_page(&h, history).top() >= content.top() + page.height() - 1.0);
     let bottom = strip(&h, BOTTOM_STRIP);
-    let decisions = h
-        .query_all_by_label_contains("Needs your decision")
+    // The first head of the list: the later ones may lie below the lower edge and are not drawn.
+    let first = h
+        .query_all_by_label_contains("Missing or broken information")
         .map(|node| node.rect())
-        .filter(|found| found.left() >= bottom.left() && found.top() >= before[3].bottom())
+        // A head of the list reaches from edge to edge of the panel, a point further than the strip.
+        .filter(|found| found.left() >= bottom.left() - 2.0 && found.top() >= before[3].bottom())
         .map(|found| found.top())
         .fold(f32::INFINITY, f32::min);
     assert!(
-        decisions >= bottom.bottom() - 0.5 && decisions.is_finite(),
-        "{decisions} {bottom:?}"
+        first >= bottom.bottom() - 0.5 && first.is_finite(),
+        "{first} {bottom:?}"
     );
 }
 
@@ -530,7 +636,9 @@ fn the_note_of_the_overlay_is_one_line_beside_the_path_and_escape_gives_the_room
         // Under the tabs, above the strip of the page, and right of the path.
         assert!(one.top() >= tab.bottom(), "{words:?} {tab:?}");
         assert!(one.bottom() <= strip(&h, PAGE_STRIP).top(), "{words:?}");
-        assert!(one.left() >= path.right(), "{words:?} {path:?}");
+        // The node of the path is as wide as its row; its words end before the middle of it.
+        assert!(one.left() >= path.center().x, "{words:?} {path:?}");
+        assert!((one.center().y - path.center().y).abs() <= 6.0, "{words:?}");
     }
     assert!(words[0].right() <= words[1].left() && words[1].right() <= words[2].left());
 
@@ -597,6 +705,10 @@ fn the_pane_on_this_page_stays_while_pages_with_and_without_parts_change() {
     h.key_press(Key::F1);
     switch(&mut h, "What do these words mean?", true);
 
-    h.get_by_label("Back").click();
+    // The one of the title bar: the list of keys on Help says "Back" too.
+    h.query_all_by_label("Back")
+        .find(|node| node.rect().center().y < 36.0)
+        .expect("Back in the title bar")
+        .click();
     switch(&mut h, "How to repeat it", false);
 }

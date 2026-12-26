@@ -516,12 +516,20 @@ impl State {
                 Ink::Rose,
                 l.t("over the limit", "ponad limitem"),
             ),
-            (
+        ];
+        // Only a lab with a folder that is not found or not set explains that mark.
+        let lost = w
+            .manifest
+            .repositories
+            .iter()
+            .any(|repo| binding_availability(w, &repo.id, ".") == Some(false));
+        if lost {
+            marks.push((
                 Sign::Missing,
                 Ink::Amber,
                 l.t("folder missing", "brak folderu"),
-            ),
-        ];
+            ));
+        }
         // Only a tree that marks a change explains the mark.
         if changes.is_some_and(|changes| !changes.reasons.is_empty()) {
             marks.push((Sign::Changed, Ink::Blue, l.t("changed", "zmienione")));

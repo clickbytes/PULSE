@@ -158,7 +158,8 @@ fn overview(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<(Pa
     );
     for reference in &experiments[range] {
         ui.push_id(&reference.id, |ui| {
-            card(ui, &reference.id, |ui| links.experiment(ui, reference));
+            // No card title: the link to the experiment is its name, said once.
+            links.experiment(ui, reference);
         });
     }
     let experiment_data: BTreeSet<_> = experiments
@@ -196,20 +197,14 @@ fn overview(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<(Pa
             },
         );
     }
-    if !links.records(
+    links.records(
         ui,
         l.t("Decisions", "Decyzje"),
         documents
             .iter()
             .copied()
             .filter(|(_, doc)| doc.kind == "decisions"),
-    ) && !missing_folder::unreadable(w, project)
-    {
-        ui.weak(l.t(
-            "No decision records in this read",
-            "Brak rekordów decyzji w tym odczycie",
-        ));
-    }
+    );
     links.picked
 }
 
@@ -280,28 +275,6 @@ impl Links<'_> {
         let l = self.l;
         let w = self.w;
         let exp = w.view.experiments.get(&reference.id);
-        let note = reference.lineage.as_ref();
-        if let Some(question) = note.and_then(|note| note.question.as_ref()) {
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(l.t("Research question", "Pytanie badawcze"));
-                self.target(ui, &question.id, TreeTarget::Question(reference.id.clone()));
-            });
-        }
-        if let Some(exp) = exp {
-            let claim = workbench::ClaimKey::new(exp);
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(PageKind::Claim.title(l));
-                self.page(ui, &claim.label(), Page::Claim(claim));
-            });
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(PageKind::Formula.title(l));
-                self.page(
-                    ui,
-                    exp.evaluation.method.id(),
-                    Page::Workspace(PageKind::Formula, formula::location(exp)),
-                );
-            });
-        }
         ui.horizontal_wrapped(|ui| {
             ui.weak(l.t("Experiment", "Eksperyment"));
             self.target(
@@ -326,23 +299,6 @@ impl Links<'_> {
             }
             return;
         };
-        let data = &exp.evaluation.dataset;
-        ui.horizontal_wrapped(|ui| {
-            ui.weak(l.t("Data", "Dane"));
-            self.target(
-                ui,
-                &format!("{}@{}", data.alias, data.revision),
-                TreeTarget::Dataset(exp.id.clone()),
-            );
-            let source = format!("{}/{}", exp.repo, exp.dataset.path);
-            if let Some(page) =
-                explorer::open_page(w, &TreeTarget::DeclaredData(exp.node.clone(), source))
-            {
-                self.page(ui, l.t("Declared schema", "Zadeklarowany schemat"), page);
-            }
-            ui.weak(&exp.dataset.path);
-        });
-
         match exp.history.as_ref() {
             Some(HistoryProjection::Available(record)) if !record.runs.is_empty() => {
                 let claim = workbench::ClaimKey::new(exp);
@@ -402,12 +358,7 @@ impl Links<'_> {
                 );
                 ui.label(reason);
             }
-            _ => {
-                ui.weak(l.t(
-                    "No declared runs or findings",
-                    "Brak zadeklarowanych przebiegów i wyników",
-                ));
-            }
+            _ => {}
         }
     }
 }
@@ -448,9 +399,10 @@ mod tests {
                 },
                 (example(true), None),
             );
-        h.get_by_label("Q-grid");
-        h.get_by_label("C-017@2");
-        h.get_by_label("exp-v1");
+        // The question, the claim and the data are said by the blocks above this one.
+        h.get_by_label("seed-grid");
+        assert!(h.query_by_label("C-017@2").is_none());
+        assert!(h.query_by_label("exp-v1").is_none());
         h.get_by_label("RUN-041");
         assert!(h.query_by_label("Q-budget").is_none());
         h.get_by_label("F-057").click();
@@ -470,11 +422,12 @@ mod tests {
             .with_size(egui::vec2(850., 1000.))
             .build_ui_state(
                 |ui, w| {
+                    project_head::question(ui, Lang(true), w, "seed", &mut None);
                     overview(ui, Lang(true), w, "seed");
                 },
                 example(false),
             );
-        h.get_by_label("Q-grid");
+        h.get_by_label("Pytanie Q-grid");
         h.get_by_label("Eksperyment niedostępny");
         assert!(h.query_by_label("F-057").is_none());
     }

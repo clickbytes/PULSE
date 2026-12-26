@@ -67,6 +67,8 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ReviewKey) {
     };
     let waiting = judgeable(&listed(b, ui));
     header(b, ui, card, waiting);
+    // The switch stands apart from the sentence of the head.
+    ui.add_space(8.0);
     let id = egui::Id::unique(("review-form", &key.task, &key.attempt, &key.finding));
     let mut form: Form = ui.data(|data| data.get_temp(id)).unwrap_or_default();
     if ui.available_width() >= TWO_COLUMNS {
@@ -378,7 +380,7 @@ fn judgement(
         .inner;
     match &card.frozen {
         Some(saved) => {
-            ui.label(saved);
+            ui.label(saved).on_hover_text(&card.frozen_exact);
         }
         None => {
             look::notice(ui, Ink::Amber, "", l.t(
@@ -438,7 +440,8 @@ fn judgement(
             "Write why, in a sentence or two",
             "Napisz dlaczego, w jednym lub dwóch zdaniach",
         ));
-    let typed = widgets::reveal_focus(ui.add(editor).labelled_by(asked.id)).changed();
+    let written = widgets::reveal_focus(ui.add(editor).labelled_by(asked.id));
+    let mut writing = written.gained_focus() || written.changed();
     if card.over {
         let (value, limit) = figures::observed(&card.recorded);
         look::notice(
@@ -455,7 +458,9 @@ fn judgement(
             ),
         );
     }
-    ui.label(form.saves(l));
+    if let Some(sentence) = form.saves(l) {
+        ui.label(sentence);
+    }
     let missing = form.missing(l, &name);
     let buttons = ui.horizontal_wrapped(|ui| {
         for decision in [Decision::Accept, Decision::Dismiss] {
@@ -467,6 +472,7 @@ fn judgement(
             let response = ui.add_enabled(missing.is_empty() && !b.busy, |ui: &mut Ui| {
                 look::button(ui, words, style)
             });
+            writing |= response.gained_focus();
             if response.clicked() {
                 b.store_action = form.action(key, &name, decision);
                 widgets::refocus(ui, heading);
@@ -477,9 +483,13 @@ fn judgement(
             look::button(ui, words, look::ButtonStyle::Outline)
         });
     });
-    // Whoever has just written the reason sees what to press next.
-    if typed {
-        buttons.response.scroll_to_me(None);
+    // Whoever writes the reason or picks a button sees the box and the buttons together; where
+    // they do not both fit, the buttons win.
+    if writing {
+        let pressed = buttons.response.rect;
+        let both = asked.rect.union(pressed);
+        let fits = both.height() <= ui.clip_rect().height();
+        ui.scroll_to_rect(if fits { both } else { pressed }, None);
     }
     if !missing.is_empty() {
         ui.weak(format!(
