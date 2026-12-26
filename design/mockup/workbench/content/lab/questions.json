@@ -1,0 +1,55 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The page of a research question: what the data say, how it is checked, what it is related to and where that comes from.",
+  "origin": "declared",
+  "source": "docs/examples/experiments/history.solution.json; fixtures/seed",
+  "content": {
+    "Q-grid": {
+      "project": "SEED",
+      "title": "Does checking the points in between change the answer?",
+      "exact": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
+      "answer": {
+        "icon": "alert",
+        "tone": "rose",
+        "line": "Yes. 9 points stay within the limit; with all 17, one is over it.",
+        "detail": "At the 9 points of the coarse grid the largest difference is 0.16%, within the limit of 0.2%. With all 17 points, point S013 is over the limit, with a difference of 0.34%.",
+        "note": "Calculated by PULSE from seed.csv. Nobody has written this answer down, and both runs are only described: PULSE did not run them.",
+        "source": "fixtures/seed/expected.json; fixtures/seed/history.json",
+        "results": [
+          { "text": "Result F-042: 9 points", "opens": { "doc": "F-042", "select": { "id": "F-042" } } },
+          { "text": "Result F-057: 17 points", "opens": { "doc": "F-057", "select": { "id": "F-057" } } }
+        ]
+      },
+      "check": {
+        "experiment": "Grid comparison (seed-grid in the lab file)",
+        "method": "Compare a check at 9 points with a check at 17 points of the same data. At each point, work out 100 × (measured / exp(s) − 1) and compare its size with the limit.",
+        "limit": "at most 0.2% difference from exp(s)",
+        "shared": "Both checks use the same 9 points, so they are not two separate confirmations.",
+        "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" }, "rows": ["SEED", "SEED/e"], "mode": "topic" }
+      },
+      "related": [
+        {
+          "name": "Claim C-017",
+          "about": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%. Challenged: a result disagrees.",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" }, "rows": ["SEED", "SEED/c"], "mode": "topic" }
+        },
+        {
+          "name": "Data set D-031",
+          "about": "The file seed.csv: 17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" }, "rows": ["SEED", "SEED/d"], "mode": "topic" }
+        },
+        {
+          "name": "Hypothesis H-03",
+          "about": "Mentioned but not written down: claim C-017 tests it, and no file explains what it is.",
+          "opens": { "doc": "H-03", "select": { "id": "H-03" } }
+        },
+        {
+          "name": "Experiment EXP-03, grid comparison",
+          "about": "Compares the coarse and fine grids of one data set. Only described.",
+          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" }, "rows": ["SEED", "SEED/e"], "mode": "topic" }
+        }
+      ],
+      "from": { "lab": "history.solution.json", "file": "seed.csv", "version": "D-031@1", "checksum": "4542a486…" }
+    }
+  }
+}

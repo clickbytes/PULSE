@@ -141,7 +141,7 @@
           {
             "text": "answers",
             "label": "Question Q-grid",
-            "opens": { "doc": "SEED", "select": { "id": "Q-grid" }, "rows": ["SEED", "SEED/q"], "mode": "topic" }
+            "opens": { "doc": "Q-grid", "select": { "id": "Q-grid" }, "rows": ["SEED", "SEED/q"], "mode": "topic" }
           },
           {
             "text": "uses",
