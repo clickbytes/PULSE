@@ -68,6 +68,7 @@ MONO_ALLOWED = (
     ("widgets/Formula.css", ".formula", "a formula is code"),
     ("widgets/ProvenanceStack.css", ".provenance-step-code", "the code of a step"),
     ("widgets/Token.css", ".token", "a checksum or a path shown as a chip"),
+    ("widgets/parts/keys.css", "kbd", "a key of the keyboard, drawn as a key cap"),
 )
 
 SPACING = re.compile(r"^(?:(?:padding|margin)(?:-[a-z-]+)?|(?:grid-)?(?:row-|column-)?gap)$")
