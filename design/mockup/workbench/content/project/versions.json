@@ -93,39 +93,18 @@
       }
     ],
     "short": [
-      { "token": "version 2", "text": "the whole range · since step R-023 · current", "tone": "", "compare": true },
       {
-        "timing": {
-          "label": "Range narrowed after a failed test (steps R-019 → R-023)",
-          "tone": "amber",
-          "origin": "declared",
-          "source": "fixtures/seed/history.json milestones[4], milestones[5], revision_history[1] (the order is declared, not recorded by PULSE)"
-        },
-        "text": "where it applies, version 2",
-        "tone": "muted"
+        "name": "Version 2 (present) · since step R-023",
+        "where": "Applies to the whole range from −0.02 to 0.02.",
+        "happened": "Its range was narrowed after a failed test (steps R-019 → R-023).",
+        "source": "fixtures/seed/history.json revision_history[1], milestones[4], [5]"
       },
       {
-        "timing": {
-          "label": "Decided before the results were seen · steps R-009 → R-014",
-          "tone": "muted",
-          "origin": "declared",
-          "source": "fixtures/seed/history.json milestones[2], milestones[3] (the order is declared)"
-        },
-        "text": "how it is tested (step R-009)",
-        "tone": "muted"
-      },
-      {
-        "token": "version 1",
-        "timing": {
-          "label": "Order only described",
-          "tone": "muted",
-          "origin": "declared",
-          "source": "fixtures/seed/history.json revision_history[0]"
-        },
-        "text": "sampled points · since step R-014",
-        "tone": ""
+        "name": "Version 1 · since step R-014",
+        "where": "Applied to sampled points.",
+        "happened": "Version 2 took its place at step R-023.",
+        "source": "fixtures/seed/history.json revision_history[0], [1]"
       }
-    ],
-    "rule": "“Range narrowed after a failed test” means: the range of the claim was made smaller after a test failed. The limit was written down at step R-009, before the first comparison; its value for version 1 is not written down. PULSE would work this out from the order in which things were saved; for SEED only the order described in the history file exists, so it is shown as described."
+    ]
   }
 }

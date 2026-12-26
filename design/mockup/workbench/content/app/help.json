@@ -30,7 +30,7 @@
       },
       {
         "term": "range narrowed after a failed test",
-        "meaning": "The range of the claim was made smaller after a test failed. The limit was not changed."
+        "meaning": "The range of the claim was made smaller after a test failed. The label says nothing about the limit."
       },
       { "term": "your judgement", "meaning": "What you decide about a result, with a reason. PULSE never decides it for you." },
       { "term": "calculated by PULSE", "meaning": "PULSE worked it out from the files. It does not hold a saved record of it." },

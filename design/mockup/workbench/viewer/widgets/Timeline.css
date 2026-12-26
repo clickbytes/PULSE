@@ -1,2 +1,2 @@
-/* Steps in time, one row each, between lines. */
-.timeline { border-top: 1px solid var(--line_strong); }
+/* Steps in time, one row each: a line above and below the list, room between the rows. */
+.timeline { display: flex; flex-direction: column; gap: var(--space-s); padding: var(--space-s) 0; border-top: 1px solid var(--line_strong); border-bottom: 1px solid var(--line_strong); }

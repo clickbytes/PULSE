@@ -53,7 +53,7 @@
         "facts": [
           { "key": "Points", "value": "S012, S013 and S014" },
           { "key": "Baseline", "value": "a new one, measured first" },
-          { "key": "Limit", "value": "0.2%, not changed" },
+          { "key": "Limit", "value": "0.2%, the same as in A and B" },
           { "key": "Largest difference", "value": "not measured yet" }
         ],
         "verdict": "Planned",
@@ -67,7 +67,7 @@
         "facts": [
           { "key": "Points", "value": "S012, S013 and S014" },
           { "key": "Baseline", "value": "a new one, measured first" },
-          { "key": "Limit", "value": "0.2%, not changed" },
+          { "key": "Limit", "value": "0.2%, the same as in A and B" },
           { "key": "Largest difference", "value": "0.08%" }
         ],
         "verdict": "Within the limit",

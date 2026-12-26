@@ -33,6 +33,8 @@ select, textarea, input[type=text] { padding: var(--space-s); border: 1px solid 
 
 /* a drawing of theme/icons.json */
 .glyph { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* a record id stays whole (core/dom.js) */
+x-id { white-space: nowrap; }
 /* takes the room that is left */
 .grow { flex: 1; min-width: 0; }
 /* one line, cut with three dots */

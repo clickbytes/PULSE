@@ -185,7 +185,7 @@
           "do": [{ "do": "select", "id": "C-017" }]
         },
         {
-          "caption": "„Compare with version 1”: „sampled points” → „the whole range”, po obu stronach etykiety kolejności (wersja 1: „order only described”, wersja 2: „range narrowed after a failed test”). Dla wersji 1 plik nie zapisuje brzmienia ani limitu, więc strona to mówi, a brzmienie z prototypu jest oznaczone jako przykład.",
+          "caption": "„Compare the versions”: streszczenie mówi, co się zmieniło (gdzie teza obowiązuje: „sampled points” → „the whole range”) i czego nie wiadomo. Tabela 1 zestawia obie wersje, zmienione pola najpierw, ze znakiem i słowem; dla wersji 1 brzmienie i sposób sprawdzenia to „not written down”, a przykładowe brzmienie z prototypu stoi tylko w uwadze b. Niżej wyniki każdej wersji i co zmiana dla nich znaczy.",
           "do": [{ "do": "open", "doc": "Compare", "select": { "id": "C-017" } }, { "do": "show", "panel": "history" }]
         },
         {

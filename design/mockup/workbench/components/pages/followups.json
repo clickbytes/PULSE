@@ -30,15 +30,10 @@
       },
       "children": [
         {
-          "type": "Row",
-          "props": { "style": "strip" },
-          "children": [
-            { "type": "Text", "props": { "text": "{@all.kicker}", "style": "small", "tone": "muted" } },
-            { "type": "Spacer" },
-            { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@all.source}" } }
-          ]
+          "type": "DocumentTitle",
+          "props": { "caption": "{@all.kicker}", "title": "{@all.title}" },
+          "slots": { "tools": [{ "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@all.source}" } }] }
         },
-        { "type": "Text", "props": { "text": "{@all.title}", "style": "h2" } },
         { "type": "Text", "props": { "text": "{@now.headline}", "style": "p" } },
         {
           "id": "ask",
