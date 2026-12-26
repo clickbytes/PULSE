@@ -40,7 +40,7 @@ pub(super) struct Row {
     pub over: bool,
 }
 
-fn columns(l: Lang, method: Method) -> Vec<&'static str> {
+pub(super) fn columns(l: Lang, method: Method) -> Vec<&'static str> {
     match method {
         Method::ExpV1 => vec![
             l.t("Point", "Punkt"),

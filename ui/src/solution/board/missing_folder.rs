@@ -5,6 +5,31 @@ use crate::solution::look::{self, Ink};
 #[cfg(test)]
 mod tests;
 
+/// Whether a folder of the project is known not to be there.
+pub(super) fn folder_missing(w: &SolutionView, project: &str) -> bool {
+    w.manifest
+        .nodes
+        .iter()
+        .filter(|node| node.id == project)
+        .flat_map(|node| &node.bindings)
+        .any(|binding| {
+            explorer::binding_availability(w, &binding.repo, &binding.root) == Some(false)
+        })
+}
+
+/// Whether a missing folder leaves none of the project's listed experiments readable.
+pub(super) fn unreadable(w: &SolutionView, project: &str) -> bool {
+    let mut listed = w
+        .manifest
+        .experiments
+        .iter()
+        .filter(|reference| reference.node == project)
+        .peekable();
+    listed.peek().is_some()
+        && listed.all(|reference| !w.view.experiments.contains_key(&reference.id))
+        && folder_missing(w, project)
+}
+
 /// The folder binding the person asks to find.
 pub(super) fn show(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<TreeTarget> {
     let node = w.manifest.nodes.iter().find(|node| node.id == project)?;
@@ -40,6 +65,12 @@ pub(super) fn show(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Opt
                         ui.label(reason);
                     }
                     None => {}
+                }
+                if unreadable(w, project) {
+                    ui.label(l.t(
+                        "The claim, the data and the checks of this project are in that folder, so PULSE cannot show them. The question and the method are in the lab file.",
+                        "Teza, dane i sprawdzenia tego projektu są w tym folderze, więc PULSE nie może ich pokazać. Pytanie i metoda są w pliku laboratorium.",
+                    ));
                 }
                 ui.label(l.t("Nothing was deleted.", "Niczego nie usunięto."));
                 let words = l.t("Find the folder…", "Wskaż folder…");

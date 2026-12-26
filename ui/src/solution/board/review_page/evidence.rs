@@ -26,11 +26,15 @@ pub(super) struct Line {
     pub text: String,
     /// Exact values that do not belong in the visible sentence.
     pub detail: Option<String>,
+    /// It says that nothing differs, so it stands below what speaks for and against.
+    pub aside: bool,
 }
 
 #[derive(Debug)]
 pub(super) struct Declared {
     pub finding: String,
+    /// As the history file writes it.
+    pub role: String,
     pub text: String,
 }
 
@@ -56,12 +60,26 @@ pub(super) struct Original {
 pub(super) struct Entry {
     pub text: String,
     pub page: Option<Page>,
+    pub mark: Mark,
+    /// One of the lines that matter for this judgement; the others are folded.
+    pub first: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Mark {
+    /// Only the history file says it.
+    Described,
+    Missing,
+    /// Held by the check database.
+    Stored,
 }
 
 #[derive(Debug)]
 pub(super) struct Card {
     pub claim: Option<ClaimKey>,
     pub kind: String,
+    /// The claim and version the check read, in words.
+    pub pinned: Option<String>,
     pub title: String,
     pub why: String,
     pub over: bool,
@@ -117,16 +135,16 @@ pub(super) fn collect(
     });
     let over = recorded.result == CheckResult::AboveThreshold;
 
-    let mut kind = l.t("Local check", "Lokalne sprawdzenie").to_owned();
-    if let Some(pin) = pinned_claim {
-        kind.push_str(&format!(
-            " · {} {}, {} {}",
+    let kind = l.t("Local check", "Lokalne sprawdzenie").to_owned();
+    let pinned = pinned_claim.map(|pin| {
+        format!(
+            "{} {}, {} {}",
             l.t("claim", "teza"),
             pin.alias,
             l.t("version", "wersja"),
             pin.revision
-        ));
-    }
+        )
+    });
     let title = format!(
         "{} {sample}: {}, {} {}",
         l.t("Point", "Punkt"),
@@ -164,6 +182,7 @@ pub(super) fn collect(
     );
     Some(Card {
         kind,
+        pinned,
         title,
         why,
         over,
@@ -176,7 +195,7 @@ pub(super) fn collect(
             Some(_) => data::experiment_rows(w, &task.target, l),
             None => data::document_rows(w, &task.target, same_file, l),
         },
-        log: log::entries(experiment, claim.as_ref(), task, l),
+        log: log::entries(experiment, claim.as_ref(), task, &attempt.id, l),
         claim,
         recorded,
     })

@@ -17,28 +17,44 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
     };
     let l = board.l;
     let title = format!("{} {}", l.t("Project", "Projekt"), project.name);
-    let (challenged, made_up) = standing(board.w, &loc.node);
-    let incomplete = project.bindings.iter().any(|binding| {
-        explorer::binding_availability(board.w, &binding.repo, &binding.root) == Some(false)
-    });
-    look::page_title(ui, "", &title, |ui| {
-        if incomplete {
+    let (challenged, made_up, over) = standing(board.w, &loc.node);
+    let incomplete = missing_folder::folder_missing(board.w, &loc.node);
+    let unreadable = missing_folder::unreadable(board.w, &loc.node);
+    ui.add_space(4.0);
+    look::row::strip(ui, |ui| {
+        let words = look::text(title, 19.0, true).color(theme::TEXT());
+        ui.add(egui::Label::new(words).wrap());
+        if unreadable {
+            let words = l.t(
+                "Cannot be read: a folder is missing",
+                "Nie da się odczytać: brakuje folderu",
+            );
+            look::pill(ui, words, Ink::Amber);
+        } else if incomplete {
             let words = l.t(
                 "Cannot be fully read: a folder is missing",
                 "Nie da się odczytać w całości: brakuje folderu",
             );
             look::pill(ui, words, Ink::Amber);
         }
+        if challenged {
+            let words = l.t("Its claim is challenged", "Jego teza jest podważona");
+            look::pill(ui, words, Ink::Rose);
+        } else if over > 0 {
+            look::pill(ui, &project_head::over_words(l, over), Ink::Rose);
+        }
         if made_up {
             let words = l.t("Made-up test data", "Zmyślone dane testowe");
             look::pill(ui, words, Ink::Amber);
         }
-        if challenged {
-            let words = l.t("Its claim is challenged", "Jego teza jest podważona");
-            look::pill(ui, words, Ink::Rose);
-        }
     });
-    project_status::show(ui, board.l, board.w, board.start_changes, &loc.node);
+    ui.add_space(4.0);
+    if !incomplete {
+        project_status::show(ui, board.l, board.w, board.start_changes, &loc.node);
+    } else if project_status::changed(board.start_changes, &loc.node) {
+        // The notice below says which folder; a count of bindings beside it would say it twice.
+        ui.colored_label(theme::AMBER(), l.t("Changed", "Zmieniony"));
+    }
     if let Some(target) = missing_folder::show(ui, board.l, board.w, &loc.node) {
         board.detail_action = Some((target, explorer::Action::Setup));
     }
@@ -54,10 +70,12 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
     }
 }
 
-/// Whether a declared result disagrees with a claim of the project, and whether its data are made up.
-fn standing(w: &SolutionView, project: &str) -> (bool, bool) {
+/// Whether a declared result disagrees with a claim of the project, whether its data are made up,
+/// and how many of its points are over the limit.
+fn standing(w: &SolutionView, project: &str) -> (bool, bool, usize) {
     let mut challenged = false;
     let mut made_up = false;
+    let mut over = 0;
     for experiment in w.view.experiments.values() {
         if experiment.node != project {
             continue;
@@ -65,8 +83,10 @@ fn standing(w: &SolutionView, project: &str) -> (bool, bool) {
         challenged |=
             lineage::claim_findings(experiment).any(|relation| relation.role == "challenges");
         made_up |= start_summary::says_synthetic(experiment);
+        let samples = experiment.evaluation.samples.values();
+        over += samples.filter(|sample| sample.exceeds).count();
     }
-    (challenged, made_up)
+    (challenged, made_up, over)
 }
 
 fn overview(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<(Page, egui::Id)> {
@@ -87,6 +107,10 @@ fn overview(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<(Pa
         let unavailable: BTreeSet<_> = node
             .bindings
             .iter()
+            // A folder that is not there is named by the notice at the top of the page.
+            .filter(|binding| {
+                explorer::binding_availability(w, &binding.repo, &binding.root) != Some(false)
+            })
             .filter_map(|binding| {
                 let reason = w.view.unavailable.get(&binding.repo)?;
                 Some((&binding.repo, &binding.root, reason))

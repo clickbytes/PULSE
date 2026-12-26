@@ -112,6 +112,102 @@ pub(in crate::solution) fn experiment_runs(
         })
 }
 
+/// The code of a result, what it is and which claim it speaks about.
+fn finding_head(ui: &mut Ui, l: Lang, experiment: &Experiment, finding: &str) {
+    let ink = if super::disagrees(experiment, finding) {
+        Ink::Conflict
+    } else {
+        Ink::Finding
+    };
+    let relations = declared_history(experiment)
+        .into_iter()
+        .flat_map(|record| &record.relations)
+        .filter(|relation| relation.source == finding);
+    look::row::strip_with_end(
+        ui,
+        |ui| {
+            look::token(ui, finding, ink);
+            ui.weak(l.t("Result in the history file", "Wynik z pliku historii"));
+        },
+        |ui| {
+            for relation in relations {
+                let (words, ink) = match relation.role.as_str() {
+                    "supports" => (l.t("supports claim", "wspiera tezę"), Ink::Green),
+                    "challenges" => (
+                        l.t("disagrees with claim", "nie zgadza się z tezą"),
+                        Ink::Rose,
+                    ),
+                    other => (other, Ink::Muted),
+                };
+                let words = match relation.target.split_once('@') {
+                    Some((alias, revision)) => {
+                        format!("{words} {alias}, {} {revision}", l.t("version", "wersja"))
+                    }
+                    None => format!("{words} {}", relation.target),
+                };
+                look::pill(ui, &words, ink);
+            }
+        },
+    );
+}
+
+/// A title and a sentence worked out from the run's view; nothing when the files lack the view.
+fn finding_words(ui: &mut Ui, l: Lang, experiment: &Experiment, run: &AuthoredRun) {
+    let evaluation = &experiment.evaluation;
+    let Some(view) = evaluation.views.get(&run.view) else {
+        return;
+    };
+    let over = view
+        .ids
+        .iter()
+        .filter_map(|id| evaluation.samples.get(id))
+        .filter(|sample| sample.exceeds)
+        .count();
+    let judged = run
+        .sample
+        .as_ref()
+        .and_then(|id| Some((id, evaluation.samples.get(id)?)));
+    let what = match judged {
+        Some((id, sample)) if sample.exceeds => {
+            format!("{id} {}", l.t("over the limit", "ponad granicą"))
+        }
+        _ if over == 0 => l
+            .t(
+                "no point over the limit",
+                "żaden punkt nie jest ponad granicą",
+            )
+            .to_owned(),
+        _ => format!(
+            "{}: {over}",
+            l.t("points over the limit", "punkty ponad granicą")
+        ),
+    };
+    let title = format!("{} {}: {what}", l.t("View", "Widok"), run.view);
+    ui.label(look::text(title, 17.0, true).color(theme::TEXT()));
+    let Some((id, sample)) = judged else {
+        return;
+    };
+    // The same words as the row of this point under "Needs attention".
+    let sentence = if sample.exceeds {
+        let rule = (evaluation.method, evaluation.threshold);
+        crate::solution::board::problems::sample_title(l, id, sample, rule)
+    } else {
+        let unit = match evaluation.method {
+            pulse::rules::Method::ExpV1 => "%",
+            pulse::rules::Method::BudgetV1 => " ms",
+        };
+        format!(
+            "{} {id}: {} {}, {} {}{unit}.",
+            l.t("Point", "Punkt"),
+            l.t("difference", "różnica"),
+            widgets::residuals::signed(sample.value, unit),
+            l.t("limit", "granica"),
+            evaluation.threshold
+        )
+    };
+    ui.label(sentence);
+}
+
 pub(in crate::solution) fn finding_page(
     ui: &mut Ui,
     l: Lang,
@@ -119,8 +215,7 @@ pub(in crate::solution) fn finding_page(
     finding: &str,
     restore_focus: bool,
 ) -> Option<HistoryTarget> {
-    let caption = l.t("Declared finding", "Zadeklarowany wynik");
-    look::page_title(ui, caption, finding, |_| {});
+    finding_head(ui, l, experiment, finding);
     let Some((record, run)) = declared_history(experiment).and_then(|record| {
         let run = record.runs.iter().find(|run| run.finding == finding)?;
         Some((record, run))
@@ -133,25 +228,16 @@ pub(in crate::solution) fn finding_page(
         );
         return None;
     };
+    finding_words(ui, l, experiment, run);
     for relation in record
         .relations
         .iter()
         .filter(|relation| relation.source == finding)
     {
-        let (role, ink) = if relation.role == "supports" {
-            (l.t("Supports", "Wspiera"), Ink::Green)
-        } else {
-            (l.t("Challenges", "Podważa"), Ink::Rose)
-        };
-        look::pill(ui, &format!("{role} · {}", relation.target), ink);
         ui.label(&relation.qualification);
     }
-    ui.weak(format!(
-        "{} / {}",
-        experiment.repo, record.provenance.history.path
-    ));
     let words = format!("{} · {}", l.t("Open run", "Otwórz przebieg"), run.id);
-    let action = look::button(ui, &words, look::ButtonStyle::Soft);
+    let action = look::button(ui, &words, look::ButtonStyle::Link);
     if restore_focus {
         action.request_focus();
         action.scroll_to_me(None);

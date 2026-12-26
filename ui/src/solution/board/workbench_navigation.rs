@@ -160,6 +160,13 @@ impl Page {
 /// The name of a tab as the tab bar shows it.
 pub(super) fn tab_label(l: Lang, w: &SolutionView, tabs: &[Page], tab: &Page) -> String {
     let title = tab.title(l, w);
+    if let Page::Finding(key, id) = tab {
+        let target = TreeTarget::Finding(key.clone(), id.clone());
+        // A bare code does not say what kind of thing the tab holds.
+        if explorer::naming(w, &target).name.is_none() {
+            return format!("{} {title}", l.t("Result", "Wynik"));
+        }
+    }
     if matches!(tab, Page::Claim(_)) {
         let (claim, _) = super::editor_strip::spoken(l, &title);
         // Two versions of one claim keep the number that tells them apart.

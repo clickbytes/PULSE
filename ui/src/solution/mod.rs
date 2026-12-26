@@ -17,6 +17,7 @@ mod look;
 mod navigation;
 mod pins;
 mod records;
+pub(crate) mod repo;
 mod reviews;
 mod routes;
 mod startup;

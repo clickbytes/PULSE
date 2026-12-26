@@ -116,6 +116,7 @@ fn path(b: &Board<'_>, page: Option<&Page>) -> Option<String> {
     let own = matches!(page, Some(Page::Workspace(PageKind::Project, _)));
     for step in [
         (node != entry && !own).then(|| b.title(node)),
+        matches!(page, Some(Page::Finding(..))).then(|| b.l.t("Results", "Wyniki").to_owned()),
         leaf,
         version,
     ]

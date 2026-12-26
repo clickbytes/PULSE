@@ -105,9 +105,15 @@ impl Board<'_> {
         match kind {
             PageKind::Start => {
                 let tasks = self.tasks.map(|tasks| tasks.all());
+                let last = self
+                    .start_pages
+                    .target
+                    .as_ref()
+                    .map(|page| page.node().to_owned());
                 let made = (
                     problems::made(self.w, tasks, self.staleness, l),
                     self.attention,
+                    last.clone(),
                 );
                 let summary =
                     review_queue::kept(ui, egui::Id::unique("start-summary"), made, || {
@@ -117,6 +123,7 @@ impl Board<'_> {
                             tasks,
                             self.staleness,
                             self.attention,
+                            last.as_deref(),
                         )
                     });
                 let mut wanted = false;

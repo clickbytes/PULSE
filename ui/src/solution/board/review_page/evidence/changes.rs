@@ -48,6 +48,14 @@ fn line(change: Change, text: String) -> Line {
         change,
         text,
         detail: None,
+        aside: false,
+    }
+}
+
+fn aside(change: Change, text: String) -> Line {
+    Line {
+        aside: true,
+        ..line(change, text)
     }
 }
 
@@ -71,7 +79,7 @@ fn input_lines(
     };
     let found = affected(staleness, task, attempt);
     let Some(found) = found else {
-        lines.push(line(
+        lines.push(aside(
             Change::Unchanged,
             l.t(
                 "The files this check read are the same now.",
@@ -122,6 +130,7 @@ fn input_lines(
                     change: change_kind,
                     text,
                     detail: Some(detail),
+                    aside: false,
                 });
             }
             (InputRef::Endpoint { .. }, _) => {}
@@ -136,7 +145,7 @@ fn input_lines(
                     && recorded.unit == observation.unit
             });
             if same {
-                lines.push(line(
+                lines.push(aside(
                     Change::Unchanged,
                     l.t(
                         "Calculated again from the current files: the same answer for this point.",
@@ -174,6 +183,7 @@ fn input_lines(
                 )
                 .into(),
             detail: Some(reason.clone()),
+            aside: false,
         }),
         Recomputed::NotComputed => {}
     }
@@ -253,20 +263,6 @@ pub(super) fn claim_lines(
         }
     }
     input_lines(&mut changes, staleness, task, attempt, l);
-    if let Some(frozen) = frozen {
-        let difference = match frozen.selection.method {
-            Method::ExpV1 => l.t("recalculated by PULSE", "przeliczone przez PULSE"),
-            Method::BudgetV1 => l.t("compared by PULSE", "porównane przez PULSE"),
-        };
-        changes.push(line(
-            Change::Checked,
-            format!(
-                "{} {sample}: {} ({difference})",
-                l.t("Point", "Punkt"),
-                cells(l, frozen.input())
-            ),
-        ));
-    }
     if let Some((experiment, record, claim_key)) = experiment
         .zip(claim)
         .and_then(|(e, key)| Some((e, versions::declared(e)?, key)))
@@ -279,7 +275,7 @@ pub(super) fn claim_lines(
                 .runs
                 .iter()
                 .find(|run| run.finding == relation.finding);
-            let role = versions::role_word(l, &relation.role).to_owned();
+            let role = versions::role_word(l, &relation.role);
             if run.is_some_and(|run| run.sample.as_deref() == Some(sample)) {
                 changes.push(line(
                     match added.contains(&relation.finding) {
@@ -305,14 +301,27 @@ pub(super) fn claim_lines(
                 )
             });
             declared.push(Declared {
-                text: format!(
-                    "{role}{place} · “{}” · {}",
-                    relation.qualification,
-                    l.t("only described", "tylko opisane")
-                ),
+                text: format!("“{}”{place}", relation.qualification),
+                role: relation.role,
                 finding: relation.finding,
             });
         }
     }
+    if let Some(frozen) = frozen {
+        let difference = match frozen.selection.method {
+            Method::ExpV1 => l.t("recalculated by PULSE", "przeliczone przez PULSE"),
+            Method::BudgetV1 => l.t("compared by PULSE", "porównane przez PULSE"),
+        };
+        changes.push(line(
+            Change::Checked,
+            format!(
+                "{} {sample}: {} ({difference})",
+                l.t("Point", "Punkt"),
+                cells(l, frozen.input())
+            ),
+        ));
+    }
+    // What disagrees is what the person is here to judge.
+    declared.sort_by_key(|result| result.role != "challenges");
     (changes, declared)
 }

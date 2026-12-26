@@ -42,7 +42,7 @@ fn over_title(l: Lang, sample: &str, value: &str, limit: &str) -> String {
     )
 }
 
-fn sample_title(l: Lang, id: &str, sample: &pulse::rules::Sample, rule: (Method, f64)) -> String {
+pub(in crate::solution) fn sample_title(l: Lang, id: &str, sample: &pulse::rules::Sample, rule: (Method, f64)) -> String {
     let (method, threshold) = rule;
     let (value, limit) = match (method, sample.input) {
         (

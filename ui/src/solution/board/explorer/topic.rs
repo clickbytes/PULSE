@@ -286,6 +286,10 @@ fn experiment_rows(
     rows.entry("experiments").or_default().push(titled(w, row));
 
     let Some(experiment) = w.view.experiments.get(id) else {
+        // The data the lab file lists stay in the tree while they cannot be read.
+        let target = TreeTarget::Dataset(id.clone());
+        let row = Node::new(target, &reference.dataset);
+        rows.entry("data").or_default().push(row);
         return;
     };
     let evaluation = &experiment.evaluation;

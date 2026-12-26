@@ -24,7 +24,7 @@ mod old_results;
 mod page_sections;
 mod pages;
 mod parts_overlay;
-mod problems;
+pub(in crate::solution) mod problems;
 mod project_head;
 mod project_overview;
 mod project_status;
@@ -98,6 +98,7 @@ struct Board<'a> {
     page_panel: Option<Panel>,
     restore_utility: Option<(Panel, Page)>,
     start_pages: resume::StartPages,
+    lab_file: Option<String>,
     start_changes: Option<&'a Changes>,
     start_basis: &'a Basis,
     acknowledge_visit: bool,
@@ -480,6 +481,11 @@ impl Studio {
                 Some(ReturnFocus::UtilityPanel(panel, page)) => Some((*panel, page.clone())),
                 _ => None,
             },
+            lab_file: self
+                .opened_from
+                .manifest_path()
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy().into_owned()),
             start_pages: resume::StartPages {
                 target: self
                     .resume_fallback
@@ -487,6 +493,7 @@ impl Studio {
                     .then(|| workbench.resumable_page(w, &self.nav.current))
                     .flatten(),
                 recent,
+                open: workbench.tabs.clone(),
             },
             start_changes: self.changes.as_ref(),
             start_basis: &self.basis,
@@ -514,6 +521,7 @@ impl Studio {
             attention: attention.0 + attention.1,
             over: over_limit(&b, ui),
             open_tasks: open_tasks(&b, ui),
+            queue: 0,
         };
         let mut open_settings = false;
         let mut next_page = None;
@@ -1914,10 +1922,10 @@ impl Studio {
 
 /// The sizes of the places (`components/shell/window.json` of the mockup). The sides give way
 /// only when the pages would keep less than `CENTER_LEAST`.
-const LEFT_WIDTH: f32 = 300.;
-const RIGHT_WIDTH: f32 = 320.;
-const BOTTOM_HEIGHT: f32 = 230.;
-const CENTER_LEAST: f32 = 420.;
+pub(super) const LEFT_WIDTH: f32 = 300.;
+pub(super) const RIGHT_WIDTH: f32 = 320.;
+pub(super) const BOTTOM_HEIGHT: f32 = 230.;
+pub(super) const CENTER_LEAST: f32 = 420.;
 
 /// Where the places of the research window stand, for what the layout shows.
 fn frame_of(
@@ -1963,7 +1971,7 @@ fn hidden_bottom(narrow: bool, action: LayoutCommand, window: &workbench_layout:
 }
 
 /// A place of the window: ids of its own, drawn and clipped inside `rect`.
-fn region(ui: &mut Ui, salt: &str, rect: egui::Rect, margin: egui::Vec2) -> Ui {
+pub(super) fn region(ui: &mut Ui, salt: &str, rect: egui::Rect, margin: egui::Vec2) -> Ui {
     let mut child = ui.new_child(
         egui::UiBuilder::new()
             .scope_id(ui.scope_id().with(("place", salt)))
