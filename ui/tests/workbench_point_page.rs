@@ -376,6 +376,15 @@ fn what_is_in_the_file_is_a_table_with_heads_and_words() {
     // None of the four columns is described as required.
     assert_eq!(count(&h, "yes"), 4);
     assert!(!has(&h, "Shape · series"));
+    // The first eight rows stand open; the fold holds the rest.
+    assert_eq!(count(&h, "S007"), 1);
+    assert_eq!(count(&h, "S008"), 0);
+    // A number is rounded to read, as in Details.
+    assert_eq!(count(&h, "0.97863"), 1);
+    h.get_by_label("Show all 17 rows").focus();
+    h.run();
+    press(&mut h, Modifiers::NONE, Key::Enter);
+    assert_eq!(count(&h, "S008"), 1);
 }
 
 #[test]

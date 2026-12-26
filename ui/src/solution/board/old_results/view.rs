@@ -3,6 +3,7 @@ use super::super::decisions::{decision_word, in_scope, project_line};
 use super::super::review_queue;
 use super::super::todo::check_place;
 use super::*;
+use crate::solution::look::key_value;
 use crate::solution::look::sign;
 use pulse::solution::staleness::{Sources, Staleness};
 use pulse::verification::Task;
@@ -55,11 +56,21 @@ pub(in crate::solution::board) fn section(b: &mut Board<'_>, ui: &mut Ui) {
     for (card, place) in &listed[widgets::page(ui, l, "old-results", listed.len())] {
         ui.push_id(("old-result", card.key()), |ui| {
             ui.separator();
-            let title = egui::RichText::new(&place.title).strong();
-            widgets::anchor(ui, card_key(card), title, true);
-            ui.colored_label(theme::AMBER(), headline(l, card.cause));
-            ui.label(project_line(l, w, place.project.as_deref()));
-            describe(ui, l, card);
+            // A row like the others of the list: sign, name, its state at the right. The button
+            // comes before the facts, so that it is in view.
+            crate::solution::look::row::line(
+                ui,
+                |ui| {
+                    let (rect, _) =
+                        ui.allocate_exact_size(egui::vec2(15.0, 15.0), egui::Sense::hover());
+                    sign::sign(ui, rect, sign::Sign::Warning, theme::AMBER());
+                    let title = egui::RichText::new(&place.title).strong();
+                    widgets::anchor(ui, card_key(card), title, true);
+                },
+                |ui| {
+                    ui.colored_label(theme::AMBER(), headline(l, card.cause));
+                },
+            );
             if let Some(task) = place.task {
                 let now = now(w, tasks, &all, task);
                 if name.is_none() && again(l, card, &now).is_ok() {
@@ -75,6 +86,12 @@ pub(in crate::solution::board) fn section(b: &mut Board<'_>, ui: &mut Ui) {
             } else if let Some(page) = claim_of(card).and_then(|claim| claim_page(w, claim)) {
                 link(b, ui, l.t("Open the claim", "Otwórz tezę"), page);
             }
+            let project = project_line(l, w, place.project.as_deref());
+            match project.split_once(": ") {
+                Some((key, value)) => key_value(ui, key, value, |_| {}),
+                None => key_value(ui, &project, "", |_| {}),
+            };
+            describe(ui, l, card);
         });
     }
 }
@@ -90,16 +107,10 @@ fn row_key(task: &str) -> egui::Id {
 /// The saved answer, the answer now, what is written and which files differ.
 fn describe(ui: &mut Ui, l: Lang, card: &Card<'_>) {
     if let (Owner::Task(_), Some(item)) = (card.owner, card.items.first()) {
-        ui.label(format!(
-            "{}: {}",
-            l.t("Saved answer", "Zapisany wynik"),
-            answer(l, card.saved())
-        ));
-        ui.label(format!(
-            "{}: {}",
-            l.t("Computed now", "Policzone teraz"),
-            computed(l, &item.recomputed)
-        ));
+        let saved = answer(l, card.saved());
+        key_value(ui, l.t("Saved answer", "Zapisany wynik"), &saved, |_| {});
+        let now = computed(l, &item.recomputed);
+        key_value(ui, l.t("Computed now", "Policzone teraz"), &now, |_| {});
         let differs = card.differs();
         if differs == Some(true) {
             ui.colored_label(theme::AMBER(), difference(l, differs));
@@ -269,13 +280,16 @@ pub(in crate::solution::board) fn check_again(
                 continue;
             };
             let card = all.iter().find(|card| card.owner == Owner::Task(id));
-            ui.push_id(("check-again", id), |ui| {
+            // An id of its own: the name field above goes once nothing can be queued, and the
+            // focus has to stay on the row.
+            let own = egui::UiBuilder::new().scope_id(egui::Id::unique(("check-again", id)));
+            ui.scope_builder(own, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     let (rect, _) =
                         ui.allocate_exact_size(egui::vec2(15.0, 15.0), egui::Sense::hover());
                     sign::sign(ui, rect, sign::Sign::Warning, theme::AMBER());
                     let title = egui::RichText::new(subject(l, w, &task.target).title).strong();
-                    widgets::anchor(ui, row_key(id), title, true);
+                    widgets::anchor(ui, row_key(id), title, !b.busy);
                 });
                 let Some(card) = card else {
                     return;

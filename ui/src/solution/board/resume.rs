@@ -597,13 +597,14 @@ pub(super) fn start(
             if let Some(opened) = recent(ui, l, w, &pages.recent) {
                 next = Some(opened);
             }
-            if let Some(help) = first_steps(ui, l, w) {
-                next = Some(help);
-            }
         } else {
             since(ui, l, w, changes, basis);
         }
     });
+    // The help for a beginner comes after what changed, here and in "On this page".
+    if let Some(help) = first_steps(ui, l, w) {
+        next = Some(help);
+    }
     next
 }
 

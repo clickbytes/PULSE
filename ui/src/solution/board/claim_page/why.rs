@@ -23,10 +23,13 @@ fn marked(
     look::row::line(
         ui,
         |ui| {
-            let size = egui::vec2(SIGN, SIGN);
-            let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-            mark(ui, rect);
-            ui.add(egui::Label::new(words).wrap());
+            // One block beside the mark, so a wrapped line starts under the words.
+            ui.horizontal_top(|ui| {
+                let size = egui::vec2(SIGN, SIGN);
+                let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                mark(ui, rect);
+                ui.add(egui::Label::new(words).wrap());
+            });
         },
         origin,
     );

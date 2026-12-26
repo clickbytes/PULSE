@@ -26,6 +26,8 @@ pub(super) struct Line {
     pub text: String,
     /// Exact values that do not belong in the visible sentence.
     pub detail: Option<String>,
+    /// The same words with the numbers in full, for the hover.
+    pub exact: Option<String>,
     /// It says that nothing differs, so it stands below what speaks for and against.
     pub aside: bool,
 }
@@ -42,6 +44,8 @@ pub(super) struct Declared {
 pub(super) struct PointRow {
     pub sample: String,
     pub text: String,
+    /// The same words with the numbers in full, for the hover.
+    pub exact: String,
     pub here: bool,
     pub page: Option<Page>,
 }
@@ -89,6 +93,8 @@ pub(super) struct Card {
     pub outdated: Option<Cause>,
     /// The inputs the check read, as saved with it. `None` when it holds no value.
     pub frozen: Option<String>,
+    /// The same with the numbers in full, for the hover.
+    pub frozen_exact: String,
     pub changes: Vec<Line>,
     pub declared: Vec<Declared>,
     pub original: Original,
@@ -180,6 +186,7 @@ pub(super) fn collect(
         (&task.id, &attempt.id),
         l,
     );
+    let saved = data::saved(l, &task.target);
     Some(Card {
         kind,
         pinned,
@@ -188,7 +195,8 @@ pub(super) fn collect(
         over,
         judged: attempt.assessment.clone(),
         outdated,
-        frozen: data::saved(l, &task.target),
+        frozen: saved.as_ref().map(|(short, _)| short.clone()),
+        frozen_exact: saved.map(|(_, exact)| exact).unwrap_or_default(),
         changes,
         declared,
         original: match frozen {

@@ -15,13 +15,16 @@ fn signed(value: f64) -> String {
     }
 }
 
-/// The exact measured cells and the difference PULSE calculates from them.
-pub(super) fn cells(l: Lang, input: SampleInput) -> String {
-    match input {
+/// The measured cells and the difference PULSE calculates from them: rounded as in Details, to
+/// read, and exact, for the hover.
+pub(super) fn cells(l: Lang, input: SampleInput) -> (String, String) {
+    let exact = |value: f64| value.to_string();
+    let words = |figure: &dyn Fn(f64) -> String| match input {
         SampleInput::Exponential { s, observed } => format!(
-            "s = {s} · {} {observed} · exp(s) = {} · {} {}%",
+            "s = {s} · {} {} · exp(s) = {} · {} {}%",
             l.t("measured", "zmierzono"),
-            s.exp(),
+            figure(observed),
+            figure(s.exp()),
             l.t("difference", "różnica"),
             signed(100. * (observed / s.exp() - 1.))
         ),
@@ -29,26 +32,38 @@ pub(super) fn cells(l: Lang, input: SampleInput) -> String {
             latency_ms,
             limit_ms,
         } => format!(
-            "{} {latency_ms} ms · {} {limit_ms} ms · {} {} ms",
+            "{} {} ms · {} {limit_ms} ms · {} {} ms",
             l.t("measured", "zmierzono"),
+            figure(latency_ms),
             l.t("budget", "budżet"),
             l.t("difference", "różnica"),
             signed(latency_ms - limit_ms)
         ),
-    }
+    };
+    (words(&trust::figure), words(&exact))
 }
 
 /// The inputs saved with the check. `None` when it holds no value for the point.
-pub(super) fn saved(l: Lang, target: &FrozenSample) -> Option<String> {
-    let values = match target.experiment() {
+pub(super) fn saved(l: Lang, target: &FrozenSample) -> Option<(String, String)> {
+    let (short, exact) = match target.experiment() {
         Some(frozen) => cells(l, frozen.input()),
-        None => format!("{} {}", target.value()?, target.unit()),
+        None => {
+            let value = target.value()?;
+            let unit = target.unit();
+            (
+                format!("{} {unit}", trust::figure(value)),
+                format!("{value} {unit}"),
+            )
+        }
     };
-    Some(format!(
-        "{} {}: {values}",
-        l.t("The check read point", "Sprawdzenie odczytało punkt"),
-        target.sample()
-    ))
+    let said = |values: String| {
+        format!(
+            "{} {}: {values}",
+            l.t("The check read point", "Sprawdzenie odczytało punkt"),
+            target.sample()
+        )
+    };
+    Some((said(short), said(exact)))
 }
 
 pub(super) fn short(path: &str) -> &str {
@@ -100,7 +115,7 @@ pub(super) fn experiment_rows(w: &SolutionView, target: &FrozenSample, l: Lang) 
                 ),
                 l.t("The check recorded point", "Sprawdzenie zapisało punkt"),
                 pin.sample,
-                cells(l, frozen.input())
+                cells(l, frozen.input()).0
             )),
             ..Default::default()
         };
@@ -150,19 +165,15 @@ pub(super) fn experiment_rows(w: &SolutionView, target: &FrozenSample, l: Lang) 
                 .filter(|(_, view)| view.ids.iter().any(|other| other == id))
                 .map(|(name, _)| name.as_str())
                 .collect();
-            let mut text = format!(
-                "{id} · {} · {} {}",
-                cells(l, sample.input),
-                l.t("in views:", "w widokach:"),
-                views.join(", ")
-            );
+            let mut rest = format!("{} {}", l.t("in views:", "w widokach:"), views.join(", "));
             if sample.exceeds {
-                text.push_str(&format!(
+                rest.push_str(&format!(
                     " · {} {}",
                     l.t("over the limit", "ponad granicą"),
                     versions::amount(evaluation.method, evaluation.threshold)
                 ));
             }
+            let (short, exact) = cells(l, sample.input);
             // The view the check used when it still holds the row.
             let view = match views.contains(&pin.view.as_str()) {
                 true => pin.view.as_str(),
@@ -170,7 +181,8 @@ pub(super) fn experiment_rows(w: &SolutionView, target: &FrozenSample, l: Lang) 
             };
             Some(PointRow {
                 sample: id.into(),
-                text,
+                text: format!("{id} · {short} · {rest}"),
+                exact: format!("{id} · {exact} · {rest}"),
                 here: id == pin.sample,
                 page: point_page(experiment, view, id),
             })
@@ -215,13 +227,16 @@ pub(super) fn document_rows(
         .filter(|_| present)
         .filter_map(|id| {
             let value = series.samples.get(id)?;
-            let value = value.map_or_else(
-                || l.t("no value", "brak wartości").into(),
-                |value| format!("{value} {}", series.unit),
-            );
+            let said = |figure: fn(f64) -> String| {
+                value.map_or_else(
+                    || format!("{id} · {}", l.t("no value", "brak wartości")),
+                    |value| format!("{id} · {} {}", figure(value), series.unit),
+                )
+            };
             Some(PointRow {
                 sample: id.into(),
-                text: format!("{id} · {value}"),
+                text: said(trust::figure),
+                exact: said(|value| value.to_string()),
                 here: id == target.sample(),
                 page: Some(Page::Workspace(
                     PageKind::Data,

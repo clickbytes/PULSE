@@ -35,14 +35,12 @@ pub(super) fn steps(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, picked: &
             for i in range {
                 let step = &shown.axis.steps[i];
                 ui.push_id(&step.id, |ui| {
-                    let disagrees = i <= shown.index
-                        && state(&shown.axis, i).is_some_and(|at| !at.disagreeing.is_empty());
-                    let status = versions::status_word(l, &step.status, disagrees);
+                    let status = status_at(l, shown, i);
                     let name = format!("{} {} · {status}", l.t("Step", "Etap"), step.id);
                     let note = format!("“{}”", step.text);
                     let item = TimelineItem {
                         token: &step.id,
-                        title: status,
+                        title: &status,
                         text: &note,
                         selected: i == shown.index,
                     };
@@ -71,6 +69,14 @@ pub(super) fn steps(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, picked: &
     });
 }
 
+/// The words of a step's status, said alike by the step and by the line about its change. A step
+/// after the chosen one is worded without what was recorded at it.
+fn status_at(l: Lang, shown: &Shown<'_>, i: usize) -> String {
+    let disagrees =
+        i <= shown.index && state(&shown.axis, i).is_some_and(|at| !at.disagreeing.is_empty());
+    versions::status_word(l, &shown.axis.steps[i].status, disagrees).to_owned()
+}
+
 fn changes(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, i: usize) {
     let l = b.l;
     let step = &shown.axis.steps[i];
@@ -83,8 +89,8 @@ fn changes(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, i: usize) {
             ui.weak(format!(
                 "{}: {} → {}",
                 l.t("State changed", "Zmiana stanu"),
-                versions::status_word(l, &before.status, false),
-                versions::status_word(l, &step.status, false)
+                status_at(l, shown, i - 1),
+                status_at(l, shown, i)
             ));
         }
         Some(_) => {

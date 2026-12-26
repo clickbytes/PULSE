@@ -99,8 +99,10 @@ fn header(ui: &mut Ui, l: Lang, s: &Summary) {
             s.revision
         )));
         if let Some(since) = &s.since {
+            // The dot is a part of its own, so the gap is the same on both sides of it.
+            ui.label(muted("·".to_owned()));
             ui.label(muted(format!(
-                "· {} {since}",
+                "{} {since}",
                 l.t("current since step", "obowiązuje od etapu")
             )));
         }

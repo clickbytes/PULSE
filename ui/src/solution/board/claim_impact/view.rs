@@ -238,7 +238,13 @@ fn item(
             let size = egui::vec2(15.0, 15.0);
             let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
             icons::paint(ui, sign, rect, ink.color());
-            words(ui);
+            // One block beside the sign, so that a second line starts under the words.
+            let room = egui::vec2(
+                ui.available_size_before_wrap().x,
+                ui.spacing().interact_size.y,
+            );
+            let block = egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true);
+            ui.allocate_ui_with_layout(room, block, words);
         },
         origin,
     );

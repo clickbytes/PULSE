@@ -300,7 +300,6 @@ struct Marks {
     rings: usize,
     half_discs: usize,
     strokes: usize,
-    dashes: usize,
 }
 
 fn count_marks(shape: &Shape, within: Rect, marks: &mut Marks) {
@@ -315,7 +314,6 @@ fn count_marks(shape: &Shape, within: Rect, marks: &mut Marks) {
                 3 if filled => marks.filled_triangles += 1,
                 3 if path.closed => marks.outlined_triangles += 1,
                 25 if filled => marks.half_discs += 1,
-                _ if !path.closed => marks.dashes += 1,
                 _ => {}
             }
         }
@@ -397,7 +395,11 @@ fn the_results_panel_starts_with_the_totals_and_lists_what_the_history_file_name
     assert_eq!(sign_of(&h, version).strokes, 1, "a dash: not applicable");
     assert_eq!(sign_of(&h, hypothesis).rings, 1, "a ring: not run");
     for run in [coarse_run, fine_run] {
-        assert!(sign_of(&h, run).dashes > 2, "a dashed ring: only described");
+        let ring = sign_of(&h, run);
+        assert!(
+            ring.strokes > 2 && ring.rings == 0,
+            "a dashed ring: only described, {ring:?}"
+        );
     }
 }
 
@@ -597,10 +599,16 @@ fn the_log_starts_with_its_rows_and_draws_the_calculations_before_the_rest() {
 
     // In the fold the rows stand as they were collected: the lab file first.
     enter_under(&mut h, "Log", SOURCES);
-    let listed = under(&h, "Log", "Read the lab file");
-    let calculated = under(&h, "Log", "Calculated seed-grid · coarse");
+    // Opening it scrolls, so rows may now stand above the tabs: only the Log says these words.
+    let all = |h: &Window, text: &str| -> Vec<Rect> {
+        h.query_all_by_label_contains(text)
+            .map(|node| node.rect())
+            .collect()
+    };
+    let listed = all(&h, "Read the lab file");
+    let calculated = all(&h, "Calculated seed-grid · coarse");
     assert_eq!((listed.len(), calculated.len()), (2, 1));
-    let lower = |rects: &[Rect]| rects.iter().map(Rect::top).fold(0.0, f32::max);
+    let lower = |rects: &[Rect]| rects.iter().map(Rect::top).fold(f32::MIN, f32::max);
     assert!(lower(&listed) < lower(&calculated));
 }
 
@@ -642,4 +650,50 @@ fn a_log_row_keeps_its_source_and_checksum_in_the_hover_text_and_in_the_fold() {
     bottom_panel(&mut h, "Log");
     assert!(!under(&h, "Log", "[check database]").is_empty());
     assert!(!under(&h, "Log", &short).is_empty());
+}
+
+/// The window at the size of the pictures: what is on screen there needs no scrolling.
+fn small_window(files: &Files, tab: &str) -> Window {
+    let mut h = window(files);
+    h.set_size(egui::vec2(1440., 900.));
+    h.run();
+    bottom_panel(&mut h, tab);
+    h.run();
+    h
+}
+
+/// The one row under the tabs that holds these words lies whole above the status bar.
+fn on_screen(h: &Window, tab: &str, text: &str) {
+    let end = h.get_by_label_contains("Lab checks:").rect().top();
+    let row = first_under(h, tab, text);
+    assert!(end <= 900.0, "the status bar is at {end}");
+    assert!(
+        row.bottom() <= end,
+        "\"{text}\" at {row:?} ends below {end}"
+    );
+}
+
+#[test]
+fn the_hand_over_card_shows_its_gaps_and_described_results_on_screen() {
+    let files = files();
+    let h = small_window(&files, "Decisions");
+    for text in [
+        "Ready to hand over?",
+        "Gaps in the record that stay open: ",
+        "Results in the history file: ",
+    ] {
+        on_screen(&h, "Decisions", text);
+    }
+}
+
+#[test]
+fn the_log_shows_the_rows_of_the_checks_on_screen() {
+    let files = files();
+    let h = small_window(&files, "Log");
+    for text in [
+        "Checked seed-grid · view coarse",
+        "Checked seed-grid · view fine",
+    ] {
+        on_screen(&h, "Log", text);
+    }
 }

@@ -837,7 +837,7 @@ fn missing_source_keeps_manifest_declarations_and_shows_its_own_setup_action() {
     focus(&mut h, "synapse-data");
     key(&mut h, Key::ArrowRight);
     assert!(
-        h.query_all_by_label_contains("Source unavailable")
+        h.query_all_by_label_contains("PULSE did not find the folder synapse-data")
             .next()
             .is_some(),
         "Unexpected binding details: {:?}",

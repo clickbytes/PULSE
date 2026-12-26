@@ -39,7 +39,10 @@ pub(super) fn changes(b: &mut Board<'_>, ui: &mut Ui, card: &Card) {
                     ui.spacing_mut().item_spacing.y = 4.0;
                     ui.horizontal_wrapped(|ui| {
                         ui.colored_label(color, format!("{word}:"));
-                        ui.label(&line.text);
+                        let said = ui.label(&line.text);
+                        if let Some(exact) = &line.exact {
+                            said.on_hover_text(exact);
+                        }
                     });
                     if let Some(detail) = &line.detail {
                         let label = l.t("Exact values", "Dokładne wartości");
@@ -107,7 +110,7 @@ pub(super) fn original(b: &mut Board<'_>, ui: &mut Ui, card: &Card, opened: bool
         let differs = data.matches != Some(true);
         if let Some(saved) = card.frozen.as_ref().filter(|_| differs) {
             look::label(ui, l.t("Saved with the check", "Zapisane ze sprawdzeniem"));
-            ui.label(saved);
+            ui.label(saved).on_hover_text(&card.frozen_exact);
             look::hairline(ui);
             look::label(
                 ui,
@@ -152,11 +155,12 @@ pub(super) fn original(b: &mut Board<'_>, ui: &mut Ui, card: &Card, opened: bool
         for row in &data.rows {
             let shown = ui.push_id(&row.sample, |ui| {
                 look::hairline(ui);
-                if row.here {
-                    ui.strong(&row.text);
+                let said = if row.here {
+                    ui.strong(&row.text)
                 } else {
-                    ui.label(&row.text);
-                }
+                    ui.label(&row.text)
+                };
+                said.on_hover_text(&row.exact);
                 if let Some(page) = &row.page {
                     look::row::strip_with_end(
                         ui,

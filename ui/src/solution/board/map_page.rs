@@ -179,10 +179,14 @@ fn toolbar(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, drawn: bool)
     };
     // The switch stands at the right edge; the two maps and the history before it.
     ui.scope(|ui| {
+        let usual = ui.spacing().interact_size.y;
         ui.spacing_mut().interact_size.y = ROW;
         look::row::strip_with_end(
             ui,
             |ui| {
+                // The choice makes its own lines of the usual height; a taller one would grow it
+                // past the row and leave the switch above its middle.
+                ui.spacing_mut().interact_size.y = usual;
                 if drawn {
                     let maps = [
                         l.t("Results and data", "Wyniki i dane"),

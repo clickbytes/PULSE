@@ -63,6 +63,12 @@ pub(super) fn page(l: Lang, experiment: &Experiment, page: &Page) -> Option<Show
             l.t("page", "strona").into(),
             false,
         )),
+        // Its file path would name the project on a row that no other row reads like.
+        Page::Workspace(PageKind::Formula, _) => Some(shown(
+            format!("{} · {}", PageKind::Formula.title(l), experiment.id),
+            l.t("page", "strona").into(),
+            false,
+        )),
         Page::ClaimImpact(_) => Some(shown(
             format!(
                 "{} {}?",

@@ -10,6 +10,20 @@ fn row(ui: &mut Ui, key: &str, value: &str) {
     look::key_value(ui, key, value, |_| {});
 }
 
+/// A name with a path under it; the path is quiet.
+fn place_row(ui: &mut Ui, key: &str, path: &str) {
+    look::row::line(
+        ui,
+        |ui| {
+            ui.vertical(|ui| {
+                ui.label(key);
+                super::weak(ui, path);
+            });
+        },
+        |_| {},
+    );
+}
+
 /// The way from a file to the chart of the data it holds; drawn as a button, not as a link.
 pub(super) fn opens_chart((_, to, action): &(String, TreeTarget, Action)) -> bool {
     *action == Action::OpenRelated(PageKind::Data) && matches!(to, TreeTarget::Experiment(_))
@@ -37,7 +51,15 @@ pub(super) fn intro(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &
     if let Some(sentence) = sentence {
         ui.add(egui::Label::new(sentence).wrap());
     }
-    if !available(w, target) {
+    // A folder that is not there is told by its sentence alone.
+    let told = match target {
+        TreeTarget::Binding(_, repo, root) => {
+            files::scope_status(w, repo, root) == files::SourceStatus::Unmapped
+                || binding_availability(w, repo, root) == Some(false)
+        }
+        _ => false,
+    };
+    if !told && !available(w, target) {
         if let Some(status) = &data.status {
             super::weak(ui, status.as_str());
         }
@@ -168,12 +190,12 @@ pub(super) fn folder(
         } else {
             l.t("On this computer", "Na tym komputerze")
         };
-        row(ui, key, &place);
+        place_row(ui, key, &place);
         let stops = l.t("What stops working", "Co przestaje działać");
         row(ui, stops, &stopped(l, w, project, repo));
         return;
     }
-    row(ui, l.t("On this computer", "Na tym komputerze"), &place);
+    place_row(ui, l.t("On this computer", "Na tym komputerze"), &place);
     let files = files::file_counts(w, project, repo, root).map_or_else(
         || l.t("not read", "nie odczytano").to_owned(),
         |(all, used)| format!("{all}, {} {used}", l.t("PULSE uses", "PULSE używa")),

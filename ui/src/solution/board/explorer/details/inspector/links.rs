@@ -137,6 +137,33 @@ pub(super) fn show(
     picked
 }
 
+/// The first line of a relation: its arrow and words, the id, and at the right end how it is known.
+fn relation_rows(ui: &mut Ui, arrow: Option<&str>, described: &str, words: impl FnOnce(&mut Ui)) {
+    look::row::strip_with_end(
+        ui,
+        |ui| {
+            if let Some(arrow) = arrow {
+                ui.weak(arrow);
+            }
+            words(ui);
+        },
+        |ui| {
+            look::origin(ui, Origin::Declared, described);
+        },
+    );
+}
+
+/// The line under a relation, starting where its words start.
+fn below(ui: &mut Ui, after_arrow: bool, words: &str) {
+    ui.horizontal_top(|ui| {
+        if after_arrow {
+            // The same arrow, unseen, gives the width of the one above.
+            ui.add_visible(false, egui::Label::new("←"));
+        }
+        ui.add(egui::Label::new(egui::RichText::new(words).weak()).wrap());
+    });
+}
+
 fn data_set(l: Lang, w: &SolutionView, id: &str) -> String {
     let alias = w
         .view
@@ -183,36 +210,36 @@ fn claim(
     for (index, relation) in lineage::claim_findings(exp).enumerate() {
         found = true;
         let words = match relation.role.as_str() {
-            "supports" => l.t("← supported by", "← wspierana przez"),
-            "challenges" => l.t("← disagrees with", "← nie zgadza się z"),
-            _ => l.t("← linked from", "← powiązana z"),
+            "supports" => l.t("supported by", "wspierana przez"),
+            "challenges" => l.t("disagrees with", "nie zgadza się z"),
+            _ => l.t("linked from", "powiązana z"),
         };
         ui.push_id(("relation", index), |ui| {
-            look::row::strip(ui, |ui| {
+            relation_rows(ui, Some("←"), described, |ui| {
                 ui.weak(words);
-                let name = format!("{} · {}", relation.source, relation.role);
+                let name = format!("{} · {words}", relation.source);
                 let token = look::token_link(ui, &relation.source, Ink::Text);
                 if token.accessible_name(name).clicked() {
                     let to = TreeTarget::Finding(key.clone(), relation.source.clone());
                     *picked = Some((to, Action::Open));
                 }
-                ui.weak(format!("“{}”", relation.qualification));
-                look::origin(ui, Origin::Declared, described);
             });
+            below(ui, true, &format!("“{}”", relation.qualification));
         });
     }
     for (index, (name, qualification, written)) in summary.tests.iter().enumerate() {
         found = true;
         ui.push_id(("tests", index), |ui| {
-            look::row::strip(ui, |ui| {
+            relation_rows(ui, None, described, |ui| {
                 ui.weak(l.t("is tested by", "sprawdza ją"));
                 look::token(ui, name, Ink::Text);
-                ui.weak(qualification);
-                if !written {
-                    ui.weak(l.t("not written down", "nie zapisano"));
-                }
-                look::origin(ui, Origin::Declared, described);
             });
+            if !qualification.is_empty() {
+                below(ui, false, qualification);
+            }
+            if !written {
+                below(ui, false, l.t("not written down", "nie zapisano"));
+            }
         });
     }
     if let Some(previous) = summary.previous {

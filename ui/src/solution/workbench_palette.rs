@@ -71,18 +71,20 @@ pub(super) struct Shown {
     pub icon: Option<(Icon, Ink)>,
     /// Belongs to a project that is not in front: listed only when typed.
     pub elsewhere: bool,
+    /// Its project is named only while the row of its twin is listed too.
+    pub beside_twin: bool,
 }
 
 impl Shown {
     /// The second line. `about` is what the command does; a page row says it only among commands.
-    fn second(&self, commands: bool) -> String {
+    fn second(&self, commands: bool, with_project: bool) -> String {
         let words = if !self.about.is_empty() && (commands || self.detail.is_empty()) {
             &self.about
         } else {
             &self.detail
         };
         [
-            self.project.as_deref(),
+            self.project.as_deref().filter(|_| with_project),
             self.name.as_deref(),
             Some(words.as_str()),
         ]
@@ -575,6 +577,21 @@ impl Palette {
         let room = (ui.ctx().content_rect().height() * 0.56).min(442.0);
         let height = (room / palette_list::ROW).floor().max(2.0) * palette_list::ROW;
         ui.add_space(2.0);
+        // The hidden twin of another project leaves the row of the one in front without a double.
+        let alone: Vec<bool> = results
+            .iter()
+            .map(|item| {
+                item.shown.as_ref().is_some_and(|shown| {
+                    shown.beside_twin
+                        && !results.iter().any(|other| {
+                            !std::ptr::eq(*other, *item)
+                                && other.shown.as_ref().is_some_and(|twin| {
+                                    twin.label == shown.label && twin.name == shown.name
+                                })
+                        })
+                })
+            })
+            .collect();
         egui::ScrollArea::vertical()
             .max_height(height)
             // The area of a dialog starts 400 high, which would cut the list between two rows.
@@ -596,7 +613,10 @@ impl Palette {
                                 .then_some(item.detail.as_str())
                         };
                         let commands = mode == Mode::Commands;
-                        let second = item.shown.as_ref().map(|shown| shown.second(commands));
+                        let second = item
+                            .shown
+                            .as_ref()
+                            .map(|shown| shown.second(commands, !alone[index]));
                         let (mut icon, ink) = item.look();
                         // Among commands the comparison is what is done, not the page it opens.
                         if commands

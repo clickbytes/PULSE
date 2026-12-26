@@ -408,13 +408,16 @@ fn a_result_says_no_version_its_run_and_what_it_says_about_the_claim() {
     choose_result(&mut h, "F-057");
     said(&h, "Result in SEED");
     said(&h, "disagrees with claim C-017, version 2");
+    let title = said(&h, "View fine: S013 over the limit");
+    let sentence = said(&h, "Point S013 is over the limit: 0.34%, limit 0.2%");
+    assert!(title < sentence && sentence < said(&h, "Version"));
     said(&h, "Version");
     said(&h, "no version");
     said(
         &h,
         "a result of the run RUN-041 (fine), which is only described",
     );
-    said(&h, "S013");
+    said(&h, "point S013");
     assert_eq!(
         h.query_all_by_label_contains("Separate confirmation?")
             .filter(|node| node.rect().left() >= h.ctx.content_rect().right() - DETAILS)
@@ -462,8 +465,8 @@ fn a_folder_that_is_not_there_says_what_stops_working_and_offers_to_find_it() {
         "PULSE did not find the folder synapse-data. Nothing was deleted: show PULSE where it is now.",
     );
     said(&h, "Not found");
-    // The system's own words are not on the panel.
-    assert_eq!(line(&h, "Source unavailable"), "Source unavailable");
+    // One wording for it: neither the old line nor the system's own words.
+    not_said(&h, "Source unavailable");
     said(&h, "Looked in");
     said(&h, "What stops working");
     said(&h, "claim, data and checks of SYNAPSE");
@@ -560,4 +563,16 @@ fn an_experiment_says_its_rule_and_runs_in_rows_and_its_links_in_words() {
     said(&h, "uses → Data set D-031");
     said(&h, "checks → Claim C-017, version 2");
     not_said(&h, "exp-v1 · Read threshold 0.2 %");
+}
+
+#[test]
+fn the_legend_of_the_tree_names_a_missing_folder_only_when_one_is_missing() {
+    let h = demo(&mapping());
+    assert!(h.query_all_by_label("to decide").next().is_some());
+    assert_eq!(h.query_all_by_label("folder missing").count(), 0);
+
+    let mut mapping = mapping();
+    assert!(mapping.remove("synapse-data").is_some());
+    let h = demo(&mapping);
+    assert_eq!(h.query_all_by_label("folder missing").count(), 1);
 }

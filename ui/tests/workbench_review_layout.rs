@@ -2,7 +2,7 @@
 mod menu_line;
 use eframe::egui::{self, accesskit::Role, Key, Modifiers};
 use egui_kittest::{
-    kittest::{NodeT, Queryable},
+    kittest::{By, NodeT, Queryable},
     Harness, Node,
 };
 use pulse::{
@@ -129,7 +129,7 @@ fn expect(h: &mut Window, text: &str) {
 fn is_control(node: &Node<'_>) -> bool {
     matches!(
         node.accesskit_node().role(),
-        Role::Button | Role::Link | Role::CheckBox | Role::RadioButton
+        Role::Button | Role::Link | Role::CheckBox | Role::RadioButton | Role::DisclosureTriangle
     )
 }
 
@@ -309,7 +309,17 @@ fn the_name_stands_on_one_line_and_the_materials_are_toggle_words() {
     let files = seed_point();
     let mut h = review(&files, "S013", TALL);
 
-    let name = on_page(&h, "Your name");
+    // A text that names a field is left out of a plain query, so it is asked for.
+    let name = h
+        .query_all(
+            By::new()
+                .label("Your name")
+                .include_labels()
+                .role(Role::Label),
+        )
+        .map(|node| node.rect())
+        .find(|rect| of_page(&h, *rect))
+        .expect("the words beside the name field");
     let field = h
         .query_all_by_label("Your name")
         .find(|node| node.accesskit_node().role() == Role::TextInput)
@@ -441,6 +451,29 @@ fn original_data_counts_its_lines_and_keeps_two_rows_on_each_side() {
     on_page(&h, "The file is the one the check read.");
 }
 
+/// The screen as it is shown, bottom panel open: the test itself scrolls nothing.
+#[test]
+fn original_data_brings_the_file_and_the_neighbour_rows_into_view() {
+    let files = seed_point();
+    let mut h = review(&files, "S013", 900.);
+    click(&mut h, "Original data");
+
+    let above = h
+        .query_all_by_label_contains(" › To review")
+        .next()
+        .expect("the path above the page")
+        .rect()
+        .bottom();
+    // `line_with` takes only what ends above the bottom panel and starts inside the page.
+    for start in ["seed.csv · data set D-031", "S012 · ", "S013 · "] {
+        let line = line_with(&h, start);
+        assert!(
+            line.top() >= above,
+            "{start} {line:?} is cut off above {above}"
+        );
+    }
+}
+
 #[test]
 fn the_change_log_shows_three_lines_first_and_folds_the_rest() {
     let files = seed_point();
@@ -454,6 +487,29 @@ fn the_change_log_shows_three_lines_first_and_folds_the_rest() {
     assert!(step.top() < result.top() && result.top() < missing.top());
     let mark = on_page(&h, "missing");
     assert!(mark.top() >= missing.bottom());
+    // Each line of the history file has its mark and its way to open it, under its own words.
+    let described = words(&h, "only described");
+    let open: Vec<_> = h
+        .query_all_by_role_and_label(Role::Link, "Open")
+        .map(|node| node.rect())
+        .filter(|rect| of_page(&h, *rect))
+        .collect();
+    assert_eq!(
+        (described.len(), open.len()),
+        (2, 2),
+        "{described:?} {open:?}"
+    );
+    for (line, next) in [(step, result), (result, missing)] {
+        for part in [&described, &open] {
+            let inside = part
+                .iter()
+                .filter(|rect| rect.top() >= line.bottom() - 1. && rect.bottom() <= next.top() + 1.)
+                .count();
+            assert_eq!(inside, 1, "{line:?} {next:?} {part:?}");
+        }
+    }
+    // The third says what is missing, so there is nothing to open under it.
+    assert!(open.iter().all(|rect| rect.bottom() <= missing.top()));
     assert!(holding(&h, "Step R-003 · ").is_empty());
     assert!(holding(&h, "Local check, attempt 1").is_empty());
 

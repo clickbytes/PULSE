@@ -63,6 +63,8 @@ pub(super) fn shape_words(l: Lang, kind: &str) -> String {
 
 /// What the description says about each column, one row each, under named heads.
 fn columns(ui: &mut Ui, l: Lang, data: &DeclaredData, range: std::ops::Range<usize>) {
+    // The stripes reach as far as the rule over the table.
+    let right = ui.available_rect_before_wrap().right();
     egui::ScrollArea::horizontal()
         .id_salt("columns-scroll")
         .show(ui, |ui| {
@@ -72,10 +74,15 @@ fn columns(ui: &mut Ui, l: Lang, data: &DeclaredData, range: std::ops::Range<usi
                     l.t("What it is", "Co to jest"),
                     l.t("Kind of value", "Rodzaj wartości"),
                     l.t("Unit", "Jednostka"),
-                    l.t("May be empty", "Może być puste"),
                 ] {
                     ui.weak(head);
                 }
+                // The last column takes what is left of the width.
+                let rest = (right - ui.cursor().left()).max(0.0).floor();
+                ui.horizontal(|ui| {
+                    ui.set_min_width(rest);
+                    ui.weak(l.t("May be empty", "Może być puste"));
+                });
                 ui.end_row();
                 for field in &data.fields[range] {
                     ui.strong(&field.name);
@@ -173,18 +180,57 @@ fn diagnostics(ui: &mut Ui, l: Lang, data: &DeclaredData) {
     );
 }
 
+/// How many rows of the file stand open before the fold.
+const FIRST_ROWS: usize = 8;
+
+/// A measured number is worded as Details words it, with the file's own digits in the hover.
+fn value(ui: &mut Ui, data: &DeclaredData, kind: &str, cell: &str) {
+    let number = data.number(cell).filter(|_| kind == "number");
+    let short = number.map(|number| {
+        let words = super::trust::figure(number);
+        words.replace('.', &data.decimal_char.to_string())
+    });
+    match short {
+        Some(short) if short != cell => {
+            ui.label(short).on_hover_text(cell);
+        }
+        _ => {
+            ui.label(cell);
+        }
+    }
+}
+
 fn table(ui: &mut Ui, l: Lang, data: &DeclaredData) {
     if !data.usable || data.rows.is_empty() {
         return;
     }
     card(ui, l.t("Data rows", "Wiersze danych"), |ui| {
-        let range = widgets::page_with_labels(
-            ui,
-            "rows",
-            data.rows.len(),
-            l.t("Previous rows", "Poprzednie wiersze"),
-            l.t("Next rows", "Następne wiersze"),
-        );
+        // A long file is folded to its first rows, so that what follows stays within reach.
+        let folded = data.rows.len() > FIRST_ROWS && {
+            let all = data.rows.len();
+            // Polish keeps the number apart, so that no ending depends on it.
+            let words = if l.0 {
+                format!("Pokaż wszystkie wiersze ({all})")
+            } else {
+                format!("Show all {all} rows")
+            };
+            widgets::folding(words)
+                .id_salt("all-rows")
+                .show(ui, |_| {})
+                .openness
+                == 0.0
+        };
+        let range = if folded {
+            0..FIRST_ROWS
+        } else {
+            widgets::page_with_labels(
+                ui,
+                "rows",
+                data.rows.len(),
+                l.t("Previous rows", "Poprzednie wiersze"),
+                l.t("Next rows", "Następne wiersze"),
+            )
+        };
         egui::ScrollArea::horizontal().show(ui, |ui| {
             egui::Grid::new("table").striped(true).show(ui, |ui| {
                 for field in &data.fields {
@@ -192,8 +238,8 @@ fn table(ui: &mut Ui, l: Lang, data: &DeclaredData) {
                 }
                 ui.end_row();
                 for row in &data.rows[range] {
-                    for cell in row {
-                        ui.label(cell);
+                    for (field, cell) in data.fields.iter().zip(row) {
+                        value(ui, data, &field.kind, cell);
                     }
                     ui.end_row();
                 }

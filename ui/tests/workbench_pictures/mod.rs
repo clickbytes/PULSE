@@ -221,16 +221,10 @@ pub fn palette(h: &mut WorkbenchWindow, query: &str) {
     press(h, Modifiers::NONE, Key::Enter);
 }
 
-/// The project pages, opened from the lab overview; the palette only selects a project.
-pub fn open_project(h: &mut WorkbenchWindow, index: usize) {
-    palette(h, "Lab overview");
-    expect(h, "A lab is a set of projects that you open together.");
-    h.query_all_by_label("Open project")
-        .nth(index)
-        .expect("Open project link")
-        .focus();
-    settle(h);
-    press(h, Modifiers::NONE, Key::Enter);
+/// A project's page, asked for by name in the palette: no other tab comes with it.
+pub fn open_project(h: &mut WorkbenchWindow, name: &str) {
+    palette(h, name);
+    expect(h, &format!("Tab · Project {name}"));
 }
 
 pub fn show_panel(h: &mut WorkbenchWindow, panel: &str) {
@@ -299,9 +293,9 @@ pub fn toggle_in_details(h: &mut WorkbenchWindow, head: &str) {
     press(h, Modifiers::NONE, Key::Enter);
 }
 
-/// Turns the wheel over the page until it stands at its top again.
-pub fn scroll_page_to_top(h: &mut WorkbenchWindow) {
-    h.event(egui::Event::PointerMoved(egui::pos2(720., 400.)));
+/// Turns the wheel over the list in the bottom panel until it stands at its top again.
+pub fn scroll_bottom_list_to_top(h: &mut WorkbenchWindow) {
+    h.event(egui::Event::PointerMoved(egui::pos2(720., 780.)));
     h.event(egui::Event::MouseWheel {
         unit: egui::MouseWheelUnit::Point,
         delta: egui::vec2(0., 10_000.),
@@ -310,6 +304,31 @@ pub fn scroll_page_to_top(h: &mut WorkbenchWindow) {
         modifiers: Modifiers::NONE,
     });
     settle(h);
+}
+
+/// The same point asked for by its code in the palette, so that neither a row of the bottom list
+/// nor a row of the tree is chosen. SEED's point comes before SYNAPSE's of the same code.
+pub fn open_point_by_code(h: &mut WorkbenchWindow) {
+    // Points stand behind the mark ":"; without it the palette offers none.
+    palette(h, ":S013");
+    expect(h, "Tab · Measurements · S013");
+}
+
+/// Details, the panel at the right, say these words.
+pub fn details_say(h: &WorkbenchWindow, words: &str) {
+    assert!(
+        h.query_all_by_label(words)
+            .any(|node| node.rect().left() > 1100.),
+        "Details do not say {words}"
+    );
+}
+
+/// Picks the claim in the tree while its check is reviewed, so that Details are about it.
+pub fn pick_claim_beside_review(h: &mut WorkbenchWindow) {
+    click(h, "Lab panel");
+    seed_claim(h).focus();
+    settle(h);
+    show_panel(h, "To review");
 }
 
 pub fn capture_workbench(h: &mut WorkbenchWindow, name: &str) {

@@ -397,7 +397,7 @@ fn about_finding(
         });
         match (naming.name, run) {
             (None, Some((exp, run))) => lineage::finding_words(ui, l, exp, run),
-            (name, _) => strong(ui, name.unwrap_or(&data.title)),
+            (name, _) => title_line(ui, w, target, name.unwrap_or(&data.title)),
         }
         if let Some(words) = naming.summary {
             ui.label(words);
@@ -430,7 +430,13 @@ fn about_finding(
         let said = said_relation(l, exp, finding).map(|(relation, _)| relation);
         for relation in relations(exp, finding) {
             if said.is_some_and(|said| std::ptr::eq(said, relation)) {
-                weak(ui, relation.qualification.clone());
+                // A qualification that is only the name of a point says that it is one.
+                let words = &relation.qualification;
+                if exp.evaluation.samples.contains_key(words) {
+                    weak(ui, format!("{} {words}", l.t("point", "punkt")));
+                } else {
+                    weak(ui, words.clone());
+                }
             } else {
                 let (role, target) = (&relation.role, &relation.target);
                 weak(
@@ -448,7 +454,7 @@ fn about_experiment(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &
     let naming = names::naming(w, target);
     let title = l.t("About this item", "O tym elemencie");
     view_pane::show_words(ui, "details-about", title, None, true, |ui| {
-        strong(ui, naming.name.unwrap_or(&data.title));
+        title_line(ui, w, target, naming.name.unwrap_or(&data.title));
         if let Some(words) = naming.summary {
             ui.label(words);
         }
@@ -486,6 +492,13 @@ fn weak(ui: &mut Ui, words: impl Into<String>) {
     ui.add(egui::Label::new(egui::RichText::new(words).color(theme::TEXT_2())).wrap());
 }
 
+/// The first line of "About", left out where the code above already says it.
+fn title_line(ui: &mut Ui, w: &SolutionView, target: &TreeTarget, words: &str) {
+    if code(w, target) != Some(words) {
+        strong(ui, words);
+    }
+}
+
 fn strong(ui: &mut Ui, words: &str) {
     ui.add(egui::Label::new(egui::RichText::new(words).strong()).wrap());
 }
@@ -512,7 +525,12 @@ fn about(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, fo
             .get(named)
             .filter(|_| naming.name.is_none() && matches!(target, TreeTarget::Claim(_)));
         let first = text.map(String::as_str).or(id.map(String::as_str));
-        strong(ui, naming.name.unwrap_or(first.unwrap_or(&data.title)));
+        title_line(
+            ui,
+            w,
+            target,
+            naming.name.unwrap_or(first.unwrap_or(&data.title)),
+        );
         if let Some(words) = naming.summary {
             ui.label(words);
         }

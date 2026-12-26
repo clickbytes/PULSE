@@ -362,8 +362,10 @@ pub(super) fn experiment(
                 .inner
         }
         Place::Tab => {
-            // One row of tools, so that the head of the table shows under the chart.
-            ui.horizontal_wrapped(|ui| {
+            // One row of tools, so that the head of the table shows under the chart. Aligned at
+            // the top: centred, the second switch sat lower than the first.
+            let row = egui::Layout::left_to_right(egui::Align::Min).with_main_wrap(true);
+            ui.with_layout(row, |ui| {
                 if e.method == Method::ExpV1 {
                     values_switch(ui, l, values_id, values);
                 }
