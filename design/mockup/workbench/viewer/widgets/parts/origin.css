@@ -1,4 +1,4 @@
-.origin-badge { display: inline-flex; flex: none; align-items: center; height: 16px; padding: 0 6px; border-radius: 3px; font-size: 10px; font-weight: 600; letter-spacing: .2px; white-space: nowrap; }
+.origin-badge { display: inline-flex; flex: none; align-items: center; height: 16px; padding: 0 var(--space-xs); border-radius: 3px; font-size: var(--type-small-size); line-height: var(--type-small-line); font-weight: var(--type-small-weight); letter-spacing: .2px; white-space: nowrap; }
 /* a missing value is not an alarm */
 .origin-badge.absent { --ink: var(--text_3) !important; border-style: dotted; background: transparent; }
 /* the usual origins show only with Alt+O */

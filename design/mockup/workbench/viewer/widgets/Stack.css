@@ -1,9 +1,17 @@
-.stack.page { padding: 18px; }
-.stack.feed { padding: 12px 18px; }
-.stack.feed .row.line, .stack.feed .key-value { padding: 6px 0; }
+/* A page to read: one margin at every width, and running text in one column, left aligned. What holds a table,
+   a drawing or a difference takes the full width; the text next to it inside such a box keeps the column. */
+.stack.page { padding: var(--page-margin); }
+.stack.page > :where(:not(table):not(.graph):not(.plot):not(.diff):not(:has(table)):not(:has(.graph)):not(:has(.plot)):not(:has(.diff))) { max-width: var(--page-column); }
+.stack.page p { max-width: var(--page-column); }
+.stack.page .row { max-width: var(--page-column); }
+.stack.page .key-value { max-width: var(--page-column); }
+.stack.page .notice { max-width: var(--page-column); }
+.stack.page:not([style*="gap"]) > :is(.card, .notice) { margin-top: var(--page-gap); }
+.stack.page > .columns { margin-top: var(--page-gap); }
+.stack.feed { padding: var(--space-m) var(--space-l); }
+.stack.feed .row.line, .stack.feed .key-value { padding: var(--space-xs) 0; }
 .stack.feed .token { min-width: 50px; text-align: center; }
-.stack.head { flex: none; padding: 0 12px 8px 20px; border-bottom: 1px solid var(--line); }
+.stack.head { flex: none; padding: 0 var(--space-m) var(--space-s) var(--space-l); border-bottom: 1px solid var(--line); }
 .stack.head > small { display: block; }
-.stack.head .button.link { display: block; padding: 0; color: var(--text); font-size: 14px; font-weight: 600; }
-.stack.head .segmented { width: max-content; margin-top: 7px; }
-@media (min-width: 1450px) { .stack.page { padding: 23px; } }
+.stack.head .button.link { display: block; padding: 0; color: var(--text); font-size: var(--type-section-size); line-height: var(--type-section-line); font-weight: var(--type-section-weight); }
+.stack.head .segmented { width: max-content; margin-top: var(--space-s); }

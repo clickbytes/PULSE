@@ -1,4 +1,4 @@
-.diff { padding: 10px 14px; border-left: 2px solid var(--ink); background: color-mix(in srgb, var(--ink) 18%, var(--panel)); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.diff { padding: var(--space-s) var(--space-m); border-left: 2px solid var(--ink); background: color-mix(in srgb, var(--ink) 18%, var(--panel)); font-size: var(--type-body-size); line-height: var(--type-body-line); overflow-wrap: anywhere; }
 .diff.minus { --ink: var(--rose); }
 .diff.plus { --ink: var(--green); }
 .diff.same { --ink: var(--text_disabled); color: var(--text_2); }

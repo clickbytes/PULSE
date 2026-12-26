@@ -1,1 +1,1 @@
-.empty { padding: 28px 20px; color: var(--text_3); text-align: center; }
+.empty { padding: var(--space-xl) var(--space-l); color: var(--text_3); text-align: center; }

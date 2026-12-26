@@ -1,10 +1,12 @@
 .result-row {
-  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 26px; padding: 2px 12px 2px calc(12px + var(--level, 0) * 14px); color: var(--text_2); font-size: 13px;
+  display: flex; align-items: center; gap: var(--space-s); min-width: 0; min-height: var(--row-list);
+  padding: 2px var(--space-m) 2px calc(var(--space-m) + var(--level, 0) * 14px); /* own drawing: the indent of one level of the tree */
+  color: var(--text_2); font-size: var(--type-body-size); line-height: var(--type-body-line);
 }
 .result-row:hover { background: var(--hover); }
 /* picked, or reached with the arrow keys */
 .result-row.on, .result-row.at { background: var(--selected); color: var(--text); }
 .result-row-icon { width: 15px; height: 15px; color: var(--text_3); }
 .result-row-name { flex: 0 1 auto; min-width: 0; max-width: 60%; }
-.result-row-text { flex: 1 1 0; min-width: 0; color: var(--text_3); font-size: 12px; }
-.result-row-right { flex: none; color: var(--text_3); font-size: 11.5px; }
+.result-row-text { flex: 1 1 0; min-width: 0; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
+.result-row-right { flex: none; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }

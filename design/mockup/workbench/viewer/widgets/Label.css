@@ -1,2 +1,2 @@
-.label { margin: 15px 0 8px; font-size: 10.5px; font-weight: 600; line-height: 1.5; }
+.label { margin: var(--space-l) 0 var(--space-s); font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); }
 .stack.page > .label:first-child { margin-top: 0; }
