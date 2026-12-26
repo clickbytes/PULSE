@@ -24,7 +24,7 @@
       "page": "Page · {@page.label}",
       "drag_a_page_here": "Drag a page here, or open one with the search box at the top."
     },
-    "shell.bottom": { "large_hint": "Make the panel larger", "close_hint": "Hide the panel (Ctrl+J)" },
+    "shell.bottom": { "large_hint": "Make the panel larger", "close_hint": "Fold the panel to its tabs (Ctrl+J)", "open_hint": "Open the panel (Ctrl+J)", "open_tab_hint": "Click to open this list (Ctrl+J)", "fold_tab_hint": "Click to fold the panel (Ctrl+J)" },
     "shell.statusbar": {
       "rev_hint": "Which version you are looking at. Nothing here is a past state. (PULSE term: revision)",
       "asof": "As it was at step {@asOf}",
@@ -80,6 +80,7 @@
     "panels.problems": {
       "scope_all": "Whole lab",
       "scope_current": "This page",
+      "only_this_page": "Only items linked to this page are listed. Choose Whole lab to see all of them.",
       "missing_information_can_be": "Missing information can be fixed and can reach zero. Things that need your decision end with a decision and a reason, not with zero.",
       "where": "Show where",
       "what": "What you can do",
