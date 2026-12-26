@@ -106,16 +106,22 @@
             { "type": "Text", "props": { "text": "{@p.basis}", "style": "small", "tone": "muted" }, "origin": "computed" },
             { "type": "Spacer" },
             {
-              "id": "where",
-              "type": "Button",
-              "props": { "label": "{@w.where}", "variant": "soft" },
-              "on": { "click": [{ "do": "go", "to": "@p.opens" }] }
-            },
-            {
-              "id": "what",
-              "type": "Button",
-              "props": { "label": "{@w.what}", "icon": "alert", "variant": "soft" },
-              "on": { "click": [{ "do": "offerFixes", "problem": "@p.id" }] }
+              "type": "Row",
+              "props": { "style": "tools" },
+              "children": [
+              {
+                "id": "where",
+                "type": "Button",
+                "props": { "label": "{@w.where}", "variant": "soft" },
+                "on": { "click": [{ "do": "go", "to": "@p.opens" }] }
+              },
+              {
+                "id": "what",
+                "type": "Button",
+                "props": { "label": "{@w.what}", "icon": "alert", "variant": "soft" },
+                "on": { "click": [{ "do": "offerFixes", "problem": "@p.id" }] }
+              }
+              ]
             }
           ]
         },

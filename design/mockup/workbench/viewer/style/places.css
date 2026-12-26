@@ -50,6 +50,9 @@
 .panel-body .card { padding: 2px var(--space-l) var(--space-s); border: 0; border-radius: 0; background: none; }
 .panel-body .card-head { gap: var(--space-s); margin-bottom: var(--space-xs); padding: var(--space-m) 0 0; }
 
+/* the actions of a picked line stay together */
+.panel-body .row.tools > .row.tools { flex: none; flex-wrap: nowrap; margin: 0 0 0 auto; padding: 0; }
+
 /* the head of a card takes the section role; the h2 that is the title of a page keeps the title role */
 .editor-group-page .card-head h2 { font-size: var(--type-section-size); line-height: var(--type-section-line); font-weight: var(--type-section-weight); }
 
@@ -63,6 +66,6 @@
 :is(.dialog-body, .peek-body) .result-row-text { flex: none; white-space: normal; }
 
 /* a tree ends with a whole row: the pane is as high as its head, its top inset and a number of rows */
-.window-left .view-pane-body:has(> .tree-item) { padding-bottom: 0; max-height: calc(2px + round(down, 100% - 24px, var(--row-list))); }
+.window-left .view-pane-body:has(.tree-item) { padding-bottom: 0; max-height: calc(2px + round(down, 100% - 24px, var(--row-list))); }
 /* the groups of a preview stand close: it is one list */
 .peek-body .label { margin: var(--space-m) var(--space-m) var(--space-xs); }
