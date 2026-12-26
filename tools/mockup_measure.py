@@ -13,7 +13,7 @@ A small point, node or link of a plot or graph is excused from the target size o
 made the same choice with an ordinary control of at least that size (WCAG 2.5.8, equivalent control):
 it clicks the shape, then every such control, and compares what each left chosen. Excused shapes are
 counted and the control is named. A document whose column is wider than page.reading, or that has a
-second column beside it that is no aside, fills the width: it is not compared with other pages and its breadcrumb stands at the page margin.
+second column beside it that is no aside, fills the width: it is not compared with other pages; its breadcrumb starts where its column starts, like any other.
 
 Not measured: hover, focus and open boxes (only the pages as they open), text drawn on a canvas
 or in a picture, and whether the text inside a part (not the part itself) keeps the left edge.
@@ -232,7 +232,7 @@ addEventListener('load', async () => {
       if (row) return 'a row of ' + (row.closest('figure') ? desc(row.closest('figure')) : desc(row.closest('table')));
       return e.closest('li, [role=listitem], [role=treeitem]') ? 'a list entry (' + desc(e) + ')' : desc(e);
     };
-    const equivalents = (page, small) => {
+    const equivalents = (page, small, wanted) => {
       const open = () => { document.activeElement && document.activeElement.blur(); T.start(['shot', page]); };
       const shapes = () => targets().filter(isShape);
       const controls = () => targets().filter((e) => {
@@ -271,7 +271,7 @@ addEventListener('load', async () => {
         return hit;
       };
       const found = [];
-      for (let n = 0; n < count; n++) {
+      for (const n of wanted) {
         let answer = null;
         for (const other of count > 1 ? [0, 1, 2].filter((k) => k !== n && k < count) : [null]) {
           const before = base(other);
@@ -286,7 +286,7 @@ addEventListener('load', async () => {
           answer = same ? same.what : null;
           break;
         }
-        found.push(answer);
+        found[n] = answer;
       }
       return found;
     };
@@ -320,9 +320,11 @@ addEventListener('load', async () => {
           sideways: [document.documentElement.scrollWidth, innerWidth], canvas: all('canvas').filter(shown).length,
         };
         // last, because it clicks: the controls above stand in the order of targets()
-        if (controls.some(small)) {
-          const answers = equivalents(page, job.target);
-          controls.filter((c) => c.shape).forEach((c, n) => { c.equivalent = answers[n] || null; });
+        const shapes = controls.filter((c) => c.shape);
+        const wanted = shapes.flatMap((c, n) => (small(c) ? [n] : []));
+        if (wanted.length) {
+          const answers = equivalents(page, job.target, wanted);
+          shapes.forEach((c, n) => { c.equivalent = answers[n] || null; });
           errors.forEach((e) => out.pages[page].errors.push(e));
         }
       } catch (e) {
@@ -347,7 +349,7 @@ def limits(tokens: dict) -> dict:
     controls = tokens["controls"]
     sizes = sorted({role["size"] for role in tokens["type"].values() if isinstance(role, dict)})
     return {"compact": controls["compact"], "control": controls["control"], "item": controls["item"],
-            "target": controls["target"], "sizes": sizes, "reading": tokens["page"]["reading"], "margin": tokens["page"]["margin"]}
+            "target": controls["target"], "sizes": sizes, "reading": tokens["page"]["reading"]}
 
 
 def is_list_row(control: dict) -> bool:
@@ -410,9 +412,7 @@ def page_violations(facts: dict, lim: dict) -> tuple[list[dict], list[str]]:
                     add("edge", p["el"], f"{p['x'] - x:+.0f} px from the column", p["name"])
             if a["crumb"] is None:
                 unchecked.append("breadcrumb (the page has none)")
-            elif full_width(a, lim) and abs(a["crumb"] - a["left"] - lim["margin"]) > EDGE:
-                add("edge", "div.breadcrumb", f"{a['crumb'] - a['left'] - lim['margin']:+.0f} px from the page margin")
-            elif not full_width(a, lim) and abs(a["crumb"] - x) > EDGE:
+            elif abs(a["crumb"] - x) > EDGE:
                 add("edge", "div.breadcrumb", f"{a['crumb'] - x:+.0f} px from the column")
         if len(a["primaries"]) > PRIMARIES:
             add("primary", ".button.primary", f"{len(a['primaries'])} on one page", ", ".join(a["primaries"]))
@@ -522,7 +522,7 @@ def report(result: dict, lim: dict, windows: list[str]) -> str:
         out.append(text)
     out += result["unchecked"]
     if result["full_width"]:
-        out.append("taken as full width (not compared with other pages, breadcrumb at the page margin): "
+        out.append("taken as full width (not compared with other pages): "
                    + where(result["full_width"], windows))
     for rule, title in RULES.items():
         groups = [g for g in result["violations"] if g["rule"] == rule]

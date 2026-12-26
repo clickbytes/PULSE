@@ -126,7 +126,7 @@ class Drawings(unittest.TestCase):
 
 
 class FullWidth(unittest.TestCase):
-    # the page area starts at 300 and the margin is 32
+    # a column that starts at 332 in a page area that starts at 300
     def wide(self, **more):
         return facts(areas=[area(**{"parts": (332, 332), "crumb": 332, "column": 960, **more})])
 
@@ -134,17 +134,16 @@ class FullWidth(unittest.TestCase):
         result = mm.judge({"1440x900": {"claim": facts(), "question": facts(), "review": self.wide()}}, LIM)
         self.assertEqual([], result["violations"])
         self.assertEqual({"review": ["1440x900"]}, result["full_width"])
-        self.assertIn("taken as full width (not compared with other pages, breadcrumb at the page margin): review",
+        self.assertIn("taken as full width (not compared with other pages): review",
                       mm.report(result, LIM, ["1440x900"]))
 
     def test_it_is_still_checked_within_itself(self):
         self.assertEqual(["edge"], rules(self.wide(parts=(332, 332, 348))))
 
-    def test_its_breadcrumb_stands_at_the_page_margin(self):
-        found, _ = mm.page_violations(self.wide(crumb=316), LIM)
-        self.assertEqual(["-16 px from the page margin"], [v["size"] for v in found])
-        found, _ = mm.page_violations(self.wide(parts=(500, 500), crumb=500), LIM)
-        self.assertEqual(["+168 px from the page margin"], [v["size"] for v in found])
+    def test_its_breadcrumb_starts_where_its_column_starts(self):
+        self.assertEqual([], rules(self.wide(parts=(500, 500), crumb=500)))
+        found, _ = mm.page_violations(self.wide(parts=(500, 500), crumb=332), LIM)
+        self.assertEqual([("div.breadcrumb", "-168 px from the column")], [(v["element"], v["size"]) for v in found])
 
     def test_a_page_with_a_second_column_fills_the_width(self):
         review = facts(areas=[{**area(parts=(332,), crumb=332, column=698), "shared": True}])
