@@ -6,7 +6,7 @@ import { el, escape, svg } from '../core/dom.js';
 const HEIGHT = 336, TOP = 16, BOTTOM = 266, STEPS = 5, WORDS_APART = 212;
 // room of a digit in the letters of the axis and the gap after the numbers of the left one; what is clicked at a
 // point is at least 24 wide and high (control.target), larger than the dot that is drawn
-const DIGIT = 7, AFTER = 8, HIT = 12, FIRST_WIDTH = 712, DENSE = 80;
+const DIGIT = 7, AFTER = 8, HIT = 24, FIRST_WIDTH = 712, DENSE = 80;
 // the steps of an axis a person can read: 1, 2 or 5, and tens of them
 const ROUND = [1, 2, 5, 10];
 const LINES = ['blue', 'text_2', 'text_3'];
@@ -39,7 +39,7 @@ export default function Plot(cx) {
 
   function draw(width) {
     const marks = ticks(low, high), LEFT = Math.max(...marks.map((y) => String(short(y)).length)) * DIGIT + AFTER;
-    const X = (x) => LEFT + HIT + (width - LEFT - 2 * HIT) * (x - left) / (right - left || 1), Y = (y) => TOP + (BOTTOM - TOP) * (high - y) / (high - low);
+    const X = (x) => LEFT + HIT / 2 + (width - LEFT - HIT) * (x - left) / (right - left || 1), Y = (y) => TOP + (BOTTOM - TOP) * (high - y) / (high - low);
     const under = (x) => Math.min(X(x), width - String(short(x)).length * DIGIT / 2);
     const grid = [
       ...marks.map((y) => '<path d="M' + LEFT + ' ' + Y(y) + 'H' + width + '" stroke="' + ink('line') + '"/><text x="0" y="' + (Y(y) + 4) + '">' + short(y) + '</text>'),
@@ -49,21 +49,28 @@ export default function Plot(cx) {
     const marker = Number.isFinite(xs[at]) ? ['<path d="M' + X(xs[at]) + ' ' + (TOP - 2) + 'V' + (BOTTOM + 1) + '" stroke="' + ink('blue') + '" stroke-dasharray="4 4"/>'] : [];
     const apart = Math.min(WORDS_APART, width / series.length);
     const lines = series.flatMap((s, k) => {
-      const points = s.values.map((v, i) => [X(xs[i]), Y(v), i, v]).filter((p) => Number.isFinite(p[1]));
+      const points = s.values.map((v, i) => [X(xs[i]), Y(v)]).filter((p) => Number.isFinite(p[1]));
       // the first series has full dots; the others have rings and a dashed line, so colour is not the only difference
-      const ring = k > 0, over = (v) => limit && Math.abs(v) > limit;
-      // on a dense scan a wider target would take the click meant for the neighbour
-      const dots = points.map(([x, y, i, v]) => {
-        const at_point = 'cx="' + x + '" cy="' + y + '"';
-        const dot = '<circle ' + at_point + ' r="' + (i === at ? 7 : rows.length > DENSE ? 2.5 : ring ? 7 : 4.7) + '" fill="' + (ring ? 'transparent' : over(v) ? ink('rose') : s.color) + '" stroke="' + (ring ? (over(v) ? ink('rose') : s.color) : i === at ? ink('text') : ink('chrome')) + '" stroke-width="1.5"/>';
-        const hit = rows.length > DENSE ? '' : '<circle ' + at_point + ' r="' + HIT + '" fill="transparent"/>';
-        return '<g data-pt="' + i + '"><title>' + escape(s.name) + ' · ' + xs[i] + ' → ' + short(v) + '</title>' + dot + hit + '</g>';
-      });
-      return ['<polyline points="' + points.map(([x, y]) => x + ',' + y).join(' ') + '" fill="none" stroke="' + s.color + '" stroke-width="2.3" opacity=".92"' + (ring ? ' stroke-dasharray="7 5"' : '') + '/>', ...dots,
+      const ring = k > 0;
+      return ['<polyline points="' + points.map(([x, y]) => x + ',' + y).join(' ') + '" fill="none" stroke="' + s.color + '" stroke-width="2.3" opacity=".92"' + (ring ? ' stroke-dasharray="7 5"' : '') + '/>',
         '<text x="' + k * apart + '" y="' + (BOTTOM + 52) + '" fill="' + s.color + '">' + (ring ? '○ ' : '● ') + escape(s.name.slice(0, 24)) + '</text>'];
     });
+    // one field to click for each place on the axis, around the dots of all series there; it is wider and higher
+    // than a dot, and as wide as the room allows where the places stand closer than that
+    const room = Math.min(HIT, ...xs.slice(1).map((x, i) => Math.abs(X(x) - X(xs[i]))).filter((d) => d > 0));
+    const places = xs.map((x, i) => {
+      const here = series.map((s, k) => ({ s, ring: k > 0, v: s.values[i] })).filter((p) => Number.isFinite(p.v));
+      if (!here.length) return '';
+      const dots = here.map(({ s, ring, v }) => {
+        const over = limit && Math.abs(v) > limit;
+        return '<circle cx="' + X(x) + '" cy="' + Y(v) + '" r="' + (i === at ? 7 : rows.length > DENSE ? 2.5 : ring ? 7 : 4.7) + '" fill="' + (ring ? 'transparent' : over ? ink('rose') : s.color) + '" stroke="' + (ring ? (over ? ink('rose') : s.color) : i === at ? ink('text') : ink('chrome')) + '" stroke-width="1.5"/>';
+      });
+      const ys = here.map((p) => Y(p.v)), top = Math.min(...ys) - HIT / 2;
+      const field = '<rect x="' + (X(x) - room / 2) + '" y="' + top + '" width="' + room + '" height="' + (Math.max(...ys) + HIT / 2 - top) + '" fill="transparent"/>';
+      return '<g data-pt="' + i + '"><title>' + here.map(({ s, v }) => escape(s.name) + ' · ' + x + ' → ' + short(v)).join('; ') + '</title>' + dots.join('') + field + '</g>';
+    });
     drawing.setAttribute('viewBox', '0 0 ' + width + ' ' + HEIGHT);
-    drawing.innerHTML = [...grid, ...limits, ...marker, ...lines].join('');
+    drawing.innerHTML = [...grid, ...limits, ...marker, ...lines, ...places].join('');
     drawing.querySelectorAll('[data-pt]').forEach((p) => p.addEventListener('click', () => { const i = Number(p.getAttribute('data-pt')); cx.fire('point', { i, row: rows[i] }); }));
   }
   let drawn = 0;

@@ -2,8 +2,9 @@
 
 import { el, escape, svg } from '../core/dom.js';
 
-// UNITS: the width of the drawing in its own units; WORD: room of a letter of a word on a link
-const UNITS = 820, WORD = 6;
+// UNITS: the width of the drawing in its own units, never less than a pixel each; WORD: room of a letter of a
+// word on a link; HIGH: what is clicked at that word, at least 24 high (control.target)
+const UNITS = 820, WORD = 6, HIGH = 24;
 const CENTER = [410, 200], SMALLEST = 0.5, LARGEST = 3, WHEEL = 1.1;
 const ARROW = (color) => '<defs><marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="' + color + '"/></marker></defs>';
 const SIDES = { for: 'green', against: 'rose' };
@@ -25,7 +26,7 @@ function edgeMarkup(cx, e, i, ends, codes, chosen) {
   const color = cx.color(chosen ? 'text' : SIDES[e.side] || 'text_disabled');
   const line = 'M' + (x + cos * 31) + ' ' + (y + sin * 31) + ' L' + (u - cos * 34) + ' ' + (v - sin * 34);
   const named = escape(codes[e.a] + ' ' + e.t + ' ' + codes[e.b]);
-  return '<g role="button" tabindex="0" data-edge="' + i + '" aria-label="' + named + '"><title>' + named + '</title><path d="' + line + '" stroke="transparent" stroke-width="16"/><path d="' + line + '" stroke="' + color + '" stroke-width="' + (chosen ? 2.8 : 1.55) + '" marker-end="url(#arr)" ' + (e.side === 'against' ? 'stroke-dasharray="6 4"' : '') + '/><rect x="' + (mx - e.t.length * WORD / 2 - 4) + '" y="' + (my - 9) + '" width="' + (e.t.length * WORD + 8) + '" height="18" rx="4" fill="' + cx.color('chrome') + '"/><text class="word" x="' + mx + '" y="' + (my + 4) + '" text-anchor="middle" fill="' + color + '">' + escape(e.t) + '</text></g>';
+  return '<g role="button" tabindex="0" data-edge="' + i + '" aria-label="' + named + '"><title>' + named + '</title><path d="' + line + '" stroke="transparent" stroke-width="16"/><path d="' + line + '" stroke="' + color + '" stroke-width="' + (chosen ? 2.8 : 1.55) + '" marker-end="url(#arr)" ' + (e.side === 'against' ? 'stroke-dasharray="6 4"' : '') + '/><rect x="' + (mx - e.t.length * WORD / 2 - 4) + '" y="' + (my - HIGH / 2) + '" width="' + (e.t.length * WORD + 8) + '" height="' + HIGH + '" fill="transparent"/><rect x="' + (mx - e.t.length * WORD / 2 - 4) + '" y="' + (my - 9) + '" width="' + (e.t.length * WORD + 8) + '" height="18" rx="4" fill="' + cx.color('chrome') + '"/><text class="word" x="' + mx + '" y="' + (my + 4) + '" text-anchor="middle" fill="' + color + '">' + escape(e.t) + '</text></g>';
 }
 function nodeMarkup(cx, n, look, chosen) {
   const { title, icon, color, captioned } = look;
