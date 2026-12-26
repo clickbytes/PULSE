@@ -9,6 +9,12 @@ for each window size, so at most three at once; no window is shown. Heights, the
 the type sizes are read from theme/tokens.json of the model. Exit code 1 when a rule is broken,
 2 when nothing could be measured. Standard library only.
 
+A small point, node or link of a plot or graph is excused from the target size only where the script
+made the same choice with an ordinary control of at least that size (WCAG 2.5.8, equivalent control):
+it clicks the shape, then every such control, and compares what each left chosen. Excused shapes are
+counted and the control is named. A document whose column is wider than page.reading, or that has a
+second column beside it that is no aside, fills the width: it is not compared with other pages and its breadcrumb stands at the page margin.
+
 Not measured: hover, focus and open boxes (only the pages as they open), text drawn on a canvas
 or in a picture, and whether the text inside a part (not the part itself) keeps the left edge.
 """
@@ -185,17 +191,104 @@ addEventListener('load', async () => {
     const area = (page) => {
       const box = page.getBoundingClientRect(), doc = page.querySelector('.document');
       const path = (page.closest('.editor-group') || document).querySelector('.breadcrumb');
-      let column = [], beside = false;
+      let column = [], beside = false, shared = false;
       if (doc) {
-        column = parts(doc).filter(shown).map((e) => ({ el: desc(e), name: name(e), x: round(e.getBoundingClientRect().left), right: e.getBoundingClientRect().right }));
+        column = parts(doc).filter(shown).map((e) => ({ el: desc(e), name: name(e), x: round(e.getBoundingClientRect().left), w: round(e.getBoundingClientRect().width), right: e.getBoundingClientRect().right }));
         const right = Math.max(...column.map((p) => p.right));
         beside = all('.aside', doc).filter(shown).some((a) => a.getBoundingClientRect().left >= right - 1);
+        // something else of the page stands beside the column, so the page shares its width out
+        const own = doc.getBoundingClientRect();
+        shared = all('*', page).some((e) => {
+          if (e.contains(doc) || doc.contains(e) || e.closest('.aside') || !shown(e)) return false;
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && (r.left >= own.right - 1 || r.right <= own.left + 1) && r.top < own.bottom && r.bottom > own.top;
+        });
       }
       return {
-        left: round(box.left), width: round(box.width), scroll: [page.scrollWidth, page.clientWidth], document: !!doc, beside,
+        left: round(box.left), width: round(box.width), scroll: [page.scrollWidth, page.clientWidth], document: !!doc, beside, shared,
         parts: column.map(({ right, ...p }) => p), crumb: path && shown(path) ? ink(path) : null,
         primaries: all('.button.primary', page).filter(shown).map(name),
       };
+    };
+
+    // A small shape of a plot or graph is excused when an ordinary control makes the same choice. That is
+    // tried, not assumed: the shape is clicked, then each control, and what is left chosen is compared.
+    const DRAWING = 'svg.plot, .graph-scroll svg';
+    const isShape = (e) => !!e.ownerSVGElement && !!e.closest(DRAWING);
+    const click = (e) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    const flat = (v, at, into) => {
+      if (v && typeof v === 'object') Object.keys(v).forEach((k) => flat(v[k], at + '/' + k, into));
+      else into[at] = v;
+      return into;
+    };
+    // what is chosen and which tab is open; what a widget only remembers about itself is left out
+    const chosen = () => {
+      const { memory, ...state } = T.snapshot();
+      const tab = document.querySelector('[role=tab][aria-selected=true]');
+      return flat(state, '', { tab: tab ? tab.textContent : '' });
+    };
+    const said = (e) => {
+      const row = e.closest('tr');
+      if (row) return 'a row of ' + (row.closest('figure') ? desc(row.closest('figure')) : desc(row.closest('table')));
+      return e.closest('li, [role=listitem], [role=treeitem]') ? 'a list entry (' + desc(e) + ')' : desc(e);
+    };
+    const equivalents = (page, small) => {
+      const open = () => { document.activeElement && document.activeElement.blur(); T.start(['shot', page]); };
+      const shapes = () => targets().filter(isShape);
+      const controls = () => targets().filter((e) => {
+        const r = e.getBoundingClientRect();
+        return !e.ownerSVGElement && !e.disabled && r.width >= small - 0.5 && r.height >= small - 0.5;
+      });
+      // every choice an ordinary control offers: a click, or one entry of a select; rows and the page first
+      open();
+      const rank = (e) => (e.closest('tr') ? 0 : e.closest('.editor-group-page') ? 1 : 2);
+      const moves = controls().flatMap((e, i) => (e.tagName === 'SELECT' ? [...e.options].map((o) => [i, o.value, rank(e)]) : [[i, null, rank(e)]]))
+        .sort((p, q) => p[2] - q[2]);
+      const make = ([i, value]) => {
+        const e = controls()[i];
+        if (!e) return null;
+        const what = said(e);
+        if (value === null) click(e);
+        else { e.value = value; e.dispatchEvent(new Event('change', { bubbles: true })); }
+        return what;
+      };
+      // A shape is clicked while another shape is chosen: then what it changes is its choice, and not
+      // only what any first click does, such as opening a panel. Each control is tried once from there.
+      const count = shapes().length, bases = new Map(), after = new Map();
+      const start = (other) => { open(); if (other !== null) { const e = shapes()[other]; if (e) click(e); } };
+      const base = (other) => { if (!bases.has(other)) { start(other); bases.set(other, chosen()); } return bases.get(other); };
+      const search = (other, fits) => {
+        if (!after.has(other)) after.set(other, { results: [], next: 0 });
+        const seen = after.get(other);
+        let hit = seen.results.find(fits);
+        while (!hit && seen.next < moves.length) {
+          start(other);
+          const what = make(moves[seen.next++]);
+          if (!what) continue;
+          seen.results.push({ what, state: chosen() });
+          if (fits(seen.results.at(-1))) hit = seen.results.at(-1);
+        }
+        return hit;
+      };
+      const found = [];
+      for (let n = 0; n < count; n++) {
+        let answer = null;
+        for (const other of count > 1 ? [0, 1, 2].filter((k) => k !== n && k < count) : [null]) {
+          const before = base(other);
+          start(other);
+          const shape = shapes()[n];
+          if (!shape) break;
+          click(shape);
+          const now = chosen();
+          const changed = Object.keys({ ...before, ...now }).filter((k) => before[k] !== now[k]);
+          if (!changed.length) continue;
+          const same = search(other, (t) => t.state.tab === now.tab && changed.every((k) => t.state[k] === now[k]));
+          answer = same ? same.what : null;
+          break;
+        }
+        found.push(answer);
+      }
+      return found;
     };
 
     for (const page of job.pages) {
@@ -213,9 +306,10 @@ addEventListener('load', async () => {
           return {
             el: desc(e), name: name(e), tag: e.tagName.toLowerCase(), classes: classes(e), role: e.getAttribute('role'),
             w: round(r.width), h: round(r.height), page: areas.some((a) => a.contains(e)),
-            listed: !!e.closest('li, tr'), sentence: inSentence(e),
+            listed: !!e.closest('li, tr'), sentence: inSentence(e), shape: isShape(e), equivalent: null,
           };
         });
+        const small = (c) => c.shape && (c.w < job.target - 0.5 || c.h < job.target - 0.5);
         const bar = document.querySelector('.status-bar');
         const inBar = (e) => e.getBoundingClientRect().top < bar.getBoundingClientRect().bottom - 1;
         const t = texts();
@@ -225,6 +319,12 @@ addEventListener('load', async () => {
           status: bar && shown(bar) ? all('.status-item', bar).filter((e) => shown(e) && inBar(e)).map((e) => e.textContent.replace(/\s+/g, ' ').trim().slice(0, 24)) : null,
           sideways: [document.documentElement.scrollWidth, innerWidth], canvas: all('canvas').filter(shown).length,
         };
+        // last, because it clicks: the controls above stand in the order of targets()
+        if (controls.some(small)) {
+          const answers = equivalents(page, job.target);
+          controls.filter((c) => c.shape).forEach((c, n) => { c.equivalent = answers[n] || null; });
+          errors.forEach((e) => out.pages[page].errors.push(e));
+        }
       } catch (e) {
         out.pages[page] = { errors: [String(e.stack || e)], areas: [], controls: [], sizes: [], broken: [], status: null, sideways: [0, 0], canvas: 0, failed: true };
       }
@@ -247,7 +347,7 @@ def limits(tokens: dict) -> dict:
     controls = tokens["controls"]
     sizes = sorted({role["size"] for role in tokens["type"].values() if isinstance(role, dict)})
     return {"compact": controls["compact"], "control": controls["control"], "item": controls["item"],
-            "target": controls["target"], "sizes": sizes}
+            "target": controls["target"], "sizes": sizes, "reading": tokens["page"]["reading"], "margin": tokens["page"]["margin"]}
 
 
 def is_list_row(control: dict) -> bool:
@@ -259,6 +359,22 @@ def height_ok(control: dict, lim: dict) -> bool:
     if any(abs(h - lim[k]) <= ROUNDING for k in ("compact", "control", "item")):
         return True
     return h > lim["item"] and is_list_row(control)
+
+
+def too_small(control: dict, lim: dict) -> bool:
+    return not control["sentence"] and (control["w"] < lim["target"] - ROUNDING or control["h"] < lim["target"] - ROUNDING)
+
+
+def excused(facts: dict, lim: dict) -> list[dict]:
+    """The small shapes of a drawing whose choice an ordinary control also makes."""
+    return [c for c in facts.get("controls", []) if too_small(c, lim) and c.get("shape") and c.get("equivalent")]
+
+
+def full_width(area: dict, lim: dict) -> bool:
+    """The page fills the width: its column is wider than a column to read, or it has a second column that is no aside."""
+    if not (area["document"] and area["parts"]):
+        return False
+    return bool(area.get("shared")) or Counter(p["w"] for p in area["parts"]).most_common(1)[0][0] > lim["reading"] + EDGE
 
 
 def page_violations(facts: dict, lim: dict) -> tuple[list[dict], list[str]]:
@@ -281,7 +397,7 @@ def page_violations(facts: dict, lim: dict) -> tuple[list[dict], list[str]]:
             continue
         if c["page"] and c["tag"] in ("button", "select") and not height_ok(c, lim):
             add("height", c["el"], f"{c['h']:g} px high", c["name"])
-        if c["w"] < lim["target"] - ROUNDING or c["h"] < lim["target"] - ROUNDING:
+        if too_small(c, lim) and not (c.get("shape") and c.get("equivalent")):
             add("target", c["el"], f"{c['w']:g}x{c['h']:g}", c["name"])
 
     for a in areas:
@@ -294,7 +410,9 @@ def page_violations(facts: dict, lim: dict) -> tuple[list[dict], list[str]]:
                     add("edge", p["el"], f"{p['x'] - x:+.0f} px from the column", p["name"])
             if a["crumb"] is None:
                 unchecked.append("breadcrumb (the page has none)")
-            elif abs(a["crumb"] - x) > EDGE:
+            elif full_width(a, lim) and abs(a["crumb"] - a["left"] - lim["margin"]) > EDGE:
+                add("edge", "div.breadcrumb", f"{a['crumb'] - a['left'] - lim['margin']:+.0f} px from the page margin")
+            elif not full_width(a, lim) and abs(a["crumb"] - x) > EDGE:
                 add("edge", "div.breadcrumb", f"{a['crumb'] - x:+.0f} px from the column")
         if len(a["primaries"]) > PRIMARIES:
             add("primary", ".button.primary", f"{len(a['primaries'])} on one page", ", ".join(a["primaries"]))
@@ -325,8 +443,8 @@ def column_x(area: dict) -> float:
     return Counter(p["x"] for p in area["parts"]).most_common(1)[0][0]
 
 
-def cross_page(measured: dict) -> tuple[list[tuple[str, str, dict]], list[str]]:
-    """Document pages drawn in the same room keep the same left edge.
+def cross_page(measured: dict, lim: dict) -> tuple[list[tuple[str, str, dict]], list[str]]:
+    """Pages with a column to read, drawn in the same room keep the same left edge.
 
     measured is {window: {page: facts}}. The room is the window with the place and width of the
     page area (which follow the side panels) and whether an aside stands beside the column."""
@@ -334,7 +452,7 @@ def cross_page(measured: dict) -> tuple[list[tuple[str, str, dict]], list[str]]:
     for window, pages in measured.items():
         for page, facts in pages.items():
             for a in facts.get("areas", []):
-                if a["document"] and a["parts"]:
+                if a["document"] and a["parts"] and not full_width(a, lim):
                     groups.setdefault((window, a["left"], a["width"], a["beside"]), []).append((page, column_x(a)))
     found, notes = [], []
     for (window, _, width, beside), members in groups.items():
@@ -350,6 +468,16 @@ def cross_page(measured: dict) -> tuple[list[tuple[str, str, dict]], list[str]]:
     return found, notes
 
 
+def full_width_pages(measured: dict, lim: dict) -> dict:
+    """{page: windows} of the documents that fill the width."""
+    at: dict = {}
+    for window, pages in measured.items():
+        for page, facts in pages.items():
+            if any(full_width(a, lim) for a in facts.get("areas", [])):
+                at.setdefault(page, []).append(window)
+    return at
+
+
 def judge(measured: dict, lim: dict) -> dict:
     """All violations, grouped, with a count for each page and window."""
     lines, raw, unchecked = [], [], []
@@ -357,8 +485,10 @@ def judge(measured: dict, lim: dict) -> dict:
         for page, facts in pages.items():
             found, missing = page_violations(facts, lim)
             raw += [(window, page, v) for v in found]
-            lines.append({"window": window, "page": page, "unchecked": list(dict.fromkeys(missing))})
-    across, unchecked = cross_page(measured)
+            shapes = excused(facts, lim)
+            lines.append({"window": window, "page": page, "unchecked": list(dict.fromkeys(missing)),
+                          "excused": len(shapes), "equivalents": sorted({c["equivalent"] for c in shapes})})
+    across, unchecked = cross_page(measured, lim)
     raw += across
     for line in lines:
         line["violations"] = sum(1 for w, p, _ in raw if (w, p) == (line["window"], line["page"]))
@@ -373,7 +503,7 @@ def judge(measured: dict, lim: dict) -> dict:
             windows.append(window)
     order = list(RULES)
     return {"pages": lines, "violations": sorted(groups.values(), key=lambda g: (order.index(g["rule"]), g["element"], g["size"])),
-            "unchecked": unchecked}
+            "unchecked": unchecked, "full_width": full_width_pages(measured, lim)}
 
 
 def where(at: dict, windows: list[str]) -> str:
@@ -385,10 +515,15 @@ def report(result: dict, lim: dict, windows: list[str]) -> str:
     out = []
     for line in result["pages"]:
         text = f"{line['page']} {line['window']}: {line['violations']} violation(s)"
+        if line["excused"]:
+            text += f"; excused: {line['excused']} shapes in a drawing, the same choice by {', '.join(line['equivalents'])}"
         if line["unchecked"]:
             text += "; not checked: " + "; ".join(line["unchecked"])
         out.append(text)
     out += result["unchecked"]
+    if result["full_width"]:
+        out.append("taken as full width (not compared with other pages, breadcrumb at the page margin): "
+                   + where(result["full_width"], windows))
     for rule, title in RULES.items():
         groups = [g for g in result["violations"] if g["rule"] == rule]
         if not groups:
@@ -416,7 +551,7 @@ def dump(browser: str, work: Path, window: tuple[int, int], tag: str, source: st
     argv = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
             f"--window-size={window[0]},{window[1]}", "--virtual-time-budget=10000",
             f"--user-data-dir={work / f'profile-{tag}'}", "--dump-dom", page.as_uri()]
-    res = subprocess.run(argv, capture_output=True, timeout=55, check=False)
+    res = subprocess.run(argv, capture_output=True, timeout=90, check=False)
     found = re.findall(r'<pre id="measure-result">(.*?)</pre>', res.stdout.decode("utf-8", "replace"), re.S)
     if not found:
         raise RuntimeError(f"no result from the browser for {tag}")
@@ -428,11 +563,11 @@ PROBE = """<!doctype html><body><script>addEventListener('load', () => {
 document.body.innerHTML = '<pre id="measure-result">[' + innerWidth + ',' + innerHeight + ']</pre>'; });</script>"""
 
 
-def measure(browser: str, source: str, work: Path, size: tuple[int, int], pages: list[str], edges: tuple[int, int]) -> dict:
+def measure(browser: str, source: str, work: Path, size: tuple[int, int], pages: list[str], edges: tuple[int, int], target: int) -> dict:
     """One headless browser run over the pages in a window that draws a page of this size."""
     width, height = size
     tag = f"{width}x{height}"
-    script = SCRIPT.replace("@@JOB@@", json.dumps({"pages": pages}))
+    script = SCRIPT.replace("@@JOB@@", json.dumps({"pages": pages, "target": target}))
     out = dump(browser, work, (width + edges[0], height + edges[1]), tag, source + "<script>" + script + "</script>")
     if out["fault"]:
         raise RuntimeError(f"{tag}: {out['fault']}")
@@ -464,7 +599,7 @@ def main(argv=None):
         inner = dump(browser, work, WINDOWS[0], "probe", PROBE)
         edges = (WINDOWS[0][0] - inner[0], WINDOWS[0][1] - inner[1])
         with ThreadPoolExecutor(max_workers=3) as pool:
-            runs = list(pool.map(lambda s: measure(browser, source, work, s, pages, edges), WINDOWS))
+            runs = list(pool.map(lambda s: measure(browser, source, work, s, pages, edges, lim["target"]), WINDOWS))
     except (RuntimeError, subprocess.TimeoutExpired) as e:
         print(f"nothing measured: {e}", file=sys.stderr)
         return 2

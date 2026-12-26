@@ -17,9 +17,9 @@ def control(h=36, w=100, tag="button", classes=("button",), page=True, sentence=
             "w": w, "h": h, "page": page, "listed": False, "sentence": sentence, **more}
 
 
-def area(parts=(500, 500), crumb=500, primaries=(), scroll=(900, 900), document=True, width=900, beside=False):
+def area(parts=(500, 500), crumb=500, primaries=(), scroll=(900, 900), document=True, width=900, beside=False, column=712):
     return {"left": 300, "width": width, "scroll": list(scroll), "document": document, "beside": beside,
-            "parts": [{"el": "section.section", "name": f"part {i}", "x": x} for i, x in enumerate(parts)],
+            "parts": [{"el": "section.section", "name": f"part {i}", "x": x, "w": column} for i, x in enumerate(parts)],
             "crumb": crumb, "primaries": list(primaries)}
 
 
@@ -101,6 +101,62 @@ class Rules(unittest.TestCase):
         found, unchecked = mm.page_violations(facts(errors=["boom"], failed=True, areas=[]), LIM)
         self.assertEqual(["open"], [v["rule"] for v in found])
         self.assertTrue(unchecked)
+
+
+def point(equivalent="a row of figure.figure-table", shape=True, size=9):
+    return control(w=size, h=size, tag="circle", classes=(), shape=shape, equivalent=equivalent)
+
+
+class Drawings(unittest.TestCase):
+    def test_a_small_shape_with_an_equivalent_control_is_excused_and_counted(self):
+        page = facts(controls=[point(), point()])
+        self.assertEqual([], rules(page))
+        result = mm.judge({"1440x900": {"claim": page}}, LIM)
+        self.assertIn("claim 1440x900: 0 violation(s); excused: 2 shapes in a drawing, the same choice by a row of figure.figure-table",
+                      mm.report(result, LIM, ["1440x900"]))
+
+    def test_a_shape_without_one_stays(self):
+        self.assertEqual(["target"], rules(facts(controls=[point(equivalent=None)])))
+
+    def test_only_shapes_of_a_drawing_are_excused(self):
+        self.assertEqual(["target"], rules(facts(controls=[point(shape=False)])))
+
+    def test_a_large_shape_is_not_counted(self):
+        self.assertEqual([], mm.excused(facts(controls=[point(size=30)]), LIM))
+
+
+class FullWidth(unittest.TestCase):
+    # the page area starts at 300 and the margin is 32
+    def wide(self, **more):
+        return facts(areas=[area(**{"parts": (332, 332), "crumb": 332, "column": 960, **more})])
+
+    def test_it_is_not_compared_with_the_pages_to_read_and_is_named(self):
+        result = mm.judge({"1440x900": {"claim": facts(), "question": facts(), "review": self.wide()}}, LIM)
+        self.assertEqual([], result["violations"])
+        self.assertEqual({"review": ["1440x900"]}, result["full_width"])
+        self.assertIn("taken as full width (not compared with other pages, breadcrumb at the page margin): review",
+                      mm.report(result, LIM, ["1440x900"]))
+
+    def test_it_is_still_checked_within_itself(self):
+        self.assertEqual(["edge"], rules(self.wide(parts=(332, 332, 348))))
+
+    def test_its_breadcrumb_stands_at_the_page_margin(self):
+        found, _ = mm.page_violations(self.wide(crumb=316), LIM)
+        self.assertEqual(["-16 px from the page margin"], [v["size"] for v in found])
+        found, _ = mm.page_violations(self.wide(parts=(500, 500), crumb=500), LIM)
+        self.assertEqual(["+168 px from the page margin"], [v["size"] for v in found])
+
+    def test_a_page_with_a_second_column_fills_the_width(self):
+        review = facts(areas=[{**area(parts=(332,), crumb=332, column=698), "shared": True}])
+        result = mm.judge({"1440x900": {"claim": facts(), "question": facts(), "review": review}}, LIM)
+        self.assertEqual([], result["violations"])
+        self.assertEqual({"review": ["1440x900"]}, result["full_width"])
+
+    def test_a_column_no_wider_than_reading_is_compared(self):
+        result = mm.judge({"1100x800": {"claim": facts(), "question": facts(),
+                                        "review": facts(areas=[area(parts=(400,), crumb=400, column=712)])}}, LIM)
+        self.assertEqual(["edge"], [g["rule"] for g in result["violations"]])
+        self.assertEqual({}, result["full_width"])
 
 
 class NotChecked(unittest.TestCase):
