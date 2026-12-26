@@ -35,6 +35,18 @@ export function put(e, ...kids) {
   }
   return e;
 }
+/** what answers a click answers the keyboard too: a native control does by itself, anything else is taught */
+export function pressable(e) {
+  if (/^(button|a|input|select|textarea|summary)$/i.test(e.tagName)) return e;
+  if (!e.hasAttribute('tabindex')) e.setAttribute('tabindex', '0');
+  e.addEventListener('keydown', (ev) => {
+    if (ev.target !== e || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  });
+  return e;
+}
 /** an svg element from its markup */
 export function svg(attrs, markup) {
   const s = document.createElementNS(SVG, 'svg');
