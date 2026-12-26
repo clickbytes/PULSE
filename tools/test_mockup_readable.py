@@ -84,6 +84,7 @@ ACCENT_ALLOWED = (
 MONO_ALLOWED = (
     ("style/base.css", ".error-box", "the text of an error of the code"),
     ("widgets/CodeLens.css", ".code-lens", "lines that stand above code"),
+    ("widgets/Disclosure.css", ".disclosure .key-value .token", "checksums and paths of a folded source"),
     ("widgets/Diff.css", ".diff", "a difference of files and code"),
     ("widgets/Formula.css", ".formula", "a formula is code"),
     ("widgets/parts/keys.css", "kbd", "a key of the keyboard, drawn as a key cap"),

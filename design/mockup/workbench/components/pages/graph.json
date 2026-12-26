@@ -19,39 +19,44 @@
   "view": [
     {
       "id": "page",
-      "type": "Document",
+      "type": "Stack",
+      "props": { "style": "page", "gap": 16 },
       "children": [
         { "type": "DocumentTitle", "props": { "caption": "{@graphs[$mode].caption}", "title": "{@graphs[$mode].title}" } },
         { "type": "Paragraph", "props": { "pieces": "@graphs[$mode].summary", "lead": "{@w.summary}" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } },
         {
-          "id": "bar",
-          "type": "Row",
-          "props": { "style": "tools", "wrap": true },
+          "id": "wide",
+          "type": "Columns",
+          "props": { "widths": ["minmax(0,820px)"], "gap": 0 },
           "children": [
             {
-              "type": "Repeat",
-              "props": { "over": "@graphs", "as": "g" },
-              "template": [
-                {
-                  "type": "Button",
-                  "props": { "label": "{@g.value.label}", "active": { "path": "$mode", "eq": "@g.key" } },
-                  "on": { "click": [{ "do": "reset", "state": { "mode": "@g.key" } }] },
-                  "origin": "{@g.value.origin}"
-                }
-              ]
+              "type": "Stack",
+              "props": { "gap": 8 },
+              "children": [
+        {
+          "id": "bar",
+          "type": "Row",
+          "props": { "style": "tools" },
+          "children": [
+            {
+              "id": "maps",
+              "type": "Segmented",
+              "props": {
+                "value": "$mode",
+                "options": [
+                  { "value": "Evidence", "label": "{@graphs.Evidence.label}" },
+                  { "value": "Projects", "label": "{@graphs.Projects.label}" },
+                  { "value": "Knowledge", "label": "{@graphs.Knowledge.label}" },
+                  { "value": "Impact", "label": "{@graphs.Impact.label}" }
+                ]
+              },
+              "on": { "change": [{ "do": "reset", "state": { "mode": "@event.value" } }] }
             },
+            { "type": "Spacer" },
             {
               "id": "near",
               "type": "Button",
-              "when": { "not": { "path": "$isolated", "truthy": true } },
-              "props": { "label": "{@w.near}", "variant": "outline", "hint": "{@w.near_hint}" },
-              "on": { "click": [{ "do": "set", "state": "$edge", "value": -1 }, { "do": "toggle", "state": "$isolated" }] }
-            },
-            {
-              "id": "all",
-              "type": "Button",
-              "when": { "path": "$isolated", "truthy": true },
-              "props": { "label": "{@w.all}", "variant": "soft", "hint": "{@w.near_hint}" },
+              "props": { "label": "{@w.near}", "variant": "plain", "hint": "{@w.near_hint}", "active": { "path": "$isolated", "truthy": true } },
               "on": { "click": [{ "do": "set", "state": "$edge", "value": -1 }, { "do": "toggle", "state": "$isolated" }] }
             }
           ]
@@ -82,7 +87,11 @@
             "note": "The classic canvas draws nodes and arrows like this; it needs SEED objects, edge roles, edge selection and state per instance."
           }
         },
-        { "id": "legend", "type": "Legend", "props": { "items": "@graphs[$mode].legend" }, "origin": "declared" },
+        { "id": "legend", "type": "Legend", "props": { "items": "@graphs[$mode].legend" }, "origin": "declared" }
+              ]
+            }
+          ]
+        },
         {
           "id": "history",
           "type": "Section",

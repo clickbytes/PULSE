@@ -2,7 +2,7 @@
 
 import { el, escape, svg } from '../core/dom.js';
 
-const CENTER = [400, 225], SMALLEST = 0.5, LARGEST = 3, WHEEL = 1.1;
+const CENTER = [410, 200], SMALLEST = 0.5, LARGEST = 3, WHEEL = 1.1;
 const ARROW = (color) => '<defs><marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="' + color + '"/></marker></defs>';
 const SIDES = { for: 'green', against: 'rose' };
 const within = (z) => Math.max(SMALLEST, Math.min(LARGEST, z));
@@ -26,7 +26,7 @@ function edgeMarkup(cx, e, i, ends, chosen) {
 }
 function nodeMarkup(cx, n, look, chosen) {
   const { title, icon, color, captioned } = look;
-  return '<g role="button" tabindex="0" transform="translate(' + n.x + ' ' + n.y + ')" data-pick="' + escape(n.id) + '"><title>' + escape(title) + ' · ' + cx.word('inspect') + '</title><circle r="' + (chosen ? 43 : 32) + '" fill="' + color + '" opacity="' + (chosen ? 0.12 : 0.045) + '"/><circle class="halo" r="' + (chosen ? 34 : 27) + '" fill="' + cx.color('raised') + '" stroke="' + color + '" stroke-width="' + (chosen ? 2 : 1.3) + '"/><circle r="24" fill="' + color + '" opacity=".13"/><svg x="-13" y="-13" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + cx.iconPath(icon) + '"/></svg><g stroke="' + cx.color('chrome') + '" stroke-width="5" paint-order="stroke" text-anchor="middle"><text y="54" font-size="15" font-weight="650" fill="' + color + '">' + escape(n.label || n.id) + '</text>' + (captioned ? wrap(title).map((line, i) => '<text y="' + (72 + 15 * i) + '" font-size="13" fill="' + cx.color('text_2') + '">' + escape(line) + '</text>').join('') : '') + '</g></g>';
+  return '<g role="button" tabindex="0" transform="translate(' + n.x + ' ' + n.y + ')" data-pick="' + escape(n.id) + '"><title>' + escape(title) + ' · ' + cx.word('inspect') + '</title><circle r="' + (chosen ? 43 : 32) + '" fill="' + color + '" opacity="' + (chosen ? 0.12 : 0.045) + '"/><circle class="halo" r="' + (chosen ? 34 : 27) + '" fill="' + cx.color('raised') + '" stroke="' + color + '" stroke-width="' + (chosen ? 2 : 1.3) + '"/><circle r="24" fill="' + color + '" opacity=".13"/><svg x="-13" y="-13" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + cx.iconPath(icon) + '"/></svg><g stroke="' + cx.color('chrome') + '" stroke-width="5" paint-order="stroke" text-anchor="middle"><text y="54" font-size="15" font-weight="650" fill="' + color + '">' + escape(n.label || n.id) + '</text>' + (captioned ? wrap(n.caption || title).map((line, i) => '<text y="' + (72 + 15 * i) + '" font-size="13" fill="' + cx.color('text_2') + '">' + escape(line) + '</text>').join('') : '') + '</g></g>';
 }
 export default function Graph(cx) {
   const graph = cx.value('graph'), records = cx.value('records') || {}, focus = cx.value('focus'), edge = cx.value('edge'), alone = cx.flag('isolated');
@@ -40,7 +40,7 @@ export default function Graph(cx) {
   const scene = [ARROW(cx.color('text_3')),
     ...graph.edges.map((e, i) => (alone && e.a !== focus && e.b !== focus ? '' : edgeMarkup(cx, e, i, ends, i === edge))),
     ...graph.nodes.map((n) => (alone && !near.has(n.id) ? '' : nodeMarkup(cx, n, look(n), n.id === focus && edge < 0)))].join('');
-  const net = svg({ id: 'network', 'aria-label': cx.word('name'), viewBox: '0 0 800 455' }, '<g id="scene">' + scene + '</g>');
+  const net = svg({ id: 'network', 'aria-label': cx.word('name'), viewBox: '0 0 820 400' }, '<g id="scene">' + scene + '</g>');
 
   const place = () => net.firstChild.setAttribute('transform', 'translate(' + CENTER.map((c, k) => c * (1 - zoom.get()) + (k ? dy : dx).get()).join(' ') + ') scale(' + zoom.get() + ')');
   const zoomTo = (z) => { zoom.set(z); cx.redraw(); };
