@@ -4,9 +4,12 @@
   "kind": "panel",
   "doc": "Every check with its result, one under another; the summary and the action are in the Checks panel on the left.",
   "origin": "computed",
-  "input": { "data": "project.data", "checks": "lab.checks", "summary": "lab.checks.summary[project.data]" },
+  "input": { "data": "project.data", "checks": "lab.checks", "summary": "lab.checks.summary[project.data]", "folders": "lab.folders", "lab": "lab.about" },
   "commands": ["go"],
-  "badge": [{ "type": "Badge", "props": { "text": "{@summary.attention}", "hint": "{@summary.attentionHint}" } }],
+  "badge": [
+    { "type": "Badge", "when": { "path": "@folders", "eq": "found" }, "props": { "text": "{@summary.attention}", "hint": "{@summary.attentionHint}. {@summary.statusText}. {@summary.statusHint}" } },
+    { "type": "Badge", "when": { "path": "@folders", "eq": "missing" }, "props": { "text": "{@summary.attention}", "hint": "{@summary.attentionHint}. {@lab.checks.missing}. {@lab.checks.missingHint}" } }
+  ],
   "view": [
     {
       "id": "list",
