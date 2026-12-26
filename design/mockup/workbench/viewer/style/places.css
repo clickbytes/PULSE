@@ -64,3 +64,5 @@
 
 /* a tree ends with a whole row: the pane is as high as its head, its top inset and a number of rows */
 .window-left .view-pane-body:has(> .tree-item) { padding-bottom: 0; max-height: calc(2px + round(down, 100% - 24px, var(--row-list))); }
+/* the groups of a preview stand close: it is one list */
+.peek-body .label { margin: var(--space-m) var(--space-m) var(--space-xs); }

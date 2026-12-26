@@ -13,10 +13,12 @@ export default function HoverCard(cx) {
     const host = card.offsetParent;
     const at = host && [...host.querySelectorAll('a, button')].find((e) => !card.contains(e) && e.textContent.trim() === code);
     if (!at) return;
-    const to = at.getBoundingClientRect(), from = host.getBoundingClientRect();
+    // below the whole text the name stands in, or above it when there is no room below: never over it
+    const to = at.getBoundingClientRect(), text = (at.closest('p') || at).getBoundingClientRect(), from = host.getBoundingClientRect();
     card.style.right = card.style.bottom = 'auto';
     card.style.left = Math.max(0, Math.min(to.left - from.left, host.clientWidth - card.offsetWidth - 16)) + 'px';
-    card.style.top = to.bottom - from.top + host.scrollTop + 4 + 'px';
+    const below = text.bottom + 4 + card.offsetHeight <= from.bottom;
+    card.style.top = (below ? text.bottom + 4 : text.top - 4 - card.offsetHeight) - from.top + host.scrollTop + 'px';
   });
   return card;
 }
