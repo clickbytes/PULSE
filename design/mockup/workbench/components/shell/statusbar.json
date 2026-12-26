@@ -61,17 +61,17 @@
         },
         { "type": "Spacer" },
         {
-          "id": "mode",
-          "type": "StatusItem",
-          "props": { "text": "{@w.mode}", "hint": "{@w.mode_hint}" },
-          "plan": { "phase": "done", "status": "built" }
-        },
-        {
           "id": "sources",
           "type": "StatusItem",
           "props": { "icon": "folder", "text": "{@lab.status[@folders]}", "hint": "{@w.sources_hint}" },
           "origin": "recorded",
           "plan": { "phase": "done", "status": "built", "pulse": "ui/src/solution/controls.rs 'N / N sources'" }
+        },
+        {
+          "id": "mode",
+          "type": "StatusItem",
+          "props": { "text": "{@w.mode}", "hint": "{@w.mode_hint}" },
+          "plan": { "phase": "done", "status": "built" }
         }
       ],
       "plan": { "phase": "S1", "status": "partial", "pulse": "ui/src/panels.rs status_bar" }

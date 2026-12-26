@@ -19,6 +19,12 @@
 .window-left .result-row-main { flex-direction: column; align-items: stretch; gap: 0; }
 .window-left .result-row-name { max-width: none; white-space: normal; }
 .window-left .result-row-text { flex: none; white-space: normal; }
+.window-left .check-item { align-items: flex-start; }
+.window-left .check-item > .fold, .window-left .check-item > .sign, .window-left .check-item > .no-fold { margin-top: var(--space-s); }
+.window-left .check-item-main { flex-direction: column; align-items: stretch; }
+.window-left .check-item-kind { display: none; }
+.window-left .check-item-word { display: block; }
+.window-left .check-item-text { text-align: left; }
 .window-left .pill { max-width: 100%; line-height: var(--type-small-line); white-space: normal; }
 
 /* Details */
@@ -42,7 +48,13 @@
 }
 .panel-body > .stack > .row.tools { margin: var(--space-xs) var(--space-m); }
 .panel-body .card { padding: 2px var(--space-l) var(--space-s); border: 0; border-radius: 0; background: none; }
-.panel-body .card-head { gap: var(--space-s); padding: var(--space-s) 0; }
+.panel-body .card-head { gap: var(--space-s); margin-bottom: var(--space-xs); padding: var(--space-m) 0 0; }
 
 /* the head of a card takes the section role; the h2 that is the title of a page keeps the title role */
 .editor-group-page .card-head h2 { font-size: var(--type-section-size); line-height: var(--type-section-line); font-weight: var(--type-section-weight); }
+
+/* a box on top is narrow: what a row says about itself goes under its name and is read in full */
+.dialog-body .result-row { align-items: flex-start; padding-top: var(--space-xs); padding-bottom: var(--space-xs); }
+.dialog-body .result-row-main { flex-direction: column; align-items: stretch; gap: 0; }
+.dialog-body .result-row-name { max-width: none; white-space: normal; }
+.dialog-body .result-row-text { flex: none; white-space: normal; }
