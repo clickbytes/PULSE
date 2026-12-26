@@ -8,7 +8,7 @@
       "label": "step R-031",
       "basis": "your last confirmed visit",
       "origin": "simulated",
-      "note": "PULSE term: confirmed visit. The fixtures hold no recorded visit, so the mockup uses the described step R-031 as the starting point (ui/src/solution/visits.rs, src/solution/startup.rs)."
+      "note": "No visit is recorded yet, so the mockup starts from the described step R-031."
     },
     "seenAt": "R-041",
     "items": [

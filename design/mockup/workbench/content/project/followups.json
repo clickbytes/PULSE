@@ -23,10 +23,10 @@
         "by": "planned by the AI",
         "why": "One high reading may be chance, so the AI asked for the same point three more times.",
         "facts": [
+          { "key": "Largest difference", "value": "0.35%" },
           { "key": "Points", "value": "S013, three times" },
           { "key": "Baseline", "value": "the old one" },
-          { "key": "Limit", "value": "0.2%" },
-          { "key": "Largest difference", "value": "0.35%" }
+          { "key": "Limit", "value": "0.2%" }
         ],
         "verdict": "Over the limit",
         "tone": "rose",
@@ -37,10 +37,10 @@
         "by": "planned by the AI",
         "why": "If only S013 is high, its neighbours should fit.",
         "facts": [
+          { "key": "Largest difference", "value": "0.34%" },
           { "key": "Points", "value": "S012, S013 and S014" },
           { "key": "Baseline", "value": "the old one" },
-          { "key": "Limit", "value": "0.2%" },
-          { "key": "Largest difference", "value": "0.34%" }
+          { "key": "Limit", "value": "0.2%" }
         ],
         "verdict": "Over the limit",
         "tone": "rose",
@@ -51,10 +51,10 @@
         "by": "planned by the AI from your note",
         "why": "Your note says the old baseline may have moved.",
         "facts": [
+          { "key": "Largest difference", "value": "not measured yet" },
           { "key": "Points", "value": "S012, S013 and S014" },
           { "key": "Baseline", "value": "a new one, measured first" },
-          { "key": "Limit", "value": "0.2%, the same as in A and B" },
-          { "key": "Largest difference", "value": "not measured yet" }
+          { "key": "Limit", "value": "0.2%, the same as in A and B" }
         ],
         "verdict": "Planned",
         "tone": "amber",
@@ -65,10 +65,10 @@
         "by": "planned by the AI from your note",
         "why": "Your note says the old baseline may have moved.",
         "facts": [
+          { "key": "Largest difference", "value": "0.08%" },
           { "key": "Points", "value": "S012, S013 and S014" },
           { "key": "Baseline", "value": "a new one, measured first" },
-          { "key": "Limit", "value": "0.2%, the same as in A and B" },
-          { "key": "Largest difference", "value": "0.08%" }
+          { "key": "Limit", "value": "0.2%, the same as in A and B" }
         ],
         "verdict": "Within the limit",
         "tone": "green",

@@ -165,26 +165,26 @@
           "a": "s",
           "b": "M-01",
           "t": "is read by",
-          "real": { "origin": "absent", "note": "No such object or relation in PULSE (s or M-01 is absent from the fixtures)." }
+          "real": { "origin": "absent", "note": "No such object or relation in PULSE (s or M-01 is not in the project’s files)." }
         },
         {
           "a": "a",
           "b": "M-01",
           "t": "sets the slope of",
-          "real": { "origin": "absent", "note": "No such object or relation in PULSE (a or M-01 is absent from the fixtures)." }
+          "real": { "origin": "absent", "note": "No such object or relation in PULSE (a or M-01 is not in the project’s files)." }
         },
         {
           "a": "M-01",
           "b": "α",
           "t": "predicts",
-          "real": { "origin": "absent", "note": "No such object or relation in PULSE (M-01 or α is absent from the fixtures)." },
+          "real": { "origin": "absent", "note": "No such object or relation in PULSE (M-01 or α is not in the project’s files)." },
           "at": 0.4
         },
         {
           "a": "M-01",
           "b": "C-017",
           "t": "is the reference for",
-          "real": { "origin": "absent", "note": "No such object or relation in PULSE (M-01 or C-017 is absent from the fixtures)." }
+          "real": { "origin": "absent", "note": "No such object or relation in PULSE (M-01 or C-017 is not in the project’s files)." }
         },
         {
           "a": "C-017",
@@ -289,7 +289,7 @@
           "a": "C-017",
           "b": "SEED-G",
           "t": "is judged in",
-          "real": { "origin": "absent", "note": "No such object or relation in PULSE (C-017 or SEED-G is absent from the fixtures)." }
+          "real": { "origin": "absent", "note": "No such object or relation in PULSE (C-017 or SEED-G is not in the project’s files)." }
         }
       ],
       "legend": [{ "label": "Supports", "sign": "✓", "color": "green" }, { "label": "Disagrees with", "sign": "▲", "color": "rose" }],

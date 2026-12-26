@@ -166,12 +166,12 @@
                 { "type": "Text", "props": { "text": "{@e.by}", "style": "small", "tone": "muted" } }
               ]
             },
-            { "type": "Text", "props": { "text": "{@e.why}", "style": "p" } },
             {
               "type": "Repeat",
               "props": { "over": "@e.facts", "as": "f" },
               "template": [{ "type": "KeyValue", "props": { "key": "{@f.key}", "value": "{@f.value}" } }]
             },
+            { "type": "Text", "props": { "text": "{@e.why}", "style": "p" } },
             { "type": "Text", "props": { "text": "{@e.note}", "style": "p", "tone": "muted" } }
           ]
         }

@@ -56,8 +56,7 @@
       "changes": "Since you last looked",
       "mark": "I have seen these",
       "mark_hint": "Saves that you saw them. It is not a review.",
-      "you_last_looked_at": "You last looked at step {@seen}",
-      "compared_with": "Compared with {@changes.since.basis}: {@changes.since.label}",
+      "you_last_looked_at": "Your last visit was at step {@seen}.",
       "versions": "Versions of claim {@claim}",
       "compare": "Compare the versions",
       "timeline": "Open the history"
@@ -66,10 +65,9 @@
       "run_hint": "Check again (on this computer)",
       "run_does": "Queue a local verification task for the selected views and recompute the check",
       "rerun_hint": "Check again those over the limit",
-      "rerun_does": "Re-run the checks that are above threshold from their frozen inputs",
+      "rerun_does": "Check again those over the limit, with the same data as before",
       "tree": "Results",
-      "within_the_limit_at": "Within the limit at the points checked does not prove it holds everywhere.",
-      "re_run_this_check_does": "Re-run this check from its frozen inputs (local verification, no agent)"
+      "re_run_this_check_does": "Check this again on this computer, with the same data as before; no AI is used"
     },
     "panels.review": {
       "list": "Waiting for your judgement",
@@ -113,7 +111,7 @@
     "parts.old_results": {
       "notice_caption": "Example only",
       "again": "Check again with the new data (old results are kept)",
-      "again_does": "Queue verification::Action::Retry for each stale check: new attempts; the old results stay in Task.attempts and are not overwritten",
+      "again_does": "Check each out-of-date result again; the old results are kept and not overwritten",
       "again_done": "Example: checking again. The mockup works out no new results; the old ones stay visible."
     },
     "parts.follows": { "follows": "follows" },
@@ -173,7 +171,7 @@
       "box": "Keyboard shortcuts",
       "keys": "Keys",
       "what_the_small_labels": "What the small labels mean",
-      "from_the_files_written": "From the files: written in the project’s files or saved by PULSE itself (review journal, editorial store, local verification store, Git).",
+      "from_the_files_written": "From the files: written in the project’s files or saved by PULSE itself (judgements, edits, checks and Git).",
       "calculated_by_pulse_worked": "Calculated by PULSE: worked out again each time it reads the files, from the data and a method.",
       "only_described_someone_wrote": "Only described: someone wrote it in a file; PULSE has not run or checked it.",
       "example_only_nothing_real": "Example only: nothing real stands behind it.",
@@ -203,7 +201,7 @@
       "text": "What should be checked?",
       "this_creates_a_to": "This creates a to-do. It keeps the point and its data as they are now, and works out the difference from exp(s) again. Nobody runs it for you, and its result is not accepted until a person judges it with a reason.",
       "create": "Create the to-do",
-      "create_does": "Queue a local verification task for the frozen sample (verification::Action::Queue)",
+      "create_does": "Add a to-do on this computer for the sample as it is now",
       "cancel": "Cancel"
     },
     "pages.followups": {
@@ -373,7 +371,7 @@
       "line_observed_observed": "Observed"
     },
     "pages.history": {
-      "claim_history": "Claim {@claim.id} · history",
+      "claim_history": "History of claim {@claim.id}",
       "summary": "Summary.",
       "steps_newest_first": "Steps, newest first",
       "what_changed_at": "Step {@steps.items[$version].rid} against the step before",
@@ -431,7 +429,7 @@
       "undecided_does": "Record an assessment with the evidence role Inconclusive (src/solution/relations.rs EvidenceRole). It needs a reason.",
       "undecided_done": "Example: marked as not enough to decide",
       "withdraw": "You can withdraw a judgement later; nothing is erased.",
-      "judge_does": "Record an assessment: decision {@decision}, meaning {$meaning}, the scope and finding above, reviewer and reason (verification::Action::Assess; scope, meaning and finding are new records)",
+      "judge_does": "Record a judgement: decision {@decision}, meaning {$meaning}, the scope and finding above, your name and your reason",
       "judge_done": "Example: “{@label}”",
       "references_title": "References",
       "will_save": "A click saves your name, what you looked at, your finding, your reason, what your signature means and the button you chose.",

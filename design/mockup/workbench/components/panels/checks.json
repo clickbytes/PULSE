@@ -32,7 +32,7 @@
         { "type": "Text", "props": { "text": "{@summary.line}", "style": "p" }, "origin": "computed" },
         { "type": "Text", "props": { "text": "{@summary.coverage}", "style": "small", "tone": "muted" }, "origin": "computed" },
         { "type": "Use", "when": { "path": "@data", "eq": "reimported" }, "props": { "component": "parts.old_results" }, "origin": "simulated" },
-        { "type": "Text", "props": { "text": "{@w.within_the_limit_at}", "style": "small", "tone": "amber" }, "origin": "static" },
+        { "type": "Text", "props": { "text": "{@checks.kindNote}", "style": "small", "tone": "muted" }, "origin": "declared" },
         {
           "type": "Repeat",
           "props": {
@@ -67,8 +67,7 @@
             }
           ],
           "origin": "computed"
-        },
-        { "type": "Text", "props": { "text": "{@checks.kindNote}", "style": "small", "tone": "muted" }, "origin": "declared" }
+        }
       ],
       "origin": "computed"
     }

@@ -20,7 +20,7 @@
         "origin": "computed",
         "source": "fixtures/seed/expected.json; fixtures/synapse/expected.json",
         "statusText": "Lab checks: 1 within the limit, 2 over, 4 not done · from the files, not a saved run",
-        "statusHint": "PULSE terms: within threshold, above threshold, stale. PULSE works the checks out again whenever it reads the files and saves no check run, so there is no time of a last check. “Not done” counts checks that cannot be calculated, runs that are only described and checks not run yet.",
+        "statusHint": "PULSE works the checks out again whenever it reads the files and saves no check run, so there is no time of a last check. “Not done” counts checks that cannot be calculated, runs that are only described and checks not run yet.",
         "attentionHint": "2 over the limit"
       },
       "reimported": {
@@ -38,14 +38,14 @@
         "origin": "simulated",
         "source": "HYPOTHETICAL: no newer seed.csv exists in fixtures/seed. Rule it would follow: Observation.input_hash and FrozenInput.hash (src/verification.rs) compared with the hash of the current file. Switch: state seedCsv.",
         "statusText": "Lab checks: 1 over the limit, 2 out of date, 4 not done · from the files, not a saved run",
-        "statusHint": "PULSE terms: within threshold, above threshold, stale. PULSE works the checks out again whenever it reads the files and saves no check run, so there is no time of a last check. “Not done” counts checks that cannot be calculated, runs that are only described and checks not run yet.",
+        "statusHint": "PULSE works the checks out again whenever it reads the files and saves no check run, so there is no time of a last check. “Not done” counts checks that cannot be calculated, runs that are only described and checks not run yet.",
         "attentionHint": "1 over the limit, 2 out of date"
       }
     },
     "kindNote": "Within the limit at the points checked does not prove it holds everywhere. Over the limit means this point disagrees with the claim; the check itself worked.",
     "reimport": {
       "title": "Example only: the data file was replaced",
-      "text": "The fixtures hold no newer seed.csv. The mockup pretends the file changed so you can see “out of date”. The old results are kept and nothing is recalculated."
+      "text": "There is no newer version of seed.csv. The mockup pretends the file changed so you can see “out of date”. The old results are kept and nothing is recalculated."
     },
     "tree": [
       {
@@ -153,7 +153,7 @@
         "level": 2,
         "state": "stale",
         "label": "Coarse grid (9 points)",
-        "detail": "Out of date: the data changed · last answer (largest difference 0.16%) is kept",
+        "detail": "last answer (largest difference 0.16%) is kept",
         "origin": "simulated",
         "source": "HYPOTHETICAL: no newer seed.csv exists in fixtures/seed. Rule it would follow: Observation.input_hash and FrozenInput.hash (src/verification.rs) compared with the hash of the current file. Switch: state seedCsv.",
         "leaf": true,
@@ -170,7 +170,7 @@
         "level": 2,
         "state": "stale",
         "label": "Fine grid (17 points)",
-        "detail": "Out of date: the data changed · last answer (point S013 over the limit) is kept",
+        "detail": "last answer (point S013 over the limit) is kept",
         "origin": "simulated",
         "source": "HYPOTHETICAL: no newer seed.csv exists in fixtures/seed. Rule it would follow: Observation.input_hash and FrozenInput.hash (src/verification.rs) compared with the hash of the current file. Switch: state seedCsv.",
         "leaf": true,
