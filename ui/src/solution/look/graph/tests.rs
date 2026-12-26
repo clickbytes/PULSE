@@ -9,6 +9,7 @@ fn drawn(ui: &mut Ui, picked: &mut Option<Picked>) {
             ink: Ink::Conflict,
             icon: Icon::Conflicts,
             at: Pos2::new(200.0, 220.0),
+            closed: None,
         },
         Node {
             id: "C-017",
@@ -16,6 +17,7 @@ fn drawn(ui: &mut Ui, picked: &mut Option<Picked>) {
             ink: Ink::Claim,
             icon: Icon::Target,
             at: Pos2::new(600.0, 220.0),
+            closed: None,
         },
     ];
     let edges = [Edge {
@@ -23,6 +25,8 @@ fn drawn(ui: &mut Ui, picked: &mut Option<Picked>) {
         to: 1,
         label: "challenges",
         side: Side::Against,
+        opens: true,
+        closed: None,
     }];
     let found = graph(
         ui,

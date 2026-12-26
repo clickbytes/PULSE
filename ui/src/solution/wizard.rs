@@ -290,6 +290,7 @@ impl Studio {
 
     fn set_wizard(&mut self, wizard: Wizard) {
         self.message.clear();
+        self.closed_tabs.clear();
         self.failed = false;
         self.wizard = Some(wizard);
     }
@@ -353,6 +354,7 @@ impl Studio {
         let Some(cmd) = cmd else { return };
         self.failed = false;
         self.message.clear();
+        self.closed_tabs.clear();
         match cmd {
             Action::Discard => {
                 if let Some(old) = wizard.suspended.take() {

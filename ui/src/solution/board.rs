@@ -60,6 +60,17 @@ pub(super) use workbench_navigation::{Page, Workbench};
 use workbench_navigation::{ReturnFocus, SplitPane};
 use workbench_palette::{Action as PaletteAction, Palette};
 
+/// The name of a record in its tab and in the lists.
+fn record_label(w: &SolutionView, d: &Document) -> String {
+    let project = w
+        .manifest
+        .nodes
+        .iter()
+        .find(|n| n.id == d.node)
+        .map_or(d.node.as_str(), |n| n.name.as_str());
+    format!("{} · {project} · {}", d.id, d.repo)
+}
+
 struct Board<'a> {
     w: &'a SolutionView,
     graph: &'a relations::RelationshipIndex,
@@ -289,6 +300,18 @@ impl Studio {
         let mut workbench = std::mem::take(&mut self.workbench);
         workbench.reconcile(w, &self.nav);
         self.resume_workbench(w, &mut workbench);
+        // A journal that has just arrived is shown, also when a tab is in front (#40).
+        if self.reviews.take_show() {
+            let hidden = match workbench.segment.page() {
+                Some(page) => !matches!(page, Page::Workspace(PageKind::Review, _)),
+                None => workbench.segment.run().is_some(),
+            };
+            let review = Page::Workspace(PageKind::Review, self.nav.current.clone());
+            if hidden && workbench.open(review, None) {
+                self.nav.forward.clear();
+                self.drawer = false;
+            }
+        }
         let layout_key = format!("{}/{}", w.manifest.lab_id, w.manifest.solution_id);
         let palette_id = ui.make_persistent_id("workbench-palette");
         let mut window = self
@@ -553,25 +576,13 @@ impl Studio {
                 let active = active_tab
                     .as_ref()
                     .is_some_and(|active| active.same_tab(tab));
-                // Two versions of one claim keep the number that tells them apart.
-                let spoken = match tab {
-                    Page::Claim(_) => {
-                        let (claim, _) = editor_strip::spoken(l, &title);
-                        let shared = workbench.tabs.iter().any(|other| {
-                            other != tab
-                                && matches!(other, Page::Claim(_))
-                                && editor_strip::spoken(l, &other.title(l, w)).0 == claim
-                        });
-                        (!shared).then_some(claim)
-                    }
-                    _ => None,
-                };
+                let label = workbench_navigation::tab_label(l, w, &workbench.tabs, tab);
                 let shown = editor_strip::tab(
                     ui,
                     l,
                     tab_id(tab),
                     editor_strip::page_look(w, tab),
-                    spoken.as_deref().unwrap_or(&title),
+                    &label,
                     &name,
                     active,
                 );
@@ -2079,7 +2090,7 @@ impl Board<'_> {
             .map_or_else(|| id.to_owned(), |n| n.name.clone())
     }
     fn label(&self, d: &Document) -> String {
-        format!("{} · {} · {}", d.id, self.title(&d.node), d.repo)
+        record_label(self.w, d)
     }
     fn row(&mut self, ui: &mut Ui, key: &str) {
         self.document_row(ui, key, false);

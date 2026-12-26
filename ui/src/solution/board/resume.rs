@@ -124,6 +124,128 @@ fn target_pins(w: &SolutionView, target: &TreeTarget, pins: &mut Vec<SourcePin>)
     Some(())
 }
 
+/// The claim of the same name in the newly read lab; its rule file may hold new bytes.
+fn reread_claim(key: &ClaimKey, new: &SolutionView) -> Option<ClaimKey> {
+    let found = ClaimKey::new(new.view.experiments.get(&key.experiment)?);
+    (found.node == key.node && found.label() == key.label()).then_some(found)
+}
+
+fn reread_run(run: &lineage::HistoryTarget, new: &SolutionView) -> Option<lineage::HistoryTarget> {
+    lineage::experiment_runs(new.view.experiments.get(&run.experiment)?)
+        .find(|(found, _)| found.id == run.run)
+        .map(|(_, target)| target)
+}
+
+fn has_finding(key: &ClaimKey, finding: &str, new: &SolutionView) -> Option<()> {
+    lineage::experiment_runs(key.resolve(new)?)
+        .any(|(run, _)| run.finding == finding)
+        .then_some(())
+}
+
+/// The location in the newly read lab; none when the thing it names is gone. A point that left
+/// the measurements of a record still there is dropped from it.
+fn reread_location(location: &Location, new: &SolutionView) -> Option<Location> {
+    let mut found = location.clone();
+    if let Some(key) = &location.document {
+        let document = new.view.documents.get(key)?;
+        found.node.clone_from(&document.node);
+        let series = document
+            .measurement
+            .as_ref()
+            .and_then(|id| new.view.series.get(id));
+        found.sample = found
+            .sample
+            .take()
+            .filter(|sample| series.is_some_and(|s| s.samples.contains_key(sample)));
+    }
+    new.manifest.nodes.iter().find(|n| n.id == found.node)?;
+    if let Some(focus) = &mut found.experiment {
+        let exp = new.view.experiments.get(&focus.id)?;
+        let sample = focus.sample.as_deref().filter(|sample| !sample.is_empty());
+        if !focus.view.is_empty() || sample.is_some() {
+            let view = if focus.view.is_empty() {
+                None
+            } else {
+                Some(exp.evaluation.views.get(&focus.view)?)
+            };
+            if let Some(sample) = sample {
+                exp.evaluation.samples.get(sample)?;
+                // The point may stand at another place in the new data.
+                if focus.rank.is_some() {
+                    focus.rank =
+                        view.and_then(|view| view.ids.iter().position(|id| id.as_str() == sample));
+                }
+            }
+        }
+    }
+    Some(found)
+}
+
+/// The page as it names the same thing in the newly read lab; none when that thing is gone.
+/// Changed bytes alone close nothing, except the tab of a file, which shows those bytes.
+pub(super) fn reread_page(page: &Page, old: &SolutionView, new: &SolutionView) -> Option<Page> {
+    Some(match page {
+        Page::Claim(key) => Page::Claim(reread_claim(key, new)?),
+        Page::ClaimCompare(key) => Page::ClaimCompare(reread_claim(key, new)?),
+        Page::ClaimImpact(key) => Page::ClaimImpact(reread_claim(key, new)?),
+        Page::Finding(key, finding) => {
+            let key = reread_claim(key, new)?;
+            has_finding(&key, finding, new)?;
+            Page::Finding(key, finding.clone())
+        }
+        Page::Review(key) => {
+            // Task, attempt and finding are in the check database; the files tell the point.
+            new.manifest.nodes.iter().find(|n| n.id == key.node)?;
+            let scope = new.manifest.scope(&key.node);
+            let computed = new.view.experiments.values().any(|exp| {
+                scope.contains(&exp.node) && exp.evaluation.samples.contains_key(&key.sample)
+            });
+            let measured = new.view.documents.values().any(|document| {
+                scope.contains(&document.node)
+                    && document
+                        .measurement
+                        .as_ref()
+                        .and_then(|id| new.view.series.get(id))
+                        .is_some_and(|series| series.samples.contains_key(&key.sample))
+            });
+            (computed || measured).then(|| page.clone())?
+        }
+        Page::Run(key, run) => Page::Run(reread_claim(key, new)?, reread_run(run, new)?),
+        Page::Sample(location, run) => {
+            let claim = ClaimKey::new(old.view.experiments.get(&run.experiment)?);
+            reread_claim(&claim, new)?;
+            Page::Sample(reread_location(location, new)?, reread_run(run, new)?)
+        }
+        Page::Explorer(target, location) => {
+            if matches!(target, TreeTarget::File(..)) && explorer::lost_pin(old, new, target) {
+                return None;
+            }
+            let target = match target {
+                TreeTarget::Claim(key) => TreeTarget::Claim(reread_claim(key, new)?),
+                TreeTarget::Run(key, run) => {
+                    TreeTarget::Run(reread_claim(key, new)?, reread_run(run, new)?)
+                }
+                TreeTarget::Finding(key, finding) => {
+                    TreeTarget::Finding(reread_claim(key, new)?, finding.clone())
+                }
+                other => other.clone(),
+            };
+            explorer::open_page(new, &target)?;
+            Page::Explorer(target, reread_location(location, new)?)
+        }
+        // A comparison was made from the old read.
+        Page::Workspace(PageKind::Compare, _) => return None,
+        Page::Workspace(kind, location) => {
+            let mut location = location.clone();
+            // The Start tab always stays; it belongs to the lab's entry.
+            if *kind == PageKind::Start {
+                location.node.clone_from(&new.manifest.entry);
+            }
+            Page::Workspace(*kind, reread_location(&location, new)?)
+        }
+    })
+}
+
 impl SavedResume {
     fn capture(w: &SolutionView, nav: &Navigation, workbench: &Workbench) -> Option<Self> {
         let page = workbench.segment.page().cloned();
@@ -279,7 +401,10 @@ impl Studio {
                 .iter()
                 .find_map(|listed| w.view.experiments.get(&listed.id))
                 .map(ClaimKey::new);
-            workbench.open_first_view(start, claim);
+            // Tabs kept over a re-read stay as they are.
+            if workbench.tabs.is_empty() {
+                workbench.open_first_view(start, claim);
+            }
             return;
         };
         if let Some(nav) = saved.navigation(w) {

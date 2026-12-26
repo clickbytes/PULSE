@@ -11,6 +11,8 @@ struct Thing {
     icon: Icon,
     at: egui::Pos2,
     page: Option<Page>,
+    /// Why there is no page, where more is known than that.
+    reason: Option<&'static str>,
 }
 
 struct Link {
@@ -54,6 +56,7 @@ fn add_experiment(
         icon: crate::icons::of(crate::icons::Thing::Experiment),
         at: egui::pos2(90.0, TOP),
         page: explorer::open_page(b.w, &target),
+        reason: None,
     });
     for to in runs {
         links.push(Link {
@@ -74,13 +77,18 @@ fn add_hypotheses(
     links: &mut Vec<Link>,
 ) {
     for (index, target) in super::tested(experiment).into_iter().enumerate() {
-        let record = super::written(b.w, experiment, target);
-        let page =
-            record.and_then(|key| explorer::open_page(b.w, &TreeTarget::Document(key.to_owned())));
-        let caption = match record {
-            Some(_) => "",
-            None => b.l.t("not written down", "nie zapisana"),
+        let page = super::tested_page(b.w, experiment, target);
+        let written = super::written(b.w, experiment, target).is_some();
+        let caption = match written {
+            true => "",
+            false => b.l.t("not written down", "nie zapisana"),
         };
+        let reason = (!written).then(|| {
+            b.l.t(
+                "Not written down: the history only names it, so there is no page to open.",
+                "Nie ma zapisu: historia tylko to wymienia, więc nie ma strony do otwarcia.",
+            )
+        });
         let x = 710.0 - 105.0 * (index / 2) as f32;
         let y = if index % 2 == 0 { TOP } else { BOTTOM };
         let to = things.len();
@@ -91,6 +99,7 @@ fn add_hypotheses(
             icon: crate::icons::of(crate::icons::Thing::Hypothesis),
             at: egui::pos2(x, y),
             page: page.clone(),
+            reason,
         });
         links.push(Link {
             from: CLAIM,
@@ -100,6 +109,15 @@ fn add_hypotheses(
             page,
         });
     }
+}
+
+/// Why a thing opens nothing when it is clicked. A thing with a page has no such words.
+fn closed(l: Lang, thing: &Thing) -> Option<&'static str> {
+    if thing.page.is_some() {
+        return None;
+    }
+    let plain = l.t("There is no page to open.", "Nie ma strony do otwarcia.");
+    Some(thing.reason.unwrap_or(plain))
 }
 
 /// The switch above the drawing. Kept while the window is open, like zoom and pan.
@@ -155,6 +173,7 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             icon: crate::icons::of(crate::icons::Thing::Data),
             at: egui::pos2(90.0, MIDDLE),
             page: explorer::open_page(b.w, &TreeTarget::Dataset(experiment.id.clone())),
+            reason: None,
         },
         Thing {
             id: claim.alias.clone(),
@@ -163,6 +182,7 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             icon: crate::icons::of(crate::icons::Thing::Claim),
             at: egui::pos2(710.0, MIDDLE),
             page: Some(Page::Claim(key.clone())),
+            reason: None,
         },
     ];
     let mut links = Vec::new();
@@ -186,6 +206,7 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             },
             at: egui::pos2(500.0, y),
             page: page.clone(),
+            reason: None,
         });
         let from = match &path.run {
             Some((run, points, to_run)) => {
@@ -200,6 +221,7 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
                         icon: crate::icons::of(crate::icons::Thing::Run),
                         at: egui::pos2(290.0, y),
                         page: Some(to_run.clone()),
+                        reason: None,
                     });
                     // The run is listed only when its view is one of this data set.
                     links.push(Link {
@@ -250,6 +272,7 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             ink: thing.ink,
             icon: thing.icon,
             at: thing.at,
+            closed: closed(l, thing),
         })
         .collect();
     let edges: Vec<_> = links
@@ -259,6 +282,12 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             to: link.to,
             label: &link.label,
             side: link.side,
+            opens: link.page.is_some(),
+            // A line with no page of its own says what the thing it leads to says.
+            closed: match link.page {
+                Some(_) => None,
+                None => closed(l, &things[link.to]),
+            },
         })
         .collect();
     let picked = look::graph(
