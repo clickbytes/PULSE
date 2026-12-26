@@ -327,18 +327,23 @@
       "limits": "Limits"
     },
     "pages.record": {
-      "tested_by": "Tested by",
-      "for_and_against": "For and against",
-      "look_at_the_result": "Look at the result",
-      "both_scans_use_the": "Both scans use the same points. They are not separate confirmations.",
+      "summary": "Summary.",
+      "found": "What was found",
+      "made": "How it was made",
+      "claim": "What it means for the claim",
+      "limits": "What it cannot show",
+      "references": "References",
+      "source": "Where this comes from",
+      "locate": "Show it in the data",
+      "more": "More",
       "map": "Map of the evidence",
       "impact": "What changes if I narrow the claim?",
-      "history": "History · {@steps.items|count} steps",
-      "where_this_comes_from": "Where this comes from",
-      "how_to_repeat_it": "How to repeat it",
-      "what_it_cannot_show": "What it cannot show",
-      "made_up_points_no": "Made-up points. No measurement uncertainty and no separate source of data. The limit is an example.",
-      "locate": "Show it in the data"
+      "history": "History of the claim",
+      "col_grid": "Grid",
+      "col_points": "Points",
+      "col_largest": "Largest difference",
+      "col_limit": "Limit",
+      "col_outcome": "Outcome"
     },
     "pages.data": {
       "download": "Download the table",
