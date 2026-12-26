@@ -175,13 +175,15 @@ class AcrossPages(unittest.TestCase):
                          [(g["rule"], g["size"], g["at"]) for g in result["violations"]])
         self.assertEqual([0, 0, 1], [line["violations"] for line in result["pages"]])
 
-    def test_another_panel_state_or_an_aside_may_differ_and_is_said(self):
+    def test_another_panel_state_may_differ_and_is_said_but_an_aside_may_not(self):
         pages = {"claim": facts(), "question": facts(),
                  "problem": facts(areas=[area(parts=(400,), crumb=400, width=700)]),
                  "result": facts(areas=[area(parts=(350,), crumb=350, beside=True)])}
         result = mm.judge({"1920x1020": pages}, LIM)
-        self.assertEqual([], result["violations"])
-        self.assertEqual(2, len(result["unchecked"]))
+        self.assertEqual([("edge", "-150 px from other pages", {"result": ["1920x1020"]})],
+                         [(g["rule"], g["size"], g["at"]) for g in result["violations"]])
+        self.assertEqual(1, len(result["unchecked"]))
+        self.assertIn("problem", result["unchecked"][0])
 
 
 class Report(unittest.TestCase):

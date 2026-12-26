@@ -444,21 +444,21 @@ def column_x(area: dict) -> float:
 
 
 def cross_page(measured: dict, lim: dict) -> tuple[list[tuple[str, str, dict]], list[str]]:
-    """Pages with a column to read, drawn in the same room keep the same left edge.
+    """Pages with a column to read, drawn in the same room, keep the same left edge.
 
     measured is {window: {page: facts}}. The room is the window with the place and width of the
-    page area (which follow the side panels) and whether an aside stands beside the column."""
+    page area (which follow the side panels). An aside beside the column does not excuse another edge."""
     groups: dict = {}
     for window, pages in measured.items():
         for page, facts in pages.items():
             for a in facts.get("areas", []):
                 if a["document"] and a["parts"] and not full_width(a, lim):
-                    groups.setdefault((window, a["left"], a["width"], a["beside"]), []).append((page, column_x(a)))
+                    groups.setdefault((window, a["left"], a["width"]), []).append((page, column_x(a)))
     found, notes = [], []
-    for (window, _, width, beside), members in groups.items():
+    for (window, _, width), members in groups.items():
         if len(members) < 2:
             notes.append(f"{window}: left edge of {members[0][0]} not compared (no other document page "
-                         f"{'with' if beside else 'without'} an aside at a page width of {width:g} px)")
+                         f"at a page width of {width:g} px)")
             continue
         x = Counter(x for _, x in members).most_common(1)[0][0]
         for page, mine in members:
