@@ -154,7 +154,7 @@
       "doc": "„Needs attention” w dwóch rodzinach („Missing or broken information” i „Needs your decision”), otwarcie miejsca, skąd to się wzięło, lista „Can I rely on this?”, szybki podgląd i „What you can do”. Rzecz, która wymaga decyzji, ma słowo „decide”, a nie czerwony krzyżyk: kończy się decyzją z powodem, nie naprawą.",
       "steps": [
         {
-          "caption": "„Needs attention”: dwie rodziny. „Needs your decision”: „Point S013 is over the limit: 0.34%, limit 0.2%”, „Two results use the same 9 points, so they are not separate confirmations”, „The claim was narrowed after a failed test (steps R-019 → R-023)” i inne. „Missing or broken information” to braki w zapisie, które można naprawić. Zakładka pokazuje jedną liczbę (9) z podpowiedzią „4 missing, 5 need your decision”, a pasek stanu nazywa je słowami.",
+          "caption": "„Needs attention”: dwie rodziny. „Needs your decision”: „Point S013 is over the limit: 0.34%, limit 0.2%”, „Two results use the same 9 points, so they are not separate confirmations”, „The claim was narrowed after a failed test (steps R-019 → R-023)” i inne. „Missing or broken information” to braki w zapisie, które można naprawić. Zakładka pokazuje jedną liczbę (9) z podpowiedzią „4 missing, 5 need your decision”, a podpowiedź zakładki nazywa je słowami.",
           "do": [{ "do": "select", "problem": "P1" }, { "do": "show", "panel": "problems" }]
         },
         {
