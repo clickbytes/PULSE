@@ -1,2 +1,2 @@
-.label { margin: var(--space-l) 0 var(--space-s); font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); }
-.stack.page > .label:first-child { margin-top: 0; }
+.label { margin: var(--space-xl) 0 var(--space-s); font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); }
+:is(.stack.page, .shade, .card) > .label:first-child { margin-top: 0; }
