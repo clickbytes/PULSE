@@ -863,7 +863,7 @@ fn edit_leaf(ui: &mut egui::Ui, key: &str, v: &mut Value) -> bool {
             let speed = if x.abs() < 1.0 { 0.005 } else { 0.1 };
             let r = ui.add(
                 egui::DragValue::new(&mut x)
-                    .range(-50.0..=400.0)
+                    .range(-50.0..=2000.0)
                     .speed(speed)
                     .max_decimals(3),
             );

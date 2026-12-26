@@ -3,48 +3,10 @@
 use super::*;
 use eframe::egui::{vec2, Margin};
 
-const PAGE: i8 = 18;
-const WIDE_PAGE: i8 = 23;
-const WIDE: f32 = 1450.0;
-const FEED_X: i8 = 18;
-const FEED_Y: i8 = 12;
-/// `.stack.head`: 0 12px 8px 20px.
-const HEAD: Margin = Margin {
-    left: 20,
-    right: 12,
-    top: 0,
-    bottom: 8,
-};
-/// A sentence between a head and its list; it starts where the head starts.
-const NOTE: Margin = Margin {
-    left: 20,
-    right: 12,
-    top: 4,
-    bottom: 4,
-};
-/// `.side-panel.right .side-panel-body`: 6px 16px 16px, and 6 px between what stands in it.
-const SIDE: Margin = Margin {
-    left: 16,
-    right: 16,
-    top: 6,
-    bottom: 16,
-};
-const SIDE_GAP: f32 = 6.0;
-/// `.view-pane-body` (2px 0 6px) and what stands in it (3px 12px each).
-const FOLD: Margin = Margin {
-    left: 12,
-    right: 12,
-    top: 5,
-    bottom: 9,
-};
-const FOLD_GAP: f32 = 3.0;
-/// `.panel-body > .stack > p`: 3px 12px.
-const WORDS: Margin = Margin {
-    left: 12,
-    right: 12,
-    top: 3,
-    bottom: 3,
-};
+/// The insets are tokens of the theme (`theme::Stack`).
+fn tokens() -> theme::Stack {
+    theme::with(|theme| theme.stack)
+}
 
 fn inset<R>(ui: &mut Ui, margin: Margin, add: impl FnOnce(&mut Ui) -> R) -> R {
     egui::Frame::new()
@@ -57,19 +19,20 @@ fn inset<R>(ui: &mut Ui, margin: Margin, add: impl FnOnce(&mut Ui) -> R) -> R {
 }
 
 pub(in crate::solution) fn page<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let wide = ui.ctx().content_rect().width() >= WIDE;
-    let pad = if wide { WIDE_PAGE } else { PAGE };
-    inset(ui, Margin::same(pad), add)
+    let t = tokens();
+    let wide = ui.ctx().content_rect().width() >= t.wide_from;
+    let pad = if wide { t.wide_page } else { t.page };
+    inset(ui, Margin::same(i8::try_from(pad).unwrap_or(i8::MAX)), add)
 }
 
 pub(in crate::solution) fn feed<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    inset(ui, Margin::symmetric(FEED_X, FEED_Y), add)
+    inset(ui, tokens().feed.margin(), add)
 }
 
 /// The name and the choices over a list, and the line under them. The lines of the head touch
 /// each other: `line` gives each its height.
 pub(in crate::solution) fn head<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let out = inset(ui, HEAD, |ui| {
+    let out = inset(ui, tokens().head.margin(), |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         add(ui)
     });
@@ -91,28 +54,30 @@ pub(in crate::solution) fn line<R>(ui: &mut Ui, height: f32, add: impl FnOnce(&m
 }
 
 pub(in crate::solution) fn note<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    inset(ui, NOTE, add)
+    inset(ui, tokens().note.margin(), add)
 }
 
 /// The body of the right panel.
 pub(in crate::solution) fn side<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    inset(ui, SIDE, |ui| {
-        ui.spacing_mut().item_spacing.y = SIDE_GAP;
+    let t = tokens();
+    inset(ui, t.side.margin(), |ui| {
+        ui.spacing_mut().item_spacing.y = t.side_gap;
         add(ui)
     })
 }
 
 /// What a part that folds shows while it is open.
 pub(in crate::solution) fn fold<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    inset(ui, FOLD, |ui| {
-        ui.spacing_mut().item_spacing.y = FOLD_GAP;
+    let t = tokens();
+    inset(ui, t.fold.margin(), |ui| {
+        ui.spacing_mut().item_spacing.y = t.fold_gap;
         add(ui)
     })
 }
 
 /// Sentences in the body of the bottom panel, between rows that reach its edges.
 pub(in crate::solution) fn words<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    inset(ui, WORDS, add)
+    inset(ui, tokens().words.margin(), add)
 }
 
 #[cfg(test)]
@@ -128,6 +93,10 @@ mod tests {
             feed(ui, |ui| ui.label("feed"));
         });
         let at = |words| h.get_by_label(words).rect().left();
-        assert_eq!(at("page") - at("feed"), f32::from(PAGE - FEED_X));
+        let t = tokens();
+        assert_eq!(
+            at("page") - at("feed"),
+            f32::from(t.page) - f32::from(t.feed.left)
+        );
     }
 }

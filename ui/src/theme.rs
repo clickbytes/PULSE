@@ -425,6 +425,206 @@ impl Default for Shadows {
     }
 }
 
+/// The least heights of what is clicked, in points (decision D49). No part reads them yet: each
+/// default is what the window draws today in that place, and `ui/themes/readable.json` holds the
+/// values of the readable theme.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Controls {
+    /// In bars, panels and dense rows. By default as high as `sizes.row` and `sizes.field_height`.
+    pub compact: f32,
+    /// On a page. By default as high as `sizes.button_height`.
+    pub control: f32,
+    /// A row of two lines. By default 0: such a row is as high as its words.
+    pub item: f32,
+    /// The least width and height of anything clicked; its drawing may be smaller. By default
+    /// as `sizes.interact_height`.
+    pub target: f32,
+}
+
+impl Default for Controls {
+    fn default() -> Controls {
+        Controls {
+            compact: 28.0,
+            control: 35.0,
+            item: 0.0,
+            target: 24.0,
+        }
+    }
+}
+
+/// The room inside the four edges of a box, in whole points up to 127.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Inset {
+    pub left: u8,
+    pub right: u8,
+    pub top: u8,
+    pub bottom: u8,
+}
+
+impl Inset {
+    const fn new(left: u8, right: u8, top: u8, bottom: u8) -> Inset {
+        Inset {
+            left,
+            right,
+            top,
+            bottom,
+        }
+    }
+
+    pub fn margin(self) -> egui::Margin {
+        let side = |v: u8| i8::try_from(v).unwrap_or(i8::MAX);
+        egui::Margin {
+            left: side(self.left),
+            right: side(self.right),
+            top: side(self.top),
+            bottom: side(self.bottom),
+        }
+    }
+}
+
+/// The insets of things that stand under each other and of the bodies of the panels
+/// (`look::stack`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Stack {
+    /// All four edges of a page, and of a page in a window at least `wide_from` wide.
+    pub page: u8,
+    pub wide_page: u8,
+    pub wide_from: f32,
+    pub feed: Inset,
+    /// The name and the choices over a list.
+    pub head: Inset,
+    /// A sentence between a head and its list.
+    pub note: Inset,
+    /// The body of the right panel, and the gap between what stands in it.
+    pub side: Inset,
+    pub side_gap: f32,
+    /// What a part that folds shows while it is open, and the gap between those.
+    pub fold: Inset,
+    pub fold_gap: f32,
+    /// Sentences in the body of the bottom panel.
+    pub words: Inset,
+}
+
+impl Default for Stack {
+    fn default() -> Stack {
+        Stack {
+            page: 18,
+            wide_page: 23,
+            wide_from: 1450.0,
+            feed: Inset::new(18, 18, 12, 12),
+            head: Inset::new(20, 12, 0, 8),
+            note: Inset::new(20, 12, 4, 4),
+            side: Inset::new(16, 16, 6, 16),
+            side_gap: 6.0,
+            fold: Inset::new(12, 12, 5, 9),
+            fold_gap: 3.0,
+            words: Inset::new(12, 12, 3, 3),
+        }
+    }
+}
+
+/// The size of a line of words and the height of its row.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TextSize {
+    pub size: f32,
+    pub line: f32,
+}
+
+impl TextSize {
+    const fn new(size: f32, line: f32) -> TextSize {
+        TextSize { size, line }
+    }
+}
+
+impl Default for TextSize {
+    fn default() -> TextSize {
+        TextSize::new(13.0, 20.0)
+    }
+}
+
+/// The measures of a page read as a document (`look::document`), at the built-in text size: a
+/// larger or smaller `fonts.body.size` moves them all by the same share.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Page {
+    /// The column of running text, the margin around it and the gap between the parts of the page.
+    pub column: f32,
+    pub margin: f32,
+    pub gap: f32,
+    /// The column of references and notes beside the text, the room between the two, and the
+    /// width of the page from which it stands there. Not drawn yet.
+    pub beside: f32,
+    pub beside_gap: f32,
+    pub beside_from: f32,
+    /// Between the paragraphs of a section, and below its head.
+    pub block_gap: f32,
+    pub head_gap: f32,
+    /// Between the lines of the head of a document, and in a figure.
+    pub small_gap: f32,
+    /// Between the number of a section and its title.
+    pub number_gap: f32,
+    /// The side of the sign in front of the state.
+    pub sign: f32,
+    /// Above and below a formula.
+    pub formula_pad: f32,
+    /// Above and below a figure, on top of the gap of its section.
+    pub figure_margin: f32,
+    /// The least height of a row of a table and of the line of the state.
+    pub row: f32,
+    /// The room in a cell of a table, at its side and above and below.
+    pub cell_pad_x: f32,
+    pub cell_pad_y: f32,
+    /// Below the line over the notes, and between the notes.
+    pub notes_top: f32,
+    pub notes_gap: f32,
+    /// The columns of the marks of the notes and of the codes of the references.
+    pub mark_column: f32,
+    pub code_column: f32,
+    /// Captions, tables, notes and references.
+    pub body: TextSize,
+    /// The running text of the document.
+    pub reading: TextSize,
+    /// The title of a section.
+    pub chapter: TextSize,
+    /// The title of the document.
+    pub headline: TextSize,
+}
+
+impl Default for Page {
+    fn default() -> Page {
+        Page {
+            column: 600.0,
+            margin: 32.0,
+            gap: 32.0,
+            beside: 280.0,
+            beside_gap: 48.0,
+            beside_from: 1200.0,
+            block_gap: 16.0,
+            head_gap: 8.0,
+            small_gap: 8.0,
+            number_gap: 12.0,
+            sign: 16.0,
+            formula_pad: 4.0,
+            figure_margin: 8.0,
+            row: 32.0,
+            cell_pad_x: 12.0,
+            cell_pad_y: 4.0,
+            notes_top: 12.0,
+            notes_gap: 4.0,
+            mark_column: 16.0,
+            code_column: 72.0,
+            body: TextSize::new(13.0, 20.0),
+            reading: TextSize::new(17.0, 26.0),
+            chapter: TextSize::new(20.0, 28.0),
+            headline: TextSize::new(24.0, 32.0),
+        }
+    }
+}
+
 /// All tokens. JSON may give any subset: missing fields keep their default, unknown ones are an
 /// error (a typo should not pass silently).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -434,6 +634,9 @@ pub struct Theme {
     pub fonts: Fonts,
     pub space: Space,
     pub sizes: Sizes,
+    pub controls: Controls,
+    pub stack: Stack,
+    pub page: Page,
     pub radius: Radius,
     pub shadows: Shadows,
 }
@@ -1169,6 +1372,120 @@ mod tests {
             seen += 1;
         }
         assert!(seen >= 6, "only {seen} profiles in {}", dir.display());
+    }
+
+    fn readable_json() -> String {
+        std::fs::read_to_string(crate::devtool::profiles_dir().join("readable.json")).unwrap()
+    }
+
+    #[test]
+    fn the_readable_theme_changes_layout_and_nothing_else() {
+        let t = Theme::from_json(&readable_json()).unwrap();
+        let c = t.controls;
+        assert_eq!(
+            [c.compact, c.control, c.item, c.target],
+            [28.0, 36.0, 44.0, 24.0]
+        );
+        let p = t.page;
+        assert_eq!(p.column, 712.0);
+        assert_eq!([p.margin, p.gap], [32.0, 32.0]);
+        assert_eq!(
+            [p.beside, p.beside_gap, p.beside_from],
+            [280.0, 48.0, 1200.0]
+        );
+        assert_eq!(p.reading, TextSize::new(17.0, 26.0));
+        assert_eq!(p.chapter, TextSize::new(20.0, 28.0));
+        assert_eq!(p.headline, TextSize::new(24.0, 32.0));
+        let rest = Theme {
+            controls: Controls::default(),
+            stack: Stack::default(),
+            page: Page::default(),
+            ..t
+        };
+        assert_eq!(rest, Theme::default());
+    }
+
+    #[test]
+    fn every_gap_of_the_readable_theme_is_on_the_scale() {
+        let t = Theme::from_json(&readable_json()).unwrap();
+        let s = &t.space;
+        // Nothing, the spacing scale, and 32 as the margin of a page and between its sections.
+        let scale = [0.0, s.xs, s.s, s.m, s.l, s.xl, 32.0];
+        let k = t.stack;
+        let mut gaps = vec![
+            ("stack.page", f32::from(k.page)),
+            ("stack.wide_page", f32::from(k.wide_page)),
+            ("stack.side_gap", k.side_gap),
+            ("stack.fold_gap", k.fold_gap),
+        ];
+        for (name, i) in [
+            ("stack.feed", k.feed),
+            ("stack.head", k.head),
+            ("stack.note", k.note),
+            ("stack.side", k.side),
+            ("stack.fold", k.fold),
+            ("stack.words", k.words),
+        ] {
+            gaps.extend([i.left, i.right, i.top, i.bottom].map(|v| (name, f32::from(v))));
+        }
+        // `beside_gap` is not here: the gutter between two columns is 48 (D49).
+        let p = t.page;
+        gaps.extend([
+            ("page.margin", p.margin),
+            ("page.gap", p.gap),
+            ("page.block_gap", p.block_gap),
+            ("page.head_gap", p.head_gap),
+            ("page.small_gap", p.small_gap),
+            ("page.number_gap", p.number_gap),
+            ("page.formula_pad", p.formula_pad),
+            ("page.figure_margin", p.figure_margin),
+            ("page.cell_pad_x", p.cell_pad_x),
+            ("page.cell_pad_y", p.cell_pad_y),
+            ("page.notes_top", p.notes_top),
+            ("page.notes_gap", p.notes_gap),
+        ]);
+        for (name, gap) in gaps {
+            assert!(scale.contains(&gap), "{name} is {gap}");
+        }
+    }
+
+    #[test]
+    fn the_readable_theme_agrees_with_the_tokens_of_the_mockup() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../design/mockup/workbench/theme/tokens.json");
+        let tokens: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let theme: Value =
+            serde_json::to_value(Theme::from_json(&readable_json()).unwrap()).unwrap();
+        // `page.gap` is not here: the mockup's token is the gap of a list of sections (24), while
+        // its document puts `page.margin` between its parts, as the window does.
+        let mut pairs: Vec<(String, String)> = [
+            ("page/column", "page/reading"),
+            ("page/margin", "page/margin"),
+            ("page/gap", "page/margin"),
+            ("page/beside", "page/beside"),
+            ("page/beside_gap", "page/beside_gap"),
+            ("page/beside_from", "page/beside_from"),
+            ("page/row", "rows/table"),
+        ]
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .to_vec();
+        for name in ["compact", "control", "item", "target"] {
+            pairs.push((format!("controls/{name}"), format!("controls/{name}")));
+        }
+        for role in ["body", "reading", "chapter", "headline"] {
+            for part in ["size", "line"] {
+                pairs.push((format!("page/{role}/{part}"), format!("type/{role}/{part}")));
+            }
+        }
+        for name in ["xs", "s", "m", "l", "xl"] {
+            pairs.push((format!("space/{name}"), format!("space/{name}")));
+        }
+        for (ours, theirs) in pairs {
+            let get = |v: &Value, at: &str| v.pointer(&format!("/{at}")).and_then(Value::as_f64);
+            let want = get(&tokens, &theirs);
+            assert!(want.is_some(), "tokens.json has no {theirs}");
+            assert_eq!(get(&theme, &ours), want, "{ours} against {theirs}");
+        }
     }
 
     #[test]
