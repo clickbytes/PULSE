@@ -37,7 +37,7 @@
               {
                 "id": "locate",
                 "type": "Button",
-                "props": { "label": "{@w.locate}", "variant": "soft" },
+                "props": { "label": "{@w.locate}", "variant": "primary" },
                 "on": { "click": [{ "do": "go", "to": "@record.locate" }] },
                 "when": { "path": "@record.locate", "truthy": true }
               },
@@ -57,14 +57,14 @@
             {
               "id": "map_run",
               "type": "Button",
-              "props": { "label": "{@w.map}", "variant": "soft" },
+              "props": { "label": "{@w.map}", "variant": "outline" },
               "on": { "click": [{ "do": "open", "doc": "Graph", "view": { "mode": "Evidence" }, "fresh": true }] }
             },
             {
               "id": "impact",
               "type": "Button",
               "when": { "not": { "path": "@record.locate", "truthy": true } },
-              "props": { "label": "{@w.impact}", "variant": "soft" },
+              "props": { "label": "{@w.impact}", "variant": "outline" },
               "on": { "click": [{ "do": "open", "doc": "Graph", "view": { "mode": "Impact" }, "fresh": true }] },
               "origin": "computed",
               "plan": { "phase": "S3", "status": "planned" }
@@ -72,7 +72,7 @@
             {
               "id": "history",
               "type": "Button",
-              "props": { "label": "{@w.history}", "variant": "soft" },
+              "props": { "label": "{@w.history}", "variant": "outline" },
               "on": { "click": [{ "do": "open", "doc": "Timeline" }] }
             }
           ],
@@ -182,14 +182,19 @@
           "children": [{ "type": "Paragraph", "props": { "pieces": "@r.limits" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } }]
         },
         {
-          "id": "sources",
-          "type": "Section",
-          "props": { "number": "5", "title": "{@w.references}" },
+          "type": "Aside",
           "children": [
-            { "type": "References", "props": { "items": "@r.references" }, "on": { "click": [{ "do": "go", "to": "@event.item.opens" }] } }
+            {
+              "id": "sources",
+              "type": "Section",
+              "props": { "title": "{@w.references}" },
+              "children": [
+                { "type": "References", "props": { "items": "@r.references" }, "on": { "click": [{ "do": "go", "to": "@event.item.opens" }] } }
+              ]
+            },
+            { "type": "Notes", "props": { "items": "@r.notes" } }
           ]
         },
-        { "type": "Notes", "props": { "items": "@r.notes" } },
         {
           "id": "source",
           "type": "Disclosure",

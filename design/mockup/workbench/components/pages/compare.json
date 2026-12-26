@@ -27,7 +27,7 @@
               {
                 "id": "claim",
                 "type": "Button",
-                "props": { "label": "{@w.claim}", "variant": "soft" },
+                "props": { "label": "{@w.claim}", "variant": "outline" },
                 "on": { "click": [{ "do": "open", "doc": "@claim", "select": { "id": "@claim" } }] }
               }
             ]
@@ -83,14 +83,14 @@
                 {
                   "id": "review",
                   "type": "Button",
-                  "props": { "label": "{@w.review}", "variant": "soft" },
+                  "props": { "label": "{@w.review}", "variant": "primary" },
                   "on": { "click": [{ "do": "open", "doc": "Review", "select": { "id": "@claim", "review": 2 } }] },
                   "origin": "computed"
                 },
                 {
                   "id": "impact",
                   "type": "Button",
-                  "props": { "label": "{@w.impact}", "variant": "soft" },
+                  "props": { "label": "{@w.impact}", "variant": "outline" },
                   "on": { "click": [{ "do": "open", "doc": "@claim", "view": { "impact": true } }] },
                   "plan": { "phase": "S3", "status": "planned", "pulse": "src/solution/relations.rs" }
                 }
