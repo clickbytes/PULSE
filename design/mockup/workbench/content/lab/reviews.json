@@ -87,6 +87,11 @@
           }
         ],
         "caution": "Note: point S013 is over the limit (0.34%, limit 0.2%).",
+        "references": [
+          { "ref": "C-017", "name": "Claim, version 2.", "about": "Follows exp(s) within 0.2%.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+          { "ref": "F-057", "name": "Result, fine grid.", "about": "One of 17 points over the limit.", "opens": { "doc": "F-057", "select": { "id": "F-057" } } },
+          { "ref": "D-031", "name": "Data set seed.csv.", "about": "17 points of made-up test data.", "opens": { "doc": "Data", "select": { "id": "D-031" } } }
+        ],
         "form": {
           "title": "Judge this result",
           "question": "Did you find a mistake in this result?",
@@ -177,6 +182,11 @@
           }
         ],
         "caution": "Note: “Supported” was written before the result that is over the limit.",
+        "references": [
+          { "ref": "C-017", "name": "Claim, version 2.", "about": "Follows exp(s) within 0.2%.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+          { "ref": "F-042", "name": "Result, coarse grid.", "about": "All 9 points within the limit.", "opens": { "doc": "F-042", "select": { "id": "F-042" } } },
+          { "ref": "F-057", "name": "Result, fine grid.", "about": "One of 17 points over the limit.", "opens": { "doc": "F-057", "select": { "id": "F-057" } } }
+        ],
         "form": {
           "title": "Judge the claim again",
           "question": "Did you find a mistake in the old review?",
@@ -261,6 +271,10 @@
           }
         ],
         "caution": "Note: the data of the test that led to narrowing are missing.",
+        "references": [
+          { "ref": "C-017", "name": "Claim, version 2.", "about": "Follows exp(s) within 0.2%.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+          { "ref": "F-042", "name": "Result, coarse grid.", "about": "All 9 points within the limit.", "opens": { "doc": "F-042", "select": { "id": "F-042" } } }
+        ],
         "form": {
           "title": "Judge the new version",
           "question": "Did you find a mistake in version 2?",

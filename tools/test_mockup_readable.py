@@ -73,6 +73,7 @@ ACCENT_ALLOWED = (
     ("widgets/PanelTab.css", ".panel-tab.on", "the open tab"),
     ("widgets/ProvenanceStack.css", ".provenance-step.on", "the picked step"),
     ("widgets/Segmented.css", ".segmented .on", "the chosen word of a switch"),
+    ("widgets/Segmented.css", ".checks input", "a ticked box: a selected choice"),
     ("widgets/Term.css", ".term:focus", "the ring of the keyboard"),
     ("widgets/TimelineItem.css", ".timeline-item.on", "the picked entry"),
     ("widgets/TitleBar.css", ".button.icon.on", "a button that is switched on: a selection"),
@@ -105,7 +106,7 @@ HEADINGS = ("h1", "h2", "h3", ".label", ".section-title", ".card-head", ".dialog
 # Rule 9: rows that wrap and hold a Spacer, per file under components/, as counted on 2026-12-26.
 # A number may only go down; a file that is not listed may hold none.
 SPACER_CEILING = {
-    "pages/review.json": 2, "panels/details.json": 2, "panels/history.json": 1,
+    "panels/details.json": 2, "panels/history.json": 1,
     "panels/problems.json": 1, "panels/work.json": 1, "parts/record.json": 1,
 }
 
