@@ -94,3 +94,22 @@ pub fn double_click(w: &mut Win, pos: egui::Pos2) {
     w.settle();
     w.h.run();
 }
+
+/// Closes the window and opens it again in Polish, in the new frame. The language is a saved
+/// preference of the lab window, so it is set in the state file.
+pub fn restart_in_polish(w: &mut Win, size: egui::Vec2) {
+    w.h.state_mut().save_now();
+    let file = std::fs::read_to_string(&w.state).unwrap();
+    let mut file: serde_json::Value = serde_json::from_str(&file).unwrap();
+    file["ui"]["layout"]["solutions"]["pl"] = true.into();
+    std::fs::write(&w.state, file.to_string()).unwrap();
+    let mut app = PulseApp::with_state(Some(&w.repo), Some(w.state.clone()));
+    app.set_repo_frame(true);
+    w.h = Harness::builder()
+        .with_size(size)
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+    w.settle();
+    w.steady_caret();
+}
