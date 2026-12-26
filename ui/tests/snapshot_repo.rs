@@ -263,3 +263,96 @@ fn snapshot_repo_start_1440() {
     h.run();
     h.snapshot("repo_start_1440");
 }
+
+/// A text of the status line, which stands at the foot and may take a second row.
+fn in_line(w: &Win, words: &str) -> bool {
+    let foot = w.h.ctx.content_rect().bottom() - 70.0;
+    w.h.query_all_by_label_contains(words)
+        .any(|node| node.rect().top() >= foot)
+}
+
+/// Whether the row of a dialog's list is the marked one.
+fn lit(w: &Win, row: &str) -> bool {
+    w.h.get_by_label(row).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+}
+
+#[test]
+fn snapshot_repo_search_1440() {
+    let mut w = open_stable("repo_search_1440", SIZE);
+    w.ctrl(Key::K);
+    w.h.event(egui::Event::Text("read".to_owned()));
+    w.settle();
+    w.h.run();
+    // The first Down marks the first row, the second one the second.
+    for _ in 0..2 {
+        w.key(Key::ArrowDown);
+        w.h.run();
+    }
+    // The records as the list takes them: by the tree's order, by id or title.
+    let second = match &w.h.state().model.outline {
+        Some((_, Ok(outline))) => outline
+            .groups
+            .iter()
+            .flat_map(|group| group.items.iter())
+            .filter(|item| {
+                item.id.to_lowercase().contains("read")
+                    || item.title.to_lowercase().contains("read")
+            })
+            .nth(1)
+            .map(|item| item.id.clone())
+            .expect("two records match"),
+        _ => panic!("no outline"),
+    };
+    assert!(lit(&w, &format!("Suggestion {second}")), "the second row");
+    assert!(w.has("Command refresh"), "a command is listed too");
+    take(&mut w, "repo_search_1440");
+}
+
+#[test]
+fn snapshot_repo_picker_1440() {
+    let mut w = open_stable("repo_picker_1440", SIZE);
+    w.ctrl(Key::R);
+    w.h.run();
+    assert!(lit(&w, "HEAD"), "the revision in view is marked");
+    assert!(w.has("v0.1.0") && w.has("v0.7.0"));
+    assert!(w.has("Typed revision"));
+    take(&mut w, "repo_picker_1440");
+}
+
+#[test]
+fn snapshot_repo_keys_1440() {
+    let mut w = open_stable("repo_keys_1440", SIZE);
+    w.key(Key::F1);
+    w.h.run();
+    assert!(w.has("F1 or ? opens this list, Esc closes it."));
+    assert!(w.has("Close"));
+    take(&mut w, "repo_keys_1440");
+}
+
+#[test]
+fn snapshot_repo_status_1440() {
+    let mut w = open_stable("repo_status_1440", SIZE);
+    show_claims(&mut w, GROUPS);
+    open_from_tree(&mut w, "C-0012");
+    w.ctrl(Key::S);
+    w.h.run();
+    let commit = w.h.state().model.short_commit();
+    assert!(in_line(&w, &format!("froze C-0012 at {commit}")));
+    assert!(in_line(&w, "Document · C-0012"));
+    take(&mut w, "repo_status_1440");
+}
+
+#[test]
+fn snapshot_repo_status_780() {
+    let mut w = open_stable("repo_status_780", NARROW);
+    click(&mut w, "Queue panel");
+    let id = match w.h.state().model.queue_view() {
+        Some(Ok(queue)) => queue.rows[0].id.clone(),
+        _ => panic!("no queue"),
+    };
+    let row = tree_row(&w, &id).center();
+    double_click(&mut w, row);
+    assert!(in_line(&w, &format!("Document · {id} · Tab")));
+    assert!(!in_line(&w, "Queue · Tab"), "the queue is not on screen");
+    take(&mut w, "repo_status_780");
+}
