@@ -7,6 +7,6 @@
 .window-pages { display: flex; flex: 1; min-width: 0; min-height: 0; background: var(--panel); }
 .window-bottom { display: flex; flex: none; flex-direction: column; min-height: 0; border-top: 1px solid var(--line); background: var(--panel); }
 .window-right { display: flex; flex: none; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--raised); }
-.window-status { flex: none; height: 22px; background: var(--accent); }
+.window-status { flex: none; height: 22px; border-top: 1px solid var(--line); background: var(--chrome); }
 .window.bottom-large .window-pages { display: none; }
 .window.bottom-large .window-bottom { flex: 1; }

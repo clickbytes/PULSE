@@ -1,4 +1,4 @@
 .count {
-  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 6px; border-radius: 6px;
-  background: var(--line); color: var(--text_2); font-size: 11px; font-weight: 600;
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 var(--space-s); border-radius: 6px;
+  background: var(--overlay); color: var(--text_2); font-size: var(--type-small-size); line-height: var(--type-small-line); font-weight: var(--type-small-weight);
 }

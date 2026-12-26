@@ -1,1 +1,1 @@
-.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 22px; padding: 3px 14px; color: var(--text_3); font-size: 12px; }
+.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); min-height: 22px; padding: 2px var(--space-l); color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }

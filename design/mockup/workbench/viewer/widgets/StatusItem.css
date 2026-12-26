@@ -1,6 +1,6 @@
 .status-item {
-  display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; height: 22px; padding: 0 8px; overflow: hidden; border-radius: 0;
-  color: inherit; font-size: 12px; font-weight: 400; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: var(--space-xs); min-width: 0; max-width: 100%; height: 22px; padding: 0 var(--space-s); overflow: hidden; border-radius: 0;
+  color: inherit; font-size: var(--type-small-size); line-height: var(--type-small-line); font-weight: var(--type-small-weight); white-space: nowrap;
 }
 .status-item .glyph { width: 13px; height: 13px; }
 .status-item-text { min-width: 0; }
