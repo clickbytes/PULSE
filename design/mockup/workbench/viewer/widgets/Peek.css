@@ -1,4 +1,5 @@
-.peek { position: relative; margin: var(--space-s) var(--space-l); border: 1px solid var(--line_strong); border-top: 2px solid var(--ink, var(--kind_claim)); border-radius: 3px; background: var(--panel); box-shadow: var(--lifted); }
+/* over the page: what is under it does not move */
+.peek { position: absolute; top: var(--space-s); left: 0; right: 0; z-index: 30; width: min(600px, calc(100% - 32px)); max-height: calc(100% - 16px); margin: 0 auto; overflow: auto; border: 1px solid var(--line_strong); border-top: 2px solid var(--ink, var(--kind_claim)); border-radius: 3px; background: var(--overlay); box-shadow: var(--lifted); }
 .peek-head { display: flex; align-items: center; gap: var(--space-s); padding: var(--space-xs) var(--space-s) var(--space-xs) var(--space-m); border-bottom: 1px solid var(--line); background: var(--raised); color: var(--text_2); font-size: var(--type-small-size); line-height: var(--type-small-line); }
 .peek-title { font-weight: var(--type-body-strong); }
 .peek-title.acts { cursor: pointer; }

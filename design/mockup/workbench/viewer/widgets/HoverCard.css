@@ -1,5 +1,5 @@
 .hover-card {
-  position: absolute; top: 46px; left: 24px; z-index: 30; width: min(420px, calc(100% - 48px)); border: 1px solid var(--line_strong); border-left: 3px solid var(--ink, var(--kind_claim)); border-radius: 5px;
+  position: absolute; right: var(--space-l); bottom: var(--space-l); z-index: 30; width: min(420px, calc(100% - 48px)); border: 1px solid var(--line_strong); border-left: 3px solid var(--ink, var(--kind_claim)); border-radius: 5px;
   background: var(--overlay); box-shadow: var(--lifted); font-size: var(--type-body-size); line-height: var(--type-body-line);
 }
 .hover-card-head { display: flex; align-items: center; gap: var(--space-s); padding: var(--space-s) var(--space-m) var(--space-xs); border-bottom: 1px solid var(--line); }
