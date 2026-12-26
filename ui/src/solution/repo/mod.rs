@@ -23,6 +23,7 @@ mod details;
 mod history;
 mod keys;
 mod open;
+pub(crate) use open::{ask_projects, over_lab, over_lab_keys, projects_asked};
 mod queue;
 mod records;
 mod relations;
@@ -157,6 +158,23 @@ impl Default for RepoFrame {
 impl RepoFrame {
     pub(crate) fn tabs(&self) -> &[TabId] {
         &self.pages.open
+    }
+
+    /// The page in front.
+    pub(crate) fn front(&self) -> Option<&TabId> {
+        self.pages.active.as_ref()
+    }
+
+    /// An old saved layout has record tabs and no frame of its own: they are opened once.
+    pub(crate) fn adopt(&mut self, records: Vec<TabId>, active: Option<TabId>) {
+        for tab in records {
+            if !self.pages.open.contains(&tab) {
+                self.pages.open.push(tab);
+            }
+        }
+        if let Some(tab) = active.filter(|t| self.pages.open.contains(t)) {
+            self.pages.active = Some(tab);
+        }
     }
 
     pub(crate) fn restore(&mut self, saved: Option<&Value>, m: &Model) -> Result<(), String> {
@@ -498,9 +516,7 @@ impl PulseApp {
                         &counts,
                         |_| {},
                     );
-                    body(&mut side, |ui| {
-                        records::show(ui, &mut parts.records, &mut cx)
-                    });
+                    records::show(&mut side, &mut parts.records, &mut cx);
                     note(ui, rect, Tab::Explorer.into());
                 }
                 if let Some(rect) = places.center {

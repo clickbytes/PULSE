@@ -3,7 +3,8 @@
 use super::row_parts::{cut, ground, put, say, width_of};
 use super::sign::{sign, Sign};
 use super::*;
-use eframe::egui::{self, pos2, vec2, Rect, Sense, Ui, WidgetInfo};
+use crate::icons::{self, Icon};
+use eframe::egui::{self, pos2, vec2, Rect, Response, Sense, Ui, WidgetInfo};
 
 pub(in crate::solution) const ROW_HEIGHT: f32 = 31.0;
 const PAD: f32 = 8.0;
@@ -145,6 +146,205 @@ pub(in crate::solution) fn table(
         }
     });
     picked
+}
+
+/// One cell of a `grouped` table.
+pub(in crate::solution) struct Rich<'a> {
+    pub words: &'a str,
+    pub ink: Option<Ink>,
+    pub icon: Option<(Icon, Color32)>,
+    /// Drawn instead of the words.
+    pub pills: Vec<(&'a str, Ink)>,
+    /// Told on hover; empty tells the words, and only when they are cut.
+    pub hint: &'a str,
+}
+
+/// One line of a `grouped` table.
+pub(in crate::solution) enum Line<'a> {
+    /// A heading across the whole table, as high as a row.
+    Group(String),
+    Row {
+        cells: Vec<Rich<'a>>,
+        selected: bool,
+    },
+}
+
+const PILL_PAD: f32 = 9.0;
+const PILL_TEXT: f32 = 10.0;
+const PILL_GAP: f32 = 4.0;
+const BAR: f32 = 3.0;
+
+fn natural(ui: &Ui, cell: &Rich<'_>) -> f32 {
+    let lead = if cell.icon.is_some() { SIGN_ROOM } else { 0.0 };
+    if cell.pills.is_empty() {
+        return lead + width_of(ui, cell.words, font(TEXT, false));
+    }
+    let pills: f32 = cell
+        .pills
+        .iter()
+        .map(|(words, _)| width_of(ui, words, font(PILL_TEXT, true)) + 2.0 * PILL_PAD)
+        .sum();
+    lead + pills + PILL_GAP * (cell.pills.len() - 1) as f32
+}
+
+/// The place of a cell; the last column takes what is left of the line.
+fn place(line: Rect, widths: &[f32], at: usize) -> Rect {
+    let left = line.left() + widths[..at].iter().sum::<f32>();
+    let width = if at + 1 == widths.len() {
+        (line.right() - left).max(0.0)
+    } else {
+        widths[at]
+    };
+    Rect::from_min_size(pos2(left, line.top()), vec2(width, line.height()))
+}
+
+/// A table with headings between its rows, under a head that stays. Only the lines in view are
+/// drawn. `reveal` is a line to bring into view this frame. Returns the clicked row.
+pub(in crate::solution) fn grouped(
+    ui: &mut Ui,
+    id: &str,
+    titles: &[&str],
+    lines: &[Line<'_>],
+    reveal: Option<usize>,
+) -> Option<(usize, Response)> {
+    let mut widths = vec![0.0_f32; titles.len()];
+    let mut leads = vec![0.0_f32; titles.len()];
+    for line in lines {
+        let Line::Row { cells, .. } = line else {
+            continue;
+        };
+        for (at, cell) in cells.iter().enumerate().take(titles.len()) {
+            if cell.icon.is_some() {
+                leads[at] = SIGN_ROOM;
+            }
+            widths[at] = widths[at].max(natural(ui, cell));
+        }
+    }
+    for ((width, lead), title) in widths.iter_mut().zip(&leads).zip(titles) {
+        let head = lead + width_of(ui, title, font(TEXT, true));
+        *width = width.max(head) + 2.0 * PAD;
+    }
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
+    ui.painter().rect_filled(head, 0.0, theme::RAISED());
+    line_below(ui, head);
+    for (at, (title, lead)) in titles.iter().zip(&leads).enumerate() {
+        let cell = place(head, &widths, at);
+        let room = cell.width() - PAD - lead;
+        let words = cut(ui, title, font(TEXT, true), theme::TEXT_3(), room);
+        put(ui, cell.left() + PAD + lead, cell.center().y, words);
+        say(ui, ui.scope_id().with((id, "head", at)), cell, title);
+    }
+    let mut picked = None;
+    egui::ScrollArea::vertical()
+        .id_salt(id)
+        .auto_shrink([false, false])
+        .show_viewport(ui, |ui, viewport| {
+            let origin = ui.max_rect().min;
+            let width = ui.available_width();
+            ui.set_height(lines.len() as f32 * ROW_HEIGHT);
+            let line_at = |index: usize| {
+                let top = origin.y + index as f32 * ROW_HEIGHT;
+                Rect::from_min_size(pos2(origin.x, top), vec2(width, ROW_HEIGHT))
+            };
+            // Computed, not drawn: the line may be far outside the view.
+            if let Some(index) = reveal.filter(|index| *index < lines.len()) {
+                ui.scroll_to_rect(line_at(index), None);
+            }
+            let first = (viewport.min.y / ROW_HEIGHT).floor().max(0.0) as usize;
+            let end = ((viewport.max.y / ROW_HEIGHT).ceil().max(0.0) as usize).min(lines.len());
+            for (index, line) in lines.iter().enumerate().take(end).skip(first) {
+                let rect = line_at(index);
+                match line {
+                    Line::Group(words) => {
+                        ui.painter().rect_filled(rect, 0.0, theme::RAISED());
+                        line_below(ui, rect);
+                        let room = rect.width() - 2.0 * PAD;
+                        let galley = cut(ui, words, font(TEXT, true), theme::TEXT_3(), room);
+                        put(ui, rect.left() + PAD, rect.center().y, galley);
+                        say(ui, ui.scope_id().with((id, "group", index)), rect, words);
+                    }
+                    Line::Row { cells, selected } => {
+                        let row_id = ui.scope_id().with((id, "row", index));
+                        let response = ui.interact(rect, row_id, Sense::click());
+                        ground(ui, &response, rect, *selected);
+                        line_below(ui, rect);
+                        if *selected {
+                            let bar = Rect::from_min_size(rect.min, vec2(BAR, rect.height()));
+                            ui.painter().rect_filled(bar, 0.0, theme::ACCENT_TEXT());
+                        }
+                        let mut said = Vec::new();
+                        for (at, cell) in cells.iter().enumerate().take(widths.len()) {
+                            let area = place(rect, &widths, at);
+                            rich(ui, response.id.with(at), area, cell);
+                            if cell.pills.is_empty() {
+                                said.push(cell.words);
+                            } else {
+                                said.extend(cell.pills.iter().map(|(words, _)| *words));
+                            }
+                        }
+                        let label = said.join(" · ");
+                        response.widget_info(|| {
+                            WidgetInfo::selected(
+                                egui::Role::Button,
+                                ui.is_enabled(),
+                                *selected,
+                                &label,
+                            )
+                        });
+                        ring(ui, &response, 0);
+                        let response = crate::widgets::reveal_focus(response);
+                        // In a narrow panel the last column has no room for its own hover.
+                        let last = place(rect, &widths, widths.len().saturating_sub(1));
+                        let response = if last.width() < NARROWEST {
+                            response.on_hover_text(label.as_str())
+                        } else {
+                            response
+                        };
+                        if response.clicked() {
+                            picked = Some((index, response));
+                        }
+                    }
+                }
+            }
+        });
+    picked
+}
+
+fn rich(ui: &mut Ui, id: egui::Id, area: Rect, cell: &Rich<'_>) {
+    let lead = if cell.icon.is_some() { SIGN_ROOM } else { 0.0 };
+    if let Some((icon, color)) = cell.icon {
+        let middle = pos2(area.left() + PAD + SIGN / 2.0, area.center().y);
+        let at = Rect::from_center_size(middle, vec2(SIGN, SIGN));
+        icons::paint(ui, icon, at, color);
+    }
+    if !cell.pills.is_empty() {
+        let inside = Rect::from_min_max(pos2(area.left() + PAD + lead, area.top()), area.max);
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt(id)
+                .max_rect(inside)
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        child.set_clip_rect(area.intersect(ui.clip_rect()));
+        child.spacing_mut().item_spacing.x = PILL_GAP;
+        for (words, ink) in &cell.pills {
+            pill(&mut child, words, *ink);
+        }
+        return;
+    }
+    let color = cell.ink.map_or_else(theme::TEXT_2, Ink::color);
+    let room = area.width() - PAD - lead;
+    let words = cut(ui, cell.words, font(TEXT, false), color, room);
+    let elided = words.elided;
+    put(ui, area.left() + PAD + lead, area.center().y, words);
+    let node = ui.interact(area, id, Sense::hover());
+    node.widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, cell.words));
+    if !cell.hint.is_empty() {
+        node.on_hover_text(cell.hint);
+    } else if elided {
+        node.on_hover_text(cell.words);
+    }
 }
 
 #[cfg(test)]
