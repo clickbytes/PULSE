@@ -12,6 +12,12 @@
         "why": "“One parameter may explain the scan.”",
         "prev": 0,
         "next": 1,
+        "beforeHead": "Step before",
+        "head": "Step R-003",
+        "diff": [
+          { "field": "State", "mark": "– first step", "first": "no earlier step", "second": "Proposed" },
+          { "field": "Where it applies", "mark": "– first step", "first": "no earlier step", "second": "not written down" }
+        ],
         "real": {
           "origin": "declared",
           "id": "R-003",
@@ -26,6 +32,12 @@
         "why": "“Reference fixed at exp(s).”",
         "prev": 0,
         "next": 2,
+        "beforeHead": "Step before, R-003",
+        "head": "Step R-005",
+        "diff": [
+          { "field": "State", "mark": "≠ changed", "first": "Proposed", "second": "Written precisely" },
+          { "field": "Where it applies", "mark": "? not written down", "first": "not written down", "second": "not written down" }
+        ],
         "real": {
           "origin": "declared",
           "id": "R-005",
@@ -40,6 +52,12 @@
         "why": "“Tolerance declared before comparison.”",
         "prev": 1,
         "next": 3,
+        "beforeHead": "Step before, R-005",
+        "head": "Step R-009",
+        "diff": [
+          { "field": "State", "mark": "≠ changed", "first": "Written precisely", "second": "Preliminary" },
+          { "field": "Where it applies", "mark": "? not written down", "first": "not written down", "second": "not written down" }
+        ],
         "real": {
           "origin": "declared",
           "id": "R-009",
@@ -54,6 +72,12 @@
         "why": "“Coarse scan within tolerance on sampled points.”",
         "prev": 2,
         "next": 4,
+        "beforeHead": "Step before, R-009",
+        "head": "Step R-014",
+        "diff": [
+          { "field": "State", "mark": "≠ changed", "first": "Preliminary", "second": "Supported by results" },
+          { "field": "Where it applies", "mark": "? not written down", "first": "not written down", "second": "sampled points" }
+        ],
         "real": {
           "origin": "declared",
           "id": "R-014",
@@ -68,6 +92,12 @@
         "why": "“Wider scan reported a violation outside the later domain. Raw file unavailable.”",
         "prev": 3,
         "next": 5,
+        "beforeHead": "Step before, R-014",
+        "head": "Step R-019",
+        "diff": [
+          { "field": "State", "mark": "≠ changed", "first": "Supported by results", "second": "Challenged: a result disagrees" },
+          { "field": "Where it applies", "mark": "= same", "first": "sampled points", "second": "sampled points" }
+        ],
         "real": {
           "origin": "declared",
           "id": "R-019",
@@ -82,6 +112,12 @@
         "why": "“Scope restricted to the interval [-0.02, 0.02].”",
         "prev": 4,
         "next": 6,
+        "beforeHead": "Step before, R-019",
+        "head": "Step R-023",
+        "diff": [
+          { "field": "State", "mark": "≠ changed", "first": "Challenged: a result disagrees", "second": "Rewritten" },
+          { "field": "Where it applies", "mark": "≠ changed", "first": "sampled points", "second": "the whole range from −0.02 to 0.02" }
+        ],
         "real": {
           "origin": "declared",
           "id": "R-023",
@@ -96,6 +132,17 @@
         "why": "“Coarse samples satisfy tolerance. Coverage is finite.”",
         "prev": 5,
         "next": 7,
+        "beforeHead": "Step before, R-023",
+        "head": "Step R-031",
+        "diff": [
+          { "field": "State", "mark": "≠ changed", "first": "Rewritten", "second": "Supported by results" },
+          {
+            "field": "Where it applies",
+            "mark": "= same",
+            "first": "the whole range from −0.02 to 0.02",
+            "second": "the whole range from −0.02 to 0.02"
+          }
+        ],
         "real": {
           "origin": "declared",
           "id": "R-031",
@@ -110,6 +157,17 @@
         "why": "“Additional midpoint exceeds the threshold.”",
         "prev": 6,
         "next": 7,
+        "beforeHead": "Step before, R-031",
+        "head": "Step R-041",
+        "diff": [
+          { "field": "State", "mark": "≠ changed", "first": "Supported by results", "second": "Challenged: a result disagrees" },
+          {
+            "field": "Where it applies",
+            "mark": "= same",
+            "first": "the whole range from −0.02 to 0.02",
+            "second": "the whole range from −0.02 to 0.02"
+          }
+        ],
         "real": {
           "origin": "declared",
           "id": "R-041",
@@ -118,6 +176,16 @@
         }
       }
     ],
-    "last": 7
+    "last": 7,
+    "summary": [
+      { "text": "Eight steps are written down, from R-003 to R-041. After the newest one the claim is challenged: a result disagrees." },
+      { "note": "a" }
+    ],
+    "notes": [
+      {
+        "mark": "a",
+        "text": "The steps are from the project’s history file, in its order; the file gives no dates and PULSE has not recorded them. Words in quotes are the file’s own. It records no wording of the claim at any step, and where the claim applies only from steps R-014 and R-023."
+      }
+    ]
   }
 }

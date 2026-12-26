@@ -7,3 +7,9 @@
 .figure th, .figure td { padding: var(--space-xs) var(--space-m) var(--space-xs) 0; border-bottom: 0; }
 .figure th:last-child, .figure td:last-child { padding-right: 0; padding-left: var(--space-m); }
 .figure th { border-bottom: 1px solid var(--line_strong); background: none; color: var(--text_2); }
+/* A table of texts in a section may be wider than the running text, from the same left edge: the section is
+   centred in the document, so what is left to its right is half of the document and half of the section. */
+.document:has(.figure.wide) { container-type: inline-size; }
+.section > .figure.wide { width: min(var(--page-column), 50cqw + 50%); }
+.figure.wide td { vertical-align: top; white-space: pre-line; overflow-wrap: anywhere; }
+.figure.wide th:first-child { width: 11em; }

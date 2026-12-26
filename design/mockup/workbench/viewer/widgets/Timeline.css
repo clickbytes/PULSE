@@ -1,1 +1,2 @@
-.timeline { margin-left: var(--space-m); padding-left: var(--space-l); border-left: 1px solid var(--line_strong); }
+/* Steps in time, one row each, between lines. */
+.timeline { border-top: 1px solid var(--line_strong); }

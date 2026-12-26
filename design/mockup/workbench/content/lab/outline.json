@@ -17,10 +17,9 @@
       { "label": "References", "icon": "search" }
     ],
     "Compare": [
-      { "label": "Where it applies", "icon": "target" },
-      { "label": "What it says", "icon": "file" },
-      { "label": "How it is tested", "icon": "check" },
-      { "label": "Results that differ", "icon": "link" }
+      { "label": "Version 1 and version 2", "icon": "branch" },
+      { "label": "Results of each version", "icon": "link" },
+      { "label": "What the change means", "icon": "alert" }
     ],
     "Follow-ups": [
       { "label": "Waits for you", "icon": "alert" },
@@ -34,7 +33,7 @@
       { "label": "Results", "icon": "link" },
       { "label": "Your judgement", "icon": "check" }
     ],
-    "Timeline": [{ "label": "Steps R-003 … R-041", "icon": "clock" }, { "label": "State of the selected version", "icon": "file" }],
+    "Timeline": [{ "label": "Steps, newest first", "icon": "clock" }, { "label": "Against the step before", "icon": "branch" }],
     "Data": [{ "label": "Differences from exp(s)", "icon": "grid" }, { "label": "Points S000–S016", "icon": "file" }],
     "Graph": [{ "label": "Map of connections", "icon": "branch" }, { "label": "Summary", "icon": "file" }],
     "Help": [{ "label": "What do these words mean?", "icon": "flask" }, { "label": "How to read this screen", "icon": "flask" }],

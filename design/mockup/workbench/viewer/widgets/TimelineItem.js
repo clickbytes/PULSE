@@ -1,6 +1,6 @@
-/* One step of a timeline. */
+/* One step of a timeline, as one row: its id, what happened, the state after it. */
 
 import { classes, el } from '../core/dom.js';
 
 export default (cx) => cx.clickable(el('button', { type: 'button', class: classes('timeline-item', cx.flag('selected') && 'on') },
-  el('span', { class: 'token' }, cx.text('token')), el('span', { class: 'grow' }, el('b', null, cx.text('title')), el('br'), el('small', null, cx.text('text')))));
+  el('span', { class: 'token' }, cx.text('token')), el('span', null, cx.text('text')), el('b', null, cx.text('title'))));
