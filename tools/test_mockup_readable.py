@@ -69,6 +69,7 @@ ACCENT_ALLOWED = (
     ("widgets/Button.css", ".button.link", "a link"),
     ("widgets/EditorTab.css", ".editor-tab.on", "the open tab"),
     ("widgets/PaletteList.css", "input[type=text]:focus", "the focused field"),
+    ("widgets/parts/pieces.css", ".cite", "a link inside a sentence, and its ring of the keyboard"),
     ("widgets/PanelTab.css", ".panel-tab.on", "the open tab"),
     ("widgets/ProvenanceStack.css", ".provenance-step.on", "the picked step"),
     ("widgets/Segmented.css", ".segmented .on", "the chosen word of a switch"),
@@ -104,7 +105,7 @@ HEADINGS = ("h1", "h2", "h3", ".label", ".section-title", ".card-head", ".dialog
 # Rule 9: rows that wrap and hold a Spacer, per file under components/, as counted on 2026-12-26.
 # A number may only go down; a file that is not listed may hold none.
 SPACER_CEILING = {
-    "pages/claim.json": 3, "pages/compare.json": 2, "pages/lab.json": 1, "pages/project.json": 4,
+    "pages/compare.json": 2, "pages/lab.json": 1, "pages/project.json": 4,
     "pages/review.json": 2, "pages/start.json": 3, "panels/details.json": 2, "panels/history.json": 1,
     "panels/problems.json": 1, "panels/work.json": 1, "parts/change.json": 1, "parts/record.json": 1,
 }
