@@ -44,21 +44,33 @@ fn row(ui: &mut Ui, l: Lang, section: &Section) {
     }
 }
 
-/// Nothing at all when the page names no part.
+/// Says so when the page names no part. Nothing while no page is drawn, and the empty pane only
+/// from the second pass without parts, so that it does not flash before a page has named them.
 pub(super) fn show(ui: &mut Ui, l: Lang) {
     let sections = page_sections::list(ui.ctx());
-    if sections.is_empty() {
+    let quiet = egui::Id::unique("on-this-page-empty-since");
+    let pass = ui.ctx().cumulative_pass_nr();
+    if !sections.is_empty() || !page_sections::drawn(ui.ctx()) {
+        ui.data_mut(|data| data.remove_temp::<u64>(quiet));
+        if sections.is_empty() {
+            return;
+        }
+    } else if ui.data_mut(|data| *data.get_temp_mut_or(quiet, pass)) == pass {
+        ui.ctx().request_repaint();
         return;
     }
-    let count = sections.len().to_string();
+    let count = (!sections.is_empty()).then(|| sections.len().to_string());
     view_pane::show(
         ui,
         "on-this-page",
         l.t("On this page", "Na tej stronie"),
-        Some(&count),
+        count.as_deref(),
         false,
         |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
+            if sections.is_empty() {
+                ui.weak(l.t("No parts for this document.", "Ten dokument nie ma części."));
+            }
             for section in &sections {
                 row(ui, l, section);
             }

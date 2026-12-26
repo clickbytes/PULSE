@@ -110,6 +110,21 @@ fn path(b: &Board<'_>, page: Option<&Page>) -> Option<String> {
             let (claim, version) = spoken(b.l, &leaf);
             (Some(claim), version)
         }
+        (Some(Page::ClaimCompare(key)), leaf) => match key.resolve(w).and_then(|experiment| {
+            let before = super::claim_compare::previous_revision(experiment, &[])?;
+            Some((before, &experiment.evaluation.claim))
+        }) {
+            Some((before, claim)) => (
+                Some(format!("{} {}", PageKind::Claim.title(b.l), claim.alias)),
+                Some(format!(
+                    "{} {before} {} {}",
+                    b.l.t("compare version", "porównanie wersji"),
+                    b.l.t("and", "i"),
+                    claim.revision
+                )),
+            ),
+            None => (leaf, None),
+        },
         (_, leaf) => (leaf, None),
     };
     // A project's own page is named with the project, which then needs no step of its own.
@@ -193,8 +208,23 @@ pub(super) enum Quick {
     Open,
 }
 
-/// The quick look at the head of the page, which moves down to make room for it.
-pub(super) fn quick_look(ui: &mut Ui, l: Lang, w: &SolutionView, item: &Page) -> Quick {
+/// The quick look at the head of the page, which moves down to make room for it. With or without
+/// a card it takes one automatic id of the page's `Ui`, so that the widgets below keep theirs and
+/// focus, cursors and folds stay where they were.
+pub(super) fn quick_look_in_page(
+    ui: &mut Ui,
+    l: Lang,
+    w: &SolutionView,
+    item: Option<&Page>,
+) -> Option<Quick> {
+    let Some(item) = item else {
+        ui.skip_ahead_auto_ids(1);
+        return None;
+    };
+    Some(ui.scope(|ui| quick_look(ui, l, w, item)).inner)
+}
+
+fn quick_look(ui: &mut Ui, l: Lang, w: &SolutionView, item: &Page) -> Quick {
     let screen = ui.ctx().content_rect();
     let name = l.t("Quick look", "Szybki podgląd");
     let claim = match item {

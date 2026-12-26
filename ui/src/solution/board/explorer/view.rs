@@ -509,23 +509,24 @@ impl State {
             intent,
         );
         let under = ui.cursor().top();
-        legend(
-            ui,
-            &[
-                (Sign::Tension, Ink::Claim, l.t("to decide", "do decyzji")),
-                (
-                    Sign::Above,
-                    Ink::Rose,
-                    l.t("over the limit", "ponad limitem"),
-                ),
-                (
-                    Sign::Missing,
-                    Ink::Amber,
-                    l.t("folder missing", "brak folderu"),
-                ),
-                (Sign::Changed, Ink::Blue, l.t("changed", "zmienione")),
-            ],
-        );
+        let mut marks = vec![
+            (Sign::Tension, Ink::Claim, l.t("to decide", "do decyzji")),
+            (
+                Sign::Above,
+                Ink::Rose,
+                l.t("over the limit", "ponad limitem"),
+            ),
+            (
+                Sign::Missing,
+                Ink::Amber,
+                l.t("folder missing", "brak folderu"),
+            ),
+        ];
+        // Only a tree that marks a change explains the mark.
+        if changes.is_some_and(|changes| !changes.reasons.is_empty()) {
+            marks.push((Sign::Changed, Ink::Blue, l.t("changed", "zmienione")));
+        }
+        legend(ui, &marks);
         on_page::show(ui, l);
         let below = ui.cursor().top() - under + ui.spacing().item_spacing.y;
         if (below - self.below).abs() > 0.5 {

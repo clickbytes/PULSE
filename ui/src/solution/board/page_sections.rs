@@ -87,6 +87,12 @@ pub(super) fn list(ctx: &Context) -> Vec<Section> {
     kept.found
 }
 
+/// Whether a page was drawn in this frame or the last, so that an empty list means no parts.
+pub(super) fn drawn(ctx: &Context) -> bool {
+    let kept = read(ctx);
+    kept.pass > 0 && kept.pass + 1 >= ctx.cumulative_pass_nr()
+}
+
 /// Scrolls the page to this heading when it is next drawn.
 pub(super) fn go(ctx: &Context, title: &str) {
     let mut kept = read(ctx);

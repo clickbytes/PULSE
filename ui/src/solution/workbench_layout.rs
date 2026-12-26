@@ -264,11 +264,7 @@ const PAGES: &[(PageKind, &str, &str)] = &[
     (PageKind::History, "History", "Historia"),
     (PageKind::Compare, "Compare", "Porównaj"),
     (PageKind::Impact, "Narrowing the claim", "Zawężenie tezy"),
-    (
-        PageKind::Followups,
-        "Experiments side by side",
-        "Eksperymenty obok siebie",
-    ),
+    (PageKind::Followups, "Follow-ups", "Dalsze kroki"),
     (PageKind::Graph, "Map of connections", "Mapa powiązań"),
     (PageKind::Review, "To review", "Do oceny"),
     (PageKind::Help, "Help", "Pomoc"),
@@ -484,6 +480,8 @@ pub(super) struct Counts {
     pub open_tasks: usize,
     /// Rows of the unfiltered queue of a repository.
     pub queue: usize,
+    /// Decisions the example of an AI at work waits for.
+    pub work: usize,
 }
 
 fn count_of(panel: Panel, counts: &Counts) -> Option<usize> {
@@ -494,6 +492,7 @@ fn count_of(panel: Panel, counts: &Counts) -> Option<usize> {
         Panel::Results => Some(counts.over),
         Panel::Tasks => Some(counts.open_tasks),
         Panel::Queue => Some(counts.queue),
+        Panel::Work => Some(counts.work),
         _ => None,
     }
     .filter(|count| *count > 0)
@@ -797,7 +796,14 @@ pub(super) fn panel_controls(
                             panel => panel.title(l),
                         },
                         name,
-                        hint: "",
+                        // The number of this tab counts what an example waits for.
+                        hint: match panel {
+                            Panel::Work if count.is_some() => l.t(
+                                "Example · simulated activity",
+                                "Przykład · działanie symulowane",
+                            ),
+                            _ => "",
+                        },
                         count: count.as_deref(),
                         ink: Ink::Muted,
                         active: *panel == active,
@@ -826,6 +832,7 @@ pub(super) fn layout_shortcut(ui: &Ui) -> Option<LayoutCommand> {
 }
 
 /// The line about the lab: what you are at and what waits, then where the files are.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn status(
     ui: &mut Ui,
     l: Lang,
@@ -834,6 +841,7 @@ pub(super) fn status(
     (issues, decisions): (usize, usize),
     work_waiting: bool,
     selected: Option<String>,
+    checks: Option<String>,
 ) -> Option<Panel> {
     // The narrow window keeps one line of status.
     let wide = ui.available_width() >= NARROW;
@@ -866,7 +874,7 @@ pub(super) fn status(
         let text = format!("{title} · {}", counts.changed);
         entries.push((None, text, title, Some(Panel::Changes)));
     }
-    if let Some(line) = super::board::lab_checks(ui, w, l).filter(|_| wide) {
+    if let Some(line) = checks.filter(|_| wide) {
         entries.push((None, line, Panel::Checks.title(l), Some(Panel::Checks)));
     }
     if work_waiting {

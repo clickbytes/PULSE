@@ -165,16 +165,30 @@ fn open_tasks(b: &Board<'_>, ui: &Ui) -> usize {
 }
 
 /// The lab's checks as the files alone answer them, for the status bar.
-pub(super) fn lab_checks(ui: &Ui, w: &SolutionView, l: Lang) -> Option<String> {
-    let made = problems::made(w, None, None, l);
+pub(super) fn lab_checks(
+    ui: &Ui,
+    w: &SolutionView,
+    l: Lang,
+    tasks: Option<&[pulse::verification::Task]>,
+    staleness: Option<&pulse::solution::staleness::Staleness>,
+) -> Option<String> {
+    let made = problems::made(w, tasks, staleness, l);
     let line = review_queue::kept(ui, egui::Id::unique("lab-checks-line"), made, || {
         let scope = w.manifest.scope(&w.manifest.entry);
         let rows = checks_overview::collect(w, None, &scope, None);
         (!rows.is_empty()).then(|| {
+            let mut words = checks_overview::counted_words(l, &rows);
+            // Only a saved check can be out of date: the rows the Checks panel marks.
+            let old = checks_overview::collect(w, tasks, &scope, staleness)
+                .iter()
+                .filter(|row| row.outdated)
+                .count();
+            if old > 0 {
+                words = format!("{words}, {old} {}", l.t("out of date", "nieaktualne"));
+            }
             format!(
-                "{}: {} · {}",
+                "{}: {words} · {}",
                 l.t("Lab checks", "Sprawdzenia laboratorium"),
-                checks_overview::counted_words(l, &rows),
                 l.t(
                     "from the files, not a saved run",
                     "z plików, nie z zapisanego przebiegu"
@@ -527,6 +541,7 @@ impl Studio {
             over: over_limit(&b, ui),
             open_tasks: open_tasks(&b, ui),
             queue: 0,
+            work: usize::from(work_demo::waiting(ui, w, &b.scope_node)),
         };
         let mut open_settings = false;
         let mut next_page = None;
@@ -1276,10 +1291,8 @@ impl Studio {
                     } else {
                         editor_strip::path_line(ui, &b, page.as_ref());
                         page_shown = true;
-                        quick = workbench
-                            .preview
-                            .as_ref()
-                            .map(|item| editor_strip::quick_look(ui, l, w, item));
+                        let item = workbench.preview.as_ref();
+                        quick = editor_strip::quick_look_in_page(ui, l, w, item);
                         page_sections::primary(ui, |ui| {
                             content(ui, &mut b, &mut self.lists, &mut self.comparison)
                         });
@@ -1299,6 +1312,11 @@ impl Studio {
             parts.push((PartId::Rail, places.rail));
             if let Some(rect) = places.left {
                 let mut side = region(ui, "left", rect, egui::Vec2::ZERO);
+                let at = if workbench.show_parts {
+                    parts_overlay::room(&mut side, l, PartId::Panel(left_panel))
+                } else {
+                    rect
+                };
                 workbench_layout::panel_controls(
                     &mut side,
                     l,
@@ -1321,7 +1339,7 @@ impl Studio {
                         )
                     })
                 });
-                parts.push((PartId::Panel(left_panel), rect));
+                parts.push((PartId::Panel(left_panel), at));
             }
             if let Some(center) = places.center {
                 let body = center;
@@ -1352,14 +1370,17 @@ impl Studio {
                 }
                 editor_strip::path_line(&mut main, &b, page.as_ref());
                 page_shown = true;
-                quick = workbench
-                    .preview
-                    .as_ref()
-                    .map(|item| editor_strip::quick_look(&mut main, l, w, item));
+                let item = workbench.preview.as_ref();
+                quick = editor_strip::quick_look_in_page(&mut main, l, w, item);
+                let at = if workbench.show_parts {
+                    parts_overlay::room(&mut main, l, PartId::Page(shown_kind))
+                } else {
+                    first
+                };
                 page_sections::primary(&mut main, |ui| {
                     content(ui, &mut b, &mut self.lists, &mut self.comparison)
                 });
-                parts.push((PartId::Page(shown_kind), first));
+                parts.push((PartId::Page(shown_kind), at));
                 if let (Some(rect), Some(item)) = (second, &workbench.split) {
                     ui.painter().vline(
                         rect.left() - 0.5,
@@ -1373,6 +1394,11 @@ impl Studio {
             }
             if let Some(rect) = places.right {
                 let mut side = region(ui, "right", rect, egui::Vec2::ZERO);
+                let at = if workbench.show_parts {
+                    parts_overlay::room(&mut side, l, PartId::Panel(right_panel))
+                } else {
+                    rect
+                };
                 workbench_layout::panel_controls(
                     &mut side,
                     l,
@@ -1387,7 +1413,7 @@ impl Studio {
                         look::stack::side(ui, |ui| explorer::pane(&mut b, ui))
                     })
                 });
-                parts.push((PartId::Panel(right_panel), rect));
+                parts.push((PartId::Panel(right_panel), at));
             }
             if let Some(rect) = places.bottom {
                 let mut low = region(ui, "bottom", rect, egui::Vec2::ZERO);
@@ -1404,12 +1430,17 @@ impl Studio {
                         }
                     },
                 );
+                let at = if workbench.show_parts {
+                    parts_overlay::room(&mut low, l, PartId::Panel(bottom_panel))
+                } else {
+                    rect
+                };
                 body(&mut low, places_rows(bottom_panel), |ui| {
                     scroll(ui, "workbench-bottom", |ui| {
                         b.bottom_panel(ui, bottom_panel)
                     })
                 });
-                parts.push((PartId::Panel(bottom_panel), rect));
+                parts.push((PartId::Panel(bottom_panel), at));
             }
         }
         if picks.split {
@@ -1461,9 +1492,20 @@ impl Studio {
                 .as_ref()
                 .is_some_and(|page| page.kind() == PageKind::Followups);
         let work_waiting = show_work_status && work_demo::waiting(ui, w, &b.scope_node);
+        let tasks = b.tasks.map(|tasks| tasks.all());
+        let checks_line = lab_checks(ui, w, l, tasks, b.staleness);
         let mut foot = (!narrow).then(|| region(ui, "status", places.status, egui::Vec2::ZERO));
         let status = foot.as_mut().unwrap_or(ui).scope(|ui| {
-            workbench_layout::status(ui, l, w, &counts, attention, work_waiting, selected_title)
+            workbench_layout::status(
+                ui,
+                l,
+                w,
+                &counts,
+                attention,
+                work_waiting,
+                selected_title,
+                checks_line,
+            )
         });
         parts.push((PartId::Status, status.response.rect));
         if !narrow {
@@ -1733,6 +1775,10 @@ impl Studio {
             workbench.show_parts = true;
         }
         if workbench.show_parts {
+            // The bars get no strip: they are too thin to carry one without hiding what is in them.
+            parts.retain(|(part, _)| {
+                !matches!(part, PartId::TopBar | PartId::Rail | PartId::Status)
+            });
             if parts_overlay::show(ui, l, &parts) {
                 workbench.show_parts = false;
             }

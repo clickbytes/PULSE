@@ -1,5 +1,7 @@
-use super::parts_overlay::{follows_words, place_name, PartId};
+use super::help_page::{head, heading};
+use super::parts_overlay::{follows_words, ink, place_name, PartId};
 use super::*;
+use crate::icons::Icon;
 use crate::solution::look;
 use crate::solution::workbench_layout::{Follows, Layout};
 use crate::solution::workbench_palette;
@@ -21,7 +23,7 @@ fn draw(ui: &mut Ui, l: Lang, layout: &Layout) -> bool {
         "Dla osób projektujących PULSE",
     );
     let mut asked = false;
-    look::page_title(ui, caption, PageKind::Framework.title(l), |ui| {
+    head(ui, caption, PageKind::Framework.title(l), |ui| {
         let words = l.t("Show it on the window", "Pokaż to na oknie");
         let button = look::button(ui, words, look::ButtonStyle::Soft);
         if button.clicked() {
@@ -32,6 +34,7 @@ fn draw(ui: &mut Ui, l: Lang, layout: &Layout) -> bool {
 
     section(
         ui,
+        Icon::Cube,
         l.t("Contexts", "Konteksty"),
         l.t(
             "Each one lives inside the one above it. When one changes, everything below it changes too.",
@@ -42,6 +45,7 @@ fn draw(ui: &mut Ui, l: Lang, layout: &Layout) -> bool {
 
     section(
         ui,
+        Icon::Inspector,
         l.t("Places", "Miejsca"),
         l.t("The fixed regions of the window.", "Stałe obszary okna."),
     );
@@ -57,6 +61,7 @@ fn draw(ui: &mut Ui, l: Lang, layout: &Layout) -> bool {
 
     section(
         ui,
+        Icon::Inspector,
         l.t("Panels", "Panele"),
         l.t(
             "A panel says where it lives and what it follows. To move it, change its place.",
@@ -78,6 +83,7 @@ fn draw(ui: &mut Ui, l: Lang, layout: &Layout) -> bool {
 
     section(
         ui,
+        Icon::File,
         l.t("Pages", "Strony"),
         l.t(
             "The kind of a thing chooses its page.",
@@ -97,6 +103,7 @@ fn draw(ui: &mut Ui, l: Lang, layout: &Layout) -> bool {
 
     section(
         ui,
+        Icon::Network,
         l.t("Connections", "Połączenia"),
         l.t(
             "Each connection says how PULSE knows about it.",
@@ -115,6 +122,7 @@ fn draw(ui: &mut Ui, l: Lang, layout: &Layout) -> bool {
 
     section(
         ui,
+        Icon::Enter,
         l.t("What you can do with a key", "Co można zrobić klawiszem"),
         l.t(
             "PULSE runs no AI, so every command here is yours.",
@@ -134,9 +142,8 @@ fn draw(ui: &mut Ui, l: Lang, layout: &Layout) -> bool {
     asked
 }
 
-fn section(ui: &mut Ui, title: &str, note: &str) {
-    ui.add_space(14.);
-    ui.heading(title);
+fn section(ui: &mut Ui, icon: Icon, title: &str, note: &str) {
+    heading(ui, title, icon);
     ui.weak(note);
     look::hairline(ui);
 }
@@ -144,18 +151,23 @@ fn section(ui: &mut Ui, title: &str, note: &str) {
 fn contexts(ui: &mut Ui, l: Lang) {
     for (depth, context) in Follows::ALL.into_iter().enumerate() {
         ui.horizontal(|ui| {
-            ui.add_space(depth as f32 * 18.);
+            ui.add_space(depth as f32 * 22.);
             ui.vertical(|ui| {
-                let flat = egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 6));
-                flat.show(ui, |ui| {
+                let filled = egui::Frame::new()
+                    .fill(theme::RAISED())
+                    .inner_margin(egui::Margin::symmetric(12, 8));
+                let shown = filled.show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal_wrapped(|ui| {
-                        ui.colored_label(theme::ACCENT_TEXT(), context.name(l));
+                        look::pill(ui, context.name(l), ink(context));
                         ui.strong(context.what(l));
+                        ui.weak(context.holds(l));
                     });
-                    ui.label(context.holds(l));
                     ui.weak(context.lives(l));
                 });
+                let rect = shown.response.rect;
+                let edge = rect.with_max_x(rect.left() + 3.);
+                ui.painter().rect_filled(edge, 0.0, theme::ACCENT_TEXT());
             });
         });
     }
