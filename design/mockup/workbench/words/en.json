@@ -360,6 +360,8 @@
       "col_difference": "Difference, %",
       "figure_1": "Figure 1.",
       "table_1": "Table 1.",
+      "table_2": "Table 2.",
+      "type_table": "What is in the file, column by column.",
       "part_scan": "The scan",
       "part_points": "The points"
     },

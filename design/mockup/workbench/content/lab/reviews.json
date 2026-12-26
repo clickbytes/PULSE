@@ -25,18 +25,18 @@
           {
             "id": "F-057",
             "role": "disagrees",
-            "text": "Fine grid, 17 points, point S013 over 0.2%", "line": [{ "text": "✕ disagrees: Fine grid, 17 points, point S013 over 0.2% " }, { "ref": "F-057", "opens": { "doc": "F-057", "select": { "id": "F-057" } }}],
+            "text": "Fine grid, 17 points, point S013 over 0.2%", "sign": "alert", "line": [{ "text": "disagrees: Fine grid, 17 points, point S013 over 0.2% " }, { "ref": "F-057", "opens": { "doc": "F-057", "select": { "id": "F-057" } }}],
             "origin": "declared",
             "source": "fixtures/seed/history.json relations[1]"
           },
           {
             "id": "RUN-041",
             "role": "came from",
-            "text": "Run RUN-041: only described. Uses the same 9 points as run RUN-031.", "line": [{ "text": "· came from: Run RUN-041: only described. Uses the same 9 points as run RUN-031. (RUN-041)" }],
+            "text": "Run RUN-041: only described. Uses the same 9 points as run RUN-031.", "line": [{ "text": "came from: Run RUN-041: only described. Uses the same 9 points as run RUN-031." }],
             "origin": "declared",
             "source": "fixtures/seed/history.json runs[1]"
           },
-          { "id": "S013", "role": "value", "text": "+0.34%, over the limit of 0.2%", "line": [{ "text": "· value: +0.34%, over the limit of 0.2% " }, { "ref": "S013", "opens": { "doc": "Data", "select": { "id": "S013", "point": 13} }}], "origin": "computed", "source": "fixtures/seed/expected.json" }
+          { "id": "S013", "role": "value", "text": "+0.34%, over the limit of 0.2%", "line": [{ "text": "value: +0.34%, over the limit of 0.2% " }, { "ref": "S013", "opens": { "doc": "Data", "select": { "id": "S013", "point": 13} }}], "origin": "computed", "source": "fixtures/seed/expected.json" }
         ],
         "origin": "computed",
         "source": "fixtures/seed/history.json relations[1]; no RecordedAssessment exists",
@@ -80,7 +80,7 @@
             "doc": "F-057"
           },
           {
-            "text": "No judgement is written down in the project files.", "line": [{ "text": "No judgement is written down in the project files.", "line": [{ "text": "No judgement is written down in the project files.", "line": [{ "text": "No judgement is written down in the project files." }] }] }],
+            "text": "No judgement is written down in the project files.", "line": [{ "text": "No judgement is written down in the project files." }],
             "origin": "absent",
             "source": "src/solution/evidence.rs RecordedAssessment, EditorialEvent",
             "doc": ""
@@ -120,21 +120,21 @@
           {
             "id": "F-042",
             "role": "supports",
-            "text": "Coarse grid: all 9 points within the limit, largest difference 0.16%. Only some of the points.", "line": [{ "text": "✓ supports: Coarse grid: all 9 points within the limit, largest difference 0.16%. Only some of the points. " }, { "ref": "F-042", "opens": { "doc": "F-042", "select": { "id": "F-042" } }}],
+            "text": "Coarse grid: all 9 points within the limit, largest difference 0.16%. Only some of the points.", "sign": "check", "line": [{ "text": "supports: Coarse grid: all 9 points within the limit, largest difference 0.16%. Only some of the points. " }, { "ref": "F-042", "opens": { "doc": "F-042", "select": { "id": "F-042" } }}],
             "origin": "declared",
             "source": "fixtures/seed/history.json relations[0]"
           },
           {
             "id": "F-057",
             "role": "disagrees",
-            "text": "Fine grid: point S013 over the limit, +0.34%.", "line": [{ "text": "✕ disagrees: Fine grid: point S013 over the limit, +0.34%. " }, { "ref": "F-057", "opens": { "doc": "F-057", "select": { "id": "F-057" } }}],
+            "text": "Fine grid: point S013 over the limit, +0.34%.", "sign": "alert", "line": [{ "text": "disagrees: Fine grid: point S013 over the limit, +0.34%. " }, { "ref": "F-057", "opens": { "doc": "F-057", "select": { "id": "F-057" } }}],
             "origin": "declared",
             "source": "fixtures/seed/history.json relations[1]"
           },
           {
             "id": "P2",
             "role": "note",
-            "text": "Runs RUN-031 and RUN-041 use the same 9 points: do not add the two.", "line": [{ "text": "· note: Runs RUN-031 and RUN-041 use the same 9 points: do not add the two. (P2)" }],
+            "text": "Runs RUN-031 and RUN-041 use the same 9 points: do not add the two.", "line": [{ "text": "note: Runs RUN-031 and RUN-041 use the same 9 points: do not add the two. (P2)" }],
             "origin": "computed",
             "source": "fixtures/seed/history.json runs[1].shared_inputs"
           }
@@ -175,7 +175,7 @@
             "doc": "Timeline"
           },
           {
-            "text": "No judgement is written down in the project files.",
+            "text": "No judgement is written down in the project files.", "line": [{ "text": "No judgement is written down in the project files." }],
             "origin": "absent",
             "source": "src/solution/evidence.rs RecordedAssessment, EditorialEvent",
             "doc": ""
@@ -216,14 +216,14 @@
           {
             "id": "F-042",
             "role": "supports",
-            "text": "Supports only some of the points, so it does not cover the whole range.", "line": [{ "text": "✓ supports: Supports only some of the points, so it does not cover the whole range. " }, { "ref": "F-042", "opens": { "doc": "F-042", "select": { "id": "F-042" } }}],
+            "text": "Supports only some of the points, so it does not cover the whole range.", "sign": "check", "line": [{ "text": "supports: Supports only some of the points, so it does not cover the whole range. " }, { "ref": "F-042", "opens": { "doc": "F-042", "select": { "id": "F-042" } }}],
             "origin": "declared",
             "source": "fixtures/seed/history.json relations[0] 'sampled subset only'"
           },
           {
             "id": "P3",
             "role": "note",
-            "text": "A finite set of points cannot show that the claim holds everywhere.", "line": [{ "text": "· note: A finite set of points cannot show that the claim holds everywhere. (P3)" }],
+            "text": "A finite set of points cannot show that the claim holds everywhere.", "line": [{ "text": "note: A finite set of points cannot show that the claim holds everywhere. (P3)" }],
             "origin": "computed",
             "source": "fixtures/seed/history.json revision_history; fixtures/seed/manifest.json views"
           }
@@ -264,7 +264,7 @@
             "doc": "Timeline"
           },
           {
-            "text": "No judgement is written down in the project files.",
+            "text": "No judgement is written down in the project files.", "line": [{ "text": "No judgement is written down in the project files." }],
             "origin": "absent",
             "source": "src/solution/evidence.rs RecordedAssessment, EditorialEvent",
             "doc": ""
