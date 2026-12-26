@@ -1,3 +1,6 @@
 /* The column of a document. Its text is larger than in lists, because it is read and not scanned. */
 .document { display: flex; flex-direction: column; gap: var(--page-margin); padding: var(--page-margin); color: var(--text_2); font-size: var(--type-reading-size); line-height: var(--type-reading-line); }
 .document > * { width: 100%; max-width: var(--page-reading); margin: 0 auto; }
+/* dense: a page that is scanned and acted on, not read through; same column and left edge, the text of lists */
+.document.dense { gap: var(--space-xl); font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.document.dense p.paragraph.paragraph { margin: 0; font-size: var(--type-body-size); line-height: var(--type-body-line); }

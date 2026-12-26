@@ -105,9 +105,8 @@ HEADINGS = ("h1", "h2", "h3", ".label", ".section-title", ".card-head", ".dialog
 # Rule 9: rows that wrap and hold a Spacer, per file under components/, as counted on 2026-12-26.
 # A number may only go down; a file that is not listed may hold none.
 SPACER_CEILING = {
-    "pages/lab.json": 1, "pages/project.json": 4,
-    "pages/review.json": 2, "pages/start.json": 3, "panels/details.json": 2, "panels/history.json": 1,
-    "panels/problems.json": 1, "panels/work.json": 1, "parts/change.json": 1, "parts/record.json": 1,
+    "pages/review.json": 2, "panels/details.json": 2, "panels/history.json": 1,
+    "panels/problems.json": 1, "panels/work.json": 1, "parts/record.json": 1,
 }
 
 SPACING = re.compile(r"^(?:(?:padding|margin)(?:-[a-z-]+)?|(?:grid-)?(?:row-|column-)?gap)$")

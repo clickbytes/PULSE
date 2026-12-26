@@ -4,9 +4,9 @@
   "origin": "computed",
   "content": {
     "Start": [
+      { "label": "Since you last looked", "icon": "clock" },
       { "label": "Where you left off", "icon": "folder" },
       { "label": "Recent", "icon": "folder" },
-      { "label": "Since you last looked", "icon": "clock" },
       { "label": "Get started", "icon": "play" }
     ],
     "C-017": [
@@ -86,14 +86,12 @@
       { "label": "Where this comes from", "icon": "file" }
     ],
     "SEED": [
-      { "label": "The question", "icon": "search" },
-      { "label": "What is claimed", "icon": "target" },
       { "label": "Needs your decision", "icon": "alert" },
+      { "label": "What is claimed", "icon": "target" },
       { "label": "How it is tested", "icon": "flask" },
       { "label": "What it is built from", "icon": "folder" }
     ],
     "SYNAPSE": [
-      { "label": "The question", "icon": "search" },
       { "label": "What is claimed", "icon": "target" },
       { "label": "How it is tested", "icon": "flask" },
       { "label": "What it is built from", "icon": "folder" }

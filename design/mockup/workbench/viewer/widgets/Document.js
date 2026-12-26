@@ -2,4 +2,4 @@
 
 import { el } from '../core/dom.js';
 
-export default (cx) => el('article', { class: 'document' }, cx.children());
+export default (cx) => el('article', { class: cx.raw('dense') ? 'document dense' : 'document' }, cx.children());
