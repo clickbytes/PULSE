@@ -13,3 +13,6 @@
 .section > .figure.wide { width: min(var(--page-column), 50cqw + 50%); }
 .figure.wide td { vertical-align: top; white-space: pre-line; overflow-wrap: anywhere; }
 .figure.wide th:first-child { width: 11em; }
+/* a figure that stands by itself in a document goes right of the text, from the same left edge */
+.document > .figure.wide { width: auto; max-width: min(var(--page-column), 50% + var(--page-reading) / 2); margin: 0 0 0 max(0px, (100% - var(--page-reading)) / 2); }
+.figure .segmented button, .figure .row .button { white-space: nowrap; }

@@ -1,10 +1,11 @@
-.graph { position: relative; overflow: hidden; background: var(--chrome); }
+.graph { position: relative; background: var(--chrome); }
 .graph > svg { display: block; width: 100%; cursor: grab; touch-action: none; }
 .graph text { user-select: none; }
 .graph g[role=button] { cursor: pointer; }
 .graph g[role=button]:hover .halo, .graph g:focus .halo { stroke-width: 3; }
 .graph-zoom { position: absolute; right: 9px; bottom: 9px; border: 1px solid var(--line_strong); border-radius: 5px; background: var(--raised); }
 .graph-zoom button { padding: var(--space-xs) var(--space-s); }
-/* the drawing keeps its shape; in a column of 820 one unit of it is one pixel */
-.graph > svg { height: auto; aspect-ratio: 820 / 400; }
-.stack.page:has(.graph) > p.paragraph.paragraph { max-width: var(--page-reading); margin-inline: 0; }
+/* the drawing keeps its shape; in a column of 820 one unit of it is one pixel. In a narrow column it scrolls
+   sideways and does not shrink further, so its words stay 11 px or more */
+.graph { overflow-x: auto; }
+.graph > svg { height: auto; aspect-ratio: 820 / 400; min-width: calc(var(--page-column) * .92); }
