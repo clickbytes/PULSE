@@ -24,7 +24,7 @@ Wygląd okna jest motywem. Motywów będzie kilka; ten jest pierwszy i domyślny
 4. **Stan.** Zieleń, bursztyn i róż tylko dla stanu, zawsze razem ze znakiem lub słowem.
 5. **Pismo.** Pięć ról i pismo maszynowe (tabela niżej). W arkuszu ani w części nie ma rozmiaru pisma wpisanego liczbą.
 6. **Odstępy.** Tylko 4, 8, 12, 16, 24 oraz 32 jako margines strony i odstęp sekcji dokumentu. Nagłówek ma nad sobą więcej miejsca niż pod sobą. Grupy dzieli odstęp, a nie linia ani ramka. Wyjątek: wymiary własnego rysunku części (ikona, znak), nazwane i opisane.
-7. **Strona do czytania.** Tekst dokumentu w kolumnie 600 na środku strony (średnio 75 znaków w wierszu, najwyżej 80), z marginesem 32. Tytuł, tekst, tabela i przypisy mają jedną lewą krawędź. Szeroka tabela lub wykres może wyjść w prawo, do 820. Strony do przeglądania i formularze są gęste: pismo 13/20, kolumna do 820.
+7. **Strona do czytania.** Tekst dokumentu w kolumnie 712 na środku strony (najwyżej 90 znaków w wierszu; właściciel poprosił 26 grudnia 2026 o szerszą kolumnę niż wcześniejsze 600), z marginesem 32. Tytuł, tekst, tabela i przypisy mają jedną lewą krawędź. Szeroka tabela lub wykres może wyjść w prawo, do 960. Strony do przeglądania i formularze są gęste: pismo 13/20, ta sama kolumna.
 8. **Wzorzec strony.** Strona rekordu jest dokumentem badawczym: rodzaj i identyfikator (podpis), tytuł, stan ze znakiem i słowem, podsumowanie, numerowane sekcje, wzór z numerem, tabela z trzema liniami i rysunek z podpisem, odnośniki w zdaniu, lista odniesień, przypisy, na końcu zwinięte źródło i sumy kontrolne. Jeden fakt stoi na stronie raz. Czego nie ma w zapisach, jest nazwane („not written down”).
 9. **Pismo maszynowe** tylko dla sum kontrolnych, ścieżek i kodu. Identyfikatory rekordów zwykłym pismem.
 10. **Cyfry** równej wysokości: czcionka motywu nie może mieć cyfr nautycznych jako domyślnych.
@@ -81,8 +81,8 @@ Cyfry w Inter nie są domyślnie równej szerokości, a egui 0.38 nie ma na to u
 | Nazwa | Wartość |
 |---|---|
 | odstępy `xs` `s` `m` `l` `xl` | 4, 8, 12, 16, 24 |
-| kolumna dokumentu | 600 |
-| kolumna strony gęstej, szeroka tabela | 820 |
+| kolumna dokumentu | 712 |
+| szeroka tabela lub wykres | 960 |
 | margines strony | 32 |
 | odstęp między sekcjami | 24; w dokumencie 32 |
 | wiersz drzewa i listy | 28 |

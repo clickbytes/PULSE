@@ -19,7 +19,7 @@
     {
       "id": "page",
       "type": "Columns",
-      "props": { "widths": ["minmax(360px,664px)", "280px"], "gap": 24 },
+      "props": { "widths": ["minmax(360px,776px)", "280px"], "gap": 24 },
       "children": [
         {
           "id": "item",

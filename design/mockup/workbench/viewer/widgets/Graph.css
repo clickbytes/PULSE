@@ -10,4 +10,4 @@
 .graph-scroll { overflow-x: auto; }
 .graph-zoom button:disabled { color: var(--text_disabled); cursor: default; }
 .graph.more::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: var(--space-xl); border-right: var(--space-xs) solid var(--line_strong); background: linear-gradient(to right, transparent, var(--chrome)); pointer-events: none; }
-.graph svg#network { height: auto; aspect-ratio: 820 / 400; min-width: calc(var(--page-column) * .876); }
+.graph svg#network { height: auto; aspect-ratio: 820 / 400; min-width: 718px; } /* own drawing: its words stay 10.5 px */

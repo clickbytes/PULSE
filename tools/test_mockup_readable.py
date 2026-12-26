@@ -97,7 +97,7 @@ SAMPLE = ("The claim holds for the samples that were measured, but two of the ru
           "shown as missing rather than as zero. Read the limits before you rely on the answer, then decide what to "
           "check next.")
 FONT = ROOT / "ui" / "assets" / "fonts" / "Inter-Regular.ttf"
-LINE_MAX = 80
+LINE_MAX = 90  # the owner asked for a wider column on 2026-12-26; before that it was 80
 
 # Rule 8: what counts as a heading. The last compound of a selector must name one of these.
 HEADINGS = ("h1", "h2", "h3", ".label", ".section-title", ".card-head", ".dialog-head", ".hover-card-head",
@@ -722,9 +722,10 @@ class LinesHeadingsSpacers(unittest.TestCase):
         wide = fake_tokens({}, type={"reading": {"size": 13}}, page={"reading": 820})
         self.assertEqual([v.rule for v in line_violations(wide)], [7])
         self.assertIn("characters a line", line_violations(wide)[0].found)
-        fine = fake_tokens({}, type={"reading": {"size": 17}}, page={"reading": 600})
+        fine = fake_tokens({}, type={"reading": {"size": 17}}, page={"reading": 712})
         self.assertEqual(line_violations(fine), [])
-        self.assertTrue(70 < characters_per_line(17, 600) <= LINE_MAX)
+        self.assertTrue(80 < characters_per_line(17, 712) <= LINE_MAX)
+        self.assertEqual([v.rule for v in line_violations(fake_tokens({}, type={"reading": {"size": 17}}, page={"reading": 760}))], [7])
 
     def test_missing_reading_tokens_are_reported(self) -> None:
         found = line_violations(fake_tokens({}, type={}, page={}))
