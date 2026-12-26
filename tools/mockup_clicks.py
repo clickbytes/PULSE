@@ -55,7 +55,9 @@ addEventListener('load', () => { try {
     + '.editor-group-page [tabindex="0"]:not(.term), [role=tab], .window-icons button';
   const NATIVE = 'button, a[href], input, select, textarea, summary';
   const FOCUSABLE = NATIVE + ', [tabindex]';
-  const chosen = (e) => e.matches('.on, [aria-selected=true], [aria-pressed=true], [aria-checked=true]');
+  // a click that rightly changes nothing: on what is already chosen, and "Fit" on a map that is already fitted
+  const chosen = (e) => e.matches('.on, .selected, [aria-current=true], [aria-selected=true], [aria-pressed=true], [aria-checked=true]')
+    || e.textContent.trim() === 'Fit';
 
   for (const [page, target] of job.pages) {
     open(target);

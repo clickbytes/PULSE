@@ -12,9 +12,11 @@
 .problem-row-sign.info { color: var(--blue); }
 .problem-row-sign.tension { color: var(--kind_claim); }
 .problem-row-sign.tension .glyph { stroke-width: 1; }
-/* the place gives way before the message does */
-.problem-row-text { flex: 0 1 auto; min-width: 0; }
-.problem-row-place { flex: 0 100 auto; min-width: 0; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
+/* the message and its place are read in full: they wrap */
+.problem-row { scroll-margin-top: var(--space-xl); }
+.problem-row-main { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.problem-row-text { margin-right: var(--space-xs); }
+.problem-row-place { color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
 .problem-row-fixes { min-width: 20px; height: 20px; padding: 2px; border-radius: 3px; color: var(--amber); opacity: 0; }
 .problem-row-fixes .glyph { width: 15px; height: 15px; }
 .problem-row:hover .problem-row-fixes, .problem-row.on .problem-row-fixes, .problem-row-fixes:focus-visible { opacity: 1; }
