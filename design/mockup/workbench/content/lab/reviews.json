@@ -48,19 +48,19 @@
             "doc": "D-031"
           },
           {
-            "text": "S012 · s = 0.0100 · measured 1.0113632323013775 · on both grids", "line": [{ "text": "S012 · s = 0.0100 · measured 1.0113632323013775 · on both grids " }, { "ref": "Data", "opens": { "doc": "Data" } }],
+            "text": "S012 · s = 0.0100 · measured 1.0113632323013775 · on both grids", "line": [{ "text": "S012 · s = 0.0100 · measured 1.0113632323013775 · on both grids " }, { "ref": "D-031", "opens": { "doc": "Data" } }],
             "origin": "recorded",
             "source": "fixtures/seed/seed.csv row S012",
             "doc": "Data"
           },
           {
-            "text": "S013 · s = 0.0125 · measured 1.0160212182758726 · fine grid only → difference from exp(s) +0.34% (over 0.2%)", "line": [{ "text": "S013 · s = 0.0125 · measured 1.0160212182758726 · fine grid only → difference from exp(s) +0.34% (over 0.2%) " }, { "ref": "Data", "opens": { "doc": "Data" } }],
+            "text": "S013 · s = 0.0125 · measured 1.0160212182758726 · fine grid only → difference from exp(s) +0.34% (over 0.2%)", "line": [{ "text": "S013 · s = 0.0125 · measured 1.0160212182758726 · fine grid only → difference from exp(s) +0.34% (over 0.2%) " }, { "ref": "D-031", "opens": { "doc": "Data" } }],
             "origin": "recorded",
             "source": "fixtures/seed/seed.csv row S013; fixtures/seed/expected.json fine.sample S013",
             "doc": "Data"
           },
           {
-            "text": "S014 · s = 0.0150 · measured 1.0166357342126426 · on both grids", "line": [{ "text": "S014 · s = 0.0150 · measured 1.0166357342126426 · on both grids " }, { "ref": "Data", "opens": { "doc": "Data" } }],
+            "text": "S014 · s = 0.0150 · measured 1.0166357342126426 · on both grids", "line": [{ "text": "S014 · s = 0.0150 · measured 1.0166357342126426 · on both grids " }, { "ref": "D-031", "opens": { "doc": "Data" } }],
             "origin": "recorded",
             "source": "fixtures/seed/seed.csv row S014",
             "doc": "Data"
@@ -68,7 +68,7 @@
         ],
         "audit": [
           {
-            "text": "Step R-041 · described in the history file: “Additional midpoint exceeds the threshold.” (no date and no author in the file)", "line": [{ "text": "Step R-041 · described in the history file: “Additional midpoint exceeds the threshold.” (no date and no author in the file) " }, { "ref": "Timeline", "opens": { "doc": "Timeline" } }],
+            "text": "Step R-041 · described in the history file: “Additional midpoint exceeds the threshold.” (no date and no author in the file)", "line": [{ "text": "Step R-041 · described in the history file: “Additional midpoint exceeds the threshold.” (no date and no author in the file) " }, { "ref": "history", "opens": { "doc": "Timeline" } }],
             "origin": "declared",
             "source": "fixtures/seed/history.json milestones[7]",
             "doc": "Timeline"
@@ -143,13 +143,13 @@
         "source": "fixtures/seed/history.json milestones[6], milestones[7]",
         "raw": [
           {
-            "text": "“Supported” at step R-031 is a description in the history file. It rests on the coarse grid: all 9 points within the limit, largest difference 0.16%.", "line": [{ "text": "“Supported” at step R-031 is a description in the history file. It rests on the coarse grid: all 9 points within the limit, largest difference 0.16%. " }, { "ref": "Timeline", "opens": { "doc": "Timeline" } }],
+            "text": "“Supported” at step R-031 is a description in the history file. It rests on the coarse grid: all 9 points within the limit, largest difference 0.16%.", "line": [{ "text": "“Supported” at step R-031 is a description in the history file. It rests on the coarse grid: all 9 points within the limit, largest difference 0.16%. " }, { "ref": "history", "opens": { "doc": "Timeline" } }],
             "origin": "declared",
             "source": "fixtures/seed/history.json milestones[6]; fixtures/seed/expected.json coarse",
             "doc": "Timeline"
           },
           {
-            "text": "Points of the coarse grid: S000, S002, S004, S006, S008, S010, S012, S014, S016 (a part of the fine grid; S013 is not among them).", "line": [{ "text": "Points of the coarse grid: S000, S002, S004, S006, S008, S010, S012, S014, S016 (a part of the fine grid; S013 is not among them). " }, { "ref": "Data", "opens": { "doc": "Data" } }],
+            "text": "Points of the coarse grid: S000, S002, S004, S006, S008, S010, S012, S014, S016 (a part of the fine grid; S013 is not among them).", "line": [{ "text": "Points of the coarse grid: S000, S002, S004, S006, S008, S010, S012, S014, S016 (a part of the fine grid; S013 is not among them). " }, { "ref": "D-031", "opens": { "doc": "Data" } }],
             "origin": "recorded",
             "source": "fixtures/seed/manifest.json views.coarse; fixtures/seed/seed.csv",
             "doc": "Data"
@@ -163,13 +163,13 @@
         ],
         "audit": [
           {
-            "text": "Step R-031 · Supported · “Coarse samples satisfy tolerance. Coverage is finite.” (described)", "line": [{ "text": "Step R-031 · Supported · “Coarse samples satisfy tolerance. Coverage is finite.” (described) " }, { "ref": "Timeline", "opens": { "doc": "Timeline" } }],
+            "text": "Step R-031 · Supported · “Coarse samples satisfy tolerance. Coverage is finite.” (described)", "line": [{ "text": "Step R-031 · Supported · “Coarse samples satisfy tolerance. Coverage is finite.” (described) " }, { "ref": "history", "opens": { "doc": "Timeline" } }],
             "origin": "declared",
             "source": "fixtures/seed/history.json milestones[6]",
             "doc": "Timeline"
           },
           {
-            "text": "Step R-041 · Challenged · “Additional midpoint exceeds the threshold.” (described)", "line": [{ "text": "Step R-041 · Challenged · “Additional midpoint exceeds the threshold.” (described) " }, { "ref": "Timeline", "opens": { "doc": "Timeline" } }],
+            "text": "Step R-041 · Challenged · “Additional midpoint exceeds the threshold.” (described)", "line": [{ "text": "Step R-041 · Challenged · “Additional midpoint exceeds the threshold.” (described) " }, { "ref": "history", "opens": { "doc": "Timeline" } }],
             "origin": "declared",
             "source": "fixtures/seed/history.json milestones[7]",
             "doc": "Timeline"
@@ -232,19 +232,19 @@
         "source": "fixtures/seed/history.json revision_history, milestones[5]",
         "raw": [
           {
-            "text": "The data of the test at step R-019, the one before the narrowing, are missing (“Raw file unavailable”). There is nothing to look at.", "line": [{ "text": "The data of the test at step R-019, the one before the narrowing, are missing (“Raw file unavailable”). There is nothing to look at. " }, { "ref": "Timeline", "opens": { "doc": "Timeline" } }],
+            "text": "The data of the test at step R-019, the one before the narrowing, are missing (“Raw file unavailable”). There is nothing to look at.", "line": [{ "text": "The data of the test at step R-019, the one before the narrowing, are missing (“Raw file unavailable”). There is nothing to look at. " }, { "ref": "history", "opens": { "doc": "Timeline" } }],
             "origin": "declared",
             "source": "fixtures/seed/history.json milestones[4]",
             "doc": "Timeline"
           },
           {
-            "text": "Where it applies: “sampled points” from step R-014, “the whole range” from step R-023. The history file names no data for either step.", "line": [{ "text": "Where it applies: “sampled points” from step R-014, “the whole range” from step R-023. The history file names no data for either step. " }, { "ref": "Compare", "opens": { "doc": "Compare" } }],
+            "text": "Where it applies: “sampled points” from step R-014, “the whole range” from step R-023. The history file names no data for either step.", "line": [{ "text": "Where it applies: “sampled points” from step R-014, “the whole range” from step R-023. The history file names no data for either step. " }, { "ref": "comparison", "opens": { "doc": "Compare" } }],
             "origin": "declared",
             "source": "fixtures/seed/history.json revision_history",
             "doc": "Compare"
           },
           {
-            "text": "The grid: from -0.02 to 0.02 in steps of 0.0025 (17 points).", "line": [{ "text": "The grid: from -0.02 to 0.02 in steps of 0.0025 (17 points). " }, { "ref": "Data", "opens": { "doc": "Data" } }],
+            "text": "The grid: from -0.02 to 0.02 in steps of 0.0025 (17 points).", "line": [{ "text": "The grid: from -0.02 to 0.02 in steps of 0.0025 (17 points). " }, { "ref": "D-031", "opens": { "doc": "Data" } }],
             "origin": "recorded",
             "source": "fixtures/seed/manifest.json grid",
             "doc": "Data"
@@ -252,13 +252,13 @@
         ],
         "audit": [
           {
-            "text": "Step R-019 · Challenged · “Wider scan reported a violation outside the later domain. Raw file unavailable.” (described)", "line": [{ "text": "Step R-019 · Challenged · “Wider scan reported a violation outside the later domain. Raw file unavailable.” (described) " }, { "ref": "Timeline", "opens": { "doc": "Timeline" } }],
+            "text": "Step R-019 · Challenged · “Wider scan reported a violation outside the later domain. Raw file unavailable.” (described)", "line": [{ "text": "Step R-019 · Challenged · “Wider scan reported a violation outside the later domain. Raw file unavailable.” (described) " }, { "ref": "history", "opens": { "doc": "Timeline" } }],
             "origin": "declared",
             "source": "fixtures/seed/history.json milestones[4]",
             "doc": "Timeline"
           },
           {
-            "text": "Step R-023 · Rewritten · “Scope restricted to the interval [-0.02, 0.02].” · starts version 2 (described)", "line": [{ "text": "Step R-023 · Rewritten · “Scope restricted to the interval [-0.02, 0.02].” · starts version 2 (described) " }, { "ref": "Timeline", "opens": { "doc": "Timeline" } }],
+            "text": "Step R-023 · Rewritten · “Scope restricted to the interval [-0.02, 0.02].” · starts version 2 (described)", "line": [{ "text": "Step R-023 · Rewritten · “Scope restricted to the interval [-0.02, 0.02].” · starts version 2 (described) " }, { "ref": "history", "opens": { "doc": "Timeline" } }],
             "origin": "declared",
             "source": "fixtures/seed/history.json milestones[5]; revision_history[1]",
             "doc": "Timeline"
