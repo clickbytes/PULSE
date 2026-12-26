@@ -310,13 +310,19 @@ impl PulseApp {
         }
         let mut ui = m.ui.clone();
         ui.layout = None;
-        serde_json::json!({
+        let mut state = serde_json::json!({
             "ui": ui.to_value(),
             "queue": val(m.queue.as_ref().map(|(_, a)| a)),
             "inspector": val(m.inspector.as_ref().map(|(_, a)| a)),
             "retro": val(m.retro.as_ref().map(|(_, a)| a)),
             "revisions": serde_json::to_value(&m.revisions).unwrap_or(Value::Null),
-        })
+        });
+        if self.repo_frame.on {
+            state["window"] = self
+                .repo_frame
+                .control_window(m.graph_target.as_deref(), m.help_open);
+        }
+        state
     }
 
     fn control_command(&mut self, cmd: Command) -> control::Outcome {
@@ -331,6 +337,48 @@ impl PulseApp {
             Ok(()) => Ok(serde_json::json!({"applied": true})),
             Err(e) => Err((Kind::Refused, e)),
         }
+    }
+
+    /// `open` and `show` exist only where the new frame is drawn over a repository.
+    fn control_frame(&self) -> Result<(), (control::Kind, String)> {
+        if !self.repo_frame.on {
+            let words = "this needs the new frame";
+            return Err((control::Kind::NotAvailable, words.into()));
+        }
+        if self.model.session.is_none() {
+            return Err((control::Kind::Refused, "no repository is open".into()));
+        }
+        Ok(())
+    }
+
+    fn control_open(&mut self, target: control::Target) -> control::Outcome {
+        use control::Target;
+        self.control_frame()?;
+        match target {
+            Target::Record(id) => {
+                self.model.help_open = false;
+                self.repo_apply(&PanelAction::OpenRecord(id));
+            }
+            Target::Relations(id) => {
+                self.model.help_open = false;
+                self.repo_apply(&PanelAction::ShowRelations(id));
+            }
+            Target::Help => self.model.help_open = true,
+        }
+        Ok(serde_json::json!({"applied": true}))
+    }
+
+    fn control_show(&mut self, panel: control::PanelName) -> control::Outcome {
+        use control::PanelName;
+        self.control_frame()?;
+        let tab = match panel {
+            PanelName::Records => Tab::Explorer,
+            PanelName::Queue => Tab::Queue,
+            PanelName::History => Tab::History,
+            PanelName::Details => Tab::Inspector,
+        };
+        self.repo_focus(&TabId::from(tab));
+        Ok(serde_json::json!({"applied": true}))
     }
 
     /// Answers the requests the control channel has queued. Runs on the UI thread, once a frame.
@@ -356,6 +404,14 @@ impl PulseApp {
                 UiOp::State => self.deferred.push(req),
                 UiOp::Command(cmd) => {
                     let r = self.control_command(cmd);
+                    let _ = req.reply.send(Reply::Done(r));
+                }
+                UiOp::Open(target) => {
+                    let r = self.control_open(target);
+                    let _ = req.reply.send(Reply::Done(r));
+                }
+                UiOp::Show(panel) => {
+                    let r = self.control_show(panel);
                     let _ = req.reply.send(Reply::Done(r));
                 }
                 UiOp::Screenshot => {

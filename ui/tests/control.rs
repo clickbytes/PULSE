@@ -1115,3 +1115,187 @@ fn cl3_1_cleanup_keeps_files_it_did_not_make() {
         "the real leftover is removed"
     );
 }
+
+// ---- `open` and `show` of the new frame (45-49)
+
+/// The rig with the new frame switched on.
+fn frame_rig() -> Rig {
+    let mut r = rig();
+    r.h.state_mut().set_repo_frame(true);
+    r.h.run();
+    r
+}
+
+fn send(r: &mut Rig, body: Value) -> Value {
+    let (port, token) = (r.port, r.token.clone());
+    drive(&mut r.h, move || ask(port, &token, body))
+}
+
+fn applied(r: &mut Rig, body: Value) {
+    let v = send(r, body.clone());
+    assert_eq!(v["ok"], true, "{body}: {v}");
+    assert_eq!(v["result"], json!({"applied": true}), "{body}");
+}
+
+/// The `window` part of a `state` answer.
+fn window(r: &mut Rig) -> Value {
+    let v = send(r, json!({"op": "state"}));
+    assert_eq!(v["ok"], true, "{v}");
+    v["result"]["window"].clone()
+}
+
+fn refused(r: &mut Rig, body: Value, kind: &str, message: &str) {
+    let v = send(r, body.clone());
+    assert_eq!(err_kind(&v), kind, "{body}: {v}");
+    assert_eq!(v["message"], message, "{body}");
+}
+
+#[test]
+fn t45_open_a_record_the_relations_and_the_help() {
+    let mut r = frame_rig();
+    let record = json!({"record": "C-0013"});
+    let open_record = json!({"op": "open", "target": record});
+    applied(&mut r, open_record.clone());
+    applied(&mut r, open_record.clone());
+    let w = window(&mut r);
+    assert_eq!(w["face"], "repository");
+    assert_eq!(
+        w["tabs"],
+        json!([{"page": "relations"}, record]),
+        "one tab each"
+    );
+    assert_eq!(w["active"], record);
+
+    applied(
+        &mut r,
+        json!({"op": "open", "target": {"relations": "C-0013"}}),
+    );
+    let w = window(&mut r);
+    assert_eq!(w["active"], json!({"page": "relations"}));
+    assert_eq!(w["relations_of"], "C-0013");
+
+    applied(&mut r, json!({"op": "open", "target": {"page": "help"}}));
+    assert_eq!(window(&mut r)["help"], true);
+    applied(&mut r, open_record);
+    let w = window(&mut r);
+    assert_eq!(w["help"], false, "opening a record closes the help");
+    assert_eq!(w["active"], record);
+
+    applied(&mut r, json!({"op": "open", "target": {"page": "help"}}));
+    applied(
+        &mut r,
+        json!({"op": "open", "target": {"relations": "C-0013"}}),
+    );
+    assert_eq!(
+        window(&mut r)["help"],
+        false,
+        "so does opening the relations"
+    );
+}
+
+#[test]
+fn t46_show_a_panel() {
+    let mut r = frame_rig();
+    for panel in ["history", "queue"] {
+        applied(&mut r, json!({"op": "show", "panel": panel}));
+        let w = window(&mut r);
+        assert_eq!(w["places"]["bottom"], json!({"panel": panel, "open": true}));
+    }
+    r.h.key_press_modifiers(eframe::egui::Modifiers::COMMAND, eframe::egui::Key::B);
+    r.h.run();
+    assert_eq!(window(&mut r)["places"]["left"]["open"], false);
+    // Shown, and shown again: `show` never hides.
+    for _ in 0..2 {
+        applied(&mut r, json!({"op": "show", "panel": "records"}));
+        let w = window(&mut r);
+        assert_eq!(
+            w["places"]["left"],
+            json!({"panel": "records", "open": true})
+        );
+    }
+    applied(&mut r, json!({"op": "show", "panel": "details"}));
+    let w = window(&mut r);
+    assert_eq!(
+        w["places"]["right"],
+        json!({"panel": "details", "open": true})
+    );
+}
+
+#[test]
+fn t47_with_the_switch_off_there_is_no_window_part_and_nothing_opens() {
+    let mut r = rig();
+    let before = r.h.state().repo_tabs().to_vec();
+    for body in [
+        json!({"op": "open", "target": {"record": "C-0013"}}),
+        json!({"op": "show", "panel": "history"}),
+    ] {
+        refused(&mut r, body, "not_available", "this needs the new frame");
+    }
+    assert_eq!(r.h.state().repo_tabs(), before.as_slice());
+    let v = send(&mut r, json!({"op": "state"}));
+    assert_eq!(v["ok"], true, "{v}");
+    assert!(v["result"].get("window").is_none(), "{v}");
+}
+
+#[test]
+fn t48_open_and_show_refusals() {
+    let mut r = frame_rig();
+    let before = window(&mut r);
+    let open = |target: Value| json!({"op": "open", "target": target});
+    for target in [
+        json!({}),
+        json!({"record": "C-0013", "relations": "C-0013"}),
+        json!({"file": "x"}),
+        json!({"page": "about"}),
+        json!("C-0013"),
+        json!(null),
+    ] {
+        refused(&mut r, open(target), "bad_request", "unknown target");
+    }
+    for id in [json!(""), json!("a b"), json!("x".repeat(65)), json!(13)] {
+        for key in ["record", "relations"] {
+            let target = json!({ key: id.clone() });
+            refused(&mut r, open(target), "bad_request", "not a record id");
+        }
+    }
+    for panel in [json!("lab"), json!("Queue"), json!(1), json!(null)] {
+        let body = json!({"op": "show", "panel": panel});
+        refused(&mut r, body, "bad_request", "unknown panel");
+    }
+    let record = json!({"record": "C-0013"});
+    for body in [
+        json!({"op": "open"}),
+        json!({"op": "show"}),
+        json!({"op": "open", "panel": "queue"}),
+        json!({"op": "show", "target": record}),
+        json!({"op": "open", "target": record, "panel": "queue"}),
+        json!({"op": "open", "target": record, "path": "a.png"}),
+        json!({"op": "show", "panel": "queue", "command": {"command": "reset_layout"}}),
+    ] {
+        refused(&mut r, body, "bad_request", "the fields do not fit the op");
+    }
+    for body in [
+        json!({"op": "open", "target": record, "extra": 1}),
+        json!({"op": "show", "panel": "queue", "extra": 1}),
+        json!({"op": "state", "target": record}),
+        json!({"op": "state", "panel": null}),
+    ] {
+        refused(&mut r, body, "bad_request", "malformed request");
+    }
+    assert_eq!(window(&mut r), before, "nothing moved");
+}
+
+#[test]
+fn t49_open_of_an_id_that_names_no_record_is_accepted() {
+    let mut r = frame_rig();
+    applied(
+        &mut r,
+        json!({"op": "open", "target": {"record": "C-9999"}}),
+    );
+    let w = window(&mut r);
+    assert_eq!(
+        w["tabs"],
+        json!([{"page": "relations"}, {"record": "C-9999"}])
+    );
+    assert_eq!(w["active"], json!({"record": "C-9999"}));
+}
