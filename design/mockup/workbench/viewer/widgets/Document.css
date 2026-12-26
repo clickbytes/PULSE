@@ -8,3 +8,8 @@
 .document.dense .section { gap: var(--space-s); }
 .document.dense .section > h2 { margin-bottom: 0; }
 .document.dense .label { margin: var(--space-s) 0 var(--space-xs); }
+/* From page.beside_from on, the column of every document page stands where it stands with an aside, so that it does
+   not move from tab to tab; without an aside its room stays empty. Narrower pages centre the column. */
+@container page (min-width: 1200px) {
+  .editor-group-page > .document:not(:has(> .aside)) > * { margin-inline: max(0px, (100% - var(--page-reading) - var(--page-beside_gap) - var(--page-beside)) / 2) 0; }
+}
