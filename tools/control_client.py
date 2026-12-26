@@ -815,6 +815,43 @@ def t39(link):
     verdict(link, "39", f"{want} for each name", "; ".join(kinds), ok)
 
 
+def refusals(link, number, expected, cases):
+    """Each case is (label, op, fields); all must be refused as bad_request."""
+    kinds = []
+    for label, op, fields in cases:
+        resp = call(link, envelope(link, op, **fields), f"test {number} {label}")
+        kinds.append(f"{label}={kind_of(resp)}")
+    ok = all(k.endswith("=bad_request") for k in kinds) if not link.dry else None
+    verdict(link, number, expected, "; ".join(kinds), ok)
+
+
+def t45(link):
+    refusals(link, "45", "bad_request for each unknown target", [
+        ("empty", "open", {"target": {}}),
+        ("unknown key", "open", {"target": {"file": "x"}}),
+        ("unknown page", "open", {"target": {"page": "about"}}),
+        ("bad id", "open", {"target": {"record": "a b"}}),
+    ])
+
+
+def t46(link):
+    record = {"record": "C-0013"}
+    refusals(link, "46", "bad_request for extra, missing and misplaced fields", [
+        ("extra on open", "open", {"target": record, "extra": 1}),
+        ("extra on show", "show", {"panel": "queue", "extra": 1}),
+        ("open without target", "open", {}),
+        ("show with target", "show", {"target": record}),
+        ("state with target", "state", {"target": record}),
+    ])
+
+
+def t47(link):
+    refusals(link, "47", "bad_request for each unknown panel", [
+        ("lab", "show", {"panel": "lab"}),
+        ("number", "show", {"panel": 1}),
+    ])
+
+
 NOT_RUN_BY_CLIENT = {
     "1-7": "start and bind (needs the window's start; run by the lead)",
     "12": "two starts give different tokens (needs two starts)",
@@ -852,6 +889,9 @@ def run_attack(link, slow, log_file):
     t37(link)
     t38(link)
     t39(link)
+    t45(link)
+    t46(link)
+    t47(link)
     print("not run by this client:")
     for k, v in NOT_RUN_BY_CLIENT.items():
         print(f"  {k}: {v}")
@@ -872,6 +912,13 @@ def main(argv):
     p_cmd.add_argument("json")
     p_shot = sub.add_parser("screenshot")
     p_shot.add_argument("path")
+    p_open = sub.add_parser("open")
+    g_open = p_open.add_mutually_exclusive_group(required=True)
+    g_open.add_argument("--record", metavar="ID")
+    g_open.add_argument("--relations", metavar="ID")
+    g_open.add_argument("--help-page", action="store_true")
+    p_show = sub.add_parser("show")
+    p_show.add_argument("panel")
     p_walk = sub.add_parser("walkthrough")
     p_walk.add_argument("--write-root", default=None)
     p_att = sub.add_parser("attack")
@@ -918,6 +965,18 @@ def dispatch(args, link, command_obj):
         return 0 if (link.dry or kind_of(resp) == "ok") else 1
     if args.cmd == "command":
         resp = call(link, envelope(link, "command", command=command_obj), "command")
+        print(json.dumps(resp, indent=2, ensure_ascii=False) if not link.dry else "")
+        return 0 if (link.dry or kind_of(resp) == "ok") else 1
+    if args.cmd in ("open", "show"):
+        if args.cmd == "show":
+            fields = {"panel": args.panel}
+        elif args.record is not None:
+            fields = {"target": {"record": args.record}}
+        elif args.relations is not None:
+            fields = {"target": {"relations": args.relations}}
+        else:
+            fields = {"target": {"page": "help"}}
+        resp = call(link, envelope(link, args.cmd, **fields), args.cmd)
         print(json.dumps(resp, indent=2, ensure_ascii=False) if not link.dry else "")
         return 0 if (link.dry or kind_of(resp) == "ok") else 1
     if args.cmd == "screenshot":

@@ -168,6 +168,29 @@ impl RepoFrame {
         self.pages.active.as_ref()
     }
 
+    /// The `window` part of the control channel's `state`.
+    pub(crate) fn control_window(&self, relations_of: Option<&str>, help: bool) -> Value {
+        let place =
+            |p: Place| serde_json::json!({"panel": self.layout.active(p), "open": self.shown(p)});
+        let tab = |t: &TabId| match &t.record {
+            Some(id) => serde_json::json!({"record": id}),
+            None => serde_json::json!({"page": "relations"}),
+        };
+        serde_json::json!({
+            "face": "repository",
+            "narrow": self.narrow,
+            "places": {
+                "left": place(Place::Left),
+                "bottom": place(Place::Bottom),
+                "right": place(Place::Right),
+            },
+            "tabs": self.pages.open.iter().map(tab).collect::<Vec<_>>(),
+            "active": self.pages.active.as_ref().map(tab),
+            "relations_of": relations_of,
+            "help": help,
+        })
+    }
+
     /// An old saved layout has record tabs and no frame of its own: they are opened once.
     pub(crate) fn adopt(&mut self, records: Vec<TabId>, active: Option<TabId>) {
         for tab in records {

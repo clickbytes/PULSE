@@ -22,6 +22,7 @@ Out of scope: a local administrator (who can read any file and any process memor
 | Operation | Reads | Writes | Notes |
 |---|---|---|---|
 | `state` | the UiState and the visible rows of the queue, Inspector and Evidence | nothing | Returns research text; token required. |
+| `open`, `show` (new frame only) | nothing further | the open pages, the panels shown and the list of keys; pages and panels are saved in the state file on the next save | Fixed names and a checked record id only; no path. |
 | `command` | the repository through git (for `set_revision` and `capture`) | UiState in memory; for `capture`, one snapshot in the state file; for `reset_layout`, the saved layout on the next save | Accepts the `pulse::command::Command` variants only. |
 | `screenshot` | the window | one PNG file under the write root | Refused unless a write root is set at start. |
 
@@ -110,6 +111,8 @@ Envelope:
 - `{"token": "<64 hex>", "op": "state"}`
 - `{"token": "<64 hex>", "op": "command", "command": {"command": "select", "arg": "C-0013"}}` (the `pulse::command::Command` serde form: tag `command`, content `arg`)
 - `{"token": "<64 hex>", "op": "screenshot", "path": "shots/a.png"}`
+- `{"token": "<64 hex>", "op": "open", "target": {"record": "C-0013"}}` (also `{"relations": "C-0013"}` and `{"page": "help"}`)
+- `{"token": "<64 hex>", "op": "show", "panel": "history"}`
 
 Responses:
 
@@ -122,7 +125,35 @@ Messages never contain the token, the state path, an absolute path, or the text 
 
 - `command`: any `Command` variant is accepted. `set_revision` with a value that starts with `-` is refused before git is called, so no option can reach `git rev-parse`. Selection of an unknown id is allowed (it shows "absent"); the core refuses ids with whitespace. `capture` writes only to the state file given at start; a request that contains a `path` field is `bad_request`.
 - `screenshot`: the path must be relative, with normal components only (no `..`, no root, no drive prefix, no `:` which would name an alternate data stream on Windows, no reserved Windows device names such as CON, PRN, AUX, NUL, COM1 to COM9, LPT1 to LPT9). It must end in `.png` (case-insensitive). No component that already exists may be a symbolic link or a Windows reparse point (junctions included). The file is created with `create_new` (no overwrite). The PNG is written to a temporary name in the same folder and placed with a hard link, which fails if the name exists (unlike a rename, it cannot replace a file created after the checks); the temporary name is then removed. A file system without hard links (FAT, exFAT and some network shares) refuses the screenshot with "cannot place the file": choose a write root on NTFS, ext4, APFS or a similar file system (REVIEW-CLOSE1 CL1-7). The PNG is at most 8 MiB. The response has the relative path only.
-- `state`: returns the UiState (which includes the repository path) and the visible rows. It does not return the token, the state file path, or any file path other than the repository path.
+- `state`: returns the UiState (which includes the repository path) and the visible rows. It does not return the token, the state file path, or any file path other than the repository path. With the new frame on it also returns `window` (below); with it off the answer has no such key.
+- `open` and `show` work only with the new frame (`PULSE_NEW_FRAME=1`) over a repository. Both answer `{"applied": true}`.
+  - `open`: `target` is an object with exactly one key. `record` opens the record's page, or brings its tab forward; `relations` opens the relations page for that record; `page` takes only `"help"` and shows the list of keys, as F1 does. Opening a record or the relations closes the list of keys. A record id is 1 to 64 printable ASCII characters without spaces.
+  - `show`: `panel` is `"records"`, `"queue"`, `"history"` or `"details"`. It shows the panel and never hides one.
+- `window`, in the answer to `state`:
+  - `face`: always `"repository"` (the other view refuses `state`).
+  - `narrow`: the window shows one place at a time.
+  - `places`: `left`, `bottom` and `right`, each `{"panel": NAME, "open": BOOL}`; `open` means on screen now.
+  - `tabs`: the open pages, each `{"record": ID}` or `{"page": "relations"}`; `active` is the one in front, or `null`.
+  - `relations_of`: the record the relations page is pinned to, or `null` when it follows the selection.
+  - `help`: the list of keys is shown.
+
+Refusals of `open` and `show`:
+
+| When | Kind | Message |
+|---|---|---|
+| `target` is not an object with exactly one known key, or names an unknown page | `bad_request` | unknown target |
+| a record id is not text, is empty, is longer than 64 or holds another character | `bad_request` | not a record id |
+| `panel` is not one of the four names | `bad_request` | unknown panel |
+| the field is missing, or another listed field is there too | `bad_request` | the fields do not fit the op |
+| a field that is not listed; `target` or `panel` on any other operation | `bad_request` | malformed request |
+| the other view is shown | `not_available` | repository controls are inactive in solution view |
+| the new frame is off | `not_available` | this needs the new frame |
+| no repository is open | `refused` | no repository is open |
+
+Known limits:
+
+- A well-formed id that names no record is accepted, as `select` accepts it; its page says that the record cannot be shown.
+- `open` adds a tab for each new id. Nothing in the channel closes a tab, and the tabs are saved in the state file.
 
 ## 10. Logging
 
@@ -227,6 +258,16 @@ Reliability and shutdown:
 
 43. A command sent while the UI thread is blocked for 6 s → `busy` after 5 s; the window answers the next frame normally after the block ends.
 44. Window closed → the port refuses connections, and the token file is gone (test 18 applies).
+
+The new frame (`open` and `show`, section 9):
+
+45. New frame on: `open` a record, the relations and the help → `ok`; `state.window` shows the tab, the page in front and `help`. The client sends the unknown targets → `bad_request`.
+46. New frame on: `show` each panel → `ok`, shown in `state.window.places`. The client sends extra, missing and misplaced fields → `bad_request`.
+47. New frame off → `open` and `show` get `not_available`; `state` has no `window`. The client sends unknown panels → `bad_request`.
+48. Each refusal of section 9 that a test window can reach → its kind and message; nothing moves.
+49. `open` of a well-formed id that names no record → `ok`; `state.window.tabs` holds it.
+
+The window runs (`tools/windows_window.ps1`, `tools/linux_window.sh`) do the walkthrough and the attack with the new frame off. Then they start a second window with `PULSE_NEW_FRAME=1`, a fresh state file and token folder, `open` the record `C-0013`, check that `state.window.active` names it and save `windows-frame-c0013.png` or `linux-frame-c0013.png`.
 
 ## Lead's decisions (2026-12-15, before C3 code)
 
