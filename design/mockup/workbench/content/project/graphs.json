@@ -86,6 +86,7 @@
       "legend": [{ "label": "Supports", "sign": "✓", "color": "green" }, { "label": "Disagrees with", "sign": "▲", "color": "rose" }],
       "caption": "Map of connections",
       "title": "Results and data behind claim C-017",
+      "figure": { "label": "Figure 1.", "caption": "The records behind the claim and the links between them." },
       "summary": [
         { "text": "The map shows how claim " },
         { "ref": "C-017", "about": "Follows exp(s) within 0.2%", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
@@ -134,6 +135,7 @@
       "legend": [],
       "caption": "Map of connections",
       "title": "Other projects around SEED",
+      "figure": { "label": "Figure 1.", "caption": "Project SEED and four others, with links made up for this mockup." },
       "summary": [
         {
           "text": "The map shows how project SEED could be linked to four others. PULSE records none of these links; they are made up for this mockup."
@@ -208,6 +210,7 @@
       "legend": [{ "label": "Disagrees with", "sign": "▲", "color": "rose" }],
       "caption": "Map of connections",
       "title": "Ideas and the model around claim C-017",
+      "figure": { "label": "Figure 1.", "caption": "The example formula, what goes into it and the records around the claim." },
       "summary": [
         { "text": "The map shows the example formula " },
         { "ref": "M-01", "about": "Exponential law (example)", "opens": { "doc": "Formula", "select": { "id": "M-01" } } },
@@ -295,6 +298,7 @@
       "legend": [{ "label": "Supports", "sign": "✓", "color": "green" }, { "label": "Disagrees with", "sign": "▲", "color": "rose" }],
       "caption": "Map of connections",
       "title": "What a change would reach",
+      "figure": { "label": "Figure 1.", "caption": "What a change of data set D-031 would reach." },
       "summary": [
         { "text": "The map shows what a change of data set " },
         { "ref": "D-031", "about": "seed.csv", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
