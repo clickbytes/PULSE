@@ -3,6 +3,7 @@ use super::super::decisions::{decision_word, in_scope, project_line};
 use super::super::review_queue;
 use super::super::todo::check_place;
 use super::*;
+use crate::solution::look::sign;
 use pulse::solution::staleness::{Sources, Staleness};
 use pulse::verification::Task;
 
@@ -49,16 +50,8 @@ pub(in crate::solution::board) fn section(b: &mut Board<'_>, ui: &mut Ui) {
             all.len() - listed.len()
         ));
     }
-    let queueable = listed.iter().any(|(card, place)| {
-        place
-            .task
-            .is_some_and(|task| again(l, card, &now(w, tasks, &all, task)).is_ok())
-    });
-    let name = if queueable {
-        problems::name_field(ui, l, b.requester)
-    } else {
-        String::new()
-    };
+    // The field stands right above the first button that needs it.
+    let mut name: Option<String> = None;
     for (card, place) in &listed[widgets::page(ui, l, "old-results", listed.len())] {
         ui.push_id(("old-result", card.key()), |ui| {
             ui.separator();
@@ -68,7 +61,12 @@ pub(in crate::solution::board) fn section(b: &mut Board<'_>, ui: &mut Ui) {
             ui.label(project_line(l, w, place.project.as_deref()));
             describe(ui, l, card);
             if let Some(task) = place.task {
-                actions(b, ui, card, task, &now(w, tasks, &all, task), name.trim());
+                let now = now(w, tasks, &all, task);
+                if name.is_none() && again(l, card, &now).is_ok() {
+                    name = Some(problems::name_field(ui, l, b.requester));
+                }
+                let name = name.as_deref().unwrap_or_default().trim();
+                actions(b, ui, card, task, &now, name);
             } else if let Some(page) = claim_of(card).and_then(|claim| claim_page(w, claim)) {
                 link(b, ui, l.t("Open the claim", "Otwórz tezę"), page);
             }
@@ -128,31 +126,8 @@ fn actions(b: &mut Board<'_>, ui: &mut Ui, card: &Card<'_>, task: &Task, now: &N
     let failed = ui.make_persistent_id("old-result-error");
     match again(l, card, now) {
         Ok(point) => {
-            let ready = !name.is_empty() && !b.busy;
-            let button = ui.add_enabled(ready, egui::Button::new(label));
-            if widgets::reveal_focus(button).clicked() {
-                match point.freeze(b.w) {
-                    Ok(target) => {
-                        ui.data_mut(|data| data.remove_temp::<String>(failed));
-                        b.store_action = Some(pulse::verification::Action::Queue {
-                            target: Box::new(target),
-                            requested_by: name.into(),
-                        });
-                        widgets::refocus(ui, card_key(card));
-                    }
-                    Err(error) => {
-                        ui.data_mut(|data| data.insert_temp(failed, error.to_string()));
-                    }
-                }
-            }
-            if b.busy {
-                ui.weak(review_queue::busy_note(l));
-            }
-            if name.is_empty() {
-                ui.weak(l.t(
-                    "Type your name: a check records who asked for it",
-                    "Wpisz imię: sprawdzenie zapisuje, kto o nie poprosił",
-                ));
+            if queue_button(b, ui, label, &point, name, failed) {
+                widgets::refocus(ui, card_key(card));
             }
         }
         Err(reason) => {
@@ -178,6 +153,112 @@ fn actions(b: &mut Board<'_>, ui: &mut Ui, card: &Card<'_>, task: &Task, now: &N
             ));
         }
     }
+}
+
+/// Queues a check of the current data. True when this click queued it.
+fn queue_button(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    label: &str,
+    point: &problems::Point,
+    name: &str,
+    failed: egui::Id,
+) -> bool {
+    let l = b.l;
+    let mut queued = false;
+    let ready = !name.is_empty() && !b.busy;
+    let button = ui.add_enabled(ready, egui::Button::new(label));
+    if widgets::reveal_focus(button).clicked() {
+        match point.freeze(b.w) {
+            Ok(target) => {
+                ui.data_mut(|data| data.remove_temp::<String>(failed));
+                b.store_action = Some(pulse::verification::Action::Queue {
+                    target: Box::new(target),
+                    requested_by: name.into(),
+                });
+                queued = true;
+            }
+            Err(error) => {
+                ui.data_mut(|data| data.insert_temp(failed, error.to_string()));
+            }
+        }
+    }
+    if b.busy {
+        ui.weak(review_queue::busy_note(l));
+    }
+    if name.is_empty() {
+        ui.weak(l.t(
+            "Type your name: a check records who asked for it",
+            "Wpisz imię: sprawdzenie zapisuje, kto o nie poprosił",
+        ));
+    }
+    queued
+}
+
+/// Above the tree: each out-of-date check of the panel, with the button that queues it again or
+/// the reason there is none.
+pub(in crate::solution::board) fn check_again(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    outdated: &[String],
+    elsewhere: usize,
+) {
+    let (l, w) = (b.l, b.w);
+    if outdated.is_empty() && elsewhere == 0 {
+        return;
+    }
+    let Some(staleness) = b.staleness else {
+        return;
+    };
+    let tasks = b.tasks.map_or(&[][..], |tasks| tasks.all());
+    let all = cards(staleness);
+    // The value of the one name field (`problems::name_field`), which stands with the list below.
+    let name: String = ui
+        .data(|data| data.get_temp(egui::Id::unique("workbench-actor")))
+        .unwrap_or_else(|| b.requester.to_owned());
+    let (label, effect) = again_words(l);
+    crate::solution::look::stack::words(ui, |ui| {
+        if elsewhere > 0 {
+            ui.weak(format!(
+                "{}: {elsewhere}",
+                l.t(
+                    "Out of date in other parts of the lab",
+                    "Nieaktualne w innych częściach laboratorium"
+                )
+            ));
+        }
+        for id in outdated {
+            let Some(task) = tasks.iter().find(|task| task.id == *id) else {
+                continue;
+            };
+            let card = all.iter().find(|card| card.owner == Owner::Task(id));
+            ui.push_id(("check-again", id), |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    let (rect, _) =
+                        ui.allocate_exact_size(egui::vec2(15.0, 15.0), egui::Sense::hover());
+                    sign::sign(ui, rect, sign::Sign::Warning, theme::AMBER());
+                    ui.strong(subject(l, w, &task.target).title);
+                });
+                let Some(card) = card else {
+                    return;
+                };
+                ui.colored_label(theme::AMBER(), headline(l, card.cause));
+                match again(l, card, &now(w, tasks, &all, task)) {
+                    Ok(point) => {
+                        let failed = ui.make_persistent_id("check-again-error");
+                        queue_button(b, ui, label, &point, name.trim(), failed);
+                        ui.weak(effect);
+                        if let Some(error) = ui.data(|data| data.get_temp::<String>(failed)) {
+                            ui.colored_label(theme::AMBER(), error);
+                        }
+                    }
+                    Err(reason) => {
+                        ui.weak(reason);
+                    }
+                }
+            });
+        }
+    });
 }
 
 /// The stored check as it was saved, with the inputs it was frozen with.

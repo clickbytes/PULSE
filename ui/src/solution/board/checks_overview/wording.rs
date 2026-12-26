@@ -30,6 +30,15 @@ impl Status {
 }
 
 impl Row {
+    /// An out-of-date answer belongs to other inputs, so its old result is not shown as the state.
+    pub(super) fn mark(&self, l: Lang) -> ((Sign, Ink), &'static str) {
+        if self.outdated {
+            ((Sign::Stale, Ink::Amber), l.t("Out of date", "Nieaktualne"))
+        } else {
+            (self.status.sign(), self.status.word(l))
+        }
+    }
+
     pub(in crate::solution::board) fn subject(&self, l: Lang) -> String {
         let sample = self.sample.as_deref().unwrap_or_default();
         match (&self.local, &self.view, &self.record) {
@@ -317,11 +326,26 @@ pub(super) fn line_label(l: Lang, row: &Row, words: String) -> String {
     }
 }
 
+/// The sign of a line that holds these checks: a current failure first, then what is out of date.
+pub(super) fn worst(rows: &[&Row]) -> Option<(Sign, Ink)> {
+    let current = rows
+        .iter()
+        .filter(|row| !row.outdated)
+        .map(|row| row.status)
+        .min();
+    match current {
+        Some(Status::Over) => Some(Status::Over.sign()),
+        _ if rows.iter().any(|row| row.outdated) => Some((Sign::Stale, Ink::Amber)),
+        status => status.map(Status::sign),
+    }
+}
+
 /// A line of the tree that folds what stands under it; returns whether it is open.
 pub(super) fn branch(
     ui: &mut Ui,
     key: impl std::hash::Hash + std::fmt::Debug + Copy,
     level: usize,
+    sign: Option<(Sign, Ink)>,
     name: &str,
     label: &str,
 ) -> bool {
@@ -330,7 +354,7 @@ pub(super) fn branch(
     let item = CheckItem {
         level,
         open: Some(open),
-        sign: None,
+        sign,
         name,
         kind: "",
         detail: "",
@@ -365,16 +389,24 @@ pub(super) fn draw(
     let own = row.id(panel);
     let mut chosen = ui.data(|data| data.get_temp::<egui::Id>(slot)) == Some(own);
     let subject = row.subject(l);
-    let word = row.status.word(l);
+    let (sign, word) = row.mark(l);
     let label = line_label(l, row, format!("{subject} · {word} · {}", row.group));
+    let kind = if row.local.is_none() && row.problem.is_none() {
+        l.t(
+            "compares values with the limit",
+            "porównuje wartości z granicą",
+        )
+    } else {
+        ""
+    };
     let head = check_item(
         ui,
         &CheckItem {
             level,
             open: None,
-            sign: Some(row.status.sign()),
+            sign: Some(sign),
             name: &subject,
-            kind: "",
+            kind,
             detail: word,
             label: &label,
             selected: chosen,

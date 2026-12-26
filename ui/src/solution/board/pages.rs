@@ -67,15 +67,8 @@ impl Board<'_> {
         match panel {
             Panel::Problems => problems::show(self, ui),
             Panel::Results => {
-                // The stack reaches the edges; what stands in it brings its own inset. The
-                // section of old results also stands on other pages, so it gets its inset here
-                // and keeps its own gaps.
-                let gap = ui.spacing().item_spacing.y;
+                // The stack reaches the edges; what stands in it brings its own inset.
                 ui.spacing_mut().item_spacing.y = 0.0;
-                crate::solution::look::stack::words(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = gap;
-                    old_results::section(self, ui);
-                });
                 checks_overview::show_results(self, ui);
             }
             Panel::Work => {

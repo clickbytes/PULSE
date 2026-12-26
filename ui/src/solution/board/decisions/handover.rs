@@ -70,11 +70,16 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
                     ui.strong(head);
                 },
             );
-            let waits = l.t("needs your decision", "wymaga twojej decyzji");
-            for row in &decisions {
-                let pill = Some((waits, look::Ink::Claim));
-                item(ui, Icon::Alert, look::Ink::Amber, pill, |ui| {
-                    ui.label(&row.title);
+            if !decisions.is_empty() {
+                let words = match decisions.len() {
+                    1 => l
+                        .t("1 thing needs your decision", "1 sprawa do twojej decyzji")
+                        .to_owned(),
+                    n if l.0 => format!("Spraw do twojej decyzji: {n}"),
+                    n => format!("{n} things need your decision"),
+                };
+                item(ui, Icon::Alert, look::Ink::Amber, None, |ui| {
+                    ui.label(words);
                 });
             }
             if !gaps.is_empty() {
@@ -98,6 +103,21 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
                     "To nie dowodzi, że teza jest prawdziwa.",
                 ));
             }
+            if !decisions.is_empty() {
+                ui.label(l.t("Waiting for your decision", "Czeka na twoją decyzję"));
+            }
+            let waits = l.t("needs your decision", "wymaga twojej decyzji");
+            for row in &decisions {
+                let pill = Some((waits, look::Ink::Claim));
+                item(ui, Icon::Alert, look::Ink::Amber, pill, |ui| {
+                    match &row.page {
+                        Ok(page) => b.utility_link(ui, Panel::Decisions, &row.title, page.clone()),
+                        Err(_) => {
+                            ui.label(&row.title);
+                        }
+                    }
+                });
+            }
         });
     }
 }
@@ -114,7 +134,11 @@ fn item(
         ui,
         |ui| {
             let (rect, _) = ui.allocate_exact_size(egui::vec2(15.0, 15.0), egui::Sense::hover());
-            crate::icons::paint(ui, icon, rect, ink.color());
+            if matches!(icon, Icon::Alert) {
+                look::sign::sign(ui, rect, look::sign::Sign::Warning, ink.color());
+            } else {
+                crate::icons::paint(ui, icon, rect, ink.color());
+            }
             words(ui);
         },
         |ui| {

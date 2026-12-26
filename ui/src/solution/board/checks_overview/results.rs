@@ -7,7 +7,14 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     let mut rows = rows(b);
     // Over the limit first, then what waits for a decision.
     rows.sort_by_key(|row| (row.status != Status::Over, !row.waiting(), row.status));
-    inset(ui, |ui| totals(b, ui, &rows));
+    let declared = declared_lines(b, &rows);
+    inset(ui, |ui| {
+        ui.label(totals_words(b, &rows));
+    });
+    // Without a database there is nothing to compare; `database_note` below says so.
+    if b.staleness.is_some() || b.tasks.is_some() {
+        inset(ui, |ui| old_results::section(b, ui));
+    }
     if rows.is_empty() {
         inset(ui, |ui| {
             ui.label(l.t(
@@ -15,8 +22,9 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
                 "Brak sprawdzeń dla wybranej części laboratorium.",
             ));
         });
-    } else {
-        lines(b, ui, &rows);
+    }
+    if !rows.is_empty() || !declared.is_empty() {
+        lines(b, ui, &rows, &declared);
     }
     inset(ui, |ui| {
         ui.colored_label(
@@ -33,38 +41,17 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     });
 }
 
-fn totals(b: &Board<'_>, ui: &mut Ui, rows: &[Row]) {
-    let l = b.l;
-    let mut words = format!(
-        "{}: {}",
-        l.t("Recomputed from the files", "Przeliczone z plików"),
-        tally(l, rows.iter().filter(|row| row.local.is_none()))
-    );
-    if b.tasks.is_some() {
-        words.push_str(&format!(
-            " · {}: {}",
-            l.t("Local check database", "Lokalna baza sprawdzeń"),
-            tally(l, rows.iter().filter(|row| row.local.is_some()))
-        ));
-    }
-    if let Some(declared) = only_declared(b) {
-        words.push_str(" · ");
-        words.push_str(&declared);
-    }
-    ui.label(words);
-}
-
-/// One line per check, and under them the picked check, at first the first one. A check of the
-/// local database is always shown there, because it has things to do.
-fn lines(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
+/// One line per check, and under them the picked one. A check of the local database is always
+/// shown there, because it has things to do.
+fn lines(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row], declared: &[Declared]) {
     let l = b.l;
     let slot = egui::Id::unique("check-results-chosen");
     let chosen: Option<egui::Id> = ui.data(|data| data.get_temp(slot));
-    let range = inset(ui, |ui| widgets::page(ui, l, "check-results", rows.len()));
-    let page = &rows[range];
-    let picked = chosen
-        .and_then(|id| page.iter().position(|row| row.id(Panel::Results) == id))
-        .unwrap_or(0);
+    let total = rows.len() + declared.len();
+    let range = inset(ui, |ui| widgets::page(ui, l, "check-results", total));
+    let page = &rows[range.start.min(rows.len())..range.end.min(rows.len())];
+    let others = range.start.saturating_sub(rows.len())..range.end.saturating_sub(rows.len());
+    let picked = chosen.and_then(|id| page.iter().position(|row| row.id(Panel::Results) == id));
     let words: Vec<[String; 3]> = page
         .iter()
         .map(|row| {
@@ -73,17 +60,17 @@ fn lines(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
         })
         .collect();
     for (index, (row, [name, result, when])) in page.iter().zip(&words).enumerate() {
-        let status = row.status.word(l);
+        let (sign, status) = row.mark(l);
         let label = line_label(l, row, format!("{name} · {status} · {when}"));
         let item = CheckItem {
             level: 0,
             open: None,
-            sign: Some(row.status.sign()),
+            sign: Some(sign),
             name,
             kind: when,
             detail: result,
             label: &label,
-            selected: index == picked,
+            selected: picked == Some(index),
             acts: true,
             wrap: false,
         };
@@ -95,12 +82,21 @@ fn lines(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
             .inner
             .clicked()
         {
-            ui.data_mut(|data| data.insert_temp(slot, id));
+            if picked == Some(index) {
+                ui.data_mut(|data| data.remove::<egui::Id>(slot));
+            } else {
+                ui.data_mut(|data| data.insert_temp(slot, id));
+            }
             ui.ctx().request_repaint();
         }
     }
+    for index in others {
+        let line = &declared[index];
+        let name = format!("{} · {}", b.title(&line.node), line.name);
+        declared_line(b, ui, line, index, Panel::Results, 0, &name);
+    }
     for (index, row) in page.iter().enumerate() {
-        if index != picked && row.local.is_none() {
+        if picked != Some(index) && row.local.is_none() {
             continue;
         }
         row_scope(ui, Panel::Results, row, |ui| {
