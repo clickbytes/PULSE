@@ -239,7 +239,7 @@
       },
       "tension": {
         "label": "Needs your decision",
-        "hint": "A result that disagrees, shared data, an old review. These do not go to zero: each ends in a decision with a reason.",
+        "hint": "A result that disagrees, shared data, an old status. These do not go to zero: each ends in a decision with a reason.",
         "count": 5,
         "tone": "kind_claim"
       }

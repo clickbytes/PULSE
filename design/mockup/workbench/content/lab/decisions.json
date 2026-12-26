@@ -10,7 +10,7 @@
         {
           "icon": "alert",
           "tone": "amber",
-          "text": "5 things need your decision (points S013, shared data, whole range, old review, narrowing). None has a decision with a reason written down.",
+          "text": "5 things need your decision (points S013, shared data, whole range, old status, narrowing). None has a decision with a reason written down.",
           "origin": "computed",
           "source": "fixtures/seed/expected.json"
         },
