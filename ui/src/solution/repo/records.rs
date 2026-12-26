@@ -287,7 +287,7 @@ fn knowledge(ui: &mut Ui, state: &mut State, cx: &mut Cx<'_>) {
     };
     let author = words(counts.map(|(author, _)| author));
     let ready = words(counts.map(|(_, ready)| ready));
-    let needs = l.t("Needs author", "Wymaga autora");
+    let needs = l.t("Needs author", "Czeka na autora");
     tree_item(ui, &row(0, Icon::Target, Ink::Amber, needs, Some(&author)));
     let done = l.t("Ready", "Gotowe");
     tree_item(ui, &row(0, Icon::Check, Ink::Green, done, Some(&ready)));

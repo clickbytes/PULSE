@@ -225,6 +225,33 @@ fn ctrl_backslash_shows_two_pages_and_hides_the_second() {
     assert_eq!(tabs_of(&w, "C-0013"), 1, "closing the split closes no tab");
 }
 
+/// The strip scrolls: a tab out of view keeps a place beyond the strip's edge, clipped there, so
+/// what is checked is the tab in front.
+#[test]
+fn the_tab_in_front_stays_clear_of_the_buttons_of_the_strip() {
+    let mut w = open(egui::vec2(1440.0, 900.0));
+    open_tab(&mut w, "C-0012");
+    open_tab(&mut w, "C-0013");
+    w.ctrl(Key::Backslash);
+    w.h.run();
+    let clear = |w: &Win, id: &str| {
+        let close = at(w, &format!("Close {id}"));
+        for button in ["Back", "Forward", "Split"] {
+            assert!(
+                close.right() <= at(w, button).left() + 0.5,
+                "{id} reaches under {button}"
+            );
+        }
+        assert!(tab(w, id).x > at(w, "Hide panel · Records").right());
+    };
+    clear(&w, "C-0013");
+    alt(&mut w, Key::ArrowLeft);
+    assert!(reads(&w, "C-0012"));
+    clear(&w, "C-0012");
+    alt(&mut w, Key::ArrowRight);
+    clear(&w, "C-0013");
+}
+
 #[test]
 fn a_narrow_window_has_no_second_page() {
     let mut w = open(NARROW);

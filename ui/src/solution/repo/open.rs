@@ -20,6 +20,8 @@ enum Chosen {
     Opened,
     /// A lab, or the research window, was asked for.
     Lab,
+    /// The close button in the head.
+    Closed,
 }
 
 /// The widest the start screen's card is.
@@ -69,7 +71,7 @@ fn start(ui: &mut Ui, m: &mut Model, l: Lang) {
                                 .fill(theme::PANEL())
                                 .stroke(egui::Stroke::new(1.0, theme::LINE_STRONG()))
                                 .corner_radius(6)
-                                .show(ui, |ui| card::show(ui, m, l, false));
+                                .show(ui, |ui| card::show(ui, m, l, false, false));
                         });
                     });
                 });
@@ -82,14 +84,17 @@ fn dialog(ctx: &egui::Context, m: &mut Model, l: Lang, over_lab: bool) -> Option
         egui::ScrollArea::vertical()
             .id_salt("repo-projects-dialog")
             .max_height(height)
-            .show(ui, |ui| card::show(ui, m, l, over_lab))
+            .show(ui, |ui| card::show(ui, m, l, over_lab, true))
             .inner
     });
     // A click outside closes it, as it closes the dialogs of the lab.
     let close = response.should_close();
     let chosen = response.inner;
-    if close || chosen == Some(Chosen::Lab) {
+    if close || matches!(chosen, Some(Chosen::Lab | Chosen::Closed)) {
         m.open_dialog = false;
+    }
+    if chosen == Some(Chosen::Closed) {
+        surrender(ctx);
     }
     chosen
 }

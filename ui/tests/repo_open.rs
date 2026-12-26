@@ -461,6 +461,35 @@ fn a_click_outside_closes_the_dialog() {
 }
 
 #[test]
+fn the_close_button_closes_the_dialog_over_a_repository() {
+    let mut w = open(WIDE);
+    w.ctrl(Key::O);
+    w.h.run();
+    click(&mut w, "Close (Esc)");
+    assert!(!w.h.state().model.open_dialog);
+    assert!(!card_shown(&w.h));
+    w.ctrl(Key::B);
+    w.h.run();
+    assert!(!shows(&w, "Records"), "the shell has its keys again");
+}
+
+#[test]
+fn the_start_screen_has_no_close_button_and_speaks_of_arrows_only_over_rows() {
+    let tmp = tempfile::tempdir().unwrap();
+    let plain = tmp.path().join("plain");
+    std::fs::create_dir_all(&plain).unwrap();
+    let mut h = start(None, WIDE);
+    assert!(card_shown(&h));
+    assert!(!has(&h, "Close (Esc)"), "there is nothing to go back to");
+    assert!(says(&h, "Enter a path to a folder"));
+    assert!(!says(&h, "to choose a project"));
+    add(&mut h, &plain, false);
+    assert!(says(&h, "to choose a project"));
+    type_into(&mut h, "Filter projects", "zzz");
+    assert!(!says(&h, "to choose a project"), "no row is listed");
+}
+
+#[test]
 fn the_help_takes_the_place_of_the_dialog_while_it_is_open() {
     let mut w = open(WIDE);
     w.ctrl(Key::O);
@@ -557,6 +586,8 @@ fn more_projects_opens_the_dialog_over_the_lab() {
     settle(&mut w.h);
     assert!(card_shown(&w.h));
     assert!(in_lab(&w.h));
+    press(&mut w.h, "Close (Esc)");
+    assert!(!card_shown(&w.h) && in_lab(&w.h));
 }
 
 #[test]
@@ -602,6 +633,7 @@ fn the_dialog_speaks_polish() {
         "Usuń",
         "Rozwiązanie badawcze\u{2026}",
         "przypięty \u{b7} to nie repozytorium",
+        "Zamknij (Esc)",
     ] {
         assert!(has(&w.h, words), "{words}");
     }

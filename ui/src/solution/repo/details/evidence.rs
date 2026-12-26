@@ -6,13 +6,16 @@ use super::super::records::kind_ink;
 use super::{muted, State};
 use crate::inspector::{direct_relations, outline_item};
 use crate::panels::looks_like_id;
-use crate::{icons, Model, PanelAction, Tab};
-use eframe::egui::{Rect, Response, Ui};
+use crate::{icons, theme, Model, PanelAction, Tab};
+use eframe::egui::{self, Rect, Response, Ui};
 use pulse::command::Command;
 use pulse::view::Inspector;
 
 /// Where the name of a row starts, so what goes under a row reads as part of it.
 const INDENT: f32 = 29.0;
+/// The size of a name and its value, and the room between them, as `look::key_value` draws them.
+const PAIR: f32 = 13.0;
+const PAIR_GAP: f32 = 8.0;
 
 pub(super) fn show(
     ui: &mut Ui,
@@ -143,7 +146,7 @@ fn field(ui: &mut Ui, m: &Model, name: &str, value: &str, out: &mut Vec<Command>
     let list = value.strip_prefix('[').and_then(|v| v.strip_suffix(']'));
     let single = value.trim_matches('"');
     if list.is_none() && !looks_like_id(single) {
-        look::key_value(ui, name, single, |_| {});
+        pair(ui, name, single);
         return;
     }
     muted(ui, name);
@@ -163,6 +166,27 @@ fn field(ui: &mut Ui, m: &Model, name: &str, value: &str, out: &mut Vec<Command>
             }
         }
     });
+}
+
+/// Name left and value right on one line when both fit. `look::key_value` also keeps room for
+/// badges, which a field has none of, so it is used only for the value that goes below.
+fn pair(ui: &mut Ui, name: &str, value: &str) {
+    let width = |words: &str| {
+        let font = look::font(PAIR, false);
+        let galley = ui
+            .painter()
+            .layout_no_wrap(words.to_owned(), font, theme::TEXT());
+        galley.size().x
+    };
+    if width(name) + PAIR_GAP + width(value) > ui.available_width() {
+        look::key_value(ui, name, value, |_| {});
+        return;
+    }
+    let label = |ui: &mut Ui, words: &str| {
+        let words = look::text(words, PAIR, false).color(theme::TEXT());
+        ui.add(egui::Label::new(words).wrap());
+    };
+    look::row::line(ui, |ui| label(ui, name), |ui| label(ui, value));
 }
 
 fn rests_on(
