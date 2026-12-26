@@ -60,10 +60,19 @@ pub(super) fn show(ui: &mut Ui, l: Lang) {
         |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             if sections.is_empty() {
-                ui.weak(if known {
-                    l.t("No parts for this document.", "Ten dokument nie ma części.")
-                } else {
-                    " "
+                // Stood in as a row is, and as far from the lower edge as from the head.
+                let margin = egui::Margin {
+                    left: 16,
+                    right: 8,
+                    top: 6,
+                    bottom: 6,
+                };
+                egui::Frame::new().inner_margin(margin).show(ui, |ui| {
+                    ui.weak(if known {
+                        l.t("No parts for this document.", "Ten dokument nie ma części.")
+                    } else {
+                        " "
+                    });
                 });
             }
             for section in &sections {

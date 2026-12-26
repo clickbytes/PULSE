@@ -60,6 +60,92 @@ pub(in crate::solution) struct Graph<'a> {
     pub fit: &'a str,
 }
 
+/// A caption as drawn: a long one is cut.
+fn shown(caption: &str) -> String {
+    let mut shown: String = caption.chars().take(CAPTION).collect();
+    if shown != caption {
+        shown.push('…');
+    }
+    shown
+}
+
+/// The room words take, in the space of the drawing.
+fn measure(ui: &Ui, place: &Place, words: &str, size: f32, strong: bool) -> Vec2 {
+    let font = place.words(size, strong);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(words.to_owned(), font, Color32::PLACEHOLDER);
+    galley.size() / place.scale()
+}
+
+/// The words under a thing, as boxes around its middle.
+fn under(ui: &Ui, place: &Place, node: &Node<'_>) -> Vec<Rect> {
+    let line = |words: &str, at: f32, size: f32, strong: bool| {
+        let room = measure(ui, place, words, size, strong) + egui::vec2(10.0, 4.0);
+        Rect::from_center_size(Pos2::new(0.0, at), room)
+    };
+    let mut boxes = vec![line(node.id, 49.0, 15.0, true)];
+    if !node.caption.is_empty() {
+        boxes.push(line(&shown(node.caption), 68.0, 13.0, false));
+    }
+    boxes
+}
+
+/// Where a ray from the middle leaves the box, if it passes through it.
+fn leaves(area: Rect, way: Vec2) -> Option<f32> {
+    let (mut near, mut far) = (0.0_f32, f32::INFINITY);
+    for (low, high, step) in [
+        (area.min.x, area.max.x, way.x),
+        (area.min.y, area.max.y, way.y),
+    ] {
+        if step.abs() < 1e-6 {
+            if low > 0.0 || high < 0.0 {
+                return None;
+            }
+            continue;
+        }
+        let (a, b) = (low / step, high / step);
+        near = near.max(a.min(b));
+        far = far.min(a.max(b));
+    }
+    (near <= far).then_some(far)
+}
+
+/// How far from a thing a line that way is clear of it and of the words under it.
+fn clear(boxes: &[Rect], way: Vec2, least: f32) -> f32 {
+    boxes
+        .iter()
+        .filter_map(|area| leaves(*area, way))
+        .fold(least, |far, out| far.max(out + 4.0))
+}
+
+/// Where the words of a line stand: at its middle, or a little along it when that lies on a thing.
+fn words_at(ui: &Ui, place: &Place, nodes: &[Node<'_>], edge: &Edge<'_>) -> Pos2 {
+    let (from, to) = (nodes[edge.from].at, nodes[edge.to].at);
+    let aside = if (to - from).normalized().x.abs() < 0.15 {
+        ASIDE
+    } else {
+        Vec2::ZERO
+    };
+    let room = measure(ui, place, edge.label, 12.0, false) + egui::vec2(12.0, 8.0);
+    let free = |at: Pos2| {
+        let words = Rect::from_center_size(at, room);
+        nodes.iter().all(|node| {
+            let ring = Rect::from_center_size(node.at, Vec2::splat(2.0 * 33.0));
+            !words.intersects(ring)
+                && under(ui, place, node)
+                    .iter()
+                    .all(|area| !words.intersects(area.translate(node.at.to_vec2())))
+        })
+    };
+    let along = |share: f32| from + (to - from) * share + aside;
+    [0.5, 0.42, 0.58, 0.34, 0.66]
+        .into_iter()
+        .map(along)
+        .find(|at| free(*at))
+        .unwrap_or_else(|| along(0.5))
+}
+
 fn link(
     ui: &mut Ui,
     place: &Place,
@@ -79,8 +165,14 @@ fn link(
         (false, Side::Plain) => theme::TEXT_DISABLED(),
     };
     let width = if chosen { 2.8 } else { 1.55 };
-    let start = place.at(from.at + way * 31.0);
-    let end = place.at(to.at - way * 34.0);
+    // Past the words under a thing, unless that would leave no line.
+    let mut near = clear(&under(ui, place, from), way, 31.0);
+    let mut far = clear(&under(ui, place, to), -way, 34.0);
+    if near + far > 0.9 * (to.at - from.at).length() {
+        (near, far) = (31.0, 34.0);
+    }
+    let start = place.at(from.at + way * near);
+    let end = place.at(to.at - way * far);
     let stroke = Stroke::new(width * place.scale(), ink);
     match edge.side {
         Side::Against => ui.painter().extend(Shape::dashed_line(
@@ -105,11 +197,7 @@ fn link(
     if edge.label.is_empty() {
         return None;
     }
-    let middle = from.at + (to.at - from.at) / 2.0;
-    let middle = match way.x.abs() < 0.15 {
-        true => middle + ASIDE,
-        false => middle,
-    };
+    let middle = words_at(ui, place, graph.nodes, edge);
     let color = if edge.closed.is_some() {
         theme::TEXT_DISABLED()
     } else if edge.side == Side::Plain && !chosen {
@@ -183,10 +271,7 @@ fn thing(
         if opens { color } else { theme::TEXT_3() },
     );
     if !node.caption.is_empty() {
-        let mut caption: String = node.caption.chars().take(CAPTION).collect();
-        if caption != node.caption {
-            caption.push('…');
-        }
+        let caption = shown(node.caption);
         patched(
             ui,
             at + egui::vec2(0.0, 68.0 * scale),

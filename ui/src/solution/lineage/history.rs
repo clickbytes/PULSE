@@ -152,7 +152,12 @@ fn finding_head(ui: &mut Ui, l: Lang, experiment: &Experiment, finding: &str) {
 }
 
 /// A title and a sentence worked out from the run's view; nothing when the files lack the view.
-fn finding_words(ui: &mut Ui, l: Lang, experiment: &Experiment, run: &AuthoredRun) {
+pub(in crate::solution) fn finding_words(
+    ui: &mut Ui,
+    l: Lang,
+    experiment: &Experiment,
+    run: &AuthoredRun,
+) {
     let evaluation = &experiment.evaluation;
     let Some(view) = evaluation.views.get(&run.view) else {
         return;
@@ -234,7 +239,8 @@ pub(in crate::solution) fn finding_page(
         .iter()
         .filter(|relation| relation.source == finding)
     {
-        ui.label(&relation.qualification);
+        let says = l.t("The history file says", "Plik historii podaje");
+        ui.label(format!("{says}: “{}”", relation.qualification));
     }
     let words = format!("{} · {}", l.t("Open run", "Otwórz przebieg"), run.id);
     let action = look::button(ui, &words, look::ButtonStyle::Link);

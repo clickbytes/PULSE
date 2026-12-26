@@ -47,6 +47,8 @@ impl Tag {
 pub(super) struct Line {
     pub tag: Tag,
     pub text: String,
+    /// The sentence of the row, where `text` holds more fields than a row says.
+    pub short: Option<String>,
     pub source: String,
     pub revision: Option<String>,
     pub page: Option<Page>,
@@ -59,6 +61,7 @@ impl Line {
         Self {
             tag,
             text,
+            short: None,
             source: source.into(),
             revision: None,
             page: None,
@@ -308,7 +311,7 @@ fn evaluated(l: Lang, w: &SolutionView, experiment: &Experiment, lines: &mut Vec
             },
         );
         let (most, limit) = figures::pair(view.max_abs, evaluation.threshold);
-        lines.push(
+        let mut check =
             Line::new(
                 Tag::Check,
                 format!(
@@ -330,8 +333,9 @@ fn evaluated(l: Lang, w: &SolutionView, experiment: &Experiment, lines: &mut Vec
                 source(&experiment.dataset.path),
             )
             .at(&experiment.dataset.hash)
-            .open(Some(page)),
-        );
+            .open(Some(page));
+        check.short = super::checks_overview::view_sentence(l, experiment, name);
+        lines.push(check);
     }
 }
 
@@ -481,14 +485,19 @@ fn entry(b: &mut Board<'_>, ui: &mut Ui, line: &Line) {
             Some(revision) => format!("{}\n{}: {revision}", line.source, l.t("Revision", "Wersja")),
             None => line.source.clone(),
         };
+        let shown = line.short.as_deref().unwrap_or(&line.text);
+        // What the sentence leaves out is read on hover and in the fold below.
+        let from = match &line.short {
+            Some(_) => format!("{}\n{from}", line.text),
+            None => from,
+        };
         match &line.page {
             Some(page) => {
-                let response =
-                    widgets::reveal_focus(ui.link(line.text.as_str())).on_hover_text(from);
+                let response = widgets::reveal_focus(ui.link(shown)).on_hover_text(from);
                 b.utility_follow(response, Panel::Log, page.clone());
             }
             None => {
-                ui.label(&line.text).on_hover_text(from);
+                ui.label(shown).on_hover_text(from);
             }
         }
         if line.declared {

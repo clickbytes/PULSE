@@ -95,7 +95,8 @@ pub(super) fn changes(b: &mut Board<'_>, ui: &mut Ui, card: &Card) {
     }
 }
 
-pub(super) fn original(b: &mut Board<'_>, ui: &mut Ui, card: &Card) {
+/// `opened` is the frame in which the person turned to the data.
+pub(super) fn original(b: &mut Board<'_>, ui: &mut Ui, card: &Card, opened: bool) {
     let l = b.l;
     let data = &card.original;
     let title = l.t("Original data", "Oryginalne dane");
@@ -149,7 +150,7 @@ pub(super) fn original(b: &mut Board<'_>, ui: &mut Ui, card: &Card) {
             look::notice(ui, Ink::Amber, "", problem);
         }
         for row in &data.rows {
-            ui.push_id(&row.sample, |ui| {
+            let shown = ui.push_id(&row.sample, |ui| {
                 look::hairline(ui);
                 if row.here {
                     ui.strong(&row.text);
@@ -166,6 +167,10 @@ pub(super) fn original(b: &mut Board<'_>, ui: &mut Ui, card: &Card) {
                     );
                 }
             });
+            // The point in question is what the person came to read.
+            if opened && row.here {
+                shown.response.scroll_to_me(None);
+            }
         }
         if !data.rows.is_empty() {
             ui.weak(l.t(

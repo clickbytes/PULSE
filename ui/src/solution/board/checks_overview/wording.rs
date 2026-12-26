@@ -391,22 +391,20 @@ pub(super) fn draw(
     let subject = row.subject(l);
     let (sign, word) = row.mark(l);
     let label = line_label(l, row, format!("{subject} · {word} · {}", row.group));
-    let kind = if row.local.is_none() && row.problem.is_none() {
-        l.t(
-            "compares values with the limit",
-            "porównuje wartości z granicą",
-        )
-    } else {
-        ""
-    };
+    // The tree is narrow: a view is named by what tells it from the others.
+    let short = row
+        .view
+        .as_ref()
+        .filter(|_| row.local.is_none())
+        .map(|view| format!("{} {view}", l.t("View", "Widok")));
     let head = check_item(
         ui,
         &CheckItem {
             level,
             open: None,
             sign: Some(sign),
-            name: &subject,
-            kind,
+            name: short.as_deref().unwrap_or(&subject),
+            kind: "",
             detail: word,
             label: &label,
             selected: chosen,
@@ -414,6 +412,17 @@ pub(super) fn draw(
             wrap: chosen || row.local.is_some(),
         },
     );
+    let head = if short.is_some() && row.problem.is_none() {
+        head.on_hover_text(format!(
+            "{subject}\n{}",
+            l.t(
+                "compares values with the limit",
+                "porównuje wartości z granicą",
+            )
+        ))
+    } else {
+        head
+    };
     if head.clicked() {
         chosen = !chosen;
         if chosen {

@@ -241,8 +241,9 @@ fn where_you_left_off_says_the_claim_and_lists_the_open_pages_without_start() {
     let (_temp, _, mut h) = demo();
     start(&mut h);
     h.get_by_label("Opens Claim C-017 · version 2");
-    // Once as the last page and once among the open ones.
-    assert_eq!(links(&h, "Claim C-017 · version 2"), 2);
+    // With its version as the last page, in the words of its tab among the open ones.
+    assert_eq!(links(&h, "Claim C-017 · version 2"), 1);
+    assert_eq!(links(&h, "Claim C-017"), 1);
     h.get_by_label("Open pages");
     assert_eq!(links(&h, "Start"), 0);
     assert!(h.query_by_label_contains("point S0").is_none());
@@ -264,7 +265,9 @@ fn a_saved_point_is_named_and_its_row_goes_with_the_page() {
     activate(&mut h, "S002: took 16 ms, allowed 12 ms");
     h.get_by_label("Tab · Measurements · S002");
     start(&mut h);
-    assert_eq!(links(&h, "Measurements · point S002"), 2);
+    assert_eq!(links(&h, "Measurements · point S002"), 1);
+    // Among the open pages in the words of its tab, and again under "Recent".
+    assert_eq!(links(&h, "Measurements · S002"), 2);
 
     let mut lab: Value = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
     no_synapse_experiment(&mut lab);
@@ -284,6 +287,7 @@ fn a_saved_point_is_named_and_its_row_goes_with_the_page() {
     start(&mut h);
     h.get_by_label("Where you left off");
     assert_eq!(links(&h, "Measurements · point S002"), 0);
+    assert_eq!(links(&h, "Measurements · S002"), 0);
 }
 
 #[test]

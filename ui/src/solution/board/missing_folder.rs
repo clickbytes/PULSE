@@ -30,6 +30,15 @@ pub(super) fn unreadable(w: &SolutionView, project: &str) -> bool {
         && folder_missing(w, project)
 }
 
+/// The words the system gave, folded: the window's own sentence stands above them.
+pub(super) fn said_by_system(ui: &mut Ui, l: Lang, reason: &str) {
+    let title = l.t("What the system said", "Co powiedział system");
+    let fold = widgets::folding(title).show(ui, |ui| {
+        ui.label(reason);
+    });
+    widgets::reveal_focus(fold.header_response);
+}
+
 /// The folder binding the person asks to find.
 pub(super) fn show(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<TreeTarget> {
     let node = w.manifest.nodes.iter().find(|node| node.id == project)?;
@@ -61,9 +70,7 @@ pub(super) fn show(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Opt
                             "Na tym komputerze nie wskazano dla niego folderu.",
                         ));
                     }
-                    Some(reason) => {
-                        ui.label(reason);
-                    }
+                    Some(reason) => said_by_system(ui, l, reason),
                     None => {}
                 }
                 if unreadable(w, project) {

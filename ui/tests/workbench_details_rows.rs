@@ -369,7 +369,9 @@ fn a_point_says_where_it_stands_its_table_row_and_its_data_set() {
     // The heads and numbers are those of the measurements table.
     let values = line(&h, "Measured: ");
     assert!(values.starts_with("s: 0.0125 · Measured: "), "{values}");
-    assert!(values.contains(" · exp(s): "), "{values}");
+    // Rounded to read: the sixteen figures of the file stay in the table.
+    assert!(values.contains("Measured: 1.01602 · "), "{values}");
+    assert!(values.contains(" · exp(s): 1.01258 · "), "{values}");
     assert!(values.contains(" · Difference, %: +0.3"), "{values}");
     said(&h, "Version");
     said(&h, "data set D-031");
@@ -460,7 +462,8 @@ fn a_folder_that_is_not_there_says_what_stops_working_and_offers_to_find_it() {
         "PULSE did not find the folder synapse-data. Nothing was deleted: show PULSE where it is now.",
     );
     said(&h, "Not found");
-    line(&h, "Source unavailable");
+    // The system's own words are not on the panel.
+    assert_eq!(line(&h, "Source unavailable"), "Source unavailable");
     said(&h, "Looked in");
     said(&h, "What stops working");
     said(&h, "claim, data and checks of SYNAPSE");
@@ -527,4 +530,34 @@ fn a_project_says_its_states_after_its_question() {
     click(&mut h, "SYNAPSE");
     said(&h, "1 point is over the limit");
     not_said(&h, "Its claim is challenged");
+}
+
+#[test]
+fn a_chosen_project_keeps_the_buttons_to_its_overview_and_files() {
+    let mut h = demo(&mapping());
+    click(&mut h, "SEED");
+    said(&h, "Open the overview");
+    said(&h, "Show its files");
+}
+
+#[test]
+fn a_data_set_of_one_file_has_the_rows_of_that_file() {
+    let mut h = demo(&mapping());
+    choose_result(&mut h, "D-031@1");
+    said(&h, "seed.csv");
+    said(&h, "Rows");
+    said(&h, "Fingerprint");
+}
+
+#[test]
+fn an_experiment_says_its_rule_and_runs_in_rows_and_its_links_in_words() {
+    let mut h = demo(&mapping());
+    choose_result(&mut h, "seed-grid");
+    said(&h, "Rule");
+    said(&h, "Runs");
+    said(&h, "2, only described");
+    said(&h, "answers → Question Q-grid");
+    said(&h, "uses → Data set D-031");
+    said(&h, "checks → Claim C-017, version 2");
+    not_said(&h, "exp-v1 · Read threshold 0.2 %");
 }

@@ -11,6 +11,8 @@ use crate::solution::look::{self, ButtonStyle, Ink};
 pub(super) type Picked = Option<(String, egui::Id)>;
 
 const STATEMENT: f32 = 19.0;
+/// Between two parts of the line of counts, with room for the line that parts them.
+const PART_GAP: f32 = 17.0;
 
 /// The claim page. A picked finding is returned with the id that restores focus;
 /// other links go through `page_out`, and a draft through `draft_request`.
@@ -106,6 +108,8 @@ fn header(ui: &mut Ui, l: Lang, s: &Summary) {
             Some(step) => {
                 let word = versions::status_word(l, &step.status, s.disagrees());
                 look::pill(ui, word, status_ink(&step.status, s.disagrees()));
+                // The mark stays beside the status even when the row wraps: a reader sees first
+                // that the status is only described.
                 described(ui, l);
             }
             None => {
@@ -138,14 +142,23 @@ fn facts(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary, picked: &m
     let l = b.l;
     let w = b.w;
     let of_role = |role: &'static str| s.findings.iter().filter(move |f| f.relation.role == role);
-    let mut first = true;
+    let mut last: Option<egui::Rect> = None;
     let mut part = |ui: &mut Ui, words: &str| {
-        if !std::mem::take(&mut first) {
-            ui.weak("|");
+        let response = look::button(ui, words, ButtonStyle::Link);
+        // A line only between two parts of one row, so none is left where the row wraps.
+        if let Some(before) = last.replace(response.rect) {
+            if (before.center().y - response.rect.center().y).abs() < 1.0 {
+                ui.painter().vline(
+                    (before.right() + response.rect.left()) / 2.0,
+                    response.rect.y_range().shrink(6.0),
+                    ui.visuals().widgets.noninteractive.bg_stroke,
+                );
+            }
         }
-        look::button(ui, words, ButtonStyle::Link)
+        response
     };
     look::row::strip(ui, |ui| {
+        ui.spacing_mut().item_spacing.x = PART_GAP;
         let supports = of_role("supports").count();
         if let Some(finding) = of_role("supports").next() {
             let mut words = match supports {

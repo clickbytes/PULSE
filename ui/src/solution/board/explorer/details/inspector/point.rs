@@ -44,7 +44,8 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui, focus: &ExperimentFocus) {
     view_pane::show_words(ui, "details-about", title, None, true, |ui| {
         super::strong(ui, &format!("{} {id}", l.t("Point", "Punkt")));
         ui.add(egui::Label::new(verdict(l, exp, &focus.view, sample.exceeds)).wrap());
-        ui.add(egui::Label::new(values(l, w, exp, &focus.view, id)).wrap());
+        let (short, exact) = values(l, w, exp, &focus.view, id);
+        ui.add(egui::Label::new(short).wrap()).on_hover_text(exact);
         let alias = &exp.evaluation.dataset.alias;
         let data = format!("{} {alias}", l.t("data set", "zbiór danych"));
         look::key_value(ui, l.t("Version", "Wersja"), &data, |_| {});
@@ -112,13 +113,14 @@ fn verdict(l: Lang, exp: &Experiment, view: &str, exceeds: bool) -> String {
 }
 
 /// The point's row of the measurements table, under the table's own column heads. Where the
-/// description of the data names the horizontal quantity, it stands as on the chart.
-fn values(l: Lang, w: &SolutionView, exp: &Experiment, view: &str, id: &str) -> String {
+/// description of the data names the horizontal quantity, it stands as on the chart. The first
+/// words are rounded to read, the second exact as in the table.
+fn values(l: Lang, w: &SolutionView, exp: &Experiment, view: &str, id: &str) -> (String, String) {
     let Some(row) = measurements::rows(exp, view)
         .into_iter()
         .find(|row| row.sample == id)
     else {
-        return String::new();
+        return Default::default();
     };
     let heads = measurements::columns(l, exp.evaluation.method);
     let source = format!("{}/{}", exp.repo, exp.dataset.path);
@@ -131,16 +133,27 @@ fn values(l: Lang, w: &SolutionView, exp: &Experiment, view: &str, id: &str) -> 
         .and_then(|declared| experiments::across_at(declared, &exp.evaluation.dataset.key, id));
     // Another column than `s` on the axis is said beside `s`, not instead of it.
     let in_place = declared.is_some_and(|declared| declared.shape.x.as_deref() == Some("s"));
-    heads
-        .into_iter()
-        .skip(1)
-        .zip(row.cells)
-        .enumerate()
-        .map(|(index, (head, cell))| match &across {
-            Some(words) if index == 0 && in_place => words.clone(),
-            Some(words) if index == 0 => format!("{words} · {head}: {cell}"),
-            _ => format!("{head}: {cell}"),
-        })
-        .collect::<Vec<_>>()
-        .join(" · ")
+    let difference = row.cells.len().saturating_sub(1);
+    let line = |rounded: bool| {
+        heads
+            .iter()
+            .skip(1)
+            .zip(&row.cells)
+            .enumerate()
+            .map(|(index, (head, cell))| {
+                // The difference is already rounded, and keeps its sign.
+                let cell = match cell.parse::<f64>() {
+                    Ok(value) if rounded && index != difference => trust::figure(value),
+                    _ => cell.clone(),
+                };
+                match &across {
+                    Some(words) if index == 0 && in_place => words.clone(),
+                    Some(words) if index == 0 => format!("{words} · {head}: {cell}"),
+                    _ => format!("{head}: {cell}"),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" · ")
+    };
+    (line(true), line(false))
 }

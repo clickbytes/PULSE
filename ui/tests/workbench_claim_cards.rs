@@ -18,7 +18,7 @@ const LEFT_PANEL_END: f32 = 380.0;
 const CLAIM: &str = "C-017@2";
 const CLAIM_TAB: &str = "Claim tab · C-017@2";
 const HISTORY_TAB: &str = "Tab · History of claim C-017";
-const STEPS: &str = "Steps in the order of the file";
+const STEPS: &str = "Pick a step to compare it with the one before.";
 const STATEMENT: &str = "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.";
 const COMPARE: &str = "Compare with version 1";
 const COMPARISON: &str = "comparison of versions";
@@ -422,7 +422,6 @@ fn a_saved_history_page_is_restored_after_a_restart() {
 fn the_last_step_is_chosen_and_on_the_first_screen() {
     let lab = unchanged();
     let h = on_history(&lab);
-    h.get_by_label("Pick a step to compare it with the one before.");
     let step = h
         .query_all_by_label_contains("Step R-041 · ")
         .find(|node| node.accesskit_node().role() == Role::Button)

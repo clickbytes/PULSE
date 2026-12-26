@@ -12,23 +12,7 @@ pub(super) fn show(ui: &mut Ui, l: Lang, w: &SolutionView, key: &str) -> bool {
             ui,
             l.t("Declared data schema", "Zadeklarowany schemat danych"),
             |ui| {
-                ui.label(format!("{} · {}", l.t("Shape", "Kształt"), data.shape.kind));
-                for (label, binding) in [
-                    ("X", data.shape.x.as_deref()),
-                    (l.t("Group", "Grupa"), data.shape.group.as_deref()),
-                    (l.t("Value", "Wartość"), data.shape.value.as_deref()),
-                    (
-                        l.t("Uncertainty", "Niepewność"),
-                        data.shape.uncertainty.as_deref(),
-                    ),
-                ] {
-                    if let Some(binding) = binding {
-                        ui.label(format!("{label} · {binding}"));
-                    }
-                }
-                if !data.shape.y.is_empty() {
-                    ui.label(format!("Y · {}", data.shape.y.join(", ")));
-                }
+                ui.label(shape_words(l, &data.shape.kind));
                 let range = widgets::page_with_labels(
                     ui,
                     "fields",
@@ -36,18 +20,7 @@ pub(super) fn show(ui: &mut Ui, l: Lang, w: &SolutionView, key: &str) -> bool {
                     l.t("Previous columns", "Poprzednie kolumny"),
                     l.t("Next columns", "Następne kolumny"),
                 );
-                for field in &data.fields[range] {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.strong(&field.name);
-                        ui.label(&field.kind);
-                        if let Some(unit) = &field.unit {
-                            ui.label(unit);
-                        }
-                        if let Some(title) = &field.title {
-                            ui.weak(title);
-                        }
-                    });
-                }
+                columns(ui, l, data, range);
             },
         );
         diagnostics(ui, l, data);
@@ -74,6 +47,91 @@ pub(super) fn show(ui: &mut Ui, l: Lang, w: &SolutionView, key: &str) -> bool {
         });
     });
     true
+}
+
+/// The shape of the description in words.
+pub(super) fn shape_words(l: Lang, kind: &str) -> String {
+    match kind {
+        "series" => l.t("Points along one axis", "Punkty wzdłuż jednej osi"),
+        "grid" => l.t("A grid of values", "Siatka wartości"),
+        "values" => l.t("A list of values", "Lista wartości"),
+        "table" => l.t("A table", "Tabela"),
+        other => return format!("{} · {other}", l.t("Shape", "Kształt")),
+    }
+    .to_owned()
+}
+
+/// What the description says about each column, one row each, under named heads.
+fn columns(ui: &mut Ui, l: Lang, data: &DeclaredData, range: std::ops::Range<usize>) {
+    egui::ScrollArea::horizontal()
+        .id_salt("columns-scroll")
+        .show(ui, |ui| {
+            egui::Grid::new("columns").striped(true).show(ui, |ui| {
+                for head in [
+                    l.t("Column", "Kolumna"),
+                    l.t("What it is", "Co to jest"),
+                    l.t("Kind of value", "Rodzaj wartości"),
+                    l.t("Unit", "Jednostka"),
+                    l.t("May be empty", "Może być puste"),
+                ] {
+                    ui.weak(head);
+                }
+                ui.end_row();
+                for field in &data.fields[range] {
+                    ui.strong(&field.name);
+                    let role = role_words(l, data, &field.name);
+                    let what: Vec<&str> = field.title.as_deref().into_iter().chain(role).collect();
+                    ui.label(if what.is_empty() {
+                        "–".to_owned()
+                    } else {
+                        what.join(", ")
+                    });
+                    ui.label(kind_words(l, &field.kind));
+                    ui.label(match field.unit.as_deref() {
+                        // The description writes 1 for a number that has no unit.
+                        Some("1") => l.t("plain number", "sama liczba"),
+                        Some(unit) => unit,
+                        None => l.t("not written", "nie zapisano"),
+                    });
+                    ui.label(if field.required() {
+                        l.t("no", "nie")
+                    } else {
+                        l.t("yes", "tak")
+                    });
+                    ui.end_row();
+                }
+            });
+        });
+}
+
+/// What the shape of the description uses a column for.
+fn role_words(l: Lang, data: &DeclaredData, name: &str) -> Option<&'static str> {
+    let shape = &data.shape;
+    let is = |column: &Option<String>| column.as_deref() == Some(name);
+    if is(&shape.x) {
+        Some(l.t("horizontal axis", "oś pozioma"))
+    } else if shape.y.iter().any(|column| column == name) {
+        Some(l.t("vertical axis", "oś pionowa"))
+    } else if is(&shape.group) {
+        Some(l.t("groups the points", "grupuje punkty"))
+    } else if is(&shape.value) {
+        Some(l.t("the measured value", "mierzona wartość"))
+    } else if is(&shape.uncertainty) {
+        Some(l.t("uncertainty of the value", "niepewność wartości"))
+    } else {
+        None
+    }
+}
+
+fn kind_words<'a>(l: Lang, kind: &'a str) -> &'a str {
+    match kind {
+        "string" => l.t("text", "tekst"),
+        "number" => l.t("number", "liczba"),
+        "integer" => l.t("whole number", "liczba całkowita"),
+        "boolean" => l.t("yes or no", "tak albo nie"),
+        "any" => l.t("anything", "dowolna"),
+        other => other,
+    }
 }
 
 fn diagnostics(ui: &mut Ui, l: Lang, data: &DeclaredData) {

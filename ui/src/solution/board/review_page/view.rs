@@ -146,7 +146,8 @@ fn sides(b: &mut Board<'_>, ui: &mut Ui, card: &Card, key: &ReviewKey, form: &mu
         .iter()
         .position(|tab| *tab == form.tab)
         .unwrap_or_default();
-    if let Some(chosen) = look::segmented(ui, &labels, on) {
+    let picked = look::segmented(ui, &labels, on);
+    if let Some(chosen) = picked {
         form.tab = tabs[chosen];
     }
     ui.weak(l.t(
@@ -155,7 +156,7 @@ fn sides(b: &mut Board<'_>, ui: &mut Ui, card: &Card, key: &ReviewKey, form: &mu
     ));
     match form.tab {
         Tab::Changes => materials::changes(b, ui, card),
-        Tab::Data => materials::original(b, ui, card),
+        Tab::Data => materials::original(b, ui, card, picked.is_some()),
         Tab::Log => log(b, ui, card, &key.node),
     }
 }
@@ -223,11 +224,12 @@ fn log(b: &mut Board<'_>, ui: &mut Ui, card: &Card, project: &str) {
             ),
             rest.len()
         );
-        if widgets::disclosure(ui, ("review-log-rest", project), &words) {
+        let fold = widgets::folding(words).id_salt(("review-log-rest", project));
+        fold.show(ui, |ui| {
             for (at, entry) in rest.iter().enumerate() {
                 log_row(b, ui, first.len() + at, entry);
             }
-        }
+        });
     });
     let journal: Vec<_> = decisions::journal(b.graph)
         .into_iter()
@@ -428,12 +430,15 @@ fn judgement(
     if let Some(chosen) = look::segmented(ui, &words, on) {
         form.mistake = Some(chosen == 1);
     }
-    widgets::text_field(
-        ui,
-        l.t("Why? (required)", "Dlaczego? (wymagane)"),
-        &mut form.reason,
-        3,
-    );
+    let asked = ui.label(l.t("Why? (required)", "Dlaczego? (wymagane)"));
+    let editor = egui::TextEdit::multiline(&mut form.reason)
+        .desired_rows(3)
+        .desired_width(f32::INFINITY)
+        .hint_text(l.t(
+            "Write why, in a sentence or two",
+            "Napisz dlaczego, w jednym lub dwóch zdaniach",
+        ));
+    let typed = widgets::reveal_focus(ui.add(editor).labelled_by(asked.id)).changed();
     if card.over {
         let (value, limit) = figures::observed(&card.recorded);
         look::notice(
@@ -452,17 +457,7 @@ fn judgement(
     }
     ui.label(form.saves(l));
     let missing = form.missing(l, &name);
-    if !missing.is_empty() {
-        ui.weak(format!(
-            "{}: {}.",
-            l.t("Still needed before saving", "Do zapisania brakuje"),
-            missing.join(", ")
-        ));
-    }
-    if b.busy {
-        ui.weak(busy_note(l));
-    }
-    ui.horizontal_wrapped(|ui| {
+    let buttons = ui.horizontal_wrapped(|ui| {
         for decision in [Decision::Accept, Decision::Dismiss] {
             let words = button_word(l, decision, card.over);
             let style = match decision {
@@ -482,6 +477,20 @@ fn judgement(
             look::button(ui, words, look::ButtonStyle::Outline)
         });
     });
+    // Whoever has just written the reason sees what to press next.
+    if typed {
+        buttons.response.scroll_to_me(None);
+    }
+    if !missing.is_empty() {
+        ui.weak(format!(
+            "{}: {}.",
+            l.t("Still needed before saving", "Do zapisania brakuje"),
+            missing.join(", ")
+        ));
+    }
+    if b.busy {
+        ui.weak(busy_note(l));
+    }
     ui.weak(l.t(
         "“Not enough to decide” cannot be saved: the check database holds only counted or not counted. Leave the item unjudged and it stays in the list.",
         "„Za mało, by rozstrzygnąć” nie da się zapisać: baza sprawdzeń przechowuje tylko „zaliczony” albo „niezaliczony”. Bez oceny pozycja zostaje na liście.",

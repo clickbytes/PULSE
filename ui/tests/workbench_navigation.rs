@@ -227,7 +227,10 @@ fn declared_schema_opens_from_the_tree_and_explains_mismatches() {
     tree_open(&mut h, "Temperature scan");
     h.get_by_label("Tab · Temperature scan · North");
     h.get_by_label("Declared data schema");
-    assert!(h.query_all_by_label("Shape · series").next().is_some());
+    assert!(h
+        .query_all_by_label("Points along one axis")
+        .next()
+        .is_some());
     h.get_by_label("K");
     h.get_by_label("23.5");
     assert!(h

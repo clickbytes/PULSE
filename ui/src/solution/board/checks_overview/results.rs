@@ -62,11 +62,17 @@ fn lines(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row], declared: &[Declared]) {
     for (index, (row, [name, result, when])) in page.iter().zip(&words).enumerate() {
         let (sign, status) = row.mark(l);
         let label = line_label(l, row, format!("{name} · {status} · {when}"));
+        // Rows of one claim differ by their view, so it is painted first.
+        let first = row
+            .view
+            .as_ref()
+            .filter(|_| row.local.is_none())
+            .map(|view| format!("{} {view} · {}", l.t("View", "Widok"), group_title(b, row)));
         let item = CheckItem {
             level: 0,
             open: None,
             sign: Some(sign),
-            name,
+            name: first.as_deref().unwrap_or(name),
             kind: when,
             detail: result,
             label: &label,

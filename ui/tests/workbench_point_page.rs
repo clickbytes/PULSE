@@ -10,8 +10,9 @@ use egui_kittest::{
 mod workbench_pictures;
 
 use workbench_pictures::{
-    activate, click, control, demo, demo_mapping, expect, focus_tree_row, has, open, open_claim,
-    open_lab, open_point, press, seed_claim, WorkbenchWindow as Window, OVER_LIMIT, WIDE,
+    activate, click, control, demo, demo_mapping, described_seed, expect, focus_tree_row, has,
+    open, open_claim, open_lab, open_point, press, seed_claim, WorkbenchWindow as Window,
+    OVER_LIMIT, WIDE,
 };
 
 const NARROW_SIZE: egui::Vec2 = egui::vec2(780., 900.);
@@ -316,6 +317,8 @@ fn a_widget_of_the_page_keeps_the_focus_while_the_quick_look_is_open() {
     press(&mut h, Modifiers::ALT, Key::F12);
     expect(&mut h, CLOSE_LOOK);
     assert!(on_page(&h, Role::Button, "fine · 17").is_focused());
+    // The card in the page is not a dialog: the tree beside it stays usable.
+    assert!(!seed_claim(&h).accesskit_node().is_disabled());
     press(&mut h, Modifiers::NONE, Key::Escape);
     assert_eq!(count(&h, CLOSE_LOOK), 0);
     assert!(on_page(&h, Role::Button, "fine · 17").is_focused());
@@ -349,6 +352,30 @@ fn in_a_narrow_window_the_quick_look_lies_over_the_panel() {
     assert_eq!(top(&h), before);
     press(&mut h, Modifiers::NONE, Key::Escape);
     assert_eq!(count(&h, CLOSE_LOOK), 0);
+}
+
+#[test]
+fn what_is_in_the_file_is_a_table_with_heads_and_words() {
+    let mut h = open(&described_seed("point-page-columns"), WIDE, "Palette");
+    focus_tree_row(&mut h, "D-031@1");
+    press(&mut h, Modifiers::NONE, Key::Enter);
+    activate(&mut h, "What is in this file?");
+    expect(&mut h, "Declared data schema");
+    let column = h.get_by_label("Column").rect();
+    for head in ["What it is", "Kind of value", "Unit", "May be empty"] {
+        let rect = h.get_by_label(head).rect();
+        assert!(
+            (rect.center().y - column.center().y).abs() < 1.0 && rect.left() > column.left(),
+            "{head}"
+        );
+    }
+    for words in ["horizontal axis", "vertical axis", "groups the points"] {
+        assert!(has(&h, words), "{words}");
+    }
+    assert!(has(&h, "plain number"));
+    // None of the four columns is described as required.
+    assert_eq!(count(&h, "yes"), 4);
+    assert!(!has(&h, "Shape · series"));
 }
 
 #[test]

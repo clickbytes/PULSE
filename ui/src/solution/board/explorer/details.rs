@@ -128,6 +128,32 @@ impl Details {
     }
 }
 
+/// Says in the window's words that something was not read; what the system or the check said
+/// goes with the technical lines.
+fn not_read(model: &mut Details, l: Lang, reason: Option<&str>, words: (&str, &str)) {
+    let Some(reason) = reason else {
+        return;
+    };
+    if reason == "unmapped" {
+        model.status = Some(l.t("Source is not mapped", "Źródło bez mapowania").into());
+    } else {
+        model.status = Some(l.t(words.0, words.1).into());
+        model.source.push(reason.to_owned());
+    }
+}
+
+const EXPERIMENT_UNREAD: (&str, &str) = (
+    "This experiment cannot be read.",
+    "Nie da się odczytać tego eksperymentu.",
+);
+
+/// The system's own words about a folder that could not be read.
+fn keep_reason(model: &mut Details, availability: SourceStatus<'_>) {
+    if let SourceStatus::Unavailable(Some(reason)) = availability {
+        model.source.push(reason.to_owned());
+    }
+}
+
 fn status(l: Lang, availability: SourceStatus<'_>) -> String {
     match availability {
         SourceStatus::Available => l
@@ -137,10 +163,7 @@ fn status(l: Lang, availability: SourceStatus<'_>) -> String {
             )
             .into(),
         SourceStatus::Unmapped => l.t("Source is not mapped", "Źródło bez mapowania").into(),
-        SourceStatus::Unavailable(reason) => {
-            let label = l.t("Source unavailable", "Źródło niedostępne");
-            reason.map_or_else(|| label.into(), |reason| format!("{label} · {reason}"))
-        }
+        SourceStatus::Unavailable(_) => l.t("Source unavailable", "Źródło niedostępne").into(),
         SourceStatus::UnknownSubroot => l
             .t(
                 "Subfolder availability is unknown",
@@ -184,7 +207,8 @@ fn resolve(l: Lang, w: &SolutionView, target: &TreeTarget) -> Details {
                         model.summary.push(question.text.clone());
                     }
                     if model.status.is_none() {
-                        model.status = w.view.experiment_problems.get(&exp.id).cloned();
+                        let reason = w.view.experiment_problems.get(&exp.id);
+                        not_read(&mut model, l, reason.map(String::as_str), EXPERIMENT_UNREAD);
                     }
                 }
                 for binding in files::bindings(w, id) {
@@ -239,7 +263,11 @@ fn resolve(l: Lang, w: &SolutionView, target: &TreeTarget) -> Details {
                     reason, ..
                 }) = &exp.history
                 {
-                    model.status = Some(reason.clone());
+                    let words = (
+                        "The history file could not be read.",
+                        "Nie udało się odczytać pliku historii.",
+                    );
+                    not_read(&mut model, l, Some(reason), words);
                 }
             }
         }
@@ -258,7 +286,8 @@ fn resolve(l: Lang, w: &SolutionView, target: &TreeTarget) -> Details {
                         protocol.id, protocol.revision, protocol.description
                     ));
                 }
-                model.status = w.view.experiment_problems.get(id).cloned();
+                let reason = w.view.experiment_problems.get(id).map(String::as_str);
+                not_read(&mut model, l, reason, EXPERIMENT_UNREAD);
                 if let Some(projected) = w.view.experiments.get(id) {
                     let evaluation = &projected.evaluation;
                     let unit = match evaluation.method.unit() {
@@ -380,7 +409,10 @@ fn research_details(model: &mut Details, l: Lang, w: &SolutionView, target: &Tre
             if let Some(data) = w.view.declared_data.get(key) {
                 model
                     .summary
-                    .push(format!("{} · {}", l.t("Shape", "Kształt"), data.shape.kind));
+                    .push(crate::solution::board::data_schema::shape_words(
+                        l,
+                        &data.shape.kind,
+                    ));
                 if !data.diagnostics.is_empty() {
                     model.status = Some(format!(
                         "{} · {}",
@@ -448,6 +480,7 @@ fn file_details(model: &mut Details, l: Lang, w: &SolutionView, target: &TreeTar
         TreeTarget::Binding(project, repo, root) => {
             model.source.push(format!("{project} · {repo} / {root}"));
             if let Some(info) = files::binding_info(w, project, repo, root) {
+                keep_reason(model, info.status);
                 model.status = Some(status(l, info.status));
                 model.summary.push(
                     info.roles
@@ -480,11 +513,13 @@ fn file_details(model: &mut Details, l: Lang, w: &SolutionView, target: &TreeTar
         TreeTarget::Directory(project, repo, path) => {
             model.source.push(format!("{project} · {repo} / {path}"));
             if let Some(availability) = files::directory_status(w, project, repo, path) {
+                keep_reason(model, availability);
                 model.status = Some(status(l, availability));
             }
         }
         TreeTarget::File(project, repo, path) => {
             if let Some(file) = files::file_info(w, project, repo, path) {
+                keep_reason(model, file.status);
                 model.status = Some(status(l, file.status));
                 let provider = match file.provider {
                     Provider::Git => "Git",

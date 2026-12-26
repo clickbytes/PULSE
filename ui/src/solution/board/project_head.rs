@@ -52,7 +52,7 @@ pub(super) fn show(
         if column == 0 {
             tested(ui, l, w, project);
         } else {
-            built_from(ui, l, w, &experiments, &mut choice);
+            built_from(ui, l, w, project, &experiments, &mut choice);
             folders(ui, l, w, project, &mut choice);
             files(ui, l, w, project, &mut choice);
         }
@@ -435,10 +435,17 @@ fn built_from(
     ui: &mut Ui,
     l: Lang,
     w: &SolutionView,
+    project: &str,
     experiments: &[&Experiment],
     choice: &mut Option<Choice>,
 ) {
-    if experiments.is_empty() {
+    // The folders stand in this column, and keep its heading when nothing in them can be read.
+    let bound = w
+        .manifest
+        .nodes
+        .iter()
+        .any(|node| node.id == project && !node.bindings.is_empty());
+    if experiments.is_empty() && !bound {
         return;
     }
     let title = l.t("What it is built from", "Z czego jest zbudowany");

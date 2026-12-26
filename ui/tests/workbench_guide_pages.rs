@@ -510,7 +510,7 @@ fn each_strip_lies_beside_its_head_and_pushes_the_content_down() {
 }
 
 #[test]
-fn the_note_of_the_overlay_is_one_line_at_the_top_and_escape_gives_the_room_back() {
+fn the_note_of_the_overlay_is_one_line_beside_the_path_and_escape_gives_the_room_back() {
     let mut h = window(HEIGHT);
     open_claim(&mut h);
     let moved = ["Hide panel · Lab", "Hide panel · Details"];
@@ -520,13 +520,17 @@ fn the_note_of_the_overlay_is_one_line_at_the_top_and_escape_gives_the_room_back
     show_parts(&mut h);
 
     let words = [NOTE, "Escape closes this.", "Close"].map(|name| rect(&h, name));
+    let path = h.get_by_label_contains("› version 2").rect();
+    let tab = rect(&h, "Claim tab · C-017@2");
     for one in words {
         assert!(
             (one.center().y - words[0].center().y).abs() <= 6.0,
             "{words:?}"
         );
-        assert!(one.bottom() <= 50.0, "{words:?}");
+        // Under the tabs, above the strip of the page, and right of the path.
+        assert!(one.top() >= tab.bottom(), "{words:?} {tab:?}");
         assert!(one.bottom() <= strip(&h, PAGE_STRIP).top(), "{words:?}");
+        assert!(one.left() >= path.right(), "{words:?} {path:?}");
     }
     assert!(words[0].right() <= words[1].left() && words[1].right() <= words[2].left());
 

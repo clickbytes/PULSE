@@ -1095,7 +1095,9 @@ impl Studio {
         let bottom_panel = window.active(Place::Bottom);
         let mut utility_page = None;
         let mut split_action = None;
-        let workbench_preview_open = workbench.preview.is_some();
+        // The card in the page is not a dialog; only where it lies over a panel is the panel off.
+        let workbench_preview_open =
+            workbench.preview.is_some() && (narrow || places.center.is_none());
         let render_left = |ui: &mut Ui,
                            b: &mut Board<'_>,
                            query: &mut String,

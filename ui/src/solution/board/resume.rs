@@ -640,14 +640,17 @@ fn row_head(ui: &mut Ui, icon: Icon, words: &str) {
     ui.weak(words);
 }
 
-fn page_link(
-    ui: &mut Ui,
-    l: Lang,
-    w: &SolutionView,
-    page: &Page,
-    next: &mut Option<(Page, egui::Id)>,
-) {
-    let button = look::button(ui, &trail(l, w, page), look::ButtonStyle::Link);
+/// A page whose activity is made up says so wherever it is named.
+fn example_said(l: Lang, page: &Page, words: String) -> String {
+    if page.kind() == PageKind::Followups {
+        format!("{words} · {}", l.t("example", "przykład"))
+    } else {
+        words
+    }
+}
+
+fn page_link(ui: &mut Ui, page: &Page, words: &str, next: &mut Option<(Page, egui::Id)>) {
+    let button = look::button(ui, words, look::ButtonStyle::Link);
     if button.clicked() {
         *next = Some((page.clone(), button.id));
     }
@@ -670,7 +673,8 @@ fn left_off(
         look::row::tools(ui, |ui| {
             let (icon, _) = super::editor_strip::page_look(w, page);
             row_head(ui, icon, l.t("Last page", "Ostatnia strona"));
-            page_link(ui, l, w, page, &mut next);
+            let words = example_said(l, page, trail(l, w, page));
+            page_link(ui, page, &words, &mut next);
         });
         look::hairline(ui);
         // No run of a check carries a time.
@@ -683,11 +687,14 @@ fn left_off(
             look::row::tools(ui, |ui| {
                 row_head(ui, Icon::File, l.t("Open pages", "Otwarte strony"));
                 for (place, open) in pages.open.iter().enumerate() {
-                    ui.push_id(place, |ui| page_link(ui, l, w, open, &mut next));
+                    // The words of its tab: the two name one thing.
+                    let words = super::workbench_navigation::tab_label(l, w, &pages.open, open);
+                    ui.push_id(place, |ui| {
+                        page_link(ui, open, &example_said(l, open, words), &mut next)
+                    });
                 }
             });
         }
-        ui.weak(format!("{}/{}", w.manifest.lab_id, w.manifest.solution_id));
         next
     })
 }
@@ -699,8 +706,8 @@ fn recent(ui: &mut Ui, l: Lang, w: &SolutionView, pages: &[Page]) -> Option<(Pag
     look::card(ui, Some(Icon::Clock), title, None, |ui| {
         if pages.is_empty() {
             ui.weak(l.t(
-                "No page has been opened yet",
-                "Nie otwarto jeszcze żadnej strony",
+                "No page you opened yourself yet",
+                "Nie otwarto jeszcze samodzielnie żadnej strony",
             ));
         }
         let mut next = None;

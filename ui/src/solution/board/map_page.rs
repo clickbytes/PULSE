@@ -165,6 +165,9 @@ struct Chosen {
     only: bool,
 }
 
+/// The height of the row above the drawing: that of the choice of maps.
+const ROW: f32 = 31.0;
+
 /// The two maps and the switch, when there is a drawing, and the way to the history.
 fn toolbar(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, drawn: bool) -> Chosen {
     let l = b.l;
@@ -174,41 +177,54 @@ fn toolbar(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, drawn: bool)
         affects: ui.data(|data| data.get_temp(id)).unwrap_or_default(),
         only: ui.data(|data| data.get_temp(beside)).unwrap_or_default(),
     };
-    look::row::tools(ui, |ui| {
-        if drawn {
-            let maps = [
-                l.t("Results and data", "Wyniki i dane"),
-                l.t("What affects what", "Co na co wpływa"),
-            ];
-            if let Some(picked) = look::segmented(ui, &maps, usize::from(chosen.affects)) {
-                chosen.affects = picked == 1;
-                ui.data_mut(|data| data.insert_temp(id, chosen.affects));
-            }
-            let words = if chosen.only {
-                l.t("Show all", "Pokaż wszystko")
-            } else {
-                l.t("Direct neighbours only", "Tylko bezpośrednie sąsiedztwo")
-            };
-            if look::toggle_button(ui, words, chosen.only).clicked() {
-                chosen.only = !chosen.only;
-                ui.data_mut(|data| data.insert_temp(beside, chosen.only));
-            }
-        }
-        // The claim page offers the history on the same condition: the experiment has one.
-        if experiment.history.is_some() {
-            let words = l.t("History of this claim", "Historia tej tezy");
-            let response = look::button_with_icon(
-                ui,
-                crate::icons::Icon::Clock,
-                words,
-                look::ButtonStyle::Soft,
-            );
-            if response.clicked() {
-                let location = claim_compare::location(experiment);
-                let page = Page::Workspace(PageKind::History, location);
-                b.page_out = Some((page, response.id));
-            }
-        }
+    // The switch stands at the right edge; the two maps and the history before it.
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = ROW;
+        look::row::strip_with_end(
+            ui,
+            |ui| {
+                if drawn {
+                    let maps = [
+                        l.t("Results and data", "Wyniki i dane"),
+                        l.t("What affects what", "Co na co wpływa"),
+                    ];
+                    let on = usize::from(chosen.affects);
+                    if let Some(picked) = look::segmented(ui, &maps, on) {
+                        chosen.affects = picked == 1;
+                        ui.data_mut(|data| data.insert_temp(id, chosen.affects));
+                    }
+                }
+                // The claim page offers the history on the same condition: the experiment has one.
+                if experiment.history.is_some() {
+                    let words = l.t("History of this claim", "Historia tej tezy");
+                    let response = look::button_with_icon(
+                        ui,
+                        crate::icons::Icon::Clock,
+                        words,
+                        look::ButtonStyle::Soft,
+                    );
+                    if response.clicked() {
+                        let location = claim_compare::location(experiment);
+                        let page = Page::Workspace(PageKind::History, location);
+                        b.page_out = Some((page, response.id));
+                    }
+                }
+            },
+            |ui| {
+                if !drawn {
+                    return;
+                }
+                let words = if chosen.only {
+                    l.t("Show all", "Pokaż wszystko")
+                } else {
+                    l.t("Direct neighbours only", "Tylko bezpośrednie sąsiedztwo")
+                };
+                if look::toggle_button(ui, words, chosen.only).clicked() {
+                    chosen.only = !chosen.only;
+                    ui.data_mut(|data| data.insert_temp(beside, chosen.only));
+                }
+            },
+        );
     });
     chosen
 }

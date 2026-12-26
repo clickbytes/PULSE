@@ -120,46 +120,66 @@ pub(super) fn panel(
         .unwrap_or_default();
     // The stack reaches the edges of the panel; what stands in it brings its own inset.
     ui.spacing_mut().item_spacing.y = 0.0;
+    ui.add_space(6.0);
     look::stack::words(ui, |ui| example(ui, l));
-    if waiting(ui, w, &loc.node) {
-        look::stack::words(ui, |ui| {
-            ui.colored_label(
-                theme::AMBER(),
-                l.t("1 needs your decision", "1 wymaga Twojej decyzji"),
-            )
-        });
-    }
-    look::stack::words(ui, |ui| ui.strong(demo.next_step(l)));
-    look::stack::words(ui, |ui| {
-        ui.label(l.t(
-            "A and B · finished above the 0.2% limit",
-            "A i B · zakończone powyżej progu 0,2%",
-        ))
-    });
-    if demo.note.is_some() {
-        look::stack::words(ui, |ui| {
-            ui.label(l.t(
-                "Your note about A and B · saved",
-                "Twoja notatka o A i B · zapisana",
-            ))
-        });
-        if !demo.measured {
-            look::stack::words(ui, |ui| {
-                ui.label(l.t(
-                    "C · planned, starts next",
-                    "C · zaplanowany, ruszy następny",
-                ))
-            });
-        }
-    }
-    if demo.measured {
-        look::stack::words(ui, |ui| {
-            ui.label(l.t("C · example result 0.08%", "C · przykładowy wynik 0,08%"))
-        });
-    }
     let open = look::stack::words(ui, |ui| {
         widgets::reveal_focus(ui.button(l.t("Compare the experiments", "Porównaj eksperymenty")))
     });
+    let ai = l.t("AI", "AI");
+    let needs = waiting(ui, w, &loc.node).then(|| {
+        (
+            l.t("1 needs your decision", "1 wymaga Twojej decyzji"),
+            Ink::Amber,
+        )
+    });
+    entry(ui, l, Icon::History, demo.next_step(l), ai, needs);
+    entry(
+        ui,
+        l,
+        Icon::Check,
+        l.t(
+            "A and B · finished above the 0.2% limit",
+            "A i B · zakończone powyżej progu 0,2%",
+        ),
+        ai,
+        Some((l.t("Over the limit", "Powyżej progu"), Ink::Rose)),
+    );
+    if demo.note.is_some() {
+        entry(
+            ui,
+            l,
+            Icon::Enter,
+            l.t(
+                "Your note about A and B · saved",
+                "Twoja notatka o A i B · zapisana",
+            ),
+            l.t("You", "Ty"),
+            None,
+        );
+        if !demo.measured {
+            entry(
+                ui,
+                l,
+                Icon::Play,
+                l.t(
+                    "C · planned, starts next",
+                    "C · zaplanowany, ruszy następny",
+                ),
+                ai,
+                Some((l.t("Planned", "Zaplanowany"), Ink::Amber)),
+            );
+        }
+    }
+    if demo.measured {
+        entry(
+            ui,
+            l,
+            Icon::Check,
+            l.t("C · example result 0.08%", "C · przykładowy wynik 0,08%"),
+            ai,
+            Some((l.t("Within the limit", "W granicy"), Ink::Green)),
+        );
+    }
     if restore_focus {
         open.request_focus();
         open.scroll_to_me(None);
@@ -176,6 +196,29 @@ pub(super) fn panel(
             open.id,
         )
     })
+}
+
+/// One row of the panel, as the other bottom lists draw theirs: a sign and the words, then who,
+/// the state and the mark of an example at the right.
+fn entry(ui: &mut Ui, l: Lang, icon: Icon, words: &str, who: &str, state: Option<(&str, Ink)>) {
+    look::stack::words(ui, |ui| {
+        look::row::line(
+            ui,
+            |ui| {
+                let size = egui::vec2(14.0, 14.0);
+                let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                crate::icons::paint(ui, icon, rect, crate::theme::TEXT_3());
+                ui.label(words);
+            },
+            |ui| {
+                look::pill(ui, l.t("example only", "tylko przykład"), Ink::Amber);
+                if let Some((state, ink)) = state {
+                    look::pill(ui, state, ink);
+                }
+                ui.weak(who);
+            },
+        );
+    });
 }
 
 pub(super) fn page(ui: &mut Ui, l: Lang, w: &SolutionView, loc: &Location) {
@@ -244,10 +287,12 @@ fn followups(ui: &mut Ui, l: Lang, demo: &mut Demo) {
         widths.push(Width::Share(1.0));
     }
     let measured = demo.measured;
+    let room = (ui.available_width() - 18.0 * (widths.len() - 1) as f32) / widths.len() as f32;
+    let head = head_height(ui, &headings(l)[..widths.len()], room);
     // Not `ui.columns`: it justifies, and the words get stretched apart.
     look::columns::columns(ui, &widths, 18.0, |ui, column| match column {
-        2 => experiment_c(ui, l, measured),
-        _ => measured_pair(ui, l, column == 0),
+        2 => experiment_c(ui, l, measured, head),
+        _ => measured_pair(ui, l, column == 0, head),
     });
     if !asks {
         decision(ui, l, demo, owner);
@@ -300,24 +345,72 @@ fn decision(ui: &mut Ui, l: Lang, demo: &mut Demo, owner: egui::Id) {
     }
 }
 
-fn measured_pair(ui: &mut Ui, l: Lang, first: bool) {
+const HEAD_PAD_X: f32 = 15.0;
+const HEAD_ICON: f32 = 17.0;
+const HEAD_GAP: f32 = 8.0;
+const HEAD_SIZE: f32 = 13.0;
+
+fn headings(l: Lang) -> [&'static str; 3] {
+    [
+        l.t("A · Measure S013 again", "A · Zmierz ponownie S013"),
+        l.t(
+            "B · Measure the neighbouring points",
+            "B · Zmierz sąsiednie punkty",
+        ),
+        l.t(
+            "C · Measure the baseline first",
+            "C · Najpierw zmierz linię odniesienia",
+        ),
+    ]
+}
+
+/// The height the tallest heading takes, so that the rows under the headings line up.
+fn head_height(ui: &Ui, headings: &[&str], column: f32) -> f32 {
+    // Columns this narrow stand under each other, so no heading has a neighbour to line up with.
+    if column < 160.0 {
+        return 30.0;
+    }
+    let room = (column - 2.0 * HEAD_PAD_X - HEAD_ICON - HEAD_GAP).max(0.0);
+    headings.iter().fold(30.0, |tallest: f32, words| {
+        let font = look::font(HEAD_SIZE, true);
+        let galley = ui
+            .painter()
+            .layout((*words).to_owned(), font, crate::theme::TEXT(), room);
+        tallest.max(galley.size().y)
+    })
+}
+
+/// An experiment as a card whose head is `height` tall whatever its words take.
+fn experiment(ui: &mut Ui, heading: &str, height: f32, add: impl FnOnce(&mut Ui)) {
+    let margin = egui::Margin::symmetric(HEAD_PAD_X as i8, 5);
+    egui::Frame::new().inner_margin(margin).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        ui.set_min_height(height);
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = HEAD_GAP;
+            let size = egui::vec2(HEAD_ICON, HEAD_ICON);
+            let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+            crate::icons::paint(ui, Icon::Flask, rect, crate::theme::ACCENT_TEXT());
+            let words = look::text(heading, HEAD_SIZE, true).color(crate::theme::TEXT());
+            ui.add(egui::Label::new(words).wrap());
+        });
+    });
+    look::hairline(ui);
+    ui.vertical(add);
+}
+
+fn measured_pair(ui: &mut Ui, l: Lang, first: bool, head: f32) {
+    let [a, b, _] = headings(l);
     let (heading, points, largest) = if first {
         (
-            l.t("A · Measure S013 again", "A · Zmierz ponownie S013"),
+            a,
             l.t("S013, three times", "S013, trzy razy"),
             l.t("0.35%", "0,35%"),
         )
     } else {
-        (
-            l.t(
-                "B · Measure the neighbouring points",
-                "B · Zmierz sąsiednie punkty",
-            ),
-            "S012, S013, S014",
-            l.t("0.34%", "0,34%"),
-        )
+        (b, "S012, S013, S014", l.t("0.34%", "0,34%"))
     };
-    look::card(ui, Some(Icon::Flask), heading, None, |ui| {
+    experiment(ui, heading, head, |ui| {
         verdict(ui, l, l.t("Over the limit", "Powyżej progu"), Ink::Rose);
         ui.label(if first {
             l.t(
@@ -353,12 +446,8 @@ fn fact(ui: &mut Ui, name: &str, value: &str) {
     look::key_value(ui, name, value, |_| {});
 }
 
-fn experiment_c(ui: &mut Ui, l: Lang, measured: bool) {
-    let heading = l.t(
-        "C · Measure the baseline first",
-        "C · Najpierw zmierz linię odniesienia",
-    );
-    look::card(ui, Some(Icon::Flask), heading, None, |ui| {
+fn experiment_c(ui: &mut Ui, l: Lang, measured: bool, head: f32) {
+    experiment(ui, headings(l)[2], head, |ui| {
         if measured {
             verdict(ui, l, l.t("Within the limit", "W granicy"), Ink::Green);
         } else {

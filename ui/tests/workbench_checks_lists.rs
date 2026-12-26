@@ -589,13 +589,17 @@ fn the_log_starts_with_its_rows_and_draws_the_calculations_before_the_rest() {
     let file = first_under(&h, "Log", "Read manifest.json · seed-grid");
     let lab = first_under(&h, "Log", "Read the lab file");
     assert!(file.top() < check.top());
+    // The row of a check is a sentence; its fields are not in it.
+    let coarse = "Checked seed-grid · view coarse";
+    assert_eq!(under(&h, "Log", coarse).len(), 1);
+    assert!(under(&h, "Log", "rule: ").is_empty());
     assert!(check.top() < lab.top());
 
     // In the fold the rows stand as they were collected: the lab file first.
     enter_under(&mut h, "Log", SOURCES);
     let listed = under(&h, "Log", "Read the lab file");
     let calculated = under(&h, "Log", "Calculated seed-grid · coarse");
-    assert_eq!((listed.len(), calculated.len()), (2, 2));
+    assert_eq!((listed.len(), calculated.len()), (2, 1));
     let lower = |rects: &[Rect]| rects.iter().map(Rect::top).fold(0.0, f32::max);
     assert!(lower(&listed) < lower(&calculated));
 }

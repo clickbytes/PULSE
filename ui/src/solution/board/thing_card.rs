@@ -122,6 +122,9 @@ fn card(
     hover_card::show(ui, &head, |ui| {
         egui::ScrollArea::vertical()
             .max_height(height)
+            // The area keeps the size of its first pass: without this a card that turns out
+            // taller would stay that short and cut its last row.
+            .min_scrolled_height(height)
             .show(ui, |ui| body(ui, l, w, target, content))
             .inner
     })

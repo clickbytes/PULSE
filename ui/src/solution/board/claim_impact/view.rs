@@ -50,7 +50,7 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
     body(b, ui, key, impact);
 }
 
-/// What the page is for, the range, everything it would touch, then the two ways on.
+/// What the page is for, the range, the two ways on, then everything it would touch.
 fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, impact: &Impact) {
     let l = b.l;
     let s = &impact.summary;
@@ -67,9 +67,14 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, impact: &Impact) {
         )
     ));
     ui.weak(&s.statement);
+    // The ways on stand before the long list, so that they are on the first screen.
+    let narrower = l.t("The narrower range", "Węższy zakres");
+    part(ui, narrower, icons::of(Thing::Data));
     let chosen = range_fields(ui, l, impact);
-    rows(b, ui, key, impact, chosen);
     buttons(b, ui, key, impact, chosen);
+    let touched = l.t("What it would touch", "Czego to dotyczy");
+    part(ui, touched, Icon::Relations);
+    rows(b, ui, key, impact, chosen);
     let saved = l.t(
         "Inputs of saved checks",
         "Dane wejściowe zapisanych sprawdzeń",
@@ -82,6 +87,12 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, impact: &Impact) {
         look::card(ui, None, same, None, |ui| shared(ui, l, impact));
     }
     mentioned(b, ui, impact);
+}
+
+/// A heading of the page, listed under "On this page".
+fn part(ui: &mut Ui, title: &str, icon: Icon) {
+    section(ui, title, icon);
+    look::label(ui, title);
 }
 
 fn buttons(
@@ -141,6 +152,10 @@ fn mentioned(b: &mut Board<'_>, ui: &mut Ui, impact: &Impact) {
         ("mentions", &s.node, &s.alias),
         || claim_page::mentions(w, &s.node, &s.alias),
     );
+    if !mentions.is_empty() {
+        let records = l.t("Records that name it", "Zapisy, które ją wymieniają");
+        part(ui, records, Icon::Evidence);
+    }
     let pages = widgets::page(ui, l, "claim-impact-mentions", mentions.len());
     for key in &mentions[pages] {
         let Some(doc) = w.view.documents.get(key) else {

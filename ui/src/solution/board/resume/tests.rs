@@ -485,7 +485,7 @@ fn a_lab_never_opened_says_nothing_is_recorded() {
     open_manifest(&mut studio, seed());
     let temp = tempfile::tempdir().unwrap();
     let h = restarted_on_start(temp.path(), studio);
-    h.get_by_label("No page has been opened yet");
+    h.get_by_label("No page you opened yourself yet");
 }
 
 #[test]

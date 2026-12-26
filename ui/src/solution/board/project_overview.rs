@@ -203,7 +203,8 @@ fn overview(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<(Pa
             .iter()
             .copied()
             .filter(|(_, doc)| doc.kind == "decisions"),
-    ) {
+    ) && !missing_folder::unreadable(w, project)
+    {
         ui.weak(l.t(
             "No decision records in this read",
             "Brak rekordów decyzji w tym odczycie",
@@ -285,7 +286,6 @@ impl Links<'_> {
                 ui.weak(l.t("Research question", "Pytanie badawcze"));
                 self.target(ui, &question.id, TreeTarget::Question(reference.id.clone()));
             });
-            ui.label(&question.text);
         }
         if let Some(exp) = exp {
             let claim = workbench::ClaimKey::new(exp);
@@ -293,7 +293,6 @@ impl Links<'_> {
                 ui.weak(PageKind::Claim.title(l));
                 self.page(ui, &claim.label(), Page::Claim(claim));
             });
-            ui.label(&exp.evaluation.claim.text);
             ui.horizontal_wrapped(|ui| {
                 ui.weak(PageKind::Formula.title(l));
                 self.page(
@@ -311,9 +310,6 @@ impl Links<'_> {
                 TreeTarget::Experiment(reference.id.clone()),
             );
         });
-        if let Some(protocol) = note.and_then(|note| note.protocol.as_ref()) {
-            ui.label(&protocol.description);
-        }
         let Some(exp) = exp else {
             look::notice(
                 ui,
@@ -321,8 +317,12 @@ impl Links<'_> {
                 "",
                 l.t("Experiment unavailable", "Eksperyment niedostępny"),
             );
-            if let Some(reason) = w.view.experiment_problems.get(&reference.id) {
-                ui.label(reason);
+            // Where a folder is missing the notice at the top of the page has said why.
+            let reason = w.view.experiment_problems.get(&reference.id);
+            if let Some(reason) =
+                reason.filter(|_| !missing_folder::folder_missing(w, &reference.node))
+            {
+                missing_folder::said_by_system(ui, l, reason);
             }
             return;
         };

@@ -93,9 +93,18 @@ fn item(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, follows: bool) {
         }
         TreeTarget::Binding(..) | TreeTarget::File(..) => sources::intro(b, ui, target, &data),
         TreeTarget::Finding(key, finding) => about_finding(b, ui, target, &data, key, finding),
+        TreeTarget::Experiment(id) if w.view.experiments.contains_key(id) => {
+            about_experiment(b, ui, target, &data, id);
+        }
         _ => about(b, ui, target, &data, follows),
     }
     match target {
+        // The data set of one file has the rows of that file.
+        TreeTarget::Dataset(id) => {
+            if let Some(exp) = w.view.experiments.get(id) {
+                sources::file(ui, l, w, &exp.node, &exp.repo, &exp.dataset.path);
+            }
+        }
         TreeTarget::Binding(project, repo, root) => {
             sources::folder(ui, l, w, project, repo, root);
         }
@@ -118,12 +127,12 @@ fn item(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, follows: bool) {
             });
         }
     }
+    // The lab and a project lead on the same whether chosen in the tree or followed.
+    sources::followed_actions(b, ui, target);
     if !follows {
         if let Some((target, action, _)) = draw_actions(ui, l, w, target) {
             b.detail_action = Some((target, action));
         }
-    } else {
-        sources::followed_actions(b, ui, target);
     }
 }
 
@@ -145,6 +154,17 @@ fn folded_lines(w: &SolutionView, target: &TreeTarget, data: &Details) -> Vec<St
             !(line.starts_with("No known use") || line.starts_with("Brak znanego użycia"))
         };
         lines.extend(data.summary.iter().filter(said).cloned());
+    }
+    if let TreeTarget::Experiment(id) = target {
+        if let Some(exp) = w.view.experiments.get(id) {
+            let protocol = experiment_ref(w, id)
+                .and_then(|reference| reference.lineage.as_ref())
+                .and_then(|note| note.protocol.as_ref());
+            if let Some(protocol) = protocol {
+                lines.push(format!("{}@{}", protocol.id, protocol.revision));
+            }
+            lines.push(exp.evaluation.method.id().to_owned());
+        }
     }
     if !shows_source(target) {
         lines.extend(data.source.iter().cloned());
@@ -369,7 +389,16 @@ fn about_finding(
     let naming = names::naming(w, target);
     let title = l.t("About this item", "O tym elemencie");
     view_pane::show_words(ui, "details-about", title, None, true, |ui| {
-        strong(ui, naming.name.unwrap_or(&data.title));
+        // Without a written name the result is told as its page tells it.
+        let run = key.resolve(w).and_then(|exp| {
+            lineage::experiment_runs(exp)
+                .find(|(run, _)| run.finding == finding)
+                .map(|(run, _)| (exp, run))
+        });
+        match (naming.name, run) {
+            (None, Some((exp, run))) => lineage::finding_words(ui, l, exp, run),
+            (name, _) => strong(ui, name.unwrap_or(&data.title)),
+        }
         if let Some(words) = naming.summary {
             ui.label(words);
         }
@@ -413,6 +442,46 @@ fn about_finding(
     });
 }
 
+/// An experiment as rows: what it checks, by which rule and how often it was run.
+fn about_experiment(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, id: &str) {
+    let (l, w) = (b.l, b.w);
+    let naming = names::naming(w, target);
+    let title = l.t("About this item", "O tym elemencie");
+    view_pane::show_words(ui, "details-about", title, None, true, |ui| {
+        strong(ui, naming.name.unwrap_or(&data.title));
+        if let Some(words) = naming.summary {
+            ui.label(words);
+        }
+        if let Some(status) = &data.status {
+            ui.label(status);
+        }
+        if let Some((_, question)) = question(w, id) {
+            ui.label(&question.text);
+        }
+        let protocol = experiment_ref(w, id)
+            .and_then(|reference| reference.lineage.as_ref())
+            .and_then(|note| note.protocol.as_ref());
+        if let Some(protocol) = protocol {
+            weak(ui, protocol.description.clone());
+        }
+        let Some(exp) = w.view.experiments.get(id) else {
+            return;
+        };
+        let evaluation = &exp.evaluation;
+        let rule = versions::criterion(l, evaluation.method, evaluation.threshold);
+        look::key_value(ui, l.t("Rule", "Reguła"), &rule, |_| {});
+        let runs = lineage::experiment_runs(exp).count();
+        if runs > 0 {
+            let value = format!("{runs}, {}", l.t("only described", "tylko opisane"));
+            look::key_value(ui, l.t("Runs", "Przebiegi"), &value, |_| {});
+        }
+        if naming.name.is_some() {
+            let key = l.t("Name in the lab file", "Nazwa w pliku laboratorium");
+            look::key_value(ui, key, id, |_| {});
+        }
+    });
+}
+
 fn weak(ui: &mut Ui, words: impl Into<String>) {
     ui.add(egui::Label::new(egui::RichText::new(words).color(theme::TEXT_2())).wrap());
 }
@@ -449,6 +518,12 @@ fn about(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, fo
         }
         if let Some(status) = &data.status {
             ui.label(status);
+        }
+        if let TreeTarget::Dataset(id) = target {
+            if let Some(exp) = w.view.experiments.get(id) {
+                let path = &exp.dataset.path;
+                weak(ui, path.rsplit('/').next().unwrap_or(path));
+            }
         }
         let lines = if shown { 0 } else { 4 };
         let said = named + usize::from(text.is_some());
@@ -513,11 +588,7 @@ fn glance(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, f
                 project_status::show(ui, l, w, b.start_changes, node);
             }
             if let Some(status) = &data.status {
-                if status == "unmapped" {
-                    ui.label(l.t("Source is not mapped", "Źródło bez mapowania"));
-                } else {
-                    ui.label(status);
-                }
+                ui.label(status);
             }
             for line in data.summary.iter().skip(1).take(3) {
                 weak(ui, line);

@@ -85,13 +85,38 @@ pub(super) fn show(
     );
     for &(label, linked, action) in &links[range] {
         match (target, linked) {
+            (TreeTarget::Experiment(_), TreeTarget::Question(id)) => {
+                let name = format!(
+                    "{} {}",
+                    l.t("Question", "Pytanie"),
+                    question(w, id).map_or(id.as_str(), |(_, held)| held.id.as_str())
+                );
+                let verb = l.t("answers", "odpowiada na");
+                line(ui, verb, &name, linked.clone(), &mut picked);
+            }
+            (TreeTarget::Experiment(_), TreeTarget::Dataset(id)) => {
+                let name = data_set(l, w, id);
+                line(ui, l.t("uses", "używa"), &name, linked.clone(), &mut picked);
+            }
+            (TreeTarget::Experiment(_), TreeTarget::Claim(key)) => {
+                let name = key.resolve(w).map_or_else(
+                    || label.clone(),
+                    |exp| {
+                        let claim = &exp.evaluation.claim;
+                        format!(
+                            "{} {}, {} {}",
+                            l.t("Claim", "Teza"),
+                            claim.alias,
+                            l.t("version", "wersja"),
+                            claim.revision
+                        )
+                    },
+                );
+                let verb = l.t("checks", "sprawdza");
+                line(ui, verb, &name, linked.clone(), &mut picked);
+            }
             (TreeTarget::File(..), TreeTarget::Dataset(id)) => {
-                let alias = w
-                    .view
-                    .experiments
-                    .get(id)
-                    .map_or(id.as_str(), |exp| exp.evaluation.dataset.alias.as_str());
-                let name = format!("{} {alias}", l.t("Data set", "Zbiór danych"));
+                let name = data_set(l, w, id);
                 line(ui, l.t("is", "to"), &name, linked.clone(), &mut picked);
             }
             (TreeTarget::Study(_), TreeTarget::Binding(_, repo, root)) => {
@@ -110,6 +135,15 @@ pub(super) fn show(
         }
     }
     picked
+}
+
+fn data_set(l: Lang, w: &SolutionView, id: &str) -> String {
+    let alias = w
+        .view
+        .experiments
+        .get(id)
+        .map_or(id, |exp| exp.evaluation.dataset.alias.as_str());
+    format!("{} {alias}", l.t("Data set", "Zbiór danych"))
 }
 
 /// The kind of link in quiet words, then where it leads; the link is read with both.

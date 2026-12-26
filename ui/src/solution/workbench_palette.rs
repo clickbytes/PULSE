@@ -571,11 +571,14 @@ impl Palette {
             .map(|(_, shortcut)| keys_worded(ui.ctx(), shortcut))
             .collect();
         let help_keys = keys_worded(ui.ctx(), &KeyboardShortcut::new(Modifiers::NONE, Key::F1));
-        // 442 holds seventeen rows.
-        let height = (ui.ctx().content_rect().height() * 0.56).clamp(70.0, 442.0);
+        // Whole rows only, so the list never ends in half a row; 442 holds seventeen.
+        let room = (ui.ctx().content_rect().height() * 0.56).min(442.0);
+        let height = (room / palette_list::ROW).floor().max(2.0) * palette_list::ROW;
         ui.add_space(2.0);
         egui::ScrollArea::vertical()
             .max_height(height)
+            // The area of a dialog starts 400 high, which would cut the list between two rows.
+            .min_scrolled_height(height)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 for (index, item) in results.into_iter().enumerate() {

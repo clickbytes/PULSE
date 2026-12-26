@@ -458,6 +458,22 @@ fn beside<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         .inner
 }
 
+/// The check of one view in one sentence, with the result as the Checks panel words it.
+pub(super) fn view_sentence(l: Lang, experiment: &Experiment, view: &str) -> Option<String> {
+    let mut rows = Vec::new();
+    recomputed(experiment, &mut rows);
+    let row = rows
+        .into_iter()
+        .find(|row| row.view.as_deref() == Some(view))?;
+    Some(format!(
+        "{} {} · {} {view}: {}",
+        l.t("Checked", "Sprawdzono"),
+        experiment.id,
+        l.t("view", "widok"),
+        row.result(l)
+    ))
+}
+
 pub(super) fn show_results(b: &mut Board<'_>, ui: &mut Ui) {
     results::show(b, ui);
 }
@@ -505,8 +521,10 @@ fn check_again(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
 /// One line of counts: the files, the local database, then what was never run.
 fn totals_words(b: &Board<'_>, rows: &[Row]) -> String {
     let l = b.l;
+    // The status bar counts the whole lab; this line says which part it counts.
     let mut words = format!(
-        "{}: {}",
+        "{} · {}: {}",
+        b.title(&b.scope_node),
         l.t("Recomputed from the files", "Przeliczone z plików"),
         tally(l, rows.iter().filter(|row| row.local.is_none()))
     );
@@ -537,6 +555,8 @@ struct Declared {
     experiment: String,
     kind: Kind,
     name: String,
+    /// The state in the words of a check; `detail` adds why.
+    word: &'static str,
     detail: String,
     sign: (Sign, Ink),
     page: Option<Page>,
@@ -550,11 +570,12 @@ fn declared_lines(b: &Board<'_>, rows: &[Row]) -> Vec<Declared> {
             continue;
         }
         let claim = &experiment.evaluation.claim;
-        let line = |kind, name, detail, sign, page| Declared {
+        let line = |kind, name, word, detail, sign, page| Declared {
             node: experiment.node.clone(),
             experiment: experiment.id.clone(),
             kind,
             name,
+            word,
             detail,
             sign,
             page,
@@ -581,6 +602,7 @@ fn declared_lines(b: &Board<'_>, rows: &[Row]) -> Vec<Declared> {
                     l.t("version", "wersja"),
                     older.revision
                 ),
+                Status::Unavailable.word(l),
                 l.t(
                     "Cannot be calculated: no limit written for this version",
                     "Nie da się policzyć: dla tej wersji nie zapisano granicy",
@@ -611,6 +633,7 @@ fn declared_lines(b: &Board<'_>, rows: &[Row]) -> Vec<Declared> {
                         l.t("tested by claim", "sprawdza ją teza"),
                         claim.alias
                     ),
+                    Status::NotRun.word(l),
                     Status::NotRun.word(l).into(),
                     Status::NotRun.sign(),
                     None,
@@ -627,6 +650,7 @@ fn declared_lines(b: &Board<'_>, rows: &[Row]) -> Vec<Declared> {
                     l.t("view", "widok"),
                     run.view
                 ),
+                l.t("only described", "tylko opisane"),
                 l.t("only described", "tylko opisane").into(),
                 (Sign::Declared, Ink::Muted),
                 Some(Page::Run(workbench::ClaimKey::new(experiment), target)),
@@ -646,21 +670,27 @@ fn declared_line(
     name: &str,
 ) {
     let label = format!("{name} · {}", line.detail);
+    // The tree is narrow: the name stands whole, and why is read on hover.
+    let tree = panel == Panel::Checks;
+    let detail = if tree { line.word } else { &line.detail };
     let item = CheckItem {
         level,
         open: None,
         sign: Some(line.sign),
         name,
         kind: "",
-        detail: &line.detail,
+        detail,
         label: &label,
         selected: false,
         acts: line.page.is_some(),
-        wrap: false,
+        wrap: tree,
     };
     let id = egui::Id::unique(("declared-check", panel as u8, index));
     let scope = egui::UiBuilder::new().scope_id(id);
-    let response = ui.scope_builder(scope, |ui| check_item(ui, &item)).inner;
+    let mut response = ui.scope_builder(scope, |ui| check_item(ui, &item)).inner;
+    if detail != line.detail {
+        response = response.on_hover_text(label.as_str());
+    }
     if let Some(page) = line.page.as_ref().filter(|_| response.clicked()) {
         b.page_out = Some((page.clone(), response.id));
         b.page_panel = Some(panel);

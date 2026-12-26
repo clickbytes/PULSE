@@ -17,7 +17,7 @@ const LINE: f32 = 22.;
 const PILL: f32 = 18.;
 const EDGE: f32 = 3.;
 /// The most the one-line note with "Close" takes.
-const NOTE: Vec2 = vec2(430., 40.);
+const NOTE: Vec2 = vec2(350., 34.);
 
 /// A part of the window that can be on screen.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -174,11 +174,17 @@ fn contents(ui: &mut Ui, l: Lang, parts: &[(PartId, Rect)]) -> bool {
     for (part, rect) in parts {
         strip(ui, l, *part, *rect, &mut taken);
     }
-    // The note stands over the top bar, which is out of use meanwhile, and covers no strip.
-    let top = pos2(screen.center().x - NOTE.x / 2., screen.top());
-    let close_box = place(screen, &taken, top, NOTE);
+    // The note stands at the right end of the line with the path of the page, above the strip of
+    // the page: nothing a person reads or uses is there. Without a page, the top right corner.
+    let corner = parts
+        .iter()
+        .find(|(part, _)| matches!(part, PartId::Page(_)))
+        .map_or(screen.right_top(), |(_, page)| page.right_top());
+    let wanted = corner - vec2(NOTE.x + PAD, NOTE.y);
+    let close_box = place(screen, &taken, wanted, NOTE);
     ui.scope_builder(egui::UiBuilder::new().max_rect(close_box), |ui| {
         egui::Frame::popup(ui.style())
+            .inner_margin(egui::Margin::symmetric(10, 3))
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.strong(l.t("Parts of the window", "Części okna"));
