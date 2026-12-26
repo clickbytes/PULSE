@@ -45,6 +45,17 @@ fn axis<'a>(declared: &'a DeclaredData, key: &str, places: &[(&str, f64)]) -> Op
     })
 }
 
+/// The declared name, value and unit of one point along the horizontal axis.
+pub(in crate::solution::board) fn across_at(
+    declared: &DeclaredData,
+    key: &str,
+    id: &str,
+) -> Option<String> {
+    let axis = axis(declared, key, &[(id, 0.0)])?;
+    let value = axis.values.first()?;
+    Some(format!("{} = {value} {}", axis.title, axis.unit))
+}
+
 /// Up to five points spread over the axis, each at its place with its declared value.
 fn ticks(axis: &Axis<'_>, places: &[(&str, f64)]) -> Vec<(f64, String)> {
     let (Some(&(_, first)), Some(&(_, last))) = (places.first(), places.last()) else {

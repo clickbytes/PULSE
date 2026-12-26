@@ -16,8 +16,8 @@ const GAP: f32 = 7.;
 const LINE: f32 = 22.;
 const PILL: f32 = 18.;
 const EDGE: f32 = 3.;
-/// The most the note with "Close" takes.
-const NOTE: Vec2 = vec2(260., 100.);
+/// The most the one-line note with "Close" takes.
+const NOTE: Vec2 = vec2(350., 34.);
 
 /// A part of the window that can be on screen.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -174,26 +174,35 @@ fn contents(ui: &mut Ui, l: Lang, parts: &[(PartId, Rect)]) -> bool {
     for (part, rect) in parts {
         strip(ui, l, *part, *rect, &mut taken);
     }
-    // The note stands as near the middle as it can without covering a strip.
-    let middle = Rect::from_center_size(screen.center(), NOTE);
-    let close_box = place(screen, &taken, middle.min, NOTE);
+    // The note stands at the right end of the line with the path of the page, above the strip of
+    // the page: nothing a person reads or uses is there. Without a page, the top right corner.
+    let corner = parts
+        .iter()
+        .find(|(part, _)| matches!(part, PartId::Page(_)))
+        .map_or(screen.right_top(), |(_, page)| page.right_top());
+    let wanted = corner - vec2(NOTE.x + PAD, NOTE.y);
+    let close_box = place(screen, &taken, wanted, NOTE);
     ui.scope_builder(egui::UiBuilder::new().max_rect(close_box), |ui| {
         egui::Frame::popup(ui.style())
+            .inner_margin(egui::Margin::symmetric(10, 3))
             .show(ui, |ui| {
-                ui.strong(l.t("Parts of the window", "Części okna"));
-                ui.label(l.t("Escape closes this.", "Esc zamyka ten widok."));
-                let close = crate::widgets::reveal_focus(ui.button(l.t("Close", "Zamknij")));
-                if ui.memory(|m| m.focused()).is_none() {
-                    close.request_focus();
-                }
-                close.clicked()
+                ui.horizontal_wrapped(|ui| {
+                    ui.strong(l.t("Parts of the window", "Części okna"));
+                    ui.label(l.t("Escape closes this.", "Esc zamyka ten widok."));
+                    let close = crate::widgets::reveal_focus(ui.button(l.t("Close", "Zamknij")));
+                    if ui.memory(|m| m.focused()).is_none() {
+                        close.request_focus();
+                    }
+                    close.clicked()
+                })
+                .inner
             })
             .inner
     })
     .inner
 }
 
-fn ink(context: Follows) -> Ink {
+pub(super) fn ink(context: Follows) -> Ink {
     match context {
         Follows::App => Ink::Muted,
         Follows::Lab => Ink::Blue,
@@ -252,6 +261,21 @@ fn flow(ui: &Ui, l: Lang, part: PartId, room: f32) -> Vec<Item> {
         .collect()
 }
 
+/// The height of a strip with these words.
+fn height_of(items: &[Item]) -> f32 {
+    let last = items.iter().map(|item| item.at.y).fold(0., f32::max);
+    last + LINE + 2. * EDGE
+}
+
+/// Keeps a row for the strip where the part begins, so that the strip covers nothing.
+pub(super) fn room(ui: &mut Ui, l: Lang, part: PartId) -> Rect {
+    let width = ui.available_width();
+    // `strip` shrinks the row by a point on each side before it wraps the words.
+    let height = height_of(&flow(ui, l, part, width - 2. - 2. * PAD));
+    ui.allocate_exact_size(vec2(width, height), Sense::hover())
+        .0
+}
+
 /// The strip along the head of a part. The full description comes on hover and on focus.
 fn strip(ui: &mut Ui, l: Lang, part: PartId, region: Rect, taken: &mut Vec<Rect>) {
     let screen = ui.ctx().content_rect();
@@ -264,8 +288,7 @@ fn strip(ui: &mut Ui, l: Lang, part: PartId, region: Rect, taken: &mut Vec<Rect>
         PartId::Rail => Vec::new(),
         _ => flow(ui, l, part, region.width() - 2. * PAD),
     };
-    let last = items.iter().map(|item| item.at.y).fold(0., f32::max);
-    let height = (last + LINE + 2. * EDGE).min(region.height());
+    let height = height_of(&items).min(region.height());
     let size = vec2(region.width(), height);
     let at = place(screen, taken, region.min, size);
     taken.push(at);

@@ -1,6 +1,11 @@
 //! The card beside a row: what exactly the thing is, without leaving the current page.
 use super::*;
-use crate::solution::look::{hover_card, Ink};
+use crate::solution::board::claim_compare as versions;
+use crate::solution::look::{
+    hover_card,
+    sign::{sign, Sign},
+    Ink,
+};
 use content::{collect, Card};
 use eframe::egui::Id;
 
@@ -12,6 +17,7 @@ mod tests;
 pub(super) use hover::attach;
 
 const LINKS: usize = 4;
+const SIGN: f32 = 12.0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum CardAction {
@@ -59,7 +65,23 @@ pub(super) fn facts(ui: &mut Ui, l: Lang, w: &SolutionView, page: &Page) {
             crate::solution::look::key_value(ui, key, value, |_| {});
         }
     }
-    if content.waits {
+    // The step of the history file behind the claim's status, when the file declares one.
+    let step = match &target {
+        TreeTarget::Claim(key) if content.waits => key.resolve(w).and_then(|experiment| {
+            let revision = experiment.evaluation.claim.revision;
+            versions::declared(experiment)
+                .and_then(|record| versions::latest_step(record, revision))
+        }),
+        _ => None,
+    };
+    if let Some(step) = step {
+        ui.weak(format!(
+            "{} {} · {}",
+            l.t("recorded at step", "zapisane w kroku"),
+            step.id,
+            l.t("needs your decision", "do Twojej decyzji")
+        ));
+    } else if content.waits {
         ui.weak(l.t("needs your decision", "do Twojej decyzji"));
     } else if content.described_only {
         ui.weak(l.t("only described", "tylko opisane"));
@@ -77,18 +99,32 @@ fn card(
     height: f32,
 ) -> Option<CardAction> {
     let name = content.name.as_deref().or(content.title.as_deref());
-    let kind = match name {
-        Some(_) => format!("{} {}", content.kind, content.id),
-        None => content.kind.to_owned(),
+    let (kind, title) = match target {
+        // A claim is headed by its short name and its code with the version.
+        TreeTarget::Claim(key) => {
+            let code = key.label().replace('@', " v");
+            let title = match name {
+                Some(name) => format!("{name} · {code}"),
+                None => code,
+            };
+            (content.kind.to_owned(), title)
+        }
+        _ => match name {
+            Some(name) => (format!("{} {}", content.kind, content.id), name.to_owned()),
+            None => (content.kind.to_owned(), content.id.clone()),
+        },
     };
     let head = hover_card::Head {
         kind: &kind,
-        title: name.unwrap_or(&content.id),
+        title: &title,
         ink: ink(target, content.warn),
     };
     hover_card::show(ui, &head, |ui| {
         egui::ScrollArea::vertical()
             .max_height(height)
+            // The area keeps the size of its first pass: without this a card that turns out
+            // taller would stay that short and cut its last row.
+            .min_scrolled_height(height)
             .show(ui, |ui| body(ui, l, w, target, content))
             .inner
     })
@@ -120,16 +156,8 @@ fn body(
             ui.strong(title);
         }
     }
-    match &content.summary {
-        Some(summary) => {
-            ui.label(summary);
-        }
-        None => {
-            ui.weak(l.t(
-                "No summary in plain words is written",
-                "Nie zapisano streszczenia prostymi słowami",
-            ));
-        }
+    if let Some(summary) = &content.summary {
+        ui.label(summary);
     }
     if let Some(revision) = content.written_for {
         ui.weak(format!(
@@ -140,34 +168,49 @@ fn body(
             )
         ));
     }
-    hover_card::pair(
-        ui,
-        l.t("Version", "Wersja"),
-        content
-            .version
-            .as_deref()
-            .unwrap_or_else(|| l.t("no version", "bez wersji")),
-        Ink::Text,
-    );
-    hover_card::pair(
-        ui,
-        l.t("Status", "Stan"),
-        content
-            .status
-            .as_deref()
-            .unwrap_or_else(|| l.t("none is written down", "nie zapisano")),
-        if content.warn && content.status.is_some() {
-            Ink::Amber
-        } else {
-            Ink::Text
-        },
-    );
-    if content.waits {
-        hover_card::badge(
+    let claim = matches!(target, TreeTarget::Claim(_));
+    // A claim's version stands in the head; a disagreeing result is its status, said once below.
+    if !claim {
+        hover_card::pair(
             ui,
-            l.t("needs your decision", "do Twojej decyzji"),
-            Ink::Claim,
+            l.t("Version", "Wersja"),
+            content
+                .version
+                .as_deref()
+                .unwrap_or_else(|| l.t("no version", "bez wersji")),
+            Ink::Text,
         );
+    }
+    let disagrees = claim && content.waits && content.warn;
+    if !disagrees {
+        hover_card::pair(
+            ui,
+            l.t("Status", "Stan"),
+            content
+                .status
+                .as_deref()
+                .unwrap_or_else(|| l.t("none is written down", "nie zapisano")),
+            if content.warn && content.status.is_some() {
+                Ink::Amber
+            } else {
+                Ink::Text
+            },
+        );
+    }
+    if claim && content.waits {
+        let words = if disagrees {
+            l.t(
+                "A result disagrees: needs your decision",
+                "Wynik się nie zgadza: do Twojej decyzji",
+            )
+        } else {
+            l.t("needs your decision", "do Twojej decyzji")
+        };
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(SIGN, SIGN), egui::Sense::hover());
+            sign(ui, rect, Sign::Tension, theme::ACCENT_TEXT());
+            ui.add(egui::Label::new(words).wrap());
+        });
     }
     if content.described_only {
         hover_card::badge(ui, l.t("only described", "tylko opisane"), Ink::Accent);
@@ -178,7 +221,9 @@ fn body(
             ui.label(words);
         }
     }
-    if !content.links.is_empty() {
+    // The cards of a claim and of a result stay short; their links are on their pages.
+    let short = claim || matches!(target, TreeTarget::Finding(..));
+    if !short && !content.links.is_empty() {
         ui.weak(l.t("Connected to", "Powiązane z"));
         for link in content.links.iter().take(LINKS) {
             ui.label(link);

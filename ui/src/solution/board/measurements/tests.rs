@@ -23,7 +23,7 @@ fn demo() -> Workspace {
 fn the_heading_names_the_file_the_data_set_and_its_size() {
     let w = demo();
     let (title, line) = heading(EN, &w.view.experiments["seed-grid"]);
-    assert_eq!(title, "Measurements · seed.csv");
+    assert_eq!(title, "seed.csv");
     assert_eq!(line, "Data set D-031 · 17 points · made-up test data");
 }
 

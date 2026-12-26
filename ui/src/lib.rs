@@ -61,6 +61,8 @@ pub struct PulseApp {
     /// The tab the dock last reported as focused, to notice clicks on tabs.
     last_dock_focus: TabId,
     reopen_research: bool,
+    /// The repository drawn in the frame of the lab window (`solution/repo`); off by default.
+    repo_frame: solution::repo::RepoFrame,
 }
 
 /// How often an idle window asks whether HEAD moved.
@@ -95,7 +97,18 @@ impl PulseApp {
             deferred: Vec::new(),
             last_dock_focus: Tab::Queue.into(),
             reopen_research: false,
+            repo_frame: Default::default(),
         }
+    }
+
+    /// Draws a plain repository in the new frame instead of the dock.
+    pub fn set_repo_frame(&mut self, on: bool) {
+        self.repo_frame.on = on;
+    }
+
+    /// The tabs in the middle of the new frame.
+    pub fn repo_tabs(&self) -> &[TabId] {
+        self.repo_frame.tabs()
     }
 
     /// Opens the window state from `state_path` (if any): repository, revision, selection,
@@ -147,6 +160,7 @@ impl PulseApp {
         } else {
             repo_path.as_deref()
         });
+        app.repo_frame.on = std::env::var_os("PULSE_NEW_FRAME").is_some_and(|v| v == "1");
         if let Some(prefs) = saved.layout.as_ref().and_then(|v| v.get("solutions")) {
             app.model.solution.restore(prefs);
         }
@@ -200,14 +214,22 @@ impl PulseApp {
                         note = Some((format!("saved window state not used: layout: {e}"), true))
                     }
                 }
+                if let Err(e) = app.repo_frame.restore(layout.get("repo_frame"), &app.model) {
+                    // Said only where the new frame is drawn; the old one does not use it.
+                    if app.repo_frame.on && !note.as_ref().is_some_and(|(_, error)| *error) {
+                        note = Some((e, true));
+                    }
+                }
             }
         }
         // The narrow dock is not serialized; seed its record tabs from the restored wide layout,
         // then carry the saved active tab into both layouts.
         app.sync_narrow_record_tabs();
-        if let Some((_, active)) = app.dock.find_active_focused() {
-            let active = active.clone();
-            app.focus_id(&active);
+        if !app.repo_frame.on {
+            if let Some((_, active)) = app.dock.find_active_focused() {
+                let active = active.clone();
+                app.focus_id(&active);
+            }
         }
         app.model.rescan_projects();
         if let Some((msg, err)) = note {
@@ -359,6 +381,9 @@ impl PulseApp {
                 "pinned": text(&self.model.projects.pinned),
             });
             l["solutions"] = self.model.solution.saved_value();
+            if let Some(frame) = self.repo_frame.saved_value() {
+                l["repo_frame"] = frame;
+            }
             l
         });
         (ui.to_value(), err)
@@ -456,6 +481,10 @@ impl PulseApp {
         }
         let mut out: Vec<Command> = Vec::new();
         self.handle_keys(&ctx, &mut out);
+        if self.repo_frame.on {
+            self.draw_repo(ui, t0, out);
+            return;
+        }
         let narrow_now = ctx.content_rect().width() < NARROW_WIDTH;
         self.apply_requests(Phase::FrameStart, narrow_now);
         self.model.want_outline = self.dock.find_kind(Tab::Explorer).is_some()

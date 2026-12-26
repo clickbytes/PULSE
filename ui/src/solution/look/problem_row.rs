@@ -21,6 +21,8 @@ pub(in crate::solution) struct ProblemRow<'a> {
     pub place: &'a str,
     pub badge: Option<Badge<'a>>,
     pub selected: bool,
+    /// Room kept at the right end, inside the row, for a button laid over it.
+    pub tail: f32,
 }
 
 pub(in crate::solution) fn problem_row(ui: &mut Ui, row: &ProblemRow<'_>) -> Response {
@@ -36,7 +38,7 @@ pub(in crate::solution) fn problem_row(ui: &mut Ui, row: &ProblemRow<'_>) -> Res
         .badge
         .as_ref()
         .map_or(0.0, |origin| badge_width(ui, origin.words) + GAP);
-    let room = width - pad - SIGN - GAP - RIGHT - origin_width;
+    let room = width - pad - SIGN - GAP - RIGHT - origin_width - row.tail;
     let lines = (row.selected && width_of(ui, row.message, font(TEXT, false)) > room)
         .then(|| wrapped(ui, row.message, font(TEXT, false), color, room));
     let line = tall(HEIGHT);
@@ -55,7 +57,7 @@ pub(in crate::solution) fn problem_row(ui: &mut Ui, row: &ProblemRow<'_>) -> Res
         row.ink.color(),
     );
     x += SIGN + GAP;
-    let mut right = rect.right() - RIGHT;
+    let mut right = rect.right() - RIGHT - row.tail;
     right -= origin_width;
     let mut whole = true;
     let message = match lines {
@@ -87,7 +89,7 @@ pub(in crate::solution) fn problem_row(ui: &mut Ui, row: &ProblemRow<'_>) -> Res
         badge(
             ui,
             response.id.with("origin"),
-            rect.right() - RIGHT,
+            rect.right() - RIGHT - row.tail,
             y,
             origin,
         );
@@ -137,6 +139,7 @@ mod tests {
                                 kind: Origin::Declared,
                             }),
                             selected: true,
+                            tail: 0.0,
                         },
                     );
                 });

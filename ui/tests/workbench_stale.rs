@@ -291,7 +291,13 @@ fn an_out_of_date_check_is_not_counted_as_current() {
         .query_all_by_label_contains("Local check database:")
         .find_map(|node| node.accesskit_node().value())
         .unwrap();
-    assert_eq!(summary, "Local check database: 1 × Out of date");
+    // The files, the database and what was never run share one line.
+    let database = summary
+        .split(" · Only")
+        .next()
+        .and_then(|line| line.find("Local check database:").map(|at| &line[at..]))
+        .unwrap();
+    assert_eq!(database, "Local check database: 1 × Out of date");
 }
 
 #[test]

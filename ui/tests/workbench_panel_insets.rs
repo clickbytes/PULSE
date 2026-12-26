@@ -131,8 +131,8 @@ fn what_changed_has_a_head_from_edge_to_edge_and_its_body_stands_in() {
 
 #[test]
 fn checks_has_one_head_from_edge_to_edge_and_its_body_stands_in() {
-    let h = shown("Checks", "All checks");
-    spans_the_left_panel(in_left(&h, "All checks"));
+    let h = shown("Checks", "Results");
+    spans_the_left_panel(in_left(&h, "Results"));
     stands_in(in_left(&h, "Open local checks"), LEFT);
     // A line of the tree runs from edge to edge; its level is inside it (`.check-item`).
     let line = in_left(&h, "View fine · each point against the limit");

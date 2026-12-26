@@ -92,7 +92,9 @@ pub(super) fn build(w: &SolutionView) -> Vec<Node> {
             let mut files = BTreeMap::new();
             for (repo, root, mut binding) in project_bindings(w, node) {
                 let mut directory = Directory::default();
-                for (path, relative) in paths_in(w, repo, root) {
+                let mut listed: Vec<_> = paths_in(w, repo, root).collect();
+                listed.sort_by_cached_key(|(path, _)| rank(w, &node.id, repo, path));
+                for (path, relative) in listed {
                     let mut children = &mut directory;
                     let name = if let Some((ancestors, name)) = relative.rsplit_once('/') {
                         for component in ancestors.split('/') {
@@ -173,12 +175,7 @@ fn project_bindings<'a>(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .map(move |(repo, root)| {
-            let name = w
-                .manifest
-                .repositories
-                .iter()
-                .find(|r| r.id == repo)
-                .map_or(repo, |r| r.name.as_str());
+            let name = folder_name(w, repo);
             let title = if root == "." {
                 name.to_owned()
             } else {
@@ -191,6 +188,25 @@ fn project_bindings<'a>(
             node.summary = Some(format!("{repo}/{root}"));
             (repo, root, node)
         })
+}
+
+/// The name the lab file gives a folder. Where it only repeats the name of a project that uses
+/// the folder, its id tells the two apart.
+pub(super) fn folder_name<'a>(w: &'a SolutionView, repo: &'a str) -> &'a str {
+    let Some(found) = w.manifest.repositories.iter().find(|r| r.id == repo) else {
+        return repo;
+    };
+    let name = found.name.to_lowercase();
+    let repeats = w
+        .manifest
+        .uses(&found.id)
+        .into_iter()
+        .any(|(node, _)| node.name.to_lowercase() == name);
+    if repeats {
+        repo
+    } else {
+        &found.name
+    }
 }
 
 pub(super) fn binding_info<'a>(
@@ -238,6 +254,23 @@ pub(super) fn directory_status<'a>(
     path: &str,
 ) -> Option<SourceStatus<'a>> {
     is_bound(w, project, repo, path).then(|| scope_status(w, repo, path))
+}
+
+/// The order of files in a folder: what describes the data, the data, its history, the rest.
+fn rank(w: &SolutionView, project: &str, repo: &str, path: &str) -> u8 {
+    let of = |usage: &FileUse<'_>| match usage {
+        FileUse::ExperimentManifest(_) => 0,
+        FileUse::ExperimentDataset(_) => 1,
+        FileUse::ExperimentHistory(_) => 2,
+        FileUse::Document(_) | FileUse::DocumentData(_) => 3,
+    };
+    let first = file_uses(w, project, repo, path).iter().map(of).min();
+    first.unwrap_or(if unused(w, project, repo, path) { 4 } else { 3 })
+}
+
+/// Nothing in the project reads this file.
+pub(super) fn unused(w: &SolutionView, project: &str, repo: &str, path: &str) -> bool {
+    file_uses(w, project, repo, path).is_empty() && declared_keys(w, project, repo, path).is_empty()
 }
 
 /// How many files a bound folder holds, and how many of them the project reads.

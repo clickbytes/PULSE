@@ -95,7 +95,7 @@ fn every_line_of_a_recorded_path_says_its_relation() {
     h.get_by_label("RUN-031 → F-042 · gave");
     h.get_by_label("RUN-041 → F-057 · gave");
     h.get_by_label("F-042 → C-017 · supports");
-    h.get_by_label("F-057 → C-017 · challenges");
+    h.get_by_label("F-057 → C-017 · disagrees");
 }
 
 #[test]
@@ -116,6 +116,27 @@ fn a_result_without_its_run_is_joined_to_the_data_by_a_line_with_no_word() {
     assert!(h.query_by_label_contains("→ F-042 · gave").is_none());
     h.get_by_label("F-042 → C-017 · supports");
     h.get_by_label("RUN-041 → F-057 · gave");
+}
+
+#[test]
+fn a_result_without_its_run_gets_no_line_in_what_affects_what() {
+    let mut w = demo();
+    let experiment = w.view.experiments.get_mut("seed-grid").unwrap();
+    let Some(HistoryProjection::Available(record)) = &mut experiment.history else {
+        panic!("missing history");
+    };
+    let run = record
+        .runs
+        .iter_mut()
+        .find(|run| run.finding == "F-042")
+        .unwrap();
+    run.view = "not in the data set".into();
+    let mut h = map_window(w, "seed-grid");
+    testkit::click(&mut h, "What affects what");
+    assert!(h.query_by_label_contains("D-031 → F-042").is_none());
+    h.get_by_label("D-031 → F-057 · through RUN-041");
+    // The result stays on the map, joined to the claim.
+    h.get_by_label("F-042 → C-017 · supports");
 }
 
 #[test]
@@ -277,7 +298,7 @@ fn neighbours_only_hides_data_runs_and_experiment() {
     ];
     const KEPT: [&str; 3] = [
         "F-042 → C-017 · supports",
-        "F-057 → C-017 · challenges",
+        "F-057 → C-017 · disagrees",
         "C-017 → H-03 · tests",
     ];
     let mut h = map_window(demo(), "seed-grid");

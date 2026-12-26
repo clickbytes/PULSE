@@ -23,6 +23,11 @@ pub(in crate::solution::board) fn described(ui: &mut Ui, l: Lang) {
     ));
 }
 
+/// Marks a place where nothing is written down.
+pub(in crate::solution::board) fn missing(ui: &mut Ui, l: Lang) {
+    look::origin(ui, Origin::Absent, l.t("missing", "brak"));
+}
+
 /// Marks what PULSE worked out itself from the data.
 pub(in crate::solution::board) fn calculated(ui: &mut Ui, l: Lang) {
     look::origin(ui, Origin::Computed, l.t("calculated", "obliczone")).on_hover_text(l.t(
@@ -67,6 +72,11 @@ pub(in crate::solution::board) fn status_ink(status: &str, disagrees: bool) -> I
 }
 
 const TITLE: f32 = 19.0;
+const HEAD_TITLE: f32 = 17.0;
+/// From this width the buttons of the head stand at its right edge.
+const HEAD_APART: f32 = 640.0;
+/// The size of a name and its value.
+const PAIR: f32 = 13.0;
 /// Under this width the two versions stand one after the other.
 const SIDE_BY_SIDE: f32 = 560.0;
 const SIDES: [Width; 2] = [Width::Share(1.), Width::Share(1.)];
@@ -85,22 +95,36 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
 fn head(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, comparison: &Comparison) {
     let (l, w) = (b.l, b.w);
     let current = comparison.current.revision;
-    look::row::tools(ui, |ui| {
+    let code = |ui: &mut Ui| {
         look::token(ui, &comparison.alias, Ink::Claim);
         ui.weak(l.t("comparison of versions", "porównanie wersji"));
-        let open = format!(
-            "{} {current}",
-            l.t("Open claim version", "Otwórz tezę, wersja")
-        );
-        link(b, ui, &open, Page::Claim(key.clone()));
-        if let Some(page) = consequences(w, key) {
-            let words = l.t(
-                "What if the claim is narrowed?",
-                "Co, jeśli teza zostanie zawężona?",
-            );
-            link(b, ui, words, page);
-        }
-    });
+    };
+    let open = format!(
+        "{} {current}",
+        l.t("Open claim version", "Otwórz tezę, wersja")
+    );
+    let narrow = l.t(
+        "What if the claim is narrowed?",
+        "Co, jeśli teza zostanie zawężona?",
+    );
+    let narrowed = consequences(w, key);
+    if ui.available_width() >= HEAD_APART {
+        look::row::strip_with_end(ui, code, |ui| {
+            // Drawn from the right edge, so the last one comes first.
+            if let Some(page) = narrowed {
+                link(b, ui, narrow, page);
+            }
+            link(b, ui, &open, Page::Claim(key.clone()));
+        });
+    } else {
+        look::row::tools(ui, |ui| {
+            code(ui);
+            link(b, ui, &open, Page::Claim(key.clone()));
+            if let Some(page) = narrowed {
+                link(b, ui, narrow, page);
+            }
+        });
+    }
     let claim = format!("{} {}", l.t("Claim", "Teza"), comparison.alias);
     let title = match &comparison.previous {
         Some(previous) => format!(
@@ -144,7 +168,6 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, comparison: &Comparison)
     ));
     sides(ui, l, comparison, previous);
     let changed = l.t("What changed", "Co się zmieniło");
-    section(ui, changed, Icon::Relations);
     look::card(ui, None, changed, None, |ui| {
         look::label(ui, l.t("Where it applies", "Gdzie obowiązuje"));
         ui.push_id("scope", |ui| {
@@ -180,7 +203,7 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, comparison: &Comparison)
             );
         });
     });
-    let results = l.t("Results added or lost", "Wyniki dodane i utracone");
+    let results = l.t("Results that differ", "Wyniki, które się różnią");
     section(ui, results, crate::icons::of(crate::icons::Thing::Result));
     look::card(ui, None, results, None, |ui| {
         evidence(b, ui, key, comparison, previous)
@@ -219,6 +242,7 @@ fn sides(ui: &mut Ui, l: Lang, comparison: &Comparison, previous: &Side) {
     };
     if ui.available_width() >= SIDE_BY_SIDE {
         for part in PARTS {
+            outline(ui, l, part);
             look::columns::columns(ui, &SIDES, 16.0, |ui, i| {
                 cell(ui, [previous, current][i], part);
             });
@@ -227,11 +251,53 @@ fn sides(ui: &mut Ui, l: Lang, comparison: &Comparison, previous: &Side) {
     } else {
         for side in [previous, current] {
             for part in PARTS {
+                if side.revision == previous.revision {
+                    outline(ui, l, part);
+                }
                 cell(ui, side, part);
             }
             look::hairline(ui);
         }
     }
+}
+
+/// A name at the left, its value and mark at the right; a long value wraps there, not under.
+fn pair(ui: &mut Ui, name: &str, value: &str, mark: impl FnOnce(&mut Ui)) {
+    let words = |words: &str| egui::RichText::new(words).size(PAIR).color(theme::TEXT());
+    let font = egui::FontId::proportional(PAIR);
+    let taken = ui
+        .painter()
+        .layout_no_wrap(name.to_owned(), font, theme::TEXT())
+        .size()
+        .x;
+    look::row::line(
+        ui,
+        |ui| {
+            ui.add(egui::Label::new(words(name)).wrap());
+        },
+        |ui| {
+            let room = (ui.available_width() - taken - 2.0 * PAIR).max(ui.available_width() / 2.0);
+            let right = egui::Layout::right_to_left(egui::Align::Min);
+            ui.allocate_ui_with_layout(egui::vec2(room, 0.0), right, |ui| {
+                mark(ui);
+                ui.add(egui::Label::new(words(value)).wrap());
+            });
+        },
+    );
+}
+
+/// The lines "On this page" lists, said before they are drawn.
+fn outline(ui: &mut Ui, l: Lang, part: Row) {
+    let (title, icon) = match part {
+        Row::Scope => (
+            l.t("Where it applies", "Gdzie obowiązuje"),
+            crate::icons::of(crate::icons::Thing::Claim),
+        ),
+        Row::Statement => (l.t("What it says", "Treść"), Icon::Evidence),
+        Row::Tested => (l.t("How it is tested", "Jak się ją sprawdza"), Icon::Check),
+        _ => return,
+    };
+    section(ui, title, icon);
 }
 
 fn line(ui: &mut Ui, l: Lang, alias: &str, side: &Side, part: Row, after: Option<&str>) {
@@ -244,24 +310,43 @@ fn line(ui: &mut Ui, l: Lang, alias: &str, side: &Side, part: Row, after: Option
                 l.t("version", "wersja"),
                 side.revision
             );
-            look::row::strip(ui, |ui| {
-                ui.strong(title);
-                look::pill(ui, &version(l, side.revision), Ink::Muted);
-            });
+            look::row::strip_with_end(
+                ui,
+                |ui| {
+                    let size = egui::vec2(16.0, 16.0);
+                    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                    let sign = crate::icons::of(crate::icons::Thing::Claim);
+                    crate::icons::paint(ui, sign, rect, Ink::Claim.color());
+                    let title = egui::RichText::new(title)
+                        .font(crate::fonts::sized(crate::fonts::Role::Title, HEAD_TITLE))
+                        .color(theme::TEXT());
+                    ui.add(egui::Label::new(title).wrap());
+                },
+                |ui| {
+                    look::pill(ui, &version(l, side.revision), Ink::Muted);
+                },
+            );
         }
-        Row::Step => match &side.step {
-            Some(step) => {
-                ui.weak(l.t("Step", "Etap"));
-                ui.label(format!("{} {}", l.t("Since step", "Od etapu"), step.id));
-                ui.weak(&step.text);
+        Row::Step => {
+            let name = l.t("Step", "Etap");
+            match &side.step {
+                Some(step) => {
+                    let value = format!("{} {}", l.t("since step", "od etapu"), step.id);
+                    pair(ui, name, &value, |ui| described(ui, l));
+                    ui.weak(&step.text);
+                }
+                None => {
+                    pair(ui, name, absent, |ui| missing(ui, l));
+                }
             }
-            None => {
-                ui.weak(l.t("No history step written down", "Brak zapisanego etapu"));
-            }
-        },
+        }
         Row::Scope => {
-            ui.weak(l.t("Where it applies", "Gdzie obowiązuje"));
-            ui.label(side.scope.as_deref().unwrap_or(absent));
+            let name = l.t("Where it applies", "Gdzie obowiązuje");
+            let scope = side.scope.as_deref();
+            pair(ui, name, scope.unwrap_or(absent), |ui| match scope {
+                Some(_) => described(ui, l),
+                None => missing(ui, l),
+            });
             let Some(step) = &side.step else {
                 return;
             };
@@ -296,6 +381,7 @@ fn line(ui: &mut Ui, l: Lang, alias: &str, side: &Side, part: Row, after: Option
                     "The wording of this version is not written down.",
                     "Treści tej wersji nie zapisano.",
                 ));
+                missing(ui, l);
             }
             for statement in &side.statements {
                 ui.label(statement);
@@ -305,6 +391,7 @@ fn line(ui: &mut Ui, l: Lang, alias: &str, side: &Side, part: Row, after: Option
             ui.weak(l.t("How it is tested", "Jak się ją sprawdza"));
             if side.criteria.is_empty() {
                 ui.label(absent);
+                missing(ui, l);
             }
             for (method, limit) in &side.criteria {
                 ui.label(criterion(l, *method, *limit));

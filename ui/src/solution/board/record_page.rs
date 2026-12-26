@@ -158,6 +158,12 @@ pub(super) fn facts(w: &SolutionView, l: Lang, key: &ClaimKey, finding: &str) ->
             )
         ));
     }
+    let result_row = Source {
+        name: l.t("Result", "Wynik"),
+        label: finding.to_owned(),
+        // This is the page of that result.
+        page: None,
+    };
     let run_row = Source {
         name: l.t("Run", "Przebieg"),
         label: format!(
@@ -168,8 +174,10 @@ pub(super) fn facts(w: &SolutionView, l: Lang, key: &ClaimKey, finding: &str) ->
         ),
         page: Some(Page::Run(key.clone(), target)),
     };
+    let mut rows = sources(w, l, experiment, Some(run_row));
+    rows.push(result_row);
     Some(Facts {
-        sources: sources(w, l, experiment, Some(run_row)),
+        sources: rows,
         repeat,
         limits,
         data: data_page(experiment, &run.view, run.sample.as_deref()),
@@ -181,20 +189,43 @@ fn heading(ui: &mut Ui, text: &str) {
     look::label(ui, text);
 }
 
+/// A link that takes no more room than its words.
+fn words_link(b: &mut Board<'_>, ui: &mut Ui, label: &str, page: &Page) {
+    let response = look::button(ui, label, look::ButtonStyle::Link);
+    if response.clicked() {
+        b.page_out = Some((page.clone(), response.id));
+    }
+}
+
+/// The name at the left, what it names at the right.
 fn rows(b: &mut Board<'_>, ui: &mut Ui, sources: &[Source]) {
     for source in sources {
         ui.push_id(("record-source", source.name), |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(source.name);
-                match &source.page {
-                    Some(page) => claim_compare::link(b, ui, &source.label, page.clone()),
+            look::row::line(
+                ui,
+                |ui| {
+                    ui.weak(source.name);
+                },
+                |ui| match &source.page {
+                    Some(page) => words_link(b, ui, &source.label, page),
                     None => {
                         ui.label(&source.label);
                     }
-                }
-            });
-            look::hairline(ui);
+                },
+            );
         });
+    }
+}
+
+/// The history file that names the run of this result.
+fn history_path(w: &SolutionView, ui: &mut Ui, key: &ClaimKey, finding: &str) {
+    let Some(experiment) = key.resolve(w) else {
+        return;
+    };
+    let named = lineage::experiment_runs(experiment).any(|(run, _)| run.finding == finding);
+    if let Some(record) = claim_compare::declared(experiment).filter(|_| named) {
+        let path = &record.provenance.history.path;
+        ui.weak(format!("{} / {path}", experiment.repo));
     }
 }
 
@@ -202,16 +233,16 @@ fn rows(b: &mut Board<'_>, ui: &mut Ui, sources: &[Source]) {
 pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, finding: &str) {
     let l = b.l;
     let Some(facts) = facts(b.w, l, key, finding) else {
+        history_path(b.w, ui, key, finding);
         return;
     };
     heading(ui, l.t("Where this comes from", "Skąd to jest"));
     rows(b, ui, &facts.sources);
+    history_path(b.w, ui, key, finding);
     heading(ui, l.t("How to repeat it", "Jak to powtórzyć"));
-    ui.label(&facts.repeat);
+    look::notice(ui, look::Ink::Muted, "", &facts.repeat);
     heading(ui, l.t("What it cannot show", "Czego to nie pokazuje"));
-    for limit in &facts.limits {
-        ui.label(limit);
-    }
+    ui.label(facts.limits.join(" "));
     ui.horizontal_wrapped(|ui| {
         claim_compare::link(
             b,
@@ -219,11 +250,11 @@ pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, finding: &
             l.t("Show it in the data", "Pokaż to w danych"),
             facts.data.clone(),
         );
-        claim_compare::link(
+        words_link(
             b,
             ui,
             l.t("Map of the evidence", "Mapa dowodów"),
-            facts.map.clone(),
+            &facts.map,
         );
     });
 }

@@ -1,5 +1,5 @@
 use super::{
-    evidence::{Card, Change},
+    evidence::{Card, Change, Entry, Mark},
     *,
 };
 use crate::{
@@ -18,8 +18,13 @@ use pulse::verification::{Assessment, Task};
 
 const TWO_COLUMNS: f32 = 600.;
 
-fn open(b: &mut Board<'_>, ui: &mut Ui, label: &str, page: Page) {
-    claim_compare::link(b, ui, label, page);
+/// A way onward that takes no more room than its words.
+fn small_link(b: &mut Board<'_>, ui: &mut Ui, label: &str, page: Page) -> egui::Response {
+    let response = look::button(ui, label, look::ButtonStyle::Link);
+    if response.clicked() {
+        b.page_out = Some((page, response.id));
+    }
+    response
 }
 
 fn no_database(b: &mut Board<'_>, ui: &mut Ui) {
@@ -62,6 +67,8 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ReviewKey) {
     };
     let waiting = judgeable(&listed(b, ui));
     header(b, ui, card, waiting);
+    // The switch stands apart from the sentence of the head.
+    ui.add_space(8.0);
     let id = egui::Id::unique(("review-form", &key.task, &key.attempt, &key.finding));
     let mut form: Form = ui.data(|data| data.get_temp(id)).unwrap_or_default();
     if ui.available_width() >= TWO_COLUMNS {
@@ -84,12 +91,18 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ReviewKey) {
 
 fn header(b: &mut Board<'_>, ui: &mut Ui, card: &Card, waiting: usize) {
     let l = b.l;
-    let caption = format!(
-        "{} · {waiting} {}",
-        l.t("To review", "Do oceny"),
-        l.t("waiting for your judgement", "czeka na twoją ocenę")
+    look::row::strip_with_end(
+        ui,
+        |ui| {
+            ui.weak(l.t("To review", "Do oceny"));
+        },
+        |ui| {
+            ui.weak(format!(
+                "{waiting} {}",
+                l.t("waiting for your judgement", "czeka na twoją ocenę")
+            ));
+        },
     );
-    ui.weak(caption);
     let state = match (&card.judged, card.outdated) {
         (None, _) => l
             .t("waiting for your judgement", "czeka na twoją ocenę")
@@ -104,18 +117,23 @@ fn header(b: &mut Board<'_>, ui: &mut Ui, card: &Card, waiting: usize) {
     ui.horizontal_wrapped(|ui| {
         look::pill(ui, &state, Ink::Amber);
         ui.weak(&card.kind);
+        let Some(pinned) = &card.pinned else {
+            return;
+        };
+        ui.weak("·");
+        match &card.claim {
+            Some(claim) => {
+                small_link(b, ui, pinned, Page::Claim(claim.clone()))
+                    .on_hover_text(l.t("Open the claim", "Otwórz tezę"));
+            }
+            None => {
+                ui.weak(pinned);
+            }
+        }
     });
     section(ui, &card.title, Icon::Target);
     ui.label(look::text(&card.title, 17.0, true).color(theme::TEXT()));
     ui.label(&card.why);
-    if let Some(claim) = &card.claim {
-        open(
-            b,
-            ui,
-            l.t("Open the claim", "Otwórz tezę"),
-            Page::Claim(claim.clone()),
-        );
-    }
 }
 
 fn sides(b: &mut Board<'_>, ui: &mut Ui, card: &Card, key: &ReviewKey, form: &mut Form) {
@@ -130,7 +148,8 @@ fn sides(b: &mut Board<'_>, ui: &mut Ui, card: &Card, key: &ReviewKey, form: &mu
         .iter()
         .position(|tab| *tab == form.tab)
         .unwrap_or_default();
-    if let Some(chosen) = look::segmented(ui, &labels, on) {
+    let picked = look::segmented(ui, &labels, on);
+    if let Some(chosen) = picked {
         form.tab = tabs[chosen];
     }
     ui.weak(l.t(
@@ -139,7 +158,7 @@ fn sides(b: &mut Board<'_>, ui: &mut Ui, card: &Card, key: &ReviewKey, form: &mu
     ));
     match form.tab {
         Tab::Changes => materials::changes(b, ui, card),
-        Tab::Data => materials::original(b, ui, card),
+        Tab::Data => materials::original(b, ui, card, picked.is_some()),
         Tab::Log => log(b, ui, card, &key.node),
     }
 }
@@ -155,19 +174,65 @@ pub(super) fn journal_note(l: Lang, loaded: bool) -> &'static str {
     }
 }
 
+fn log_row(b: &mut Board<'_>, ui: &mut Ui, at: usize, entry: &Entry) {
+    let l = b.l;
+    ui.push_id(("log", at), |ui| {
+        ui.add(egui::Label::new(&entry.text).wrap());
+        look::row::strip_with_end(
+            ui,
+            |_| {},
+            |ui| {
+                // Laid from the right edge, so the link comes first.
+                if let Some(page) = &entry.page {
+                    small_link(b, ui, l.t("Open", "Otwórz"), page.clone());
+                }
+                match entry.mark {
+                    Mark::Described => claim_compare::described(ui, l),
+                    Mark::Missing => {
+                        look::origin(ui, look::Origin::Absent, l.t("missing", "brak"));
+                    }
+                    Mark::Stored => {}
+                }
+            },
+        );
+        look::hairline(ui);
+    });
+}
+
 fn log(b: &mut Board<'_>, ui: &mut Ui, card: &Card, project: &str) {
     let l = b.l;
     let w = b.w;
-    for (index, entry) in card.log.iter().enumerate() {
-        ui.push_id(("log", index), |ui| {
-            look::hairline(ui);
-            ui.label(&entry.text);
-            if let Some(page) = &entry.page {
-                open(b, ui, l.t("Open", "Otwórz"), page.clone());
+    let (first, rest): (Vec<&Entry>, Vec<&Entry>) = card.log.iter().partition(|entry| entry.first);
+    let title = l.t("Change log", "Dziennik zmian");
+    section(ui, title, Icon::Clock);
+    look::card(ui, Some(Icon::Clock), title, Some(first.len()), |ui| {
+        for (at, entry) in first.iter().enumerate() {
+            log_row(b, ui, at, entry);
+        }
+        if card.log.iter().any(|entry| entry.mark == Mark::Described) {
+            ui.weak(l.t(
+                "The history file gives no date and no author for these lines.",
+                "Plik historii nie podaje dat ani autorów tych wierszy.",
+            ));
+        }
+        if rest.is_empty() {
+            return;
+        }
+        let words = format!(
+            "{} ({})",
+            l.t(
+                "Earlier steps and checks",
+                "Wcześniejsze kroki i sprawdzenia"
+            ),
+            rest.len()
+        );
+        let fold = widgets::folding(words).id_salt(("review-log-rest", project));
+        fold.show(ui, |ui| {
+            for (at, entry) in rest.iter().enumerate() {
+                log_row(b, ui, first.len() + at, entry);
             }
         });
-    }
-    look::hairline(ui);
+    });
     let journal: Vec<_> = decisions::journal(b.graph)
         .into_iter()
         .filter(|(endpoint, _)| {
@@ -263,6 +328,7 @@ fn judgement(
     section(ui, words, Icon::Check);
     let title = look::text(words, 15.0, true).color(theme::TEXT());
     widgets::anchor(ui, heading, title, card.judged.is_some());
+    look::hairline(ui);
     if let Some(assessment) = &card.judged {
         stored(l, ui, assessment);
         ui.weak(l.t(
@@ -305,10 +371,16 @@ fn judgement(
             ),
         );
     }
-    let name = actor(b, ui);
+    // The name and its field on one line.
+    let name = ui
+        .horizontal_wrapped(|ui| {
+            ui.spacing_mut().text_edit_width = 180.0;
+            actor(b, ui)
+        })
+        .inner;
     match &card.frozen {
         Some(saved) => {
-            ui.label(saved);
+            ui.label(saved).on_hover_text(&card.frozen_exact);
         }
         None => {
             look::notice(ui, Ink::Amber, "", l.t(
@@ -323,13 +395,19 @@ fn judgement(
         for material in MATERIALS {
             let chosen = form.reviewed.contains(&material);
             let available = material != ReviewedMaterial::RawData || card.frozen.is_some();
-            let mut ticked = chosen && available;
-            let checkbox = egui::Checkbox::new(&mut ticked, material_word(l, material));
-            widgets::reveal_focus(ui.add_enabled(available, checkbox));
-            if ticked && !chosen {
-                form.reviewed.insert(material);
-            } else if !ticked && chosen {
+            // What cannot be looked at is never counted as looked at.
+            if chosen && !available {
                 form.reviewed.remove(&material);
+            }
+            let ticked = chosen && available;
+            let word = material_word(l, material);
+            let toggle = |ui: &mut Ui| look::toggle_button(ui, word, ticked);
+            if ui.add_enabled(available, toggle).clicked() {
+                if ticked {
+                    form.reviewed.remove(&material);
+                } else {
+                    form.reviewed.insert(material);
+                }
             }
         }
     });
@@ -354,12 +432,16 @@ fn judgement(
     if let Some(chosen) = look::segmented(ui, &words, on) {
         form.mistake = Some(chosen == 1);
     }
-    widgets::text_field(
-        ui,
-        l.t("Why? (required)", "Dlaczego? (wymagane)"),
-        &mut form.reason,
-        3,
-    );
+    let asked = ui.label(l.t("Why? (required)", "Dlaczego? (wymagane)"));
+    let editor = egui::TextEdit::multiline(&mut form.reason)
+        .desired_rows(3)
+        .desired_width(f32::INFINITY)
+        .hint_text(l.t(
+            "Write why, in a sentence or two",
+            "Napisz dlaczego, w jednym lub dwóch zdaniach",
+        ));
+    let written = widgets::reveal_focus(ui.add(editor).labelled_by(asked.id));
+    let mut writing = written.gained_focus() || written.changed();
     if card.over {
         let (value, limit) = figures::observed(&card.recorded);
         look::notice(
@@ -376,19 +458,11 @@ fn judgement(
             ),
         );
     }
-    ui.label(form.saves(l));
+    if let Some(sentence) = form.saves(l) {
+        ui.label(sentence);
+    }
     let missing = form.missing(l, &name);
-    if !missing.is_empty() {
-        ui.weak(format!(
-            "{}: {}.",
-            l.t("Still needed before saving", "Do zapisania brakuje"),
-            missing.join(", ")
-        ));
-    }
-    if b.busy {
-        ui.weak(busy_note(l));
-    }
-    ui.horizontal_wrapped(|ui| {
+    let buttons = ui.horizontal_wrapped(|ui| {
         for decision in [Decision::Accept, Decision::Dismiss] {
             let words = button_word(l, decision, card.over);
             let style = match decision {
@@ -398,6 +472,7 @@ fn judgement(
             let response = ui.add_enabled(missing.is_empty() && !b.busy, |ui: &mut Ui| {
                 look::button(ui, words, style)
             });
+            writing |= response.gained_focus();
             if response.clicked() {
                 b.store_action = form.action(key, &name, decision);
                 widgets::refocus(ui, heading);
@@ -408,6 +483,24 @@ fn judgement(
             look::button(ui, words, look::ButtonStyle::Outline)
         });
     });
+    // Whoever writes the reason or picks a button sees the box and the buttons together; where
+    // they do not both fit, the buttons win.
+    if writing {
+        let pressed = buttons.response.rect;
+        let both = asked.rect.union(pressed);
+        let fits = both.height() <= ui.clip_rect().height();
+        ui.scroll_to_rect(if fits { both } else { pressed }, None);
+    }
+    if !missing.is_empty() {
+        ui.weak(format!(
+            "{}: {}.",
+            l.t("Still needed before saving", "Do zapisania brakuje"),
+            missing.join(", ")
+        ));
+    }
+    if b.busy {
+        ui.weak(busy_note(l));
+    }
     ui.weak(l.t(
         "“Not enough to decide” cannot be saved: the check database holds only counted or not counted. Leave the item unjudged and it stays in the list.",
         "„Za mało, by rozstrzygnąć” nie da się zapisać: baza sprawdzeń przechowuje tylko „zaliczony” albo „niezaliczony”. Bez oceny pozycja zostaje na liście.",

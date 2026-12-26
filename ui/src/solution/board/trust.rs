@@ -15,6 +15,16 @@ mod tests;
 
 pub(super) use answers::collect;
 
+/// A measured number to six figures, for a sentence; a whole number stays as it is.
+pub(super) fn figure(value: f64) -> String {
+    if !value.is_finite() || value.fract() == 0.0 {
+        return value.to_string();
+    }
+    format!("{value:.5e}")
+        .parse::<f64>()
+        .map_or_else(|_| value.to_string(), |short| short.to_string())
+}
+
 /// The first answers are the ten counted questions; the rest are about judgement and currency.
 pub(super) const COUNTED: usize = 10;
 

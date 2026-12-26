@@ -87,36 +87,33 @@ fn top(ui: &mut Ui, head: &Head<'_>) {
         (width - 2.0 * HEAD_PAD_X) * 0.6,
     );
     let room = width - 2.0 * HEAD_PAD_X - kind.size().x - HEAD_GAP;
-    let title = one_line(
-        ui,
-        head.title,
+    // The whole title: a long one takes more lines rather than being cut.
+    let job = egui::text::LayoutJob::simple(
+        head.title.to_owned(),
         font(TITLE, true),
         Color32::PLACEHOLDER,
-        0.0,
         room,
     );
-    let cut = title.elided;
+    let title = ui.fonts_mut(|fonts| fonts.layout_job(job));
+    let first = title.rows.first().map_or(0.0, |row| row.height());
     let line = title.size().y.max(kind.size().y);
     let (_, rect) = ui.allocate_space(vec2(width, HEAD_TOP + line + HEAD_BOTTOM + 1.0));
     line_below(ui, rect);
-    let middle = rect.top() + HEAD_TOP + line / 2.0;
+    let middle = rect.top() + HEAD_TOP + first.max(kind.size().y) / 2.0;
     let left = rect.left() + HEAD_PAD_X;
     let kind_width = kind.size().x;
     let kind_rect = Rect::from_min_size(pos2(left, middle - kind.size().y / 2.0), kind.size());
     ui.painter().galley(kind_rect.min, kind, head.ink.color());
     let title_rect = Rect::from_min_size(
-        pos2(left + kind_width + HEAD_GAP, middle - title.size().y / 2.0),
+        pos2(left + kind_width + HEAD_GAP, middle - first / 2.0),
         title.size(),
     );
     ui.painter().galley(title_rect.min, title, theme::TEXT());
     let id = ui.scope_id().with("hover-card-head");
     ui.interact(kind_rect, id.with("kind"), Sense::hover())
         .widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, head.kind));
-    let response = ui.interact(title_rect, id.with("title"), Sense::hover());
-    response.widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, head.title));
-    if cut {
-        response.on_hover_text(head.title);
-    }
+    ui.interact(title_rect, id.with("title"), Sense::hover())
+        .widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, head.title));
 }
 
 /// A name on the left and its value on the right, with a line under them.

@@ -170,16 +170,23 @@ fn the_parts_of_the_page_follow_the_mockup_order() {
     assert_eq!(
         parts,
         [
-            "Why it says “Challenged”",
+            "What it says",
             "Where it applies",
             "How it is tested",
             "Assumptions",
-            "For and against · declared findings",
-            "What it rests on",
-            "Where it is used",
+            "For and against",
             "Versions",
         ]
     );
+    // These cards are no parts of the list, and are still on the page.
+    for card in [
+        "Why it says “Challenged”",
+        "For and against · declared findings",
+        "What it rests on",
+        "Where it is used",
+    ] {
+        assert!(h.query_all_by_label(card).next().is_some(), "{card}");
+    }
 }
 
 #[test]
@@ -196,7 +203,7 @@ fn the_actions_stand_above_the_first_card() {
 }
 
 #[test]
-fn the_code_of_the_claim_ends_the_head_strip() {
+fn the_code_of_the_claim_stands_under_the_head_strip() {
     let h = claim_window();
     let foot = h.ctx.content_rect().bottom() - crate::solution::look::status_bar::HEIGHT;
     let lead = h
@@ -222,8 +229,11 @@ fn the_code_of_the_claim_ends_the_head_strip() {
         panic!("one code above the statement, got {codes:?}");
     };
     assert!(
-        (code.center().y - lead.center().y).abs() < 10.0,
-        "{code:?} is not on the line of {lead:?}"
+        code.top() >= lead.bottom() - 1.0,
+        "{code:?} is not below {lead:?}"
     );
-    assert!(code.left() > lead.right() + 100.0, "{code:?} {lead:?}");
+    assert!(
+        (code.left() - lead.left()).abs() < 4.0,
+        "{code:?} is not left-aligned with {lead:?}"
+    );
 }

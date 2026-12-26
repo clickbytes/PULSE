@@ -38,6 +38,9 @@ pub(super) enum Panel {
     Log,
     Work,
     Details,
+    /// The repository face only (`solution/repo`), as is `History`.
+    Queue,
+    History,
 }
 
 struct PanelSpec {
@@ -167,6 +170,22 @@ const PANELS: &[PanelSpec] = &[
         None,
     ),
     PanelSpec::new(
+        Panel::Queue,
+        Place::Bottom,
+        Icon::Queue,
+        "Queue",
+        "Kolejka",
+        None,
+    ),
+    PanelSpec::new(
+        Panel::History,
+        Place::Bottom,
+        Icon::History,
+        "History",
+        "Historia",
+        None,
+    ),
+    PanelSpec::new(
         Panel::Details,
         Place::Right,
         Icon::Inspector,
@@ -184,8 +203,18 @@ impl Panel {
             .expect("registered panel")
     }
 
+    /// The panels of the lab window, as its help and guide list them. The repository face has
+    /// its own list (`of_repository`), so its two panels do not belong here.
     pub fn all() -> impl Iterator<Item = Self> {
-        PANELS.iter().map(|spec| spec.panel)
+        PANELS
+            .iter()
+            .map(|spec| spec.panel)
+            .filter(|panel| !matches!(panel, Self::Queue | Self::History))
+    }
+
+    /// The panels of the repository face (`solution/repo`).
+    pub fn of_repository() -> &'static [Self] {
+        &[Self::Records, Self::Queue, Self::History, Self::Details]
     }
 
     pub fn title(self, l: Lang) -> &'static str {
@@ -195,6 +224,10 @@ impl Panel {
 
     pub fn place(self) -> Place {
         self.spec().place
+    }
+
+    pub fn icon(self) -> Icon {
+        self.spec().icon
     }
 }
 
@@ -235,11 +268,7 @@ const PAGES: &[(PageKind, &str, &str)] = &[
     (PageKind::History, "History", "Historia"),
     (PageKind::Compare, "Compare", "Porównaj"),
     (PageKind::Impact, "Narrowing the claim", "Zawężenie tezy"),
-    (
-        PageKind::Followups,
-        "Experiments side by side",
-        "Eksperymenty obok siebie",
-    ),
+    (PageKind::Followups, "Follow-ups", "Dalsze kroki"),
     (PageKind::Graph, "Map of connections", "Mapa powiązań"),
     (PageKind::Review, "To review", "Do oceny"),
     (PageKind::Help, "Help", "Pomoc"),
@@ -371,6 +400,17 @@ impl Default for Layout {
 }
 
 impl Layout {
+    /// Where the places of the repository face stand before anybody moved them.
+    pub fn repository() -> Self {
+        let open = |panel| Region { panel, open: true };
+        Self {
+            left: open(Panel::Records),
+            bottom: open(Panel::Queue),
+            right: open(Panel::Details),
+            enlarged: None,
+        }
+    }
+
     fn region(&self, place: Place) -> &Region {
         match place {
             Place::Left => &self.left,
@@ -442,6 +482,10 @@ pub(super) struct Counts {
     pub over: usize,
     /// Open tasks.
     pub open_tasks: usize,
+    /// Rows of the unfiltered queue of a repository.
+    pub queue: usize,
+    /// Decisions the example of an AI at work waits for.
+    pub work: usize,
 }
 
 fn count_of(panel: Panel, counts: &Counts) -> Option<usize> {
@@ -451,6 +495,8 @@ fn count_of(panel: Panel, counts: &Counts) -> Option<usize> {
         Panel::Problems => Some(counts.attention),
         Panel::Results => Some(counts.over),
         Panel::Tasks => Some(counts.open_tasks),
+        Panel::Queue => Some(counts.queue),
+        Panel::Work => Some(counts.work),
         _ => None,
     }
     .filter(|count| *count > 0)
@@ -698,7 +744,8 @@ pub(super) fn panel_controls(
             if active == Panel::Lab {
                 tree_tools(ui, l);
             }
-            if active == Panel::Details {
+            // The tools act on the lab's Details; a repository has its own buttons in the panel.
+            if active == Panel::Details && available.contains(&Panel::Lab) {
                 details_tools(ui, l);
             }
             let (icon, size) = if enlarged {
@@ -728,7 +775,9 @@ pub(super) fn panel_controls(
             Place::Left => side_panel::head(ui, side_panel::Side::Left, title, tools),
             Place::Right => side_panel::head(ui, side_panel::Side::Right, title, tools),
             Place::Bottom => {
-                let shown: Vec<Panel> = Panel::all()
+                let shown: Vec<Panel> = PANELS
+                    .iter()
+                    .map(|spec| spec.panel)
                     .filter(|panel| panel.place() == place && available.contains(panel))
                     // The log is opened by a command and has a tab only while it is shown.
                     .filter(|panel| *panel != Panel::Log || active == Panel::Log)
@@ -751,7 +800,14 @@ pub(super) fn panel_controls(
                             panel => panel.title(l),
                         },
                         name,
-                        hint: "",
+                        // The number of this tab counts what an example waits for.
+                        hint: match panel {
+                            Panel::Work if count.is_some() => l.t(
+                                "Example · simulated activity",
+                                "Przykład · działanie symulowane",
+                            ),
+                            _ => "",
+                        },
                         count: count.as_deref(),
                         ink: Ink::Muted,
                         active: *panel == active,
@@ -780,6 +836,7 @@ pub(super) fn layout_shortcut(ui: &Ui) -> Option<LayoutCommand> {
 }
 
 /// The line about the lab: what you are at and what waits, then where the files are.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn status(
     ui: &mut Ui,
     l: Lang,
@@ -788,6 +845,7 @@ pub(super) fn status(
     (issues, decisions): (usize, usize),
     work_waiting: bool,
     selected: Option<String>,
+    checks: Option<String>,
 ) -> Option<Panel> {
     // The narrow window keeps one line of status.
     let wide = ui.available_width() >= NARROW;
@@ -820,7 +878,7 @@ pub(super) fn status(
         let text = format!("{title} · {}", counts.changed);
         entries.push((None, text, title, Some(Panel::Changes)));
     }
-    if let Some(line) = super::board::lab_checks(ui, w, l).filter(|_| wide) {
+    if let Some(line) = checks.filter(|_| wide) {
         entries.push((None, line, Panel::Checks.title(l), Some(Panel::Checks)));
     }
     if work_waiting {

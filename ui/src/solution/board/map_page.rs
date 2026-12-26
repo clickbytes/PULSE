@@ -148,11 +148,96 @@ fn around(
     }
 }
 
+/// Why a hypothesis the history only names opens nothing.
+pub(super) fn unwritten(l: Lang) -> &'static str {
+    l.t(
+        "Not written down: the history only names it, so there is no page to open.",
+        "Nie ma zapisu: historia tylko to wymienia, więc nie ma strony do otwarcia.",
+    )
+}
+
+/// What the row above the drawing has chosen; kept while the window is open, like zoom and pan.
+#[derive(Clone, Copy)]
+struct Chosen {
+    /// The map of what affects what: the data joined to the results, no experiment and runs.
+    affects: bool,
+    /// Only the claim and what is joined to it.
+    only: bool,
+}
+
+/// The height of the row above the drawing: that of the choice of maps.
+const ROW: f32 = 31.0;
+
+/// The two maps and the switch, when there is a drawing, and the way to the history.
+fn toolbar(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, drawn: bool) -> Chosen {
+    let l = b.l;
+    let id = ui.make_persistent_id(("map-affects", &experiment.id));
+    let beside = ui.make_persistent_id(("map-neighbours", &experiment.id));
+    let mut chosen = Chosen {
+        affects: ui.data(|data| data.get_temp(id)).unwrap_or_default(),
+        only: ui.data(|data| data.get_temp(beside)).unwrap_or_default(),
+    };
+    // The switch stands at the right edge; the two maps and the history before it.
+    ui.scope(|ui| {
+        let usual = ui.spacing().interact_size.y;
+        ui.spacing_mut().interact_size.y = ROW;
+        look::row::strip_with_end(
+            ui,
+            |ui| {
+                // The choice makes its own lines of the usual height; a taller one would grow it
+                // past the row and leave the switch above its middle.
+                ui.spacing_mut().interact_size.y = usual;
+                if drawn {
+                    let maps = [
+                        l.t("Results and data", "Wyniki i dane"),
+                        l.t("What affects what", "Co na co wpływa"),
+                    ];
+                    let on = usize::from(chosen.affects);
+                    if let Some(picked) = look::segmented(ui, &maps, on) {
+                        chosen.affects = picked == 1;
+                        ui.data_mut(|data| data.insert_temp(id, chosen.affects));
+                    }
+                }
+                // The claim page offers the history on the same condition: the experiment has one.
+                if experiment.history.is_some() {
+                    let words = l.t("History of this claim", "Historia tej tezy");
+                    let response = look::button_with_icon(
+                        ui,
+                        crate::icons::Icon::Clock,
+                        words,
+                        look::ButtonStyle::Soft,
+                    );
+                    if response.clicked() {
+                        let location = claim_compare::location(experiment);
+                        let page = Page::Workspace(PageKind::History, location);
+                        b.page_out = Some((page, response.id));
+                    }
+                }
+            },
+            |ui| {
+                if !drawn {
+                    return;
+                }
+                let words = if chosen.only {
+                    l.t("Show all", "Pokaż wszystko")
+                } else {
+                    l.t("Direct neighbours only", "Tylko bezpośrednie sąsiedztwo")
+                };
+                if look::toggle_button(ui, words, chosen.only).clicked() {
+                    chosen.only = !chosen.only;
+                    ui.data_mut(|data| data.insert_temp(beside, chosen.only));
+                }
+            },
+        );
+    });
+    chosen
+}
+
 /// How a result stands to the claim, in the words of the window's language.
 fn role_words(l: Lang, role: &str) -> &str {
     match role {
         "supports" => l.t("supports", "wspiera"),
-        "challenges" => l.t("challenges", "podważa"),
+        "challenges" => l.t("disagrees", "nie zgadza się"),
         other => other,
     }
 }
@@ -207,7 +292,10 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, whose: &str) {
         &format!("{}{whose}", l.t("Map of connections", "Mapa powiązań")),
         crate::icons::Icon::Relations,
     );
-    ui.strong(format!("{}{whose}", key.label()));
+    // One map needs no code over it: the page and Details name the claim.
+    if !whose.is_empty() {
+        ui.strong(format!("{}{whose}", key.label()));
+    }
     let data = explorer::open_page(w, &TreeTarget::Dataset(experiment.id.clone()));
     let data_label = format!(
         "{} {}",
@@ -224,29 +312,16 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, whose: &str) {
         around(b, ui, experiment, &paths, &claim_label);
         return;
     }
+    // More results than this would be drawn over one another.
+    let drawn = paths.len() <= 3;
+    let chosen = toolbar(b, ui, experiment, drawn);
+    if drawn {
+        picture::draw(b, ui, experiment, &paths, chosen);
+    }
     ui.weak(l.t(
         "These links are only described in the history file.",
         "Te powiązania są tylko opisane w pliku historii.",
     ));
-    // More results than this would be drawn over one another.
-    if paths.len() <= 3 {
-        picture::draw(b, ui, experiment, &paths);
-    }
-    // The claim page offers the history on the same condition: the experiment has one.
-    if experiment.history.is_some() {
-        let words = l.t("History of this claim", "Historia tej tezy");
-        let response = look::button_with_icon(
-            ui,
-            crate::icons::Icon::Clock,
-            words,
-            look::ButtonStyle::Soft,
-        );
-        if response.clicked() {
-            let location = claim_compare::location(experiment);
-            let page = Page::Workspace(PageKind::History, location);
-            b.page_out = Some((page, response.id));
-        }
-    }
     page_sections::section(
         ui,
         &format!("{}{whose}", l.t("Summary", "Podsumowanie")),

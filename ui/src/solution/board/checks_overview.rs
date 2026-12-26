@@ -1,6 +1,11 @@
 //! One queue of checks: values PULSE recomputes from the pinned contracts, and the tasks of the
 //! local check database. The two are counted apart because one value can appear in both.
 use super::*;
+use crate::solution::look::{
+    check_item::{check_item, CheckItem},
+    sign::Sign,
+    Ink,
+};
 use pulse::{
     command::{ExperimentFocus, Location},
     rules::Method,
@@ -10,7 +15,7 @@ use pulse::{
     },
     verification::{CheckResult, Decision, Task},
 };
-use wording::{body, branch, draw, group_title, line_label, subject_title, tally};
+use wording::{body, branch, draw, group_title, line_label, subject_title, tally, worst};
 
 mod results;
 #[cfg(test)]
@@ -386,12 +391,10 @@ pub(super) fn show_panel(b: &mut Board<'_>, ui: &mut Ui) {
         }
     }
     groups.sort_by_key(|(node, ..)| nodes.iter().position(|known| known == node));
-    let title = l.t("All checks", "Wszystkie sprawdzenia");
+    let declared = declared_lines(b, &rows);
+    let title = l.t("Results", "Wyniki");
     crate::solution::look::view_pane::show(ui, "checks-all", title, None, true, |ui| {
-        inset(ui, |ui| header(b, ui, &rows));
-        if b.tasks.is_none() {
-            inset(ui, |ui| database_note(b, ui));
-        }
+        header(b, ui, &rows);
         let chosen = ui.make_persistent_id((Panel::Checks as u8, "chosen-check"));
         let range = beside(ui, |ui| widgets::page(ui, l, "check-groups", groups.len()));
         let mut project = None;
@@ -404,14 +407,16 @@ pub(super) fn show_panel(b: &mut Board<'_>, ui: &mut Ui) {
                 open = node.is_empty() || {
                     let name = b.title(node);
                     let label = format!("{} {name}", l.t("Project", "Projekt"));
-                    branch(ui, ("project", *node), 0, &name, &label)
+                    let under: Vec<&Row> = rows.iter().filter(|row| row.node == *node).collect();
+                    branch(ui, ("project", *node), 0, worst(&under), &name, &label)
                 };
             }
             if !open {
                 continue;
             }
             let (name, label) = (subject_title(l, members[0]), group_title(b, members[0]));
-            if !branch(ui, ("group", *node, *group), level, &name, &label) {
+            let sign = worst(members);
+            if !branch(ui, ("group", *node, *group), level, sign, &name, &label) {
                 continue;
             }
             let range = beside(ui, |ui| {
@@ -422,8 +427,16 @@ pub(super) fn show_panel(b: &mut Board<'_>, ui: &mut Ui) {
                     draw(b, ui, row, Panel::Checks, level + 1, chosen)
                 });
             }
+            for (index, line) in declared.iter().enumerate() {
+                if line.node == *node && line.experiment == *group {
+                    declared_line(b, ui, line, index, Panel::Checks, level + 1, &line.name);
+                }
+            }
         }
         inset(ui, |ui| footer(b, ui));
+        if b.tasks.is_none() {
+            inset(ui, |ui| database_note(b, ui));
+        }
     });
 }
 
@@ -445,72 +458,255 @@ fn beside<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         .inner
 }
 
+/// The check of one view in one sentence, with the result as the Checks panel words it.
+pub(super) fn view_sentence(l: Lang, experiment: &Experiment, view: &str) -> Option<String> {
+    let mut rows = Vec::new();
+    recomputed(experiment, &mut rows);
+    let row = rows
+        .into_iter()
+        .find(|row| row.view.as_deref() == Some(view))?;
+    Some(format!(
+        "{} {} · {} {view}: {}",
+        l.t("Checked", "Sprawdzono"),
+        experiment.id,
+        l.t("view", "widok"),
+        row.result(l)
+    ))
+}
+
 pub(super) fn show_results(b: &mut Board<'_>, ui: &mut Ui) {
     results::show(b, ui);
 }
 
 fn header(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
     let l = b.l;
-    ui.label(format!(
-        "{}: {}",
+    inset(ui, |ui| {
+        ui.label(totals_words(b, rows));
+    });
+    check_again(b, ui, rows);
+    inset(ui, |ui| {
+        ui.colored_label(
+            theme::AMBER(),
+            l.t(
+                "Within the limit at the points checked does not prove it holds everywhere.",
+                "W granicy w sprawdzonych punktach nie znaczy, że wszędzie.",
+            ),
+        );
+        if rows.is_empty() {
+            ui.label(l.t(
+                "No checks for the selected part of the lab.",
+                "Brak sprawdzeń dla wybranej części laboratorium.",
+            ));
+        }
+    });
+}
+
+/// The out-of-date rows of this panel, and how many of the lab's the status bar counts besides.
+fn check_again(b: &mut Board<'_>, ui: &mut Ui, rows: &[Row]) {
+    let old: Vec<String> = rows
+        .iter()
+        .filter(|row| row.outdated)
+        .filter_map(|row| row.local.as_ref().map(|local| local.task.clone()))
+        .collect();
+    let entry = b.w.manifest.scope(&b.w.manifest.entry);
+    let tasks = b.tasks.map(|tasks| tasks.all());
+    let elsewhere = collect(b.w, tasks, &entry, b.staleness)
+        .iter()
+        .filter(|row| row.outdated)
+        .count()
+        .saturating_sub(old.len());
+    old_results::check_again(b, ui, &old, elsewhere);
+}
+
+/// One line of counts: the files, the local database, then what was never run.
+fn totals_words(b: &Board<'_>, rows: &[Row]) -> String {
+    let l = b.l;
+    // The status bar counts the whole lab; this line says which part it counts.
+    let mut words = format!(
+        "{} · {}: {}",
+        b.title(&b.scope_node),
         l.t("Recomputed from the files", "Przeliczone z plików"),
         tally(l, rows.iter().filter(|row| row.local.is_none()))
-    ));
+    );
     if b.tasks.is_some() {
-        ui.label(format!(
-            "{}: {}",
+        words.push_str(&format!(
+            " · {}: {}",
             l.t("Local check database", "Lokalna baza sprawdzeń"),
             tally(l, rows.iter().filter(|row| row.local.is_some()))
         ));
     }
-    ui.colored_label(
-        theme::AMBER(),
-        l.t(
-            "Within the limit at the points checked does not prove it holds everywhere.",
-            "W granicy w sprawdzonych punktach nie znaczy, że wszędzie.",
-        ),
-    );
-    if let Some(words) = only_declared(b) {
-        ui.weak(words);
+    if let Some(declared) = only_declared(b, rows) {
+        words.push_str(" · ");
+        words.push_str(&declared);
     }
-    if rows.is_empty() {
-        ui.label(l.t(
-            "No checks for the selected part of the lab.",
-            "Brak sprawdzeń dla wybranej części laboratorium.",
-        ));
-    }
+    words
 }
 
-/// What the history file only says was run, and what it says a claim tests without a record.
-/// Neither is a check PULSE made, so they are counted apart.
-fn only_declared(b: &Board<'_>) -> Option<String> {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Kind {
+    Older,
+    NotRun,
+    Run,
+}
+
+/// Something the history file names that PULSE has no check of.
+struct Declared {
+    node: String,
+    experiment: String,
+    kind: Kind,
+    name: String,
+    /// The state in the words of a check; `detail` adds why.
+    word: &'static str,
+    detail: String,
+    sign: (Sign, Ink),
+    page: Option<Page>,
+}
+
+fn declared_lines(b: &Board<'_>, rows: &[Row]) -> Vec<Declared> {
     let l = b.l;
-    let mut runs = 0;
-    let mut not_run = 0;
+    let mut lines = Vec::new();
     for experiment in b.w.view.experiments.values() {
         if !b.scope.contains(&experiment.node) {
             continue;
         }
-        runs += lineage::experiment_runs(experiment).count();
         let claim = &experiment.evaluation.claim;
-        not_run += super::claim_compare::declared(experiment)
-            .into_iter()
-            .flat_map(|record| {
-                let target = format!("{}@{}", record.claim, claim.revision);
-                record
-                    .relations
-                    .iter()
-                    .filter(move |r| r.role == "tests" && r.source == target)
-            })
-            .filter(|relation| {
-                !b.w.view.documents.values().any(|document| {
+        let line = |kind, name, word, detail, sign, page| Declared {
+            node: experiment.node.clone(),
+            experiment: experiment.id.clone(),
+            kind,
+            name,
+            word,
+            detail,
+            sign,
+            page,
+        };
+        let record = super::claim_compare::declared(experiment);
+        // Only the current rule file holds a limit, so an older version has none to compare with.
+        for older in record.into_iter().flat_map(|r| r.revision_history.iter()) {
+            let saved = rows.iter().any(|row| {
+                row.group == experiment.id
+                    && row
+                        .claim
+                        .as_ref()
+                        .is_some_and(|(_, revision)| *revision == older.revision)
+            });
+            if older.revision >= claim.revision || saved {
+                continue;
+            }
+            lines.push(line(
+                Kind::Older,
+                format!(
+                    "{} {}, {} {}",
+                    l.t("claim", "teza"),
+                    claim.alias,
+                    l.t("version", "wersja"),
+                    older.revision
+                ),
+                Status::Unavailable.word(l),
+                l.t(
+                    "Cannot be calculated: no limit written for this version",
+                    "Nie da się policzyć: dla tej wersji nie zapisano granicy",
+                )
+                .into(),
+                Status::Unavailable.sign(),
+                None,
+            ));
+        }
+        if let Some(record) = record {
+            let target = format!("{}@{}", record.claim, claim.revision);
+            for relation in record
+                .relations
+                .iter()
+                .filter(|r| r.role == "tests" && r.source == target)
+            {
+                let written = b.w.view.documents.values().any(|document| {
                     document.node == experiment.node && document.id == relation.target
-                })
-            })
-            .count();
+                });
+                if written {
+                    continue;
+                }
+                lines.push(line(
+                    Kind::NotRun,
+                    format!(
+                        "{} · {} {}",
+                        relation.target,
+                        l.t("tested by claim", "sprawdza ją teza"),
+                        claim.alias
+                    ),
+                    Status::NotRun.word(l),
+                    Status::NotRun.word(l).into(),
+                    Status::NotRun.sign(),
+                    None,
+                ));
+            }
+        }
+        for (run, target) in lineage::experiment_runs(experiment) {
+            lines.push(line(
+                Kind::Run,
+                format!(
+                    "{} {} · {} {}",
+                    l.t("Run", "Przebieg"),
+                    run.id,
+                    l.t("view", "widok"),
+                    run.view
+                ),
+                l.t("only described", "tylko opisane"),
+                l.t("only described", "tylko opisane").into(),
+                (Sign::Declared, Ink::Muted),
+                Some(Page::Run(workbench::ClaimKey::new(experiment), target)),
+            ));
+        }
     }
-    (runs + not_run > 0).then(|| {
-        format!(
+    lines
+}
+
+fn declared_line(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    line: &Declared,
+    index: usize,
+    panel: Panel,
+    level: usize,
+    name: &str,
+) {
+    let label = format!("{name} · {}", line.detail);
+    // The tree is narrow: the name stands whole, and why is read on hover.
+    let tree = panel == Panel::Checks;
+    let detail = if tree { line.word } else { &line.detail };
+    let item = CheckItem {
+        level,
+        open: None,
+        sign: Some(line.sign),
+        name,
+        kind: "",
+        detail,
+        label: &label,
+        selected: false,
+        acts: line.page.is_some(),
+        wrap: tree,
+    };
+    let id = egui::Id::unique(("declared-check", panel as u8, index));
+    let scope = egui::UiBuilder::new().scope_id(id);
+    let mut response = ui.scope_builder(scope, |ui| check_item(ui, &item)).inner;
+    if detail != line.detail {
+        response = response.on_hover_text(label.as_str());
+    }
+    if let Some(page) = line.page.as_ref().filter(|_| response.clicked()) {
+        b.page_out = Some((page.clone(), response.id));
+        b.page_panel = Some(panel);
+    }
+}
+
+/// What the history file only says was run, what it says a claim tests without a record, and the
+/// versions it names that have no limit. None is a check PULSE made, so they are counted apart.
+fn only_declared(b: &Board<'_>, rows: &[Row]) -> Option<String> {
+    let l = b.l;
+    let lines = declared_lines(b, rows);
+    let count = |kind| lines.iter().filter(|line| line.kind == kind).count();
+    let (runs, not_run, older) = (count(Kind::Run), count(Kind::NotRun), count(Kind::Older));
+    let mut words = Vec::new();
+    if runs + not_run > 0 {
+        words.push(format!(
             "{}: {runs} · {}: {not_run}",
             l.t(
                 "Only described runs, not run by PULSE",
@@ -520,8 +716,18 @@ fn only_declared(b: &Board<'_>) -> Option<String> {
                 "Tests with no record, not run",
                 "Testy bez zapisu, nieuruchomione"
             )
-        )
-    })
+        ));
+    }
+    if older > 0 {
+        words.push(format!(
+            "{}: {older}",
+            l.t(
+                "Older versions with no limit written, cannot be calculated",
+                "Starsze wersje bez zapisanej granicy, nie da się policzyć"
+            )
+        ));
+    }
+    (!words.is_empty()).then(|| words.join(" · "))
 }
 
 fn database_note(b: &mut Board<'_>, ui: &mut Ui) {

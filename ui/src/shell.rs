@@ -178,6 +178,10 @@ pub(crate) enum PanelAction {
     Refresh,
     /// Back to the default layout.
     ResetLayout,
+    /// Bring this very tab forward.
+    Activate(TabId),
+    /// Close this very tab.
+    CloseTab(TabId),
 }
 
 /// The point of the frame at which a queued request is applied (`PulseApp::apply_requests`).
@@ -567,6 +571,9 @@ impl PulseApp {
     /// The one place an action takes effect, whether a panel returned it or code holding
     /// `&mut Model` queued it.
     fn apply_action(&mut self, a: PanelAction, narrow: bool) {
+        if self.repo_frame.on && self.repo_apply(&a) {
+            return;
+        }
         match a {
             PanelAction::FocusTab(t) => {
                 if t == Tab::Relations {
@@ -595,6 +602,8 @@ impl PulseApp {
             PanelAction::ToggleRegion(r) => self.toggle(r),
             PanelAction::CloseFocused => self.close_focused_tab(narrow),
             PanelAction::Refresh => self.model.refresh_head(),
+            PanelAction::Activate(t) => self.focus_id(&t),
+            PanelAction::CloseTab(t) => self.close_record_tab(&t),
             PanelAction::ResetLayout => {
                 self.model.graph_target = None;
                 self.model.graph_return = None;
@@ -698,6 +707,10 @@ impl PulseApp {
 
     /// `focus_tab` for any tab, a record tab included.
     pub(crate) fn focus_id(&mut self, tab: &TabId) {
+        if self.repo_frame.on {
+            self.repo_focus(tab);
+            return;
+        }
         self.model.focus = tab.kind;
         self.last_dock_focus = tab.clone();
         for dock in [&mut self.dock, &mut self.dock_narrow] {
@@ -711,6 +724,10 @@ impl PulseApp {
     /// Opens record `id` in the center beside Queue (or Relations / Inspector in a custom
     /// layout), in both docks. Existing saved positions are retained and focused in place.
     pub fn open_record_tab(&mut self, id: &str) {
+        if self.repo_frame.on {
+            self.repo_open(id);
+            return;
+        }
         let tab = TabId::record(id);
         for dock in [&mut self.dock, &mut self.dock_narrow] {
             if dock.find_tab(&tab).is_some() {

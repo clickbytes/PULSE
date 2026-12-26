@@ -47,6 +47,8 @@ impl Tag {
 pub(super) struct Line {
     pub tag: Tag,
     pub text: String,
+    /// The sentence of the row, where `text` holds more fields than a row says.
+    pub short: Option<String>,
     pub source: String,
     pub revision: Option<String>,
     pub page: Option<Page>,
@@ -59,6 +61,7 @@ impl Line {
         Self {
             tag,
             text,
+            short: None,
             source: source.into(),
             revision: None,
             page: None,
@@ -226,25 +229,25 @@ fn evaluated(l: Lang, w: &SolutionView, experiment: &Experiment, lines: &mut Vec
     match &experiment.history {
         Some(HistoryProjection::Available(history)) => {
             let record = &history.provenance.history;
-            lines.push(
-                Line::new(
-                    Tag::Read,
-                    format!(
-                        "{} {} · {}: {} · {}: {} · {}: {}",
-                        l.t("Read", "Odczytano"),
-                        record.path,
-                        l.t("steps", "etapy"),
-                        history.milestones.len(),
-                        l.t("described runs", "opisane przebiegi"),
-                        history.runs.len(),
-                        l.t("links", "powiązania"),
-                        history.relations.len()
-                    ),
-                    source(&record.path),
-                )
-                .at(&record.sha256)
-                .open(file(&record.path)),
-            );
+            let mut read = Line::new(
+                Tag::Read,
+                format!(
+                    "{} {} · {}: {} · {}: {} · {}: {}",
+                    l.t("Read", "Odczytano"),
+                    record.path,
+                    l.t("steps", "etapy"),
+                    history.milestones.len(),
+                    l.t("described runs", "opisane przebiegi"),
+                    history.runs.len(),
+                    l.t("links", "powiązania"),
+                    history.relations.len()
+                ),
+                source(&record.path),
+            )
+            .at(&record.sha256)
+            .open(file(&record.path));
+            read.declared = !history.runs.is_empty();
+            lines.push(read);
             let runs: Vec<_> = history.runs.iter().map(|run| run.id.as_str()).collect();
             if !runs.is_empty() {
                 let note = Line::new(
@@ -308,7 +311,7 @@ fn evaluated(l: Lang, w: &SolutionView, experiment: &Experiment, lines: &mut Vec
             },
         );
         let (most, limit) = figures::pair(view.max_abs, evaluation.threshold);
-        lines.push(
+        let mut check =
             Line::new(
                 Tag::Check,
                 format!(
@@ -330,8 +333,9 @@ fn evaluated(l: Lang, w: &SolutionView, experiment: &Experiment, lines: &mut Vec
                 source(&experiment.dataset.path),
             )
             .at(&experiment.dataset.hash)
-            .open(Some(page)),
-        );
+            .open(Some(page));
+        check.short = super::checks_overview::view_sentence(l, experiment, name);
+        lines.push(check);
     }
 }
 
@@ -367,26 +371,6 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     let gap = ui.spacing().item_spacing.y;
     ui.spacing_mut().item_spacing.y = 0.0;
     let l = b.l;
-    let id = ui.make_persistent_id("log-shows-provenance");
-    let mut provenance = ui.data(|data| data.get_temp::<bool>(id)).unwrap_or(false);
-    look::stack::words(ui, |ui| {
-        ui.horizontal(|ui| {
-            for (value, label) in [
-                (false, l.t("Work log", "Przebieg pracy")),
-                (true, l.t("Provenance", "Pochodzenie")),
-            ] {
-                widgets::reveal_focus(ui.selectable_value(&mut provenance, value, label));
-            }
-        });
-    });
-    ui.data_mut(|data| data.insert_temp(id, provenance));
-    if provenance {
-        look::stack::words(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = gap;
-            b.provenance(ui);
-        });
-        return;
-    }
     let (w, graph, nav) = (b.w, b.graph, b.nav);
     let tasks = b.tasks.map(|tasks| tasks.all());
     let visited = || nav.history.iter().chain(std::iter::once(&nav.current));
@@ -414,6 +398,25 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             },
         )
     });
+    // What was read and calculated stands first; what is missing is never pushed down.
+    let mut order: Vec<usize> = (0..lines.len()).collect();
+    order.sort_by_key(|&index| match (lines[index].tag, &lines[index].page) {
+        (Tag::Missing, _) => 0,
+        (Tag::Read, Some(_)) => 1,
+        (Tag::Check, _) => 2,
+        _ => 3,
+    });
+    let range = look::stack::words(ui, |ui| widgets::page(ui, l, "work-log", order.len()));
+    for &index in &order[range] {
+        ui.push_id(index, |ui| {
+            look::stack::words(ui, |ui| {
+                // A long line wraps; its rows keep their gap.
+                ui.spacing_mut().item_spacing.y = gap;
+                entry(b, ui, &lines[index]);
+            });
+            look::hairline(ui);
+        });
+    }
     if tasks.is_none() {
         look::stack::words(ui, |ui| {
             ui.weak(l.t(
@@ -425,23 +428,50 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     if !journal_loaded(w, graph) {
         look::stack::words(ui, |ui| ui.weak(no_journal(l)));
     }
-    let range = look::stack::words(ui, |ui| widgets::page(ui, l, "work-log", lines.len()));
-    for (index, line) in lines.iter().enumerate().take(range.end).skip(range.start) {
-        ui.push_id(index, |ui| {
-            look::stack::words(ui, |ui| {
-                // A long line wraps; its rows keep their gap.
-                ui.spacing_mut().item_spacing.y = gap;
-                entry(b, ui, line);
-            });
-            look::hairline(ui);
-        });
-    }
     look::stack::words(ui, |ui| {
         ui.weak(l.t(
-            "No time is shown unless one is recorded. Reading and calculating come first, then records opened, then the check database, then the review journal. The check database records the order within a task, not between tasks.",
-            "Czas widać tylko tam, gdzie go zapisano. Najpierw odczyty i obliczenia, potem otwarte rekordy, baza sprawdzeń i dziennik ocen. Baza sprawdzeń zapisuje kolejność w obrębie zadania, nie między zadaniami.",
+            "No time is shown unless one is recorded. What is missing stands first, then the experiment files read, then the calculations, then the rest: the lab file, folders and notes, records opened, the check database and the review journal. The check database records the order within a task, not between tasks.",
+            "Czas widać tylko tam, gdzie go zapisano. Najpierw to, czego brakuje, potem odczytane pliki eksperymentów, potem obliczenia, a dalej reszta: plik labu, foldery i uwagi, otwarte rekordy, baza sprawdzeń i dziennik ocen. Baza sprawdzeń zapisuje kolejność w obrębie zadania, nie między zadaniami.",
         ))
     });
+    look::stack::words(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = gap;
+        sources(b, ui, &lines);
+    });
+}
+
+/// Where each line comes from, with its whole revision to copy, and the identity of this read.
+fn sources(b: &mut Board<'_>, ui: &mut Ui, lines: &[Line]) {
+    let l = b.l;
+    // An id of its own, so the fold stays open while the list grows.
+    let slot = egui::Id::unique("log-sources-open");
+    let mut open = ui.data(|data| data.get_temp::<bool>(slot).unwrap_or_default());
+    let title = l.t(
+        "Session, checksums and files",
+        "Sesja, sumy kontrolne i pliki",
+    );
+    if widgets::reveal_focus(ui.selectable_label(open, title)).clicked() {
+        open = !open;
+        ui.data_mut(|data| data.insert_temp(slot, open));
+    }
+    if !open {
+        return;
+    }
+    let range = widgets::page(ui, l, "log-sources", lines.len());
+    for (index, line) in lines.iter().enumerate().take(range.end).skip(range.start) {
+        ui.push_id(("source", index), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(&line.text);
+                ui.weak(&line.source);
+                if let Some(revision) = &line.revision {
+                    ui.weak(l.t("Revision", "Wersja"));
+                    let short: String = revision.chars().take(18).collect();
+                    crate::widgets::copy_identifier(ui, short, revision);
+                }
+            });
+        });
+    }
+    b.provenance(ui);
 }
 
 /// One thing that happened: what kind, what it says, where from and its fingerprint.
@@ -451,19 +481,28 @@ fn entry(b: &mut Board<'_>, ui: &mut Ui, line: &Line) {
         let tag = egui::RichText::new(format!("[{}]", line.tag.title(l)));
         let font = crate::solution::look::mono(11.0);
         ui.label(tag.font(font).color(theme::TEXT_3()));
-        ui.label(&line.text);
-        ui.weak(&line.source);
-        if let Some(revision) = &line.revision {
-            ui.weak(l.t("Revision", "Wersja"));
-            let short: String = revision.chars().take(18).collect();
-            crate::widgets::copy_identifier(ui, short, revision);
+        let from = match &line.revision {
+            Some(revision) => format!("{}\n{}: {revision}", line.source, l.t("Revision", "Wersja")),
+            None => line.source.clone(),
+        };
+        let shown = line.short.as_deref().unwrap_or(&line.text);
+        // What the sentence leaves out is read on hover and in the fold below.
+        let from = match &line.short {
+            Some(_) => format!("{}\n{from}", line.text),
+            None => from,
+        };
+        match &line.page {
+            Some(page) => {
+                let response = widgets::reveal_focus(ui.link(shown)).on_hover_text(from);
+                b.utility_follow(response, Panel::Log, page.clone());
+            }
+            None => {
+                ui.label(shown).on_hover_text(from);
+            }
         }
         if line.declared {
             let words = l.t("only described", "tylko opisane");
             crate::solution::look::origin(ui, crate::solution::look::Origin::Declared, words);
-        }
-        if let Some(page) = &line.page {
-            b.utility_link(ui, Panel::Log, l.t("Open", "Otwórz"), page.clone());
         }
     });
 }

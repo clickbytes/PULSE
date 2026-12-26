@@ -24,7 +24,7 @@ mod old_results;
 mod page_sections;
 mod pages;
 mod parts_overlay;
-mod problems;
+pub(in crate::solution) mod problems;
 mod project_head;
 mod project_overview;
 mod project_status;
@@ -98,6 +98,7 @@ struct Board<'a> {
     page_panel: Option<Panel>,
     restore_utility: Option<(Panel, Page)>,
     start_pages: resume::StartPages,
+    lab_file: Option<String>,
     start_changes: Option<&'a Changes>,
     start_basis: &'a Basis,
     acknowledge_visit: bool,
@@ -164,20 +165,48 @@ fn open_tasks(b: &Board<'_>, ui: &Ui) -> usize {
 }
 
 /// The lab's checks as the files alone answer them, for the status bar.
-pub(super) fn lab_checks(ui: &Ui, w: &SolutionView, l: Lang) -> Option<String> {
-    let made = problems::made(w, None, None, l);
+pub(super) fn lab_checks(
+    ui: &Ui,
+    w: &SolutionView,
+    l: Lang,
+    tasks: Option<&[pulse::verification::Task]>,
+    staleness: Option<&pulse::solution::staleness::Staleness>,
+) -> Option<String> {
+    let made = problems::made(w, tasks, staleness, l);
     let line = review_queue::kept(ui, egui::Id::unique("lab-checks-line"), made, || {
         let scope = w.manifest.scope(&w.manifest.entry);
         let rows = checks_overview::collect(w, None, &scope, None);
-        (!rows.is_empty()).then(|| {
-            format!(
-                "{}: {} · {}",
-                l.t("Lab checks", "Sprawdzenia laboratorium"),
+        // Only a saved check can be out of date: the rows the Checks panel marks.
+        let old = checks_overview::collect(w, tasks, &scope, staleness)
+            .iter()
+            .filter(|row| row.outdated)
+            .count();
+        let mut parts = Vec::new();
+        if !rows.is_empty() {
+            parts.push(format!(
+                "{} · {}",
                 checks_overview::counted_words(l, &rows),
                 l.t(
                     "from the files, not a saved run",
                     "z plików, nie z zapisanego przebiegu"
-                ),
+                )
+            ));
+        }
+        // After the words about the files, which do not hold for it.
+        if old > 0 {
+            parts.push(format!(
+                "{}: {old}",
+                l.t(
+                    "saved checks out of date",
+                    "nieaktualne zapisane sprawdzenia"
+                )
+            ));
+        }
+        (!parts.is_empty()).then(|| {
+            format!(
+                "{}: {}",
+                l.t("Lab checks", "Sprawdzenia laboratorium"),
+                parts.join(" · ")
             )
         })
     });
@@ -391,7 +420,19 @@ impl Studio {
             }
         }
         let tree_selection = workbench.segment.selection().cloned();
-        let tree_active = explorer::active_target(w, active_tab.as_ref(), &self.nav.current);
+        // A history page is about its experiment's claim, so the tree chooses the claim's row. Only
+        // the tree: saved places and pins keep following the experiment.
+        let history = match active_tab.as_ref() {
+            Some(Page::Workspace(PageKind::History, at)) => at
+                .experiment
+                .as_ref()
+                .and_then(|focus| w.view.experiments.get(&focus.id)),
+            _ => None,
+        };
+        let tree_active = history.map_or_else(
+            || explorer::active_target(w, active_tab.as_ref(), &self.nav.current),
+            |experiment| TreeTarget::Claim(workbench::ClaimKey::new(experiment)),
+        );
         if !palette.is_open()
             && workbench.preview.is_none()
             && state.search_keys(ui, narrow, &mut self.drawer, &mut window)
@@ -480,6 +521,11 @@ impl Studio {
                 Some(ReturnFocus::UtilityPanel(panel, page)) => Some((*panel, page.clone())),
                 _ => None,
             },
+            lab_file: self
+                .opened_from
+                .manifest_path()
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy().into_owned()),
             start_pages: resume::StartPages {
                 target: self
                     .resume_fallback
@@ -487,6 +533,12 @@ impl Studio {
                     .then(|| workbench.resumable_page(w, &self.nav.current))
                     .flatten(),
                 recent,
+                open: workbench
+                    .tabs
+                    .iter()
+                    .filter(|page| page.kind() != PageKind::Start)
+                    .cloned()
+                    .collect(),
             },
             start_changes: self.changes.as_ref(),
             start_basis: &self.basis,
@@ -514,6 +566,8 @@ impl Studio {
             attention: attention.0 + attention.1,
             over: over_limit(&b, ui),
             open_tasks: open_tasks(&b, ui),
+            queue: 0,
+            work: usize::from(work_demo::waiting(ui, w, &b.scope_node)),
         };
         let mut open_settings = false;
         let mut next_page = None;
@@ -1041,7 +1095,9 @@ impl Studio {
         let bottom_panel = window.active(Place::Bottom);
         let mut utility_page = None;
         let mut split_action = None;
-        let workbench_preview_open = workbench.preview.is_some();
+        // The card in the page is not a dialog; only where it lies over a panel is the panel off.
+        let workbench_preview_open =
+            workbench.preview.is_some() && (narrow || places.center.is_none());
         let render_left = |ui: &mut Ui,
                            b: &mut Board<'_>,
                            query: &mut String,
@@ -1180,6 +1236,9 @@ impl Studio {
         } else {
             center_kind
         };
+        // What was chosen on the quick look, when it stood in the page; and whether a page shows.
+        let mut quick = None;
+        let mut page_shown = false;
         if narrow {
             let size = ui.available_size();
             // The status line stands under the part, one gap further down.
@@ -1259,6 +1318,9 @@ impl Studio {
                         });
                     } else {
                         editor_strip::path_line(ui, &b, page.as_ref());
+                        page_shown = true;
+                        let item = workbench.preview.as_ref();
+                        quick = editor_strip::quick_look_in_page(ui, l, w, item);
                         page_sections::primary(ui, |ui| {
                             content(ui, &mut b, &mut self.lists, &mut self.comparison)
                         });
@@ -1278,6 +1340,11 @@ impl Studio {
             parts.push((PartId::Rail, places.rail));
             if let Some(rect) = places.left {
                 let mut side = region(ui, "left", rect, egui::Vec2::ZERO);
+                let at = if workbench.show_parts {
+                    parts_overlay::room(&mut side, l, PartId::Panel(left_panel))
+                } else {
+                    rect
+                };
                 workbench_layout::panel_controls(
                     &mut side,
                     l,
@@ -1300,7 +1367,7 @@ impl Studio {
                         )
                     })
                 });
-                parts.push((PartId::Panel(left_panel), rect));
+                parts.push((PartId::Panel(left_panel), at));
             }
             if let Some(center) = places.center {
                 let body = center;
@@ -1330,10 +1397,18 @@ impl Studio {
                     ui.ctx().request_repaint();
                 }
                 editor_strip::path_line(&mut main, &b, page.as_ref());
+                page_shown = true;
+                let item = workbench.preview.as_ref();
+                quick = editor_strip::quick_look_in_page(&mut main, l, w, item);
+                let at = if workbench.show_parts {
+                    parts_overlay::room(&mut main, l, PartId::Page(shown_kind))
+                } else {
+                    first
+                };
                 page_sections::primary(&mut main, |ui| {
                     content(ui, &mut b, &mut self.lists, &mut self.comparison)
                 });
-                parts.push((PartId::Page(shown_kind), first));
+                parts.push((PartId::Page(shown_kind), at));
                 if let (Some(rect), Some(item)) = (second, &workbench.split) {
                     ui.painter().vline(
                         rect.left() - 0.5,
@@ -1347,6 +1422,11 @@ impl Studio {
             }
             if let Some(rect) = places.right {
                 let mut side = region(ui, "right", rect, egui::Vec2::ZERO);
+                let at = if workbench.show_parts {
+                    parts_overlay::room(&mut side, l, PartId::Panel(right_panel))
+                } else {
+                    rect
+                };
                 workbench_layout::panel_controls(
                     &mut side,
                     l,
@@ -1361,7 +1441,7 @@ impl Studio {
                         look::stack::side(ui, |ui| explorer::pane(&mut b, ui))
                     })
                 });
-                parts.push((PartId::Panel(right_panel), rect));
+                parts.push((PartId::Panel(right_panel), at));
             }
             if let Some(rect) = places.bottom {
                 let mut low = region(ui, "bottom", rect, egui::Vec2::ZERO);
@@ -1378,12 +1458,17 @@ impl Studio {
                         }
                     },
                 );
+                let at = if workbench.show_parts {
+                    parts_overlay::room(&mut low, l, PartId::Panel(bottom_panel))
+                } else {
+                    rect
+                };
                 body(&mut low, places_rows(bottom_panel), |ui| {
                     scroll(ui, "workbench-bottom", |ui| {
                         b.bottom_panel(ui, bottom_panel)
                     })
                 });
-                parts.push((PartId::Panel(bottom_panel), rect));
+                parts.push((PartId::Panel(bottom_panel), at));
             }
         }
         if picks.split {
@@ -1435,9 +1520,20 @@ impl Studio {
                 .as_ref()
                 .is_some_and(|page| page.kind() == PageKind::Followups);
         let work_waiting = show_work_status && work_demo::waiting(ui, w, &b.scope_node);
+        let tasks = b.tasks.map(|tasks| tasks.all());
+        let checks_line = lab_checks(ui, w, l, tasks, b.staleness);
         let mut foot = (!narrow).then(|| region(ui, "status", places.status, egui::Vec2::ZERO));
         let status = foot.as_mut().unwrap_or(ui).scope(|ui| {
-            workbench_layout::status(ui, l, w, &counts, attention, work_waiting, selected_title)
+            workbench_layout::status(
+                ui,
+                l,
+                w,
+                &counts,
+                attention,
+                work_waiting,
+                selected_title,
+                checks_line,
+            )
         });
         parts.push((PartId::Status, status.response.rect));
         if !narrow {
@@ -1529,16 +1625,27 @@ impl Studio {
             .unwrap_or_else(|| pages::native_page(&current));
         if palette.is_open() {
             if workbench.palette_items.is_empty() {
-                workbench.palette_items = pages::palette_items(w, l, &current, &selected);
-                for section in page_sections::list(ui.ctx()) {
-                    workbench.palette_items.push(workbench_palette::Item {
-                        title: section.title.clone(),
-                        detail: String::new(),
-                        aliases: String::new(),
-                        action: PaletteAction::Part(section.title),
-                        shown: None,
-                    });
+                // The page in front, not `current`: opening a tab does not move that one.
+                let front = active_tab
+                    .clone()
+                    .unwrap_or_else(|| pages::native_page(&current));
+                let here = pages::context(w, &front, &current);
+                workbench.palette_items = pages::palette_items(w, l, &here, &selected);
+                let page = match &front {
+                    Page::Claim(key) => key.resolve(w).map(|experiment| {
+                        let alias = &experiment.evaluation.claim.alias;
+                        format!("{} {alias}", l.t("Claim", "Teza"))
+                    }),
+                    _ => None,
                 }
+                .unwrap_or_else(|| front.title(l, w));
+                workbench.palette_items.extend(workbench_palette::parts(
+                    l,
+                    &page,
+                    page_sections::list(ui.ctx())
+                        .into_iter()
+                        .map(|section| (section.title, section.icon)),
+                ));
                 if can_acknowledge_visit {
                     workbench.palette_items.push(workbench_palette::Item {
                         title: l
@@ -1549,7 +1656,11 @@ impl Studio {
                             .t("Widziałem te zmiany", "I have seen these changes")
                             .into(),
                         action: PaletteAction::SeenChanges,
-                        shown: None,
+                        shown: workbench_palette::command_shown(
+                            &PaletteAction::SeenChanges,
+                            l.t("I have seen these changes", "Widziałem te zmiany"),
+                            l,
+                        ),
                     });
                 }
             }
@@ -1673,7 +1784,15 @@ impl Studio {
             ui.ctx().request_repaint();
         }
         if let Some(item) = &workbench.preview {
-            let chosen = editor_strip::quick_look(ui, l, w, item, &parts);
+            let chosen = match quick {
+                Some(chosen) => chosen,
+                // Chosen after the page was drawn: the card stands in it from the next frame.
+                None if page_shown => {
+                    ui.ctx().request_repaint();
+                    editor_strip::Quick::Stay
+                }
+                None => editor_strip::quick_look_over(ui, l, w, item, &parts),
+            };
             if chosen == editor_strip::Quick::Open {
                 next_page = Some((
                     item.clone(),
@@ -1699,6 +1818,10 @@ impl Studio {
             workbench.show_parts = true;
         }
         if workbench.show_parts {
+            // The bars get no strip: they are too thin to carry one without hiding what is in them.
+            parts.retain(|(part, _)| {
+                !matches!(part, PartId::TopBar | PartId::Rail | PartId::Status)
+            });
             if parts_overlay::show(ui, l, &parts) {
                 workbench.show_parts = false;
             }
@@ -1914,10 +2037,10 @@ impl Studio {
 
 /// The sizes of the places (`components/shell/window.json` of the mockup). The sides give way
 /// only when the pages would keep less than `CENTER_LEAST`.
-const LEFT_WIDTH: f32 = 300.;
-const RIGHT_WIDTH: f32 = 320.;
-const BOTTOM_HEIGHT: f32 = 230.;
-const CENTER_LEAST: f32 = 420.;
+pub(super) const LEFT_WIDTH: f32 = 300.;
+pub(super) const RIGHT_WIDTH: f32 = 320.;
+pub(super) const BOTTOM_HEIGHT: f32 = 230.;
+pub(super) const CENTER_LEAST: f32 = 420.;
 
 /// Where the places of the research window stand, for what the layout shows.
 fn frame_of(
@@ -1963,7 +2086,7 @@ fn hidden_bottom(narrow: bool, action: LayoutCommand, window: &workbench_layout:
 }
 
 /// A place of the window: ids of its own, drawn and clipped inside `rect`.
-fn region(ui: &mut Ui, salt: &str, rect: egui::Rect, margin: egui::Vec2) -> Ui {
+pub(super) fn region(ui: &mut Ui, salt: &str, rect: egui::Rect, margin: egui::Vec2) -> Ui {
     let mut child = ui.new_child(
         egui::UiBuilder::new()
             .scope_id(ui.scope_id().with(("place", salt)))

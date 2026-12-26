@@ -6,7 +6,6 @@ use crate::icons::Icon;
 use crate::solution::look::{
     self,
     columns::{columns, Width},
-    Ink,
 };
 use pulse::{
     command::{ExperimentFocus, Location},
@@ -40,25 +39,84 @@ pub(super) fn show(
         .filter(|experiment| experiment.node == project)
         .collect();
     let mut choice = None;
-    question(ui, l, w, project);
-    claimed(ui, l, &experiments, &mut choice);
-    decisions(ui, l, rows, project, &mut choice);
+    question(ui, l, w, project, &mut choice);
+    claimed(ui, l, w, project, &experiments, &mut choice);
+    let said = only_points_wait(rows, project, &experiments);
+    if said {
+        data_says(ui, l, &experiments, &mut choice);
+    }
+    let gone = missing_folder::folder_missing(w, project);
+    decisions(ui, l, rows, project, (said, gone), &mut choice);
     let halves = [Width::Share(1.0), Width::Share(1.0)];
     columns(ui, &halves, 18.0, |ui, column| {
         if column == 0 {
             tested(ui, l, w, project);
         } else {
-            built_from(ui, l, w, &experiments, &mut choice);
+            built_from(ui, l, w, project, &experiments, &mut choice);
             folders(ui, l, w, project, &mut choice);
             files(ui, l, w, project, &mut choice);
         }
     });
-    for experiment in &experiments {
-        ui.push_id(("over", &experiment.id), |ui| {
-            over(ui, l, experiment, &mut choice)
-        });
+    if !said {
+        for experiment in &experiments {
+            if points_wait(rows, project, experiment) {
+                continue;
+            }
+            ui.push_id(("over", &experiment.id), |ui| {
+                over(ui, l, experiment, &mut choice)
+            });
+        }
     }
     choice
+}
+
+/// Whether every point over the limit is already a row of "Needs your decision".
+fn points_wait(rows: &[problems::Row], project: &str, experiment: &Experiment) -> bool {
+    let shown: BTreeSet<_> = rows
+        .iter()
+        .filter(|row| row.projects.contains(project))
+        .filter(|row| row.family != problems::Family::Record)
+        .take(DECISIONS)
+        .map(|row| row.id.as_str())
+        .collect();
+    let samples = experiment.evaluation.samples.iter();
+    samples
+        .filter(|(_, sample)| sample.exceeds)
+        .all(|(id, _)| shown.contains(format!("over:{}:{id}", experiment.id).as_str()))
+}
+
+/// Whether there are points over the limit and nothing else waits for a decision: the points
+/// then stand for the decisions, each one a link.
+fn only_points_wait(rows: &[problems::Row], project: &str, experiments: &[&Experiment]) -> bool {
+    let points: BTreeSet<_> = experiments
+        .iter()
+        .flat_map(|experiment| {
+            let samples = experiment.evaluation.samples.iter();
+            samples
+                .filter(|(_, sample)| sample.exceeds)
+                .map(move |(id, _)| format!("over:{}:{id}", experiment.id))
+        })
+        .collect();
+    !points.is_empty()
+        && rows
+            .iter()
+            .filter(|row| row.projects.contains(project))
+            .filter(|row| row.family != problems::Family::Record)
+            .all(|row| points.contains(&row.id))
+}
+
+fn data_says(ui: &mut Ui, l: Lang, experiments: &[&Experiment], choice: &mut Option<Choice>) {
+    let title = l.t("What the data says", "Co mówią dane");
+    section(ui, title, Icon::Check);
+    look::card(ui, Some(Icon::Check), title, None, |ui| {
+        for experiment in experiments {
+            ui.push_id(("says", &experiment.id), |ui| {
+                if experiment.evaluation.samples.values().any(|s| s.exceeds) {
+                    over_lines(ui, l, experiment, choice);
+                }
+            });
+        }
+    });
 }
 
 /// The folders of the project and whether each is here.
@@ -108,7 +166,13 @@ fn exact(ui: &mut Ui, words: &str) {
     ui.add(egui::Label::new(egui::RichText::new(words).strong()).wrap());
 }
 
-fn question(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) {
+pub(super) fn question(
+    ui: &mut Ui,
+    l: Lang,
+    w: &SolutionView,
+    project: &str,
+    choice: &mut Option<Choice>,
+) {
     let mut asked = BTreeSet::new();
     for reference in &w.manifest.experiments {
         let note = reference.lineage.as_ref();
@@ -129,11 +193,24 @@ fn question(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) {
         if let Some(words) = &question.summary {
             ui.weak(words);
         }
+        let target = TreeTarget::Question(reference.id.clone());
+        if let Some(page) = explorer::open_page(w, &target) {
+            let words = format!("{} {}", l.t("Question", "Pytanie"), question.id);
+            link(ui, &words, page, choice);
+        }
     }
 }
 
-fn claimed(ui: &mut Ui, l: Lang, experiments: &[&Experiment], choice: &mut Option<Choice>) {
-    if experiments.is_empty() {
+fn claimed(
+    ui: &mut Ui,
+    l: Lang,
+    w: &SolutionView,
+    project: &str,
+    experiments: &[&Experiment],
+    choice: &mut Option<Choice>,
+) {
+    let unreadable = missing_folder::unreadable(w, project);
+    if experiments.is_empty() && !unreadable {
         return;
     }
     heading(
@@ -141,11 +218,16 @@ fn claimed(ui: &mut Ui, l: Lang, experiments: &[&Experiment], choice: &mut Optio
         l.t("What is claimed", "Co się twierdzi"),
         crate::icons::of(crate::icons::Thing::Claim),
     );
+    if unreadable {
+        ui.label(l.t(
+            "PULSE cannot read the claim while the folder is missing.",
+            "PULSE nie może odczytać tezy, gdy brakuje folderu.",
+        ));
+    }
     for experiment in experiments {
         ui.push_id(("claimed", &experiment.id), |ui| {
             let claim = &experiment.evaluation.claim;
             exact(ui, &claim.text);
-            disputed(ui, l, experiment);
             let words = format!(
                 "{} {}, {} {}",
                 l.t("Claim", "Teza"),
@@ -190,26 +272,6 @@ fn link(ui: &mut Ui, label: &str, page: Page, choice: &mut Option<Choice>) {
     }
 }
 
-/// The claim's state in words, only where a declared result challenges it.
-fn disputed(ui: &mut Ui, l: Lang, experiment: &Experiment) {
-    let against: BTreeSet<_> = lineage::claim_findings(experiment)
-        .filter(|relation| relation.role == "challenges")
-        .map(|relation| relation.source.as_str())
-        .collect();
-    if against.is_empty() {
-        return;
-    }
-    let claim = &experiment.evaluation.claim;
-    let words = format!(
-        "{}, {} {}: {}",
-        claim.alias,
-        l.t("version", "wersja"),
-        claim.revision,
-        super::disagreeing(l, against.len())
-    );
-    look::pill(ui, &words, Ink::Rose);
-}
-
 fn files(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str, choice: &mut Option<Choice>) {
     let Some(node) = w.manifest.nodes.iter().find(|node| node.id == project) else {
         return;
@@ -240,50 +302,64 @@ fn over(ui: &mut Ui, l: Lang, experiment: &Experiment, choice: &mut Option<Choic
     if exceeding.is_empty() {
         return;
     }
-    let title = if l.0 {
-        format!("Punkty ponad limitem: {}", exceeding.len())
-    } else if exceeding.len() == 1 {
+    card(ui, &over_words(l, exceeding.len()), |ui| {
+        over_lines(ui, l, experiment, choice);
+    });
+}
+
+/// How many points are over the limit, in words.
+pub(super) fn over_words(l: Lang, count: usize) -> String {
+    if l.0 {
+        format!("Punkty ponad limitem: {count}")
+    } else if count == 1 {
         "1 point is over the limit".to_owned()
     } else {
-        format!("{} points are over the limit", exceeding.len())
-    };
-    card(ui, &title, |ui| {
-        let range = widgets::page(ui, l, "project-over", exceeding.len());
-        for (id, sample) in &exceeding[range] {
-            let line = match sample.input {
-                SampleInput::Budget {
-                    latency_ms,
-                    limit_ms,
-                } => format!(
-                    "{id}: {} {latency_ms} ms, {} {limit_ms} ms",
-                    l.t("took", "trwało"),
-                    l.t("allowed", "dozwolone")
-                ),
-                SampleInput::Exponential { .. } => format!(
-                    "{id}: {} {}, {} {} {}",
-                    l.t("differs by", "różni się o"),
-                    widgets::residuals::signed(sample.value, "%"),
-                    l.t("allowed", "dozwolone"),
-                    experiment.evaluation.threshold,
-                    "%"
-                ),
-            };
-            match point(experiment, id) {
-                Some(page) => link(ui, &line, page, choice),
-                None => {
-                    ui.label(line);
-                }
+        format!("{count} points are over the limit")
+    }
+}
+
+/// Each point over the limit as a link to it, and how many are within.
+fn over_lines(ui: &mut Ui, l: Lang, experiment: &Experiment, choice: &mut Option<Choice>) {
+    let samples = &experiment.evaluation.samples;
+    let exceeding: Vec<_> = samples
+        .iter()
+        .filter(|(_, sample)| sample.exceeds)
+        .collect();
+    let range = widgets::page(ui, l, "project-over", exceeding.len());
+    for (id, sample) in &exceeding[range] {
+        let line = match sample.input {
+            SampleInput::Budget {
+                latency_ms,
+                limit_ms,
+            } => format!(
+                "{id}: {} {latency_ms} ms, {} {limit_ms} ms",
+                l.t("took", "trwało"),
+                l.t("allowed", "dozwolone")
+            ),
+            SampleInput::Exponential { .. } => format!(
+                "{id}: {} {}, {} {} {}",
+                l.t("differs by", "różni się o"),
+                widgets::residuals::signed(sample.value, "%"),
+                l.t("allowed", "dozwolone"),
+                experiment.evaluation.threshold,
+                "%"
+            ),
+        };
+        match point(experiment, id) {
+            Some(page) => link(ui, &line, page, choice),
+            None => {
+                ui.label(line);
             }
         }
-        let within = samples.len() - exceeding.len();
-        ui.weak(format!(
-            "{}: {within}",
-            l.t(
-                "Other points within the limit",
-                "Pozostałe punkty w granicach"
-            )
-        ));
-    });
+    }
+    let within = samples.len() - exceeding.len();
+    ui.weak(format!(
+        "{}: {within}",
+        l.t(
+            "Other points within the limit",
+            "Pozostałe punkty w granicach"
+        )
+    ));
 }
 
 /// The data page at one point, in the widest view that holds it.
@@ -318,12 +394,33 @@ fn decisions(
     l: Lang,
     rows: &[problems::Row],
     project: &str,
+    (said, gone): (bool, bool),
     choice: &mut Option<Choice>,
 ) {
     let (missing, waiting): (Vec<_>, Vec<_>) = rows
         .iter()
         .filter(|row| row.projects.contains(project))
         .partition(|row| row.family == problems::Family::Record);
+    let show_all = |ui: &mut Ui, choice: &mut Option<Choice>| {
+        let label = format!(
+            "{}: {}",
+            l.t(
+                "Show all, with the pieces of missing information",
+                "Pokaż wszystko, z brakującymi informacjami"
+            ),
+            missing.len()
+        );
+        if look::button(ui, &label, look::ButtonStyle::Link).clicked() {
+            *choice = Some(Choice::Attention);
+        }
+    };
+    // No empty card where the page already says why nothing is listed; the link stays.
+    if said || (gone && waiting.is_empty()) {
+        if !missing.is_empty() {
+            show_all(ui, choice);
+        }
+        return;
+    }
     let title = l.t("Needs your decision", "Wymaga Twojej decyzji");
     section(ui, title, Icon::Alert);
     look::card(ui, Some(Icon::Alert), title, Some(waiting.len()), |ui| {
@@ -358,17 +455,7 @@ fn decisions(
             look::hairline(ui);
         }
         if waiting.len() > DECISIONS || !missing.is_empty() {
-            let label = format!(
-                "{}: {}",
-                l.t(
-                    "Show all, with the pieces of missing information",
-                    "Pokaż wszystko, z brakującymi informacjami"
-                ),
-                missing.len()
-            );
-            if look::button(ui, &label, look::ButtonStyle::Link).clicked() {
-                *choice = Some(Choice::Attention);
-            }
+            show_all(ui, choice);
         }
     });
 }
@@ -377,10 +464,17 @@ fn built_from(
     ui: &mut Ui,
     l: Lang,
     w: &SolutionView,
+    project: &str,
     experiments: &[&Experiment],
     choice: &mut Option<Choice>,
 ) {
-    if experiments.is_empty() {
+    // The folders stand in this column, and keep its heading when nothing in them can be read.
+    let bound = w
+        .manifest
+        .nodes
+        .iter()
+        .any(|node| node.id == project && !node.bindings.is_empty());
+    if experiments.is_empty() && !bound {
         return;
     }
     let title = l.t("What it is built from", "Z czego jest zbudowany");

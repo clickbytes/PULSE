@@ -1,6 +1,7 @@
 //! What a palette row shows beyond its name, and the rows for records that have no page of their
 //! own in the list: experiments, data sets and hypotheses the history only names.
 use super::*;
+use crate::solution::look::Ink;
 use experiment::history::HistoryProjection;
 use experiment::Experiment;
 use std::collections::BTreeSet;
@@ -17,12 +18,12 @@ fn shown(label: String, detail: String, described: bool) -> Shown {
         label,
         detail,
         described,
-        disagrees: false,
+        ..Default::default()
     }
 }
 
 /// The row of a claim's page, result, run or comparison, in words.
-pub(super) fn page(l: Lang, experiment: &Experiment, page: &Page, project: &str) -> Option<Shown> {
+pub(super) fn page(l: Lang, experiment: &Experiment, page: &Page) -> Option<Shown> {
     let claim = &experiment.evaluation.claim;
     let relations = || lineage::claim_findings(experiment);
     match page {
@@ -59,8 +60,25 @@ pub(super) fn page(l: Lang, experiment: &Experiment, page: &Page, project: &str)
                 l.t("of claim", "tezy"),
                 claim.alias
             ),
-            // Two projects may hold a claim of the same name.
-            format!("{} · {project}", l.t("page", "strona")),
+            l.t("page", "strona").into(),
+            false,
+        )),
+        // Its file path would name the project on a row that no other row reads like.
+        Page::Workspace(PageKind::Formula, _) => Some(shown(
+            format!("{} · {}", PageKind::Formula.title(l), experiment.id),
+            l.t("page", "strona").into(),
+            false,
+        )),
+        Page::ClaimImpact(_) => Some(shown(
+            format!(
+                "{} {}?",
+                l.t(
+                    "What changes if I narrow claim",
+                    "Co się zmieni, jeśli zawęzić tezę"
+                ),
+                claim.alias
+            ),
+            String::new(),
             false,
         )),
         Page::Finding(_, finding) => {
@@ -136,23 +154,35 @@ pub(super) fn project(l: Lang, w: &SolutionView, id: &str, name: &str) -> Shown 
 
 pub(super) fn records(w: &SolutionView, l: Lang) -> Vec<Item> {
     let mut items = Vec::new();
-    let mut row =
-        |label: String, detail: String, described: bool, page: Option<Page>, name: Option<&str>| {
-            if let Some(page) = page {
-                items.push(Item {
-                    title: label.clone(),
-                    detail: detail.clone(),
-                    aliases: name.unwrap_or_default().into(),
-                    action: Action::OpenProjected(page),
-                    shown: Some(shown(label, detail, described)),
-                });
+    // `mark` is shown after the second line and is no part of what the row is called.
+    let mut row = |mut words: Shown, page: Option<Page>, mark: Option<&str>| {
+        if let Some(page) = page {
+            let detail = words.detail.clone();
+            if let Some(mark) = mark {
+                words.detail = format!("{detail} · {mark}");
             }
-        };
+            items.push(Item {
+                title: words.label.clone(),
+                detail,
+                aliases: words.name.clone().unwrap_or_default(),
+                action: Action::OpenProjected(page),
+                shown: Some(words),
+            });
+        }
+    };
     let mut named = BTreeSet::new();
     for experiment in w.view.experiments.values() {
         let id = &experiment.id;
         let dataset = &experiment.evaluation.dataset;
-        row(
+        let project = w
+            .manifest
+            .nodes
+            .iter()
+            .find(|node| node.id == experiment.node)
+            .map(|node| node.name.clone());
+        let naming = |target: &TreeTarget| explorer::naming(w, target).name.map(str::to_owned);
+        let target = TreeTarget::Dataset(id.clone());
+        let mut data = shown(
             format!("{} {}", l.t("Data set", "Zbiór danych"), dataset.alias),
             format!(
                 "{} · {} {}",
@@ -161,22 +191,31 @@ pub(super) fn records(w: &SolutionView, l: Lang) -> Vec<Item> {
                 l.t("rows", "wierszy")
             ),
             false,
-            explorer::open_page(w, &TreeTarget::Dataset(id.clone())),
-            explorer::naming(w, &TreeTarget::Dataset(id.clone())).name,
         );
+        let made_up = crate::solution::board::start_summary::says_synthetic(experiment)
+            .then(|| l.t("made-up test data", "zmyślone dane testowe"));
+        data.name = naming(&target);
+        data.project = project.clone();
+        row(data, explorer::open_page(w, &target), made_up);
         let protocol = w
             .manifest
             .experiments
             .iter()
             .find(|reference| reference.id == *id)
             .and_then(|reference| reference.lineage.as_ref()?.protocol.as_ref());
-        row(
+        let target = TreeTarget::Experiment(id.clone());
+        let mut own = shown(
             format!("{} {id}", l.t("Experiment", "Eksperyment")),
             protocol.map_or_else(String::new, |p| p.description.clone()),
             true,
-            explorer::open_page(w, &TreeTarget::Experiment(id.clone())),
-            explorer::naming(w, &TreeTarget::Experiment(id.clone())).name,
         );
+        own.name = naming(&target);
+        own.project = project.clone();
+        own.icon = Some((
+            crate::icons::of(crate::icons::Thing::Experiment),
+            Ink::Experiment,
+        ));
+        row(own, explorer::open_page(w, &target), None);
         let tested = history(experiment)
             .into_iter()
             .flat_map(|record| &record.relations)
@@ -188,11 +227,15 @@ pub(super) fn records(w: &SolutionView, l: Lang) -> Vec<Item> {
                 .values()
                 .any(|doc| doc.id == relation.target);
             if !held && named.insert(relation.target.clone()) {
-                row(
+                let mut hypothesis = shown(
                     format!("{} {}", l.t("Hypothesis", "Hipoteza"), relation.target),
                     l.t("not written down anywhere", "nigdzie nie zapisana")
                         .into(),
                     true,
+                );
+                hypothesis.icon = Some((crate::icons::Icon::Branch, Ink::Question));
+                row(
+                    hypothesis,
                     Some(Page::Claim(ClaimKey::new(experiment))),
                     None,
                 );

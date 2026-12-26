@@ -4,6 +4,7 @@ use super::claim_compare::status_word;
 use super::page_sections;
 use super::parts_overlay::PartId;
 use super::*;
+use crate::icons::Icon;
 use crate::solution::look;
 use crate::solution::workbench_palette;
 use pulse::command::Location;
@@ -133,7 +134,7 @@ fn draw(ui: &mut Ui, l: Lang, came: &Came, thing: Option<&str>) -> Option<(Ask, 
         "Plain words for the screens of PULSE",
         "Proste słowa do ekranów PULSE",
     );
-    look::page_title(ui, caption, PageKind::Help.title(l), |_| {});
+    head(ui, caption, PageKind::Help.title(l), |_| {});
     let here = entries(came);
     section(ui, l.t("What do these words mean?", "Co znaczą te słowa?"));
     for term in Term::ALL {
@@ -141,14 +142,14 @@ fn draw(ui: &mut Ui, l: Lang, came: &Came, thing: Option<&str>) -> Option<(Ask, 
         entry(ui, word, meaning, here.contains(&term));
     }
 
-    where_from(ui, l, came, thing, &here);
-
     section(ui, l.t("First steps", "Pierwsze kroki"));
     for (number, (question, answer)) in first_steps(l).into_iter().enumerate() {
         ui.strong(format!("{}. {question}", number + 1));
         ui.label(answer);
     }
     button(ui, l.t("Open Start", "Otwórz Początek"), Ask::Start);
+
+    where_from(ui, l, came, thing, &here);
 
     section(
         ui,
@@ -191,7 +192,7 @@ fn draw(ui: &mut Ui, l: Lang, came: &Came, thing: Option<&str>) -> Option<(Ask, 
 
     section(ui, l.t("Keyboard shortcuts", "Skróty klawiszowe"));
     for (title, shortcut) in workbench_palette::shortcuts(l) {
-        let keys = ui.ctx().format_shortcut(&shortcut);
+        let keys = workbench_palette::keys_worded(ui.ctx(), &shortcut);
         entry(ui, &keys, &title, false);
     }
     asked
@@ -215,10 +216,30 @@ fn where_from(ui: &mut Ui, l: Lang, came: &Came, thing: Option<&str>, here: &[Te
     }
 }
 
-fn section(ui: &mut Ui, title: &str) {
+/// The head of a page about the window: its title on a raised ground.
+pub(super) fn head(ui: &mut Ui, caption: &str, title: &str, tools: impl FnOnce(&mut Ui)) {
+    egui::Frame::new()
+        .fill(theme::RAISED())
+        .inner_margin(egui::Margin::symmetric(18, 11))
+        .show(ui, |ui| {
+            look::page_title(ui, caption, title, tools);
+        });
+}
+
+/// A heading with its sign, listed under "On this page".
+pub(super) fn heading(ui: &mut Ui, title: &str, icon: Icon) {
     ui.add_space(14.);
-    page_sections::section(ui, title, crate::icons::Icon::Help);
-    ui.heading(title);
+    page_sections::section(ui, title, icon);
+    ui.horizontal(|ui| {
+        let size = egui::vec2(16., 16.);
+        let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        crate::icons::paint(ui, icon, rect, theme::ACCENT_TEXT());
+        ui.heading(title);
+    });
+}
+
+fn section(ui: &mut Ui, title: &str) {
+    heading(ui, title, Icon::Flask);
     look::hairline(ui);
 }
 
@@ -229,7 +250,7 @@ fn entry(ui: &mut Ui, word: &str, meaning: &str, here: bool) {
         } else {
             ui.strong(word);
         }
-        ui.label(meaning);
+        ui.weak(meaning);
     });
     look::hairline(ui);
 }

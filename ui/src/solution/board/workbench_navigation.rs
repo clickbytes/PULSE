@@ -75,6 +75,16 @@ impl Page {
                 )
             }
             Self::Explorer(target, _) => explorer::title(l, w, target),
+            Self::Workspace(
+                PageKind::History,
+                Location {
+                    experiment: Some(focus),
+                    ..
+                },
+            ) if w.view.experiments.contains_key(&focus.id) => {
+                let alias = &w.view.experiments[&focus.id].evaluation.claim.alias;
+                format!("{} {alias}", l.t("History of claim", "Historia tezy"))
+            }
             Self::Workspace(kind, location) => {
                 let id = match kind {
                     PageKind::Formula => {
@@ -160,6 +170,32 @@ impl Page {
 /// The name of a tab as the tab bar shows it.
 pub(super) fn tab_label(l: Lang, w: &SolutionView, tabs: &[Page], tab: &Page) -> String {
     let title = tab.title(l, w);
+    if let Page::Finding(key, id) = tab {
+        let target = TreeTarget::Finding(key.clone(), id.clone());
+        // A bare code does not say what kind of thing the tab holds.
+        let name = explorer::naming(w, &target).name.map(str::to_owned);
+        return name.unwrap_or_else(|| format!("{} {title}", l.t("Result", "Wynik")));
+    }
+    if let Page::ClaimCompare(key) = tab {
+        // Two comparisons keep the codes that tell them apart.
+        let shared = tabs
+            .iter()
+            .any(|other| other != tab && matches!(other, Page::ClaimCompare(_)));
+        // The page also counts local checks, which are not known here: only a history that lists
+        // the version just before is sure to name the same pair as the page.
+        let versions = key.resolve(w).and_then(|experiment| {
+            let now = experiment.evaluation.claim.revision;
+            super::claim_compare::declared(experiment)?
+                .revision_history
+                .iter()
+                .any(|entry| entry.revision == now - 1)
+                .then_some((now - 1, now))
+        });
+        if let Some((before, now)) = versions.filter(|_| !shared) {
+            let words = l.t("Compare version", "Porównanie wersji");
+            return format!("{words} {before} {} {now}", l.t("and", "i"));
+        }
+    }
     if matches!(tab, Page::Claim(_)) {
         let (claim, _) = super::editor_strip::spoken(l, &title);
         // Two versions of one claim keep the number that tells them apart.

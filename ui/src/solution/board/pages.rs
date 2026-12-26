@@ -67,15 +67,8 @@ impl Board<'_> {
         match panel {
             Panel::Problems => problems::show(self, ui),
             Panel::Results => {
-                // The stack reaches the edges; what stands in it brings its own inset. The
-                // section of old results also stands on other pages, so it gets its inset here
-                // and keeps its own gaps.
-                let gap = ui.spacing().item_spacing.y;
+                // The stack reaches the edges; what stands in it brings its own inset.
                 ui.spacing_mut().item_spacing.y = 0.0;
-                crate::solution::look::stack::words(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = gap;
-                    old_results::section(self, ui);
-                });
                 checks_overview::show_results(self, ui);
             }
             Panel::Work => {
@@ -105,9 +98,15 @@ impl Board<'_> {
         match kind {
             PageKind::Start => {
                 let tasks = self.tasks.map(|tasks| tasks.all());
+                let last = self
+                    .start_pages
+                    .target
+                    .as_ref()
+                    .map(|page| page.node().to_owned());
                 let made = (
                     problems::made(self.w, tasks, self.staleness, l),
                     self.attention,
+                    last.clone(),
                 );
                 let summary =
                     review_queue::kept(ui, egui::Id::unique("start-summary"), made, || {
@@ -117,6 +116,7 @@ impl Board<'_> {
                             tasks,
                             self.staleness,
                             self.attention,
+                            last.as_deref(),
                         )
                     });
                 let mut wanted = false;
@@ -204,9 +204,9 @@ impl Board<'_> {
                                 .unwrap_or(!schema.usable)
                         });
                         let mut rule = None;
-                        look::page_title(ui, &line, &title, |ui| {
+                        look::page_title(ui, "", &title, |ui| {
                             if schema.is_some() {
-                                let words = l.t("About this data", "O tych danych");
+                                let words = l.t("What is in this file?", "Co jest w tym pliku?");
                                 if look::toggle_button(ui, words, open).clicked() {
                                     open = !open;
                                     ui.data_mut(|data| data.insert_temp(about, open));
@@ -214,6 +214,7 @@ impl Board<'_> {
                             }
                             rule = formula::open_button(ui, l, exp);
                         });
+                        ui.weak(&line);
                         if let Some(page) = rule {
                             self.page_out = Some(page);
                         }

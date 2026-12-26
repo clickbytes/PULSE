@@ -21,6 +21,8 @@ pub(super) struct StartPages {
     pub(super) target: Option<Page>,
     /// The pages last opened that are still there, the newest first.
     pub(super) recent: Vec<Page>,
+    /// The pages that stand in tabs.
+    pub(super) open: Vec<Page>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -576,7 +578,7 @@ pub(super) fn start(
                 if button.clicked() {
                     next = Some((page.clone(), button.id));
                 }
-                let opens = format!("{} {}", l.t("Opens", "Otwiera"), page.title(l, w));
+                let opens = format!("{} {}", l.t("Opens", "Otwiera"), trail(l, w, page));
                 ui.label(look::text(opens, 12.0, false).color(theme::TEXT_3()));
             });
         } else {
@@ -589,36 +591,113 @@ pub(super) fn start(
     let halves = [Width::Share(1.0), Width::Share(1.0)];
     columns(ui, &halves, 18.0, |ui, column| {
         if column == 0 {
-            left_off(ui, l, w, target);
-            if let Some(opened) = recent(ui, l, w, &pages.recent) {
+            if let Some(opened) = left_off(ui, l, w, pages) {
                 next = Some(opened);
             }
-            if let Some(help) = first_steps(ui, l, w) {
-                next = Some(help);
+            if let Some(opened) = recent(ui, l, w, &pages.recent) {
+                next = Some(opened);
             }
         } else {
             since(ui, l, w, changes, basis);
         }
     });
+    // The help for a beginner comes after what changed, here and in "On this page".
+    if let Some(help) = first_steps(ui, l, w) {
+        next = Some(help);
+    }
     next
 }
 
-fn left_off(ui: &mut Ui, l: Lang, w: &SolutionView, target: Option<&Page>) {
+/// A page said in words, with the version of a claim or the point it shows.
+fn trail(l: Lang, w: &SolutionView, page: &Page) -> String {
+    if matches!(page, Page::Claim(_)) {
+        let (claim, version) = super::editor_strip::spoken(l, &page.title(l, w));
+        return version.map_or_else(|| claim.clone(), |version| format!("{claim} · {version}"));
+    }
+    let point = match page {
+        Page::Sample(location, _) | Page::Workspace(PageKind::Data, location) => location
+            .experiment
+            .as_ref()
+            .and_then(|focus| focus.sample.as_deref())
+            .filter(|sample| !sample.is_empty()),
+        _ => None,
+    };
+    point.map_or_else(
+        || page.title(l, w),
+        |point| {
+            format!(
+                "{} · {} {point}",
+                PageKind::Data.title(l),
+                l.t("point", "punkt")
+            )
+        },
+    )
+}
+
+/// The sign of a row and what the row is about.
+fn row_head(ui: &mut Ui, icon: Icon, words: &str) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(14., 14.), egui::Sense::hover());
+    crate::icons::paint(ui, icon, rect, theme::TEXT_2());
+    ui.weak(words);
+}
+
+/// A page whose activity is made up says so wherever it is named.
+fn example_said(l: Lang, page: &Page, words: String) -> String {
+    if page.kind() == PageKind::Followups {
+        format!("{words} · {}", l.t("example", "przykład"))
+    } else {
+        words
+    }
+}
+
+fn page_link(ui: &mut Ui, page: &Page, words: &str, next: &mut Option<(Page, egui::Id)>) {
+    let button = look::button(ui, words, look::ButtonStyle::Link);
+    if button.clicked() {
+        *next = Some((page.clone(), button.id));
+    }
+}
+
+fn left_off(
+    ui: &mut Ui,
+    l: Lang,
+    w: &SolutionView,
+    pages: &StartPages,
+) -> Option<(Page, egui::Id)> {
     let title = l.t("Where you left off", "Gdzie skończyłeś");
     section(ui, title, Icon::Clock);
     look::card(ui, Some(Icon::Clock), title, None, |ui| {
-        if let Some(page) = target {
-            let last = l.t("Last page", "Ostatnia strona");
-            look::key_value(ui, last, &page.title(l, w), |_| {});
-            // No run of a check carries a time.
-            let check = l.t("Last check", "Ostatnie sprawdzenie");
-            let absent = l.t("not written down", "nie zapisano");
-            look::key_value(ui, check, absent, |_| {});
-            ui.weak(format!("{}/{}", w.manifest.lab_id, w.manifest.solution_id));
-        } else {
+        let mut next = None;
+        let Some(page) = pages.target.as_ref() else {
             ui.weak(l.t("No page is saved yet", "Nie zapisano jeszcze strony"));
+            return next;
+        };
+        look::row::tools(ui, |ui| {
+            let (icon, _) = super::editor_strip::page_look(w, page);
+            row_head(ui, icon, l.t("Last page", "Ostatnia strona"));
+            let words = example_said(l, page, trail(l, w, page));
+            page_link(ui, page, &words, &mut next);
+        });
+        look::hairline(ui);
+        // No run of a check carries a time.
+        look::row::tools(ui, |ui| {
+            row_head(ui, Icon::Check, l.t("Last check", "Ostatnie sprawdzenie"));
+            ui.label(l.t("not written down", "nie zapisano"));
+        });
+        if !pages.open.is_empty() {
+            look::hairline(ui);
+            look::row::tools(ui, |ui| {
+                row_head(ui, Icon::File, l.t("Open pages", "Otwarte strony"));
+                for (place, open) in pages.open.iter().enumerate() {
+                    // The words of its tab: the two name one thing.
+                    let words = super::workbench_navigation::tab_label(l, w, &pages.open, open);
+                    ui.push_id(place, |ui| {
+                        page_link(ui, open, &example_said(l, open, words), &mut next)
+                    });
+                }
+            });
         }
-    });
+        next
+    })
 }
 
 /// The pages last opened in this lab, each a link with the name of its project.
@@ -628,8 +707,8 @@ fn recent(ui: &mut Ui, l: Lang, w: &SolutionView, pages: &[Page]) -> Option<(Pag
     look::card(ui, Some(Icon::Clock), title, None, |ui| {
         if pages.is_empty() {
             ui.weak(l.t(
-                "No page has been opened yet",
-                "Nie otwarto jeszcze żadnej strony",
+                "No page you opened yourself yet",
+                "Nie otwarto jeszcze samodzielnie żadnej strony",
             ));
         }
         let mut next = None;

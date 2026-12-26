@@ -1,5 +1,6 @@
 //! "Where is this used?" at the head of the Find panel, for the id of something in the lab.
 use super::{lineage, workbench::ClaimKey, *};
+use crate::icons::{self, Icon, Thing as Kinded};
 use crate::solution::look::{sign::Sign, Ink};
 use pulse::{
     solution::{
@@ -22,6 +23,8 @@ use view::summary;
 #[derive(Debug)]
 struct Item {
     sign: Sign,
+    /// The picture of a kind of thing, drawn instead of the sign.
+    icon: Option<Icon>,
     ink: Ink,
     name: String,
     second: String,
@@ -225,6 +228,7 @@ fn relation_sign(role: &str) -> (Sign, Ink) {
 fn run_item(l: Lang, exp: &Experiment, id: &str, view: &str, finding: &str) -> Item {
     Item {
         sign: Sign::Declared,
+        icon: None,
         ink: Ink::Muted,
         name: format!(
             "{} {id} {} {finding}",
@@ -293,9 +297,20 @@ fn written(l: Lang, w: &SolutionView, thing: &Thing<'_>) -> Item {
             asked(reference).map_or_else(String::new, |question| question.text.clone()),
         ),
     };
+    let (icon, ink) = match thing {
+        Thing::Claim(_) => (Kinded::Claim, Ink::Claim),
+        Thing::Finding(..) => (Kinded::Result, Ink::Finding),
+        Thing::Dataset(_) => (Kinded::Data, Ink::Data),
+        Thing::Experiment(_) => (Kinded::Experiment, Ink::Experiment),
+        Thing::Run(..) => (Kinded::Run, Ink::Run),
+        Thing::Record(_) => (Kinded::File, Ink::Other),
+        Thing::Hypothesis(..) => (Kinded::Hypothesis, Ink::Question),
+        Thing::Question(_) => (Kinded::Question, Ink::Question),
+    };
     Item {
         sign: Sign::Info,
-        ink: Ink::Accent,
+        icon: Some(icons::of(icon)),
+        ink,
         name,
         second,
         described: matches!(thing, Thing::Hypothesis(..)),
@@ -307,6 +322,7 @@ fn links(l: Lang, w: &SolutionView, tasks: Option<&[Task]>, thing: &Thing<'_>) -
     let mut items = Vec::new();
     let claim_item = |exp: &Experiment, name: String, second: String| Item {
         sign: Sign::Declared,
+        icon: None,
         ink: Ink::Muted,
         name,
         second,
@@ -321,7 +337,9 @@ fn links(l: Lang, w: &SolutionView, tasks: Option<&[Task]>, thing: &Thing<'_>) -
             l.t("tests", "testuje"),
             relation.target
         );
-        claim_item(exp, name, relation.qualification.clone())
+        let mut item = claim_item(exp, name, relation.qualification.clone());
+        item.icon = Some(Icon::Branch);
+        item
     };
     // The experiments of a project that ask the question of that id, each with its claim.
     let asking_items = |items: &mut Vec<Item>, node: &str, id: &str| {
@@ -333,6 +351,7 @@ fn links(l: Lang, w: &SolutionView, tasks: Option<&[Task]>, thing: &Thing<'_>) -
             let target = TreeTarget::Experiment(reference.id.clone());
             items.push(Item {
                 sign: Sign::Declared,
+                icon: None,
                 ink: Ink::Muted,
                 name: format!("{} {}", l.t("Experiment", "Eksperyment"), reference.id),
                 second: l.t("asks this question", "stawia to pytanie").into(),
@@ -354,6 +373,7 @@ fn links(l: Lang, w: &SolutionView, tasks: Option<&[Task]>, thing: &Thing<'_>) -
                 let target = TreeTarget::Finding(key.clone(), relation.source.clone());
                 items.push(Item {
                     sign,
+                    icon: None,
                     ink,
                     name: result_relation(l, exp, &relation.source, &relation.role),
                     second: relation.qualification.clone(),
@@ -377,7 +397,9 @@ fn links(l: Lang, w: &SolutionView, tasks: Option<&[Task]>, thing: &Thing<'_>) -
                             l.t("not written down", "nie zapisano")
                         )
                     };
-                    items.push(claim_item(exp, words, second));
+                    let mut item = claim_item(exp, words, second);
+                    item.icon = Some(Icon::Branch);
+                    items.push(item);
                 }
             }
         }
@@ -425,6 +447,7 @@ fn links(l: Lang, w: &SolutionView, tasks: Option<&[Task]>, thing: &Thing<'_>) -
                 let target = TreeTarget::Document(to.clone());
                 items.push(Item {
                     sign: Sign::Declared,
+                    icon: None,
                     ink: Ink::Muted,
                     name: explorer::title(l, w, &target),
                     second: l.t("mentioned in it", "wspomniane w nim").into(),
@@ -490,6 +513,7 @@ fn checks(
             };
             Item {
                 sign,
+                icon: None,
                 ink,
                 name: format!("{subject} · {}", row.status.word(l)),
                 second: row.result(l),
@@ -522,6 +546,7 @@ fn find(
         .filter(|row| names(&row.title, id) || names(&row.detail, id))
         .map(|row| Item {
             sign: Sign::Warning,
+            icon: None,
             ink: Ink::Amber,
             name: row.title,
             second: row.detail,

@@ -30,7 +30,7 @@ pub(super) fn heading(l: Lang, experiment: &Experiment) -> (String, String) {
         line.push_str(" · ");
         line.push_str(l.t("made-up test data", "zmyślone dane testowe"));
     }
-    (format!("{} · {file}", l.t("Measurements", "Pomiary")), line)
+    (file.to_owned(), line)
 }
 
 #[derive(Debug)]
@@ -40,7 +40,7 @@ pub(super) struct Row {
     pub over: bool,
 }
 
-fn columns(l: Lang, method: Method) -> Vec<&'static str> {
+pub(super) fn columns(l: Lang, method: Method) -> Vec<&'static str> {
     match method {
         Method::ExpV1 => vec![
             l.t("Point", "Punkt"),
@@ -148,6 +148,17 @@ pub(super) fn table(
         return false;
     }
     let rows = rows(experiment, &cursor.view);
+    if place == Place::Tab {
+        if let (Some(first), Some(last)) = (rows.first(), rows.last()) {
+            let words = l.t("Points", "Punkty");
+            let title = format!("{words} {}–{}", first.sample, last.sample);
+            let icon = crate::icons::of(crate::icons::Thing::Data);
+            super::page_sections::section(ui, &title, icon);
+        }
+    }
+    // The table of the tab fills the page; the mark of a point over the limit is one more column.
+    let cells = columns(l, experiment.evaluation.method).len() + 1;
+    let wide = ((ui.available_width() - 60.0) / cells as f32).max(0.0);
     let range = widgets::page(ui, l, ("measured-values", &cursor.view), rows.len());
     let start = range.start;
     let mut chosen = None;
@@ -157,36 +168,38 @@ pub(super) fn table(
     };
     let follow = place == Place::Tab && newly_chosen(ui, experiment, cursor);
     area.id_salt("measured-values-scroll").show(ui, |ui| {
-        egui::Grid::new("measured-values-grid")
-            .striped(true)
-            .show(ui, |ui| {
-                for name in columns(l, experiment.evaluation.method) {
-                    ui.weak(name);
+        let mut grid = egui::Grid::new("measured-values-grid").striped(true);
+        if place == Place::Tab {
+            grid = grid.min_col_width(wide);
+        }
+        grid.show(ui, |ui| {
+            for name in columns(l, experiment.evaluation.method) {
+                ui.weak(name);
+            }
+            ui.end_row();
+            for (offset, row) in rows[range].iter().enumerate() {
+                let selected = cursor.sample.as_deref() == Some(row.sample.as_str());
+                let response = ui.selectable_label(selected, &row.sample);
+                let label = format!("{} {}", l.t("Row", "Wiersz"), row.sample);
+                response.widget_info(|| {
+                    egui::WidgetInfo::selected(egui::Role::Button, true, selected, &label)
+                });
+                if follow && selected {
+                    // The scroll area of the table takes this; the page stays put.
+                    response.scroll_to_me(Some(egui::Align::Center));
+                }
+                if widgets::reveal_focus(response).clicked() {
+                    chosen = Some((row.sample.clone(), start + offset));
+                }
+                for cell in &row.cells {
+                    ui.monospace(cell);
+                }
+                if row.over {
+                    ui.colored_label(theme::ROSE(), l.t("over the limit", "ponad granicą"));
                 }
                 ui.end_row();
-                for (offset, row) in rows[range].iter().enumerate() {
-                    let selected = cursor.sample.as_deref() == Some(row.sample.as_str());
-                    let response = ui.selectable_label(selected, &row.sample);
-                    let label = format!("{} {}", l.t("Row", "Wiersz"), row.sample);
-                    response.widget_info(|| {
-                        egui::WidgetInfo::selected(egui::Role::Button, true, selected, &label)
-                    });
-                    if follow && selected {
-                        // The scroll area of the table takes this; the page stays put.
-                        response.scroll_to_me(Some(egui::Align::Center));
-                    }
-                    if widgets::reveal_focus(response).clicked() {
-                        chosen = Some((row.sample.clone(), start + offset));
-                    }
-                    for cell in &row.cells {
-                        ui.monospace(cell);
-                    }
-                    if row.over {
-                        ui.colored_label(theme::ROSE(), l.t("over the limit", "ponad granicą"));
-                    }
-                    ui.end_row();
-                }
-            });
+            }
+        });
     });
     let Some((sample, rank)) = chosen else {
         return false;

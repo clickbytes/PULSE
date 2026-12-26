@@ -21,6 +21,8 @@ const PANEL: Panel = Panel::Problems;
 pub(super) struct PanelState {
     pub(super) chosen: Option<String>,
     pub(super) menu: bool,
+    /// The actions under "More" are listed.
+    pub(super) more: bool,
     this_project: bool,
     focus: Option<String>,
     /// The chosen row that was last scrolled into view with its explanation.
@@ -32,8 +34,9 @@ pub(super) struct PanelState {
     pub(super) head: Option<Family>,
 }
 
-/// Room kept for "What you can do" beside the chosen row.
-const BUTTON: f32 = 130.0;
+/// Room kept in the chosen row for the sign that opens "What you can do", and its size.
+const TAIL: f32 = 24.0;
+const ACTION: f32 = 18.0;
 /// `.panel-section`: 22 px high, and 2 px under the rows of the group before it.
 const SECTION: f32 = 22.0;
 const SECTION_GAP: f32 = 2.0;
@@ -318,6 +321,24 @@ fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize, focus: bool, firs
     response.on_hover_text(hint);
 }
 
+/// The button at the right end of the chosen row, on its first line.
+fn action_sign(ui: &mut Ui, words: &str, row: &egui::Response) -> egui::Response {
+    let centre = egui::pos2(
+        row.rect.right() - 12.0 - ACTION / 2.0,
+        row.rect.top() + look::tall(HEIGHT) / 2.0,
+    );
+    let at = egui::Rect::from_center_size(centre, egui::vec2(ACTION, ACTION));
+    let button = ui.interact(at, row.id.with("actions"), egui::Sense::click());
+    if button.hovered() {
+        ui.painter().rect_filled(at, 4.0, theme::LINE());
+    }
+    crate::icons::paint(ui, crate::icons::Icon::More, at.shrink(1.5), theme::AMBER());
+    look::ring(ui, &button, 4);
+    let enabled = ui.is_enabled();
+    button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, words));
+    widgets::reveal_focus(button).on_hover_text(words)
+}
+
 /// Returns how far the arrow keys asked to move from this row.
 fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -> Option<isize> {
     let l = b.l;
@@ -328,37 +349,22 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
         Family::Decision => (Sign::Tension, Ink::Claim),
     };
     let words = l.t("What you can do", "Co można zrobić");
-    let mut menu = None;
-    let response = ui
-        .horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            let spare = if selected { BUTTON } else { 0.0 };
-            let size = egui::vec2((ui.available_width() - spare).max(120.0), HEIGHT);
-            let down = egui::Layout::top_down(egui::Align::Min);
-            let response = ui
-                .allocate_ui_with_layout(size, down, |ui| {
-                    problem_row(
-                        ui,
-                        &ProblemRow {
-                            sign,
-                            ink,
-                            message: &row.title,
-                            place: &row.detail,
-                            badge: row.declared.then(|| Badge {
-                                words: l.t("only described", "tylko opisane"),
-                                kind: look::Origin::Declared,
-                            }),
-                            selected,
-                        },
-                    )
-                })
-                .inner;
-            if selected {
-                menu = Some(look::button(ui, words, look::ButtonStyle::Link));
-            }
-            response
-        })
-        .inner;
+    let response = problem_row(
+        ui,
+        &ProblemRow {
+            sign,
+            ink,
+            message: &row.title,
+            place: &row.detail,
+            badge: row.declared.then(|| Badge {
+                words: l.t("only described", "tylko opisane"),
+                kind: look::Origin::Declared,
+            }),
+            selected,
+            tail: if selected { TAIL } else { 0.0 },
+        },
+    );
+    let menu = selected.then(|| action_sign(ui, words, &response));
     let returned = state.opened.as_ref().is_some_and(|(id, page)| {
         *id == row.id
             && b.restore_utility

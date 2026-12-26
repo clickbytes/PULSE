@@ -56,6 +56,17 @@ fn on_page(h: &Window, label: &str) -> egui::Rect {
     places[0]
 }
 
+/// The head of a result's page names its claim beside its caption; Details says the same words
+/// on a line of its own.
+fn on_result_head(h: &Window, words: &str) {
+    let head = h.get_by_label("Result in the history file").rect();
+    let beside = h
+        .query_all_by_label(words)
+        .filter(|node| (node.rect().center().y - head.center().y).abs() < 6.)
+        .count();
+    assert_eq!(beside, 1, "{words}");
+}
+
 fn click(h: &mut Window, label: &str) {
     menu_line::reveal(h, label);
     h.get_by_label(label).scroll_to_me();
@@ -115,7 +126,7 @@ fn start_lab_and_project_reach_the_exact_finding_and_run() {
     h.run();
     use egui::accesskit::Role;
     assert!(h
-        .query_all_by_label("Q-grid")
+        .query_all_by_label("Question Q-grid")
         .any(|node| node.accesskit_node().role() == Role::Link));
     h.query_all_by_label("F-057")
         .find(|node| node.accesskit_node().role() == Role::Link)
@@ -216,7 +227,10 @@ fn declared_schema_opens_from_the_tree_and_explains_mismatches() {
     tree_open(&mut h, "Temperature scan");
     h.get_by_label("Tab · Temperature scan · North");
     h.get_by_label("Declared data schema");
-    assert!(h.query_all_by_label("Shape · series").next().is_some());
+    assert!(h
+        .query_all_by_label("Points along one axis")
+        .next()
+        .is_some());
     h.get_by_label("K");
     h.get_by_label("23.5");
     assert!(h
@@ -325,8 +339,8 @@ fn palette_finds_the_exact_claim_from_the_lab() {
     palette(&mut h, Modifiers::COMMAND, "C-017");
     h.get_by_label("Claim C-017, version 2");
     palette(&mut h, Modifiers::COMMAND, "F-057");
-    h.get_by_label("Declared finding");
-    h.get_by_label("Challenges · C-017@2");
+    h.get_by_label("Result in the history file");
+    on_result_head(&h, "disagrees with claim C-017, version 2");
     palette(&mut h, Modifiers::COMMAND, "RUN-041");
     h.get_by_label("Declared run");
     click(&mut h, "Open sample · fine · S013");
@@ -389,23 +403,23 @@ fn split_follows_links_and_keeps_its_own_back_and_forward_trail() {
     h.run();
     assert!(
         on_page(&h, "Claim C-017, version 2").left()
-            < h.get_by_label("Declared finding").rect().left()
+            < h.get_by_label("Result in the history file").rect().left()
     );
     h.get_by_label("Open run · RUN-041");
 
     click(&mut h, "Pane back");
     assert_eq!(on_pages(&h, "Claim C-017, version 2").len(), 2);
-    assert!(h.query_by_label("Declared finding").is_none());
+    assert!(h.query_by_label("Result in the history file").is_none());
     assert!(h
         .query_all_by_label("F-057")
         .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
         .unwrap()
         .is_focused());
     click(&mut h, "Pane forward");
-    h.get_by_label("Declared finding");
+    h.get_by_label("Result in the history file");
     click(&mut h, "Activate pane");
     assert!(
-        h.get_by_label("Declared finding").rect().left()
+        h.get_by_label("Result in the history file").rect().left()
             < on_page(&h, "Claim C-017, version 2").left()
     );
 }
@@ -418,7 +432,7 @@ fn claim_uses_show_the_relations_of_the_exact_revision() {
     h.run();
     h.get_by_label("Map of connections");
     let graph_left = h.get_by_label("Map of connections").rect().left();
-    h.get_by_label("challenges");
+    h.get_by_label("disagrees");
     h.get_by_label("S013");
     h.query_all_by_label("F-057")
         .find(|node| node.rect().left() >= graph_left)
@@ -427,7 +441,7 @@ fn claim_uses_show_the_relations_of_the_exact_revision() {
     h.run();
     h.key_press(Key::Enter);
     h.run();
-    h.get_by_label("Challenges · C-017@2");
+    on_result_head(&h, "disagrees with claim C-017, version 2");
     click(&mut h, "Back");
     h.get_by_label("Map of connections");
     assert!(h

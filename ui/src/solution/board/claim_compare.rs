@@ -13,7 +13,9 @@ use pulse::{
 mod tests;
 mod view;
 
-pub(super) use view::{calculated, described, finding_token, link, role_pill, show, status_ink};
+pub(super) use view::{
+    calculated, described, finding_token, link, missing, role_pill, show, status_ink,
+};
 
 /// Above this many word pairs a difference is shown as two whole blocks.
 const WORD_PAIR_LIMIT: usize = 250_000;
