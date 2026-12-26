@@ -53,10 +53,7 @@ impl Summary {
                         .filter(|row| row.family == family && row.projects.contains(&project.id))
                         .count()
                 };
-                (
-                    of(problems::Family::Record),
-                    of(problems::Family::Decision),
-                )
+                (of(problems::Family::Record), of(problems::Family::Decision))
             }
             None => (missing, decisions),
         };

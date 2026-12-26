@@ -91,12 +91,23 @@ pub(in crate::solution::board) fn palette_items(
             PageKind::Record | PageKind::Compare => doc.is_some(),
             _ => true,
         })
-        .map(|kind| Item {
-            title: kind.title(l).into(),
-            detail: String::new(),
-            aliases: kind.title(Lang(!l.0)).into(),
-            action: Action::OpenPage(kind),
-            shown: page_shown(w, l, kind),
+        .map(|kind| {
+            let mut aliases = kind.title(Lang(!l.0)).to_owned();
+            // Help stands in the list as a question; its words have to find it.
+            if kind == PageKind::Help {
+                for lang in [l, Lang(!l.0)] {
+                    if let Some(shown) = page_shown(w, lang, kind) {
+                        aliases = format!("{aliases} · {}", shown.label);
+                    }
+                }
+            }
+            Item {
+                title: kind.title(l).into(),
+                detail: String::new(),
+                aliases,
+                action: Action::OpenPage(kind),
+                shown: page_shown(w, l, kind),
+            }
         })
         .collect();
     items.extend(
@@ -134,12 +145,13 @@ pub(in crate::solution::board) fn palette_items(
             shown: None,
         }
     }));
-    // The project in front, if one is: with nothing typed only its claim is offered to compare.
+    // The project of the page in front, if it is one: with nothing typed only its claim is
+    // offered to compare. A row left selected in the tree does not count.
     let front = w
         .manifest
         .nodes
         .iter()
-        .find(|node| node.id == location.node && node.kind == Kind::Research)
+        .find(|node| node.id == current.node && node.kind == Kind::Research)
         .map(|node| node.id.as_str());
     for experiment in w.view.experiments.values() {
         let project = w
@@ -173,14 +185,6 @@ pub(in crate::solution::board) fn palette_items(
             }
             let compares = matches!(page, Page::ClaimCompare(_) | Page::ClaimImpact(_));
             let elsewhere = compares && front.is_some_and(|front| front != experiment.node);
-            // A first version has no words of its own to compare, and still has to be marked.
-            if elsewhere && shown.is_none() {
-                shown = Some(Shown {
-                    label: page.title(l, w),
-                    detail: detail.clone(),
-                    ..Default::default()
-                });
-            }
             if let Some(shown) = &mut shown {
                 shown.project = Some(project.to_owned());
                 shown.name = name.map(str::to_owned);
@@ -198,7 +202,10 @@ pub(in crate::solution::board) fn palette_items(
             })
         };
         append(Page::Claim(key.clone()));
-        append(Page::ClaimCompare(key.clone()));
+        // A first version has nothing to be compared with.
+        if experiment.evaluation.claim.revision > 1 {
+            append(Page::ClaimCompare(key.clone()));
+        }
         append(Page::ClaimImpact(key.clone()));
         append(Page::Workspace(
             PageKind::Formula,
@@ -229,19 +236,30 @@ pub(in crate::solution::board) fn palette_items(
     }
     // Stable: the order inside a group stays as pushed above.
     items.sort_by_key(|item| list_group(w, item));
-    name_project_of_twins(&mut items);
+    let projects: BTreeSet<_> = w.view.experiments.values().map(|e| &e.node).collect();
+    name_project_of_twins(&mut items, front.is_none() && projects.len() > 1);
     items
 }
 
-/// The project stays on a row only when another row would read the same without it.
-fn name_project_of_twins(items: &mut [Item]) {
+/// The project stays on a row only when another row would read the same without it. A
+/// comparison or narrowing also keeps it when rows of several projects are listed together
+/// (`all_listed`), or when its project is not the one in front.
+fn name_project_of_twins(items: &mut [Item], all_listed: bool) {
     let reads = |shown: &Shown| (shown.label.clone(), shown.name.clone());
     let mut count = std::collections::BTreeMap::new();
     for shown in items.iter().filter_map(|item| item.shown.as_ref()) {
         *count.entry(reads(shown)).or_insert(0) += 1;
     }
-    for shown in items.iter_mut().filter_map(|item| item.shown.as_mut()) {
-        if count.get(&reads(shown)) == Some(&1) {
+    for item in items.iter_mut() {
+        let compares = matches!(
+            item.action,
+            Action::OpenProjected(Page::ClaimCompare(_) | Page::ClaimImpact(_))
+        );
+        let Some(shown) = &mut item.shown else {
+            continue;
+        };
+        let keep = compares && (all_listed || shown.elsewhere);
+        if !keep && count.get(&reads(shown)) == Some(&1) {
             shown.project = None;
         }
     }

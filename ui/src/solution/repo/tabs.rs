@@ -61,11 +61,13 @@ pub(super) fn show(
     crate::panels::breadcrumbs(ui, cx.m, cx.focused);
     let Some(tab) = &pages.active else {
         super::body(ui, |ui| {
-            ui.label(egui::RichText::new(l.t(
-                "Double-click a record to open it.",
-                "Kliknij rekord dwukrotnie, aby go otworzyć.",
-            ))
-            .color(theme::TEXT_3()));
+            ui.label(
+                egui::RichText::new(l.t(
+                    "Double-click a record to open it.",
+                    "Kliknij rekord dwukrotnie, aby go otworzyć.",
+                ))
+                .color(theme::TEXT_3()),
+            );
         });
         return;
     };

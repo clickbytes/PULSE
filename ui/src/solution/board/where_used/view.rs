@@ -25,7 +25,18 @@ pub(super) fn draw(ui: &mut Ui, l: Lang, found: &Found) -> Option<(Page, egui::I
     let total: usize = found.groups.iter().map(|(_, items)| items.len()).sum();
     let title = l.t("Where is this used?", "Gdzie to jest używane?");
     let count = total.to_string();
-    view_pane::show(ui, "where-used", title, Some(&count), false, |ui| {
+    // As `view_pane::show`, with a name of its own: the claim page has a link of these words.
+    let id = ui.make_persistent_id(("view-pane", "where-used"));
+    let mut unfolded = !ui.data(|data| data.get_temp::<bool>(id).unwrap_or_default());
+    let head = view_pane::head(ui, title, Some(&count), unfolded, false);
+    if head.clicked() {
+        unfolded = !unfolded;
+        ui.data_mut(|data| data.insert_temp(id, !unfolded));
+    }
+    let name = format!("{} · {title}", l.t("Find", "Szukaj"));
+    let enabled = ui.is_enabled();
+    head.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, unfolded, &name));
+    if unfolded {
         ui.add(egui::Label::new(summary(l, found)).wrap());
         for (index, (other, page)) in found.others.iter().enumerate() {
             let words = format!(
@@ -71,7 +82,7 @@ pub(super) fn draw(ui: &mut Ui, l: Lang, found: &Found) -> Option<(Page, egui::I
                 });
             }
         }
-    });
+    }
     look::hairline(ui);
     open
 }

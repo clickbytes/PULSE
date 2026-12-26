@@ -118,15 +118,12 @@ pub(super) fn words(l: Lang, w: &SolutionView, node: &Node) -> Option<String> {
             .get(id)
             .and_then(|experiment| experiment.evaluation.views.get(name))
             .map(|view| points(l, view.ids.len())),
-        TreeTarget::Binding(project, repo, root) => {
-            match binding_availability(w, repo, root) {
-                Some(false) => Some(l.t("not found", "nie znaleziono").into()),
-                _ => roles(l, w, project, repo, root),
-            }
-        }
+        TreeTarget::Binding(project, repo, root) => match binding_availability(w, repo, root) {
+            Some(false) => Some(l.t("not found", "nie znaleziono").into()),
+            _ => roles(l, w, project, repo, root),
+        },
         TreeTarget::File(project, repo, path) => file(l, w, repo, path).or_else(|| {
-            files::unused(w, project, repo, path)
-                .then(|| l.t("not used", "nieużywany").into())
+            files::unused(w, project, repo, path).then(|| l.t("not used", "nieużywany").into())
         }),
         _ => None,
     }

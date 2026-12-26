@@ -250,7 +250,12 @@ pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, finding: &
             l.t("Show it in the data", "Pokaż to w danych"),
             facts.data.clone(),
         );
-        words_link(b, ui, l.t("Map of the evidence", "Mapa dowodów"), &facts.map);
+        words_link(
+            b,
+            ui,
+            l.t("Map of the evidence", "Mapa dowodów"),
+            &facts.map,
+        );
     });
 }
 

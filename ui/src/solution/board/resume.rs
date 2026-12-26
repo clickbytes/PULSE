@@ -623,7 +623,13 @@ fn trail(l: Lang, w: &SolutionView, page: &Page) -> String {
     };
     point.map_or_else(
         || page.title(l, w),
-        |point| format!("{} · {} {point}", PageKind::Data.title(l), l.t("point", "punkt")),
+        |point| {
+            format!(
+                "{} · {} {point}",
+                PageKind::Data.title(l),
+                l.t("point", "punkt")
+            )
+        },
     )
 }
 

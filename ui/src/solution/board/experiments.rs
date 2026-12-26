@@ -432,9 +432,7 @@ pub(super) fn experiment(
     }
     super::measurements::table(ui, l, exp, cursor, place);
     if place == Place::Tab {
-        let first = ui
-            .horizontal_wrapped(|ui| coverage_pills(ui, l, v))
-            .inner;
+        let first = ui.horizontal_wrapped(|ui| coverage_pills(ui, l, v)).inner;
         if let Some(rank) = first {
             cursor.sample = Some(v.ids[rank].clone());
             cursor.rank = Some(rank);

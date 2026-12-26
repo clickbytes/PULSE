@@ -332,7 +332,12 @@ fn action_sign(ui: &mut Ui, words: &str, row: &egui::Response) -> egui::Response
     if button.hovered() {
         ui.painter().rect_filled(at, 4.0, theme::LINE());
     }
-    crate::icons::paint(ui, crate::icons::Icon::Alert, at.shrink(1.5), theme::AMBER());
+    crate::icons::paint(
+        ui,
+        crate::icons::Icon::Alert,
+        at.shrink(1.5),
+        theme::AMBER(),
+    );
     look::ring(ui, &button, 4);
     let enabled = ui.is_enabled();
     button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, words));

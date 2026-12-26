@@ -256,7 +256,7 @@ fn snapshot_workbench_state_missing() {
 #[test]
 fn snapshot_workbench_followups() {
     let mut h = demo();
-    palette(&mut h, "Experiments side by side");
+    palette(&mut h, "Follow-ups");
     expect(&mut h, "example");
     show_panel(&mut h, "AI at work");
     expect(&mut h, "Compare the experiments");
@@ -297,7 +297,7 @@ fn snapshot_workbench_palette_commands() {
     let mut h = demo();
     open_claim(&mut h);
     press(&mut h, Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::P);
-    expect(&mut h, "Split editor");
+    expect(&mut h, "Split the page in two");
     capture_workbench(&mut h, "workbench_palette_commands_1440");
 }
 
@@ -414,7 +414,7 @@ fn snapshot_workbench_datatype() {
     let mut h = open(&mapping, WIDE, "Palette");
     focus_tree_row(&mut h, "D-031@1");
     press(&mut h, Modifiers::NONE, Key::Enter);
-    activate(&mut h, "About this data");
+    activate(&mut h, "What is in this file?");
     expect(&mut h, "Declared data schema");
     hide_bottom_panel(&mut h);
     capture_workbench(&mut h, "workbench_datatype_1440");
@@ -511,7 +511,7 @@ fn snapshot_workbench_independence() {
     result_token(&h, "F-057").focus();
     settle(&mut h);
     press(&mut h, Modifiers::NONE, Key::Enter);
-    expect(&mut h, "Declared finding");
+    expect(&mut h, "Result in the history file");
     toggle_in_details(&mut h, "Can I rely on this?");
     expect(&mut h, "from the records");
     capture_workbench(&mut h, "workbench_independence_1440");
@@ -561,7 +561,7 @@ fn snapshot_workbench_files() {
 #[test]
 fn snapshot_workbench_steer() {
     let mut h = demo();
-    palette(&mut h, "Experiments side by side");
+    palette(&mut h, "Follow-ups");
     activate(&mut h, "Write to the AI");
     type_into(
         &mut h,

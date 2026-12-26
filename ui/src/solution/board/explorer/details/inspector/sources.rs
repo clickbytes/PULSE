@@ -68,7 +68,9 @@ fn folder_words(
     }
     if binding_availability(w, repo, root) == Some(false) {
         return Some(if l.0 {
-            format!("PULSE nie znalazł folderu {repo}. Niczego nie usunięto: wskaż, gdzie jest teraz.")
+            format!(
+                "PULSE nie znalazł folderu {repo}. Niczego nie usunięto: wskaż, gdzie jest teraz."
+            )
         } else {
             format!("PULSE did not find the folder {repo}. Nothing was deleted: show PULSE where it is now.")
         });
@@ -85,7 +87,10 @@ fn folder_words(
     } else if has(Role::Data) {
         l.t("Holds the data of the project.", "Zawiera dane projektu.")
     } else if has(Role::Records) {
-        l.t("Holds the records of the project.", "Zawiera rekordy projektu.")
+        l.t(
+            "Holds the records of the project.",
+            "Zawiera rekordy projektu.",
+        )
     } else if has(Role::Code) {
         l.t("Holds the code of the project.", "Zawiera kod projektu.")
     } else {
@@ -105,12 +110,18 @@ fn file_words(l: Lang, w: &SolutionView, project: &str, repo: &str, path: &str) 
             "PULSE reads the measured values from this file.",
             "Z tego pliku PULSE czyta zmierzone wartości.",
         )
-    } else if uses.iter().any(|u| matches!(u, FileUse::ExperimentManifest(_))) {
+    } else if uses
+        .iter()
+        .any(|u| matches!(u, FileUse::ExperimentManifest(_)))
+    {
         l.t(
             "PULSE reads the claim, the limit and the views from this file.",
             "Z tego pliku PULSE czyta tezę, granicę i widoki.",
         )
-    } else if uses.iter().any(|u| matches!(u, FileUse::ExperimentHistory(_))) {
+    } else if uses
+        .iter()
+        .any(|u| matches!(u, FileUse::ExperimentHistory(_)))
+    {
         l.t(
             "The history of the claim is written in this file.",
             "W tym pliku zapisana jest historia tezy.",
@@ -121,7 +132,10 @@ fn file_words(l: Lang, w: &SolutionView, project: &str, repo: &str, path: &str) 
             "Brak znanego użycia w tym projekcie",
         )
     } else {
-        l.t("The project uses this file.", "Projekt korzysta z tego pliku.")
+        l.t(
+            "The project uses this file.",
+            "Projekt korzysta z tego pliku.",
+        )
     };
     Some(words.to_owned())
 }
@@ -192,7 +206,11 @@ fn stopped(l: Lang, w: &SolutionView, project: &str, repo: &str) -> String {
         .map(|experiment| experiment.node.as_str())
         .collect();
     if projects.is_empty() {
-        return format!("{} {}", l.t("the files of", "pliki projektu"), name(project));
+        return format!(
+            "{} {}",
+            l.t("the files of", "pliki projektu"),
+            name(project)
+        );
     }
     let names: Vec<_> = projects.into_iter().map(name).collect();
     let words = l.t("claim, data and checks of", "teza, dane i sprawdzenia:");

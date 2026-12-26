@@ -80,8 +80,8 @@ fn draw_actions(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelStat
                 ),
             );
         }
-        let split = row.actions.len() > FIRST.len()
-            && row.actions.iter().any(|offer| offer.id == "narrow");
+        let split =
+            row.actions.len() > FIRST.len() && row.actions.iter().any(|offer| offer.id == "narrow");
         let (first, rest): (Vec<&Offer>, Vec<&Offer>) = if split {
             (
                 FIRST

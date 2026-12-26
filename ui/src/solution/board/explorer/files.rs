@@ -249,8 +249,7 @@ fn rank(w: &SolutionView, project: &str, repo: &str, path: &str) -> u8 {
 
 /// Nothing in the project reads this file.
 pub(super) fn unused(w: &SolutionView, project: &str, repo: &str, path: &str) -> bool {
-    file_uses(w, project, repo, path).is_empty()
-        && declared_keys(w, project, repo, path).is_empty()
+    file_uses(w, project, repo, path).is_empty() && declared_keys(w, project, repo, path).is_empty()
 }
 
 /// How many files a bound folder holds, and how many of them the project reads.

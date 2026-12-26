@@ -3,8 +3,8 @@
 use super::*;
 use crate::icons;
 use crate::solution::board::{
-    checks_overview, claim_compare as versions, claim_page, problems, project_status, start_summary,
-    trust,
+    checks_overview, claim_compare as versions, claim_page, problems, project_status,
+    start_summary, trust,
 };
 use crate::solution::look::{view_pane, Ink};
 use crate::solution::workbench_layout::{set_details_can, take_details_tool, DetailsTool};
@@ -190,11 +190,7 @@ fn head_lines(ui: &mut Ui, name: impl FnOnce(&mut Ui), states: &[(&str, Ink)]) {
 }
 
 fn head(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, kind: &str, stated: bool) {
-    let pills = if stated {
-        pills(b, target)
-    } else {
-        Vec::new()
-    };
+    let pills = if stated { pills(b, target) } else { Vec::new() };
     let states: Vec<(&str, Ink)> = pills
         .iter()
         .map(|(words, ink)| (words.as_str(), *ink))
@@ -245,7 +241,9 @@ fn pills(b: &Board<'_>, target: &TreeTarget) -> Vec<(String, Ink)> {
             }
         }
         TreeTarget::Finding(key, finding) => {
-            let said = key.resolve(w).and_then(|exp| said_relation(l, exp, finding));
+            let said = key
+                .resolve(w)
+                .and_then(|exp| said_relation(l, exp, finding));
             if let Some((_, words)) = said {
                 pills.push((words, Ink::Muted));
             }
@@ -349,8 +347,12 @@ fn said_relation<'a>(
             _ => return None,
         };
         let version_word = l.t("version", "wersja");
-        (alias == claim.alias)
-            .then(|| (relation, format!("{words} {alias}, {version_word} {version}")))
+        (alias == claim.alias).then(|| {
+            (
+                relation,
+                format!("{words} {alias}, {version_word} {version}"),
+            )
+        })
     })
 }
 
@@ -379,7 +381,8 @@ fn about_finding(
         let Some(exp) = key.resolve(w) else {
             return;
         };
-        if let Some((run, _)) = lineage::experiment_runs(exp).find(|(run, _)| run.finding == finding)
+        if let Some((run, _)) =
+            lineage::experiment_runs(exp).find(|(run, _)| run.finding == finding)
         {
             let words = if l.0 {
                 format!(
@@ -554,11 +557,7 @@ fn glance(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, f
                 ),
             );
             if let Some(file) = b.lab_file.as_deref() {
-                row(
-                    ui,
-                    l.t("Lab file", "Plik laboratorium"),
-                    file.to_owned(),
-                );
+                row(ui, l.t("Lab file", "Plik laboratorium"), file.to_owned());
             }
         }
         TreeTarget::Study(node) => {
@@ -662,9 +661,7 @@ fn sentence(l: Lang, w: &SolutionView, target: &TreeTarget) -> String {
             "The lab file and your list of folders on this computer.",
             "Plik laboratorium i Twoja lista folderów na tym komputerze.",
         ),
-        TreeTarget::Document(_)
-        | TreeTarget::DeclaredData(..)
-        | TreeTarget::Directory(..) => l.t(
+        TreeTarget::Document(_) | TreeTarget::DeclaredData(..) | TreeTarget::Directory(..) => l.t(
             "Read from the files of the project's folder.",
             "Odczytane z plików folderu projektu.",
         ),

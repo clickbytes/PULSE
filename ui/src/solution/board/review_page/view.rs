@@ -217,7 +217,10 @@ fn log(b: &mut Board<'_>, ui: &mut Ui, card: &Card, project: &str) {
         }
         let words = format!(
             "{} ({})",
-            l.t("Earlier steps and checks", "Wcześniejsze kroki i sprawdzenia"),
+            l.t(
+                "Earlier steps and checks",
+                "Wcześniejsze kroki i sprawdzenia"
+            ),
             rest.len()
         );
         if widgets::disclosure(ui, ("review-log-rest", project), &words) {

@@ -228,7 +228,11 @@ pub(super) fn records(w: &SolutionView, l: Lang) -> Vec<Item> {
                     true,
                 );
                 hypothesis.icon = Some((crate::icons::Icon::Branch, Ink::Question));
-                row(hypothesis, Some(Page::Claim(ClaimKey::new(experiment))), None);
+                row(
+                    hypothesis,
+                    Some(Page::Claim(ClaimKey::new(experiment))),
+                    None,
+                );
             }
         }
     }

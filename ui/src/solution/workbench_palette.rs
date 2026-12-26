@@ -110,10 +110,9 @@ impl Item {
 /// What a command does, for those whose name does not say it.
 fn about(action: &Action, l: Lang) -> Option<&'static str> {
     Some(match action {
-        Action::Layout(LayoutCommand::Show(Panel::Changes)) => l.t(
-            "Changes since you last looked",
-            "Zmiany od ostatniego razu",
-        ),
+        Action::Layout(LayoutCommand::Show(Panel::Changes)) => {
+            l.t("Changes since you last looked", "Zmiany od ostatniego razu")
+        }
         Action::Layout(LayoutCommand::Show(Panel::Log)) => l.t(
             "What PULSE read and calculated",
             "Co PULSE przeczytał i policzył",
@@ -747,9 +746,7 @@ fn page_place(action: &Action) -> u8 {
         Action::OpenProjected(Page::Workspace(PageKind::Project, _)) => 7,
         Action::OpenPage(PageKind::Framework) => 8,
         Action::OpenPage(_)
-        | Action::OpenProjected(
-            Page::ClaimImpact(_) | Page::Workspace(PageKind::Formula, _),
-        ) => 9,
+        | Action::OpenProjected(Page::ClaimImpact(_) | Page::Workspace(PageKind::Formula, _)) => 9,
         _ => 0,
     }
 }
