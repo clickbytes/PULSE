@@ -1,11 +1,13 @@
 .graph { position: relative; background: var(--chrome); }
-.graph > svg { display: block; width: 100%; cursor: grab; touch-action: none; }
+.graph svg#network { display: block; width: 100%; cursor: grab; touch-action: none; }
 .graph text { user-select: none; }
 .graph g[role=button] { cursor: pointer; }
 .graph g[role=button]:hover .halo, .graph g:focus .halo { stroke-width: 3; }
 .graph-zoom { position: absolute; right: 9px; bottom: 9px; border: 1px solid var(--line_strong); border-radius: 5px; background: var(--raised); }
 .graph-zoom button { padding: var(--space-xs) var(--space-s); }
 /* the drawing keeps its shape; in a column of 820 one unit of it is one pixel. In a narrow column it scrolls
-   sideways and does not shrink further, so its words stay 11 px or more */
-.graph { overflow-x: auto; }
-.graph > svg { height: auto; aspect-ratio: 820 / 400; min-width: calc(var(--page-column) * .92); }
+   sideways and does not shrink further, so its words stay 10.5 px or more */
+.graph-scroll { overflow-x: auto; }
+.graph-zoom button:disabled { color: var(--text_disabled); cursor: default; }
+.graph.more::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: var(--space-xl); border-right: var(--space-xs) solid var(--line_strong); background: linear-gradient(to right, transparent, var(--chrome)); pointer-events: none; }
+.graph svg#network { height: auto; aspect-ratio: 820 / 400; min-width: calc(var(--page-column) * .876); }

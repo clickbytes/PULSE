@@ -16,3 +16,4 @@
 /* a figure that stands by itself in a document goes right of the text, from the same left edge */
 .document > .figure.wide { width: auto; max-width: min(var(--page-column), 50% + var(--page-reading) / 2); margin: 0 0 0 max(0px, (100% - var(--page-reading)) / 2); }
 .figure .segmented button, .figure .row .button { white-space: nowrap; }
+.figure .row .checks { white-space: nowrap; }

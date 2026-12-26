@@ -10,7 +10,7 @@
     "mode": { "type": "text", "default": "Evidence", "doc": "Which map is shown." },
     "focus": { "type": "text?", "default": null, "from": "@graphs[$mode].focus", "doc": "The picked thing; each map starts with its own." },
     "edge": { "type": "number", "default": -1, "doc": "The picked link, or -1." },
-    "isolated": { "type": "flag", "default": false, "doc": "Only the direct neighbours are shown." },
+    "near": { "type": "map", "default": {}, "doc": "Whether only the direct neighbours are shown." },
     "zoom": { "type": "number", "default": 1, "doc": "How large the map is." },
     "dx": { "type": "number", "default": 0, "doc": "How far the map is moved to the right." },
     "dy": { "type": "number", "default": 0, "doc": "How far the map is moved down." }
@@ -50,9 +50,9 @@
             { "type": "Spacer" },
             {
               "id": "near",
-              "type": "Button",
-              "props": { "label": "{@w.near}", "variant": "plain", "hint": "{@w.near_hint}", "active": { "path": "$isolated", "truthy": true } },
-              "on": { "click": [{ "do": "set", "state": "$edge", "value": -1 }, { "do": "toggle", "state": "$isolated" }] }
+              "type": "Segmented",
+              "props": { "value": "$near", "options": [{ "value": "only", "label": "{@w.near}" }] },
+              "on": { "change": [{ "do": "set", "state": "$edge", "value": -1 }] }
             }
           ]
         },
@@ -64,7 +64,7 @@
             "records": "@records",
             "focus": "$focus",
             "edge": "$edge",
-            "isolated": { "path": "$isolated", "truthy": true },
+            "isolated": { "path": "$near.only", "truthy": true },
             "zoom": "$zoom",
             "panX": "$dx",
             "panY": "$dy"

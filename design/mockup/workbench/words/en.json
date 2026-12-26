@@ -404,7 +404,6 @@
     },
     "pages.graph": {
       "near": "Direct neighbours only",
-      "near_hint": "Only the items directly linked",
       "summary": "Summary.",
       "links": "The links in words",
       "full": "Open the full history"
