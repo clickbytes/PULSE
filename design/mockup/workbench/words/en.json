@@ -59,8 +59,8 @@
       "you_last_looked_at": "You last looked at step {@seen}",
       "compared_with": "Compared with {@changes.since.basis}: {@changes.since.label}",
       "versions": "Versions of claim {@claim}",
-      "compare": "Compare with version 1",
-      "timeline": "Open the history of this claim ({@steps.items|count} steps)"
+      "compare": "Compare the versions",
+      "timeline": "Open the history"
     },
     "panels.checks": {
       "run_hint": "Check again (on this computer)",
