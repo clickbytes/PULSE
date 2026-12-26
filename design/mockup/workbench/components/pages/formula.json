@@ -66,6 +66,7 @@
                     {
                       "id": "reset",
                       "type": "Button",
+                      "when": { "not": { "path": "$slope", "eq": 1 } },
                       "props": { "label": "{@w.reset}" },
                       "on": { "click": [{ "do": "reset" }] },
                       "origin": "absent",
