@@ -416,3 +416,20 @@ fn details_speaks_polish() {
         assert!(!there(&w, label), "{label:?} left in English");
     }
 }
+
+#[test]
+fn a_short_value_stands_beside_its_name() {
+    let w = with_record(egui::vec2(1440.0, 2000.0), "C-0012");
+    let at = |label: &str| {
+        nodes(&w, label)
+            .first()
+            .unwrap_or_else(|| panic!("Details has no {label:?}"))
+            .rect()
+    };
+    let (name, value) = (at("statement_check"), at("not compared"));
+    assert!(
+        (name.center().y - value.center().y).abs() < 2.0,
+        "{name:?} {value:?}"
+    );
+    assert!(value.left() > name.right(), "{name:?} {value:?}");
+}

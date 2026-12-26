@@ -7,6 +7,7 @@ use crate::solution::look::{
     palette_list::field,
     problem_row::{problem_row, ProblemRow, HEIGHT},
     row_parts::Badge,
+    side_panel,
     sign::Sign,
     tall, ButtonStyle, Ink, Origin,
 };
@@ -18,9 +19,17 @@ use std::path::Path;
 /// Kept at the right end of a row for its "Remove".
 const REMOVE: f32 = 64.0;
 
-pub(super) fn show(ui: &mut Ui, m: &mut Model, l: Lang, over_lab: bool) -> Option<Chosen> {
+/// `closable`: there is something behind the card to go back to.
+pub(super) fn show(
+    ui: &mut Ui,
+    m: &mut Model,
+    l: Lang,
+    over_lab: bool,
+    closable: bool,
+) -> Option<Chosen> {
     ui.spacing_mut().item_spacing = egui::vec2(8.0, 6.0);
     let mut lab = false;
+    let mut close = false;
     let count = m.project_scan.entries.len();
     let chosen = look::card_with_tools(
         ui,
@@ -32,6 +41,12 @@ pub(super) fn show(ui: &mut Ui, m: &mut Model, l: Lang, over_lab: bool) -> Optio
             lab = look::button(ui, words, ButtonStyle::Outline)
                 .on_hover_text("Ctrl+Shift+O")
                 .clicked();
+            if closable {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let words = l.t("Close (Esc)", "Zamknij (Esc)");
+                    close = side_panel::tool(ui, Icon::Close, words, false).clicked();
+                });
+            }
         },
         |ui| {
             let filter = field(
@@ -53,10 +68,13 @@ pub(super) fn show(ui: &mut Ui, m: &mut Model, l: Lang, over_lab: bool) -> Optio
                 roots(ui, m, l);
                 chosen = recent(ui, m, l).or(chosen);
                 ui.add_space(6.0);
-                ui.weak(l.t(
-                    "Use \u{2191} and \u{2193} to choose a project. Press Enter to open it.",
-                    "Strzałki \u{2191} i \u{2193} wybierają projekt, Enter go otwiera.",
-                ));
+                // With no row listed there is nothing for the arrows to choose.
+                if !m.visible_projects().is_empty() {
+                    ui.weak(l.t(
+                        "Use \u{2191} and \u{2193} to choose a project. Press Enter to open it.",
+                        "Strzałki \u{2191} i \u{2193} wybierają projekt, Enter go otwiera.",
+                    ));
+                }
                 // Over the research window these keys are held back or mean something else.
                 if !over_lab {
                     ui.weak(l.t("F1 shows all shortcuts.", "F1 pokazuje wszystkie skróty."));
@@ -69,6 +87,9 @@ pub(super) fn show(ui: &mut Ui, m: &mut Model, l: Lang, over_lab: bool) -> Optio
             chosen
         },
     );
+    if close {
+        return Some(Chosen::Closed);
+    }
     if lab {
         m.solution.active = true;
         return Some(Chosen::Lab);
@@ -102,8 +123,8 @@ fn rows(ui: &mut Ui, m: &mut Model, l: Lang) -> Option<Chosen> {
         look::empty(
             ui,
             l.t(
-                "No projects yet. Enter a repository path to open it. Add project pins it here. Add folder lists repositories inside a folder.",
-                "Nie ma jeszcze projektów. Wpisz ścieżkę repozytorium, aby je otworzyć. Dodaj projekt przypina je tutaj, a Dodaj folder pokazuje repozytoria z folderu.",
+                "No projects yet. Enter a path to a folder to open its repository. Add project pins it here. Add folder lists repositories inside a folder.",
+                "Nie ma jeszcze projektów. Wpisz ścieżkę do folderu, aby otworzyć jego repozytorium. Dodaj projekt przypina je tutaj, a Dodaj folder pokazuje repozytoria z folderu.",
             ),
         );
     } else if entries.is_empty() {

@@ -414,7 +414,7 @@ fn the_panel_speaks_polish() {
         "Wszystkie rekordy",
         "Pytania (10)",
         "Wiedza",
-        "Wymaga autora",
+        "Czeka na autora",
     ] {
         assert!(here(words), "{words}");
     }

@@ -227,6 +227,17 @@ fn sign(m: &Model, tab: &TabId) -> (Icon, Ink) {
     }
 }
 
+/// As the research window's strip: scrolls to the tab in front when that tab or the width of the
+/// strip changes; after that the wheel may move the strip away from it.
+fn bring_into_view(ui: &Ui, tab: &egui::Response) {
+    let key = egui::Id::unique("repo-tab-in-front");
+    let now = (tab.id, ui.clip_rect().width().round() as i32);
+    if ui.data(|data| data.get_temp(key)) != Some(now) {
+        ui.data_mut(|data| data.insert_temp(key, now));
+        tab.scroll_to_me_animation(None, egui::style::ScrollAnimation::none());
+    }
+}
+
 fn strip(ui: &mut Ui, state: &mut State, cx: &mut Cx<'_>, shown: Option<&TabId>, keys: bool) {
     let (l, pages) = (cx.l, cx.pages);
     let m = &*cx.m;
@@ -257,6 +268,9 @@ fn strip(ui: &mut Ui, state: &mut State, cx: &mut Cx<'_>, shown: Option<&TabId>,
                         close: Some(&close),
                     },
                 );
+                if shown == Some(tab) {
+                    bring_into_view(ui, &drawn.response);
+                }
                 if drawn.response.clicked() {
                     acts.push(PanelAction::Activate(tab.clone()));
                 }
