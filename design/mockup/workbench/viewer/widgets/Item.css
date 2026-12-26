@@ -10,3 +10,6 @@
 .item-heading > .item { font-size: var(--type-chapter-size); line-height: var(--type-chapter-line); }
 .item-heading .item-name { font-weight: var(--type-chapter-weight); }
 .item-heading .item > .glyph { margin-top: var(--space-s); }
+/* the way to the rest of a list: a row like the others, said quietly */
+.item.quiet { color: var(--text_3); }
+.item.quiet:hover { color: var(--text); }

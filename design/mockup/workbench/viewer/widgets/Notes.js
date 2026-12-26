@@ -2,4 +2,7 @@
 
 import { el } from '../core/dom.js';
 
-export default (cx) => el('ol', { class: 'notes' }, (cx.value('items') || []).map((n) => el('li', null, el('span', { class: 'notes-mark' }, n.mark), el('span', null, n.text))));
+export default (cx) => {
+  const items = cx.value('items') || [], marked = items.some((n) => n.mark);
+  return el('ol', { class: marked ? 'notes' : 'notes unmarked' }, items.map((n) => el('li', null, marked ? el('span', { class: 'notes-mark' }, n.mark) : null, el('span', null, n.text))));
+};

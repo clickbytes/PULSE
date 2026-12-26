@@ -40,7 +40,11 @@
                   "children": [
                     { "type": "Mark", "props": { "mark": "{@p.mark}", "hint": "{@p.state}" } },
                     { "type": "Text", "props": { "text": "{@p.state}", "style": "small" } },
-                    { "type": "Text", "props": { "text": "{@p.more}", "style": "small", "tone": "muted" } }
+                    {
+                      "type": "Text",
+                      "props": { "text": "{@w.and_more}", "style": "small", "tone": "muted" },
+                      "when": { "path": "@p.more", "truthy": true }
+                    }
                   ]
                 },
                 {
