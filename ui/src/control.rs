@@ -1260,6 +1260,10 @@ fn handle_line(bytes: &[u8], first: bool, auth_failures: &mut usize, sh: &Shared
         return bad("malformed request");
     };
     let Some(op) = env.op.as_deref() else {
+        // The reply these got before `target` and `panel` were listed.
+        if env.target.is_some() || env.panel.is_some() {
+            return bad("malformed request");
+        }
         return bad("no op");
     };
     let result: Outcome = match (op, env.command, env.path, env.target, env.panel) {

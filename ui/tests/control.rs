@@ -1279,6 +1279,8 @@ fn t48_open_and_show_refusals() {
         json!({"op": "show", "panel": "queue", "extra": 1}),
         json!({"op": "state", "target": record}),
         json!({"op": "state", "panel": null}),
+        json!({"target": record}),
+        json!({"panel": "queue"}),
     ] {
         refused(&mut r, body, "bad_request", "malformed request");
     }
