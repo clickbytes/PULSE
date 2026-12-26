@@ -9,14 +9,14 @@
       "origin": "declared",
       "focus": "C-017",
       "nodes": [
-        { "id": "EXP-03", "x": 75, "y": 75 },
-        { "id": "R-031", "x": 245, "y": 75, "label": "RUN-031" },
-        { "id": "R-041", "x": 245, "y": 340, "label": "RUN-041" },
-        { "id": "D-031", "x": 40, "y": 340 },
-        { "id": "F-042", "x": 425, "y": 75 },
-        { "id": "F-057", "x": 425, "y": 340 },
-        { "id": "C-017", "x": 590, "y": 197 },
-        { "id": "H-03", "x": 728, "y": 197 }
+        { "id": "EXP-03", "x": 75, "y": 45 },
+        { "id": "R-031", "x": 245, "y": 45, "label": "RUN-031" },
+        { "id": "R-041", "x": 245, "y": 285, "label": "RUN-041" },
+        { "id": "D-031", "x": 40, "y": 285 },
+        { "id": "F-042", "x": 425, "y": 45 },
+        { "id": "F-057", "x": 425, "y": 285 },
+        { "id": "C-017", "x": 600, "y": 165 },
+        { "id": "H-03", "x": 750, "y": 165, "caption": "not written down" }
       ],
       "edges": [
         {
@@ -38,7 +38,7 @@
         {
           "a": "D-031",
           "b": "R-031",
-          "t": "is a part of",
+          "t": "is read in part by",
           "real": {
             "origin": "computed",
             "source": "fixtures/seed/manifest.json",
@@ -93,14 +93,14 @@
         { "ref": "D-031", "about": "seed.csv", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
         { "text": ": result " },
         { "ref": "F-042", "about": "Coarse grid: 9 within the limit", "opens": { "doc": "F-042", "select": { "id": "F-042" } } },
-        { "text": " supports it, result " },
+        { "text": " supports it at 9 points, result " },
         { "ref": "F-057", "about": "Fine grid: S013 over the limit", "opens": { "doc": "F-057", "select": { "id": "F-057" } } },
         { "text": " disagrees with it, and the two share 9 points." }
       ],
       "links": [
         { "ref": "EXP-03", "name": "describes", "about": "RUN-031.", "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } } },
         { "ref": "D-031", "name": "is read by", "about": "RUN-041.", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
-        { "ref": "D-031", "name": "is a part of", "about": "RUN-031.", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
+        { "ref": "D-031", "name": "is read in part by", "about": "RUN-031.", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
         { "ref": "RUN-031", "name": "gave", "about": "F-042.", "opens": { "doc": "R-031", "select": { "id": "R-031" } } },
         { "ref": "RUN-041", "name": "gave", "about": "F-057.", "opens": { "doc": "R-041", "select": { "id": "R-041" } } },
         { "ref": "F-042", "name": "supports", "about": "C-017.", "opens": { "doc": "F-042", "select": { "id": "F-042" } } },
@@ -113,11 +113,11 @@
       "origin": "absent",
       "focus": "SEED",
       "nodes": [
-        { "id": "SEED", "x": 393, "y": 210 },
-        { "id": "SEED-G", "x": 90, "y": 95 },
-        { "id": "AVED", "x": 650, "y": 95 },
-        { "id": "MATTER", "x": 270, "y": 345 },
-        { "id": "BABE", "x": 650, "y": 340 }
+        { "id": "SEED", "x": 400, "y": 180 },
+        { "id": "SEED-G", "x": 90, "y": 60 },
+        { "id": "AVED", "x": 660, "y": 60 },
+        { "id": "MATTER", "x": 270, "y": 300 },
+        { "id": "BABE", "x": 660, "y": 300 }
       ],
       "edges": [
         { "a": "SEED", "b": "SEED-G", "t": "informs", "real": { "origin": "absent", "note": "Graph mode Projects has no data in PULSE." } },
@@ -152,13 +152,13 @@
       "origin": "absent",
       "focus": "C-017",
       "nodes": [
-        { "id": "s", "x": 100, "y": 80 },
-        { "id": "a", "x": 100, "y": 340 },
-        { "id": "M-01", "x": 350, "y": 215 },
-        { "id": "α", "x": 480, "y": 80 },
-        { "id": "C-017", "x": 590, "y": 205 },
-        { "id": "H-03", "x": 728, "y": 205 },
-        { "id": "F-057", "x": 440, "y": 350 }
+        { "id": "s", "x": 100, "y": 60 },
+        { "id": "a", "x": 100, "y": 295 },
+        { "id": "M-01", "x": 350, "y": 180 },
+        { "id": "α", "x": 490, "y": 50 },
+        { "id": "C-017", "x": 600, "y": 175 },
+        { "id": "H-03", "x": 750, "y": 175, "caption": "not written down" },
+        { "id": "F-057", "x": 445, "y": 305 }
       ],
       "edges": [
         {
@@ -233,12 +233,12 @@
       "origin": "computed",
       "focus": "C-017",
       "nodes": [
-        { "id": "D-031", "x": 80, "y": 197 },
-        { "id": "F-042", "x": 265, "y": 75 },
-        { "id": "F-057", "x": 265, "y": 320 },
-        { "id": "C-017", "x": 470, "y": 197 },
-        { "id": "H-03", "x": 680, "y": 75 },
-        { "id": "SEED-G", "x": 680, "y": 320 }
+        { "id": "D-031", "x": 80, "y": 165 },
+        { "id": "F-042", "x": 270, "y": 45 },
+        { "id": "F-057", "x": 270, "y": 285 },
+        { "id": "C-017", "x": 480, "y": 165 },
+        { "id": "H-03", "x": 690, "y": 45, "caption": "not written down" },
+        { "id": "SEED-G", "x": 690, "y": 285 }
       ],
       "edges": [
         {

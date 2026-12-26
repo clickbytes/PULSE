@@ -399,7 +399,6 @@
     "pages.graph": {
       "near": "Direct neighbours only",
       "near_hint": "Only the items directly linked",
-      "all": "Show all",
       "summary": "Summary.",
       "links": "The links in words",
       "full": "Open the full history"
