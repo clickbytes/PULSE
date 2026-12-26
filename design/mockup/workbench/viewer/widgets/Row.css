@@ -21,7 +21,7 @@
 .row.head { flex-wrap: wrap; gap: var(--space-s); padding: var(--space-m) var(--space-l); border-bottom: 1px solid var(--line); background: var(--raised); }
 .row.head button { padding: var(--space-xs) var(--space-s); }
 /* what the marks of the tree mean, under the tree */
-.row.marks { flex: none; gap: 2px var(--space-m); padding: var(--space-xs) var(--space-m) var(--space-s) var(--space-l); border-top: 1px solid var(--line); font-size: var(--type-small-size); line-height: var(--type-small-line); }
+.row.marks { flex: none; gap: var(--space-xs) var(--space-s); padding: var(--space-xs) var(--space-s) var(--space-s); border-top: 1px solid var(--line); font-size: var(--type-small-size); line-height: var(--type-small-line); }
 .row.marks small { white-space: nowrap; }
 /* Alt+F: the name of a part of the window */
 .row.tag { flex: none; padding: var(--space-xs) var(--space-m); border-bottom: 1px dashed var(--line_strong); background: var(--raised); font-size: var(--type-small-size); line-height: var(--type-small-line); }

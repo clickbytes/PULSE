@@ -3,7 +3,10 @@
 .view-pane.grow { flex: 2 1 auto; min-height: 210px; }
 .view-pane.folded { flex: none; }
 .view-pane-head {
-  display: flex; flex: none; align-items: center; gap: var(--space-xs); height: 22px; padding: 0 var(--space-s) 0 var(--space-xs); background: var(--raised); color: var(--text_2);
+  display: flex; flex: none; align-items: center; gap: var(--space-xs); min-height: 22px; padding: 0 var(--space-s) 0 var(--space-xs); background: var(--raised); color: var(--text_2);
   font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); cursor: pointer; user-select: none;
 }
+.view-pane-title { flex: 0 1 auto; min-width: 0; }
+/* the count stays short, on one line and in the letters it was written in */
+.view-pane-head .badge { flex: none; white-space: nowrap; letter-spacing: 0; text-transform: none; }
 .view-pane-body { flex: 1 1 auto; min-height: 0; padding: 2px 0 var(--space-s); overflow: auto; }

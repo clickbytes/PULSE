@@ -516,6 +516,7 @@
       "changed": "changed since you looked"
     },
     "OriginBadge": {
+      "note": "Lines without a mark come from the lab files or are calculated. Some are only described there: PULSE has not run them. Alt+O shows which.",
       "static": "fixed text",
       "recorded": "from the files",
       "computed": "calculated by PULSE",

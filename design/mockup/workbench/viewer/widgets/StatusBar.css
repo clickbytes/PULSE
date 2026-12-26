@@ -1,3 +1,4 @@
-.status-bar { display: flex; align-items: center; min-width: 0; height: 100%; padding: 0 var(--space-xs); overflow: hidden; color: var(--text_2); font-size: var(--type-small-size); line-height: var(--type-small-line); }
-.status-bar .status-item { flex: 0 1 auto; height: 100%; }
+.status-bar { display: flex; align-items: center; min-width: 0; height: 100%; padding: 0 var(--space-xs); flex-wrap: wrap; align-content: flex-start; overflow: hidden; color: var(--text_2); font-size: var(--type-small-size); line-height: var(--type-small-line); }
+/* an item that does not fit goes to a second line, which is out of sight */
+.status-bar .status-item { flex: 0 0 auto; height: 100%; }
 .status-bar .status-item.toned { background: color-mix(in srgb, var(--ink) 30%, var(--chrome)); }

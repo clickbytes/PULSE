@@ -5,8 +5,7 @@
 body:not(.origins) .origin-badge.quiet { display: none; }
 body:not(.origins) .row.tools:has(> .origin-badge.quiet:only-child) { display: none; }
 /* the usual origin is said once for a page or a panel, not on every line */
-:is(.stack.page, .side-panel, .panel-body):has(.origin-badge.declared.quiet)::after {
-  content: 'Some lines here are only described in the lab files; PULSE has not run them. Alt+O shows which.';
-  display: block; flex: none; margin-top: var(--space-xl); color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line);
-}
-:is(.side-panel, .panel-body):has(.origin-badge.declared.quiet)::after { margin: 0; padding: var(--space-s) var(--space-m); }
+.origin-foot { flex: none; margin: var(--space-xl) 0 0; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
+:is(.side-panel, .panel-body) > .origin-foot { margin: 0; padding: var(--space-s) var(--space-m); }
+/* a document has notes of its own */
+.stack.page:has(.document) > .origin-foot { display: none; }
