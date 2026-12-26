@@ -17,3 +17,9 @@
 .document > .figure.wide { width: auto; max-width: min(var(--page-column), 50% + var(--page-reading) / 2); margin: 0 0 0 max(0px, (100% - var(--page-reading)) / 2); }
 .figure .segmented button, .figure .row .button { white-space: nowrap; }
 .figure .row .checks { white-space: nowrap; }
+/* where the column of the text does not move for it (Document.css), a wide one starts at the same edge and takes
+   the room to the right, up to page.column */
+@container page (min-width: 1200px) {
+  .editor-group-page > .document:not(:has(> .aside)) > .figure.wide { max-width: var(--page-column); margin-inline: max(0px, (100% - var(--page-reading) - var(--page-beside_gap) - var(--page-beside)) / 2) 0; }
+  .editor-group-page > .document:not(:has(> .aside)) .section > .figure.wide { width: var(--page-column); }
+}
