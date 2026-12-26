@@ -83,7 +83,7 @@
     "Section": { "props": { "number": "text", "title": "text!" }, "children": true },
     "Paragraph": { "props": { "pieces": "path!", "lead": "text" }, "events": { "click": ["piece"] } },
     "Equation": { "props": { "text": "text!", "number": "text!" } },
-    "Figure": { "props": { "kind": "table|drawing!", "label": "text!", "caption": "text!", "note": "text" }, "children": true },
+    "Figure": { "props": { "kind": "table|drawing!", "label": "text!", "caption": "text!", "note": "text", "wide": "flag" }, "children": true },
     "Notes": { "props": { "items": "path!" } },
     "References": { "props": { "items": "path!" }, "events": { "click": ["item"] } },
     "Stat": { "props": { "tone": "color", "value": "text!", "label": "text!" } },

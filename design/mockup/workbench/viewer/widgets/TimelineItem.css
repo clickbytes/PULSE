@@ -1,4 +1,2 @@
-.timeline-item { position: relative; display: flex; justify-content: start; gap: var(--space-s); width: 100%; min-height: var(--row-list); margin: var(--space-xs) 0; padding: var(--space-s); text-align: left; }
-.timeline-item::before { content: ''; position: absolute; left: -21px; width: 9px; height: 9px; border-radius: 50%; background: var(--text_disabled); }
+.timeline-item { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 15em); align-items: start; gap: var(--space-m); width: 100%; min-height: var(--row-table); padding: var(--space-s); border-radius: 0; border-bottom: 1px solid var(--line); text-align: left; }
 .timeline-item.on { background: var(--accent_soft); color: var(--accent_text); }
-.timeline-item.on::before { background: var(--accent_text); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent_text) 13%, transparent); }
