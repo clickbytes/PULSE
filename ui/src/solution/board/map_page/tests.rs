@@ -224,6 +224,10 @@ fn the_experiment_is_joined_to_its_runs() {
     h.get_by_label("EXP-03 → RUN-031 · describes");
     h.get_by_label("EXP-03 → RUN-041 · describes");
     h.get_by_label("Experiment EXP-03");
+    h.get_by_role_and_label(egui::Role::Button, "EXP-03");
+    point_at(&mut h, "EXP-03");
+    assert_eq!(cursor(&h), egui::CursorIcon::PointingHand);
+    assert!(h.query_by_label_contains("no page to open").is_none());
     testkit::click(&mut h, "EXP-03");
     assert!(matches!(
         front(&h),
@@ -293,4 +297,54 @@ fn neighbours_only_hides_data_runs_and_experiment() {
     for words in HIDDEN.into_iter().chain(KEPT) {
         assert!(h.query_by_label(words).is_some(), "{words}");
     }
+}
+
+const UNWRITTEN: &str = "Not written down: the history only names it, so there is no page to open.";
+
+/// Rests the pointer on a thing for a second, long enough for its hover text.
+fn point_at(h: &mut Harness<'static, PulseApp>, label: &str) {
+    h.get_by_label(label).scroll_to_me();
+    h.run();
+    h.get_by_label(label).hover();
+    h.run_steps(60);
+}
+
+fn cursor(h: &Harness<'static, PulseApp>) -> egui::CursorIcon {
+    h.output().platform_output.cursor_icon
+}
+
+#[test]
+fn a_hypothesis_with_no_page_says_why_and_takes_no_click() {
+    let mut h = map_window(demo(), "seed-grid");
+    h.get_by_role_and_label(egui::Role::Label, "H-03 not written down");
+    assert!(h.query_by_label(UNWRITTEN).is_none());
+    point_at(&mut h, "H-03 not written down");
+    h.get_by_label(UNWRITTEN);
+    assert_ne!(cursor(&h), egui::CursorIcon::PointingHand);
+
+    let before = front(&h);
+    let tabs = h.state().model.solution.workbench.tabs.clone();
+    testkit::click(&mut h, "H-03 not written down");
+    assert_eq!(front(&h), before);
+    assert_eq!(h.state().model.solution.workbench.tabs, tabs);
+}
+
+#[test]
+fn the_line_to_an_unwritten_hypothesis_takes_no_click() {
+    let mut h = map_window(demo(), "seed-grid");
+    h.get_by_role_and_label(egui::Role::Label, "C-017 → H-03 · tests");
+    point_at(&mut h, "C-017 → H-03 · tests");
+    h.get_by_label(UNWRITTEN);
+    let before = front(&h);
+    let tabs = h.state().model.solution.workbench.tabs.clone();
+    testkit::click(&mut h, "C-017 → H-03 · tests");
+    assert_eq!(front(&h), before);
+    assert_eq!(h.state().model.solution.workbench.tabs, tabs);
+
+    h.get_by_role_and_label(egui::Role::Button, "F-042 → C-017 · supports");
+    testkit::click(&mut h, "F-042 → C-017 · supports");
+    assert!(matches!(
+        front(&h),
+        Some(Page::Finding(_, id)) if id == "F-042"
+    ));
 }
