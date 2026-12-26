@@ -99,7 +99,7 @@ Zrobione na gałęzi `iter/readable-theme`:
 
 - wszystkie strony mają jeden układ: dokument (teza, pytanie, wynik, uruchomienie, eksperyment, hipoteza, porównanie, historia, dane, mapa, wzór, eksperymenty uzupełniające) albo jego gęstą odmianę (start, projekt, lab, pomoc, ocena);
 - 49 stanów narysowanych w 1440x900, 1920x1020 i 1100x800, bez pól błędu;
-- dwa niezależne przeglądy: wygląd (21 uwag, potem drugi przebieg) i zgodność zdań z zapisami (18 zdań poprawionych, liczby bez błędów);
+- dwa niezależne przeglądy: wygląd (21 uwag, potem drugi przebieg) i zgodność zdań z zapisami (liczby bez błędów, 18 uwag do słów). Dwie z tych uwag zostały świadomie: etykieta „Range narrowed after a failed test” pochodzi z PLAIN-LANGUAGE-PL.md, a treść tezy bez wstępu stoi tylko w polach podpisanych jako teza;
 - nowe kontrole: `tools/mockup_clicks.py` (klika każdą stronę i sprawdza klawiaturę), `tools/test_mockup_graph.py` (napisy na mapie nie zachodzą na siebie), reguły 7–9 w `tools/test_mockup_readable.py`.
 
 Oba tła dają ten sam kontrast tekstu (najsłabiej na zaznaczonym wierszu: `text` 9,7, `text_2` 7,4, `text_3` 4,8), a warstwy różnią się o 1,12–1,15. Wybór tła jest więc sprawą upodobania.
@@ -112,3 +112,21 @@ Znane ograniczenia:
 - `tools/layout_compare.py` nie rozpoznaje nowej ramy (szary pasek stanu, zamknięty Details); poprawka należy do fazy 2, razem z oknem;
 - klawiatura jest sprawdzona zdarzeniami w skrypcie, nie prawdziwym klawiszem Tab; czytnik ekranu nie był używany;
 - jasny wygląd nie istnieje.
+
+## 6. Przeniesienie do okna (po bramce G1)
+
+Części dokumentu są już narysowane w egui na gałęzi `rt/2-egui` (`ui/src/solution/look/paragraph.rs`, `document.rs`); strona tezy wychodzi prawie tak samo jak w makiecie. Nic nie jest jeszcze podłączone do programu.
+
+| Krok | Co | Gdzie | Gotowe, gdy |
+|---|---|---|---|
+| 1 | Kolory motywu; dzisiejszy wygląd zostaje jako drugi motyw | `ui/src/theme.rs` (`Colors::default`, profile). `Theme::from_json` przyjmuje już częściowy zapis | oba motywy przechodzą testy kontrastu |
+| 2 | Role `reading`, `chapter`, `headline`, wysokość wiersza dla każdej roli, wymiary strony | `Fonts`, `Sizes` w `ui/src/theme.rs`; `document::Style` czyta je z motywu | w `document.rs` nie ma własnych liczb |
+| 3 | Details zamknięty, dolny panel jako pasek kart, jeden panel boczny poniżej 1200 px | `Layout::default` w `ui/src/solution/workbench_layout.rs`, `board/workbench_navigation.rs`, `board/problems.rs` | zapisany układ użytkownika zostaje bez zmian |
+| 4 | Strona tezy jako dokument | `board/claim_page.rs`, `look/document.rs` | obrazek obok makiety; żadnego zdania z przykładów makiety |
+| 5 | Pytanie, wynik, uruchomienie, eksperyment, hipoteza | dziś rysuje je `explorer::details::draw`; nowa strona w `board/` | jak wyżej |
+| 6 | Porównanie, historia, dane, mapa, ocena | `claim_compare`, `history_page`, `measurements`, `map_page`, `review_page` | jak wyżej |
+| 7 | Start, projekt, lab, pomoc; dopiero potem reszta z #60–#66 | `start_summary`, `project_overview`, `lab_overview`, `help_page` | jak wyżej |
+
+Do rozstrzygnięcia w kroku 2: kolumny liczb. Inter nie ma domyślnie cyfr równej szerokości, a egui nie pozwala ich włączyć. Możliwości: wyrównanie do przecinka w części tabeli albo wersja Inter z włączonymi na stałe cyframi tabelarycznymi.
+
+Zdania strony powstają z zapisów projektu według reguł, a nie z tekstów makiety. Dla każdej strony trzeba więc spisać, które pole daje które zdanie i co pokazać, gdy pola nie ma. To największa praca kroków 4–7.
