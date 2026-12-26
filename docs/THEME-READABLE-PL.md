@@ -129,4 +129,4 @@ Części dokumentu są już narysowane w egui na gałęzi `rt/2-egui` (`ui/src/s
 
 Do rozstrzygnięcia w kroku 2: kolumny liczb. Inter nie ma domyślnie cyfr równej szerokości, a egui nie pozwala ich włączyć. Możliwości: wyrównanie do przecinka w części tabeli albo wersja Inter z włączonymi na stałe cyframi tabelarycznymi.
 
-Zdania strony powstają z zapisów projektu według reguł, a nie z tekstów makiety. Dla każdej strony trzeba więc spisać, które pole daje które zdanie i co pokazać, gdy pola nie ma. To największa praca kroków 4–7.
+Zdania strony powstają z zapisów projektu według reguł, a nie z tekstów makiety. Dla każdej strony trzeba więc spisać, które pole daje które zdanie i co pokazać, gdy pola nie ma. To największa praca kroków 4–7. Dla tezy i pytania ten spis już jest: [PAGE-SENTENCES-PL.md](PAGE-SENTENCES-PL.md). Dwanaście zdań makiety nie ma dziś pola w programie i nie może trafić do okna w tej postaci.
