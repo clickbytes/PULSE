@@ -58,6 +58,7 @@
       "timeline": "Open the history"
     },
     "panels.checks": {
+      "not_saved": "From the files, not a saved run.",
       "run_hint": "Check again (on this computer)",
       "run_does": "Queue a local verification task for the selected views and recompute the check",
       "rerun_hint": "Check again those over the limit",
@@ -107,7 +108,8 @@
     },
     "parts.old_results": {
       "notice_caption": "Example only",
-      "again": "Check again with the new data (old results are kept)",
+      "again": "Check again",
+      "again_keeps": "With the new data. Old results are kept.",
       "again_does": "Check each out-of-date result again; the old results are kept and not overwritten",
       "again_done": "Example: checking again. The mockup works out no new results; the old ones stay visible."
     },

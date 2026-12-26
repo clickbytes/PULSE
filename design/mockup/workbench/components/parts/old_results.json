@@ -20,11 +20,12 @@
         {
           "id": "again",
           "type": "Button",
-          "props": { "label": "{@w.again}", "icon": "arrow", "variant": "primary" },
+          "props": { "label": "{@w.again}", "icon": "arrow", "variant": "outline" },
           "on": { "click": [{ "do": "simulate", "effect": "{@w.again_does}" }, { "do": "toast", "text": "{@w.again_done}" }] },
           "origin": "simulated",
           "plan": { "phase": "S2", "status": "planned", "pulse": "src/verification.rs Action::Retry" }
-        }
+        },
+        { "type": "Text", "props": { "text": "{@w.again_keeps}", "style": "small", "tone": "muted" }, "origin": "static" }
       ]
     }
   ]
