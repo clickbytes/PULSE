@@ -21,7 +21,7 @@ const D031: &str = "Data set: the file seed.csv, 17 points of made-up test data.
 const SUMMARY: &[Piece<'static>] = &[
     Piece::Strong("Summary."),
     Piece::Text(
-        " For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
+        " The claim is that for every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%.",
     ),
     Piece::Note("a"),
     Piece::Text(" Result "),
@@ -30,18 +30,20 @@ const SUMMARY: &[Piece<'static>] = &[
         " found point S013 over the limit (0.34% against 0.2%). The only supporting result, ",
     ),
     link("F-042", F042),
-    Piece::Text(", uses the same 9 points, so the two are not added up. "),
+    Piece::Text(", uses 9 of those 17 points, so the two are not added up. "),
     Piece::Strong("Nobody has written down a judgement of version 2."),
 ];
 const EXACT: &str = "The exact words are: “For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.” This is a statement about the whole range, not only about the points measured.";
-const NARROWED: &str = "Version 2 applies to the whole range since step R-023. The claim was narrowed after a wider test failed at step R-019. The data of that test are missing.";
+const NARROWED: &str = "Version 2 applies to the whole range since step R-023. The claim was narrowed after a wider scan reported a violation at step R-019. The data of that scan are missing.";
 const METHOD: &str = "At each point, the measured value is compared with exp(s), and the size of the difference is compared with the limit of 0.2%:";
-const TIMING: &str = "The limit was written down at step R-009, before the first comparison at step R-014. No assumptions are written down for version 2.";
-const SHARED: &str = "Both results use the same 9 points, so they are not separate confirmations. They are listed side by side and not added up.";
+const TIMING: &str = "A limit was written down at step R-009, before the first comparison at step R-014. No assumptions are written down for version 2.";
+const SHARED: &str = "Result F-042 uses 9 of the 17 points of F-057, so they are not separate confirmations. They are listed side by side and not added up.";
 const LIMITS: &[Piece<'static>] = &[
     Piece::Text("The points in "),
     link("D-031", D031),
-    Piece::Text(" are made up. There is no measurement uncertainty and no separate source of data, and the limit is an example."),
+    Piece::Text(
+        " are made up. No measurement uncertainty and no separate source of data are written down.",
+    ),
 ];
 const LATE: &[Piece<'static>] = &[
     Piece::Text("The history file records the claim as supported at step R-031. Result "),
@@ -53,8 +55,7 @@ pub(super) const RESIDUALS: [f64; 17] = [
     0.15, 0.11, 0.08,
 ];
 
-pub(super) fn claim(ui: &mut Ui) {
-    let style = Style::default();
+pub(super) fn claim(ui: &mut Ui, style: Style) {
     let text = style.text();
     document(ui, &style, |ui| {
         let head = Title {

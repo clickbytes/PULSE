@@ -3,13 +3,17 @@ use eframe::egui::{accesskit::Role, Key};
 use egui_kittest::{kittest::NodeT, kittest::Queryable, Harness};
 
 fn harness(width: f32, height: f32) -> Harness<'static> {
+    harness_with(width, height, Style::default())
+}
+
+fn harness_with(width: f32, height: f32, style: Style) -> Harness<'static> {
     let mut h = Harness::builder()
         .with_size(vec2(width, height))
         .with_context_setup(theme::apply)
-        .build_ui(|ui| {
+        .build_ui(move |ui| {
             let screen = ui.ctx().content_rect();
             ui.painter().rect_filled(screen, 0.0, theme::PANEL());
-            page::claim(ui);
+            page::claim(ui, style);
         });
     h.run();
     h
@@ -152,6 +156,61 @@ fn pictures_of_the_claim_page() {
                 .save(format!("{folder}/claim-{name}-{width}x{height}.png"))
                 .unwrap();
         }
+    }
+    theme::set(theme::Theme::default());
+}
+
+/// The claim page in the typefaces and on the grounds there are to choose from. It runs alone, as
+/// the picture test above does. `PULSE_SERIF` is a folder with `Literata-17-400.ttf` and
+/// `Literata-17-500.ttf`, instances of the variable font (OFL), which is not in the repository.
+#[cfg(feature = "snapshots")]
+#[test]
+#[ignore = "writes pictures and sets the theme of the process"]
+fn pictures_of_the_typefaces_and_grounds() {
+    let (Ok(folder), Ok(serif)) = (
+        std::env::var("PULSE_PICTURES"),
+        std::env::var("PULSE_SERIF"),
+    ) else {
+        return;
+    };
+    const GREY: &str = r##""chrome":"#121212","panel":"#1e1e1e","raised":"#282828",
+        "overlay":"#323232","line":"#3a3a3a","line_strong":"#5a5a5a""##;
+    const VIOLET: &str = r##""chrome":"#121116","panel":"#1f1d26","raised":"#292732",
+        "overlay":"#33303f","line":"#3c3949","line_strong":"#5c586c""##;
+    const REST: &str = r##""hover":"#363636","selected":"#3a3558","text":"#ececec",
+        "text_2":"#cfcfcf","text_3":"#a8a8a8","text_disabled":"#929292""##;
+    let small = Style {
+        column: 560.0,
+        reading: Type {
+            size: 16.0,
+            line: 24.0,
+        },
+        ..Style::default()
+    };
+    let variants = [
+        ("inter17-grey", GREY, false, Style::default()),
+        ("inter17-violet", VIOLET, false, Style::default()),
+        ("inter16-grey", GREY, false, small),
+        ("literata17-grey", GREY, true, Style::default()),
+        ("literata17-violet", VIOLET, true, Style::default()),
+    ];
+    for (name, ground, literata, style) in variants {
+        let mut theme =
+            theme::Theme::from_json(&format!("{{\"colors\":{{{ground},{REST}}}}}")).unwrap();
+        if literata {
+            theme.fonts.body.face = format!("{serif}/Literata-17-400.ttf");
+            theme.fonts.title.face = format!("{serif}/Literata-17-500.ttf");
+        }
+        theme::set(theme);
+        let start = std::time::Instant::now();
+        let mut h = harness_with(1076.0, 900.0, style);
+        println!("{name}: first frames {:?}", start.elapsed());
+        let errors = crate::fonts::last_installed().errors;
+        assert!(errors.is_empty(), "{errors:?}");
+        h.render()
+            .unwrap()
+            .save(format!("{folder}/{name}-1076x900.png"))
+            .unwrap();
     }
     theme::set(theme::Theme::default());
 }
