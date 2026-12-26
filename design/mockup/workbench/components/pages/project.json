@@ -62,22 +62,15 @@
               "props": { "over": "@decisions", "as": "d", "where": { "path": "@d.id", "eq": "@p.first" } },
               "template": [
                 {
-                  "type": "Stack",
-                  "props": { "gap": 4 },
+                  "type": "Row",
+                  "props": { "style": "strip" },
                   "children": [
                     {
-                      "type": "Row",
-                      "props": { "style": "strip" },
-                      "children": [
-                        {
-                          "id": "decide",
-                          "type": "Button",
-                          "props": { "label": "{@d.title}", "variant": "primary" },
-                          "on": { "click": [{ "do": "go", "to": "@d.opens" }] }
-                        }
-                      ]
-                    },
-                    { "type": "Text", "props": { "text": "{@d.object}", "style": "small", "tone": "muted" } }
+                      "id": "decide",
+                      "type": "Button",
+                      "props": { "label": "{@d.title}", "variant": "primary" },
+                      "on": { "click": [{ "do": "go", "to": "@d.opens" }] }
+                    }
                   ]
                 }
               ]
@@ -96,15 +89,9 @@
                   },
                   "template": [
                     {
-                      "type": "Row",
-                      "props": { "style": "strip" },
-                      "children": [
-                        {
-                          "type": "Button",
-                          "props": { "label": "{@q.message}", "variant": "link" },
-                          "on": { "click": [{ "do": "go", "to": "@q.opens" }] }
-                        }
-                      ]
+                      "type": "Item",
+                      "props": { "label": "{@q.message}", "mark": "decision" },
+                      "on": { "click": [{ "do": "go", "to": "@q.opens" }] }
                     }
                   ]
                 },
@@ -115,7 +102,7 @@
                     {
                       "id": "problems",
                       "type": "Button",
-                      "props": { "label": "{@w.problems}", "variant": "link" },
+                      "props": { "label": "{@w.problems}", "variant": "outline" },
                       "on": { "click": [{ "do": "show", "panel": "problems" }] }
                     }
                   ]
@@ -161,14 +148,14 @@
             {
               "id": "edit",
               "type": "Button",
-              "props": { "label": "{@w.edit}", "variant": "link" },
+              "props": { "label": "{@w.edit}", "variant": "outline" },
               "on": { "click": [{ "do": "toast", "text": "{@w.edit_done}" }] },
               "plan": { "phase": "done", "status": "built", "pulse": "ui/src/solution/authoring.rs; src/solution create" }
             },
             {
               "id": "files",
               "type": "Button",
-              "props": { "label": "{@w.files}", "variant": "link" },
+              "props": { "label": "{@w.files}", "variant": "outline" },
               "on": { "click": [{ "do": "reveal", "mode": "files" }, { "do": "show", "panel": "explorer" }] }
             }
           ]

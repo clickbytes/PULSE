@@ -227,7 +227,8 @@
       "need_your_decision": "need your decision",
       "checks_out_of_date": "checks out of date",
       "waiting_for_your_judgement": "waiting for your judgement",
-      "attention": "Show what needs attention",
+      "all_decisions": "Show all {@families.tension.count} that need your decision",
+      "all_judgements": "Show all {@reviews|count} that wait for your judgement",
       "left_off": "Where you left off",
       "recent": "Recent",
       "find": "Go to a record…",
@@ -237,7 +238,8 @@
       "changes": "Since you last looked",
       "compared_with": "Compared with {@changes.since.basis}: {@changes.since.label}",
       "what_changed": "What changed",
-      "waiting_for_your_decision": "Needs your decision or judgement",
+      "decisions": "Needs your decision",
+      "judgements": "Waiting for your judgement",
       "seen": "I have seen these",
       "seen_hint": "Saves that you saw them. It is not a review.",
       "you_last_looked_at": "You last looked at step {@seen}"
@@ -245,7 +247,6 @@
     "pages.lab": {
       "lab": "Lab",
       "a_lab_is_a": "A lab is a set of projects that you open together.",
-      "open": "Open",
       "missing": "Show what happens when a folder is missing",
       "found": "End the example",
       "an_example_both_folders": "an example: both folders exist in the test data"

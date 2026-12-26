@@ -4,3 +4,7 @@
 /* dense: a page that is scanned and acted on, not read through; same column and left edge, the text of lists */
 .document.dense { gap: var(--space-xl); font-size: var(--type-body-size); line-height: var(--type-body-line); }
 .document.dense p.paragraph.paragraph { margin: 0; font-size: var(--type-body-size); line-height: var(--type-body-line); }
+/* a sub-heading belongs to its section: 16 above it, 8 below */
+.document.dense .section { gap: var(--space-s); }
+.document.dense .section > h2 { margin-bottom: 0; }
+.document.dense .label { margin: var(--space-s) 0 var(--space-xs); }
