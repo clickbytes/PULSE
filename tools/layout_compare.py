@@ -31,7 +31,6 @@ no heavier face. Needs Pillow and numpy.
 from __future__ import annotations
 
 import argparse
-import base64
 import json
 import sys
 import tempfile
@@ -41,21 +40,16 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mockup_fonts  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 MOCKUP = ROOT / "design" / "mockup" / "workbench.html"
 TOKENS = ROOT / "design" / "mockup" / "workbench" / "theme" / "tokens.json"
-FONTS = ROOT / "ui" / "assets" / "fonts"
 PICTURES = ROOT / "ui" / "tests" / "snapshots"
 SIZES = ["1200x760", "1440x900", "1920x1020"]
 # The window right after start, and with a claim open: the second has a selected row and folding heads.
 PROGRAM = ["workbench_first_view", "workbench_claim"]
-
-# (family, file, the weights it stands for)
-FACES = [
-    ("Inter", "Inter-Regular.ttf", "100 450"),
-    ("Inter", "Inter-Medium.ttf", "451 900"),
-    ("JetBrains Mono", "JetBrainsMonoNL-Regular.ttf", "100 900"),
-]
 
 # How far a channel may be from a ground colour and still be that ground.
 NEAR = 3
@@ -80,17 +74,8 @@ def colours() -> dict[str, tuple[int, int, int]]:
 
 def with_fonts(work: Path) -> Path:
     """A copy of the mockup that carries the program's fonts; the file in design/ is not changed."""
-    faces = []
-    for family, name, weights in FACES:
-        data = base64.b64encode((FONTS / name).read_bytes()).decode("ascii")
-        faces.append(
-            f"@font-face{{font-family:'{family}';font-weight:{weights};"
-            f"src:url(data:font/ttf;base64,{data}) format('truetype');}}"
-        )
-    html = MOCKUP.read_text(encoding="utf-8")
-    at = html.index("<style>")
     page = work / "workbench-with-fonts.html"
-    page.write_text(html[:at] + "<style>" + "".join(faces) + "</style>" + html[at:], encoding="utf-8")
+    page.write_text(mockup_fonts.with_faces(MOCKUP.read_text(encoding="utf-8")), encoding="utf-8")
     return page
 
 

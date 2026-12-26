@@ -114,6 +114,8 @@ py -3 tools/mockup.py shots --errors   # lists error boxes instead of writing pi
 py -3 tools/layout_compare.py          # measures where the panels and their rows stand in workbench.html and in the program's test pictures
 ```
 
+The workbench page carries the fonts of the program (`ui/assets/fonts`: Inter Regular and Medium, JetBrains Mono NL), so it is drawn as the window is; `tools/mockup_fonts.py` lists the faces. Medium stands for every weight above 450, as the program has no heavier face. The page of v1 carries no fonts.
+
 ## Conventions of v1
 
 The workbench kept the conditions, the text filters, the origins and the plan fields below.
