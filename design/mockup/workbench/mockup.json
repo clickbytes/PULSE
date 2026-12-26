@@ -132,7 +132,7 @@
       "doc": "Strona startowa, widok „What changed” i przycisk „I have seen these”. Punkt odniesienia to krok R-031; w makiecie nie ma zapisanej wizyty, więc jest oznaczony jako przykład. „Widziałem” nie znaczy „oceniłem”.",
       "steps": [
         {
-          "caption": "Strona startowa. Pod tytułem „Your project: SEED” stoją liczby: co czeka na decyzję i ocenę i czego brakuje. Dalej „Since you last looked” (z pliku historii), potem „Where you left off” z głównym przyciskiem „Continue where you left off”. „Where you left off” to przykład w makiecie: PULSE tego jeszcze nie zapisuje (część wierszy brzmi „not written down”). Uwaga o zmyślonych danych stoi raz, na dole strony.",
+          "caption": "Strona startowa. Pod tytułem „Your project: SEED” stoją liczby: co czeka na decyzję i ocenę i czego brakuje, a po prawej przycisk „Continue where you left off”. Dalej „Since you last looked” (z pliku historii), potem „Where you left off”. „Where you left off” to przykład w makiecie: PULSE tego jeszcze nie zapisuje (część wierszy brzmi „not written down”). Uwaga o zmyślonych danych stoi raz, na dole strony.",
           "do": [{ "do": "open", "doc": "Start", "select": { "id": "SEED" } }]
         },
         {

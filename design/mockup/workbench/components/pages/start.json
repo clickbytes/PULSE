@@ -30,14 +30,14 @@
       "children": [
         {
           "type": "DocumentTitle",
-          "props": { "caption": "{@w.start}", "title": "{@start.headline}" },
+          "props": { "caption": "{@w.start}", "title": "{@start.headline}", "state": "{@w.standing}" },
           "origin": "computed",
           "slots": {
             "tools": [
               {
                 "id": "continue",
                 "type": "Button",
-                "props": { "label": "{@start.continue.label}", "variant": "primary", "hint": "{@start.continue.detail}" },
+                "props": { "label": "{@start.continue.label}", "variant": "outline", "hint": "{@start.continue.detail}" },
                 "on": { "click": [{ "do": "go", "to": "@start.continue.opens" }] },
                 "origin": "simulated"
               }
@@ -47,17 +47,9 @@
         {
           "type": "Row",
           "props": { "style": "strip" },
-          "children": [
-            { "type": "Stat", "props": { "value": "{@families.tension.count}", "label": "{@w.need_your_decision}" } },
-            { "type": "Stat", "props": { "value": "{@reviews|count}", "label": "{@w.waiting_for_your_judgement}" } },
-            { "type": "Stat", "props": { "value": "{@families.record.count}", "label": "{@w.things_are_missing}" } },
-            {
-              "type": "Stat",
-              "props": { "value": "{@checks.stale}", "label": "{@w.checks_out_of_date}" },
-              "when": { "path": "@checks.stale", "gt": 0 }
-            }
-          ],
-          "origin": "computed"
+          "children": [{ "type": "Stat", "props": { "value": "{@checks.stale}", "label": "{@w.checks_out_of_date}" } }],
+          "origin": "computed",
+          "when": { "path": "@checks.stale", "gt": 0 }
         },
         {
           "id": "changes",
@@ -86,7 +78,7 @@
                 {
                   "id": "attention",
                   "type": "Item",
-                  "props": { "label": "{@w.all_decisions}", "icon": "arrow", "quiet": true },
+                  "props": { "label": "{@w.all_decisions}", "quiet": true },
                   "on": { "click": [{ "do": "show", "panel": "problems" }] }
                 }
               ]
@@ -103,7 +95,7 @@
                     {
                       "id": "judgements",
                       "type": "Item",
-                      "props": { "label": "{@w.all_judgements}", "icon": "arrow", "quiet": true },
+                      "props": { "label": "{@w.all_judgements}", "quiet": true },
                       "on": { "click": [{ "do": "open", "doc": "Review" }] }
                     }
                   ]

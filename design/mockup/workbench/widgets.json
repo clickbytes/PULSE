@@ -87,7 +87,7 @@
     "Figure": { "props": { "kind": "table|drawing!", "label": "text!", "caption": "text!", "note": "text", "wide": "flag" }, "children": true },
     "Notes": { "props": { "items": "path!" } },
     "References": { "props": { "items": "path!" }, "events": { "click": ["item"] } },
-    "Item": { "props": { "label": "text!", "detail": "text", "mark": "mark", "icon": "icon", "keys": "text", "arrow": "flag", "heading": "flag", "quiet": "flag" }, "events": { "click": [] } },
+    "Item": { "props": { "label": "text!", "detail": "text", "mark": "mark", "icon": "icon", "keys": "text", "heading": "flag", "quiet": "flag" }, "events": { "click": [] } },
     "Stat": { "props": { "tone": "color", "value": "text!", "label": "text!" } },
     "Legend": { "props": { "items": "path!" } },
     "Logo": { "props": { "text": "text!" } },

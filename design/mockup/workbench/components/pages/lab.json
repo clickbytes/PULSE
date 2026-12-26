@@ -30,7 +30,7 @@
               "children": [
                 {
                   "type": "Item",
-                  "props": { "label": "{@p.name}", "heading": true, "arrow": true },
+                  "props": { "label": "{@p.name}", "heading": true },
                   "on": { "click": [{ "do": "reveal", "rows": ["@p.name"] }, { "do": "open", "doc": "@p.name", "select": { "id": "@p.name" } }] }
                 },
                 { "type": "Text", "props": { "text": "{@p.say}" } },
