@@ -2,6 +2,13 @@
   "$schema": "../../schema.json#/$defs/content",
   "doc": "The data set in short.",
   "origin": "recorded",
-  "source": "fixtures/seed/manifest.json",
-  "content": { "alias": "D-031", "file": "seed.csv", "fine": 17, "coarse": 9, "limit": 0.2, "runs": { "coarse": "RUN-031", "fine": "RUN-041" } }
+  "source": "fixtures/seed/manifest.json; fixtures/seed/expected.json",
+  "content": {
+    "title": "One of 17 points is over the limit",
+    "state": "Point S013: +0.34%, limit 0.2%",
+    "heading": "Data set D-031 · seed.csv · made-up test data · 17 points",
+    "figureDifference": "On the fine grid point S013 is over the limit (0.34%); all 9 points of the coarse grid are within it (largest 0.16%). Across: s, the scan parameter. Up: difference from exp(s) in %. Dashed lines: the limit ±0.2%.",
+    "figureValues": "At point S013 the measured value differs from exp(s) by 0.34%, over the limit of 0.2%. Across: s, the scan parameter. Up: measured value and exp(s); 1 means the value at s = 0.",
+    "table": "Each point with its measured value, exp(s) and the difference; with both grids, one of 17 is over the limit of 0.2%.",
+ "alias": "D-031", "file": "seed.csv", "fine": 17, "coarse": 9, "limit": 0.2, "runs": { "coarse": "RUN-031", "fine": "RUN-041" } }
 }

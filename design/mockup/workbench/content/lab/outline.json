@@ -29,13 +29,13 @@
       { "label": "What your note changed", "icon": "branch" }
     ],
     "Review": [
-      { "label": "Waiting for your judgement", "icon": "inbox" },
       { "label": "What changed", "icon": "branch" },
-      { "label": "Results", "icon": "link" },
+      { "label": "For and against", "icon": "link" },
+      { "label": "References", "icon": "search" },
       { "label": "Your judgement", "icon": "check" }
     ],
     "Timeline": [{ "label": "Steps R-003 … R-041", "icon": "clock" }, { "label": "State of the selected version", "icon": "file" }],
-    "Data": [{ "label": "Differences from exp(s)", "icon": "grid" }, { "label": "Points S000–S016", "icon": "file" }],
+    "Data": [{ "label": "Figure 1: the scan", "icon": "grid" }, { "label": "Table 1: the points", "icon": "file" }],
     "Graph": [{ "label": "Map of connections", "icon": "branch" }, { "label": "Summary", "icon": "file" }],
     "Help": [{ "label": "What do these words mean?", "icon": "flask" }, { "label": "How to read this screen", "icon": "flask" }],
     "Q-grid": [
