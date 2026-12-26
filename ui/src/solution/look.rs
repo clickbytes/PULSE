@@ -29,6 +29,9 @@ mod origin;
 mod page_title;
 pub(super) mod palette_list;
 pub(super) mod panel;
+// Nothing in the program draws it yet: the pages read as documents are still to be decided on.
+#[allow(dead_code)]
+pub(super) mod paragraph;
 pub(super) mod peek;
 mod pill;
 mod plot;
