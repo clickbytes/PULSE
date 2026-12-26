@@ -1,0 +1,37 @@
+{
+  "controls": { "compact": 28.0, "control": 36.0, "item": 44.0, "target": 24.0 },
+  "stack": {
+    "page": 16,
+    "wide_page": 24,
+    "feed": { "left": 16, "right": 16, "top": 12, "bottom": 12 },
+    "head": { "left": 16, "right": 12, "top": 0, "bottom": 8 },
+    "note": { "left": 16, "right": 12, "top": 4, "bottom": 4 },
+    "side": { "left": 16, "right": 16, "top": 8, "bottom": 16 },
+    "side_gap": 8.0,
+    "fold": { "left": 12, "right": 12, "top": 4, "bottom": 12 },
+    "fold_gap": 4.0,
+    "words": { "left": 12, "right": 12, "top": 4, "bottom": 4 }
+  },
+  "page": {
+    "column": 712.0,
+    "margin": 32.0,
+    "gap": 32.0,
+    "beside": 280.0,
+    "beside_gap": 48.0,
+    "beside_from": 1200.0,
+    "block_gap": 16.0,
+    "head_gap": 8.0,
+    "small_gap": 8.0,
+    "number_gap": 12.0,
+    "formula_pad": 4.0,
+    "figure_margin": 8.0,
+    "cell_pad_x": 12.0,
+    "cell_pad_y": 4.0,
+    "notes_top": 12.0,
+    "notes_gap": 4.0,
+    "body": { "size": 13.0, "line": 20.0 },
+    "reading": { "size": 17.0, "line": 26.0 },
+    "chapter": { "size": 20.0, "line": 28.0 },
+    "headline": { "size": 24.0, "line": 32.0 }
+  }
+}

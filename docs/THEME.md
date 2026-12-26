@@ -154,6 +154,16 @@ Owner decisions: Inter stays (O13 confirmed); record ids are neutral text and th
 
 **Tokens are a value, not constants.** All tokens live in `theme::Theme` (colours, the face, size and tracking of each text role in `fonts::Role`, spacing, heights, corners, shadows); its `Default` is the look described above. Code reads them through accessors under the old constant names (`TEXT()`, `space::S()`, `size::ROW()`, `radius::PILL()`), so a changed theme shows on the next frame. A face is a bundled name (`Inter-Regular`, `Inter-Medium`, `JetBrainsMono`) or a path to a `.ttf`/`.otf`; one that cannot be loaded falls back to Inter and says why.
 
+**Layout is part of the theme** (decision D49). Three groups hold it, next to `space` and `sizes`:
+
+| Group | What | Read by |
+|---|---|---|
+| `controls` | `compact`, `control`, `item`: the least height of what is clicked in bars and panels, on a page, and on a row of two lines; `target`: the least width and height of anything clicked | nothing yet |
+| `stack` | the insets of a page (and of a wide one, from `wide_from`), a feed, the head of a list, a note, the right panel, a part that folds and the words of the bottom panel, with the gaps in the last two bodies but one (`side_gap`, `fold_gap`) | `look/stack.rs` |
+| `page` | the document page: column, margin and gaps; the column `beside` the text, `beside_gap` and `beside_from` (nothing draws it yet); the type `body`, `reading`, `chapter`, `headline`, each a size and a line height | `look/document.rs` |
+
+The built-in values are what the window drew before they moved here: `controls` 28, 35, 0 (as high as its words) and 24, the document column 600. `page` is given at the built-in text size and grows with `fonts.body.size`; `stack` does not. The weight of the document's text stays with `fonts.body` and `fonts.strong`. The profile `readable` holds the layout of the readable theme (28, 36, 44, 24; column 712; every inset and gap on 0, 4, 8, 12, 16, 24 or 32, and the gutter `beside_gap` 48), and tests compare it with `design/mockup/workbench/theme/tokens.json` where the same measure is there. It sets no colour and is not active by default.
+
 **DevTool (debug builds only).** Type `devtool` in the command search (Ctrl+K): *theme editor* opens a window that edits every token live (colour pickers, a face list of the bundled faces, `ui/assets/fonts/dev/` and the system font folders, or a typed path), with a filter; *copy theme json*, *save theme* (writes `ui/theme.json`), *reload theme*, *reset theme*. The editor's JSON section takes a pasted theme; any subset of tokens is accepted, unknown names are refused. A debug build reads `ui/theme.json` at start when it exists; a release build shows none of this and uses the built-in theme. `ui/theme.json` is the owner's working file and is git-ignored: a look to share goes in a profile. Values settled in `ui/theme.json` go into the `Default` impls before a release.
 
 *Profiles* are partial themes in `ui/themes/<name>.json` (see `ui/themes/README.md`). The Profile picker loads one, Save profile overwrites the active one, and Save as writes a new one. The editor marks each token and section that differs from the active profile (a dot, and a button that restores it). The built-in theme is the profile `default`, which has no file.

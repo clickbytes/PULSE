@@ -24,11 +24,17 @@ pub(in crate::solution) struct Type {
     pub line: f32,
 }
 
-const fn text_type(size: f32, line: f32) -> Type {
-    Type { size, line }
+impl From<theme::TextSize> for Type {
+    fn from(token: theme::TextSize) -> Self {
+        Self {
+            size: token.size,
+            line: token.line,
+        }
+    }
 }
 
-/// Every size of a document, at the built-in text size; `look::scale` moves them all.
+/// Every size of a document, at the built-in text size; `look::scale` moves them all. The values
+/// are tokens of the theme (`theme::Page`); `default` takes those of the current theme.
 #[derive(Clone, Copy, Debug)]
 pub(in crate::solution) struct Style {
     /// The column, the margin around it and the gap between the parts of the page.
@@ -58,30 +64,36 @@ pub(in crate::solution) struct Style {
     pub code_column: f32,
 }
 
+impl From<&theme::Page> for Style {
+    fn from(page: &theme::Page) -> Self {
+        Self {
+            column: page.column,
+            margin: page.margin,
+            gap: page.gap,
+            block_gap: page.block_gap,
+            head_gap: page.head_gap,
+            reading: page.reading.into(),
+            caption: page.body.into(),
+            title: page.headline.into(),
+            chapter: page.chapter.into(),
+            small_gap: page.small_gap,
+            number_gap: page.number_gap,
+            sign: page.sign,
+            formula_pad: page.formula_pad,
+            figure_margin: page.figure_margin,
+            row: page.row,
+            cell_pad: vec2(page.cell_pad_x, page.cell_pad_y),
+            notes_top: page.notes_top,
+            notes_gap: page.notes_gap,
+            mark_column: page.mark_column,
+            code_column: page.code_column,
+        }
+    }
+}
+
 impl Default for Style {
     fn default() -> Self {
-        Self {
-            column: 600.0,
-            margin: 32.0,
-            gap: 32.0,
-            block_gap: 16.0,
-            head_gap: 8.0,
-            reading: text_type(17.0, 26.0),
-            caption: text_type(13.0, 20.0),
-            title: text_type(24.0, 32.0),
-            chapter: text_type(20.0, 28.0),
-            small_gap: 8.0,
-            number_gap: 12.0,
-            sign: 16.0,
-            formula_pad: 4.0,
-            figure_margin: 8.0,
-            row: 32.0,
-            cell_pad: vec2(12.0, 4.0),
-            notes_top: 12.0,
-            notes_gap: 4.0,
-            mark_column: 16.0,
-            code_column: 72.0,
-        }
+        theme::with(|theme| Self::from(&theme.page))
     }
 }
 
