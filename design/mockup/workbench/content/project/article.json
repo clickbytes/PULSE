@@ -6,7 +6,7 @@
   "content": {
     "caption": "Claim C-017 · version 2 · current since step R-023",
     "summary": [
-      { "text": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%." },
+      { "text": "The claim is that for every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%." },
       { "note": "a" },
       { "text": " Result " },
       {
