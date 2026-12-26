@@ -67,7 +67,14 @@
               "when": { "path": "@data", "eq": "reimported" },
               "children": [
                 { "type": "Icon", "props": { "name": "alert", "tone": "{@claim.qualifierStale.tone}" } },
-                { "type": "Text", "props": { "text": "{@claim.qualifierStale.label}. {@claim.qualifierStale.text}", "tone": "{@claim.qualifierStale.tone}" } }
+                {
+                  "type": "Stack",
+                  "props": { "gap": 4 },
+                  "children": [
+                    { "type": "Text", "props": { "text": "{@claim.qualifierStale.label}", "style": "bold", "tone": "{@claim.qualifierStale.tone}" } },
+                    { "type": "Text", "props": { "text": "{@claim.qualifierStale.text}", "style": "small", "tone": "text_2" } }
+                  ]
+                }
               ],
               "origin": "simulated"
             }

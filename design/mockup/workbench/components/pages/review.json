@@ -26,16 +26,22 @@
           "props": { "dense": true },
           "children": [
             {
-              "type": "DocumentTitle",
-              "props": { "caption": "{@w.claim}", "title": "{@item.title}", "state": "{@item.state}", "tone": "amber", "icon": "inbox" },
-              "origin": "computed"
-            },
-            {
               "type": "Stack",
-              "props": { "gap": 8 },
+              "props": { "gap": 16 },
               "children": [
-                { "type": "Text", "props": { "text": "{@item.why}", "style": "p" }, "origin": "declared" },
-                { "type": "Row", "props": { "style": "tools", "wrap": true }, "children": [{ "type": "OriginBadge", "props": { "origin": "{@item.origin}", "source": "{@item.source}" } }] }
+              {
+                "type": "DocumentTitle",
+                "props": { "caption": "{@w.claim}", "title": "{@item.title}", "state": "{@item.state}", "tone": "amber", "icon": "inbox" },
+                "origin": "computed"
+              },
+                {
+                  "type": "Row",
+                  "props": { "style": "tools", "wrap": true },
+                  "children": [
+                    { "type": "Text", "props": { "text": "{@item.why}" }, "origin": "declared" },
+                    { "type": "OriginBadge", "props": { "origin": "{@item.origin}", "source": "{@item.source}" } }
+                  ]
+                }
               ]
             },
             {
@@ -98,7 +104,7 @@
                           {
                             "type": "Repeat",
                             "props": { "over": "@item.evidence", "as": "e" },
-                            "template": [{ "type": "Use", "props": { "part": "line", "args": { "x": "@e" } } }]
+                            "template": [{ "type": "Use", "props": { "part": "weighed", "args": { "x": "@e" } } }]
                           }
                         ]
                       },
@@ -181,6 +187,25 @@
     }
   ],
   "parts": {
+    "weighed": {
+      "props": { "x": "value" },
+      "view": [
+        {
+          "type": "Columns",
+          "props": { "widths": ["16px", "minmax(0,1fr)"], "gap": 8 },
+          "children": [
+            {
+              "type": "Stack",
+              "children": [
+                { "type": "Icon", "when": { "path": "@x.sign", "eq": "alert" }, "props": { "name": "alert", "tone": "rose" } },
+                { "type": "Icon", "when": { "path": "@x.sign", "eq": "check" }, "props": { "name": "check", "tone": "green" } }
+              ]
+            },
+            { "type": "Use", "props": { "part": "line", "args": { "x": "@x" } } }
+          ]
+        }
+      ]
+    },
     "line": {
       "props": { "x": "value" },
       "view": [

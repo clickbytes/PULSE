@@ -55,21 +55,27 @@
           "children": [
             { "type": "Text", "props": { "text": "{@datatype.text}", "style": "p" } },
             {
-              "id": "columns",
-              "type": "Table",
-              "props": {
-                "rows": "@datatype.columns",
-                "as": "v",
-                "columns": [
-                  { "title": "{@w.col_column}", "text": "{@v.name}", "align": "left" },
-                  { "title": "{@w.col_what_it_is}", "text": "{@v.title}", "align": "left" },
-                  { "title": "{@w.col_kind_of_value}", "text": "{@v.kind}", "align": "left" },
-                  { "title": "{@w.col_unit}", "text": "{@v.unit}", "align": "left" },
-                  { "title": "{@w.col_may_be_empty}", "text": "{@v.empty}", "align": "left" }
-                ]
+              "type": "Figure",
+              "props": { "kind": "table", "label": "{@w.table_1}", "caption": "{@w.type_table}" },
+              "children": [
+              {
+                "id": "columns",
+                "type": "Table",
+                "props": {
+                  "rows": "@datatype.columns",
+                  "as": "v",
+                  "columns": [
+                    { "title": "{@w.col_column}", "text": "{@v.name}", "align": "left" },
+                    { "title": "{@w.col_what_it_is}", "text": "{@v.title}", "align": "left", "wrap": true },
+                    { "title": "{@w.col_kind_of_value}", "text": "{@v.kind}", "align": "left", "wrap": true },
+                    { "title": "{@w.col_unit}", "text": "{@v.unit}", "align": "left", "wrap": true },
+                    { "title": "{@w.col_may_be_empty}", "text": "{@v.empty}", "align": "left", "wrap": true }
+                  ]
+                }
               }
+              ]
             },
-            { "type": "Text", "props": { "text": "{@datatype.formats}", "style": "small", "tone": "muted" } }
+            { "type": "Row", "props": { "style": "tools", "wrap": true }, "children": [{ "type": "Text", "props": { "text": "{@datatype.formats}", "style": "small", "tone": "muted" } }] }
           ],
           "origin": "simulated",
           "plan": { "phase": "S2", "status": "planned", "note": "docs/DATA-TYPES-PL.md" }
@@ -185,10 +191,28 @@
           "type": "Section",
           "props": { "title": "{@w.part_points}" },
           "children": [
+            { "type": "Use", "when": { "path": "$about", "truthy": true }, "props": { "part": "points", "args": { "label": "{@w.table_2}" } } },
+            { "type": "Use", "when": { "not": { "path": "$about", "truthy": true } }, "props": { "part": "points", "args": { "label": "{@w.table_1}" } } }
+          ]
+        }
+      ],
+      "origin": "recorded",
+      "plan": {
+        "phase": "S2",
+        "status": "planned",
+        "pulse": "ui/src/solution/widgets/residuals.rs; ui/src/solution/widgets/samples.rs",
+        "note": "Data explorer: rows of seed.csv are recorded; exp(s), the residual and the limit check are computed by exp-v1."
+      }
+    }
+  ],
+  "parts": {
+    "points": {
+      "props": { "label": "value" },
+      "view": [
             {
               "id": "table_box",
               "type": "Figure",
-              "props": { "kind": "table", "wide": true, "label": "{@w.table_1}", "caption": "{@dataset.table}" },
+              "props": { "kind": "table", "wide": true, "label": "{@label}", "caption": "{@dataset.table}" },
               "children": [
                 {
                   "id": "table",
@@ -216,16 +240,7 @@
                 }
               ]
             }
-          ]
-        }
-      ],
-      "origin": "recorded",
-      "plan": {
-        "phase": "S2",
-        "status": "planned",
-        "pulse": "ui/src/solution/widgets/residuals.rs; ui/src/solution/widgets/samples.rs",
-        "note": "Data explorer: rows of seed.csv are recorded; exp(s), the residual and the limit check are computed by exp-v1."
-      }
+      ]
     }
-  ]
+  }
 }

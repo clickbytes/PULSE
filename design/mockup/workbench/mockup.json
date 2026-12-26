@@ -54,6 +54,8 @@
     "tasks": { "do": [{ "do": "show", "panel": "tasks" }] },
     "output": { "do": [{ "do": "show", "panel": "output" }] },
     "morning": { "do": [{ "do": "open", "doc": "Start", "select": { "id": "SEED" } }, { "do": "show", "panel": "history" }] },
+    "review-status": { "do": [{ "do": "open", "doc": "Review", "select": { "review": 1 }, "view": { "tab": "audit" } }, { "do": "show", "panel": "review" }] },
+    "review-version": { "do": [{ "do": "open", "doc": "Review", "select": { "review": 2 }, "view": { "tab": "audit" } }, { "do": "show", "panel": "review" }] },
     "review-reason": {
       "do": [
         { "do": "open", "doc": "Review", "view": { "reason": "Example reason typed by the reviewer." } },
