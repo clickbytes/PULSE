@@ -42,10 +42,10 @@ fn the_fixture_stands_in_the_new_places() {
     // The Inspector stands as Details, on the right: empty at first, then with the record chosen.
     let right = WIDE.x * 2.0 / 3.0;
     assert!(at(&w, "Hide panel · Details").left() > right);
-    assert!(at(&w, "Inspector preview").left() > right);
+    assert!(at(&w, "No record selected").left() > right);
     w.select("Q-0003");
     w.h.run();
-    assert!(!w.has("Inspector preview"));
+    assert!(!w.has("No record selected"));
     assert!(at(&w, "Open in tab").left() > right);
     assert!(at(&w, "Show relations").left() > right);
 }

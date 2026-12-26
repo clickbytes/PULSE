@@ -49,6 +49,7 @@ impl Lang {
         }
         match s {
             "claims" => "Tezy",
+            "registry claim" => "Tezy z rejestru",
             "questions" => "Pytania",
             "sources" => "Źródła",
             "tasks" => "Zadania",

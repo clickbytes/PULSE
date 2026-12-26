@@ -104,6 +104,17 @@ impl PulseApp {
     /// Draws a plain repository in the new frame instead of the dock.
     pub fn set_repo_frame(&mut self, on: bool) {
         self.repo_frame.on = on;
+        if on {
+            self.focus_front_record();
+        }
+    }
+
+    /// A record page that came back with the saved state has the keys, as its tab has in the dock.
+    fn focus_front_record(&mut self) {
+        let front = self.repo_frame.front().filter(|t| t.record.is_some());
+        if let Some(tab) = front.cloned() {
+            self.repo_focus(&tab);
+        }
     }
 
     /// The tabs in the middle of the new frame.
@@ -220,6 +231,21 @@ impl PulseApp {
                         note = Some((e, true));
                     }
                 }
+                if layout.get("repo_frame").is_none() {
+                    let records: Vec<TabId> = app
+                        .dock
+                        .iter_all_tabs()
+                        .filter(|(_, t)| t.record.is_some())
+                        .map(|(_, t)| t.clone())
+                        .collect();
+                    let active = app
+                        .dock
+                        .find_active_focused()
+                        .map(|(_, t)| t.clone())
+                        .filter(|t| t.record.is_some())
+                        .or_else(|| records.last().cloned());
+                    app.repo_frame.adopt(records, active);
+                }
             }
         }
         // The narrow dock is not serialized; seed its record tabs from the restored wide layout,
@@ -230,6 +256,8 @@ impl PulseApp {
                 let active = active.clone();
                 app.focus_id(&active);
             }
+        } else {
+            app.focus_front_record();
         }
         app.model.rescan_projects();
         if let Some((msg, err)) = note {
@@ -462,7 +490,20 @@ impl PulseApp {
             self.model.solution.resume_research();
         }
         if self.model.solution.active {
+            if self.repo_frame.on {
+                solution::repo::over_lab_keys(&ctx, &mut self.model);
+            }
             self.model.solution.draw(ui);
+            // Only ever set with the new face on: the menu keeps its old way otherwise.
+            if self.repo_frame.on && solution::repo::projects_asked(&ctx) {
+                self.model.open_dialog = true;
+                self.model.focus_open = true;
+                self.model.rescan_projects();
+                ctx.request_repaint();
+            }
+            if self.repo_frame.on {
+                solution::repo::over_lab(&ctx, &mut self.model);
+            }
             if let Some(target) = self.model.solution.inspect.take() {
                 let result = self
                     .model
