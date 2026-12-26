@@ -2,4 +2,6 @@
 
 import { el } from '../core/dom.js';
 
-export default (cx) => el('div', { class: 'formula' }, cx.text('text').split(/\^\(([^)]*)\)/).map((p, i) => (i % 2 ? el('sup', null, p) : p)));
+export default (cx) => (cx.has('number')
+  ? el('div', { class: 'equation' }, el('span', null, cx.text('text')), el('span', { class: 'equation-number' }, '(' + cx.text('number') + ')'))
+  : el('div', { class: 'formula' }, cx.text('text')));

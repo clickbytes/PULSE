@@ -7,68 +7,100 @@
   "props": { "doc": "value" },
   "input": { "formula": "project.formula", "scan": "project.scan", "point": "selection.point" },
   "state": { "slope": { "type": "number", "default": 1, "doc": "The slope of the preview." } },
-  "commands": ["open"],
+  "commands": ["go", "open"],
   "view": [
     {
       "id": "page",
-      "type": "Stack",
-      "props": { "style": "page" },
+      "type": "Document",
       "children": [
-        { "type": "Label", "props": { "text": "{@w.formula_try_it_example}" } },
+        { "type": "DocumentTitle", "props": { "caption": "{@formula.caption}", "title": "{@formula.title}" } },
         {
-          "id": "text",
-          "type": "Formula",
-          "props": { "text": "{@formula.text}" },
-          "origin": "static",
-          "plan": {
-            "phase": "S2",
-            "status": "partial",
-            "pulse": "docs/examples/experiments (rule exp-v1)",
-            "note": "PULSE shows the fixed formula of the rule exp-v1 as a static document."
-          }
+          "type": "Paragraph",
+          "props": { "pieces": "@formula.summary", "lead": "{@w.summary}" },
+          "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] }
         },
         {
-          "type": "Row",
-          "props": { "style": "strip" },
+          "type": "Section",
+          "props": { "number": "1", "title": "{@w.equation}" },
           "children": [
-            { "type": "Text", "props": { "text": "{@w.slope_a}" } },
             {
-              "id": "slope",
-              "type": "Slider",
-              "props": { "label": "{@w.slope}", "value": "$slope", "min": -2, "max": 3, "step": 0.05 },
-              "origin": "absent",
-              "plan": { "phase": "out", "status": "out", "note": "No model with a slope parameter in PULSE; the slider would need one." }
+              "id": "text",
+              "type": "Formula",
+              "props": { "text": "{@formula.text}", "number": "1" },
+              "origin": "static",
+              "plan": {
+                "phase": "S2",
+                "status": "partial",
+                "pulse": "docs/examples/experiments (rule exp-v1)",
+                "note": "PULSE shows the fixed formula of the rule exp-v1 as a static document."
+              }
             },
-            { "type": "Text", "props": { "text": "{$slope|fixed:2}", "style": "bold" } },
             {
-              "id": "reset",
-              "type": "Button",
-              "props": { "label": "{@w.reset}" },
-              "on": { "click": [{ "do": "reset" }] },
-              "origin": "absent",
-              "plan": { "phase": "out", "status": "out", "note": "Preview only." }
+              "type": "Row",
+              "props": { "style": "tools" },
+              "children": [{ "type": "Term", "props": { "label": "{@w.rule}", "meaning": "{@formula.rule}" } }]
             }
           ]
         },
         {
-          "id": "curve",
-          "type": "Plot",
-          "props": {
-            "rows": "@scan",
-            "x": "s",
-            "selected": "@point",
-            "series": [
-              { "name": "{@w.line_model_a_exp}", "curve": "exp", "a": "$slope" },
-              { "name": "{@w.line_observed_observed}", "field": "observed" }
-            ]
-          },
-          "on": {
-            "point": [{ "do": "open", "doc": "Data", "select": { "point": "@event.i" }, "view": { "series": "both", "chart": "difference" } }]
-          },
-          "origin": "absent",
-          "plan": { "phase": "out", "status": "out", "note": "The model curve needs the parameter a, which PULSE does not have." }
-        },
-        { "type": "Text", "props": { "text": "{@w.across_s_up_relative}", "style": "small" }, "origin": "absent" }
+          "type": "Section",
+          "props": { "number": "2", "title": "{@w.try}" },
+          "children": [
+            { "type": "Paragraph", "props": { "pieces": "@formula.trial" } },
+            {
+              "type": "Shade",
+              "children": [
+                {
+                  "type": "Row",
+                  "props": { "style": "tools", "wrap": true },
+                  "children": [
+                    { "type": "Text", "props": { "text": "{@w.slope_a}" } },
+                    {
+                      "id": "slope",
+                      "type": "Slider",
+                      "props": { "label": "{@w.slope}", "value": "$slope", "min": -2, "max": 3, "step": 0.05 },
+                      "origin": "absent",
+                      "plan": { "phase": "out", "status": "out", "note": "No model with a slope parameter in PULSE; the slider would need one." }
+                    },
+                    { "type": "Text", "props": { "text": "{$slope|fixed:2}", "style": "bold" } },
+                    {
+                      "id": "reset",
+                      "type": "Button",
+                      "props": { "label": "{@w.reset}" },
+                      "on": { "click": [{ "do": "reset" }] },
+                      "origin": "absent",
+                      "plan": { "phase": "out", "status": "out", "note": "Preview only." }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Figure",
+              "props": { "kind": "drawing", "label": "{@formula.figure.label}", "caption": "{@formula.figure.caption}" },
+              "children": [
+                {
+                  "id": "curve",
+                  "type": "Plot",
+                  "props": {
+                    "rows": "@scan",
+                    "x": "s",
+                    "selected": "@point",
+                    "series": [
+                      { "name": "{@w.line_model_a_exp}", "curve": "exp", "a": "$slope" },
+                      { "name": "{@w.line_observed_observed}", "field": "observed" }
+                    ]
+                  },
+                  "on": {
+                    "point": [{ "do": "open", "doc": "Data", "select": { "point": "@event.i" }, "view": { "series": "both", "chart": "difference" } }]
+                  },
+                  "origin": "absent",
+                  "plan": { "phase": "out", "status": "out", "note": "The model curve needs the parameter a, which PULSE does not have." }
+                }
+              ]
+            }
+          ]
+        }
       ],
       "origin": "absent",
       "plan": {

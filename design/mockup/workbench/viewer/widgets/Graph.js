@@ -7,17 +7,26 @@ const ARROW = (color) => '<defs><marker id="arr" markerWidth="7" markerHeight="7
 const SIDES = { for: 'green', against: 'rose' };
 const within = (z) => Math.max(SMALLEST, Math.min(LARGEST, z));
 
+/** a name in at most two lines of 19 characters; tools/test_mockup_graph.py does the same */
+function wrap(title) {
+  const lines = [];
+  for (const word of title.split(' ')) {
+    if (lines.length && lines.at(-1).length + 1 + word.length <= 19) lines[lines.length - 1] += ' ' + word;
+    else lines.push(word);
+  }
+  return lines.length > 2 ? [lines[0], lines[1].slice(0, 18) + '…'] : lines;
+}
 function edgeMarkup(cx, e, i, ends, chosen) {
   const [x, y] = ends[e.a], [u, v] = ends[e.b], d = Math.hypot(u - x, v - y), cos = (u - x) / d, sin = (v - y) / d;
-  // the word of an upright link stands next to it, not on it
-  const aside = Math.abs(cos) < 0.15, mx = (x + u) / 2 + (aside ? 43 : 0) + (e.labelDx || 0), my = (y + v) / 2 + (aside ? 12 : 0) + (e.labelDy || 0);
+  // the word stands on the visible part of the link, in its middle unless the content moves it
+  const at = e.at ?? 0.5, mx = x + cos * 31 + (u - x - cos * 65) * at, my = y + sin * 31 + (v - y - sin * 65) * at;
   const color = cx.color(chosen ? 'text' : SIDES[e.side] || 'text_disabled');
   const line = 'M' + (x + cos * 31) + ' ' + (y + sin * 31) + ' L' + (u - cos * 34) + ' ' + (v - sin * 34);
-  return '<g role="button" tabindex="0" data-edge="' + i + '"><title>' + escape(e.a + ' → ' + e.b + ' · ' + e.t) + '</title><path d="' + line + '" stroke="transparent" stroke-width="16"/><path d="' + line + '" stroke="' + color + '" stroke-width="' + (chosen ? 2.8 : 1.55) + '" marker-end="url(#arr)" ' + (e.side === 'against' ? 'stroke-dasharray="6 4"' : '') + '/><rect x="' + (mx - e.t.length * 3.6 - 6) + '" y="' + (my - 11) + '" width="' + (e.t.length * 7.2 + 12) + '" height="22" rx="5" fill="' + cx.color('chrome') + '"/><text x="' + mx + '" y="' + (my + 4) + '" text-anchor="middle" fill="' + color + '" font-size="12">' + escape(e.t) + '</text></g>';
+  return '<g role="button" tabindex="0" data-edge="' + i + '"><title>' + escape(e.a + ' → ' + e.b + ' · ' + e.t) + '</title><path d="' + line + '" stroke="transparent" stroke-width="16"/><path d="' + line + '" stroke="' + color + '" stroke-width="' + (chosen ? 2.8 : 1.55) + '" marker-end="url(#arr)" ' + (e.side === 'against' ? 'stroke-dasharray="6 4"' : '') + '/><rect x="' + (mx - e.t.length * 3 - 4) + '" y="' + (my - 9) + '" width="' + (e.t.length * 6 + 8) + '" height="18" rx="4" fill="' + cx.color('chrome') + '"/><text x="' + mx + '" y="' + (my + 4) + '" text-anchor="middle" fill="' + color + '" font-size="12">' + escape(e.t) + '</text></g>';
 }
 function nodeMarkup(cx, n, look, chosen) {
   const { title, icon, color, captioned } = look;
-  return '<g role="button" tabindex="0" transform="translate(' + n.x + ' ' + n.y + ')" data-pick="' + escape(n.id) + '"><title>' + escape(title) + ' · ' + cx.word('inspect') + '</title><circle r="' + (chosen ? 43 : 32) + '" fill="' + color + '" opacity="' + (chosen ? 0.12 : 0.045) + '"/><circle class="halo" r="' + (chosen ? 34 : 27) + '" fill="' + cx.color('raised') + '" stroke="' + color + '" stroke-width="' + (chosen ? 2 : 1.3) + '"/><circle r="24" fill="' + color + '" opacity=".13"/><svg x="-13" y="-13" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + cx.iconPath(icon) + '"/></svg><g stroke="' + cx.color('chrome') + '" stroke-width="5" paint-order="stroke" text-anchor="middle"><text y="54" font-size="15" font-weight="650" fill="' + color + '">' + escape(n.id) + '</text>' + (captioned ? '<text y="72" font-size="13" fill="' + cx.color('text_2') + '">' + escape(title.length > 30 ? title.slice(0, 29) + '…' : title) + '</text>' : '') + '</g></g>';
+  return '<g role="button" tabindex="0" transform="translate(' + n.x + ' ' + n.y + ')" data-pick="' + escape(n.id) + '"><title>' + escape(title) + ' · ' + cx.word('inspect') + '</title><circle r="' + (chosen ? 43 : 32) + '" fill="' + color + '" opacity="' + (chosen ? 0.12 : 0.045) + '"/><circle class="halo" r="' + (chosen ? 34 : 27) + '" fill="' + cx.color('raised') + '" stroke="' + color + '" stroke-width="' + (chosen ? 2 : 1.3) + '"/><circle r="24" fill="' + color + '" opacity=".13"/><svg x="-13" y="-13" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + cx.iconPath(icon) + '"/></svg><g stroke="' + cx.color('chrome') + '" stroke-width="5" paint-order="stroke" text-anchor="middle"><text y="54" font-size="15" font-weight="650" fill="' + color + '">' + escape(n.label || n.id) + '</text>' + (captioned ? wrap(title).map((line, i) => '<text y="' + (72 + 15 * i) + '" font-size="13" fill="' + cx.color('text_2') + '">' + escape(line) + '</text>').join('') : '') + '</g></g>';
 }
 export default function Graph(cx) {
   const graph = cx.value('graph'), records = cx.value('records') || {}, focus = cx.value('focus'), edge = cx.value('edge'), alone = cx.flag('isolated');

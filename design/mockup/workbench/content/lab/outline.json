@@ -77,7 +77,7 @@
     ],
     "Timeline": [{ "label": "Steps, newest first", "icon": "clock" }, { "label": "Against the step before", "icon": "branch" }],
     "Data": [{ "label": "Figure 1: the scan", "icon": "grid" }, { "label": "Table 1: the points", "icon": "file" }],
-    "Graph": [{ "label": "Map of connections", "icon": "branch" }, { "label": "Summary", "icon": "file" }],
+    "Graph": [{ "label": "Map of connections", "icon": "branch" }, { "label": "The links in words", "icon": "file" }],
     "Help": [{ "label": "What do these words mean?", "icon": "flask" }, { "label": "How to read this screen", "icon": "flask" }],
     "Q-grid": [
       { "label": "How it is checked", "icon": "flask" },

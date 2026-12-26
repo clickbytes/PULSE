@@ -10,39 +10,58 @@
   "view": [
     {
       "id": "page",
-      "type": "Stack",
-      "props": { "style": "page" },
+      "type": "Document",
+      "origin": "simulated",
       "children": [
-        { "type": "PageTitle", "props": { "caption": "{@help.caption}", "title": "{@help.title}" } },
+        { "type": "DocumentTitle", "props": { "caption": "{@help.caption}", "title": "{@help.title}" } },
         {
           "id": "glossary",
-          "type": "Card",
-          "props": { "icon": "flask", "title": "{@w.glossary}" },
+          "type": "Section",
+          "props": { "title": "{@w.glossary}" },
           "children": [
-            { "type": "Use", "props": { "part": "words", "args": { "words": "@help.glossary" } } },
             {
-              "type": "Row",
-              "props": { "style": "tools", "wrap": true },
-              "children": [{ "type": "OriginBadge", "props": { "origin": "{@help.origin}", "source": "{@help.source}" } }]
+              "type": "Stack",
+              "props": { "gap": 8 },
+              "children": [
+                {
+                  "type": "Repeat",
+                  "props": { "over": "@help.glossary", "as": "g" },
+                  "template": [
+                    {
+                      "type": "Columns",
+                      "props": { "widths": ["11em", "1fr"], "gap": 16 },
+                      "children": [
+                        { "type": "Text", "props": { "text": "{@g.term}", "style": "bold" } },
+                        { "type": "Text", "props": { "text": "{@g.meaning}" } }
+                      ]
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
         {
           "id": "read",
-          "type": "Card",
-          "props": { "icon": "flask", "title": "{@w.read}" },
+          "type": "Section",
+          "props": { "title": "{@w.read}" },
           "children": [
             {
-              "type": "Repeat",
-              "props": { "over": "@help.questions", "as": "h" },
-              "template": [
+              "type": "Stack",
+              "props": { "gap": 8 },
+              "children": [
                 {
-                  "type": "Row",
-                  "props": { "style": "line", "wrap": true },
-                  "children": [
-                    { "type": "Pill", "props": { "text": "{@h.n}", "tone": "accent_text" } },
-                    { "type": "Text", "props": { "text": "{@h.q}", "style": "p" } },
-                    { "type": "Text", "props": { "text": "{@h.a}", "style": "small", "tone": "muted" } }
+                  "type": "Repeat",
+                  "props": { "over": "@help.questions", "as": "h" },
+                  "template": [
+                    {
+                      "type": "Columns",
+                      "props": { "widths": ["11em", "1fr"], "gap": 16 },
+                      "children": [
+                        { "type": "Text", "props": { "text": "{@h.q}", "style": "bold" } },
+                        { "type": "Text", "props": { "text": "{@h.a}" } }
+                      ]
+                    }
                   ]
                 }
               ]
@@ -51,21 +70,89 @@
         },
         {
           "id": "codes",
-          "type": "Card",
-          "props": { "icon": "flask", "title": "{@w.codes}" },
-          "children": [{ "type": "Use", "props": { "part": "words", "args": { "words": "@help.codes" } } }]
+          "type": "Section",
+          "props": { "title": "{@w.codes}" },
+          "children": [
+            {
+              "type": "Stack",
+              "props": { "gap": 8 },
+              "children": [
+                {
+                  "type": "Repeat",
+                  "props": { "over": "@help.codes", "as": "g" },
+                  "template": [
+                    {
+                      "type": "Columns",
+                      "props": { "widths": ["11em", "1fr"], "gap": 16 },
+                      "children": [
+                        { "type": "Text", "props": { "text": "{@g.term}", "style": "bold" } },
+                        { "type": "Text", "props": { "text": "{@g.meaning}" } }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         },
         {
           "id": "stages",
-          "type": "Card",
-          "props": { "icon": "flask", "title": "{@w.stages}" },
-          "children": [{ "type": "Use", "props": { "part": "words", "args": { "words": "@help.stages" } } }]
+          "type": "Section",
+          "props": { "title": "{@w.stages}" },
+          "children": [
+            {
+              "type": "Stack",
+              "props": { "gap": 8 },
+              "children": [
+                {
+                  "type": "Repeat",
+                  "props": { "over": "@help.stages", "as": "g" },
+                  "template": [
+                    {
+                      "type": "Columns",
+                      "props": { "widths": ["11em", "1fr"], "gap": 16 },
+                      "children": [
+                        { "type": "Text", "props": { "text": "{@g.term}", "style": "bold" } },
+                        { "type": "Text", "props": { "text": "{@g.meaning}" } }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         },
         {
           "id": "grid",
-          "type": "Card",
-          "props": { "icon": "flask", "title": "{@w.grid}" },
-          "children": [{ "type": "Use", "props": { "part": "words", "args": { "words": "@help.grid" } } }]
+          "type": "Section",
+          "props": { "title": "{@w.grid}" },
+          "children": [
+            {
+              "type": "Stack",
+              "props": { "gap": 8 },
+              "children": [
+                {
+                  "type": "Repeat",
+                  "props": { "over": "@help.grid", "as": "g" },
+                  "template": [
+                    {
+                      "type": "Columns",
+                      "props": { "widths": ["11em", "1fr"], "gap": 16 },
+                      "children": [
+                        { "type": "Text", "props": { "text": "{@g.term}", "style": "bold" } },
+                        { "type": "Text", "props": { "text": "{@g.meaning}" } }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
+          "children": [{ "type": "OriginBadge", "props": { "origin": "{@help.origin}", "source": "{@help.source}" } }]
         },
         {
           "type": "Row",
@@ -85,29 +172,7 @@
             }
           ]
         }
-      ],
-      "origin": "simulated"
-    }
-  ],
-  "parts": {
-    "words": {
-      "props": { "words": "value" },
-      "view": [
-        {
-          "type": "Repeat",
-          "props": { "over": "@words", "as": "g" },
-          "template": [
-            {
-              "type": "Row",
-              "props": { "style": "line", "wrap": true },
-              "children": [
-                { "type": "Term", "props": { "label": "{@g.term}", "meaning": "{@g.meaning}" } },
-                { "type": "Text", "props": { "text": "{@g.meaning}", "style": "small", "tone": "muted" } }
-              ]
-            }
-          ]
-        }
       ]
     }
-  }
+  ]
 }
