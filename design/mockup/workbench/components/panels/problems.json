@@ -7,7 +7,7 @@
   "input": { "problems": "lab.problems", "kind": "lab.documents[lab.groups[lab.group].doc].page", "doc": "lab.groups[lab.group].doc", "chosen": "selection.problem", "fixes": "selection.fixes" },
   "state": { "scope": { "type": "text", "default": "auto", "doc": "\"all\" for the whole lab, \"current\" for the page in front, \"auto\" for the page in front when it shows a record and the whole lab otherwise." } },
   "commands": ["go", "offerFixes", "select"],
-  "badge": [{ "type": "Badge", "props": { "text": "{@problems.total.count}", "hint": "{@problems.total.hint}" } }],
+  "badge": [{ "type": "Badge", "props": { "text": "{@problems.total.count}", "hint": "{@w.about}" } }],
   "tools": [
     {
       "id": "scope",

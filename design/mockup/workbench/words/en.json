@@ -29,11 +29,7 @@
       "rev_hint": "Which version you are looking at. Nothing here is a past state. (PULSE term: revision)",
       "asof": "As it was at step {@asOf}",
       "asof_hint": "Later records are hidden; later corrections are labelled.",
-      "problems": "{@families.record.count} things are missing · {@families.tension.count} need your decision",
-      "problems_hint": "Missing information can be fixed. Things that need your decision do not go to zero: each ends in a decision with a reason. (PULSE terms: Problems; record issues, evidence tensions; Ctrl+Shift+M)",
-      "mode": "On this computer · your files are not changed",
-      "mode_hint": "PULSE reads your files and writes only its own stores. (PULSE term: local, read only)",
-      "sources_hint": "Folders of the project that PULSE found. (PULSE term: sources)"
+      "sources_hint": "Folders of the project that PULSE found. On this computer, your files are not changed: PULSE reads them and writes only its own stores. (PULSE terms: sources; local, read only)"
     },
     "panels.explorer": {
       "reload_hint": "Read the files again (nothing is changed)",
@@ -76,6 +72,7 @@
     },
     "panels.records": { "classic_record_its_page_done": "Classic record {@i.id}: its page is not shown here." },
     "panels.problems": {
+      "about": "{@problems.families.record.count} things are missing · {@problems.families.tension.count} need your decision. Missing information can be fixed. Things that need your decision do not go to zero: each ends in a decision with a reason. (PULSE terms: Problems; record issues, evidence tensions; Ctrl+Shift+M)",
       "scope_all": "Whole lab",
       "scope_current": "This page",
       "only_this_page": "Only items linked to this page are listed. Choose Whole lab to see all of them.",
