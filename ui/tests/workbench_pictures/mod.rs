@@ -331,6 +331,8 @@ pub fn pick_claim_beside_review(h: &mut WorkbenchWindow) {
     show_panel(h, "To review");
 }
 
+/// Takes the picture; only a build with pictures has it, other tests use this module for its steps.
+#[cfg(feature = "snapshots")]
 pub fn capture_workbench(h: &mut WorkbenchWindow, name: &str) {
     h.event(egui::Event::PointerGone);
     h.run();

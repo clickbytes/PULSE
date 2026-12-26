@@ -130,7 +130,7 @@ fn role_words(l: Lang, data: &DeclaredData, name: &str) -> Option<&'static str> 
     }
 }
 
-fn kind_words<'a>(l: Lang, kind: &'a str) -> &'a str {
+fn kind_words(l: Lang, kind: &str) -> &str {
     match kind {
         "string" => l.t("text", "tekst"),
         "number" => l.t("number", "liczba"),
