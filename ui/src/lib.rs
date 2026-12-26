@@ -495,7 +495,7 @@ impl PulseApp {
             }
             self.model.solution.draw(ui);
             // Only ever set with the new face on: the menu keeps its old way otherwise.
-            if solution::repo::projects_asked(&ctx) {
+            if self.repo_frame.on && solution::repo::projects_asked(&ctx) {
                 self.model.open_dialog = true;
                 self.model.focus_open = true;
                 self.model.rescan_projects();

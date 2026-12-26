@@ -8,7 +8,7 @@ use crate::solution::look::{
     problem_row::{problem_row, ProblemRow, HEIGHT},
     row_parts::Badge,
     sign::Sign,
-    ButtonStyle, Ink, Origin,
+    tall, ButtonStyle, Ink, Origin,
 };
 use crate::{theme, Model};
 use eframe::egui::{self, pos2, Id, Margin, Rect, RichText, Ui};
@@ -18,7 +18,7 @@ use std::path::Path;
 /// Kept at the right end of a row for its "Remove".
 const REMOVE: f32 = 64.0;
 
-pub(super) fn show(ui: &mut Ui, m: &mut Model, l: Lang) -> Option<Chosen> {
+pub(super) fn show(ui: &mut Ui, m: &mut Model, l: Lang, over_lab: bool) -> Option<Chosen> {
     ui.spacing_mut().item_spacing = egui::vec2(8.0, 6.0);
     let mut lab = false;
     let count = m.project_scan.entries.len();
@@ -54,13 +54,17 @@ pub(super) fn show(ui: &mut Ui, m: &mut Model, l: Lang) -> Option<Chosen> {
                 chosen = recent(ui, m, l).or(chosen);
                 ui.add_space(6.0);
                 ui.weak(l.t(
-                    "Use \u{2191} and \u{2193} to choose a project. Press Enter to open it. F1 shows all shortcuts.",
-                    "Strzałki \u{2191} i \u{2193} wybierają projekt, Enter go otwiera. F1 pokazuje wszystkie skróty.",
+                    "Use \u{2191} and \u{2193} to choose a project. Press Enter to open it.",
+                    "Strzałki \u{2191} i \u{2193} wybierają projekt, Enter go otwiera.",
                 ));
-                ui.weak(l.t(
-                    "J/K  Queue    Ctrl+K  Search    Ctrl+R  Revision    F5  Refresh",
-                    "J/K  Kolejka    Ctrl+K  Szukaj    Ctrl+R  Rewizja    F5  Odśwież",
-                ));
+                // Over the research window these keys are held back or mean something else.
+                if !over_lab {
+                    ui.weak(l.t("F1 shows all shortcuts.", "F1 pokazuje wszystkie skróty."));
+                    ui.weak(l.t(
+                        "J/K  Queue    Ctrl+K  Search    Ctrl+R  Revision    F5  Refresh",
+                        "J/K  Kolejka    Ctrl+K  Szukaj    Ctrl+R  Rewizja    F5  Odśwież",
+                    ));
+                }
             });
             chosen
         },
@@ -175,7 +179,10 @@ fn rows(ui: &mut Ui, m: &mut Model, l: Lang) -> Option<Chosen> {
                         // Laid over the row and added after it, so it takes its own clicks.
                         let at = Rect::from_min_max(
                             pos2(response.rect.right() - REMOVE - 8.0, response.rect.top()),
-                            pos2(response.rect.right() - 8.0, response.rect.top() + HEIGHT),
+                            pos2(
+                                response.rect.right() - 8.0,
+                                response.rect.top() + tall(HEIGHT),
+                            ),
                         );
                         let mut tail = ui.new_child(
                             egui::UiBuilder::new()

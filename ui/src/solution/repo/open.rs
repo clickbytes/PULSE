@@ -30,11 +30,6 @@ fn face() -> Id {
     Id::unique("repo-projects-face")
 }
 
-/// The frame in which the repository face last drew the dialog.
-fn drawn() -> Id {
-    Id::unique("repo-projects-drawn")
-}
-
 /// The research window's menu asked for the list of projects.
 fn asked() -> Id {
     Id::unique("repo-projects-asked")
@@ -48,11 +43,9 @@ pub(super) fn show(ui: &mut Ui, _state: &mut State, cx: &mut Cx<'_>) {
     }
     if cx.m.session.is_none() {
         start(ui, cx.m, cx.l);
-    } else if cx.m.open_dialog {
-        let ctx = ui.ctx().clone();
-        let frame = ctx.cumulative_frame_nr();
-        ctx.data_mut(|d| d.insert_temp(drawn(), frame));
-        dialog(&ctx, cx.m, cx.l);
+    } else if cx.m.open_dialog && !cx.m.help_open {
+        // The help window would lie under the dialog's backdrop, so it takes the dialog's place.
+        dialog(ui.ctx(), cx.m, cx.l, false);
     }
 }
 
@@ -76,24 +69,26 @@ fn start(ui: &mut Ui, m: &mut Model, l: Lang) {
                                 .fill(theme::PANEL())
                                 .stroke(egui::Stroke::new(1.0, theme::LINE_STRONG()))
                                 .corner_radius(6)
-                                .show(ui, |ui| card::show(ui, m, l));
+                                .show(ui, |ui| card::show(ui, m, l, false));
                         });
                     });
                 });
         });
 }
 
-fn dialog(ctx: &egui::Context, m: &mut Model, l: Lang) -> Option<Chosen> {
+fn dialog(ctx: &egui::Context, m: &mut Model, l: Lang, over_lab: bool) -> Option<Chosen> {
     let height = (ctx.content_rect().height() - 100.0).max(160.0);
-    let chosen = look::dialog::search(ctx, Id::unique("repo-projects"), |ui| {
+    let response = look::dialog::search(ctx, Id::unique("repo-projects"), |ui| {
         egui::ScrollArea::vertical()
             .id_salt("repo-projects-dialog")
             .max_height(height)
-            .show(ui, |ui| card::show(ui, m, l))
+            .show(ui, |ui| card::show(ui, m, l, over_lab))
             .inner
-    })
-    .inner;
-    if chosen == Some(Chosen::Lab) {
+    });
+    // A click outside closes it, as it closes the dialogs of the lab.
+    let close = response.should_close();
+    let chosen = response.inner;
+    if close || chosen == Some(Chosen::Lab) {
         m.open_dialog = false;
     }
     chosen
@@ -105,6 +100,8 @@ pub(crate) fn ask_projects(ctx: &egui::Context) -> bool {
     let on = ctx.data(|d| d.get_temp::<u64>(face())) == Some(frame);
     if on {
         ctx.data_mut(|d| d.insert_temp(asked(), true));
+        // The menu's own line must not keep Enter from the list.
+        surrender(ctx);
     }
     on
 }
@@ -117,15 +114,21 @@ pub(crate) fn projects_asked(ctx: &egui::Context) -> bool {
 /// The keys of the dialog over the research window, read before that window reads its own.
 pub(crate) fn over_lab_keys(ctx: &egui::Context, m: &mut Model) {
     let frame = ctx.cumulative_frame_nr();
+    let before = ctx.data(|d| d.get_temp::<u64>(face()));
     ctx.data_mut(|d| d.insert_temp(face(), frame));
-    // Drawn by the repository face a frame ago: the research window was asked for from there.
-    let left_behind = ctx
-        .data_mut(|d| d.remove_temp::<u64>(drawn()))
-        .is_some_and(|at| at + 1 >= frame);
-    if left_behind {
+    // The research window has just come up: a dialog left open by the other face goes.
+    if !before.is_some_and(|at| at + 1 >= frame) {
         m.open_dialog = false;
     }
-    if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::O)) {
+    // AltGr+O types a letter and arrives as Ctrl+Alt+O. In a text field Ctrl+O itself still
+    // opens the list, as in the old window.
+    let plain = ctx.input(|i| {
+        i.events.iter().any(|event| {
+            matches!(event, Event::Key { key: Key::O, modifiers, pressed: true, .. }
+                if modifiers.command && !modifiers.alt)
+        })
+    });
+    if plain && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::O)) {
         m.open_dialog = true;
         m.focus_open = true;
         m.rescan_projects();
@@ -198,7 +201,10 @@ fn shortcut(key: Key, modifiers: Modifiers) -> bool {
             | Key::Home
             | Key::End
     );
-    function || ((modifiers.command || modifiers.alt) && !editing)
+    // Alt with an arrow is the research window's Back and Forward.
+    function
+        || (modifiers.alt && !modifiers.command)
+        || ((modifiers.command || modifiers.alt) && !editing)
 }
 
 /// The dialog over the research window, drawn after it so that it lies on top.
@@ -212,7 +218,7 @@ pub(crate) fn over_lab(ctx: &egui::Context, m: &mut Model) {
         return;
     }
     let l = Lang(m.solution.prefs.pl);
-    if dialog(ctx, m, l) == Some(Chosen::Opened) {
+    if dialog(ctx, m, l, true) == Some(Chosen::Opened) {
         m.solution.active = false;
         ctx.request_repaint();
     }
