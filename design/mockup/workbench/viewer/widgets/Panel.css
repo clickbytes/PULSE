@@ -7,4 +7,4 @@
 .panel-head .segmented button { padding: 2px var(--space-s); font-size: var(--type-small-size); line-height: var(--type-small-line); }
 .panel.folded .panel-head { min-height: 34px; border-bottom: 0; } /* with the line above it the strip is 35 px */
 .panel.folded .panel-head:hover { background: var(--raised); }
-.panel-body { flex: 1; min-height: 0; overflow: auto; }
+.panel-body { flex: 1; min-height: 0; padding-bottom: var(--space-xl); overflow: auto; }

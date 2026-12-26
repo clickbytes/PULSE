@@ -111,8 +111,8 @@ Znane ograniczenia:
 - `tools/layout_compare.py` nie rozpoznaje nowej ramy (szary pasek stanu, zamknięty Details); poprawka należy do fazy 2, razem z oknem;
 - klawiatura jest sprawdzona zdarzeniami w skrypcie, nie prawdziwym klawiszem Tab; czytnik ekranu nie był używany;
 - przy 1100x800 trzeci przycisk oceny („Not enough to decide”) jest niżej, trzeba do niego przewinąć;
-- przy otwartym dolnym panelu i oknie 1100x800 wykres pomiarów jest ucięty, a pierwsza grupa listy pokazuje skrawek wiersza;
-- liczniki na dole, z lewej i na stronie Start mówią o różnych rzeczach (do decyzji, do oceny, braki), a nic na ekranie nie tłumaczy różnicy;
+- przy otwartym dolnym panelu i oknie 1100x800 wykres pomiarów jest ucięty (strona się przewija);
+- liczniki na dole, z lewej i na stronie Start mówią o różnych rzeczach (do decyzji, do oceny, braki), a różnicę tłumaczy tylko strona pomocy;
 - przycisk główny drugiego rzędu ma to samo tło co wybrana opcja;
 - jasny wygląd nie istnieje.
 

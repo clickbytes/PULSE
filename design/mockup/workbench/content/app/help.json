@@ -32,6 +32,9 @@
         "term": "range narrowed after a failed test",
         "meaning": "The range of the claim was made smaller after a test failed. The label says nothing about the limit."
       },
+      { "term": "to decide", "meaning": "Something in the project that does not fit together, such as a result that disagrees. It ends with a decision and a reason." },
+      { "term": "to judge", "meaning": "A result, a status or a new version that waits for your judgement. The same matter can also be on the list to decide." },
+      { "term": "things missing", "meaning": "Information that is not written down or cannot be found." },
       { "term": "your judgement", "meaning": "What you decide about a result, with a reason. PULSE never decides it for you." },
       { "term": "calculated by PULSE", "meaning": "PULSE worked it out from the files. It does not hold a saved record of it." },
       { "term": "from the files", "meaning": "Written in a file of the project; PULSE only reads it." },
