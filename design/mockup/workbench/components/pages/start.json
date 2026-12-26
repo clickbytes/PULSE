@@ -31,18 +31,23 @@
         {
           "type": "DocumentTitle",
           "props": { "caption": "{@w.start}", "title": "{@start.headline}", "state": "{@w.standing}" },
-          "origin": "computed",
-          "slots": {
-            "tools": [
-              {
-                "id": "continue",
-                "type": "Button",
-                "props": { "label": "{@start.continue.label}", "variant": "outline", "hint": "{@start.continue.detail}" },
-                "on": { "click": [{ "do": "go", "to": "@start.continue.opens" }] },
-                "origin": "simulated"
-              }
-            ]
-          }
+          "origin": "computed"
+        },
+        {
+          "type": "Row",
+          "props": { "style": "strip", "align": "center", "gap": 12 },
+          "children": [
+            {
+              "id": "continue",
+              "type": "Button",
+              "props": { "label": "{@start.continue.label}", "variant": "primary", "hint": "{@start.continue.detail}" },
+              "on": { "click": [{ "do": "go", "to": "@start.continue.opens" }] },
+              "origin": "simulated"
+            },
+            { "type": "Text", "props": { "text": "{@w.you_were}" }, "origin": "simulated" },
+            { "type": "OriginBadge", "props": { "origin": "{@start.leftOff.items[0].origin}", "source": "{@start.leftOff.items[0].source}" } }
+          ],
+          "origin": "simulated"
         },
         {
           "type": "Row",
@@ -132,20 +137,20 @@
               "children": [
                 {
                   "type": "Repeat",
-                  "props": { "over": "@start.leftOff.items", "as": "l" },
+                  "props": { "over": "@start.leftOff.items", "as": "l", "where": { "not": { "path": "@l.atTop", "truthy": true } } },
                   "template": [
                     {
                       "type": "Stack",
                       "children": [
                         {
                           "type": "Item",
-                          "props": { "label": "{@l.text}", "detail": "{@l.label}" },
+                          "props": { "label": "{@l.text}", "detail": "{@l.label}", "over": true },
                           "when": { "path": "@l.opens", "truthy": true },
                           "on": { "click": [{ "do": "go", "to": "@l.opens" }] }
                         },
                         {
                           "type": "Item",
-                          "props": { "label": "{@l.text}", "detail": "{@l.label}" },
+                          "props": { "label": "{@l.text}", "detail": "{@l.label}", "over": true },
                           "when": { "not": { "path": "@l.opens", "truthy": true } }
                         }
                       ]

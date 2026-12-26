@@ -1,5 +1,7 @@
 /* the ground of the row reaches past the column, so that its words keep the left edge of the page */
-.item { display: flex; align-items: flex-start; justify-content: flex-start; gap: var(--space-s); width: calc(100% + 2 * var(--space-s)); max-width: none; margin: 0 calc(0px - var(--space-s)); padding: var(--space-xs) var(--space-s); border-radius: 4px; color: var(--text); font-size: var(--type-body-size); line-height: var(--type-body-line); text-align: left; }
+.item { display: flex; align-items: flex-start; justify-content: flex-start; gap: var(--space-s); width: calc(100% + 2 * var(--space-s)); max-width: none; margin: 0 calc(0px - var(--space-s)); min-height: var(--control-compact); padding: var(--space-xs) var(--space-s); border-radius: 4px; color: var(--text); font-size: var(--type-body-size); line-height: var(--type-body-line); text-align: left; }
+/* a row of two lines is a row of its own height */
+.item:has(.item-detail) { min-height: var(--control-item); }
 .item > .glyph, .item > .mark { flex: none; width: 16px; margin-top: 2px; color: var(--text_3); } /* own drawing: a sign of 16 in a line of 20 */
 .item > .mark { justify-content: center; }
 .item-words { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }

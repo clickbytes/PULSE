@@ -23,7 +23,7 @@
                 "type": "Button",
                 "props": {
                   "label": "{@w.show}",
-                  "variant": "soft",
+                  "variant": "outline",
                   "hint": "{@w.show_hint}",
                   "active": { "path": "@parts", "truthy": true }
                 },

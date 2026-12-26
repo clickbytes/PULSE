@@ -43,8 +43,8 @@ x-id { white-space: nowrap; }
 .tinted { border: 1px solid color-mix(in srgb, var(--ink) 38%, transparent); background: color-mix(in srgb, var(--ink) 16%, var(--panel)); color: var(--ink); }
 /* small buttons in the head of a frame */
 .small-tools { display: inline-flex; flex: none; align-items: center; gap: 2px; }
-.small-tools button { height: 22px; border-radius: 4px; color: var(--text_2); }
-.small-tools .button.icon { min-width: 22px; padding: var(--space-xs); }
+.small-tools button { height: var(--control-compact); min-width: var(--control-target); border-radius: 4px; color: var(--text_2); }
+.small-tools .button.icon { min-width: var(--control-compact); padding: var(--space-xs); }
 .small-tools .glyph { width: 15px; height: 15px; }
 /* the arrow that folds a row or a pane, and the same room without it */
 .fold { flex: none; width: 12px; height: 12px; color: var(--text_3); stroke-width: 2.2; }

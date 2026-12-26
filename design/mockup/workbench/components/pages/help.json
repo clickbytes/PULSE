@@ -14,6 +14,7 @@
       "origin": "simulated",
       "children": [
         { "type": "DocumentTitle", "props": { "caption": "{@help.caption}", "title": "{@help.title}" } },
+        { "type": "Stack", "props": { "gap": 4 }, "children": [{ "type": "Text", "props": { "text": "{@w.local}", "style": "p" }, "origin": "static" }] },
         {
           "id": "glossary",
           "type": "Section",
@@ -161,7 +162,7 @@
             {
               "id": "shortcuts",
               "type": "Button",
-              "props": { "label": "{@w.shortcuts}", "variant": "soft" },
+              "props": { "label": "{@w.shortcuts}", "variant": "outline" },
               "on": { "click": [{ "do": "dialog", "id": "help" }] }
             },
             {

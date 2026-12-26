@@ -1,6 +1,6 @@
 /* Labels and values in the size of lists, the values in one column next to the labels. */
 .disclosure { display: flex; flex-direction: column; gap: var(--space-m); }
-.disclosure-head { display: flex; align-items: center; gap: var(--space-s); align-self: flex-start; padding: 0; border: 0; background: none; color: var(--text_2); font: inherit; font-weight: var(--type-reading-strong); cursor: pointer; }
+.disclosure-head { display: flex; align-items: center; gap: var(--space-s); align-self: flex-start; min-height: var(--control-compact); padding: 0; border: 0; background: none; color: var(--text_2); font: inherit; font-weight: var(--type-reading-strong); cursor: pointer; }
 .disclosure-body { font-size: var(--type-body-size); line-height: var(--type-body-line); }
 .disclosure .key-value { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: var(--space-l); justify-items: start; }
 .disclosure .key-value > :not(.grow) { overflow-wrap: anywhere; white-space: normal; }

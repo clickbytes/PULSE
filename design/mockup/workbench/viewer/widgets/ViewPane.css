@@ -1,9 +1,9 @@
-.view-pane { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 22px; border-top: 1px solid var(--line); }
+.view-pane { display: flex; flex: 0 1 auto; flex-direction: column; min-height: var(--control-compact); border-top: 1px solid var(--line); }
 .view-pane:first-child { border-top: 0; }
 .view-pane.grow { flex: 2 1 auto; min-height: 210px; }
 .view-pane.folded { flex: none; }
 .view-pane-head {
-  display: flex; flex: none; align-items: center; gap: var(--space-xs); min-height: 22px; padding: 0 var(--space-s) 0 var(--space-xs); background: var(--raised); color: var(--text_2);
+  display: flex; flex: none; align-items: center; gap: var(--space-xs); min-height: var(--control-compact); padding: 0 var(--space-s) 0 var(--space-xs); background: var(--raised); color: var(--text_2);
   font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); cursor: pointer; user-select: none;
 }
 .view-pane-title { flex: 0 1 auto; min-width: 0; }
