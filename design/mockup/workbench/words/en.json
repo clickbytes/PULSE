@@ -225,7 +225,8 @@
       "need_your_decision": "need your decision",
       "checks_out_of_date": "checks out of date",
       "waiting_for_your_judgement": "waiting for your judgement",
-      "attention": "Show what needs attention",
+      "all_decisions": "Show all {@families.tension.count} that need your decision",
+      "all_judgements": "Show all {@reviews|count} that wait for your judgement",
       "left_off": "Where you left off",
       "recent": "Recent",
       "find": "Go to a record…",
@@ -235,7 +236,8 @@
       "changes": "Since you last looked",
       "compared_with": "Compared with {@changes.since.basis}: {@changes.since.label}",
       "what_changed": "What changed",
-      "waiting_for_your_decision": "Needs your decision or judgement",
+      "decisions": "Needs your decision",
+      "judgements": "Waiting for your judgement",
       "seen": "I have seen these",
       "seen_hint": "Saves that you saw them. It is not a review.",
       "you_last_looked_at": "You last looked at step {@seen}"
@@ -243,7 +245,6 @@
     "pages.lab": {
       "lab": "Lab",
       "a_lab_is_a": "A lab is a set of projects that you open together.",
-      "open": "Open",
       "missing": "Show what happens when a folder is missing",
       "found": "End the example",
       "an_example_both_folders": "an example: both folders exist in the test data"
@@ -357,7 +358,9 @@
       "col_measured": "Measured",
       "col_difference": "Difference, %",
       "figure_1": "Figure 1.",
-      "table_1": "Table 1."
+      "table_1": "Table 1.",
+      "part_scan": "The scan",
+      "part_points": "The points"
     },
     "pages.formula": {
       "summary": "Summary.",
@@ -397,7 +400,6 @@
     "pages.graph": {
       "near": "Direct neighbours only",
       "near_hint": "Only the items directly linked",
-      "all": "Show all",
       "summary": "Summary.",
       "links": "The links in words",
       "full": "Open the full history"
@@ -411,7 +413,6 @@
       "open": "Open the page",
       "these_lines_come_straight": "These lines come straight from the files, not from a summary.",
       "the_file_gives_no": "The file gives no date and no author for these lines.",
-      "open_2": "Open",
       "your_name_on_it": "Your name on it: you (this computer’s user)",
       "what_did_you_look": "What did you look at?",
       "raw_seen": "The original data",

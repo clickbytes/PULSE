@@ -6,3 +6,5 @@
   border: 1px solid var(--line_strong); border-radius: 4px; background: var(--overlay); color: var(--text); box-shadow: var(--lifted); font-size: var(--type-body-size); line-height: var(--type-body-line); text-align: left; white-space: normal;
 }
 .note-mark { padding-left: 1px; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); vertical-align: 5px; }
+/* beside the text of lists a mark is smaller still, and it may not push the lines apart */
+.document.dense .note-mark { font-size: var(--type-caption-size); line-height: var(--type-caption-line); position: relative; top: calc(0px - var(--space-xs)); vertical-align: baseline; }

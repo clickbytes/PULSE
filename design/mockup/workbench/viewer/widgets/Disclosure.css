@@ -4,3 +4,5 @@
 .disclosure-body { font-size: var(--type-body-size); line-height: var(--type-body-line); }
 .disclosure .key-value { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: var(--space-l); justify-items: start; }
 .disclosure .key-value > :not(.grow) { overflow-wrap: anywhere; white-space: normal; }
+/* paths and checksums, whole, wrapping inside their own column */
+.disclosure .key-value .token { font-family: var(--mono); justify-self: stretch; }

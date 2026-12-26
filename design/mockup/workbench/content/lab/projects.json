@@ -106,7 +106,7 @@
       "claimRef": "",
       "method": "Subtract the assigned budget from each measured latency. Inspect positive differences.",
       "methodSay": "Take the measured time and subtract the allowed time. A result above zero is over the limit.",
-      "lost": "The claim, the data and the checks of this project are in that folder, so PULSE cannot show them. The question and the method are in the lab file and are still here. Nothing was deleted.",
+      "lost": "The claim, the data and the checks of this project are in that folder, so PULSE cannot show them. The question and the method are in the lab file and are still here. PULSE deleted nothing.",
       "decisions": "",
       "claimOpens": {},
       "lostTitle": "Folder synapse-data was not found",

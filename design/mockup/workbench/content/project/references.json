@@ -75,7 +75,7 @@
                 "opens": { "doc": "C-017", "select": { "id": "C-017" } }
               },
               {
-                "label": "The last review is out of date",
+                "label": "“Supported” is older than the result that disagrees",
                 "detail": "made before result F-057",
                 "origin": "declared",
                 "source": "fixtures/seed/history.json",

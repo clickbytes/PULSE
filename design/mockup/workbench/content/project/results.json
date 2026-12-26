@@ -61,7 +61,7 @@
       "formula": "100 × (measured / exp(s) − 1)",
       "after": [
         {
-          "text": "The limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
+          "text": "A limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
         }
       ],
       "claim": [
@@ -77,7 +77,7 @@
       ],
       "limits": [
         {
-          "text": "It says nothing about the values between the 9 points. The points are made up. There is no measurement uncertainty and no separate source of data, the limit is an example, and each point was measured once."
+          "text": "It says nothing about the values between the 9 points. The points are made up. No measurement uncertainty, no repeats and no separate source of data are written down."
         }
       ],
       "references": [
@@ -183,7 +183,7 @@
       "formula": "100 × (measured / exp(s) − 1)",
       "after": [
         {
-          "text": "The limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
+          "text": "A limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
         }
       ],
       "claim": [
@@ -196,12 +196,12 @@
           "opens": { "doc": "F-042", "select": { "id": "F-042" } }
         },
         {
-          "text": ", uses 9 of them, so the two are not separate confirmations. Point S013 itself is only on the fine grid. The record asks for a repeat with a different generator before the model is changed."
+          "text": ", uses 9 of them, so the two are not separate confirmations. Point S013 itself is only on the fine grid."
         }
       ],
       "limits": [
         {
-          "text": "It does not show why the point is over the limit. The points are made up. There is no measurement uncertainty and no separate source of data, the limit is an example, and each point was measured once. No second person has looked at the original data."
+          "text": "It does not show why the point is over the limit. The points are made up. No measurement uncertainty, no repeats and no separate source of data are written down. No record shows that a second person looked at the original data."
         }
       ],
       "references": [
@@ -311,7 +311,7 @@
       "formula": "100 × (measured / exp(s) − 1)",
       "after": [
         {
-          "text": "The limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
+          "text": "A limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
         }
       ],
       "claim": [
@@ -323,7 +323,7 @@
       ],
       "limits": [
         {
-          "text": "It says nothing about the values between the 9 points. The points are made up. There is no measurement uncertainty and no separate source of data, the limit is an example, and each point was measured once."
+          "text": "It says nothing about the values between the 9 points. The points are made up. No measurement uncertainty, no repeats and no separate source of data are written down."
         }
       ],
       "references": [
@@ -430,7 +430,7 @@
       "formula": "100 × (measured / exp(s) − 1)",
       "after": [
         {
-          "text": "The limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
+          "text": "A limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
         }
       ],
       "claim": [
@@ -446,7 +446,7 @@
       ],
       "limits": [
         {
-          "text": "It does not show why the point is over the limit. The points are made up. There is no measurement uncertainty and no separate source of data, the limit is an example, and each point was measured once."
+          "text": "It does not show why the point is over the limit. The points are made up. No measurement uncertainty, no repeats and no separate source of data are written down."
         }
       ],
       "references": [
@@ -577,7 +577,7 @@
       "formula": "100 × (measured / exp(s) − 1)",
       "after": [
         {
-          "text": "The limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
+          "text": "A limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
         }
       ],
       "claim": [
@@ -589,7 +589,7 @@
       ],
       "limits": [
         {
-          "text": "It compares two grids of one file, so it cannot confirm itself. The points are made up. There is no measurement uncertainty and no separate source of data, the limit is an example, and each point was measured once."
+          "text": "It compares two grids of one file, so it cannot confirm itself. The points are made up. No measurement uncertainty, no repeats and no separate source of data are written down."
         }
       ],
       "references": [

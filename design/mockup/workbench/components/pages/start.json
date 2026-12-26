@@ -33,12 +33,12 @@
           "type": "Row",
           "props": { "style": "strip" },
           "children": [
-            { "type": "Stat", "props": { "tone": "amber", "value": "{@families.tension.count}", "label": "{@w.need_your_decision}" } },
-            { "type": "Stat", "props": { "tone": "amber", "value": "{@reviews|count}", "label": "{@w.waiting_for_your_judgement}" } },
-            { "type": "Stat", "props": { "tone": "amber", "value": "{@families.record.count}", "label": "{@w.things_are_missing}" } },
+            { "type": "Stat", "props": { "value": "{@families.tension.count}", "label": "{@w.need_your_decision}" } },
+            { "type": "Stat", "props": { "value": "{@reviews|count}", "label": "{@w.waiting_for_your_judgement}" } },
+            { "type": "Stat", "props": { "value": "{@families.record.count}", "label": "{@w.things_are_missing}" } },
             {
               "type": "Stat",
-              "props": { "tone": "amber", "value": "{@checks.stale}", "label": "{@w.checks_out_of_date}" },
+              "props": { "value": "{@checks.stale}", "label": "{@w.checks_out_of_date}" },
               "when": { "path": "@checks.stale", "gt": 0 }
             }
           ],
@@ -61,39 +61,65 @@
             {
               "type": "Stack",
               "props": { "gap": 4 },
-              "children": [
-                { "type": "Use", "props": { "part": "changed", "args": { "title": "{@w.what_changed}", "kind": "change", "also": "change" } } }
-              ]
+              "children": [{ "type": "Use", "props": { "part": "changed", "args": { "title": "{@w.what_changed}", "kind": "change" } } }]
             },
             {
               "type": "Stack",
               "props": { "gap": 4 },
               "children": [
+                { "type": "Use", "props": { "part": "changed", "args": { "title": "{@w.decisions}", "kind": "problem" } } },
                 {
-                  "type": "Use",
-                  "props": { "part": "changed", "args": { "title": "{@w.waiting_for_your_decision}", "kind": "problem", "also": "decision" } }
+                  "type": "Row",
+                  "props": { "style": "strip" },
+                  "children": [
+                    {
+                      "id": "attention",
+                      "type": "Button",
+                      "props": { "label": "{@w.all_decisions}", "variant": "outline" },
+                      "on": { "click": [{ "do": "show", "panel": "problems" }] }
+                    }
+                  ]
                 }
               ]
             },
             {
-              "type": "Row",
-              "props": { "style": "strip" },
+              "type": "Stack",
+              "props": { "gap": 24 },
               "children": [
                 {
-                  "id": "attention",
-                  "type": "Button",
-                  "props": { "label": "{@w.attention}", "variant": "link" },
-                  "on": { "click": [{ "do": "show", "panel": "problems" }] }
+                  "type": "Stack",
+                  "props": { "gap": 4 },
+                  "children": [
+                    { "type": "Use", "props": { "part": "changed", "args": { "title": "{@w.judgements}", "kind": "decision" } } },
+                    {
+                      "type": "Row",
+                      "props": { "style": "strip" },
+                      "children": [
+                        {
+                          "id": "judgements",
+                          "type": "Button",
+                          "props": { "label": "{@w.all_judgements}", "variant": "outline" },
+                          "on": { "click": [{ "do": "open", "doc": "Review" }] }
+                        }
+                      ]
+                    }
+                  ]
                 },
                 {
-                  "id": "seen",
-                  "type": "Button",
-                  "props": { "label": "{@w.seen}", "variant": "link", "hint": "{@w.seen_hint}" },
-                  "on": { "click": [{ "do": "markSeen" }] },
-                  "origin": "recorded",
-                  "plan": { "phase": "S4", "status": "planned", "pulse": "ui/src/solution/visits.rs Visit::from_snapshot" }
-                },
-                { "type": "Text", "props": { "text": "{@w.you_last_looked_at}", "style": "small", "tone": "muted" } }
+                  "type": "Row",
+                  "props": { "style": "strip" },
+                  "children": [
+                    {
+                      "id": "seen",
+                      "type": "Button",
+                      "props": { "label": "{@w.seen}", "variant": "outline", "hint": "{@w.seen_hint}" },
+                      "on": { "click": [{ "do": "markSeen" }] },
+                      "origin": "recorded",
+                      "plan": { "phase": "S4", "status": "planned", "pulse": "ui/src/solution/visits.rs Visit::from_snapshot" }
+                    },
+                    { "type": "Text", "props": { "text": "{@w.you_last_looked_at}", "style": "small", "tone": "muted" } }
+                  ]
+                }
               ]
             }
           ],
@@ -128,19 +154,17 @@
                   "props": { "over": "@start.leftOff.items", "as": "l" },
                   "template": [
                     {
-                      "type": "Row",
-                      "props": { "style": "strip" },
+                      "type": "Stack",
                       "children": [
-                        { "type": "Text", "props": { "text": "{@l.label}", "style": "small", "tone": "muted" } },
                         {
-                          "type": "Button",
-                          "props": { "label": "{@l.text}", "variant": "link" },
-                          "on": { "click": [{ "do": "go", "to": "@l.opens" }] },
-                          "when": { "path": "@l.opens", "truthy": true }
+                          "type": "Item",
+                          "props": { "label": "{@l.text}", "detail": "{@l.label}" },
+                          "when": { "path": "@l.opens", "truthy": true },
+                          "on": { "click": [{ "do": "go", "to": "@l.opens" }] }
                         },
                         {
-                          "type": "Text",
-                          "props": { "text": "{@l.text}", "style": "small" },
+                          "type": "Item",
+                          "props": { "label": "{@l.text}", "detail": "{@l.label}" },
                           "when": { "not": { "path": "@l.opens", "truthy": true } }
                         }
                       ]
@@ -174,16 +198,9 @@
                   "props": { "over": "@start.recent", "as": "r" },
                   "template": [
                     {
-                      "type": "Row",
-                      "props": { "style": "strip" },
-                      "children": [
-                        {
-                          "type": "Button",
-                          "props": { "label": "{@r.name}", "variant": "link" },
-                          "on": { "click": [{ "do": "run", "commands": "@r.do" }] }
-                        },
-                        { "type": "Text", "props": { "text": "{@r.detail}", "style": "small", "tone": "muted" } }
-                      ]
+                      "type": "Item",
+                      "props": { "label": "{@r.name}", "detail": "{@r.detail}", "icon": "{@r.icon}" },
+                      "on": { "click": [{ "do": "run", "commands": "@r.do" }] }
                     }
                   ],
                   "origin": "simulated"
@@ -198,13 +215,13 @@
                 {
                   "id": "find",
                   "type": "Button",
-                  "props": { "label": "{@w.find}", "variant": "link" },
+                  "props": { "label": "{@w.find}", "variant": "outline" },
                   "on": { "click": [{ "do": "dialog", "id": "palette" }] }
                 },
                 {
                   "id": "repository",
                   "type": "Button",
-                  "props": { "label": "{@w.repository}", "variant": "link" },
+                  "props": { "label": "{@w.repository}", "variant": "outline" },
                   "on": { "click": [{ "do": "show", "panel": "records" }] }
                 }
               ]
@@ -227,19 +244,17 @@
                   "props": { "over": "@firstSteps", "as": "k" },
                   "template": [
                     {
-                      "type": "Row",
-                      "props": { "style": "strip" },
+                      "type": "Stack",
                       "children": [
-                        { "type": "Kbd", "props": { "keys": "{@k.keys}" } },
                         {
-                          "type": "Button",
-                          "props": { "label": "{@k.text}", "variant": "link" },
-                          "on": { "click": [{ "do": "run", "commands": "@k.do" }] },
-                          "when": { "path": "@k.do", "truthy": true }
+                          "type": "Item",
+                          "props": { "label": "{@k.text}", "keys": "{@k.keys}" },
+                          "when": { "path": "@k.do", "truthy": true },
+                          "on": { "click": [{ "do": "run", "commands": "@k.do" }] }
                         },
                         {
-                          "type": "Text",
-                          "props": { "text": "{@k.text}", "style": "small" },
+                          "type": "Item",
+                          "props": { "label": "{@k.text}", "keys": "{@k.keys}" },
                           "when": { "not": { "path": "@k.do", "truthy": true } }
                         }
                       ]
@@ -253,7 +268,7 @@
                     {
                       "id": "help",
                       "type": "Button",
-                      "props": { "label": "{@w.help}", "variant": "link" },
+                      "props": { "label": "{@w.help}", "variant": "outline" },
                       "on": { "click": [{ "do": "open", "doc": "Help" }] }
                     }
                   ]
@@ -280,16 +295,12 @@
   ],
   "parts": {
     "changed": {
-      "props": { "title": "text", "kind": "value", "also": "value" },
+      "props": { "title": "text", "kind": "value" },
       "view": [
         { "type": "Label", "props": { "text": "{@title}" } },
         {
           "type": "Repeat",
-          "props": {
-            "over": "@changes.items",
-            "as": "c",
-            "where": { "any": [{ "path": "@c.kind", "eq": "@kind" }, { "path": "@c.kind", "eq": "@also" }] }
-          },
+          "props": { "over": "@changes.items", "as": "c", "where": { "path": "@c.kind", "eq": "@kind" } },
           "template": [{ "type": "Use", "props": { "component": "parts.change", "args": { "change": "@c" } } }],
           "origin": "declared"
         }

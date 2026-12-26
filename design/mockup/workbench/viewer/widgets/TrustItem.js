@@ -12,6 +12,5 @@ export default function TrustItem(cx) {
   return cx.clickable(el('div', { class: classes('trust-item', state, acts && 'acts'), role: acts ? 'button' : 'listitem', tabindex: acts ? '0' : null,
     'aria-label': label + ': ' + (plain === word ? word : plain + ' (' + word + ')') + (value ? ', ' + value : '') + (note ? '. ' + note : '') },
   el('span', { class: 'sign', title: word }, cx.sign(SIGNS[state])),
-  el('span', { class: 'trust-item-main' }, el('span', { class: 'trust-item-name' }, label), ' ', shown ? el('span', { class: 'trust-item-value' }, shown) : null),
-  el('span', { class: 'trust-item-aside' }, originBadge(cx, cx.text('origin'), cx.text('source'))), note ? el('span', { class: 'trust-item-note' }, note) : null));
+  el('span', { class: 'trust-item-main' }, el('span', { class: 'trust-item-name' }, label), ' ', shown ? el('span', { class: 'trust-item-value' }, shown) : null, ' ', originBadge(cx, cx.text('origin'), cx.text('source'))), note ? el('span', { class: 'trust-item-note' }, note) : null));
 }

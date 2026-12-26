@@ -132,7 +132,7 @@
       {
         "label": "Range narrowed after a failed test (steps R-019 → R-023)",
         "tone": "amber",
-        "text": "The claim was narrowed at step R-023, after a wider test failed at step R-019. The data of that test are missing.",
+        "text": "The claim was narrowed at step R-023, after a wider scan reported a violation at step R-019. The data of that scan are missing.",
         "origin": "declared",
         "source": "fixtures/seed/history.json milestones[4], [5]"
       },
@@ -144,7 +144,7 @@
         "source": "fixtures/seed/history.json runs[1].shared_inputs; fixtures/seed/manifest.json views"
       },
       {
-        "label": "The last review is out of date",
+        "label": "“Supported” is older than the result that disagrees",
         "tone": "amber",
         "text": "It was made at step R-031; result F-057 came later, at step R-041.",
         "origin": "declared",

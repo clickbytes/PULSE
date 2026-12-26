@@ -53,8 +53,14 @@
 /* the head of a card takes the section role; the h2 that is the title of a page keeps the title role */
 .editor-group-page .card-head h2 { font-size: var(--type-section-size); line-height: var(--type-section-line); font-weight: var(--type-section-weight); }
 
-/* a box on top is narrow: what a row says about itself goes under its name and is read in full */
-.dialog-body .result-row { align-items: flex-start; padding-top: var(--space-xs); padding-bottom: var(--space-xs); }
-.dialog-body .result-row-main { flex-direction: column; align-items: stretch; gap: 0; }
-.dialog-body .result-row-name { max-width: none; white-space: normal; }
-.dialog-body .result-row-text { flex: none; white-space: normal; }
+/* a quick look inside a page keeps its own width, not that of the column */
+.editor-group-page .document > .peek { width: min(600px, calc(100% - 32px)); max-width: none; margin: 0 auto; }
+
+/* a box on top or a quick look is narrow: what a row says about itself goes under its name and is read in full */
+:is(.dialog-body, .peek-body) .result-row { align-items: flex-start; padding-top: var(--space-xs); padding-bottom: var(--space-xs); }
+:is(.dialog-body, .peek-body) .result-row-main { flex-direction: column; align-items: stretch; gap: 0; }
+:is(.dialog-body, .peek-body) .result-row-name { max-width: none; white-space: normal; }
+:is(.dialog-body, .peek-body) .result-row-text { flex: none; white-space: normal; }
+
+/* a tree ends with a whole row: the pane is as high as its head, its top inset and a number of rows */
+.window-left .view-pane-body:has(> .tree-item) { padding-bottom: 0; max-height: calc(2px + round(down, 100% - 24px, var(--row-list))); }

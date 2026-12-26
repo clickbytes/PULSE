@@ -2,3 +2,4 @@
 .diff.minus { --ink: var(--rose); }
 .diff.plus { --ink: var(--green); }
 .diff.same { --ink: var(--text_disabled); color: var(--text_2); }
+.diff.unknown { --ink: var(--amber); border-left-style: dashed; }

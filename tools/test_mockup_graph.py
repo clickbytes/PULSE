@@ -46,7 +46,7 @@ def clashes(graph: dict, records: dict, width) -> list:
         circles.append((n["id"], (x - 34, y - 34, x + 34, y + 34)))
         rows = [(n.get("label", n["id"]), 15, 54, 1.06)]
         if record.get("kind", n.get("kind")) != "Project":
-            rows += [(line, 13, 72 + 15 * i, 1.0) for i, line in enumerate(wrap(record.get("title", n.get("title", ""))))]
+            rows += [(line, 13, 72 + 15 * i, 1.0) for i, line in enumerate(wrap(n.get("caption") or record.get("title", n.get("title", ""))))]
         for text, size, down, bold in rows:
             half = width(text, size) * bold / 2
             names.append((f"{n['id']} '{text}'", (x - half, y + down - size * 0.8, x + half, y + down + size * 0.25)))
@@ -63,7 +63,7 @@ def clashes(graph: dict, records: dict, width) -> list:
     texts = names + words
     for i, (a, box) in enumerate(texts):
         out += [f"{a} on {b}" for b, other in texts[i + 1:] if overlap(box, other) and a.split()[0] != b.split()[0]]
-        if box[0] < 0 or box[2] > 800 or box[1] < 0 or box[3] > 455:
+        if box[0] < 0 or box[2] > 820 or box[1] < 0 or box[3] > 400:
             out.append(f"{a} leaves the drawing")
     out += [f"{a} on node {b}" for a, box in words for b, other in circles if overlap(box, other)]
     out += [f"{a} on node {b}" for a, box in names for b, other in circles if a.split()[0] != b and overlap(box, other)]

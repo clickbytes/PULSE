@@ -1,5 +1,5 @@
 .panel-tab {
-  flex: 0 1 auto; gap: var(--space-s); max-width: 240px; height: 100%; margin-bottom: -1px; padding: 0 var(--space-s); overflow: hidden; border-bottom: 1px solid transparent; border-radius: 0;
+  flex: none; gap: var(--space-s); max-width: 240px; min-height: 34px; margin-bottom: -1px; padding: 0 var(--space-s); overflow: hidden; border-bottom: 1px solid transparent; border-radius: 0;
   color: var(--text_3); font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case);
 }
 .panel-tab { cursor: pointer; }

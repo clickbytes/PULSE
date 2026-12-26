@@ -15,8 +15,7 @@
   "view": [
     {
       "id": "page",
-      "type": "Stack",
-      "props": { "style": "page", "gap": 16 },
+      "type": "Document",
       "children": [
         {
           "type": "DocumentTitle",
@@ -76,18 +75,10 @@
           "plan": { "phase": "S2", "status": "planned", "note": "docs/DATA-TYPES-PL.md" }
         },
         {
-          "id": "wide",
-          "type": "Columns",
-          "props": { "widths": ["minmax(0,820px)"], "gap": 0 },
+          "id": "scan_part",
+          "type": "Section",
+          "props": { "title": "{@w.part_scan}" },
           "children": [
-            {
-              "type": "Stack",
-              "props": { "gap": 24 },
-              "children": [
-            {
-              "type": "Stack",
-              "props": { "gap": 4 },
-              "children": [
                 {
                   "type": "Row",
                   "props": { "style": "tools", "wrap": true },
@@ -128,7 +119,7 @@
                 {
                   "type": "Figure",
                   "when": { "path": "$chart", "eq": "difference" },
-                  "props": { "kind": "drawing", "label": "{@w.figure_1}", "caption": "{@dataset.figureDifference}" },
+                  "props": { "kind": "drawing", "wide": true, "label": "{@w.figure_1}", "caption": "{@dataset.figureDifference}" },
                   "children": [
                 {
                   "id": "plot_difference",
@@ -159,7 +150,7 @@
                 {
                   "type": "Figure",
                   "when": { "path": "$chart", "eq": "values" },
-                  "props": { "kind": "drawing", "label": "{@w.figure_1}", "caption": "{@dataset.figureValues}" },
+                  "props": { "kind": "drawing", "wide": true, "label": "{@w.figure_1}", "caption": "{@dataset.figureValues}" },
                   "children": [
                 {
                   "id": "plot_values",
@@ -187,12 +178,17 @@
                 }
                   ]
                 }
-              ]
-            },
+          ]
+        },
+        {
+          "id": "points_part",
+          "type": "Section",
+          "props": { "title": "{@w.part_points}" },
+          "children": [
             {
               "id": "table_box",
               "type": "Figure",
-              "props": { "kind": "table", "label": "{@w.table_1}", "caption": "{@dataset.table}" },
+              "props": { "kind": "table", "wide": true, "label": "{@w.table_1}", "caption": "{@dataset.table}" },
               "children": [
                 {
                   "id": "table",
@@ -218,8 +214,6 @@
                     "note": "Sample tiles today; S2 adds the experiment table with one selected sample for chart, table and Inspector."
                   }
                 }
-              ]
-            }
               ]
             }
           ]
