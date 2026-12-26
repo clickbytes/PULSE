@@ -360,7 +360,9 @@
       "col_measured": "Measured",
       "col_difference": "Difference, %",
       "figure_1": "Figure 1.",
-      "table_1": "Table 1."
+      "table_1": "Table 1.",
+      "part_scan": "The scan",
+      "part_points": "The points"
     },
     "pages.formula": {
       "summary": "Summary.",
@@ -413,7 +415,6 @@
       "open": "Open the page",
       "these_lines_come_straight": "These lines come straight from the files, not from a summary.",
       "the_file_gives_no": "The file gives no date and no author for these lines.",
-      "open_2": "Open",
       "your_name_on_it": "Your name on it: you (this computer’s user)",
       "what_did_you_look": "What did you look at?",
       "raw_seen": "The original data",

@@ -32,30 +32,46 @@
       },
       "children": [
         {
-          "type": "DocumentTitle",
-          "props": {
-            "caption": "{@article.caption}",
-            "title": "{@claim.short}",
-            "state": "{@claim.header.status}",
-            "tone": "{@claim.header.tone}",
-            "icon": "alert"
-          },
-          "slots": {
-            "tools": [
-              {
-                "id": "review",
-                "type": "Button",
-                "props": { "label": "{@w.review}", "variant": "soft" },
-                "on": { "click": [{ "do": "open", "doc": "Review", "select": { "id": "@claim.id" } }] }
+          "type": "Stack",
+          "props": { "gap": 8 },
+          "children": [
+            {
+              "type": "DocumentTitle",
+              "props": {
+                "caption": "{@article.caption}",
+                "title": "{@claim.short}",
+                "state": "{@claim.header.status}",
+                "tone": "{@claim.header.tone}",
+                "icon": "alert"
               },
-              {
-                "id": "more",
-                "type": "Button",
-                "props": { "label": "{@w.more}", "variant": "plain", "active": { "path": "$more", "truthy": true } },
-                "on": { "click": [{ "do": "toggle", "state": "$more" }] }
+              "slots": {
+                "tools": [
+                  {
+                    "id": "review",
+                    "type": "Button",
+                    "props": { "label": "{@w.review}", "variant": "soft" },
+                    "on": { "click": [{ "do": "open", "doc": "Review", "select": { "id": "@claim.id" } }] }
+                  },
+                  {
+                    "id": "more",
+                    "type": "Button",
+                    "props": { "label": "{@w.more}", "variant": "plain", "active": { "path": "$more", "truthy": true } },
+                    "on": { "click": [{ "do": "toggle", "state": "$more" }] }
+                  }
+                ]
               }
-            ]
-          }
+            },
+            {
+              "type": "Row",
+              "props": { "style": "tools", "gap": 8 },
+              "when": { "path": "@data", "eq": "reimported" },
+              "children": [
+                { "type": "Icon", "props": { "name": "alert", "tone": "{@claim.qualifierStale.tone}" } },
+                { "type": "Text", "props": { "text": "{@claim.qualifierStale.label}. {@claim.qualifierStale.text}", "tone": "{@claim.qualifierStale.tone}" } }
+              ],
+              "origin": "simulated"
+            }
+          ]
         },
         {
           "type": "Row",
@@ -112,12 +128,6 @@
           "type": "Paragraph",
           "props": { "pieces": "@article.summary", "lead": "{@w.summary}" },
           "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] }
-        },
-        {
-          "type": "Text",
-          "when": { "path": "@data", "eq": "reimported" },
-          "props": { "text": "{@claim.qualifierStale.label}. {@claim.qualifierStale.text}", "style": "p", "tone": "{@claim.qualifierStale.tone}" },
-          "origin": "simulated"
         },
         {
           "id": "statement",

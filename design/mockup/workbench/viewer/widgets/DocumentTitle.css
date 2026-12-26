@@ -5,3 +5,6 @@
 .document-verdict { display: flex; align-items: center; max-width: 100%; gap: var(--space-s); font-weight: var(--type-reading-strong); }
 .document-verdict svg { flex: none; }
 .document-tools { display: flex; flex: none; gap: var(--space-s); font-size: var(--type-body-size); line-height: var(--type-body-line); }
+/* beside a title every tool is a button to the eye, the quiet ones too */
+.document-tools .button { padding: var(--space-s) var(--space-m); }
+.document-tools .button.plain:not(.on) { border: 1px solid var(--line_strong); background: var(--overlay); }

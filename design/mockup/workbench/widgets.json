@@ -70,7 +70,7 @@
     "Label": { "props": { "text": "text!" } },
     "Term": { "props": { "label": "text!", "meaning": "text!" } },
     "Formula": { "props": { "text": "text!", "number": "text" } },
-    "Diff": { "props": { "kind": "minus|plus|same!", "text": "text!" } },
+    "Diff": { "props": { "kind": "minus|plus|same|unknown!", "text": "text!" } },
     "Empty": { "props": { "text": "text!" } },
     "Kbd": { "props": { "keys": "text!" } },
     "KeyValue": { "props": { "key": "text!", "value": "text!" }, "slots": ["after"] },
