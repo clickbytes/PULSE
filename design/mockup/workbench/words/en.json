@@ -444,7 +444,8 @@
       "need_result": "your finding,",
       "need_reason": "your reason,",
       "need_meaning": "what your signature means,",
-      "need_button": "then one button."
+      "need_button": "then one button.",
+      "judge": "Judge"
     },
     "pages.help": {
       "glossary": "What do these words mean?",
