@@ -38,6 +38,8 @@ pub struct Model {
     pub(crate) suggest_filter_before: Option<String>,
     pub rev_text: String,
     pub picker_open: bool,
+    /// The search dialog of the repository face (`solution::repo::search`).
+    pub search_open: bool,
     pub focus_filter: bool,
     /// The dropdown under the filter field (ui/src/suggest.rs).
     pub(crate) suggest: suggest::Suggest,
@@ -201,6 +203,7 @@ impl Model {
             suggest_filter_before: None,
             rev_text: String::new(),
             picker_open: false,
+            search_open: false,
             solution: Default::default(),
             focus_filter: false,
             suggest: Default::default(),

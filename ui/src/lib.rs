@@ -491,6 +491,8 @@ impl PulseApp {
         }
         if self.model.solution.active {
             if self.repo_frame.on {
+                self.model.search_open = false;
+                self.model.picker_open = false;
                 solution::repo::over_lab_keys(&ctx, &mut self.model);
             }
             self.model.solution.draw(ui);

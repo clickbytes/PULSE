@@ -175,7 +175,8 @@ fn toggle_split(state: &mut State, active: Option<&TabId>) {
 /// Alt+Left, Alt+Right and Ctrl+\. Ctrl+W is the window's own key.
 fn keys(ui: &Ui, state: &mut State, cx: &mut Cx<'_>) {
     let ctx = ui.ctx();
-    if ctx.text_edit_focused() || cx.m.open_dialog || cx.m.picker_open || cx.m.help_open {
+    let dialog = cx.m.open_dialog || cx.m.picker_open || cx.m.help_open || cx.m.search_open;
+    if ctx.text_edit_focused() || dialog {
         return;
     }
     let (back, forward, split) = ctx.input_mut(|i| {

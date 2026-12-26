@@ -26,6 +26,9 @@ const RUNNABLE: &[&str] = &[
     "refresh",
 ];
 
+/// The words and help of a command in a second language, when the window has one.
+pub(crate) type Also = fn(&str) -> Option<(&'static str, &'static str)>;
+
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) enum Item {
     Record {
@@ -48,8 +51,8 @@ pub(crate) enum Item {
 #[derive(Default)]
 pub(crate) struct Suggest {
     /// The popup as drawn last frame; empty when closed.
-    items: Vec<Item>,
-    selected: Option<usize>,
+    pub(crate) items: Vec<Item>,
+    pub(crate) selected: Option<usize>,
     /// Set by Enter on a selected item; run when the field is drawn.
     chosen: Option<usize>,
     /// The choice was made with Shift+Enter: open the record in its own tab.
@@ -60,7 +63,7 @@ pub(crate) struct Suggest {
     rect: Option<Rect>,
 }
 
-fn items(m: &Model) -> Vec<Item> {
+fn items(m: &Model, also: Also) -> Vec<Item> {
     let q = m.filter_text.trim().to_lowercase();
     if q.is_empty() {
         return vec![];
@@ -92,6 +95,10 @@ fn items(m: &Model) -> Vec<Item> {
                 c.name.replace('_', " ").contains(&q)
                     || c.name.contains(&q)
                     || (q.len() >= HELP_FROM && c.help.to_lowercase().contains(&q))
+                    || also(c.name).is_some_and(|(words, help)| {
+                        words.to_lowercase().contains(&q)
+                            || (q.len() >= HELP_FROM && help.to_lowercase().contains(&q))
+                    })
             })
             .take(MAX_COMMANDS)
             .map(|c| Item::Window {
@@ -158,7 +165,7 @@ pub(crate) fn restore_filter(m: &mut Model, out: &mut Vec<Command>) {
     }
 }
 
-fn run(m: &mut Model, item: Item, in_tab: bool, out: &mut Vec<Command>) {
+pub(crate) fn run(m: &mut Model, item: Item, in_tab: bool, out: &mut Vec<Command>) {
     match item {
         Item::Record { id, .. } if in_tab => {
             // Shift+Enter: the record gets a tab; the selection stays and the typed text goes.
@@ -219,27 +226,17 @@ fn run(m: &mut Model, item: Item, in_tab: bool, out: &mut Vec<Command>) {
     }
 }
 
-/// Draws the popup under `field` (the painted box) for the text editor `edit`.
-pub(crate) fn show(
-    ctx: &egui::Context,
+/// One frame of the list for the field `field`, without drawing: the list is brought up to date and
+/// the item chosen by the keys is returned. `active` says the field is in use.
+pub(crate) fn track(
     m: &mut Model,
-    edit: &egui::Response,
-    field: Rect,
-    out: &mut Vec<Command>,
-) {
-    m.suggest.field = Some(edit.id);
-    // A press on the popup takes the field's focus; the popup stays until the click is read.
-    let on_popup = m.suggest.rect.is_some_and(|r| {
-        ctx.input(|i| {
-            (i.pointer.any_down() || i.pointer.any_released())
-                && i.pointer.interact_pos().is_some_and(|p| r.contains(p))
-        })
-    });
-    // Ctrl+K requests field focus before the TextEdit receives it later in this same panel draw.
-    // Keep the search snapshot through that one-frame handoff.
-    let active = edit.has_focus() || on_popup || m.suggest.chosen.is_some() || m.focus_filter;
+    field: egui::Id,
+    active: bool,
+    also: Also,
+) -> Option<(Item, bool)> {
+    m.suggest.field = Some(field);
     let context = (m.ui.revision.clone(), m.repo.clone());
-    let current_items = if active { items(m) } else { Vec::new() };
+    let current_items = if active { items(m, also) } else { Vec::new() };
     let context_changed = m.suggest.context.as_ref() != Some(&context);
     let items_changed = m.suggest.items != current_items;
     let query_changed = m.suggest.query != m.filter_text;
@@ -259,21 +256,49 @@ pub(crate) fn show(
         if let Some(item) = m.suggest.items.get(i).cloned() {
             let in_tab = std::mem::take(&mut m.suggest.chosen_tab);
             close(m);
-            edit.surrender_focus();
-            run(m, item, in_tab, out);
-            return;
+            return Some((item, in_tab));
         }
     }
-    let list = current_items;
-    if list.is_empty() {
+    if current_items.is_empty() {
         close(m);
         if !active {
             // A plain blur keeps the live filter the user has typed; only Escape cancels it.
             m.suggest_filter_before = None;
         }
+        return None;
+    }
+    m.suggest.selected = m.suggest.selected.filter(|i| *i < current_items.len());
+    m.suggest.items = current_items;
+    None
+}
+
+/// Draws the popup under `field` (the painted box) for the text editor `edit`.
+pub(crate) fn show(
+    ctx: &egui::Context,
+    m: &mut Model,
+    edit: &egui::Response,
+    field: Rect,
+    out: &mut Vec<Command>,
+) {
+    // A press on the popup takes the field's focus; the popup stays until the click is read.
+    let on_popup = m.suggest.rect.is_some_and(|r| {
+        ctx.input(|i| {
+            (i.pointer.any_down() || i.pointer.any_released())
+                && i.pointer.interact_pos().is_some_and(|p| r.contains(p))
+        })
+    });
+    // Ctrl+K requests field focus before the TextEdit receives it later in this same panel draw.
+    // Keep the search snapshot through that one-frame handoff.
+    let active = edit.has_focus() || on_popup || m.suggest.chosen.is_some() || m.focus_filter;
+    if let Some((item, in_tab)) = track(m, edit.id, active, |_| None) {
+        edit.surrender_focus();
+        run(m, item, in_tab, out);
         return;
     }
-    m.suggest.selected = m.suggest.selected.filter(|i| *i < list.len());
+    if m.suggest.items.is_empty() {
+        return;
+    }
+    let list = m.suggest.items.clone();
     let screen = ctx.content_rect();
     let width = field.width().max(MIN_WIDTH).min(screen.width() - 16.0);
     let x = field
@@ -302,7 +327,6 @@ pub(crate) fn show(
                 });
         });
     m.suggest.rect = Some(area.response.rect);
-    m.suggest.items = list;
     if let Some(item) = clicked.and_then(|i| m.suggest.items.get(i).cloned()) {
         close(m);
         edit.surrender_focus();
@@ -311,7 +335,7 @@ pub(crate) fn show(
     }
 }
 
-fn close(m: &mut Model) {
+pub(crate) fn close(m: &mut Model) {
     m.suggest.items.clear();
     m.suggest.selected = None;
     m.suggest.rect = None;
