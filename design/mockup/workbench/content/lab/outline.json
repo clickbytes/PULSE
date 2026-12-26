@@ -16,6 +16,48 @@
       { "label": "Limits", "icon": "alert" },
       { "label": "References", "icon": "search" }
     ],
+    "F-042": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
+    "F-057": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
+    "R-031": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
+    "R-041": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
+    "EXP-03": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
+    "H-03": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
     "Compare": [
       { "label": "Version 1 and version 2", "icon": "branch" },
       { "label": "Results of each version", "icon": "link" },

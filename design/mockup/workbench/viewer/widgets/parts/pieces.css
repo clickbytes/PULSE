@@ -1,4 +1,4 @@
-.cite { position: relative; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--accent_text); font: inherit; cursor: pointer; }
+.cite { position: relative; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--accent_text); font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .cite:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cite:focus-visible { outline: 1px solid var(--accent_text); outline-offset: 2px; }
 .cite[data-about]:hover::after, .cite[data-about]:focus-visible::after {
