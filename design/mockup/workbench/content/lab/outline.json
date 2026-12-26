@@ -66,8 +66,7 @@
     "Follow-ups": [
       { "label": "Waits for you", "icon": "alert" },
       { "label": "Your note", "icon": "enter" },
-      { "label": "Experiments", "icon": "flask" },
-      { "label": "What your note changed", "icon": "branch" }
+      { "label": "The experiments", "icon": "flask" }
     ],
     "Review": [
       { "label": "What changed", "icon": "branch" },

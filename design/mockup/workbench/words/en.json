@@ -92,7 +92,7 @@
       "needs_a": "{@d.object} · {@d.state} · needs a {@d.needs}",
       "no_decision_is_written": "No decision is written down yet. A decision is saved only with your name and a reason."
     },
-    "panels.work": { "example": "An example. PULSE runs no AI yet.", "open": "Compare the experiments", "waiting_hint": "Waits for you" },
+    "panels.work": { "example": "PULSE runs no AI yet.", "open": "Compare the experiments", "waiting_hint": "Waits for you" },
     "panels.details": {
       "open_hint": "Go to this item (F12)",
       "peek_hint": "Quick look (Alt+F12)",
@@ -205,9 +205,11 @@
       "cancel": "Cancel"
     },
     "pages.followups": {
-      "waits": "Waits for you",
-      "note": "Your note",
-      "change": "What your note changed in experiment C",
+      "summary": "Summary.",
+      "note": "Your note to the AI",
+      "by_you": "Written by you",
+      "experiments": "The experiments",
+      "col_field": "Field",
       "about": "Experiments A and B, both over the limit",
       "write": "Write to the AI",
       "correct": "Correct your note",
