@@ -1,5 +1,6 @@
 .document-title { display: flex; flex-direction: column; gap: var(--space-s); }
 .document-title h1 { color: var(--text); font-size: var(--type-headline-size); line-height: var(--type-headline-line); font-weight: var(--type-headline-weight); text-wrap: balance; }
+.document-caption .origin-badge { margin-left: var(--space-s); }
 .document-caption { color: var(--text_3); font-size: var(--type-body-size); line-height: var(--type-body-line); }
 .document-state { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-s) var(--space-l); }
 .document-verdict { display: flex; align-items: center; max-width: 100%; gap: var(--space-s); font-weight: var(--type-reading-strong); }

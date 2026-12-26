@@ -31,7 +31,7 @@
         {
           "type": "DocumentTitle",
           "props": { "caption": "{@all.kicker}", "title": "{@all.title}", "state": "{@now.state}", "tone": "{@now.tone}", "icon": "alert" },
-          "slots": { "tools": [{ "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@all.source}" } }] }
+          "slots": { "mark": [{ "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@all.source}" } }] }
         },
         { "type": "Paragraph", "props": { "pieces": "@now.summary", "lead": "{@w.summary}" } },
         {
@@ -40,13 +40,13 @@
           "when": { "path": "@now.question", "truthy": true },
           "props": { "title": "{@now.question}" },
           "children": [
-            { "type": "Text", "props": { "text": "{@now.text}", "style": "p" } },
+            { "type": "Paragraph", "props": { "pieces": "@now.text" } },
             {
               "id": "defer",
               "type": "Stack",
               "when": { "path": "@now.answer", "eq": "review" },
               "children": [
-                { "type": "Text", "props": { "text": "{@w.review_reason}", "style": "p" } },
+                { "type": "Paragraph", "props": { "pieces": "@w.review_reason" } },
                 { "id": "review_reason", "type": "TextArea", "props": { "value": "$reviewReason", "rows": 2, "label": "{@w.review_reason}" } }
               ]
             },
@@ -82,43 +82,6 @@
                   "props": { "label": "{@w.resume}", "variant": "outline" },
                   "on": { "click": [{ "do": "showStage", "stage": "measured" }] }
                 }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "deferred_reason",
-          "type": "Section",
-          "when": { "path": "@deferredReason", "truthy": true },
-          "props": { "title": "{@w.deferred_reason}" },
-          "children": [{ "type": "Text", "props": { "text": "“{@deferredReason}”", "style": "p" } }]
-        },
-        {
-          "id": "note",
-          "type": "Section",
-          "when": { "path": "@note", "truthy": true },
-          "props": { "title": "{@w.note}" },
-          "children": [
-            {
-              "type": "Stack",
-              "props": { "gap": 8 },
-              "children": [
-            { "type": "Text", "props": { "text": "“{@note}”", "style": "p" } },
-            { "type": "Text", "props": { "text": "{@w.by_you} · {@all.reasons[@reason]}", "style": "small", "tone": "muted" } },
-            {
-              "type": "Row",
-              "props": { "style": "tools", "wrap": true },
-              "children": [
-                {
-                  "id": "again",
-                  "type": "Button",
-                  "props": { "label": "{@w.correct}", "variant": "outline" },
-                  "on": {
-                    "click": [{ "do": "dialog", "id": "steer", "args": { "about": "{@w.about}" }, "view": { "text": "@note", "reason": "@reason" } }]
-                  }
-                }
-              ]
-            }
               ]
             }
           ]
@@ -181,6 +144,43 @@
                   "props": { "label": "{@w.claim}", "variant": "link" },
                   "on": { "click": [{ "do": "open", "doc": "@claim", "select": { "id": "@claim" } }] }
                 }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "deferred_reason",
+          "type": "Section",
+          "when": { "path": "@deferredReason", "truthy": true },
+          "props": { "title": "{@w.deferred_reason}" },
+          "children": [{ "type": "Paragraph", "props": { "pieces": "@deferredReason", "quote": true } }]
+        },
+        {
+          "id": "note",
+          "type": "Section",
+          "when": { "path": "@note", "truthy": true },
+          "props": { "title": "{@w.note}" },
+          "children": [
+            {
+              "type": "Stack",
+              "props": { "gap": 8 },
+              "children": [
+            { "type": "Paragraph", "props": { "pieces": "@note", "quote": true } },
+            { "type": "Text", "props": { "text": "{@w.by_you} · {@all.reasons[@reason]}", "style": "small", "tone": "muted" } },
+            {
+              "type": "Row",
+              "props": { "style": "tools", "wrap": true },
+              "children": [
+                {
+                  "id": "again",
+                  "type": "Button",
+                  "props": { "label": "{@w.correct}", "variant": "outline" },
+                  "on": {
+                    "click": [{ "do": "dialog", "id": "steer", "args": { "about": "{@w.about}" }, "view": { "text": "@note", "reason": "@reason" } }]
+                  }
+                }
+              ]
+            }
               ]
             }
           ]

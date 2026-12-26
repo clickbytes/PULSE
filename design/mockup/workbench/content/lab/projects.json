@@ -49,7 +49,7 @@
           "about": "17 measured points · found",
           "opens": { "doc": "Data", "select": { "id": "D-031" }, "view": { "series": "both" } }
         },
-        { "ref": "folder", "name": "seed-data", "about": "fixtures/seed · found", "opens": { "select": { "id": "folder-seed" } } }
+        { "ref": "folder", "name": "seed-data", "about": "found", "opens": { "select": { "id": "folder-seed" } } }
       ],
       "notes": [
         { "mark": "", "text": "The data are made up for trying PULSE; runs are only described, PULSE never ran them." },
@@ -88,7 +88,7 @@
       "tested": [{ "text": "Subtract the assigned budget from each measured latency. Inspect positive differences." }, { "note": "a" }],
       "built": [
         { "ref": "D-031", "name": "synapse.csv", "about": "3 measured points · found", "opens": { "select": { "id": "SYNAPSE/D-031" } } },
-        { "ref": "folder", "name": "synapse-data", "about": "fixtures/synapse · found", "opens": { "select": { "id": "folder-synapse" } } }
+        { "ref": "folder", "name": "synapse-data", "about": "found", "opens": { "select": { "id": "folder-synapse" } } }
       ],
       "notes": [
         { "mark": "", "text": "The data of this project are made up for trying PULSE." },
@@ -123,7 +123,7 @@
         {
           "ref": "folder",
           "name": "synapse-data",
-          "about": "looked in fixtures/synapse · not found",
+          "about": "not found",
           "opens": { "select": { "id": "folder-synapse" } }
         }
       ],

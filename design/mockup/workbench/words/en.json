@@ -87,7 +87,7 @@
     "panels.decisions": {
       "handoff": "Prepare the hand-over package",
       "handoff_hint": "Not available until every item that needs your decision has a decision with a reason.",
-      "handoff_does": "Build a package of revisions with their evidence (src/verification/handoff.rs)",
+      "handoff_does": "Build a package of revisions with their evidence",
       "waiting_for_your_decision": "Waiting for your decision",
       "needs_a": "{@d.object} · {@d.state} · needs a {@d.needs}",
       "no_decision_is_written": "No decision is written down yet. A decision is saved only with your name and a reason."
@@ -432,7 +432,7 @@
       "reason": "Why? (required)",
       "reason_placeholder": "Write why, in a sentence or two",
       "undecided": "Not enough to decide",
-      "undecided_does": "Record an assessment with the evidence role Inconclusive (src/solution/relations.rs EvidenceRole). It needs a reason.",
+      "undecided_does": "Record an assessment with the evidence role Inconclusive. It needs a reason.",
       "undecided_done": "Example: marked as not enough to decide",
       "withdraw": "You can withdraw a judgement later; nothing is erased.",
       "judge_does": "Record a judgement: decision {@decision}, meaning {$meaning}, the scope and finding above, your name and your reason",
