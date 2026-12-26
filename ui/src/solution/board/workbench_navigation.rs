@@ -157,6 +157,24 @@ impl Page {
     }
 }
 
+/// The name of a tab as the tab bar shows it.
+pub(super) fn tab_label(l: Lang, w: &SolutionView, tabs: &[Page], tab: &Page) -> String {
+    let title = tab.title(l, w);
+    if matches!(tab, Page::Claim(_)) {
+        let (claim, _) = super::editor_strip::spoken(l, &title);
+        // Two versions of one claim keep the number that tells them apart.
+        let shared = tabs.iter().any(|other| {
+            other != tab
+                && matches!(other, Page::Claim(_))
+                && super::editor_strip::spoken(l, &other.title(l, w)).0 == claim
+        });
+        if !shared {
+            return claim;
+        }
+    }
+    title
+}
+
 /// The point a page of measurements shows, else its view; an empty name is none.
 fn point_or_view(focus: &ExperimentFocus) -> Option<&str> {
     focus
@@ -431,6 +449,62 @@ impl Workbench {
             Some(Page::Workspace(PageKind::Compare, location)) => Some(location),
             _ => None,
         }
+    }
+
+    /// The page of the tab in front; a run shown by the location itself has a tab too.
+    fn front(&self) -> Option<Page> {
+        self.segment.page().cloned().or_else(|| {
+            let run = self.segment.run()?;
+            let (_, location) = self.position.as_ref()?;
+            Some(Page::Sample(location.clone(), run.clone()))
+        })
+    }
+
+    /// Keeps, after the same lab was read again, the tabs that still name something and the
+    /// one in front. `records` are the record tabs from before; the closed names come back.
+    pub fn reread(
+        &mut self,
+        old: &Arc<SolutionView>,
+        new: &Arc<SolutionView>,
+        nav: &Navigation,
+        records: &[String],
+        l: Lang,
+    ) -> Vec<String> {
+        // A workbench that has not drawn this lab may still hold the tabs of another one.
+        if self.workspace.as_ptr() != Arc::as_ptr(old) {
+            return Vec::new();
+        }
+        let mut closed: Vec<String> = records
+            .iter()
+            .filter(|key| !new.view.documents.contains_key(*key))
+            .filter_map(|key| old.view.documents.get(key))
+            .map(|document| super::record_label(old, document))
+            .collect();
+        let front = self.front();
+        let mut kept = Vec::new();
+        for tab in &self.tabs {
+            match super::resume::reread_page(tab, old, new) {
+                Some(page) => kept.push(page),
+                None => closed.push(tab_label(l, old, &self.tabs, tab)),
+            }
+        }
+        let still = front
+            .as_ref()
+            .and_then(|page| super::resume::reread_page(page, old, new));
+        *self = Self {
+            workspace: Arc::downgrade(new),
+            position: Some((nav.history.len(), nav.current.clone())),
+            tabs: kept,
+            ..Self::default()
+        };
+        match (front, still) {
+            (_, Some(page)) => self.segment.current.page = Some(page),
+            (Some(gone), None) => self.leave(&gone),
+            (None, None) => {}
+        }
+        // Reading again opens nothing, so the page in front is not a newly opened one.
+        self.unasked = self.segment.page().cloned();
+        closed
     }
 
     pub fn reconcile(&mut self, w: &Arc<SolutionView>, nav: &Navigation) {

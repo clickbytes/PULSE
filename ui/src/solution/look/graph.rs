@@ -31,6 +31,8 @@ pub(in crate::solution) struct Node<'a> {
     pub ink: Ink,
     pub icon: Icon,
     pub at: Pos2,
+    /// Why a click opens nothing. A thing that opens a page has none.
+    pub closed: Option<&'a str>,
 }
 
 pub(in crate::solution) struct Edge<'a> {
@@ -38,6 +40,10 @@ pub(in crate::solution) struct Edge<'a> {
     pub to: usize,
     pub label: &'a str,
     pub side: Side,
+    /// Whether a click on the line opens something.
+    pub opens: bool,
+    /// The reason of the quiet thing a line that opens nothing leads to; its words are quiet too.
+    pub closed: Option<&'a str>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -103,7 +109,9 @@ fn link(
         true => middle + ASIDE,
         false => middle,
     };
-    let color = if edge.side == Side::Plain && !chosen {
+    let color = if edge.closed.is_some() {
+        theme::TEXT_DISABLED()
+    } else if edge.side == Side::Plain && !chosen {
         theme::TEXT_3()
     } else {
         ink
@@ -115,8 +123,17 @@ fn link(
         place.words(12.0, false),
         color,
     );
-    let response = ui.interact(rect, base.with(("link", index)), Sense::click());
     let name = format!("{} → {} · {}", from.id, to.id, edge.label);
+    let id = base.with(("link", index));
+    if !edge.opens {
+        let mut response = ui.interact(rect, id, Sense::hover());
+        if let Some(why) = edge.closed {
+            response = response.on_hover_text(why);
+        }
+        response.widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, &name));
+        return None;
+    }
+    let response = ui.interact(rect, id, Sense::click());
     response.widget_info(|| WidgetInfo::selected(egui::Role::Button, true, chosen, &name));
     let response = crate::widgets::reveal_focus(response);
     ring(ui, &response, 5);
@@ -132,7 +149,13 @@ fn thing(
 ) -> Option<egui::Id> {
     let at = place.at(node.at);
     let scale = place.scale();
-    let color = node.ink.color();
+    // A thing that opens nothing is quiet, cannot be reached and says why.
+    let opens = node.closed.is_none();
+    let color = if opens {
+        node.ink.color()
+    } else {
+        theme::TEXT_DISABLED()
+    };
     let (outer, share) = if chosen { (43.0, 0.12) } else { (32.0, 0.045) };
     let halo = if chosen { HALO + 7.0 } else { HALO };
     let painter = ui.painter();
@@ -151,7 +174,8 @@ fn thing(
         at + egui::vec2(0.0, 49.0 * scale),
         node.id,
         place.words(15.0, true),
-        color,
+        // The words stay readable on a quiet thing.
+        if opens { color } else { theme::TEXT_3() },
     );
     if !node.caption.is_empty() {
         let mut caption: String = node.caption.chars().take(CAPTION).collect();
@@ -163,20 +187,36 @@ fn thing(
             at + egui::vec2(0.0, 68.0 * scale),
             &caption,
             place.words(13.0, false),
-            theme::TEXT_2(),
+            if opens {
+                theme::TEXT_2()
+            } else {
+                theme::TEXT_3()
+            },
         );
     }
     let area = Rect::from_center_size(at, Vec2::splat(2.0 * 32.0 * scale));
-    let response = ui.interact(area, base.with(("thing", node.id)), Sense::click());
-    let response = if node.caption.chars().count() > CAPTION {
-        response.on_hover_text(node.caption)
+    let sense = if opens {
+        Sense::click()
     } else {
+        Sense::hover()
+    };
+    let response = ui.interact(area, base.with(("thing", node.id)), sense);
+    let cut = (node.caption.chars().count() > CAPTION).then_some(node.caption);
+    let hint: Vec<_> = [cut, node.closed].into_iter().flatten().collect();
+    let response = if hint.is_empty() {
         response
+    } else {
+        response.on_hover_text(hint.join("\n"))
     };
     let name = format!("{} {}", node.id, node.caption);
-    response
-        .widget_info(|| WidgetInfo::selected(egui::Role::Button, true, chosen, name.trim_end()));
-    let response = crate::widgets::reveal_focus(response);
+    let name = name.trim_end();
+    if !opens {
+        response.widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, name));
+        return None;
+    }
+    response.widget_info(|| WidgetInfo::selected(egui::Role::Button, true, chosen, name));
+    let response =
+        crate::widgets::reveal_focus(response).on_hover_cursor(egui::CursorIcon::PointingHand);
     if response.has_focus() || response.hovered() {
         ui.painter()
             .circle_stroke(at, halo * scale, Stroke::new(3.0 * scale, color));

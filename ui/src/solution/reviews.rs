@@ -14,6 +14,8 @@ pub(super) struct Reviews {
     cut: String,
     latest: bool,
     loaded: Option<Arc<ReviewPage>>,
+    /// A journal has just arrived and the window has not yet shown it.
+    show: bool,
 }
 pub(super) struct ReviewPage {
     /// Differs for every journal that was read.
@@ -110,7 +112,7 @@ impl Studio {
                     return;
                 };
                 let latest = self.reviews.latest;
-                self.reviews.loaded = None;
+                self.reviews.invalidate();
                 self.routes = Default::default();
                 self.run(move || {
                     let cut = cut
@@ -132,12 +134,19 @@ impl Studio {
         self.reviews.loaded = Some(Arc::from(page));
         self.settings = false;
         self.checks.shown = false;
+        // Over the inbox or the drafts the person stays where Setup was opened from.
+        self.reviews.show = self.board_shown();
     }
 }
 
 impl Reviews {
     pub fn invalidate(&mut self) {
         self.loaded = None;
+        self.show = false;
+    }
+    /// True once for each journal that arrived where the research window is in front.
+    pub(super) fn take_show(&mut self) -> bool {
+        std::mem::take(&mut self.show)
     }
     /// Zero when no journal is attached.
     pub fn serial(&self) -> u64 {

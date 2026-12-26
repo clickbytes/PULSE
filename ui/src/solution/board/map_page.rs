@@ -78,6 +78,13 @@ pub(super) fn written<'a>(
         .map(|(key, _)| key.as_str())
 }
 
+/// The page of what the claim tests; a hypothesis the history only names has none. The drawing
+/// and the summary both ask this.
+pub(super) fn tested_page(w: &SolutionView, experiment: &Experiment, id: &str) -> Option<Page> {
+    let record = written(w, experiment, id)?;
+    explorer::open_page(w, &TreeTarget::Document(record.to_owned()))
+}
+
 /// The name the history file gives the experiment, or else the lab's.
 fn experiment_id(experiment: &Experiment) -> &str {
     claim_compare::declared(experiment).map_or(&experiment.id, |record| &record.artifact_experiment)
@@ -129,10 +136,7 @@ fn around(
                 ui.label(l.t("tests", "testuje"));
                 ui.weak("→");
                 let words = format!("{} {target}", l.t("Hypothesis", "Hipoteza"));
-                let page = written(w, experiment, target).and_then(|record| {
-                    explorer::open_page(w, &TreeTarget::Document(record.to_owned()))
-                });
-                match page {
+                match tested_page(w, experiment, target) {
                     Some(page) => claim_compare::link(b, ui, &words, page),
                     None => {
                         ui.label(words);
