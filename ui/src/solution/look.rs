@@ -64,7 +64,7 @@ pub(super) use {
     card::{card, card_with_tools},
     empty::empty,
     formula::formula,
-    graph::{graph, graph_with_hints, Edge, Graph, Node, Picked, Side},
+    graph::{graph_with_hints, Edge, Graph, Node, Picked, Side},
     hairline::hairline,
     key_value::key_value,
     label::label,

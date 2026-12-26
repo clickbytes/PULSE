@@ -225,6 +225,10 @@ impl Panel {
     pub fn place(self) -> Place {
         self.spec().place
     }
+
+    pub fn icon(self) -> Icon {
+        self.spec().icon
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]

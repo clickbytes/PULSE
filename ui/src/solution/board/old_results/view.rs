@@ -63,7 +63,12 @@ pub(in crate::solution::board) fn section(b: &mut Board<'_>, ui: &mut Ui) {
             if let Some(task) = place.task {
                 let now = now(w, tasks, &all, task);
                 if name.is_none() && again(l, card, &now).is_ok() {
-                    name = Some(problems::name_field(ui, l, b.requester));
+                    // One field on the screen: the tree's, when it drew one.
+                    name = Some(if tree_has_name_field(ui) {
+                        typed_name(ui, b.requester)
+                    } else {
+                        problems::name_field(ui, l, b.requester)
+                    });
                 }
                 let name = name.as_deref().unwrap_or_default().trim();
                 actions(b, ui, card, task, &now, name);
@@ -76,6 +81,10 @@ pub(in crate::solution::board) fn section(b: &mut Board<'_>, ui: &mut Ui) {
 
 fn card_key(card: &Card<'_>) -> egui::Id {
     egui::Id::unique(("old-result-card", card.key()))
+}
+
+fn row_key(task: &str) -> egui::Id {
+    egui::Id::unique(("check-again-row", task))
 }
 
 /// The saved answer, the answer now, what is written and which files differ.
@@ -195,6 +204,24 @@ fn queue_button(
     queued
 }
 
+/// The pass in which the tree last drew the name field.
+fn tree_name_field() -> egui::Id {
+    egui::Id::unique("check-again-name-field")
+}
+
+/// A pass back counts too: the list may be drawn before the tree.
+fn tree_has_name_field(ui: &Ui) -> bool {
+    let pass = ui.ctx().cumulative_pass_nr();
+    ui.data(|data| data.get_temp::<u64>(tree_name_field()))
+        .is_some_and(|drawn| pass.saturating_sub(drawn) <= 1)
+}
+
+/// What `problems::name_field` holds, for a screen where its field is drawn elsewhere.
+fn typed_name(ui: &Ui, requester: &str) -> String {
+    ui.data(|data| data.get_temp(egui::Id::unique("workbench-actor")))
+        .unwrap_or_else(|| requester.to_owned())
+}
+
 /// Above the tree: each out-of-date check of the panel, with the button that queues it again or
 /// the reason there is none.
 pub(in crate::solution::board) fn check_again(
@@ -212,10 +239,12 @@ pub(in crate::solution::board) fn check_again(
     };
     let tasks = b.tasks.map_or(&[][..], |tasks| tasks.all());
     let all = cards(staleness);
-    // The value of the one name field (`problems::name_field`), which stands with the list below.
-    let name: String = ui
-        .data(|data| data.get_temp(egui::Id::unique("workbench-actor")))
-        .unwrap_or_else(|| b.requester.to_owned());
+    let queueable = outdated.iter().any(|id| {
+        let task = tasks.iter().find(|task| task.id == *id);
+        let card = all.iter().find(|card| card.owner == Owner::Task(id));
+        task.zip(card)
+            .is_some_and(|(task, card)| again(l, card, &now(w, tasks, &all, task)).is_ok())
+    });
     let (label, effect) = again_words(l);
     crate::solution::look::stack::words(ui, |ui| {
         if elsewhere > 0 {
@@ -227,6 +256,14 @@ pub(in crate::solution::board) fn check_again(
                 )
             ));
         }
+        // A button is never disabled for a name that has no field in sight.
+        let name = if queueable {
+            let pass = ui.ctx().cumulative_pass_nr();
+            ui.data_mut(|data| data.insert_temp(tree_name_field(), pass));
+            problems::name_field(ui, l, b.requester)
+        } else {
+            String::new()
+        };
         for id in outdated {
             let Some(task) = tasks.iter().find(|task| task.id == *id) else {
                 continue;
@@ -237,7 +274,8 @@ pub(in crate::solution::board) fn check_again(
                     let (rect, _) =
                         ui.allocate_exact_size(egui::vec2(15.0, 15.0), egui::Sense::hover());
                     sign::sign(ui, rect, sign::Sign::Warning, theme::AMBER());
-                    ui.strong(subject(l, w, &task.target).title);
+                    let title = egui::RichText::new(subject(l, w, &task.target).title).strong();
+                    widgets::anchor(ui, row_key(id), title, true);
                 });
                 let Some(card) = card else {
                     return;
@@ -246,7 +284,10 @@ pub(in crate::solution::board) fn check_again(
                 match again(l, card, &now(w, tasks, &all, task)) {
                     Ok(point) => {
                         let failed = ui.make_persistent_id("check-again-error");
-                        queue_button(b, ui, label, &point, name.trim(), failed);
+                        if queue_button(b, ui, label, &point, name.trim(), failed) {
+                            // The button goes once the check is stored; its row stays.
+                            widgets::refocus(ui, row_key(id));
+                        }
                         ui.weak(effect);
                         if let Some(error) = ui.data(|data| data.get_temp::<String>(failed)) {
                             ui.colored_label(theme::AMBER(), error);

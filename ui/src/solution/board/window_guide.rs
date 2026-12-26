@@ -131,7 +131,7 @@ fn draw(ui: &mut Ui, l: Lang, layout: &Layout) -> bool {
     );
     let commands = workbench_palette::shortcuts(l)
         .into_iter()
-        .map(|(title, shortcut)| [title, ui.ctx().format_shortcut(&shortcut)])
+        .map(|(title, shortcut)| [title, workbench_palette::keys_worded(ui.ctx(), &shortcut)])
         .collect::<Vec<_>>();
     table(
         ui,

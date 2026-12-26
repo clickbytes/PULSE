@@ -426,8 +426,8 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     }
     look::stack::words(ui, |ui| {
         ui.weak(l.t(
-            "No time is shown unless one is recorded. Reading and calculating come first, then records opened, then the check database, then the review journal. The check database records the order within a task, not between tasks.",
-            "Czas widać tylko tam, gdzie go zapisano. Najpierw odczyty i obliczenia, potem otwarte rekordy, baza sprawdzeń i dziennik ocen. Baza sprawdzeń zapisuje kolejność w obrębie zadania, nie między zadaniami.",
+            "No time is shown unless one is recorded. What is missing stands first, then the experiment files read, then the calculations, then the rest: the lab file, folders and notes, records opened, the check database and the review journal. The check database records the order within a task, not between tasks.",
+            "Czas widać tylko tam, gdzie go zapisano. Najpierw to, czego brakuje, potem odczytane pliki eksperymentów, potem obliczenia, a dalej reszta: plik labu, foldery i uwagi, otwarte rekordy, baza sprawdzeń i dziennik ocen. Baza sprawdzeń zapisuje kolejność w obrębie zadania, nie między zadaniami.",
         ))
     });
     look::stack::words(ui, |ui| {

@@ -264,7 +264,8 @@ fn height_of(items: &[Item]) -> f32 {
 /// Keeps a row for the strip where the part begins, so that the strip covers nothing.
 pub(super) fn room(ui: &mut Ui, l: Lang, part: PartId) -> Rect {
     let width = ui.available_width();
-    let height = height_of(&flow(ui, l, part, width - 2. * PAD));
+    // `strip` shrinks the row by a point on each side before it wraps the words.
+    let height = height_of(&flow(ui, l, part, width - 2. - 2. * PAD));
     ui.allocate_exact_size(vec2(width, height), Sense::hover())
         .0
 }

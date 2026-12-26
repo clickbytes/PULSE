@@ -181,9 +181,15 @@ pub(super) fn tab_label(l: Lang, w: &SolutionView, tabs: &[Page], tab: &Page) ->
         let shared = tabs
             .iter()
             .any(|other| other != tab && matches!(other, Page::ClaimCompare(_)));
+        // The page also counts local checks, which are not known here: only a history that lists
+        // the version just before is sure to name the same pair as the page.
         let versions = key.resolve(w).and_then(|experiment| {
-            let before = super::claim_compare::previous_revision(experiment, &[])?;
-            Some((before, experiment.evaluation.claim.revision))
+            let now = experiment.evaluation.claim.revision;
+            super::claim_compare::declared(experiment)?
+                .revision_history
+                .iter()
+                .any(|entry| entry.revision == now - 1)
+                .then_some((now - 1, now))
         });
         if let Some((before, now)) = versions.filter(|_| !shared) {
             let words = l.t("Compare version", "Porównanie wersji");

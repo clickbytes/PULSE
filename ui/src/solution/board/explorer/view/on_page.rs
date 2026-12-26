@@ -44,21 +44,13 @@ fn row(ui: &mut Ui, l: Lang, section: &Section) {
     }
 }
 
-/// Says so when the page names no part. Nothing while no page is drawn, and the empty pane only
-/// from the second pass without parts, so that it does not flash before a page has named them.
+/// Always there while a page is in front; an empty list says so. The tree is drawn before the
+/// page, so for one frame after a switch it still shows what the frame before showed.
 pub(super) fn show(ui: &mut Ui, l: Lang) {
-    let sections = page_sections::list(ui.ctx());
-    let quiet = egui::Id::unique("on-this-page-empty-since");
-    let pass = ui.ctx().cumulative_pass_nr();
-    if !sections.is_empty() || !page_sections::drawn(ui.ctx()) {
-        ui.data_mut(|data| data.remove_temp::<u64>(quiet));
-        if sections.is_empty() {
-            return;
-        }
-    } else if ui.data_mut(|data| *data.get_temp_mut_or(quiet, pass)) == pass {
-        ui.ctx().request_repaint();
+    if !page_sections::drawn(ui.ctx()) {
         return;
     }
+    let sections = page_sections::list(ui.ctx());
     let count = (!sections.is_empty()).then(|| sections.len().to_string());
     view_pane::show(
         ui,

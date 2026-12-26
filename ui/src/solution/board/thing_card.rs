@@ -110,10 +110,7 @@ fn card(
             (content.kind.to_owned(), title)
         }
         _ => match name {
-            Some(name) => (
-                format!("{} {}", content.kind, content.id),
-                name.to_owned(),
-            ),
+            Some(name) => (format!("{} {}", content.kind, content.id), name.to_owned()),
             None => (content.kind.to_owned(), content.id.clone()),
         },
     };

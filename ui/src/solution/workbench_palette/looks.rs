@@ -35,6 +35,9 @@ pub(super) fn row(action: &Action) -> (Icon, Ink) {
         Action::OpenDocument(_) => return kind_look(PageKind::Record),
         Action::OpenPoint(_) => return kind_look(PageKind::Data),
         Action::Part(_) => Icon::Evidence,
+        Action::Layout(LayoutCommand::Show(panel)) => panel.icon(),
+        Action::Layout(LayoutCommand::Toggle(Place::Right)) => Icon::Expand,
+        Action::Layout(LayoutCommand::Enlarge(_)) => Icon::Corners,
         Action::Layout(_) | Action::Split => Icon::Inspector,
         Action::ClosePage => Icon::Close,
         Action::OpenSelected | Action::PeekSelected => Icon::Open,
@@ -44,7 +47,7 @@ pub(super) fn row(action: &Action) -> (Icon, Ink) {
         Action::OpenSettings => Icon::Gear,
         Action::Back => Icon::Back,
         Action::Forward => Icon::Forward,
-        Action::Reload => Icon::Refresh,
+        Action::Reload => Icon::Play,
         Action::SeenChanges => Icon::Check,
     };
     (icon, Ink::Muted)

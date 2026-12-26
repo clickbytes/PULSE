@@ -1,6 +1,6 @@
 use super::*;
 use crate::solution::board::workbench::{ClaimKey, TreeTarget};
-use crate::solution::workbench_palette::{Action, Item, Shown};
+use crate::solution::workbench_palette::{command_shown, Action, Item, Shown};
 use pulse::command::ExperimentFocus;
 
 mod rows;
@@ -96,7 +96,7 @@ pub(in crate::solution::board) fn palette_items(
             detail: String::new(),
             aliases: kind.title(Lang(!l.0)).into(),
             action: Action::OpenPage(kind),
-            shown: None,
+            shown: page_shown(w, l, kind),
         })
         .collect();
     items.extend(
@@ -134,6 +134,13 @@ pub(in crate::solution::board) fn palette_items(
             shown: None,
         }
     }));
+    // The project in front, if one is: with nothing typed only its claim is offered to compare.
+    let front = w
+        .manifest
+        .nodes
+        .iter()
+        .find(|node| node.id == location.node && node.kind == Kind::Research)
+        .map(|node| node.id.as_str());
     for experiment in w.view.experiments.values() {
         let project = w
             .manifest
@@ -148,7 +155,7 @@ pub(in crate::solution::board) fn palette_items(
                 Some(stands) => format!("{detail} · {stands}"),
                 None => detail.clone(),
             };
-            let shown = rows::page(l, experiment, &page, project);
+            let mut shown = rows::page(l, experiment, &page);
             let mut aliases = format!("{} · {}", key.label(), page.kind().title(Lang(!l.0)));
             if let Some(shown) = &shown {
                 aliases = format!("{aliases} · {}", shown.label);
@@ -160,8 +167,27 @@ pub(in crate::solution::board) fn palette_items(
                 Page::Run(key, run) => Some(TreeTarget::Run(key.clone(), run.clone())),
                 _ => None,
             };
-            if let Some(name) = named.and_then(|target| explorer::naming(w, &target).name) {
+            let name = named.and_then(|target| explorer::naming(w, &target).name);
+            if let Some(name) = name {
                 aliases = format!("{aliases} · {name}");
+            }
+            let compares = matches!(page, Page::ClaimCompare(_) | Page::ClaimImpact(_));
+            let elsewhere = compares && front.is_some_and(|front| front != experiment.node);
+            // A first version has no words of its own to compare, and still has to be marked.
+            if elsewhere && shown.is_none() {
+                shown = Some(Shown {
+                    label: page.title(l, w),
+                    detail: detail.clone(),
+                    ..Default::default()
+                });
+            }
+            if let Some(shown) = &mut shown {
+                shown.project = Some(project.to_owned());
+                shown.name = name.map(str::to_owned);
+                shown.elsewhere = elsewhere;
+                if let Some(about) = command_shown(&Action::OpenProjected(page.clone()), "", l) {
+                    shown.about = about.about;
+                }
             }
             items.push(Item {
                 title: page.title(l, w),
@@ -192,17 +218,72 @@ pub(in crate::solution::board) fn palette_items(
         ("Settings", "Ustawienia", Action::OpenSettings),
         ("Check again", "Sprawdź ponownie", Action::Reload),
     ] {
+        let title = l.t(english, polish);
         items.push(Item {
-            title: l.t(english, polish).into(),
+            title: title.into(),
             detail: String::new(),
             aliases: l.t(polish, english).into(),
+            shown: command_shown(&action, title, l),
             action,
-            shown: None,
         });
     }
     // Stable: the order inside a group stays as pushed above.
     items.sort_by_key(|item| list_group(w, item));
+    name_project_of_twins(&mut items);
     items
+}
+
+/// The project stays on a row only when another row would read the same without it.
+fn name_project_of_twins(items: &mut [Item]) {
+    let reads = |shown: &Shown| (shown.label.clone(), shown.name.clone());
+    let mut count = std::collections::BTreeMap::new();
+    for shown in items.iter().filter_map(|item| item.shown.as_ref()) {
+        *count.entry(reads(shown)).or_insert(0) += 1;
+    }
+    for shown in items.iter_mut().filter_map(|item| item.shown.as_mut()) {
+        if count.get(&reads(shown)) == Some(&1) {
+            shown.project = None;
+        }
+    }
+}
+
+/// The second line of a page that stands in the list by its name, and Help's name as a question.
+fn page_shown(w: &SolutionView, l: Lang, kind: PageKind) -> Option<Shown> {
+    let mut label = kind.title(l).to_owned();
+    let detail = match kind {
+        PageKind::Start => l.t("start page", "strona startowa").to_owned(),
+        PageKind::Lab => {
+            let lab = w
+                .manifest
+                .nodes
+                .iter()
+                .find(|node| node.id == w.manifest.entry)
+                .map_or(w.manifest.lab_id.as_str(), |node| node.name.as_str());
+            let projects = w
+                .manifest
+                .nodes
+                .iter()
+                .filter(|node| node.kind == Kind::Research)
+                .count();
+            format!("{lab} · {}: {projects}", l.t("projects", "projekty"))
+        }
+        PageKind::Graph | PageKind::History | PageKind::Review => l.t("page", "strona").to_owned(),
+        PageKind::Help => {
+            label = l
+                .t(
+                    "What do these words mean? (Help)",
+                    "Co znaczą te słowa? (Pomoc)",
+                )
+                .to_owned();
+            String::new()
+        }
+        _ => return None,
+    };
+    Some(Shown {
+        label,
+        detail,
+        ..Default::default()
+    })
 }
 
 /// Where a row stands in the list before anything is typed: the things of the lab by kind, then

@@ -22,6 +22,8 @@ pub(super) struct Section {
 
 #[derive(Clone, Default)]
 struct Kept {
+    /// Whether any page was ever drawn: pass 0 alone does not say it.
+    seen: bool,
     pass: u64,
     found: Vec<Section>,
     wanted: Option<String>,
@@ -62,7 +64,8 @@ pub(super) fn primary<R>(ui: &mut Ui, page: impl FnOnce(&mut Ui) -> R) -> R {
     let ctx = ui.ctx().clone();
     let mut kept = read(&ctx);
     let before = std::mem::take(&mut kept.found);
-    let stale = kept.pass + 1 < ctx.cumulative_pass_nr();
+    let stale = !kept.seen || kept.pass + 1 < ctx.cumulative_pass_nr();
+    kept.seen = true;
     kept.pass = ctx.cumulative_pass_nr();
     kept.recording = true;
     write(&ctx, kept);
@@ -90,7 +93,7 @@ pub(super) fn list(ctx: &Context) -> Vec<Section> {
 /// Whether a page was drawn in this frame or the last, so that an empty list means no parts.
 pub(super) fn drawn(ctx: &Context) -> bool {
     let kept = read(ctx);
-    kept.pass > 0 && kept.pass + 1 >= ctx.cumulative_pass_nr()
+    kept.seen && kept.pass + 1 >= ctx.cumulative_pass_nr()
 }
 
 /// Scrolls the page to this heading when it is next drawn.

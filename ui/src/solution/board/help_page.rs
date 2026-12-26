@@ -192,7 +192,7 @@ fn draw(ui: &mut Ui, l: Lang, came: &Came, thing: Option<&str>) -> Option<(Ask, 
 
     section(ui, l.t("Keyboard shortcuts", "Skróty klawiszowe"));
     for (title, shortcut) in workbench_palette::shortcuts(l) {
-        let keys = ui.ctx().format_shortcut(&shortcut);
+        let keys = workbench_palette::keys_worded(ui.ctx(), &shortcut);
         entry(ui, &keys, &title, false);
     }
     asked

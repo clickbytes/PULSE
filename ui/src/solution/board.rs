@@ -176,23 +176,37 @@ pub(super) fn lab_checks(
     let line = review_queue::kept(ui, egui::Id::unique("lab-checks-line"), made, || {
         let scope = w.manifest.scope(&w.manifest.entry);
         let rows = checks_overview::collect(w, None, &scope, None);
-        (!rows.is_empty()).then(|| {
-            let mut words = checks_overview::counted_words(l, &rows);
-            // Only a saved check can be out of date: the rows the Checks panel marks.
-            let old = checks_overview::collect(w, tasks, &scope, staleness)
-                .iter()
-                .filter(|row| row.outdated)
-                .count();
-            if old > 0 {
-                words = format!("{words}, {old} {}", l.t("out of date", "nieaktualne"));
-            }
-            format!(
-                "{}: {words} · {}",
-                l.t("Lab checks", "Sprawdzenia laboratorium"),
+        // Only a saved check can be out of date: the rows the Checks panel marks.
+        let old = checks_overview::collect(w, tasks, &scope, staleness)
+            .iter()
+            .filter(|row| row.outdated)
+            .count();
+        let mut parts = Vec::new();
+        if !rows.is_empty() {
+            parts.push(format!(
+                "{} · {}",
+                checks_overview::counted_words(l, &rows),
                 l.t(
                     "from the files, not a saved run",
                     "z plików, nie z zapisanego przebiegu"
-                ),
+                )
+            ));
+        }
+        // After the words about the files, which do not hold for it.
+        if old > 0 {
+            parts.push(format!(
+                "{}: {old}",
+                l.t(
+                    "saved checks out of date",
+                    "nieaktualne zapisane sprawdzenia"
+                )
+            ));
+        }
+        (!parts.is_empty()).then(|| {
+            format!(
+                "{}: {}",
+                l.t("Lab checks", "Sprawdzenia laboratorium"),
+                parts.join(" · ")
             )
         })
     });
@@ -406,7 +420,19 @@ impl Studio {
             }
         }
         let tree_selection = workbench.segment.selection().cloned();
-        let tree_active = explorer::active_target(w, active_tab.as_ref(), &self.nav.current);
+        // A history page is about its experiment's claim, so the tree chooses the claim's row. Only
+        // the tree: saved places and pins keep following the experiment.
+        let history = match active_tab.as_ref() {
+            Some(Page::Workspace(PageKind::History, at)) => at
+                .experiment
+                .as_ref()
+                .and_then(|focus| w.view.experiments.get(&focus.id)),
+            _ => None,
+        };
+        let tree_active = history.map_or_else(
+            || explorer::active_target(w, active_tab.as_ref(), &self.nav.current),
+            |experiment| TreeTarget::Claim(workbench::ClaimKey::new(experiment)),
+        );
         if !palette.is_open()
             && workbench.preview.is_none()
             && state.search_keys(ui, narrow, &mut self.drawer, &mut window)
@@ -1598,15 +1624,24 @@ impl Studio {
         if palette.is_open() {
             if workbench.palette_items.is_empty() {
                 workbench.palette_items = pages::palette_items(w, l, &current, &selected);
-                for section in page_sections::list(ui.ctx()) {
-                    workbench.palette_items.push(workbench_palette::Item {
-                        title: section.title.clone(),
-                        detail: String::new(),
-                        aliases: String::new(),
-                        action: PaletteAction::Part(section.title),
-                        shown: None,
-                    });
+                let front = active_tab
+                    .clone()
+                    .unwrap_or_else(|| pages::native_page(&current));
+                let page = match &front {
+                    Page::Claim(key) => key.resolve(w).map(|experiment| {
+                        let alias = &experiment.evaluation.claim.alias;
+                        format!("{} {alias}", l.t("Claim", "Teza"))
+                    }),
+                    _ => None,
                 }
+                .unwrap_or_else(|| front.title(l, w));
+                workbench.palette_items.extend(workbench_palette::parts(
+                    l,
+                    &page,
+                    page_sections::list(ui.ctx())
+                        .into_iter()
+                        .map(|section| (section.title, section.icon)),
+                ));
                 if can_acknowledge_visit {
                     workbench.palette_items.push(workbench_palette::Item {
                         title: l
@@ -1617,7 +1652,11 @@ impl Studio {
                             .t("Widziałem te zmiany", "I have seen these changes")
                             .into(),
                         action: PaletteAction::SeenChanges,
-                        shown: None,
+                        shown: workbench_palette::command_shown(
+                            &PaletteAction::SeenChanges,
+                            l.t("I have seen these changes", "Widziałem te zmiany"),
+                            l,
+                        ),
                     });
                 }
             }

@@ -64,9 +64,7 @@ fn header(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment) {
     let title = look::text(title, 12.0, false).color(theme::TEXT_3());
     widgets::anchor(ui, heading(), title, true);
     let target = TreeTarget::Claim(ClaimKey::new(experiment));
-    let name = explorer::naming(w, &target)
-        .name
-        .unwrap_or(&claim.text);
+    let name = explorer::naming(w, &target).name.unwrap_or(&claim.text);
     let name = egui::RichText::new(name)
         .font(crate::fonts::sized(crate::fonts::Role::Title, 19.0))
         .color(theme::TEXT());

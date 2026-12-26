@@ -34,7 +34,9 @@ fn marked(
 
 /// One reason for the status. All carry the same mark: the words say which side each is on.
 fn reason(ui: &mut Ui, words: &str, origin: impl FnOnce(&mut Ui)) {
-    let mark = |ui: &mut Ui, rect: egui::Rect| crate::icons::paint(ui, Icon::Branch, rect, theme::TEXT_3());
+    let mark = |ui: &mut Ui, rect: egui::Rect| {
+        crate::icons::paint(ui, Icon::Branch, rect, theme::TEXT_3())
+    };
     marked(ui, mark, words, origin);
 }
 

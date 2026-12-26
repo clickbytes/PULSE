@@ -250,7 +250,7 @@ impl Studio {
         ui.separator();
         let items = [
             (
-                l.t("Split editor", "Podziel widok"),
+                l.t("Split the page in two", "Podziel stronę na dwie"),
                 "Ctrl+\\",
                 TopRequest::Split,
             ),

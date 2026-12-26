@@ -111,7 +111,10 @@ fn path(b: &Board<'_>, page: Option<&Page>) -> Option<String> {
             (Some(claim), version)
         }
         (Some(Page::ClaimCompare(key)), leaf) => match key.resolve(w).and_then(|experiment| {
-            let before = super::claim_compare::previous_revision(experiment, &[])?;
+            // With the local checks, as the page itself chooses the earlier version.
+            let tasks = b.tasks.map(|tasks| tasks.all()).unwrap_or_default();
+            let checks = super::claim_compare::checks(w, experiment, tasks);
+            let before = super::claim_compare::previous_revision(experiment, &checks)?;
             Some((before, &experiment.evaluation.claim))
         }) {
             Some((before, claim)) => (

@@ -36,8 +36,15 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
     let mut versions: Vec<_> = record.revision_history.iter().collect();
     versions.sort_by_key(|entry| std::cmp::Reverse(entry.revision));
     let count = versions.len().to_string();
-    let changed = claim_compare::previous_revision(experiment, &[])
+    let previous = claim_compare::previous_revision(experiment, &[]);
+    let changed = previous
         .and_then(|previous| claim_compare::contested_between(record, previous, claim.revision));
+    // Where the claim applies is named only when the two versions write it differently.
+    let scope = |revision: i64| {
+        let entry = versions.iter().find(|entry| entry.revision == revision)?;
+        Some(&entry.scope)
+    };
+    let narrowed = previous.and_then(scope) != scope(claim.revision);
     let title = format!(
         "{} {}",
         l.t("Versions of claim", "Wersje tezy"),
@@ -79,12 +86,13 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
             look::hairline(ui);
             if let Some(step) = changed.as_ref().filter(|_| current) {
                 look::pill(ui, &claim_page::changed_words(l, &step.id), Ink::Amber);
-                ui.label(format!(
-                    "{}, {} {}",
-                    l.t("where it applies", "gdzie obowiązuje"),
-                    l.t("version", "wersja"),
-                    entry.revision
-                ));
+                let version = format!("{} {}", l.t("version", "wersja"), entry.revision);
+                ui.label(if narrowed {
+                    let applies = l.t("where it applies", "gdzie obowiązuje");
+                    format!("{applies}, {version}")
+                } else {
+                    version
+                });
                 look::origin(
                     ui,
                     look::Origin::Declared,

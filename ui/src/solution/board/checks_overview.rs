@@ -590,7 +590,7 @@ fn declared_lines(b: &Board<'_>, rows: &[Row]) -> Vec<Declared> {
                 None,
             ));
         }
-        for record in record {
+        if let Some(record) = record {
             let target = format!("{}@{}", record.claim, claim.revision);
             for relation in record
                 .relations

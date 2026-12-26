@@ -270,6 +270,7 @@ fn tools(ui: &mut Ui, area: Rect, fit: &str, camera: &mut Camera) {
 }
 
 /// What was picked, with the id that gets the focus back.
+#[cfg(test)]
 pub(in crate::solution) fn graph(
     ui: &mut Ui,
     salt: &str,
