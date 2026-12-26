@@ -11,6 +11,21 @@ The numbers below are the rules of this check; "spec N" is the rule of the docum
     5 sizes      spec 5, 6  no written size of type, no written spacing above 2 px
     6 mono       spec 9     the monospace face only where MONO_ALLOWED says so
 
+From docs/UX-RESEARCH-PL.md, section 9:
+
+    7 line       a line of running text of a page holds at most 80 characters on average: the column
+                 page.reading over the size type.reading times the mean advance of Inter Regular in
+                 SAMPLE. It reads the two tokens only: not whether a sheet uses them, not kerning,
+                 not a box narrower than the column, not text in another language.
+    8 headings   for each selector of HEADINGS a sheet states more space above than below. It judges
+                 margins and, for a heading that no sheet gives a border, paddings, when both sides are
+                 written as px or a --space/--page token; 0 above and 0 below is a reset. Not seen:
+                 the gap of the parent, rules of other selectors that the cascade adds, calc(), the
+                 first child, padding inside a bordered head, and headings not listed in HEADINGS.
+    9 spacers    a Row with wrap holds no Spacer, also not through Switch, Repeat or Use. A count per
+                 file that may only go down (SPACER_CEILING). Not seen: a component picked by a
+                 template, and `when`: a conditional Spacer counts.
+
 Run:     python -m unittest tools/test_mockup_readable.py
 Report:  python tools/test_mockup_readable.py --report
 """
@@ -23,6 +38,9 @@ import sys
 import unittest
 from pathlib import Path
 from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from font_widths import mean_advance  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 FOLDER = ROOT / "design" / "mockup" / "workbench"
@@ -68,6 +86,28 @@ MONO_ALLOWED = (
     ("widgets/Formula.css", ".formula", "a formula is code"),
     ("widgets/parts/keys.css", "kbd", "a key of the keyboard, drawn as a key cap"),
 )
+
+# Rule 7: a fixed sample of ordinary English, and the face it is set in.
+SAMPLE = ("The claim holds for the samples that were measured, but two of the runs disagree with the limit that the "
+          "project declared. Nobody has repeated the second experiment with the newer calibration, so the result is "
+          "still open. Each number on this page leads to the record it comes from, and a value that is missing is "
+          "shown as missing rather than as zero. Read the limits before you rely on the answer, then decide what to "
+          "check next.")
+FONT = ROOT / "ui" / "assets" / "fonts" / "Inter-Regular.ttf"
+LINE_MAX = 80
+
+# Rule 8: what counts as a heading. The last compound of a selector must name one of these.
+HEADINGS = ("h1", "h2", "h3", ".label", ".section-title", ".card-head", ".dialog-head", ".hover-card-head",
+            ".peek-head", ".quick-fix-head", ".panel-head", ".side-panel-head", ".player-head", ".tree-card-head",
+            ".tree-card-label", ".panel-section", ".view-pane-head")
+
+# Rule 9: rows that wrap and hold a Spacer, per file under components/, as counted on 2026-12-26.
+# A number may only go down; a file that is not listed may hold none.
+SPACER_CEILING = {
+    "pages/claim.json": 3, "pages/compare.json": 2, "pages/lab.json": 1, "pages/project.json": 4,
+    "pages/review.json": 2, "pages/start.json": 3, "panels/details.json": 2, "panels/history.json": 1,
+    "panels/problems.json": 1, "panels/work.json": 1, "parts/change.json": 1, "parts/record.json": 1,
+}
 
 SPACING = re.compile(r"^(?:(?:padding|margin)(?:-[a-z-]+)?|(?:grid-)?(?:row-|column-)?gap)$")
 LENGTH = re.compile(r"(?<![\w.#-])-?(\d*\.?\d+)(px|rem|em|pt)\b")
@@ -354,13 +394,164 @@ def mono_violations(css: dict) -> list:
     return out
 
 
-RULES = {1: "surfaces", 2: "text contrast", 3: "hues", 4: "accent use", 5: "type and spacing sizes", 6: "monospace"}
+class MissingTokens(Exception):
+    pass
+
+
+def reading_measure(t: Tokens) -> tuple[float, float]:
+    """(size of the reading type, column of the reading page) in px."""
+    role, column = t.data.get("type", {}).get("reading"), t.data.get("page", {}).get("reading")
+    absent = [name for name, value in (("type.reading.size", role and role.get("size")),
+                                       ("page.reading", column)) if not value]
+    if absent:
+        raise MissingTokens(f"the theme has no token {' and no token '.join(absent)}")
+    return role["size"], column
+
+
+def characters_per_line(size: float, column: float, font: Path = FONT) -> float:
+    return column / (size * mean_advance(font, SAMPLE))
+
+
+def line_violations(t: Tokens) -> list:
+    try:
+        size, column = reading_measure(t)
+    except MissingTokens as gone:
+        return [token_violation(t, 7, f"{gone}; the line length cannot be checked", "page")]
+    count = characters_per_line(size, column)
+    if count <= LINE_MAX:
+        return []
+    return [token_violation(t, 7, f"{count:.1f} characters a line ({size} px type in {column} px), "
+                                  f"at most {LINE_MAX} allowed", "page", "reading")]
+
+
+def headings_of(selector: str) -> set:
+    """The names of HEADINGS that the last compound of the selector holds."""
+    last = re.split(r"[\s>+~]+", selector.strip())[-1]
+    return {name for name in HEADINGS
+            if re.search(("" if name.startswith(".") else r"(?<![\w.#-])") + re.escape(name) + r"(?![\w-])", last)}
+
+
+def pixels(value: str, t: Tokens) -> float | None:
+    """One written length in px, or None when the check cannot tell."""
+    name = re.fullmatch(r"var\(--space-([a-z]+)\)", value)
+    if name:
+        return t.data.get("space", {}).get(name[1])
+    name = re.fullmatch(r"var\(--page-(margin|gap)\)", value)
+    if name:
+        return t.data.get("page", {}).get(name[1])
+    number = re.fullmatch(r"(-?\d*\.?\d+)(px)?", value)
+    return float(number[1]) if number and (number[2] or float(number[1]) == 0) else None
+
+
+def sides(declarations: list, kind: str, t: Tokens) -> dict:
+    """'top'/'bottom' -> (px or None, line) as the declarations of one selector leave margin or padding."""
+    out: dict = {}
+    for d in declarations:
+        value = d.value.replace("!important", "").strip()
+        if d.prop == kind:
+            parts = re.findall(r"(?:[^\s()]|\((?:[^()]|\([^()]*\))*\))+", value)
+            if parts:
+                out["top"] = (pixels(parts[0], t), d.line)
+                out["bottom"] = (pixels(parts[2 if len(parts) > 2 else 0], t), d.line)
+        elif d.prop in (f"{kind}-top", f"{kind}-bottom"):
+            out[d.prop.rsplit("-", 1)[1]] = (pixels(value, t), d.line)
+    return out
+
+
+def heading_spaces(t: Tokens, css: dict) -> list:
+    """(file, selector, margin or padding, above, below, line) of every heading the check can judge."""
+    merged: dict = {}
+    boxed: set = set()  # a border given by any sheet makes the padding of that heading the inside of a box
+    for file, text in css.items():
+        for rule in parse(text):
+            border = any(d.prop in ("border", "border-top", "border-bottom") and d.value not in ("0", "none")
+                         for d in rule.declarations)
+            for selector in rule.selectors:
+                names = headings_of(selector)
+                if border:
+                    boxed |= names
+                if names and ":first-child" not in selector:
+                    merged.setdefault((file, selector), []).extend(rule.declarations)
+    out = []
+    for (file, selector), declarations in merged.items():
+        for kind in ("margin",) if headings_of(selector) & boxed else ("margin", "padding"):
+            got = sides(declarations, kind, t)
+            above, below = got.get("top", (None, 0)), got.get("bottom", (None, 0))
+            if above[0] is not None and below[0] is not None and not above[0] == below[0] == 0:
+                out.append((file, selector, kind, above[0], below[0], above[1]))
+    return out
+
+
+def heading_violations(t: Tokens, css: dict) -> list:
+    return [Violation(8, file, line, selector,
+                      f"{kind}: {above:g} px above the heading and {below:g} px below; above must be larger")
+            for file, selector, kind, above, below, line in heading_spaces(t, css) if above <= below]
+
+
+def components(folder: Path = FOLDER) -> dict:
+    """Path inside components/ -> the component file as data."""
+    root = folder / "components"
+    return {p.relative_to(root).as_posix(): json.loads(p.read_text(encoding="utf-8-sig"))
+            for p in sorted(root.glob("**/*.json"))}
+
+
+def holds_spacer(nodes, data: dict, by_id: dict, seen: frozenset = frozenset()) -> bool:
+    """Whether a Spacer comes to stand among these siblings; Switch, Repeat and Use draw no box."""
+    for node in nodes or []:
+        kind, props = node.get("type"), node.get("props", {})
+        if kind == "Spacer":
+            return True
+        inner, home = [], data
+        if kind == "Repeat":
+            inner = node.get("template", [])
+        elif kind == "Switch":
+            inner = [n for case in node.get("cases", {}).values() for n in case] + node.get("default", [])
+        elif kind == "Use":
+            key = ("part", props["part"]) if props.get("part") else ("component", props.get("component"))
+            if (data.get("id"), key) in seen:
+                continue
+            seen = seen | {(data.get("id"), key)}
+            if key[0] == "part":
+                inner = data.get("parts", {}).get(key[1], {}).get("view", [])
+            elif key[1] in by_id:
+                home = by_id[key[1]]
+                inner = home.get(props.get("slot") or "view", [])
+        if holds_spacer(inner, home, by_id, seen):
+            return True
+    return False
+
+
+def spacer_rows(files: dict) -> dict:
+    """File -> number of Rows with wrap that hold a Spacer; files with none are left out."""
+    by_id = {data.get("id"): data for data in files.values()}
+
+    def count(value, data: dict) -> int:
+        if isinstance(value, list):
+            return sum(count(v, data) for v in value)
+        if not isinstance(value, dict):
+            return 0
+        own = (value.get("type") == "Row" and value.get("props", {}).get("wrap") is True
+               and holds_spacer(value.get("children"), data, by_id))
+        return int(own) + sum(count(v, data) for v in value.values())
+
+    return {name: found for name, data in files.items() if (found := count(data, data))}
+
+
+def spacer_violations(files: dict, ceiling: dict = SPACER_CEILING) -> list:
+    return [Violation(9, f"components/{name}", 1, "", f"{found} wrapping rows hold a Spacer, "
+                                                     f"at most {ceiling.get(name, 0)} recorded")
+            for name, found in spacer_rows(files).items() if found > ceiling.get(name, 0)]
+
+
+RULES = {7: "line length", 8: "headings", 9: "spacers in wrapping rows", 1: "surfaces", 2: "text contrast", 3: "hues", 4: "accent use", 5: "type and spacing sizes", 6: "monospace"}
+RULES = dict(sorted(RULES.items()))
 
 
 def violations(folder: Path = FOLDER) -> list:
     t, css = tokens(folder), sheets(folder)
     return [*surface_violations(t), *text_violations(t), *hue_violations(t),
-            *accent_violations(t, css), *size_violations(css), *mono_violations(css)]
+            *accent_violations(t, css), *size_violations(css), *mono_violations(css),
+            *line_violations(t), *heading_violations(t, css), *spacer_violations(components(folder))]
 
 
 def report(found: list) -> str:
@@ -370,6 +561,21 @@ def report(found: list) -> str:
         mine = sorted((v for v in found if v.file == file), key=lambda v: (v.line, v.rule))
         out += ["", f"== {file} ({len(mine)})"] + [f"  {v}" for v in mine]
     return "\n".join(out) + "\n"
+
+
+def measures(folder: Path = FOLDER) -> str:
+    """What rules 7 and 9 count, also when nothing is violated."""
+    try:
+        size, column = reading_measure(tokens(folder))
+        line = f"{characters_per_line(size, column):.1f} characters ({size} px in {column} px)"
+    except MissingTokens as gone:
+        line = f"not measured: {gone}"
+    rows = spacer_rows(components(folder))
+    judged = heading_spaces(tokens(folder), sheets(folder))
+    out = ["", f"Line of running text: {line}", f"Headings judged: {len(judged)}"]
+    out += [f"  {file}  {selector}: {kind} {above:g} above, {below:g} below" for file, selector, kind, above, below, _ in judged]
+    out += [f"Wrapping rows with a Spacer: {sum(rows.values())}"]
+    return "\n".join(out + [f"  {name}: {found}" for name, found in rows.items()]) + "\n"
 
 
 # ---------------------------------------------------------------- tests of the theme
@@ -404,6 +610,19 @@ class ReadableTheme(unittest.TestCase):
 
     def test_rule_6_monospace(self) -> None:
         self.clean(mono_violations(self.sheets))
+
+    def test_rule_7_line_length(self) -> None:
+        try:
+            reading_measure(self.tokens)
+        except MissingTokens as gone:
+            self.skipTest(f"RULE 7 NOT CHECKED: {gone}")
+        self.clean(line_violations(self.tokens))
+
+    def test_rule_8_headings(self) -> None:
+        self.clean(heading_violations(self.tokens, self.sheets))
+
+    def test_rule_9_spacers_in_wrapping_rows(self) -> None:
+        self.clean(spacer_violations(components()))
 
 
 # ---------------------------------------------------------------- tests of the helpers
@@ -496,10 +715,56 @@ class Sheets(unittest.TestCase):
         self.assertEqual([(v.line, v.selector) for v in mono_violations(css)], [(3, "kbd"), (4, ".y")])
 
 
+class LinesHeadingsSpacers(unittest.TestCase):
+    def test_a_long_line(self) -> None:
+        wide = fake_tokens({}, type={"reading": {"size": 13}}, page={"reading": 820})
+        self.assertEqual([v.rule for v in line_violations(wide)], [7])
+        self.assertIn("characters a line", line_violations(wide)[0].found)
+        fine = fake_tokens({}, type={"reading": {"size": 17}}, page={"reading": 600})
+        self.assertEqual(line_violations(fine), [])
+        self.assertTrue(70 < characters_per_line(17, 600) <= LINE_MAX)
+
+    def test_missing_reading_tokens_are_reported(self) -> None:
+        found = line_violations(fake_tokens({}, type={}, page={}))
+        self.assertIn("type.reading.size", found[0].found)
+        self.assertIn("page.reading", found[0].found)
+
+    def test_font_widths(self) -> None:
+        self.assertTrue(350 <= len(SAMPLE) <= 450, len(SAMPLE))
+        self.assertLess(mean_advance(FONT, "iiii"), mean_advance(FONT, "mmmm"))
+        self.assertTrue(0.40 < mean_advance(FONT, SAMPLE) < 0.52)
+
+    def test_a_heading_with_more_room_below(self) -> None:
+        t = fake_tokens({}, space={"s": 8, "l": 16})
+        css = {"widgets/X.css": "h2 { margin: var(--space-s) 0 var(--space-l); }\n"
+                                ".card-head { padding-top: 4px; }\n.x .card-head { padding-bottom: 8px; }\n"
+                                ".label { margin: var(--space-l) 0 var(--space-s); }\n"
+                                ".label { margin-bottom: 16px; }\n"
+                                "h1, h3 { margin: 0; }\n.peek-head { padding: 4px; border-bottom: 1px solid red; }\n"
+                                ".card-header, .page h2 span { margin: 0 0 8px; }\n"
+                                ".y .peek-head { padding: 8px; }"}
+        self.assertEqual([v.selector for v in heading_violations(t, css)], ["h2", ".label"])
+
+    def test_a_spacer_in_a_wrapping_row(self) -> None:
+        spacer = {"type": "Spacer"}
+        row = lambda wrap, *children: {"type": "Row", "props": {"wrap": wrap}, "children": list(children)}
+        files = {
+            "a.json": {"id": "a", "view": [row(True, spacer), row(False, spacer), row(True, {"type": "Text"}),
+                                            row(True, {"type": "Repeat", "template": [spacer]}),
+                                            row(True, {"type": "Use", "props": {"part": "p"}}),
+                                            row(True, {"type": "Use", "props": {"component": "b"}})],
+                       "parts": {"p": {"view": [spacer]}}},
+            "b.json": {"id": "b", "view": [{"type": "Switch", "cases": {"k": [spacer]}}]},
+        }
+        self.assertEqual(spacer_rows(files), {"a.json": 4})
+        self.assertEqual([v.file for v in spacer_violations(files, {"a.json": 3})], ["components/a.json"])
+        self.assertEqual(spacer_violations(files, {"a.json": 4}), [])
+
+
 if __name__ == "__main__":
     if "--report" in sys.argv[1:]:
         sys.stdout.reconfigure(encoding="utf-8")
         found = violations()
-        print(report(found), end="")
+        print(report(found) + measures(), end="")
         sys.exit(1 if found else 0)
     unittest.main()
