@@ -1246,13 +1246,14 @@ fn a_cached_historical_correction_stays_with_its_record_during_the_next_load() {
     );
 }
 
-/// The id in its own cell of the Queue, in the bottom panel.
+/// The id in its own cell of the Queue, in the bottom panel. Details, which is drawn earlier and
+/// reaches as low, may name the same record, so the middle column bounds it on both sides.
 fn queue_cell(w: &Win, id: &str) -> egui::Pos2 {
     let below = at(w, "Panel tab · Queue").bottom();
-    let left = at(w, "Hide panel · Records").right();
+    let (left, right) = column(w);
     w.h.query_all_by_label(id)
         .map(|n| n.rect().center())
-        .find(|p| p.x > left && p.y > below)
+        .find(|p| p.x > left && p.x < right && p.y > below)
         .unwrap_or_else(|| panic!("no Queue row for {id}"))
 }
 
@@ -1269,9 +1270,11 @@ fn a_queue_row_previews_on_one_click_and_opens_a_tab_on_a_double_click() {
     w.key(Key::Enter);
     assert_eq!(tabs_of(&w, "Q-0001"), 0, "Enter keeps the preview");
 
-    let pos = queue_cell(&w, "Q-0002");
+    // The low panel draws only the rows in view; T-0001 is the other one that needs the author.
+    let pos = queue_cell(&w, "T-0001");
     double_click(&mut w, pos);
-    assert_eq!(tabs_of(&w, "Q-0002"), 1, "double click opens the tab");
+    assert_eq!(tabs_of(&w, "T-0001"), 1, "double click opens the tab");
+    assert_eq!(w.h.state().model.ui.selected.as_deref(), Some("T-0001"));
     assert_eq!(w.h.state().model.focus, Tab::Inspector);
 }
 
@@ -1345,7 +1348,8 @@ fn choosing_a_source_keeps_the_open_document() {
 fn a_double_click_on_the_lowest_visible_queue_row_opens_that_row() {
     // The lowest row is whole in some heights and cut by the edge in others.
     let mut cut = 0;
-    for height in (440..=560).step_by(8) {
+    // Heights at which the bottom panel still grows with the window and has room for a row.
+    for height in (520..=640).step_by(8) {
         cut += usize::from(double_click_the_lowest_queue_row(height as f32));
     }
     assert!(cut > 0, "some heights cut the lowest row");
@@ -1372,7 +1376,7 @@ fn double_click_the_lowest_queue_row(height: f32) -> bool {
             .expect("the status line")
             .rect()
             .top()
-            - 14.0;
+            - 18.0;
     let below = at(&w, "Panel tab · Queue").bottom();
     let left = at(&w, "Hide panel · Records").right();
     // A row is 31 px high; a row the edge cuts shows only its upper part.
@@ -1385,7 +1389,7 @@ fn double_click_the_lowest_queue_row(height: f32) -> bool {
                     .map(|n| n.rect().center())
                     .find(|p| p.x > left && p.y > below)?;
             let (top, bottom) = (c.y - ROW / 2.0, c.y + ROW / 2.0);
-            if top >= edge - 4.0 {
+            if top >= edge - 8.0 {
                 return None;
             }
             let shown_bottom = bottom.min(edge - 1.0);

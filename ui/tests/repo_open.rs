@@ -489,14 +489,24 @@ fn a_lab_path_typed_in_the_dialog_shows_the_lab_without_the_dialog() {
     w.h.run();
     let lab = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../docs/examples/solution/research.solution.json");
-    type_into(&mut w.h, "Path to a folder", &lab.display().to_string());
+    // Over a repository the field starts with its path, as in the old dialog: select it all first.
+    press(&mut w.h, "Path to a folder");
+    chord(&mut w.h, Modifiers::COMMAND, Key::A);
+    w.h.event(egui::Event::Text(lab.display().to_string()));
+    settle(&mut w.h);
+    assert_eq!(w.h.state().model.open_text, lab.display().to_string());
+    // Only the rail of the repository face has this; both faces have a "Records panel".
+    assert!(has(&w.h, "Projects (Ctrl+O)"));
     w.h.key_press(Key::Enter);
     // The lab is read on its own thread; a few frames are enough for the faces to change.
     for _ in 0..20 {
         w.h.step();
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert!(!has(&w.h, "Records panel"), "the research window");
+    assert!(
+        !has(&w.h, "Projects (Ctrl+O)"),
+        "the repository face is gone"
+    );
     assert!(has(&w.h, "More"));
     assert!(!w.h.state().model.open_dialog);
     assert!(!card_shown(&w.h));

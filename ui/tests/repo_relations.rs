@@ -178,46 +178,39 @@ fn the_legend_names_the_kinds_in_view() {
 
 #[test]
 fn a_wrapped_legend_is_shown_whole() {
+    // Every directory the core reads records from, and an id that no record has.
     let files = [
         (
             "claims/C-0001.md",
-            "---\nid: C-0001\nstatus: reported\nneeds: [Q-0001, E-0001, R-0001, D-0001, F-0001, S-0001, T-0001, Z-9999]\n---\n\n## Statement\n\nOne.\n",
+            "---\nid: C-0001\nstatus: reported\nneeds: [Q-0001, D-0001, T-0001, I-0001, S-0001, Z-9999]\n---\n\n## Statement\n\nOne.\n",
         ),
         (
             "questions/Q-0001.md",
             "---\nid: Q-0001\nstatus: open\n---\n\n## Statement\n\nx\n",
         ),
         (
-            "experiments/E-0001.md",
-            "---\nid: E-0001\nstatus: done\n---\n\n## Statement\n\nx\n",
-        ),
-        (
-            "runs/R-0001.md",
-            "---\nid: R-0001\nstatus: done\n---\n\n## Statement\n\nx\n",
-        ),
-        (
-            "datasets/D-0001.md",
-            "---\nid: D-0001\nstatus: done\n---\n\n## Statement\n\nx\n",
-        ),
-        (
-            "findings/F-0001.md",
-            "---\nid: F-0001\nstatus: reported\n---\n\n## Statement\n\nx\n",
-        ),
-        (
-            "sources/S-0001.md",
-            "---\nid: S-0001\nstatus: read\n---\n\n## Statement\n\nx\n",
+            "decisions/D-0001.md",
+            "---\nid: D-0001\nstatus: accepted\n---\n\n## Statement\n\nx\n",
         ),
         (
             "tasks/T-0001.md",
             "---\nid: T-0001\nstatus: open\n---\n\n## Statement\n\nx\n",
         ),
+        (
+            "iterations/I-0001.md",
+            "---\nid: I-0001\nstatus: done\n---\n\n## Statement\n\nx\n",
+        ),
+        (
+            "sources/S-0001.md",
+            "---\nid: S-0001\nstatus: read\n---\n\n## Statement\n\nx\n",
+        ),
     ];
-    let mut w = scratch(&files, egui::vec2(360.0, 800.0), "C-0001");
+    let mut w = scratch(&files, egui::vec2(320.0, 800.0), "C-0001");
     w.h.run();
     let mut kinds: Vec<String> = graph(&w).nodes.iter().map(|n| n.kind.clone()).collect();
     kinds.sort();
     kinds.dedup();
-    assert!(kinds.len() >= 5, "{kinds:?}");
+    assert_eq!(kinds.len(), 7, "{kinds:?}");
     let shown = painted(&w);
     let mut lines: Vec<f32> = kinds
         .iter()
@@ -344,7 +337,8 @@ fn the_header_counts_records_and_not_absent_ids() {
             "---\nid: S-0001\nstatus: read\nneeds: C-0001\n---\n\n## Statement\n\nA source.\n",
         ),
     ];
-    let w = scratch(&files, WIDE, "C-0001");
+    // Tall, so that the title under the lowest node is wholly inside the drawing.
+    let w = scratch(&files, egui::vec2(1280.0, 1100.0), "C-0001");
     assert_eq!((graph(&w).nodes.len(), graph(&w).records), (3, 2));
     assert!(w
         .h

@@ -96,7 +96,12 @@ fn a_record_without_changes_says_so() {
     let mut w = open(WIDE);
     w.select("S-0007");
     click(&mut w, "Panel tab · History");
-    assert!(inspector(&w).history.is_empty());
+    // Every record of the fixture has a change, so the answer is given without any.
+    let mut answer = inspector(&w);
+    answer.history.clear();
+    let key = (RevSpec::Head, "S-0007".to_owned());
+    w.h.state_mut().model.inspector = Some((key, Ok(answer)));
+    w.h.run();
     one_below(&w, "no status changes recorded");
     assert!(below(&w, "Timeline").is_empty());
     assert!(below(&w, "0 changes").is_empty());

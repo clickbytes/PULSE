@@ -103,8 +103,10 @@ pub(in crate::solution) fn tree_item(ui: &mut Ui, item: &TreeItem<'_>) -> (Respo
     let name = put(ui, name_left, y, name);
     if let Some(code) = item.code {
         let left = name.right() + CODE_GAP;
-        let width = (right - left).min(width_of(ui, code, font(CODE_TEXT, false)));
-        if width > 8.0 {
+        let whole = width_of(ui, code, font(CODE_TEXT, false));
+        let width = (right - left).min(whole);
+        // A cut code needs room for more than its ellipsis; a whole one is drawn however short.
+        if width > 8.0 || width >= whole {
             let code = cut(
                 ui,
                 code,

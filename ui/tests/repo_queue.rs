@@ -91,8 +91,33 @@ fn in_queue(w: &Win, label: &str) -> Rect {
         .unwrap_or_else(|| panic!("no {label} in the queue"))
 }
 
+/// The one thing called `label` inside the bottom panel. The same words stand elsewhere: in the
+/// top bar until it is redrawn (#54), and under "Knowledge" in the records panel, as low as the
+/// queue is.
+fn queue_node<'a>(w: &'a Win, label: &'a str) -> egui_kittest::Node<'a> {
+    let top = panel_top(w);
+    // From the first tab of the panel's head to the last of its tools.
+    let left = at(w, "Panel tab · Queue").left() - 20.0;
+    let right = at(w, "Hide panel · Queue").right();
+    let mut found = w.h.query_all_by_label(label).filter(|node| {
+        let rect = node.rect();
+        rect.top() > top && rect.left() >= left && rect.right() <= right + 20.0
+    });
+    let node = found
+        .next()
+        .unwrap_or_else(|| panic!("no {label} in the queue"));
+    assert!(found.next().is_none(), "two of {label} in the queue");
+    node
+}
+
+fn click_in_queue(w: &mut Win, label: &str) {
+    queue_node(w, label).click();
+    w.settle();
+    w.h.run();
+}
+
 fn on(w: &Win, label: &str) -> bool {
-    w.h.get_by_label(label).accesskit_node().toggled() == Some(Toggled::True)
+    queue_node(w, label).accesskit_node().toggled() == Some(Toggled::True)
 }
 
 fn press_at(w: &mut Win, pos: Pos2) {
@@ -193,7 +218,10 @@ fn unreadable_files_are_counted_and_listed_after_a_click() {
     // A line of the list names one file; the hover text holds both.
     let listed = |w: &Win, path: &str, other: &str| {
         w.h.query_all_by_label_contains(&format!("{path}: "))
-            .filter_map(|node| node.accesskit_node().label())
+            .filter_map(|node| {
+                let data = node.accesskit_node();
+                data.label().or_else(|| data.value())
+            })
             .any(|name| !name.contains(other))
     };
     assert!(w.has("2 files could not be read"));
@@ -323,12 +351,12 @@ fn the_keys_and_the_two_buttons_filter_the_queue() {
     assert!(on(&w, "Ready"));
     w.key(Key::E);
     assert!(!on(&w, "Ready"));
-    click(&mut w, "Needs author · 2");
+    click_in_queue(&mut w, "Needs author · 2");
     assert!(w.has("2 shown of 11"));
     assert!(w.h.state().model.ui.filter.only_author);
-    click(&mut w, "Needs author · 2");
+    click_in_queue(&mut w, "Needs author · 2");
     assert!(w.has("11 shown of 11"));
-    click(&mut w, "Ready");
+    click_in_queue(&mut w, "Ready");
     assert!(w.h.state().model.ui.filter.only_ready);
     assert!(on(&w, "Ready"));
 }

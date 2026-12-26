@@ -273,18 +273,20 @@ fn knowledge(ui: &mut Ui, state: &mut State, cx: &mut Cx<'_>) {
         return;
     }
     let base = cx.m.base.as_ref().map(|(_, answer)| answer);
-    let (author, ready) = match base {
-        Some(Ok(queue)) => (
-            queue
-                .rows
-                .iter()
-                .filter(|r| r.needs_author())
-                .count()
-                .to_string(),
-            queue.rows.iter().filter(|r| r.ready).count().to_string(),
-        ),
-        _ => ("?".to_string(), "?".to_string()),
+    let counts = match base {
+        Some(Ok(queue)) => Some((
+            queue.rows.iter().filter(|r| r.needs_author()).count(),
+            queue.rows.iter().filter(|r| r.ready).count(),
+        )),
+        _ => None,
     };
+    // In brackets, as a kind's count: the tree does not draw a code as narrow as one digit.
+    let words = |count: Option<usize>| match count {
+        Some(count) => format!("({count})"),
+        None => "(?)".to_string(),
+    };
+    let author = words(counts.map(|(author, _)| author));
+    let ready = words(counts.map(|(_, ready)| ready));
     let needs = l.t("Needs author", "Wymaga autora");
     tree_item(ui, &row(0, Icon::Target, Ink::Amber, needs, Some(&author)));
     let done = l.t("Ready", "Gotowe");

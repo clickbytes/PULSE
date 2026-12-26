@@ -20,12 +20,16 @@ fn edge(w: &Win) -> f32 {
     at(w, "Hide panel · Records").right() + 12.0
 }
 
+/// Whether `rect` lies in the left panel, under its head: the top bar names the repository too.
+fn in_left(w: &Win, rect: Rect) -> bool {
+    rect.center().x < edge(w) && rect.top() >= at(w, "Hide panel · Records").bottom()
+}
+
 /// Where the things called `label` stand in the left panel.
 fn found(w: &Win, label: &str) -> Vec<Rect> {
-    let edge = edge(w);
     w.h.query_all_by_label(label)
         .map(|node| node.rect())
-        .filter(|rect| rect.center().x < edge)
+        .filter(|rect| in_left(w, *rect))
         .collect()
 }
 
@@ -41,9 +45,8 @@ fn row(w: &Win, label: &str) -> Rect {
 
 /// Clicks the thing called `label` in the left panel.
 fn press(w: &mut Win, label: &str) {
-    let edge = edge(w);
     w.h.query_all_by_label(label)
-        .find(|node| node.rect().center().x < edge)
+        .find(|node| in_left(w, node.rect()))
         .unwrap_or_else(|| panic!("no {label:?} in the left panel"))
         .click();
     w.settle();
@@ -206,11 +209,11 @@ fn a_long_name_is_shortened_in_the_head_and_the_path_has_it_whole() {
     let long = "a-repository-folder-with-a-very-long-name-that-keeps-going-and-going-and-going";
     let (tmp, repo) = clone_bundle_as("half-life-3", long);
     let mut w = framed(tmp, repo);
-    let edge = edge(&w);
+    let tree = row(&w, "All records").top();
     let head =
         w.h.query_all_by_label_contains("a-repository")
             .map(|node| node.rect())
-            .find(|rect| rect.center().x < edge)
+            .find(|rect| in_left(&w, *rect) && rect.top() < tree)
             .expect("the head");
     assert!(!in_panel(&w, long), "shortened");
     assert!(painted(&w, head)
@@ -365,7 +368,7 @@ fn the_knowledge_rows_count_the_unfiltered_queue() {
     };
     for (label, count) in [("Needs author", author), ("Ready", ready)] {
         let words = painted(&w, row(&w, label));
-        assert!(words.contains(&count.to_string()), "{label}: {words:?}");
+        assert!(words.contains(&format!("({count})")), "{label}: {words:?}");
     }
     press(&mut w, "Knowledge");
     assert!(!in_panel(&w, "Needs author"));
@@ -379,7 +382,7 @@ fn the_knowledge_rows_count_the_unfiltered_queue() {
     assert!(in_panel(&w, "no count today"));
     for label in ["Needs author", "Ready"] {
         let words = painted(&w, row(&w, label));
-        assert!(words.contains(&"?".to_string()), "{label}: {words:?}");
+        assert!(words.contains(&"(?)".to_string()), "{label}: {words:?}");
     }
 }
 
