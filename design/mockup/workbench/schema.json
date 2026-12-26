@@ -484,7 +484,7 @@
     "tokens": {
       "description": "theme/tokens.json",
       "type": "object",
-      "required": ["doc", "colors", "type", "space", "page", "rows", "tones", "kinds", "marks", "origins"],
+      "required": ["doc", "colors", "type", "space", "page", "rows", "controls", "tones", "kinds", "marks", "origins"],
       "additionalProperties": false,
       "properties": {
         "$schema": { "type": "string" },
@@ -516,15 +516,21 @@
         },
         "page": {
           "type": "object",
-          "required": ["doc", "column", "reading", "margin", "gap"],
+          "required": ["doc", "column", "reading", "margin", "gap", "beside", "beside_gap", "beside_from"],
           "additionalProperties": false,
-          "properties": { "doc": { "type": "string", "pattern": "\\S" }, "column": { "type": "integer" }, "reading": { "type": "integer" }, "margin": { "type": "integer" }, "gap": { "type": "integer" } }
+          "properties": { "doc": { "type": "string", "pattern": "\\S" }, "column": { "type": "integer" }, "reading": { "type": "integer" }, "margin": { "type": "integer" }, "gap": { "type": "integer" }, "beside": { "type": "integer" }, "beside_gap": { "type": "integer" }, "beside_from": { "type": "integer" } }
         },
         "rows": {
           "type": "object",
           "required": ["doc", "list", "table"],
           "additionalProperties": false,
           "properties": { "doc": { "type": "string", "pattern": "\\S" }, "list": { "type": "integer" }, "table": { "type": "integer" } }
+        },
+        "controls": {
+          "type": "object",
+          "required": ["doc", "compact", "control", "item", "target"],
+          "additionalProperties": false,
+          "properties": { "doc": { "type": "string", "pattern": "\\S" }, "compact": { "type": "integer" }, "control": { "type": "integer" }, "item": { "type": "integer" }, "target": { "type": "integer" } }
         },
         "tones": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } },
         "kinds": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\S" } },

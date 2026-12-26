@@ -157,7 +157,7 @@ def variables(tokens: dict) -> dict:
     """The CSS variable of every colour and measure of theme/tokens.json, without the two dashes.
 
     A colour is --<name>. A measure is --type-<role>-<size|line|weight|strong|spacing|case>,
-    --space-<name>, --page-<name> or --row-<name>.
+    --space-<name>, --page-<name>, --row-<name> or --control-<name>.
     """
     out = {name: c["value"] for name, c in tokens["colors"].items()}
     for role, parts in tokens.get("type", {}).items():
@@ -168,7 +168,7 @@ def variables(tokens: dict) -> dict:
                 out[f"type-{role}-case"] = "uppercase" if value else "none"
             else:
                 out[f"type-{role}-{part}"] = str(value) if part in ("weight", "strong") else f"{value}px"
-    for group, prefix in (("space", "space"), ("page", "page"), ("rows", "row")):
+    for group, prefix in (("space", "space"), ("page", "page"), ("rows", "row"), ("controls", "control")):
         out.update({f"{prefix}-{name}": f"{value}px" for name, value in tokens.get(group, {}).items() if name != "doc"})
     return out
 
