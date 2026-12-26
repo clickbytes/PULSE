@@ -10,6 +10,6 @@ export default function Segmented(cx) {
       el('input', { type: 'checkbox', checked: !!now[o.value], onchange: (e) => cx.change('value', { ...now, [o.value]: e.target.checked }) }),
       el('span', null, cx.fill(o.label)))));
   }
-  return el('div', { class: 'segmented' }, cx.raw('options').map((o) =>
-    el('button', { type: 'button', class: o.value === now ? 'on' : null, onclick: () => cx.change('value', o.value) }, cx.fill(o.label))));
+  return el('div', { class: 'segmented', role: 'group' }, cx.raw('options').map((o) =>
+    el('button', { type: 'button', class: o.value === now ? 'on' : null, 'aria-pressed': String(o.value === now), onclick: () => cx.change('value', o.value) }, cx.fill(o.label))));
 }
