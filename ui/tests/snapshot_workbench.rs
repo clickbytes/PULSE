@@ -65,15 +65,9 @@ fn snapshot_workbench_needs_attention() {
 fn snapshot_workbench_point_trust() {
     let mut h = demo();
     open_point(&mut h);
-    // The part starts folded; the head in Details, the rightmost one, opens it.
-    let head = "Can I rely on this?";
-    expect(&mut h, head);
-    h.query_all_by_label(head)
-        .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
-        .unwrap()
-        .focus();
-    h.run();
-    press(&mut h, Modifiers::NONE, Key::Enter);
+    // "About this item" starts open and "Can I rely on this?" folded; each head turns its part.
+    toggle_in_details(&mut h, "About this item");
+    toggle_in_details(&mut h, "Can I rely on this?");
     expect(&mut h, "How many measurements?");
     capture_workbench(&mut h, "workbench_point_trust_1440");
 }
@@ -109,6 +103,7 @@ fn snapshot_workbench_narrow_impact() {
 fn snapshot_workbench_review() {
     let p = proposal("review", false);
     let mut h = open(&p.mapping, WIDE, "Palette");
+    open_claim(&mut h);
     open_review(&mut h, &p.database);
     capture_workbench(&mut h, "workbench_review_1440");
 }
@@ -117,7 +112,9 @@ fn snapshot_workbench_review() {
 fn snapshot_workbench_review_filled() {
     let p = proposal("review-filled", false);
     let mut h = open(&p.mapping, WIDE, "Palette");
+    open_claim(&mut h);
     open_review(&mut h, &p.database);
+    hide_bottom_panel(&mut h);
     for choice in [
         "the original data",
         "the calculation",
@@ -131,6 +128,7 @@ fn snapshot_workbench_review_filled() {
         "Why? (required)",
         "Point S013 is above the declared limit.",
     );
+    scroll_page_to_top(&mut h);
     capture_workbench(&mut h, "workbench_review_filled_1440");
 }
 
@@ -150,6 +148,8 @@ fn snapshot_workbench_claim_history() {
     open_claim(&mut h);
     activate(&mut h, "History of this claim");
     expect(&mut h, "Steps in the order of the file");
+    press(&mut h, Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::G);
+    expect(&mut h, "What changed");
     capture_workbench(&mut h, "workbench_claim_history_1440");
 }
 
@@ -183,6 +183,20 @@ fn snapshot_workbench_stale() {
     capture_workbench(&mut h, "workbench_stale_1440");
 }
 
+/// The data changed and the history file still reads: the claim keeps what its history says.
+#[test]
+fn snapshot_workbench_state_stale() {
+    let p = proposal("state-stale", true);
+    let lab = change_data_keeping_history(&p.data);
+    let mut h = open_file(&lab, &p.mapping, WIDE, "Palette");
+    load_tasks(&mut h, &p.database);
+    show_panel(&mut h, "Checks");
+    show_panel(&mut h, "Check results");
+    expect(&mut h, "Out of date");
+    assert!(!has(&h, "The history file could not be read"));
+    capture_workbench(&mut h, "workbench_state_stale_1440");
+}
+
 #[test]
 fn snapshot_workbench_lab() {
     let mut h = demo();
@@ -195,6 +209,7 @@ fn snapshot_workbench_lab() {
 fn snapshot_workbench_project_seed() {
     let mut h = demo();
     open_project(&mut h, 0);
+    hide_bottom_panel(&mut h);
     capture_workbench(&mut h, "workbench_project_seed_1440");
 }
 
@@ -202,6 +217,9 @@ fn snapshot_workbench_project_seed() {
 fn snapshot_workbench_project_synapse() {
     let mut h = demo();
     open_project(&mut h, 1);
+    click(&mut h, "Collapse SEED");
+    expect(&mut h, "Collapse SYNAPSE");
+    hide_bottom_panel(&mut h);
     capture_workbench(&mut h, "workbench_project_synapse_1440");
 }
 
@@ -216,19 +234,43 @@ fn snapshot_workbench_project_unmapped() {
     capture_workbench(&mut h, "workbench_project_unmapped_1440");
 }
 
+/// The folder of SYNAPSE is set and no longer there.
+#[test]
+fn snapshot_workbench_state_missing() {
+    let mut mapping = demo_mapping();
+    // Inside the checkout, so that the picture shows it without the folder of this computer.
+    mapping.get_mut("synapse-data").unwrap().path = root().join("fixtures/synapse-moved-away");
+    let mut h = open(&mapping, WIDE, "1 of 2 folders found");
+    click(&mut h, "Research");
+    open_project(&mut h, 1);
+    click(&mut h, "Collapse SEED");
+    if has(&h, "Expand SYNAPSE") {
+        click(&mut h, "Expand SYNAPSE");
+    }
+    hide_bottom_panel(&mut h);
+    focus_tree_row(&mut h, "synapse-data");
+    expect(&mut h, "Find the folder…");
+    capture_workbench(&mut h, "workbench_state_missing_1440");
+}
+
 #[test]
 fn snapshot_workbench_followups() {
     let mut h = demo();
     palette(&mut h, "Experiments side by side");
     expect(&mut h, "example");
+    show_panel(&mut h, "AI at work");
+    expect(&mut h, "Compare the experiments");
+    focus_tree_row(&mut h, "seed-grid");
     capture_workbench(&mut h, "workbench_followups_1440");
 }
 
 #[test]
 fn snapshot_workbench_framework() {
     let mut h = demo();
+    open_claim(&mut h);
     palette(&mut h, "How the window is built");
     expect(&mut h, "Contexts");
+    hide_bottom_panel(&mut h);
     capture_workbench(&mut h, "workbench_framework_1440");
 }
 
@@ -274,6 +316,7 @@ fn snapshot_workbench_palette_parts() {
 #[test]
 fn snapshot_workbench_help() {
     let mut h = demo();
+    open_claim(&mut h);
     press(&mut h, Modifiers::NONE, Key::F1);
     expect(&mut h, "What do these words mean?");
     capture_workbench(&mut h, "workbench_help_1440");
@@ -306,6 +349,22 @@ fn snapshot_workbench_hover() {
     h.snapshot("workbench_hover_1440");
 }
 
+/// The first screen of the claim with the bottom panel open and the card of the result that
+/// disagrees, rested on in the tree: no reference to it stands on this screen of the page.
+#[test]
+fn snapshot_workbench_state_hover() {
+    let mut h = demo();
+    open_claim(&mut h);
+    let at = tree_buttons(&h, "F-057")
+        .next()
+        .expect("F-057 tree row")
+        .rect()
+        .center();
+    rest_on(&mut h, at);
+    assert!(has(&h, "Exact words"), "no card under the pointer");
+    h.snapshot("workbench_state_hover_1440");
+}
+
 #[test]
 fn snapshot_workbench_tree_card() {
     let mut h = demo();
@@ -330,18 +389,48 @@ fn snapshot_workbench_start() {
     expect(&mut h, "Continue where you left off");
     press(&mut h, Modifiers::NONE, Key::Escape);
     expect(&mut h, "Continue where you left off");
+    seed_claim(&h).focus();
+    settle(&mut h);
     capture_workbench(&mut h, "workbench_start_1440");
+}
+
+/// The start page with the project SEED picked and what changed beside it.
+#[test]
+fn snapshot_workbench_morning() {
+    let mut h = demo();
+    click(&mut h, "Open start page");
+    expect(&mut h, "Continue where you left off");
+    press(&mut h, Modifiers::NONE, Key::Escape);
+    focus_tree_row(&mut h, "SEED");
+    press(&mut h, Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::G);
+    expect(&mut h, "What changed");
+    capture_workbench(&mut h, "workbench_morning_1440");
+}
+
+/// The data set, with what its description file says about the columns.
+#[test]
+fn snapshot_workbench_datatype() {
+    let mapping = described_seed("datatype");
+    let mut h = open(&mapping, WIDE, "Palette");
+    focus_tree_row(&mut h, "D-031@1");
+    press(&mut h, Modifiers::NONE, Key::Enter);
+    activate(&mut h, "About this data");
+    expect(&mut h, "Declared data schema");
+    hide_bottom_panel(&mut h);
+    capture_workbench(&mut h, "workbench_datatype_1440");
 }
 
 #[test]
 fn snapshot_workbench_peek() {
     let mut h = demo();
     open_point(&mut h);
-    seed_claim(&h).focus();
-    settle(&mut h);
-    press(&mut h, Modifiers::ALT, Key::F12);
-    expect(&mut h, "Quick look");
-    h.snapshot("workbench_peek_1440");
+    // From the card of the tree row: the point stays selected and in Details.
+    let at = seed_claim(&h).rect().center();
+    rest_on(&mut h, at);
+    h.get_by_label("Quick look").click();
+    h.run();
+    expect(&mut h, "Close quick look");
+    capture_workbench(&mut h, "workbench_peek_1440");
 }
 
 /// The claim's map: the program opens it from "Where is this used?".
@@ -386,8 +475,11 @@ fn snapshot_workbench_tasks() {
 fn snapshot_workbench_review_reason() {
     let p = proposal("reason", false);
     let mut h = open(&p.mapping, WIDE, "Palette");
+    open_claim(&mut h);
     open_review(&mut h, &p.database);
+    hide_bottom_panel(&mut h);
     type_into(&mut h, "Why?", "Point S013 is above the declared limit.");
+    scroll_page_to_top(&mut h);
     capture_workbench(&mut h, "workbench_review_reason_1440");
 }
 
@@ -395,6 +487,7 @@ fn snapshot_workbench_review_reason() {
 fn snapshot_workbench_review_raw() {
     let p = proposal("raw", false);
     let mut h = open(&p.mapping, WIDE, "Palette");
+    open_claim(&mut h);
     open_review(&mut h, &p.database);
     activate(&mut h, "Original data");
     capture_workbench(&mut h, "workbench_review_raw_1440");
@@ -404,6 +497,7 @@ fn snapshot_workbench_review_raw() {
 fn snapshot_workbench_review_audit() {
     let p = proposal("audit", false);
     let mut h = open(&p.mapping, WIDE, "Palette");
+    open_claim(&mut h);
     open_review(&mut h, &p.database);
     activate(&mut h, "Change log");
     capture_workbench(&mut h, "workbench_review_audit_1440");
@@ -418,6 +512,8 @@ fn snapshot_workbench_independence() {
     settle(&mut h);
     press(&mut h, Modifiers::NONE, Key::Enter);
     expect(&mut h, "Declared finding");
+    toggle_in_details(&mut h, "Can I rely on this?");
+    expect(&mut h, "from the records");
     capture_workbench(&mut h, "workbench_independence_1440");
 }
 
@@ -457,6 +553,7 @@ fn snapshot_workbench_files() {
     let mut h = demo();
     open_claim(&mut h);
     click(&mut h, "Files");
+    click(&mut h, "Expand SYNAPSE");
     focus_tree_row(&mut h, "seed.csv");
     capture_workbench(&mut h, "workbench_files_1440");
 }
@@ -473,5 +570,8 @@ fn snapshot_workbench_steer() {
     );
     activate(&mut h, "Save note and show proposal");
     expect(&mut h, "Your note");
+    show_panel(&mut h, "AI at work");
+    expect(&mut h, "Compare the experiments");
+    focus_tree_row(&mut h, "seed-grid");
     capture_workbench(&mut h, "workbench_steer_1440");
 }

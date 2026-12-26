@@ -83,11 +83,20 @@ pub fn open(mapping: &Mapping, size: egui::Vec2, ready: &str) -> WorkbenchWindow
 
 /// One of the labs in `docs/examples/experiments`.
 pub fn open_lab(lab: &str, mapping: &Mapping, size: egui::Vec2, ready: &str) -> WorkbenchWindow {
-    let manifest = lab_file(lab);
+    open_file(&lab_file(lab), mapping, size, ready)
+}
+
+/// A lab file that lies anywhere, as a changed copy does.
+pub fn open_file(
+    manifest: &Path,
+    mapping: &Mapping,
+    size: egui::Vec2,
+    ready: &str,
+) -> WorkbenchWindow {
     let map = tempfile::NamedTempFile::new().unwrap();
     serde_json::to_writer(map.as_file(), mapping).unwrap();
     let mut app = PulseApp::new(None);
-    app.open_solution(&manifest, map.path());
+    app.open_solution(manifest, map.path());
     let mut h = Harness::builder()
         .with_size(size)
         .with_step_dt(1.0 / 60.0)
@@ -274,6 +283,35 @@ pub fn open_point(h: &mut WorkbenchWindow) {
     // "Can I rely on this?" starts folded: a picture of its answers opens it first.
 }
 
+/// The person closes the bottom panel, which stands open on "Needs attention" at the start.
+pub fn hide_bottom_panel(h: &mut WorkbenchWindow) {
+    click(h, "Hide panel · Needs attention");
+}
+
+/// Folds or unfolds a part of Details by its head; a page may hold the same head further left.
+pub fn toggle_in_details(h: &mut WorkbenchWindow, head: &str) {
+    expect(h, head);
+    h.query_all_by_label(head)
+        .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .unwrap()
+        .focus();
+    h.run();
+    press(h, Modifiers::NONE, Key::Enter);
+}
+
+/// Turns the wheel over the page until it stands at its top again.
+pub fn scroll_page_to_top(h: &mut WorkbenchWindow) {
+    h.event(egui::Event::PointerMoved(egui::pos2(720., 400.)));
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0., 10_000.),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    });
+    settle(h);
+}
+
 pub fn capture_workbench(h: &mut WorkbenchWindow, name: &str) {
     h.event(egui::Event::PointerGone);
     h.run();
@@ -297,7 +335,8 @@ pub struct Proposal {
     pub data: PathBuf,
 }
 
-pub fn proposal(name: &str, copy_seed: bool) -> Proposal {
+/// An empty folder of one test, the same on every run.
+fn fresh_folder(name: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("pulse-pictures")
         .join(name);
@@ -305,15 +344,57 @@ pub fn proposal(name: &str, copy_seed: bool) -> Proposal {
         fs::remove_dir_all(&dir).unwrap();
     }
     fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// A copy of the SEED data in `data`, which the mapping then names instead of the fixture.
+fn copy_of_seed(data: &Path, mapping: &mut Mapping) {
+    fs::create_dir(data).unwrap();
+    for entry in fs::read_dir(root().join("fixtures/seed")).unwrap() {
+        let entry = entry.unwrap();
+        fs::copy(entry.path(), data.join(entry.file_name())).unwrap();
+    }
+    mapping.get_mut("seed-data").unwrap().path = data.to_owned();
+}
+
+fn bare_digest(path: &Path) -> String {
+    let full = digest(&fs::read(path).unwrap());
+    full.rsplit(':').next().unwrap().to_owned()
+}
+
+/// The demo lab's data with a description of its columns beside the CSV.
+pub fn described_seed(name: &str) -> Mapping {
+    let data = fresh_folder(name).join("seed");
+    let mut mapping = demo_mapping();
+    copy_of_seed(&data, &mut mapping);
+    let description = serde_json::json!({
+        "pulse": "data-v1",
+        "name": "seed",
+        "title": "Scan over a grid",
+        "path": "seed.csv",
+        "format": "csv",
+        "hash": format!("sha256:{}", bare_digest(&data.join("seed.csv"))),
+        "schema": {
+            "fields": [
+                {"name": "id", "type": "string", "title": "name of the point"},
+                {"name": "s", "type": "number", "unit": "1", "title": "scan parameter"},
+                {"name": "observed", "type": "number", "unit": "1", "title": "measured value"},
+                {"name": "grid", "type": "string", "title": "which grid the point belongs to"}
+            ],
+            "missingValues": [""]
+        },
+        "shape": {"kind": "series", "x": "s", "y": ["observed"], "group": "grid"}
+    });
+    fs::write(data.join("seed.data.json"), description.to_string()).unwrap();
+    mapping
+}
+
+pub fn proposal(name: &str, copy_seed: bool) -> Proposal {
+    let dir = fresh_folder(name);
     let mut mapping = demo_mapping();
     let data = dir.join("seed");
     if copy_seed {
-        fs::create_dir(&data).unwrap();
-        for entry in fs::read_dir(root().join("fixtures/seed")).unwrap() {
-            let entry = entry.unwrap();
-            fs::copy(entry.path(), data.join(entry.file_name())).unwrap();
-        }
-        mapping.get_mut("seed-data").unwrap().path = data.clone();
+        copy_of_seed(&data, &mut mapping);
     }
     let manifest = lab_file("history.solution.json");
     let workspace = Workspace::load(fs::read_to_string(manifest).unwrap(), &mapping).unwrap();
@@ -367,6 +448,26 @@ pub fn change_data(data: &Path) {
         "S013,0.0125,1.0176413437983374,fine",
     );
     replace(&data.join("manifest.json"), &before, &bare());
+}
+
+/// `change_data`, and a copy of the lab file that pins the changed files, so that the history
+/// file stays readable. Returns that copy.
+pub fn change_data_keeping_history(data: &Path) -> PathBuf {
+    let pinned = [data.join("manifest.json"), data.join("seed.csv")];
+    let before = pinned.each_ref().map(|path| bare_digest(path));
+    change_data(data);
+    let mut text = fs::read_to_string(lab_file("history.solution.json")).unwrap();
+    for (path, old) in pinned.iter().zip(before) {
+        assert!(
+            text.contains(&old),
+            "the lab does not pin {}",
+            path.display()
+        );
+        text = text.replace(&old, &bare_digest(path));
+    }
+    let copy = data.with_file_name("history.solution.json");
+    fs::write(&copy, text).unwrap();
+    copy
 }
 
 pub fn load_tasks(h: &mut WorkbenchWindow, database: &Path) {
