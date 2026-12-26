@@ -14,6 +14,7 @@
     "items": [
       {
         "id": "ch1",
+        "short": "Claim C-017 is now challenged (it was supported)",
         "kind": "change",
         "icon": "alert",
         "text": "Claim C-017 is now challenged (it was supported)",
@@ -25,6 +26,7 @@
       },
       {
         "id": "ch2",
+        "short": "Run RUN-041 was added: 17 points on the fine grid",
         "kind": "change",
         "icon": "play",
         "text": "Run RUN-041 was added: 17 points on the fine grid",
@@ -36,6 +38,7 @@
       },
       {
         "id": "ch3",
+        "short": "Result F-057 disagrees with claim C-017",
         "kind": "change",
         "icon": "link",
         "text": "Result F-057 disagrees with claim C-017",
@@ -47,6 +50,7 @@
       },
       {
         "id": "ch4",
+        "short": "Point S013 is over the limit", "mark": "decision",
         "kind": "problem",
         "icon": "alert",
         "text": "Needs your decision: point S013 is over the limit",
@@ -58,6 +62,7 @@
       },
       {
         "id": "ch5",
+        "short": "Two results use the same 9 points", "mark": "decision",
         "kind": "problem",
         "icon": "alert",
         "text": "Needs your decision: two results use the same 9 points",
@@ -69,6 +74,7 @@
       },
       {
         "id": "ch6",
+        "short": "Result F-057 against claim C-017",
         "kind": "decision",
         "icon": "inbox",
         "text": "Waiting for your judgement: result F-057 against claim C-017",
