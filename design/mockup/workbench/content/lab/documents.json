@@ -160,7 +160,7 @@
     },
     "Follow-ups": {
       "page": "followups",
-      "label": "Follow-ups A, B, C",
+      "label": "Follow-ups to EXP-03",
       "icon": "flask",
       "color": "kind_experiment",
       "crumb": "SEED › Experiments › follow-ups to EXP-03 (example only)",

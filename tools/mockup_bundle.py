@@ -4,7 +4,7 @@ The folder holds one thing per file; the page holds them all:
 
     load(folder)    every model file, as the viewer wants it
     bundle(viewer)  the ES modules of the viewer as one script, in the order of their imports
-    render(folder)  the page
+    render(folder)  the page, which carries the fonts of the program (mockup_fonts)
 
 The modules may use only what `bundle` reads: one import per line, `import name from` or
 `import { a, b } from`, and `export default` with a function or an expression, `export function`,
@@ -18,6 +18,7 @@ import posixpath
 import re
 from pathlib import Path
 
+import mockup_fonts
 import mockup_registry
 
 IMPORT = re.compile(r"^import (?:(\w+)|\{ ([\w, ]+) \}) from '([^']+)';$")
@@ -156,7 +157,7 @@ def variables(tokens: dict) -> dict:
     """The CSS variable of every colour and measure of theme/tokens.json, without the two dashes.
 
     A colour is --<name>. A measure is --type-<role>-<size|line|weight|strong|spacing|case>,
-    --space-<name>, --page-<name> or --row-<name>.
+    --space-<name>, --page-<name>, --row-<name> or --control-<name>.
     """
     out = {name: c["value"] for name, c in tokens["colors"].items()}
     for role, parts in tokens.get("type", {}).items():
@@ -167,7 +168,7 @@ def variables(tokens: dict) -> dict:
                 out[f"type-{role}-case"] = "uppercase" if value else "none"
             else:
                 out[f"type-{role}-{part}"] = str(value) if part in ("weight", "strong") else f"{value}px"
-    for group, prefix in (("space", "space"), ("page", "page"), ("rows", "row")):
+    for group, prefix in (("space", "space"), ("page", "page"), ("rows", "row"), ("controls", "control")):
         out.update({f"{prefix}-{name}": f"{value}px" for name, value in tokens.get(group, {}).items() if name != "doc"})
     return out
 
@@ -192,7 +193,7 @@ def render(folder: Path) -> str:
     viewer = folder / "viewer"
     page = read_text(viewer / "page.html")
     title = model["manifest"]["title"].replace("&", "&amp;").replace("<", "&lt;")
-    parts = {"@@TITLE@@": title, "@@CSS@@": styles(folder, model["theme"]["tokens"]), "@@MODEL@@": json_for_script(model), "@@JS@@": bundle(viewer).rstrip("\n")}
+    parts = {"@@TITLE@@": title, "@@CSS@@": mockup_fonts.face_css() + "\n" + styles(folder, model["theme"]["tokens"]), "@@MODEL@@": json_for_script(model), "@@JS@@": bundle(viewer).rstrip("\n")}
     pieces = re.split(r"(@@[A-Z]+@@)", page)
     if sorted(p for p in pieces if p in parts) != sorted(parts):
         raise BundleError("viewer/page.html must hold each of " + ", ".join(parts) + " once")

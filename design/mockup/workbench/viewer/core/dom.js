@@ -13,11 +13,38 @@ export function el(tag, attrs, ...kids) {
   }
   return put(e, kids);
 }
+/* A record id (C-017, R-041) is never broken at its hyphen. The text stays as written, so copying and searching
+   see the same characters; a string with an id becomes one element, so a flex row still has one item for it. */
+const ID = /\b([A-Z]{1,4}-\d+)\b/;
+const NOT_TEXT = /^(option|textarea|title|style|script)$/i;
+function words(text) {
+  if (!ID.test(text)) return text;
+  const run = document.createElement('x-run');
+  run.append(...text.split(ID).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const id = document.createElement('x-id');
+    id.textContent = part;
+    return id;
+  }));
+  return run;
+}
 export function put(e, ...kids) {
   for (const k of kids.flat(Infinity)) {
     if (k === null || k === undefined || k === false) continue;
-    e.append(k.nodeType ? k : String(k));
+    e.append(k.nodeType ? k : NOT_TEXT.test(e.tagName) ? String(k) : words(String(k)));
   }
+  return e;
+}
+/** what answers a click answers the keyboard too: a native control does by itself, anything else is taught */
+export function pressable(e) {
+  if (/^(button|a|input|select|textarea|summary)$/i.test(e.tagName)) return e;
+  if (!e.hasAttribute('tabindex')) e.setAttribute('tabindex', '0');
+  e.addEventListener('keydown', (ev) => {
+    if (ev.target !== e || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  });
   return e;
 }
 /** an svg element from its markup */

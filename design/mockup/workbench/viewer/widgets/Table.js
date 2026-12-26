@@ -1,6 +1,6 @@
 /* A table of records. A column names the text of its cells and may colour them. */
 
-import { el } from '../core/dom.js';
+import { el, pressable } from '../core/dom.js';
 
 export default function Table(cx) {
   const as = cx.raw('as'), columns = cx.raw('columns');
@@ -13,7 +13,7 @@ export default function Table(cx) {
     const vars = { [as]: row, [as + '_i']: i };
     if (cx.has('where') && !cx.holds(cx.raw('where'), vars)) return null;
     const tr = el('tr', { class: cx.has('selected') && cx.holds(cx.raw('selected'), vars) ? 'on' : null }, columns.map((c) => cell(c, vars)));
-    if (cx.hears('click')) { tr.style.cursor = 'pointer'; tr.addEventListener('click', () => cx.fire('click', { row, i })); }
+    if (cx.hears('click')) { tr.style.cursor = 'pointer'; tr.addEventListener('click', () => cx.fire('click', { row, i })); pressable(tr); }
     return tr;
   });
   return el('div', { style: 'overflow:auto' + (cx.has('maxHeight') ? ';max-height:' + cx.raw('maxHeight') + 'px' : ''), 'data-scroll': cx.id || null },

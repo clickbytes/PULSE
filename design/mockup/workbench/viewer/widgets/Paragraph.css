@@ -1,0 +1,3 @@
+/* the place of a page sets smaller text and margins for its p; a document has its own */
+p.paragraph.paragraph { width: 100%; margin: 0 auto; color: var(--text_2); font-size: var(--type-reading-size); line-height: var(--type-reading-line); text-wrap: pretty; }
+.paragraph b { color: var(--text); font-weight: var(--type-reading-strong); }

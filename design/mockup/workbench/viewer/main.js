@@ -59,4 +59,4 @@ try {
   console.error(e);
 }
 window.MOCKUP_TEST = { starts: () => [...Object.keys(manifest.shots).map((n) => ['shot', n]), ...Object.entries(manifest.scenarios).flatMap(([n, s]) => s.steps.map((_, i) => ['step', n, i + 1]))],
-  start: ([what, name, step]) => (what === 'shot' ? player.show(name) : player.play(name, step)), keys: () => manifest.keys.map((k) => k.key), snapshot: store.snapshot };
+  start: ([what, name, step]) => (what === 'shot' ? player.show(name) : player.play(name, step)), keys: () => manifest.keys.map((k) => k.key), snapshot: store.snapshot, run };

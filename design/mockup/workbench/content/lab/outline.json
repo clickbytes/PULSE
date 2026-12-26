@@ -4,56 +4,93 @@
   "origin": "computed",
   "content": {
     "Start": [
+      { "label": "Since you last looked", "icon": "clock" },
       { "label": "Where you left off", "icon": "folder" },
       { "label": "Recent", "icon": "folder" },
-      { "label": "Since you last looked", "icon": "clock" },
       { "label": "Get started", "icon": "play" }
     ],
     "C-017": [
       { "label": "What it says", "icon": "file" },
-      { "label": "Where it applies", "icon": "target" },
       { "label": "How it is tested", "icon": "check" },
-      { "label": "Assumptions", "icon": "alert" },
       { "label": "For and against", "icon": "link" },
-      { "label": "Versions", "icon": "branch" }
+      { "label": "Limits", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
+    "F-042": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
+    "F-057": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
+    "R-031": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
+    "R-041": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
+    "EXP-03": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
+    ],
+    "H-03": [
+      { "label": "What was found", "icon": "grid" },
+      { "label": "How it was made", "icon": "flask" },
+      { "label": "What it means for the claim", "icon": "target" },
+      { "label": "What it cannot show", "icon": "alert" },
+      { "label": "References", "icon": "search" }
     ],
     "Compare": [
-      { "label": "Where it applies", "icon": "target" },
-      { "label": "What it says", "icon": "file" },
-      { "label": "How it is tested", "icon": "check" },
-      { "label": "Results that differ", "icon": "link" }
+      { "label": "Version 1 and version 2", "icon": "branch" },
+      { "label": "Results of each version", "icon": "link" },
+      { "label": "What the change means", "icon": "alert" }
     ],
     "Follow-ups": [
       { "label": "Waits for you", "icon": "alert" },
-      { "label": "Your note", "icon": "enter" },
-      { "label": "Experiments", "icon": "flask" },
-      { "label": "What your note changed", "icon": "branch" }
+      { "label": "The experiments", "icon": "flask" },
+      { "label": "Your note", "icon": "enter" }
     ],
     "Review": [
-      { "label": "Waiting for your judgement", "icon": "inbox" },
       { "label": "What changed", "icon": "branch" },
-      { "label": "Results", "icon": "link" },
+      { "label": "For and against", "icon": "link" },
+      { "label": "References", "icon": "search" },
       { "label": "Your judgement", "icon": "check" }
     ],
-    "Timeline": [{ "label": "Steps R-003 … R-041", "icon": "clock" }, { "label": "State of the selected version", "icon": "file" }],
-    "Data": [{ "label": "Differences from exp(s)", "icon": "grid" }, { "label": "Points S000–S016", "icon": "file" }],
-    "Graph": [{ "label": "Map of connections", "icon": "branch" }, { "label": "Summary", "icon": "file" }],
+    "Timeline": [{ "label": "Steps, newest first", "icon": "clock" }, { "label": "Against the step before", "icon": "branch" }],
+    "Data": [{ "label": "The scan", "icon": "grid" }, { "label": "The points", "icon": "file" }],
+    "Graph": [{ "label": "Map of connections", "icon": "branch" }, { "label": "The links in words", "icon": "file" }],
     "Help": [{ "label": "What do these words mean?", "icon": "flask" }, { "label": "How to read this screen", "icon": "flask" }],
     "Q-grid": [
-      { "label": "The answer", "icon": "alert" },
       { "label": "How it is checked", "icon": "flask" },
-      { "label": "Related", "icon": "link" },
+      { "label": "What the data show", "icon": "grid" },
+      { "label": "References", "icon": "search" },
       { "label": "Where this comes from", "icon": "file" }
     ],
     "SEED": [
-      { "label": "The question", "icon": "search" },
-      { "label": "What is claimed", "icon": "target" },
       { "label": "Needs your decision", "icon": "alert" },
+      { "label": "What is claimed", "icon": "target" },
       { "label": "How it is tested", "icon": "flask" },
       { "label": "What it is built from", "icon": "folder" }
     ],
     "SYNAPSE": [
-      { "label": "The question", "icon": "search" },
       { "label": "What is claimed", "icon": "target" },
       { "label": "How it is tested", "icon": "flask" },
       { "label": "What it is built from", "icon": "folder" }

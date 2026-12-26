@@ -6,6 +6,7 @@ Run:  py -3 -m unittest tools/test_mockup_structure.py
 """
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import re
@@ -402,6 +403,17 @@ class Bundle(unittest.TestCase):
         self.refused({"main.js": "import { a } from './nothing.js';\n"}, "there is no module nothing.js")
         self.refused({"main.js": "1;\n", "spare.js": "1;\n"}, "no module imports spare.js")
         self.refused({"main.js": "import { a } from './a.js';\n", "a.js": "import { b } from './b.js';\nexport const a = 1;\n", "b.js": "import { a } from './a.js';\nexport const b = 1;\n"}, "in a circle: a.js > b.js > a.js")
+
+    def test_the_page_carries_the_fonts_of_the_program(self):
+        page = (FOLDER.parent / "workbench.html").read_text(encoding="utf-8")
+        faces = re.findall(r"^(?:<style>)?@font-face\{font-family:'([^']+)';font-weight:(\d+ \d+);src:url\(data:font/ttf;base64,([A-Za-z0-9+/=]+)\)", page, re.M)
+        fonts = FOLDER.parents[2] / "ui" / "assets" / "fonts"
+        self.assertEqual(
+            [(family, weights, base64.b64decode(data)) for family, weights, data in faces],
+            [("Inter", "100 450", (fonts / "Inter-Regular.ttf").read_bytes()),
+             ("Inter", "451 900", (fonts / "Inter-Medium.ttf").read_bytes()),
+             ("JetBrains Mono", "100 900", (fonts / "JetBrainsMonoNL-Regular.ttf").read_bytes())])
+        self.assertEqual(page.count("@font-face"), 3)
 
     def test_the_page_is_whole_and_the_same_every_time(self):
         page = mockup_bundle.render(FOLDER)

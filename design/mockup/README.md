@@ -111,8 +111,11 @@ py -3 tools/mockup.py build --verify   # fails if a committed page differs from 
 py -3 tools/mockup.py shots [NAME...]  # headless screenshots to %TEMP%/pulse-mockup-shots, next to tools/prototype_shots.py
 py -3 tools/mockup.py shots --model design/mockup/workbench --scenario all   # one picture per scenario step
 py -3 tools/mockup.py shots --errors   # lists error boxes instead of writing pictures
+py -3 tools/mockup_clicks.py           # clicks and keys through the workbench pages headless; lists dead clicks and keyboard faults (15 s)
 py -3 tools/layout_compare.py          # measures where the panels and their rows stand in workbench.html and in the program's test pictures
 ```
+
+The workbench page carries the fonts of the program (`ui/assets/fonts`: Inter Regular and Medium, JetBrains Mono NL), so it is drawn as the window is; `tools/mockup_fonts.py` lists the faces. Medium stands for every weight above 450, as the program has no heavier face. The page of v1 carries no fonts.
 
 ## Conventions of v1
 

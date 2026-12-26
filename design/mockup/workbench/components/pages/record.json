@@ -2,151 +2,156 @@
   "$schema": "../../schema.json#/$defs/component",
   "id": "pages.record",
   "kind": "page",
-  "doc": "A result, a run, an experiment or a hypothesis.",
+  "doc": "A result, a run, an experiment or a hypothesis as a document: the summary, what was found, how it was made, what it means for the claim, what it cannot show, notes, references and source.",
   "origin": "declared",
   "props": { "doc": "value" },
-  "input": { "record": "project.records[@doc]", "records": "project.records", "claim": "project.claim", "steps": "project.steps" },
-  "commands": ["go", "open"],
+  "input": { "record": "project.records[@doc]", "r": "project.results[@doc]", "scan": "project.scan", "dataset": "project.dataset" },
+  "state": {
+    "more": { "type": "flag", "default": false, "doc": "The other tools of the record are shown." },
+    "sourceFolded": { "type": "flag", "default": true, "doc": "\"Where this comes from\" is folded." }
+  },
+  "commands": ["go", "open", "select"],
   "view": [
     {
       "id": "page",
-      "type": "Stack",
-      "props": { "style": "page" },
-      "children": [
-        {
-          "type": "Row",
-          "props": { "style": "strip" },
-          "children": [
-            { "type": "Token", "props": { "text": "{@doc}", "color": "{@record.color}" } },
-            { "type": "Text", "props": { "text": "{@record.kind}", "style": "grow" } },
-            { "type": "Token", "props": { "text": "{@record.state}" } }
-          ]
-        },
-        { "type": "Text", "props": { "text": "{@record.title}", "style": "h2" } },
-        { "type": "Text", "props": { "text": "{@record.desc}", "style": "p" } },
-        { "type": "Use", "when": { "not": { "path": "@record.made", "truthy": true } }, "props": { "part": "evidence" } },
-        { "type": "Use", "when": { "path": "@record.made", "truthy": true }, "props": { "part": "made" } }
-      ],
+      "type": "Document",
       "origin": "declared",
       "plan": {
         "phase": "S2",
         "status": "planned",
-        "pulse": "ui/src/solution/board/experiments.rs; ui/src/solution/lineage/history.rs",
-        "note": "Detail of a claim, run, finding, conflict, experiment or project."
-      }
-    }
-  ],
-  "parts": {
-    "evidence": {
-      "view": [
+        "pulse": "ui/src/solution/board/experiments.rs; ui/src/solution/board/document.rs; ui/src/solution/lineage/history.rs",
+        "note": "The page of one result, run, experiment or hypothesis. The runs are declared, not executed."
+      },
+      "children": [
         {
-          "id": "evidence",
-          "type": "Stack",
+          "type": "DocumentTitle",
+          "props": {
+            "caption": "{@r.caption}",
+            "title": "{@r.title}",
+            "state": "{@r.state.text}",
+            "tone": "{@r.state.tone}",
+            "icon": "{@r.state.icon}"
+          },
+          "slots": {
+            "tools": [
+              {
+                "id": "locate",
+                "type": "Button",
+                "props": { "label": "{@w.locate}", "variant": "soft" },
+                "on": { "click": [{ "do": "go", "to": "@record.locate" }] },
+                "when": { "path": "@record.locate", "truthy": true }
+              },
+              {
+                "id": "more",
+                "type": "Button",
+                "props": { "label": "{@w.more}", "variant": "plain", "active": { "path": "$more", "truthy": true } },
+                "on": { "click": [{ "do": "toggle", "state": "$more" }] }
+              }
+            ]
+          }
+        },
+        {
+          "type": "Row",
+          "props": { "style": "tools", "wrap": true },
           "children": [
             {
-              "type": "Row",
-              "props": { "style": "line" },
-              "children": [
-                { "type": "Text", "props": { "text": "{@w.tested_by}" } },
-                { "type": "Spacer" },
-                {
-                  "id": "tested_by",
-                  "type": "Button",
-                  "props": { "label": "{@claim.id}", "variant": "link" },
-                  "on": { "click": [{ "do": "open", "doc": "@claim.id" }] }
-                }
-              ],
-              "origin": "declared"
+              "id": "map_run",
+              "type": "Button",
+              "props": { "label": "{@w.map}", "variant": "soft" },
+              "on": { "click": [{ "do": "open", "doc": "Graph", "view": { "mode": "Evidence" }, "fresh": true }] }
             },
-            { "type": "Label", "props": { "text": "{@w.for_and_against}" } },
             {
-              "type": "Repeat",
-              "props": { "over": "@claim.balance", "as": "b" },
-              "template": [
-                {
-                  "type": "Shade",
-                  "children": [
-                    {
-                      "type": "Row",
-                      "children": [
-                        { "type": "Token", "props": { "text": "{@b.id}", "color": "{@records[@b.id].color}" } },
-                        { "type": "Text", "props": { "text": "{@records[@b.id].state}" } }
-                      ]
-                    },
-                    { "type": "Text", "props": { "text": "{@records[@b.id].desc}", "style": "p" } },
-                    {
-                      "type": "Button",
-                      "props": { "label": "{@w.look_at_the_result}", "variant": "link" },
-                      "on": { "click": [{ "do": "open", "doc": "@b.id" }] }
-                    }
-                  ]
-                }
-              ]
+              "id": "impact",
+              "type": "Button",
+              "when": { "not": { "path": "@record.locate", "truthy": true } },
+              "props": { "label": "{@w.impact}", "variant": "soft" },
+              "on": { "click": [{ "do": "open", "doc": "Graph", "view": { "mode": "Impact" }, "fresh": true }] },
+              "origin": "computed",
+              "plan": { "phase": "S3", "status": "planned" }
             },
-            { "type": "Text", "props": { "text": "{@w.both_scans_use_the}", "style": "p" }, "origin": "computed" },
             {
-              "type": "Row",
-              "children": [
-                {
-                  "id": "map",
-                  "type": "Button",
-                  "props": { "label": "{@w.map}", "variant": "soft" },
-                  "on": { "click": [{ "do": "open", "doc": "Graph", "view": { "mode": "Evidence" }, "fresh": true }] }
-                },
-                {
-                  "id": "impact",
-                  "type": "Button",
-                  "props": { "label": "{@w.impact}" },
-                  "on": { "click": [{ "do": "open", "doc": "Graph", "view": { "mode": "Impact" }, "fresh": true }] },
-                  "origin": "computed",
-                  "plan": { "phase": "S3", "status": "planned" }
-                },
-                {
-                  "id": "history",
-                  "type": "Button",
-                  "props": { "label": "{@w.history}", "variant": "outline" },
-                  "on": { "click": [{ "do": "open", "doc": "Timeline" }] }
-                }
-              ]
+              "id": "history",
+              "type": "Button",
+              "props": { "label": "{@w.history}", "variant": "soft" },
+              "on": { "click": [{ "do": "open", "doc": "Timeline" }] }
             }
           ],
-          "origin": "declared",
-          "plan": {
-            "phase": "S2",
-            "status": "planned",
-            "pulse": "ui/src/solution/board/experiments.rs claim header",
-            "note": "Claim C-017@2 with its evidence balance; the cards come from relations declared in history.json, ratings recorded in the review journal count separately."
-          }
-        }
-      ]
-    },
-    "made": {
-      "view": [
+          "when": { "path": "$more", "truthy": true }
+        },
+        {
+          "type": "Paragraph",
+          "props": { "pieces": "@r.summary", "lead": "{@w.summary}" },
+          "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] }
+        },
+        {
+          "id": "found",
+          "type": "Section",
+          "props": { "number": "1", "title": "{@w.found}" },
+          "children": [
+            {
+              "type": "Paragraph",
+              "props": { "pieces": "@r.found" },
+              "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] },
+              "when": { "path": "@r.found", "truthy": true }
+            },
+            {
+              "type": "Figure",
+              "props": { "kind": "table", "label": "{@r.table.label}", "caption": "{@r.table.caption}", "note": "{@r.table.note}" },
+              "origin": "computed",
+              "children": [
+                {
+                  "id": "results",
+                  "type": "Table",
+                  "props": {
+                    "rows": "@r.rows",
+                    "as": "row",
+                    "columns": [
+                      { "title": "{@w.col_grid}", "text": "{@row.name}", "align": "left" },
+                      { "title": "{@w.col_points}", "text": "{@row.points}" },
+                      { "title": "{@w.col_largest}", "text": "{@row.largest}" },
+                      { "title": "{@w.col_limit}", "text": "{@row.limit}" },
+                      { "title": "{@w.col_outcome}", "text": "{@row.outcome}", "align": "left", "tone": "{@row.tone}" }
+                    ]
+                  },
+                  "on": { "click": [{ "do": "go", "to": "@event.row.opens" }] }
+                }
+              ],
+              "when": { "path": "@r.rows", "truthy": true }
+            },
+            {
+              "type": "Figure",
+              "props": { "kind": "drawing", "label": "{@r.figure.label}", "caption": "{@r.figure.caption}" },
+              "origin": "computed",
+              "children": [
+                {
+                  "id": "plot",
+                  "type": "Plot",
+                  "props": {
+                    "rows": "@scan",
+                    "x": "s",
+                    "limit": "{@dataset.limit}",
+                    "series": [
+                      { "name": "{@r.names.fine}", "field": "residual", "when": { "not": { "path": "@r.series", "eq": "coarse" } } },
+                      { "name": "{@r.names.coarse}", "field": "residual", "every": 2, "when": { "not": { "path": "@r.series", "eq": "fine" } } }
+                    ]
+                  },
+                  "on": { "point": [{ "do": "select", "point": "@event.i" }] }
+                }
+              ],
+              "when": { "path": "@r.figure", "truthy": true }
+            }
+          ]
+        },
         {
           "id": "made",
-          "type": "Stack",
+          "type": "Section",
+          "props": { "number": "2", "title": "{@w.made}" },
           "children": [
-            { "type": "Label", "props": { "text": "{@w.where_this_comes_from}" } },
             {
-              "type": "Repeat",
-              "props": { "over": "@record.made", "as": "m" },
-              "template": [
-                {
-                  "type": "Row",
-                  "props": { "style": "line" },
-                  "children": [
-                    { "type": "Text", "props": { "text": "{@m.label}" } },
-                    { "type": "Spacer" },
-                    { "type": "Button", "props": { "label": "{@m.text}", "variant": "link" }, "on": { "click": [{ "do": "go", "to": "@m.opens" }] } }
-                  ]
-                }
-              ]
-            },
-            { "type": "Label", "props": { "text": "{@w.how_to_repeat_it}" } },
-            {
+              "type": "Paragraph",
+              "props": { "pieces": "@r.made" },
+              "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] },
               "id": "repeat",
-              "type": "Shade",
-              "children": [{ "type": "Text", "props": { "text": "{@record.repro}" } }],
               "origin": "computed",
               "plan": {
                 "phase": "S2",
@@ -155,36 +160,56 @@
                 "note": "Built from the Method (exp-v1) and the view, not stored as prose."
               }
             },
-            { "type": "Label", "props": { "text": "{@w.what_it_cannot_show}" } },
-            { "type": "Text", "props": { "text": "{@w.made_up_points_no}", "style": "p" }, "origin": "declared" },
+            { "type": "Equation", "props": { "text": "{@r.formula}", "number": "1" }, "when": { "path": "@r.formula", "truthy": true } },
             {
-              "type": "Row",
-              "children": [
+              "type": "Paragraph",
+              "props": { "pieces": "@r.after" },
+              "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] },
+              "when": { "path": "@r.after", "truthy": true }
+            }
+          ]
+        },
+        {
+          "id": "claim",
+          "type": "Section",
+          "props": { "number": "3", "title": "{@w.claim}" },
+          "children": [{ "type": "Paragraph", "props": { "pieces": "@r.claim" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } }]
+        },
+        {
+          "id": "limits",
+          "type": "Section",
+          "props": { "number": "4", "title": "{@w.limits}" },
+          "children": [{ "type": "Paragraph", "props": { "pieces": "@r.limits" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } }]
+        },
+        {
+          "id": "sources",
+          "type": "Section",
+          "props": { "number": "5", "title": "{@w.references}" },
+          "children": [
+            { "type": "References", "props": { "items": "@r.references" }, "on": { "click": [{ "do": "go", "to": "@event.item.opens" }] } }
+          ]
+        },
+        { "type": "Notes", "props": { "items": "@r.notes" } },
+        {
+          "id": "source",
+          "type": "Disclosure",
+          "props": { "title": "{@w.source}", "folded": "$sourceFolded" },
+          "origin": "recorded",
+          "children": [
+            {
+              "type": "Repeat",
+              "props": { "over": "@r.source", "as": "f" },
+              "template": [
                 {
-                  "id": "locate",
-                  "type": "Button",
-                  "when": { "path": "@record.locate", "truthy": true },
-                  "props": { "label": "{@w.locate}", "variant": "soft" },
-                  "on": { "click": [{ "do": "go", "to": "@record.locate" }] }
-                },
-                {
-                  "id": "map_run",
-                  "type": "Button",
-                  "props": { "label": "{@w.map}" },
-                  "on": { "click": [{ "do": "open", "doc": "Graph", "view": { "mode": "Evidence" }, "fresh": true }] }
+                  "type": "KeyValue",
+                  "props": { "key": "{@f.key}", "value": "" },
+                  "slots": { "after": [{ "type": "Token", "props": { "text": "{@f.value}" } }] }
                 }
               ]
             }
-          ],
-          "origin": "declared",
-          "plan": {
-            "phase": "S2",
-            "status": "planned",
-            "pulse": "ui/src/solution/board/experiments.rs; ui/src/solution/board/document.rs",
-            "note": "Provenance: protocol, dataset D-031@1 with its hash, view, reuse of RUN-031. The runs are declared, not executed."
-          }
+          ]
         }
       ]
     }
-  }
+  ]
 }

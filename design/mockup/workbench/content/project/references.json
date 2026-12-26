@@ -5,7 +5,7 @@
   "content": {
     "items": {
       "C-017": {
-        "count": "11 references in 5 groups, and 1 result of another project with the same alias",
+        "count": "11",
         "groups": [
           {
             "label": "Where it is written",
@@ -43,7 +43,7 @@
                 "opens": { "doc": "F-057", "select": { "id": "F-057" } }
               },
               {
-                "label": "Claim C-017 is tested by hypothesis H-03",
+                "label": "Claim C-017 tests hypothesis H-03",
                 "detail": "one observable only",
                 "origin": "declared",
                 "source": "fixtures/seed/history.json relations[2]",
@@ -75,7 +75,7 @@
                 "opens": { "doc": "C-017", "select": { "id": "C-017" } }
               },
               {
-                "label": "The last review is out of date",
+                "label": "“Supported” is older than the result that disagrees",
                 "detail": "made before result F-057",
                 "origin": "declared",
                 "source": "fixtures/seed/history.json",
@@ -148,7 +148,7 @@
         ]
       },
       "S013": {
-        "count": "4 references in 4 groups, and 1 result of another project with the same id",
+        "count": "4",
         "groups": [
           {
             "label": "Where it is written",

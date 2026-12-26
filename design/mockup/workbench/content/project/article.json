@@ -1,0 +1,122 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The claim as a document: the sentences with their references, the table of results, the notes and the list of references.",
+  "origin": "declared",
+  "source": "fixtures/seed/manifest.json; fixtures/seed/history.json; fixtures/seed/expected.json",
+  "content": {
+    "caption": "Claim C-017 · version 2 · current since step R-023",
+    "summary": [
+      { "text": "The claim is that for every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%." },
+      { "note": "a" },
+      { "text": " Result " },
+      {
+        "ref": "F-057",
+        "about": "Result, fine grid: point S013 at 0.34% against the limit of 0.2%. Only described.",
+        "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+      },
+      { "text": " found point S013 over the limit (0.34% against 0.2%). The only supporting result, " },
+      {
+        "ref": "F-042",
+        "about": "Result, coarse grid: all 9 points within the limit, largest difference 0.16%. Only described.",
+        "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+      },
+      { "text": ", uses 9 of those 17 points, so the two results are not independent. " },
+      { "strong": "Nobody has written down a judgement of version 2." }
+    ],
+    "exact": [
+      {
+        "text": "The exact words are: “For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.” This is a statement about the whole range, not only about the points measured."
+      }
+    ],
+    "narrowed": [
+      {
+        "text": "Version 2 applies to the whole range since step R-023. It was narrowed to −0.02 to 0.02 after a wider scan reported a violation at step R-019. The data of that scan are missing."
+      }
+    ],
+    "method": [
+      { "text": "At each point, the measured value is compared with exp(s), and the size of the difference is compared with the limit of 0.2%:" }
+    ],
+    "formula": "100 × (measured / exp(s) − 1)",
+    "timing": [
+      {
+        "text": "A limit was written down at step R-009, before the first comparison at step R-014. No assumptions are written down for version 2."
+      }
+    ],
+    "results": [
+      {
+        "name": "F-042 Coarse grid",
+        "points": "9 of 17",
+        "largest": "0.16%",
+        "limit": "0.2%",
+        "says": "supports", "outcome": "within the limit",
+        "tone": "green",
+        "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+      },
+      {
+        "name": "F-057 Fine grid",
+        "points": "17 of 17",
+        "largest": "0.34% at S013",
+        "limit": "0.2%",
+        "says": "disagrees", "outcome": "over the limit",
+        "tone": "rose",
+        "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+      }
+    ],
+    "table": { "label": "Table 1.", "caption": "Results that bear on version 2 of the claim.", "note": "b" },
+    "figure": {
+      "label": "Figure 1.",
+      "caption": "Point S013 is over the limit. Difference from exp(s) in %, at each of the 17 points of s; dashed lines: the limit ±0.2%. Data: D-031."
+    },
+    "shared": [
+      { "text": "Result F-042 uses 9 of the 17 points of F-057, so they are not separate confirmations. They are listed side by side and not added up." }
+    ],
+    "limits": [
+      { "text": "The points in " },
+      {
+        "ref": "D-031",
+        "about": "Data set: the file seed.csv, 17 points of made-up test data.",
+        "opens": { "doc": "Data", "select": { "id": "D-031" } }
+      },
+      { "text": " are made up. No measurement uncertainty and no separate source of data are written down." }
+    ],
+    "late": [
+      { "text": "The history file records the claim as supported at step R-031. Result " },
+      {
+        "ref": "F-057",
+        "about": "Result, fine grid: point S013 at 0.34% against the limit of 0.2%. Only described.",
+        "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+      },
+      { "text": " came later, at step R-041." }
+    ],
+    "notes": [
+      { "mark": "a", "text": "A reading in plain words, written for this mockup. The exact words of the claim are in section 1." },
+      { "mark": "b", "text": "Only described in the history file. PULSE has not run it." }
+    ],
+    "references": [
+      {
+        "ref": "F-042",
+        "name": "Result, coarse grid.",
+        "about": "All 9 points within the limit.",
+        "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+      },
+      {
+        "ref": "F-057",
+        "name": "Result, fine grid.",
+        "about": "One of 17 points over the limit.",
+        "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+      },
+      {
+        "ref": "D-031",
+        "name": "Data set seed.csv.",
+        "about": "17 points of made-up test data.",
+        "opens": { "doc": "Data", "select": { "id": "D-031" } }
+      },
+      {
+        "ref": "H-03",
+        "name": "Hypothesis.",
+        "about": "The claim tests it, but no file explains what it is.",
+        "opens": { "doc": "H-03", "select": { "id": "H-03" } }
+      }
+    ]
+  }
+}

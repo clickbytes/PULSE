@@ -20,8 +20,8 @@
     },
     "H-03": {
       "kind": "Hypothesis",
-      "title": "One parameter for all series?",
-      "desc": "Could one common parameter account for several measured series? This example checks only one series.",
+      "title": "Hypothesis H-03 (not written down)",
+      "desc": "The history file says that claim C-017 tests H-03, but no file explains what H-03 is.",
       "state": "no record of it",
       "icon": "branch",
       "color": "kind_question",
@@ -45,20 +45,12 @@
         "source": "fixtures/seed/history.json · technical note: runs[RUN-031].finding. Relation [F-042, supports, C-017@2, \"sampled subset only\"]. The text's numbers are computed: fixtures/seed/expected.json coarse count 9, maximum_abs 0.16, no exceedance.",
         "note": "Described in the history file as the result of run RUN-031. The numbers (9 points, largest difference 0.16%) are calculated by PULSE."
       },
-      "repro": "Use every second row of the data file, starting at row 1. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
-      "made": [
-        { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
-        { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
-        { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
-        { "label": "Run", "text": "R-031", "opens": { "doc": "R-031" } },
-        { "label": "Result", "text": "F-042", "opens": { "doc": "F-042" } }
-      ],
       "locate": { "doc": "Data", "select": { "point": 0 }, "view": { "series": "coarse", "chart": "difference" } }
     },
     "F-057": {
       "kind": "Result",
       "title": "Fine grid: S013 over the limit",
-      "desc": "At s = 0.0125 the fine grid gives +0.34%. Repeat with a different generator before changing the model.",
+      "desc": "At s = 0.0125 the fine grid gives +0.34%.",
       "state": "disagrees with claim C-017",
       "icon": "alert",
       "color": "kind_conflict",
@@ -68,14 +60,6 @@
         "source": "fixtures/seed/history.json · technical note: runs[RUN-041].finding, sample S013. Relation [F-057, challenges, C-017@2, \"S013\"]. The +0.34% is computed: fixtures/seed/expected.json fine.sample S013 = 0.34; the rule exp-v1 limit is 0.2 absolute (fixtures/seed/manifest.json).",
         "note": "Described in the history file as the result of run RUN-041, at point S013. The +0.34% is calculated by PULSE; the limit is 0.2%."
       },
-      "repro": "Use all 17 rows. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
-      "made": [
-        { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
-        { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
-        { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
-        { "label": "Run", "text": "R-041", "opens": { "doc": "R-041" } },
-        { "label": "Result", "text": "F-057", "opens": { "doc": "F-057" } }
-      ],
       "locate": { "doc": "Data", "select": { "point": 13 }, "view": { "series": "both", "chart": "difference" } }
     },
     "R-031": {
@@ -89,16 +73,8 @@
         "origin": "declared",
         "id": "RUN-031",
         "source": "fixtures/seed/history.json · technical note: runs[0]: at milestone R-031, view coarse, finding F-042. A declared run, not executed. The prototype calls the run R-031, the same id as the milestone R-031 (Supported); DOMAIN.md keeps them apart.",
-        "note": "Described in the history file: a run on the coarse grid at step R-031. PULSE did not run it. This page calls the run R-031, like the step; elsewhere it is RUN-031."
+        "note": "Described in the history file: a run on the coarse grid at step R-031. PULSE did not run it. The mockup opens it under R-031, the code of the step; the number of the run is RUN-031."
       },
-      "repro": "Use every second row of the data file, starting at row 1. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
-      "made": [
-        { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
-        { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
-        { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
-        { "label": "Run", "text": "R-031", "opens": { "doc": "R-031" } },
-        { "label": "Result", "text": "F-042", "opens": { "doc": "F-042" } }
-      ],
       "locate": { "doc": "Data", "select": { "point": 0 }, "view": { "series": "coarse", "chart": "difference" } }
     },
     "R-041": {
@@ -114,14 +90,6 @@
         "source": "fixtures/seed/history.json · technical note: runs[1]: at milestone R-041, view fine, finding F-057, sample S013, shared_inputs RUN-031. A declared run, not executed. Shared inputs are why the text says it is not an independent replication.",
         "note": "Described in the history file: a run on the fine grid at step R-041, point S013. PULSE did not run it. It reuses the points of run RUN-031, so it is not a separate confirmation."
       },
-      "repro": "Use all 17 rows. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
-      "made": [
-        { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
-        { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
-        { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
-        { "label": "Run", "text": "R-041", "opens": { "doc": "R-041" } },
-        { "label": "Result", "text": "F-057", "opens": { "doc": "F-057" } }
-      ],
       "locate": { "doc": "Data", "select": { "point": 13 }, "view": { "series": "both", "chart": "difference" } }
     },
     "D-031": {
@@ -151,14 +119,6 @@
         "source": "docs/examples/experiments/history.solution.json · technical note: history.artifact_experiment of the experiment seed-grid. Protocol grid-comparison@1 (docs/examples/experiments/annotated.solution.json): \"Compare the coarse and fine views of one dataset...\"; the prototype's \"Halve the spacing\" text is its own.",
         "note": "The experiment “grid comparison” (compare the coarse and fine grids of one data set), only described."
       },
-      "repro": "Use both grids. Work out 100 × (measured / exp(s) − 1). Compare the absolute values with 0.2%.",
-      "made": [
-        { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
-        { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
-        { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
-        { "label": "Coarse grid", "text": "R-031", "opens": { "doc": "R-031" } },
-        { "label": "Fine grid", "text": "R-041", "opens": { "doc": "R-041" } }
-      ],
       "locate": { "doc": "Data", "select": { "point": 13 }, "view": { "series": "both", "chart": "difference" } }
     },
     "M-01": {
@@ -208,8 +168,8 @@
     "SEED": {
       "kind": "Project",
       "title": "SEED",
-      "desc": "Explore a family of unitless quantities that depend on one parameter.",
-      "state": "in progress",
+      "desc": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
+      "state": "its claim is challenged",
       "icon": "cube",
       "color": "kind_project",
       "real": {
@@ -229,7 +189,7 @@
       "color": "kind_project",
       "real": {
         "origin": "absent",
-        "note": "Invented by the old prototype; PULSE has no study of this name.",
+        "note": "Made up for an earlier sketch; PULSE has no study of this name.",
         "source": "prototypes/PULSE_SEED.html"
       },
       "project": 0
@@ -243,7 +203,7 @@
       "color": "kind_project",
       "real": {
         "origin": "absent",
-        "note": "Invented by the old prototype; PULSE has no study of this name.",
+        "note": "Made up for an earlier sketch; PULSE has no study of this name.",
         "source": "prototypes/PULSE_SEED.html"
       },
       "project": 1
@@ -257,7 +217,7 @@
       "color": "kind_project",
       "real": {
         "origin": "absent",
-        "note": "Invented by the old prototype; PULSE has no study of this name.",
+        "note": "Made up for an earlier sketch; PULSE has no study of this name.",
         "source": "prototypes/PULSE_SEED.html"
       },
       "project": 2
@@ -271,7 +231,7 @@
       "color": "kind_project",
       "real": {
         "origin": "absent",
-        "note": "Invented by the old prototype; PULSE has no study of this name.",
+        "note": "Made up for an earlier sketch; PULSE has no study of this name.",
         "source": "prototypes/PULSE_SEED.html"
       },
       "project": 3

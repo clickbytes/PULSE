@@ -1,3 +1,7 @@
 .segmented { display: flex; padding: 2px; border-radius: 8px; background: var(--overlay); color: var(--text); }
 .segmented button { padding: var(--space-xs) var(--space-s); color: var(--text_3); }
 .segmented .on { background: color-mix(in srgb, var(--accent_soft) 88%, var(--text)); color: var(--text); }
+.stack > .segmented { align-self: flex-start; }
+.checks { display: flex; flex-direction: column; gap: var(--space-xs); color: var(--text); font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.checks label { display: flex; align-items: center; gap: var(--space-s); cursor: pointer; }
+.checks input { width: 16px; height: 16px; accent-color: var(--accent); }

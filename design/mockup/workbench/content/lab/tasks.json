@@ -36,7 +36,7 @@
       }
     ],
     "note": {
-      "text": "No to-do is written down for SEED. “Ask for a check on separate data” would create one. The rows below are old prototype examples that PULSE does not have. (PULSE terms: verification::Task, Attempt, Action::Queue)",
+      "text": "No to-do is written down for SEED. “Ask for a check on separate data” would create one. The rows below are made-up examples; PULSE does not have them.",
       "origin": "recorded",
       "source": "src/verification.rs Task, Attempt, Action::Queue"
     }

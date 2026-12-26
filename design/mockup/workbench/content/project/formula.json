@@ -2,5 +2,22 @@
   "$schema": "../../schema.json#/$defs/content",
   "doc": "The formula the data are compared with.",
   "origin": "absent",
-  "content": { "id": "M-01", "text": "α(s) / α₀ = e^(as)" }
+  "content": {
+    "id": "M-01",
+    "text": "α(s) / α₀ = e^(as)",
+    "caption": "Formula M-01 · example only",
+    "title": "The values are compared with an exponential of s",
+    "summary": [
+      {
+        "text": "The formula is an example written for this mockup: PULSE records only the rule “compare with exp(s), limit 0.2%”. The points are in data set "
+      },
+      { "ref": "D-031", "about": "Data set: the file seed.csv, made-up test data.", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
+      { "text": "." }
+    ],
+    "rule": "How a point is judged: compare with exp(s), and the difference must stay within 0.2%.",
+    "trial": [
+      { "text": "As an example, move the slope a and compare the curve of the model with the measured points. This changes only the preview." }
+    ],
+    "figure": { "label": "Figure 1.", "caption": "The model curve and the measured values. Across: s; up: α relative to its value at s = 0." }
+  }
 }

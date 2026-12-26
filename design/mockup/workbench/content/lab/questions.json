@@ -5,50 +5,97 @@
   "source": "docs/examples/experiments/history.solution.json; fixtures/seed",
   "content": {
     "Q-grid": {
-      "project": "SEED",
+      "caption": "Research question · SEED · Q-grid",
       "title": "Does checking the points in between change the answer?",
-      "exact": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
       "answer": {
         "icon": "alert",
         "tone": "rose",
         "line": "9 points stay within the limit; with all 17 points, one is over it.",
-        "detail": "At the 9 points of the coarse grid the largest difference is 0.16%, within the limit of 0.2%. With all 17 points, point S013 is over the limit, with a difference of 0.34%.",
-        "note": "Calculated by PULSE from seed.csv. Nobody has written this answer down, and both runs are only described: PULSE did not run them.",
-        "source": "fixtures/seed/expected.json; fixtures/seed/history.json",
-        "results": [
-          { "text": "Result F-042: 9 points", "opens": { "doc": "F-042", "select": { "id": "F-042" } } },
-          { "text": "Result F-057: 17 points", "opens": { "doc": "F-057", "select": { "id": "F-057" } } }
+        "summary": [
+          { "text": "At the 9 points of the coarse grid the largest difference is 0.16%, within the limit of 0.2% (" },
+          {
+            "ref": "F-042",
+            "about": "Result, coarse grid: all 9 points within the limit, largest difference 0.16%. Only described.",
+            "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+          },
+          { "text": "). With all 17 points, point S013 is over the limit, with a difference of 0.34% (" },
+          {
+            "ref": "F-057",
+            "about": "Result, fine grid: point S013 at 0.34% against the limit of 0.2%. Only described.",
+            "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+          },
+          { "text": ")." },
+          { "note": "a" },
+          { "text": " " },
+          { "strong": "Nobody has written this answer down." }
         ]
       },
-      "check": {
-        "experiment": "Grid comparison (seed-grid in the lab file)",
-        "method": "Compare a check at 9 points with a check at 17 points of the same data. At each point, work out 100 × (measured / exp(s) − 1) and compare its size with the limit.",
-        "limit": "at most 0.2% difference from exp(s)",
-        "shared": "Both checks use the same 9 points, so they are not two separate confirmations.",
-        "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" }, "rows": ["SEED", "SEED/e"], "mode": "topic" }
-      },
-      "related": [
+      "method": [
+        { "text": "Experiment " },
         {
-          "name": "Claim C-017",
-          "about": "For every s from −0.02 to 0.02, the measured value differs from exp(s) by at most 0.2%. Challenged: a result disagrees.",
-          "opens": { "doc": "C-017", "select": { "id": "C-017" }, "rows": ["SEED", "SEED/c"], "mode": "topic" }
+          "ref": "EXP-03",
+          "about": "Experiment: compares the coarse and fine grids of one data set. Only described.",
+          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
+        },
+        { "text": " compares a check at 9 points with a check at 17 points of the same data, " },
+        {
+          "ref": "D-031",
+          "about": "Data set: the file seed.csv, 17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        { "text": ". At each point it works out the difference from exp(s) in percent and compares its size with the limit of 0.2%:" }
+      ],
+      "formula": "100 × (measured / exp(s) − 1)",
+      "shared": [{ "text": "Both checks use the same 9 points, so they are not two separate confirmations." }],
+      "table": { "label": "Table 1.", "caption": "The check at 9 points and the check at 17 points.", "note": "b" },
+      "meaning": [
+        { "text": "The answer matters for claim " },
+        { "ref": "C-017", "about": "Claim, version 2. Challenged: a result disagrees.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "text": ": it says that the difference is at most 0.2% on the whole range." }
+      ],
+      "notes": [
+        { "mark": "a", "text": "Calculated by PULSE from seed.csv." },
+        { "mark": "b", "text": "Both runs are only described in the history file. PULSE has not run them." }
+      ],
+      "references": [
+        {
+          "ref": "C-017",
+          "name": "Claim, version 2.",
+          "about": "Challenged: a result disagrees.",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" } }
         },
         {
-          "name": "Data set D-031",
-          "about": "The file seed.csv: 17 points of made-up test data.",
-          "opens": { "doc": "Data", "select": { "id": "D-031" }, "rows": ["SEED", "SEED/d"], "mode": "topic" }
+          "ref": "EXP-03",
+          "name": "Experiment, grid comparison.",
+          "about": "Compares the coarse and fine grids of one data set.",
+          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
         },
         {
-          "name": "Hypothesis H-03",
-          "about": "Mentioned but not written down: claim C-017 tests it, and no file explains what it is.",
+          "ref": "F-042",
+          "name": "Result, coarse grid.",
+          "about": "All 9 points within the limit.",
+          "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+        },
+        {
+          "ref": "F-057",
+          "name": "Result, fine grid.",
+          "about": "One of 17 points over the limit.",
+          "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+        },
+        {
+          "ref": "D-031",
+          "name": "Data set seed.csv.",
+          "about": "17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        {
+          "ref": "H-03",
+          "name": "Hypothesis.",
+          "about": "Claim C-017 tests it, but no file explains what it is.",
           "opens": { "doc": "H-03", "select": { "id": "H-03" } }
-        },
-        {
-          "name": "Experiment EXP-03, grid comparison",
-          "about": "Compares the coarse and fine grids of one data set. Only described.",
-          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" }, "rows": ["SEED", "SEED/e"], "mode": "topic" }
         }
       ],
+      "exact": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
       "from": { "lab": "history.solution.json", "file": "seed.csv", "version": "D-031@1", "checksum": "4542a486…" }
     }
   }

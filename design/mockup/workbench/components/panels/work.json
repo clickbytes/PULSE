@@ -26,6 +26,7 @@
           "props": { "style": "tools", "wrap": true },
           "children": [
             { "type": "Text", "props": { "text": "{@w.example}", "style": "small", "tone": "muted" } },
+            { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@all.source}" } },
             { "type": "Spacer" },
             {
               "id": "open",
@@ -47,8 +48,7 @@
                 { "type": "Text", "props": { "text": "{@j.title}", "style": "p" } },
                 { "type": "Spacer" },
                 { "type": "Text", "props": { "text": "{@j.who}", "style": "small", "tone": "muted" } },
-                { "type": "Pill", "props": { "text": "{@j.label}", "tone": "{@j.tone}" } },
-                { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@all.source}" } }
+                { "type": "Pill", "props": { "text": "{@j.label}", "tone": "{@j.tone}" } }
               ]
             }
           ]

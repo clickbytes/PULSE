@@ -2,7 +2,7 @@
   "$schema": "../../schema.json#/$defs/component",
   "id": "panels.results",
   "kind": "panel",
-  "doc": "Every check with its result, one under another.",
+  "doc": "Every check with its result, one under another; the summary and the action are in the Checks panel on the left.",
   "origin": "computed",
   "input": { "data": "project.data", "checks": "lab.checks", "summary": "lab.checks.summary[project.data]" },
   "commands": ["go"],
@@ -13,9 +13,6 @@
       "type": "Stack",
       "props": { "scroll": true },
       "children": [
-        { "type": "Text", "props": { "text": "{@summary.line}", "style": "p" }, "origin": "computed" },
-        { "type": "Text", "props": { "text": "{@summary.coverage}", "style": "small", "tone": "muted" }, "origin": "computed" },
-        { "type": "Use", "when": { "path": "@data", "eq": "reimported" }, "props": { "component": "parts.old_results" }, "origin": "simulated" },
         {
           "type": "Repeat",
           "props": {
@@ -33,9 +30,7 @@
             }
           ],
           "origin": "computed"
-        },
-        { "type": "Text", "props": { "text": "{@checks.kindNote}", "style": "small", "tone": "muted" }, "origin": "declared" },
-        { "type": "Text", "props": { "text": "{@summary.note}", "style": "small", "tone": "muted" }, "origin": "computed" }
+        }
       ],
       "origin": "computed",
       "plan": {

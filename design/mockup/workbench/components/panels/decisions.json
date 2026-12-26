@@ -32,7 +32,10 @@
                   ]
                 }
               ]
-            },
+            }
+          ],
+          "slots": {
+            "tools": [
             {
               "id": "handoff",
               "type": "Button",
@@ -50,7 +53,8 @@
                 "note": "Enabled only when every tension has a decision recorded with a reason (not when there are zero problems)."
               }
             }
-          ],
+            ]
+          },
           "origin": "computed"
         },
         { "type": "Label", "props": { "text": "{@w.waiting_for_your_decision}" } },

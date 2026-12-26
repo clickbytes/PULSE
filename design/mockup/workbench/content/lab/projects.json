@@ -17,30 +17,45 @@
       "methodSay": "Compare a check at 9 points with a check at 17 points of the same data.",
       "lost": "",
       "decisions": "y",
-      "parts": [
-        {
-          "label": "seed.csv",
-          "detail": "17 measured points",
-          "icon": "grid",
-          "color": "kind_data",
-          "right": "found",
-          "tone": "muted",
-          "opens": { "doc": "Data", "select": { "id": "D-031" }, "view": { "series": "both" } }
-        },
-        {
-          "label": "seed-data",
-          "detail": "fixtures/seed",
-          "icon": "folder",
-          "color": "muted",
-          "right": "found",
-          "tone": "muted",
-          "opens": { "select": { "id": "folder-seed" } }
-        }
-      ],
-      "says": [],
       "claimOpens": { "doc": "C-017", "select": { "id": "C-017" } },
       "origin": "recorded",
-      "source": "docs/examples/experiments/history.solution.json; fixtures/seed/manifest.json"
+      "source": "docs/examples/experiments/history.solution.json; fixtures/seed/manifest.json",
+      "asked": [{ "text": "Does evaluating the intermediate grid points change the conclusion about the residual limit?" }, { "note": "a" }],
+      "now": [
+        { "text": "All 9 points of the coarse grid are within the limit (" },
+        { "ref": "F-042", "opens": { "doc": "F-042", "select": { "id": "F-042" } } },
+        { "text": "); with all 17 points, point S013 is over it (" },
+        { "ref": "F-057", "opens": { "doc": "F-057", "select": { "id": "F-057" } } },
+        { "text": ")." }
+      ],
+      "first": "DEC-1",
+      "firstProblem": "P1",
+      "claimed": [
+        {
+          "ref": "C-017",
+          "name": "For |s| <= 0.02 absolute relative error against exp(s) is at most 0.2%.",
+          "about": "version 2",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" } }
+        }
+      ],
+      "tested": [
+        { "text": "Compare the coarse and fine views of one dataset. Check absolute residuals at the points included in each view." },
+        { "note": "a" }
+      ],
+      "built": [
+        {
+          "ref": "D-031",
+          "name": "seed.csv",
+          "about": "17 measured points · found",
+          "opens": { "doc": "Data", "select": { "id": "D-031" }, "view": { "series": "both" } }
+        },
+        { "ref": "folder", "name": "seed-data", "about": "found", "opens": { "select": { "id": "folder-seed" } } }
+      ],
+      "notes": [
+        { "mark": "", "text": "The data are made up for trying PULSE; runs are only described, PULSE never ran them." },
+        { "mark": "a", "text": "The question, the claim and the method are quoted in the exact words of the records." },
+        { "mark": "", "text": "What needs a decision is calculated from the files." }
+      ]
     },
     "SYNAPSE": {
       "name": "SYNAPSE",
@@ -55,36 +70,30 @@
       "methodSay": "Take the measured time and subtract the allowed time. A result above zero is over the limit.",
       "lost": "",
       "decisions": "",
-      "parts": [
-        {
-          "label": "synapse.csv",
-          "detail": "3 measured points",
-          "icon": "grid",
-          "color": "kind_data",
-          "right": "found",
-          "tone": "muted",
-          "opens": { "select": { "id": "SYNAPSE/D-031" } }
-        },
-        {
-          "label": "synapse-data",
-          "detail": "fixtures/synapse",
-          "icon": "folder",
-          "color": "muted",
-          "right": "found",
-          "tone": "muted",
-          "opens": { "select": { "id": "folder-synapse" } }
-        }
-      ],
-      "says": [
-        {
-          "text": "Point S002 took 16 ms. It was allowed 12 ms.",
-          "detail": "over by 4 ms; the other 2 points are within the limit",
-          "opens": { "select": { "id": "SYNAPSE/D-031" } }
-        }
-      ],
       "claimOpens": { "doc": "SYNAPSE", "select": { "id": "SYNAPSE/C-017" } },
       "origin": "recorded",
-      "source": "docs/examples/experiments/history.solution.json; fixtures/synapse/manifest.json"
+      "source": "docs/examples/experiments/history.solution.json; fixtures/synapse/manifest.json",
+      "asked": [{ "text": "Which recorded workloads exceed their individual latency budgets?" }, { "note": "a" }],
+      "now": [{ "text": "Point S002 took 16 ms and was allowed 12 ms; the other 2 points are within the limit." }],
+      "first": "",
+      "firstProblem": "",
+      "claimed": [
+        {
+          "ref": "C-017",
+          "name": "Each workload stays within its latency budget.",
+          "about": "of SYNAPSE, version 2",
+          "opens": { "doc": "SYNAPSE", "select": { "id": "SYNAPSE/C-017" } }
+        }
+      ],
+      "tested": [{ "text": "Subtract the assigned budget from each measured latency. Inspect positive differences." }, { "note": "a" }],
+      "built": [
+        { "ref": "D-031", "name": "synapse.csv", "about": "3 measured points · found", "opens": { "select": { "id": "SYNAPSE/D-031" } } },
+        { "ref": "folder", "name": "synapse-data", "about": "found", "opens": { "select": { "id": "folder-synapse" } } }
+      ],
+      "notes": [
+        { "mark": "", "text": "The data of this project are made up for trying PULSE." },
+        { "mark": "a", "text": "The question, the claim and the method are quoted in the exact words of the records." }
+      ]
     },
     "SYNAPSE-missing": {
       "name": "SYNAPSE",
@@ -97,25 +106,31 @@
       "claimRef": "",
       "method": "Subtract the assigned budget from each measured latency. Inspect positive differences.",
       "methodSay": "Take the measured time and subtract the allowed time. A result above zero is over the limit.",
-      "lost": "The claim, the data and the checks of this project are in that folder, so PULSE cannot show them. The question and the method are in the lab file and are still here. Nothing was deleted.",
+      "lost": "The claim, the data and the checks of this project are in that folder, so PULSE cannot show them. The question and the method are in the lab file and are still here. PULSE deleted nothing.",
       "decisions": "",
-      "parts": [
-        {
-          "label": "synapse-data",
-          "detail": "looked in fixtures/synapse",
-          "icon": "folder",
-          "color": "muted",
-          "right": "not found",
-          "tone": "amber",
-          "opens": { "select": { "id": "folder-synapse" } }
-        }
-      ],
-      "says": [],
       "claimOpens": {},
       "lostTitle": "Folder synapse-data was not found",
       "lostFolder": "folder-synapse",
       "origin": "simulated",
-      "source": "EXAMPLE STATE: folders = missing"
+      "source": "EXAMPLE STATE: folders = missing",
+      "asked": [{ "text": "Which recorded workloads exceed their individual latency budgets?" }, { "note": "a" }],
+      "now": [],
+      "first": "",
+      "firstProblem": "",
+      "claimed": [],
+      "tested": [{ "text": "Subtract the assigned budget from each measured latency. Inspect positive differences." }, { "note": "a" }],
+      "built": [
+        {
+          "ref": "folder",
+          "name": "synapse-data",
+          "about": "not found",
+          "opens": { "select": { "id": "folder-synapse" } }
+        }
+      ],
+      "notes": [
+        { "mark": "", "text": "The data of this project are made up for trying PULSE." },
+        { "mark": "a", "text": "The question and the method are quoted in the exact words of the lab file." }
+      ]
     }
   }
 }

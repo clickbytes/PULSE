@@ -7,6 +7,8 @@
 /* picked, or reached with the arrow keys */
 .result-row.on, .result-row.at { background: var(--selected); color: var(--text); }
 .result-row-icon { width: 15px; height: 15px; color: var(--text_3); }
+.result-row-main { display: flex; flex: 1 1 0; align-items: baseline; gap: var(--space-s); min-width: 0; }
+.result-row-aside { display: flex; flex: none; align-items: center; gap: var(--space-s); }
 .result-row-name { flex: 0 1 auto; min-width: 0; max-width: 60%; }
 .result-row-text { flex: 1 1 0; min-width: 0; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
 .result-row-right { flex: none; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }

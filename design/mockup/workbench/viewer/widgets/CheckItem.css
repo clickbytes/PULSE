@@ -11,10 +11,12 @@
 .check-item .sign:is(.stale, .affected) { color: var(--amber); }
 .check-item .sign .glyph { stroke-width: 2.2; }
 .check-item .sign.above .glyph { stroke-width: 1; }
-/* the detail gives way first, then the kind, then the name */
-.check-item-name { flex: 0 1 auto; min-width: 0; }
-.check-item-kind { flex: 0 50 auto; min-width: 0; margin-left: 2px; color: var(--text_disabled); font-size: var(--type-small-size); line-height: var(--type-small-line); font-style: italic; }
-.check-item-text { flex: 1 50 0; min-width: 0; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); font-variant-numeric: tabular-nums; text-align: right; }
+/* only the kind is ever cut; the name wraps, and what was found takes a line of its own when it has to */
+.check-item-main { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-s); min-width: 0; padding: var(--space-xs) 0; }
+.check-item-name { min-width: 0; overflow-wrap: anywhere; }
+.check-item-word { display: none; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
+.check-item-kind { flex: 0 1 auto; min-width: 0; margin-left: 2px; color: var(--text_disabled); font-size: var(--type-small-size); line-height: var(--type-small-line); font-style: italic; }
+.check-item-text { flex: 0 1 auto; min-width: 0; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); font-variant-numeric: tabular-nums; }
 .check-item-run { min-width: 20px; height: 20px; padding: 2px; color: var(--green); opacity: 0; }
 .check-item-run .glyph { width: 13px; height: 13px; }
 .check-item:hover .check-item-run, .check-item-run:focus-visible { opacity: 1; }

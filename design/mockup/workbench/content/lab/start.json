@@ -4,7 +4,7 @@
   "origin": "simulated",
   "source": "docs/WORKBENCH-LAB-PL.md 6.9; research of Parnin and DeLine (resumption cues)",
   "content": {
-    "headline": "Your project: SEED — made-up test data for trying PULSE",
+    "headline": "Your project: SEED",
     "continue": {
       "label": "Continue where you left off",
       "detail": "Opens claim C-017 at point S013",
@@ -15,7 +15,7 @@
     "recent": [
       {
         "name": "SEED",
-        "detail": "Physics · made-up test data",
+        "detail": "Physics",
         "icon": "cube",
         "origin": "simulated",
         "source": "docs/examples/experiments/research.solution.json",
@@ -23,7 +23,7 @@
       },
       {
         "name": "SYNAPSE",
-        "detail": "Systems · made-up test data · 1 check over the limit",
+        "detail": "Systems · 1 check over the limit",
         "icon": "cube",
         "origin": "simulated",
         "source": "docs/examples/experiments/research.solution.json",
@@ -46,7 +46,7 @@
         "do": [{ "do": "toast", "text": "time-matters-paradox-studies is repository on disk. Switching projects and repositories is not modelled." }]
       }
     ],
-    "recentNote": "PULSE keeps registrations and bookmarks, not a list of recent projects; this list is an example only. (src/solution/startup.rs)",
+    "recentNote": "PULSE keeps registrations and bookmarks, not a list of recent projects; this list is an example only.",
     "leftOff": {
       "items": [
         {
@@ -75,7 +75,7 @@
         {
           "icon": "inbox",
           "label": "A decision you started but did not finish",
-          "text": "Decide about point S013 (over the limit by 0.34%)",
+          "text": "Decide about point S013 (0.34% against the limit of 0.2%)",
           "origin": "simulated",
           "source": "the decision is open (computed, the review journal is empty); which one you left last is not recorded",
           "opens": { "doc": "Data", "select": { "id": "S013" } }
@@ -83,6 +83,9 @@
       ],
       "note": "PULSE does not write any of this down yet: every line is an example or says “not written down”."
     },
-    "madeUp": "The data are made up for trying PULSE. Runs RUN-031 and RUN-041 are only described; PULSE never ran them."
+    "notes": [
+      { "mark": "", "text": "The data are made up for trying PULSE. Runs RUN-031 and RUN-041 are only described; PULSE never ran them." },
+      { "mark": "", "text": "What changed comes from the history file and is only described; what needs a decision is calculated from the files." }
+    ]
   }
 }

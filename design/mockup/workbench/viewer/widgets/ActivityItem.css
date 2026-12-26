@@ -6,6 +6,6 @@
 .activity-item.on { border-left-color: var(--accent_text); background: var(--raised); color: var(--text); }
 .activity-item .glyph { width: 22px; height: 22px; }
 .activity-item-name {
-  display: -webkit-box; max-width: 100%; overflow: hidden; font-size: var(--type-small-size); line-height: var(--type-small-line); font-weight: var(--type-small-weight); text-align: center; overflow-wrap: anywhere;
+  display: -webkit-box; max-width: 100%; overflow: hidden; font-size: var(--type-caption-size); line-height: var(--type-caption-line); font-weight: var(--type-small-weight); text-align: center; overflow-wrap: anywhere;
   -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }

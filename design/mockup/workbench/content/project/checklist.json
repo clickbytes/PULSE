@@ -21,7 +21,7 @@
           {
             "state": "notrecorded",
             "label": "Was it repeated?",
-            "value": "not written down · each point was measured once",
+            "value": "not written down · the file has one value for each point",
             "origin": "computed",
             "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
             "note": "",
@@ -123,7 +123,7 @@
           {
             "state": "notrecorded",
             "label": "Was it repeated?",
-            "value": "not written down · each point was measured once",
+            "value": "not written down · the file has one value for each point",
             "origin": "computed",
             "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
             "note": "",
@@ -181,7 +181,7 @@
           {
             "state": "computed",
             "label": "How big is it, and how sure are we?",
-            "value": "point S013 is 0.34% over the limit of 0.2% · how sure: not written down",
+            "value": "point S013: 0.34% against the limit of 0.2% · how sure: not written down",
             "origin": "computed",
             "source": "fixtures/seed/expected.json fine",
             "note": "",
@@ -225,7 +225,7 @@
           {
             "state": "notrecorded",
             "label": "Was it repeated?",
-            "value": "not written down · each point was measured once",
+            "value": "not written down · the file has one value for each point",
             "origin": "computed",
             "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
             "note": "",
@@ -327,7 +327,7 @@
           {
             "state": "notrecorded",
             "label": "Was it repeated?",
-            "value": "not written down · each point was measured once",
+            "value": "not written down · the file has one value for each point",
             "origin": "computed",
             "source": "fixtures/seed/manifest.json (no replicates field); fixtures/seed/seed.csv",
             "note": "",
@@ -409,6 +409,6 @@
         ]
       }
     },
-    "note": "A grey line means it is not written down."
+    "note": "A circle means it is not written down. A dash means the question does not apply."
   }
 }

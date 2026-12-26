@@ -9,7 +9,7 @@
     "origin": "simulated",
     "source": "Written for this mockup from docs/PLAIN-LANGUAGE-PL.md; not a record of the study",
     "glossary": [
-      { "term": "limit", "meaning": "The largest difference we accept. For claim C-017 it is 0.2%." },
+      { "term": "limit", "meaning": "The largest difference we accept. For claim C-017 of SEED it is 0.2%." },
       { "term": "claim", "meaning": "A sentence about nature that the project wants to support, for example claim C-017." },
       { "term": "version", "meaning": "A claim can be rewritten. Each rewrite is a new version; the old one is kept." },
       { "term": "result", "meaning": "What a run found, for example result F-057. It can support a claim or disagree with it." },
@@ -21,7 +21,7 @@
       { "term": "rule", "meaning": "How a point is judged: compare with exp(s), and the difference must stay within 0.2%." },
       { "term": "method", "meaning": "The way the test is done, here the “grid comparison”." },
       { "term": "hypothesis", "meaning": "An idea the claim is meant to test, for example H-03. This project has no record of it." },
-      { "term": "check", "meaning": "PULSE compares the measured values with the limit, at the points of the claim." },
+      { "term": "check", "meaning": "PULSE compares the difference at each measured point with the limit." },
       { "term": "within the limit at the points checked", "meaning": "Within the limit at the points checked does not prove it holds everywhere." },
       { "term": "out of date", "meaning": "The data changed after the check. The old answer is kept but may no longer fit." },
       {
@@ -30,8 +30,11 @@
       },
       {
         "term": "range narrowed after a failed test",
-        "meaning": "The range of the claim was made smaller after a test failed. The limit was not changed."
+        "meaning": "The range of the claim was made smaller after a test failed. The label says nothing about the limit."
       },
+      { "term": "to decide", "meaning": "Something in the project that does not fit together, such as a result that disagrees. It ends with a decision and a reason." },
+      { "term": "to judge", "meaning": "A result, a status or a new version that waits for your judgement. The same matter can also be on the list to decide." },
+      { "term": "things missing", "meaning": "Information that is not written down or cannot be found." },
       { "term": "your judgement", "meaning": "What you decide about a result, with a reason. PULSE never decides it for you." },
       { "term": "calculated by PULSE", "meaning": "PULSE worked it out from the files. It does not hold a saved record of it." },
       { "term": "from the files", "meaning": "Written in a file of the project; PULSE only reads it." },
@@ -39,7 +42,7 @@
       { "term": "made-up test data", "meaning": "The data of project SEED are invented for trying PULSE; they are not real measurements." },
       { "term": "◆ in the list on the left", "meaning": "Something here needs your decision." },
       { "term": "▲ in the list on the left", "meaning": "A point is over the limit." },
-      { "term": "! in the list on the left", "meaning": "A folder was not found on this computer. Nothing was deleted." },
+      { "term": "! in the list on the left", "meaning": "A folder was not found on this computer. PULSE deleted nothing." },
       { "term": "lab", "meaning": "A set of projects that you open together." }
     ],
     "questions": [
@@ -51,7 +54,7 @@
       {
         "n": "2",
         "q": "Can I rely on this?",
-        "a": "Look at the words under “Can I rely on this?” in Details. A grey line means it is not written down."
+        "a": "Look at the words under “Can I rely on this?” in Details. A circle means it is not written down; a dash means the question does not apply."
       },
       {
         "n": "3",

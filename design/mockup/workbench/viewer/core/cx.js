@@ -2,6 +2,8 @@
    A widget never sees the shared state, the content, the other components or the page it stands on.
    In Rust this is `WidgetCx<'_>`, the one argument of every widget next to `&mut egui::Ui`. */
 
+import { pressable } from './dom.js';
+
 import { evaluate, fill, getIn, holds, MISSING, PathError, read } from './paths.js';
 import { ownCell } from './actions.js';
 
@@ -56,6 +58,7 @@ export class WidgetCx {
   /** makes an element answer clicks with the events click and dblclick */
   clickable(e) {
     if (this.hears('click')) e.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); this.fire('click'); });
+    if (this.hears('click')) pressable(e);
     if (this.hears('dblclick')) e.addEventListener('dblclick', (ev) => { ev.preventDefault(); this.fire('dblclick'); });
     if (this.hears('click') || this.hears('dblclick')) e.style.cursor = 'pointer';
     return e;

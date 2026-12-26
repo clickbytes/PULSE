@@ -81,7 +81,7 @@
         "detail": "Start page",
         "icon": "flask",
         "color": "muted",
-        "origin": "static",
+        "origin": "",
         "source": "design/mockup/workbench",
         "opens": { "doc": "Start", "select": { "id": "SEED" } }
       },
@@ -153,7 +153,7 @@
         "detail": "contexts, panels, kinds and actions",
         "icon": "cube",
         "color": "muted",
-        "origin": "static",
+        "origin": "",
         "source": "design/mockup/workbench/data/framework.json",
         "opens": { "doc": "Framework", "select": { "id": "SEED" } }
       }

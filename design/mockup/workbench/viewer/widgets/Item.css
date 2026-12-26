@@ -1,0 +1,18 @@
+/* the ground of the row reaches past the column, so that its words keep the left edge of the page */
+.item { display: flex; align-items: flex-start; justify-content: flex-start; gap: var(--space-s); width: calc(100% + 2 * var(--space-s)); max-width: none; margin: 0 calc(0px - var(--space-s)); padding: var(--space-xs) var(--space-s); border-radius: 4px; color: var(--text); font-size: var(--type-body-size); line-height: var(--type-body-line); text-align: left; }
+.item > .glyph, .item > .mark { flex: none; width: 16px; margin-top: 2px; color: var(--text_3); } /* own drawing: a sign of 16 in a line of 20 */
+.item > .mark { justify-content: center; }
+.item-words { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.item-name { font-weight: var(--type-body-weight); }
+.item-detail { color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); font-weight: var(--type-body-weight); }
+.item-end { white-space: nowrap; }
+.item-gap { flex: none; width: 16px; } /* own drawing: the place of a sign */
+.item-arrow { width: 14px; height: 14px; margin-left: var(--space-xs); color: var(--text_3); vertical-align: -2px; } /* own drawing: an arrow of 14 after the name */
+button.item:hover .item-text, button.item:focus-visible .item-text { text-decoration: underline; text-underline-offset: 3px; }
+.item-heading { margin: 0; }
+.item-heading > .item { font-size: var(--type-chapter-size); line-height: var(--type-chapter-line); }
+.item-heading .item-name { font-weight: var(--type-chapter-weight); }
+.item-heading .item > .glyph { margin-top: var(--space-s); }
+/* the way to the rest of a list: a row like the others, said quietly */
+.item.quiet { color: var(--text_2); }
+.item.quiet:hover { color: var(--text); }

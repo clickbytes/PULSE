@@ -6,7 +6,7 @@
   "content": {
     "repo": "half-life-3",
     "kind": "Classic repository (Git)",
-    "note": "The classic records of the fixtures, shown in the same window. Only the names and titles that the fixtures list are shown; the rest are marked.",
+    "note": "Records of a classic repository, shown in the same window. Titles are not written down for some of them; those rows show only their number.",
     "groups": [
       {
         "key": "rec.questions",
@@ -18,10 +18,10 @@
         "source": "fixtures/real/expected.json RA01.counts.questions; fixtures/real/expected_inbox.json RA13",
         "items": [
           { "id": "Q-0001", "title": "What is the hypothesis, stated so that an observation could refute it?", "status": "proposed", "note": "" },
-          { "id": "Q-0002", "title": "", "status": "", "note": "title not in the fixtures" },
-          { "id": "Q-0004", "title": "", "status": "", "note": "title not in the fixtures" },
-          { "id": "Q-0006", "title": "", "status": "", "note": "title not in the fixtures" },
-          { "id": "Q-0009", "title": "", "status": "", "note": "title not in the fixtures" }
+          { "id": "Q-0002", "title": "", "status": "", "note": "" },
+          { "id": "Q-0004", "title": "", "status": "", "note": "" },
+          { "id": "Q-0006", "title": "", "status": "", "note": "" },
+          { "id": "Q-0009", "title": "", "status": "", "note": "" }
         ]
       },
       {
@@ -61,12 +61,12 @@
         "origin": "recorded",
         "source": "fixtures/real/expected.json RA01.counts.tasks; fixtures/real/expected_inbox.json RA13 (6 open)",
         "items": [
-          { "id": "T-0001", "title": "", "status": "open", "note": "title not in the fixtures" },
-          { "id": "T-0004", "title": "", "status": "open", "note": "title not in the fixtures" },
-          { "id": "T-0005", "title": "", "status": "open", "note": "title not in the fixtures" },
-          { "id": "T-0006", "title": "", "status": "open", "note": "title not in the fixtures" },
-          { "id": "T-0007", "title": "", "status": "open", "note": "title not in the fixtures" },
-          { "id": "T-0008", "title": "", "status": "open", "note": "title not in the fixtures" }
+          { "id": "T-0001", "title": "", "status": "open", "note": "" },
+          { "id": "T-0004", "title": "", "status": "open", "note": "" },
+          { "id": "T-0005", "title": "", "status": "open", "note": "" },
+          { "id": "T-0006", "title": "", "status": "open", "note": "" },
+          { "id": "T-0007", "title": "", "status": "open", "note": "" },
+          { "id": "T-0008", "title": "", "status": "open", "note": "" }
         ]
       },
       {

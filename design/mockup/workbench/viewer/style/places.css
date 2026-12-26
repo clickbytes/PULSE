@@ -3,20 +3,28 @@
 /* a pane at the side: rows wrap, loose lines get the inset of a tree row */
 .view-pane-body > span, .view-pane-body > small { display: block; margin: var(--space-xs) var(--space-m); }
 .view-pane-body > p, .view-pane-body > .stack > .text { margin: var(--space-xs) var(--space-m); }
-.view-pane-body > .row.tools, .view-pane-body > .row.line, .view-pane-body > .key-value { flex-wrap: wrap; gap: var(--space-s); margin: var(--space-xs) var(--space-m); }
-.view-pane-body .label { margin: var(--space-s) var(--space-m) 2px; }
+.view-pane-body > .row.tools, .view-pane-body > .row.line { flex-wrap: wrap; gap: var(--space-s); margin: 0 var(--space-m); }
+.view-pane-body > .key-value { margin: var(--space-s) var(--space-m) 0; }
+.view-pane-body .label { margin: var(--space-xl) var(--space-m) var(--space-s); }
+.view-pane-body > .label:first-child { margin-top: var(--space-s); }
+.view-pane + .label, .view-pane + .row.tools + .label { margin: var(--space-l) var(--space-m) var(--space-s); }
+.window-right .view-pane-body > .text + .key-value { margin-top: var(--space-xl); }
 .view-pane-body > button { margin: var(--space-xs) var(--space-m); }
 /* rows of a list keep the row height of the theme: no gap between them */
 .view-pane-body > button.tree-item { margin-top: 0; margin-bottom: 0; }
 .view-pane-body > .origin-badge { display: flex; width: max-content; margin: var(--space-xs) var(--space-m); }
 .view-pane-body > .stack { overflow: visible !important; }
 .view-pane-body input[type=text] { display: block; width: calc(100% - 24px); margin: var(--space-s) var(--space-m); }
-.window-left .result-row { flex-wrap: wrap; align-items: flex-start; row-gap: 0; padding-top: var(--space-xs); padding-bottom: var(--space-xs); }
-.window-left .result-row-name { flex: 1 1 calc(100% - 40px); white-space: normal; }
-.window-left .result-row-text {
-  flex: 1 1 100%; white-space: normal;
-  padding-left: 23px; /* own drawing: the text starts under the name, past the sign of the row */
-}
+.window-left .result-row { align-items: flex-start; padding-top: var(--space-xs); padding-bottom: var(--space-xs); }
+.window-left .result-row-main { flex-direction: column; align-items: stretch; gap: 0; }
+.window-left .result-row-name { max-width: none; white-space: normal; }
+.window-left .result-row-text { flex: none; white-space: normal; }
+.window-left .check-item { align-items: flex-start; }
+.window-left .check-item > .fold, .window-left .check-item > .sign, .window-left .check-item > .no-fold { margin-top: var(--space-s); }
+.window-left .check-item-main { flex-direction: column; align-items: stretch; }
+.window-left .check-item-kind { display: none; }
+.window-left .check-item-word { display: block; }
+.window-left .check-item-text { text-align: left; }
 .window-left .pill { max-width: 100%; line-height: var(--type-small-line); white-space: normal; }
 
 /* Details */
@@ -24,13 +32,14 @@
 .window-right .view-pane-body > b, .window-right .view-pane-body > .row-inline { display: block; margin: var(--space-xs) var(--space-m); }
 .window-right .token { padding: 2px var(--space-s); border-radius: 3px; letter-spacing: normal; }
 .side-panel.right .hairline { margin: var(--space-xs) 0; }
-.side-panel.right .label { margin: var(--space-s) 0 0; font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); }
+.side-panel.right .label { font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); }
 .side-panel.right .row.line, .side-panel.right .key-value { padding: var(--space-xs) 0; font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.side-panel.right .label + .row.line { padding-top: 0; }
 
 /* the panel at the bottom */
 .panel-body > .stack { display: flex; flex-direction: column; overflow: visible !important; }
 .panel-body > .stack > p, .panel-body > .stack > small { display: block; margin: var(--space-xs) var(--space-m); }
-.panel-body .row.line, .panel-body .key-value { gap: var(--space-m); padding: var(--space-s) 0; }
+.panel-body .row.line, .panel-body .key-value { gap: var(--space-m); padding: var(--space-xs) 0; }
 .panel-body > .stack > .row.line { flex-wrap: wrap; margin: var(--space-xs) var(--space-m); }
 .panel-body .row.line p { margin: 0; }
 .panel-body .row.tools {
@@ -39,4 +48,24 @@
 }
 .panel-body > .stack > .row.tools { margin: var(--space-xs) var(--space-m); }
 .panel-body .card { padding: 2px var(--space-l) var(--space-s); border: 0; border-radius: 0; background: none; }
-.panel-body .card-head { gap: var(--space-s); padding: var(--space-s) 0; }
+.panel-body .card-head { gap: var(--space-s); margin-bottom: var(--space-xs); padding: var(--space-m) 0 0; }
+
+/* the actions of a picked line stay together */
+.panel-body .row.tools > .row.tools { flex: none; flex-wrap: nowrap; margin: 0 0 0 auto; padding: 0; }
+
+/* the head of a card takes the section role; the h2 that is the title of a page keeps the title role */
+.editor-group-page .card-head h2 { font-size: var(--type-section-size); line-height: var(--type-section-line); font-weight: var(--type-section-weight); }
+
+/* a quick look inside a page keeps its own width, not that of the column */
+.editor-group-page .document > .peek { width: min(600px, calc(100% - 32px)); max-width: none; margin: 0 auto; }
+
+/* a box on top or a quick look is narrow: what a row says about itself goes under its name and is read in full */
+:is(.dialog-body, .peek-body) .result-row { align-items: flex-start; padding-top: var(--space-xs); padding-bottom: var(--space-xs); }
+:is(.dialog-body, .peek-body) .result-row-main { flex-direction: column; align-items: stretch; gap: 0; }
+:is(.dialog-body, .peek-body) .result-row-name { max-width: none; white-space: normal; }
+:is(.dialog-body, .peek-body) .result-row-text { flex: none; white-space: normal; }
+
+/* a tree ends with a whole row: the pane is as high as its head, its top inset and a number of rows */
+.window-left .view-pane-body:has(.tree-item) { padding-bottom: 0; max-height: calc(2px + round(down, 100% - 24px, var(--row-list))); }
+/* the groups of a preview stand close: it is one list */
+.peek-body .label { margin: var(--space-m) var(--space-m) var(--space-xs); }

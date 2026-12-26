@@ -1,0 +1,694 @@
+{
+  "$schema": "../../schema.json#/$defs/content",
+  "doc": "The page of each result, run, experiment and hypothesis as a document: sentences with references, table, figure, notes and source.",
+  "origin": "declared",
+  "source": "fixtures/seed/manifest.json; fixtures/seed/history.json; fixtures/seed/expected.json; fixtures/seed/seed.csv; docs/examples/experiments/history.solution.json",
+  "content": {
+    "F-042": {
+      "caption": "Result F-042 · only described",
+      "title": "All 9 points of the coarse grid are within the limit",
+      "state": { "text": "Supports claim C-017", "tone": "green", "icon": "check" },
+      "summary": [
+        { "text": "The largest difference from exp(s) is 0.16%, against the limit of 0.2%." },
+        { "note": "a" },
+        { "text": " The result supports " },
+        { "ref": "C-017", "about": "Claim, version 2. Challenged: a result disagrees.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "text": " only for the points that were sampled. " },
+        { "strong": "Nobody has written down a judgement of this result." }
+      ],
+      "table": { "label": "Table 1.", "caption": "What the coarse grid shows.", "note": "a" },
+      "rows": [
+        {
+          "name": "Coarse grid",
+          "points": "9 of 17",
+          "largest": "0.16% at S000",
+          "limit": "0.2%",
+          "outcome": "within the limit",
+          "tone": "green",
+          "opens": { "doc": "Data", "select": { "id": "S000", "point": 0 }, "view": { "series": "coarse", "chart": "difference" } }
+        }
+      ],
+      "series": "coarse",
+      "figure": {
+        "label": "Figure 1.",
+        "caption": "Every point is within the limit. Difference from exp(s) in %, at the 9 points of the coarse grid; dashed lines: the limit ±0.2%. Data: D-031."
+      },
+      "made": [
+        { "text": "It is the result of run " },
+        {
+          "ref": "RUN-031",
+          "about": "Run on the coarse grid at step R-031. Only described.",
+          "opens": { "doc": "R-031", "select": { "id": "R-031" } }
+        },
+        { "note": "b" },
+        { "text": " of experiment " },
+        {
+          "ref": "EXP-03",
+          "about": "Experiment: compares the coarse and fine grids of one data set. Only described.",
+          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
+        },
+        { "text": "." },
+        { "text": " The reference is " },
+        { "ref": "M-01", "about": "Formula, example only: α(s) / α₀ = exp(a·s).", "opens": { "doc": "Formula", "select": { "id": "M-01" } } },
+        { "text": " with a = 1, an example formula. To repeat it, take every second row, starting at row 1, of " },
+        {
+          "ref": "D-031",
+          "about": "Data set: the file seed.csv, 17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        { "text": ", work out this difference in percent for each row, and compare its absolute value with the limit of 0.2%:" }
+      ],
+      "formula": "100 × (measured / exp(s) − 1)",
+      "after": [
+        {
+          "text": "A limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
+        }
+      ],
+      "claim": [
+        { "text": "It covers 9 of the 17 grid points, while version 2 of the claim speaks of every s from −0.02 to 0.02. Result " },
+        {
+          "ref": "F-057",
+          "about": "Result, fine grid: point S013 over the limit. Only described.",
+          "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+        },
+        {
+          "text": " disagrees with the same version at point S013. It uses these 9 points too, so the two are not separate confirmations and are not added up."
+        }
+      ],
+      "limits": [
+        {
+          "text": "It says nothing about the values between the 9 points. The points are made up. No measurement uncertainty, no repeats and no separate source of data are written down."
+        }
+      ],
+      "references": [
+        {
+          "ref": "C-017",
+          "name": "Claim, version 2.",
+          "about": "Challenged: a result disagrees.",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" } }
+        },
+        {
+          "ref": "F-057",
+          "name": "Result, fine grid.",
+          "about": "One of 17 points over the limit.",
+          "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+        },
+        {
+          "ref": "RUN-031",
+          "name": "Run, coarse grid.",
+          "about": "9 points, at step R-031.",
+          "opens": { "doc": "R-031", "select": { "id": "R-031" } }
+        },
+        {
+          "ref": "EXP-03",
+          "name": "Experiment, grid comparison.",
+          "about": "Compares the coarse and fine grids of one data set.",
+          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
+        },
+        {
+          "ref": "D-031",
+          "name": "Data set seed.csv.",
+          "about": "17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        {
+          "ref": "M-01",
+          "name": "Formula (example).",
+          "about": "α(s) / α₀ = exp(a·s), with a = 1.",
+          "opens": { "doc": "Formula", "select": { "id": "M-01" } }
+        }
+      ],
+      "notes": [
+        { "mark": "a", "text": "Calculated by PULSE from seed.csv." },
+        { "mark": "b", "text": "The run and the link to the claim are written in the history file. PULSE has not run it." }
+      ],
+      "source": [
+        { "key": "History file", "value": "seed-data/history.json" },
+        { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" },
+        { "key": "Data file", "value": "seed-data/seed.csv" },
+        { "key": "Its checksum (sha256)", "value": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7" },
+        { "key": "Rule and limit", "value": "seed-data/manifest.json" },
+        { "key": "Its checksum (sha256)", "value": "6896046807e927d4105ddbe22770edd924ca558b12e246be2195b30cd6b5523b" }
+      ],
+      "names": { "fine": "Fine grid, 17 points", "coarse": "Coarse grid, 9 points" }
+    },
+    "F-057": {
+      "caption": "Result F-057 · only described",
+      "title": "On the fine grid, point S013 is over the limit",
+      "state": { "text": "Disagrees with claim C-017", "tone": "rose", "icon": "alert" },
+      "summary": [
+        { "text": "At s = 0.0125 (point S013) the difference from exp(s) is 0.34%, against the limit of 0.2%." },
+        { "note": "a" },
+        { "text": " The other 16 points are within the limit. " },
+        { "strong": "Nobody has written down a judgement of this result." }
+      ],
+      "table": { "label": "Table 1.", "caption": "What the fine grid shows.", "note": "a" },
+      "rows": [
+        {
+          "name": "Fine grid",
+          "points": "17 of 17",
+          "largest": "0.34% at S013",
+          "limit": "0.2%",
+          "outcome": "over the limit",
+          "tone": "rose",
+          "opens": { "doc": "Data", "select": { "id": "S013", "point": 13 }, "view": { "series": "both", "chart": "difference" } }
+        }
+      ],
+      "series": "fine",
+      "figure": {
+        "label": "Figure 1.",
+        "caption": "Point S013 is over the limit. Difference from exp(s) in %, at the 17 points of the fine grid; dashed lines: the limit ±0.2%. Data: D-031."
+      },
+      "made": [
+        { "text": "It is the result of run " },
+        { "ref": "RUN-041", "about": "Run on the fine grid at step R-041. Only described.", "opens": { "doc": "R-041", "select": { "id": "R-041" } } },
+        { "note": "b" },
+        { "text": " of experiment " },
+        {
+          "ref": "EXP-03",
+          "about": "Experiment: compares the coarse and fine grids of one data set. Only described.",
+          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
+        },
+        { "text": "." },
+        { "text": " The reference is " },
+        { "ref": "M-01", "about": "Formula, example only: α(s) / α₀ = exp(a·s).", "opens": { "doc": "Formula", "select": { "id": "M-01" } } },
+        { "text": " with a = 1, an example formula. To repeat it, take all 17 rows of " },
+        {
+          "ref": "D-031",
+          "about": "Data set: the file seed.csv, 17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        { "text": ", work out this difference in percent for each row, and compare its absolute value with the limit of 0.2%:" }
+      ],
+      "formula": "100 × (measured / exp(s) − 1)",
+      "after": [
+        {
+          "text": "A limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
+        }
+      ],
+      "claim": [
+        { "text": "It disagrees with " },
+        { "ref": "C-017", "about": "Claim, version 2. Challenged: a result disagrees.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "text": ", version 2, which speaks of every s from −0.02 to 0.02. It covers all 17 grid points. The supporting result, " },
+        {
+          "ref": "F-042",
+          "about": "Result, coarse grid: all 9 points within the limit. Only described.",
+          "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+        },
+        {
+          "text": ", uses 9 of them, so the two are not separate confirmations. Point S013 itself is only on the fine grid."
+        }
+      ],
+      "limits": [
+        {
+          "text": "It does not show why the point is over the limit. The points are made up. No measurement uncertainty, no repeats and no separate source of data are written down. No record shows that a second person looked at the original data."
+        }
+      ],
+      "references": [
+        {
+          "ref": "C-017",
+          "name": "Claim, version 2.",
+          "about": "Challenged: a result disagrees.",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" } }
+        },
+        {
+          "ref": "F-042",
+          "name": "Result, coarse grid.",
+          "about": "All 9 points within the limit.",
+          "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+        },
+        {
+          "ref": "RUN-041",
+          "name": "Run, fine grid.",
+          "about": "17 points, at step R-041.",
+          "opens": { "doc": "R-041", "select": { "id": "R-041" } }
+        },
+        {
+          "ref": "EXP-03",
+          "name": "Experiment, grid comparison.",
+          "about": "Compares the coarse and fine grids of one data set.",
+          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
+        },
+        {
+          "ref": "D-031",
+          "name": "Data set seed.csv.",
+          "about": "17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        {
+          "ref": "M-01",
+          "name": "Formula (example).",
+          "about": "α(s) / α₀ = exp(a·s), with a = 1.",
+          "opens": { "doc": "Formula", "select": { "id": "M-01" } }
+        }
+      ],
+      "notes": [
+        { "mark": "a", "text": "Calculated by PULSE from seed.csv." },
+        { "mark": "b", "text": "The run and the link to the claim are written in the history file. PULSE has not run it." }
+      ],
+      "source": [
+        { "key": "History file", "value": "seed-data/history.json" },
+        { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" },
+        { "key": "Data file", "value": "seed-data/seed.csv" },
+        { "key": "Its checksum (sha256)", "value": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7" },
+        { "key": "Rule and limit", "value": "seed-data/manifest.json" },
+        { "key": "Its checksum (sha256)", "value": "6896046807e927d4105ddbe22770edd924ca558b12e246be2195b30cd6b5523b" }
+      ],
+      "names": { "fine": "Fine grid, 17 points", "coarse": "Coarse grid, 9 points" }
+    },
+    "R-031": {
+      "caption": "Run RUN-031 · coarse grid · step R-031",
+      "title": "The run on the coarse grid keeps all 9 points within the limit",
+      "state": { "text": "Only described: PULSE did not run it", "tone": "text_2", "icon": "play" },
+      "summary": [
+        { "text": "The largest difference from exp(s) at 9 evenly spaced points, 0.005 apart, is 0.16%, against the limit of 0.2%." },
+        { "note": "a" },
+        { "text": " The run gave result " },
+        {
+          "ref": "F-042",
+          "about": "Result, coarse grid: all 9 points within the limit. Only described.",
+          "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+        },
+        { "text": ". " },
+        { "strong": "Nobody has written down a judgement of that result." }
+      ],
+      "table": { "label": "Table 1.", "caption": "What the run on the coarse grid shows.", "note": "a" },
+      "rows": [
+        {
+          "name": "Coarse grid",
+          "points": "9 of 17",
+          "largest": "0.16% at S000",
+          "limit": "0.2%",
+          "outcome": "within the limit",
+          "tone": "green",
+          "opens": { "doc": "Data", "select": { "id": "S000", "point": 0 }, "view": { "series": "coarse", "chart": "difference" } }
+        }
+      ],
+      "series": "coarse",
+      "figure": {
+        "label": "Figure 1.",
+        "caption": "Every point is within the limit. Difference from exp(s) in %, at the 9 points of the coarse grid; dashed lines: the limit ±0.2%. Data: D-031."
+      },
+      "made": [
+        { "text": "The run belongs to experiment " },
+        {
+          "ref": "EXP-03",
+          "about": "Experiment: compares the coarse and fine grids of one data set. Only described.",
+          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
+        },
+        { "note": "b" },
+        { "text": "." },
+        { "text": " The reference is " },
+        { "ref": "M-01", "about": "Formula, example only: α(s) / α₀ = exp(a·s).", "opens": { "doc": "Formula", "select": { "id": "M-01" } } },
+        { "text": " with a = 1, an example formula. To repeat it, take every second row, starting at row 1, of " },
+        {
+          "ref": "D-031",
+          "about": "Data set: the file seed.csv, 17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        { "text": ", work out this difference in percent for each row, and compare its absolute value with the limit of 0.2%:" }
+      ],
+      "formula": "100 × (measured / exp(s) − 1)",
+      "after": [
+        {
+          "text": "A limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
+        }
+      ],
+      "claim": [
+        { "text": "Its result supports " },
+        { "ref": "C-017", "about": "Claim, version 2. Challenged: a result disagrees.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "text": ", version 2, only for the points sampled: 9 of 17 grid points. Run " },
+        { "ref": "RUN-041", "about": "Run on the fine grid at step R-041. Only described.", "opens": { "doc": "R-041", "select": { "id": "R-041" } } },
+        { "text": " uses the same 9 points again, so it is not a separate confirmation." }
+      ],
+      "limits": [
+        {
+          "text": "It says nothing about the values between the 9 points. The points are made up. No measurement uncertainty, no repeats and no separate source of data are written down."
+        }
+      ],
+      "references": [
+        {
+          "ref": "F-042",
+          "name": "Result, coarse grid.",
+          "about": "All 9 points within the limit.",
+          "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+        },
+        {
+          "ref": "C-017",
+          "name": "Claim, version 2.",
+          "about": "Challenged: a result disagrees.",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" } }
+        },
+        {
+          "ref": "RUN-041",
+          "name": "Run, fine grid.",
+          "about": "17 points, at step R-041.",
+          "opens": { "doc": "R-041", "select": { "id": "R-041" } }
+        },
+        {
+          "ref": "EXP-03",
+          "name": "Experiment, grid comparison.",
+          "about": "Compares the coarse and fine grids of one data set.",
+          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
+        },
+        {
+          "ref": "D-031",
+          "name": "Data set seed.csv.",
+          "about": "17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        {
+          "ref": "M-01",
+          "name": "Formula (example).",
+          "about": "α(s) / α₀ = exp(a·s), with a = 1.",
+          "opens": { "doc": "Formula", "select": { "id": "M-01" } }
+        }
+      ],
+      "notes": [{ "mark": "a", "text": "Calculated by PULSE from seed.csv." }, { "mark": "b", "text": "The run is written in the history file." }],
+      "source": [
+        { "key": "History file", "value": "seed-data/history.json" },
+        { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" },
+        { "key": "Data file", "value": "seed-data/seed.csv" },
+        { "key": "Its checksum (sha256)", "value": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7" },
+        { "key": "Rule and limit", "value": "seed-data/manifest.json" },
+        { "key": "Its checksum (sha256)", "value": "6896046807e927d4105ddbe22770edd924ca558b12e246be2195b30cd6b5523b" }
+      ],
+      "names": { "fine": "Fine grid, 17 points", "coarse": "Coarse grid, 9 points" }
+    },
+    "R-041": {
+      "caption": "Run RUN-041 · fine grid · step R-041",
+      "title": "The run on the fine grid finds one point over the limit",
+      "state": { "text": "Only described: PULSE did not run it", "tone": "text_2", "icon": "play" },
+      "summary": [
+        { "text": "At point S013 of 17 points, 0.0025 apart, the difference from exp(s) is 0.34%, against the limit of 0.2%." },
+        { "note": "a" },
+        { "text": " The run gave result " },
+        {
+          "ref": "F-057",
+          "about": "Result, fine grid: point S013 over the limit. Only described.",
+          "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+        },
+        { "text": ". " },
+        { "strong": "Nobody has written down a judgement of that result." }
+      ],
+      "table": { "label": "Table 1.", "caption": "What the run on the fine grid shows.", "note": "a" },
+      "rows": [
+        {
+          "name": "Fine grid",
+          "points": "17 of 17",
+          "largest": "0.34% at S013",
+          "limit": "0.2%",
+          "outcome": "over the limit",
+          "tone": "rose",
+          "opens": { "doc": "Data", "select": { "id": "S013", "point": 13 }, "view": { "series": "both", "chart": "difference" } }
+        }
+      ],
+      "series": "fine",
+      "figure": {
+        "label": "Figure 1.",
+        "caption": "Point S013 is over the limit. Difference from exp(s) in %, at the 17 points of the fine grid; dashed lines: the limit ±0.2%. Data: D-031."
+      },
+      "made": [
+        { "text": "The run belongs to experiment " },
+        {
+          "ref": "EXP-03",
+          "about": "Experiment: compares the coarse and fine grids of one data set. Only described.",
+          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
+        },
+        { "note": "b" },
+        { "text": "." },
+        { "text": " The reference is " },
+        { "ref": "M-01", "about": "Formula, example only: α(s) / α₀ = exp(a·s).", "opens": { "doc": "Formula", "select": { "id": "M-01" } } },
+        { "text": " with a = 1, an example formula. To repeat it, take all 17 rows of " },
+        {
+          "ref": "D-031",
+          "about": "Data set: the file seed.csv, 17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        { "text": ", work out this difference in percent for each row, and compare its absolute value with the limit of 0.2%:" }
+      ],
+      "formula": "100 × (measured / exp(s) − 1)",
+      "after": [
+        {
+          "text": "A limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
+        }
+      ],
+      "claim": [
+        { "text": "Its result disagrees with " },
+        { "ref": "C-017", "about": "Claim, version 2. Challenged: a result disagrees.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "text": ", version 2, and covers all 17 grid points. It reuses the 9 points of run " },
+        {
+          "ref": "RUN-031",
+          "about": "Run on the coarse grid at step R-031. Only described.",
+          "opens": { "doc": "R-031", "select": { "id": "R-031" } }
+        },
+        { "text": ", so it is not a separate confirmation." }
+      ],
+      "limits": [
+        {
+          "text": "It does not show why the point is over the limit. The points are made up. No measurement uncertainty, no repeats and no separate source of data are written down."
+        }
+      ],
+      "references": [
+        {
+          "ref": "F-057",
+          "name": "Result, fine grid.",
+          "about": "One of 17 points over the limit.",
+          "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+        },
+        {
+          "ref": "C-017",
+          "name": "Claim, version 2.",
+          "about": "Challenged: a result disagrees.",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" } }
+        },
+        {
+          "ref": "RUN-031",
+          "name": "Run, coarse grid.",
+          "about": "9 points, at step R-031.",
+          "opens": { "doc": "R-031", "select": { "id": "R-031" } }
+        },
+        {
+          "ref": "EXP-03",
+          "name": "Experiment, grid comparison.",
+          "about": "Compares the coarse and fine grids of one data set.",
+          "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } }
+        },
+        {
+          "ref": "D-031",
+          "name": "Data set seed.csv.",
+          "about": "17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        {
+          "ref": "M-01",
+          "name": "Formula (example).",
+          "about": "α(s) / α₀ = exp(a·s), with a = 1.",
+          "opens": { "doc": "Formula", "select": { "id": "M-01" } }
+        }
+      ],
+      "notes": [{ "mark": "a", "text": "Calculated by PULSE from seed.csv." }, { "mark": "b", "text": "The run is written in the history file." }],
+      "source": [
+        { "key": "History file", "value": "seed-data/history.json" },
+        { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" },
+        { "key": "Data file", "value": "seed-data/seed.csv" },
+        { "key": "Its checksum (sha256)", "value": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7" },
+        { "key": "Rule and limit", "value": "seed-data/manifest.json" },
+        { "key": "Its checksum (sha256)", "value": "6896046807e927d4105ddbe22770edd924ca558b12e246be2195b30cd6b5523b" }
+      ],
+      "names": { "fine": "Fine grid, 17 points", "coarse": "Coarse grid, 9 points" }
+    },
+    "EXP-03": {
+      "caption": "Experiment EXP-03 · grid comparison · only described",
+      "title": "Checking the points in between puts one point over the limit",
+      "state": { "text": "One of its two runs is over the limit", "tone": "rose", "icon": "alert" },
+      "summary": [
+        {
+          "ref": "F-042",
+          "about": "Result, coarse grid: all 9 points within the limit. Only described.",
+          "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+        },
+        { "text": " found a largest difference from exp(s) of 0.16% at the 9 points of the coarse grid. " },
+        {
+          "ref": "F-057",
+          "about": "Result, fine grid: point S013 over the limit. Only described.",
+          "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+        },
+        { "text": " found 0.34% at point S013, with all 17 points. The limit is 0.2%." },
+        { "note": "a" },
+        { "text": " " },
+        { "strong": "Nobody has written down a judgement of these results." }
+      ],
+      "table": { "label": "Table 1.", "caption": "The check at 9 points and the check at 17 points.", "note": "a" },
+      "rows": [
+        {
+          "name": "RUN-031 Coarse grid",
+          "points": "9 of 17",
+          "largest": "0.16% at S000",
+          "limit": "0.2%",
+          "outcome": "within the limit",
+          "tone": "green",
+          "opens": { "doc": "R-031", "select": { "id": "R-031" } }
+        },
+        {
+          "name": "RUN-041 Fine grid",
+          "points": "17 of 17",
+          "largest": "0.34% at S013",
+          "limit": "0.2%",
+          "outcome": "over the limit",
+          "tone": "rose",
+          "opens": { "doc": "R-041", "select": { "id": "R-041" } }
+        }
+      ],
+      "series": "both",
+      "figure": {
+        "label": "Figure 1.",
+        "caption": "Point S013, on the fine grid only, is over the limit. Difference from exp(s) in %, at the points of both grids; dashed lines: the limit ±0.2%. Data: D-031."
+      },
+      "made": [
+        { "text": "The experiment compares the coarse and fine grids of one data set, " },
+        {
+          "ref": "D-031",
+          "about": "Data set: the file seed.csv, 17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        { "text": ", to answer question " },
+        {
+          "ref": "Q-grid",
+          "about": "Research question: does checking the points in between change the answer?",
+          "opens": { "doc": "Q-grid", "select": { "id": "Q-grid" } }
+        },
+        { "text": "." },
+        { "note": "b" },
+        { "text": " Its runs are " },
+        {
+          "ref": "RUN-031",
+          "about": "Run on the coarse grid at step R-031. Only described.",
+          "opens": { "doc": "R-031", "select": { "id": "R-031" } }
+        },
+        { "text": " and " },
+        { "ref": "RUN-041", "about": "Run on the fine grid at step R-041. Only described.", "opens": { "doc": "R-041", "select": { "id": "R-041" } } },
+        { "text": ". The reference is " },
+        { "ref": "M-01", "about": "Formula, example only: α(s) / α₀ = exp(a·s).", "opens": { "doc": "Formula", "select": { "id": "M-01" } } },
+        {
+          "text": " with a = 1, an example formula. To repeat it, work out this difference in percent on both grids and compare its absolute value with the limit of 0.2%:"
+        }
+      ],
+      "formula": "100 × (measured / exp(s) − 1)",
+      "after": [
+        {
+          "text": "A limit was written down at step R-009, before the first comparison at step R-014. The software and the computer are not written down."
+        }
+      ],
+      "claim": [
+        { "text": "Its results support and disagree with " },
+        { "ref": "C-017", "about": "Claim, version 2. Challenged: a result disagrees.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        {
+          "text": ", version 2: the coarse grid supports it at 9 of 17 grid points, the fine grid disagrees at S013. Both use the same 9 points, so they are not separate confirmations."
+        }
+      ],
+      "limits": [
+        {
+          "text": "It compares two grids of one file, so it cannot confirm itself. The points are made up. No measurement uncertainty, no repeats and no separate source of data are written down."
+        }
+      ],
+      "references": [
+        {
+          "ref": "C-017",
+          "name": "Claim, version 2.",
+          "about": "Challenged: a result disagrees.",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" } }
+        },
+        {
+          "ref": "Q-grid",
+          "name": "Research question.",
+          "about": "Does checking the points in between change the answer?",
+          "opens": { "doc": "Q-grid", "select": { "id": "Q-grid" } }
+        },
+        {
+          "ref": "F-042",
+          "name": "Result, coarse grid.",
+          "about": "All 9 points within the limit.",
+          "opens": { "doc": "F-042", "select": { "id": "F-042" } }
+        },
+        {
+          "ref": "F-057",
+          "name": "Result, fine grid.",
+          "about": "One of 17 points over the limit.",
+          "opens": { "doc": "F-057", "select": { "id": "F-057" } }
+        },
+        {
+          "ref": "RUN-031",
+          "name": "Run, coarse grid.",
+          "about": "9 points, at step R-031.",
+          "opens": { "doc": "R-031", "select": { "id": "R-031" } }
+        },
+        {
+          "ref": "RUN-041",
+          "name": "Run, fine grid.",
+          "about": "17 points, at step R-041.",
+          "opens": { "doc": "R-041", "select": { "id": "R-041" } }
+        },
+        {
+          "ref": "D-031",
+          "name": "Data set seed.csv.",
+          "about": "17 points of made-up test data.",
+          "opens": { "doc": "Data", "select": { "id": "D-031" } }
+        },
+        {
+          "ref": "M-01",
+          "name": "Formula (example).",
+          "about": "α(s) / α₀ = exp(a·s), with a = 1.",
+          "opens": { "doc": "Formula", "select": { "id": "M-01" } }
+        }
+      ],
+      "notes": [
+        { "mark": "a", "text": "Calculated by PULSE from seed.csv." },
+        { "mark": "b", "text": "The experiment and its runs are written in the project’s files. PULSE has not run them." }
+      ],
+      "source": [
+        { "key": "Lab file", "value": "docs/examples/experiments/history.solution.json" },
+        { "key": "History file", "value": "seed-data/history.json" },
+        { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" },
+        { "key": "Data file", "value": "seed-data/seed.csv" },
+        { "key": "Its checksum (sha256)", "value": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7" },
+        { "key": "Rule and limit", "value": "seed-data/manifest.json" },
+        { "key": "Its checksum (sha256)", "value": "6896046807e927d4105ddbe22770edd924ca558b12e246be2195b30cd6b5523b" }
+      ],
+      "names": { "fine": "Fine grid, 17 points", "coarse": "Coarse grid, 9 points" }
+    },
+    "H-03": {
+      "caption": "Hypothesis H-03",
+      "title": "What hypothesis H-03 says is not written down",
+      "state": { "text": "No record of it", "tone": "amber", "icon": "alert" },
+      "summary": [
+        { "text": "Claim " },
+        { "ref": "C-017", "about": "Claim, version 2. Challenged: a result disagrees.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "text": " tests this hypothesis, with the words “one observable only”." },
+        { "note": "a" },
+        { "text": " Nothing can be said for or against it." }
+      ],
+      "found": [{ "text": "Not written down: no result is recorded for or against H-03." }],
+      "made": [{ "text": "Not written down: who proposed it, when, and how it would be checked." }],
+      "claim": [
+        { "text": "Nothing yet. Claim " },
+        { "ref": "C-017", "about": "Claim, version 2. Challenged: a result disagrees.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "text": " is challenged because a result disagrees with it, but results about the claim are not results about H-03." }
+      ],
+      "limits": [{ "text": "Its statement, its scope and its criterion are not written down." }],
+      "references": [
+        {
+          "ref": "C-017",
+          "name": "Claim, version 2.",
+          "about": "Challenged: a result disagrees.",
+          "opens": { "doc": "C-017", "select": { "id": "C-017" } }
+        }
+      ],
+      "notes": [{ "mark": "a", "text": "The history file holds this link and nothing else about H-03." }],
+      "source": [
+        { "key": "History file", "value": "seed-data/history.json" },
+        { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" }
+      ]
+    }
+  }
+}

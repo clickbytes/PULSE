@@ -16,6 +16,7 @@
         "mark": "decision",
         "count": "5",
         "state": "5 things need your decision",
+        "more": "4 pieces of information are missing",
         "folder": "folder found",
         "tone": "muted"
       },
@@ -27,6 +28,7 @@
         "mark": "over",
         "count": "1",
         "state": "1 point is over the limit",
+        "more": "the other 2 points are within the limit",
         "folder": "folder found",
         "tone": "muted"
       },
@@ -38,11 +40,16 @@
         "mark": "missing",
         "count": "",
         "state": "cannot be read",
+        "more": "",
         "folder": "folder not found",
         "tone": "amber"
       }
     ],
-    "sameNumbers": "Both projects have a claim C-017 and a data set D-031. They are different things: a number only counts inside its own project.",
+    "notes": [
+      { "mark": "", "text": "The questions are in plain words written for the mockup; the exact words are on the page of each project." },
+      { "mark": "", "text": "Both projects have a claim C-017 and a data set D-031. They are different things: a number only counts inside its own project." },
+      { "mark": "", "text": "The data of both projects are made up for trying PULSE." }
+    ],
     "checks": {
       "found": "",
       "missing": "Lab checks: 1 within the limit, 1 over · project SYNAPSE cannot be checked",

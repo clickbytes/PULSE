@@ -8,7 +8,7 @@ export default function ViewPane(cx) {
   const toggle = () => { folded.set(open); cx.redraw(); };
   const head = el('div', { class: 'view-pane-head', role: 'button', tabindex: '0', 'aria-expanded': String(open), onclick: toggle,
     onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } } },
-  cx.icon(open ? 'down' : 'chev', 'fold'), el('span', { class: 'clip' }, title),
+  cx.icon(open ? 'down' : 'chev', 'fold'), el('span', { class: 'view-pane-title' }, title),
   count ? el('span', { class: 'badge' }, count) : null);
   return el('section', { class: classes('view-pane', cx.raw('grow') && 'grow', !open && 'folded') }, head,
     open ? el('div', { class: 'view-pane-body', 'data-scroll': 'pane:' + title }, cx.children()) : null);

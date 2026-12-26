@@ -39,5 +39,17 @@ export default function Tree(cx) {
     ev.preventDefault();
     if (to) to.focus();
   });
+  // the tree is as high as a number of whole rows, and the picked row is one of them
+  cx.after(() => {
+    const height = rows[0] ? rows[0].offsetHeight : 0, top = parseFloat(getComputedStyle(box).paddingTop);
+    if (!height) return;
+    box.style.paddingBottom = '0px';
+    box.style.marginBottom = '0px';
+    box.style.marginBottom = Math.max(0, box.clientHeight - top) % height + 'px';
+    const picked = rows.find((r) => r.getAttribute('aria-selected') === 'true');
+    if (!picked) return;
+    const below = picked.offsetTop - rows[0].offsetTop + height - (box.clientHeight - top);
+    if (below > box.scrollTop) box.scrollTop = Math.ceil(below / height) * height;
+  });
   return box;
 }

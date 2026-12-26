@@ -5,53 +5,54 @@
   "doc": "What is connected with what.",
   "origin": "declared",
   "props": { "doc": "value" },
-  "input": { "graphs": "project.graphs", "records": "project.records", "steps": "project.steps" },
+  "input": { "graphs": "project.graphs", "records": "project.records" },
   "state": {
     "mode": { "type": "text", "default": "Evidence", "doc": "Which map is shown." },
     "focus": { "type": "text?", "default": null, "from": "@graphs[$mode].focus", "doc": "The picked thing; each map starts with its own." },
     "edge": { "type": "number", "default": -1, "doc": "The picked link, or -1." },
-    "isolated": { "type": "flag", "default": false, "doc": "Only the direct neighbours are shown." },
+    "near": { "type": "map", "default": {}, "doc": "Whether only the direct neighbours are shown." },
     "zoom": { "type": "number", "default": 1, "doc": "How large the map is." },
     "dx": { "type": "number", "default": 0, "doc": "How far the map is moved to the right." },
     "dy": { "type": "number", "default": 0, "doc": "How far the map is moved down." }
   },
-  "commands": ["open"],
+  "commands": ["go", "open"],
   "view": [
     {
       "id": "page",
-      "type": "Stack",
+      "type": "Document",
       "children": [
+        { "type": "DocumentTitle", "props": { "caption": "{@graphs[$mode].caption}", "title": "{@graphs[$mode].title}" } },
+        { "type": "Paragraph", "props": { "pieces": "@graphs[$mode].summary", "lead": "{@w.summary}" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } },
+        {
+          "id": "map",
+          "type": "Figure",
+          "props": { "kind": "drawing", "wide": true, "label": "{@graphs[$mode].figure.label}", "caption": "{@graphs[$mode].figure.caption}" },
+          "children": [
         {
           "id": "bar",
           "type": "Row",
-          "props": { "style": "head" },
+          "props": { "style": "tools" },
           "children": [
             {
-              "type": "Repeat",
-              "props": { "over": "@graphs", "as": "g" },
-              "template": [
-                {
-                  "type": "Button",
-                  "props": { "label": "{@g.value.label}", "active": { "path": "$mode", "eq": "@g.key" } },
-                  "on": { "click": [{ "do": "reset", "state": { "mode": "@g.key" } }] },
-                  "origin": "{@g.value.origin}"
-                }
-              ]
+              "id": "maps",
+              "type": "Segmented",
+              "props": {
+                "value": "$mode",
+                "options": [
+                  { "value": "Evidence", "label": "{@graphs.Evidence.label}" },
+                  { "value": "Projects", "label": "{@graphs.Projects.label}" },
+                  { "value": "Knowledge", "label": "{@graphs.Knowledge.label}" },
+                  { "value": "Impact", "label": "{@graphs.Impact.label}" }
+                ]
+              },
+              "on": { "change": [{ "do": "reset", "state": { "mode": "@event.value" } }] }
             },
             { "type": "Spacer" },
             {
               "id": "near",
-              "type": "Button",
-              "when": { "not": { "path": "$isolated", "truthy": true } },
-              "props": { "label": "{@w.near}", "variant": "outline", "hint": "{@w.near_hint}" },
-              "on": { "click": [{ "do": "set", "state": "$edge", "value": -1 }, { "do": "toggle", "state": "$isolated" }] }
-            },
-            {
-              "id": "all",
-              "type": "Button",
-              "when": { "path": "$isolated", "truthy": true },
-              "props": { "label": "{@w.all}", "variant": "soft", "hint": "{@w.near_hint}" },
-              "on": { "click": [{ "do": "set", "state": "$edge", "value": -1 }, { "do": "toggle", "state": "$isolated" }] }
+              "type": "Segmented",
+              "props": { "value": "$near", "options": [{ "value": "only", "label": "{@w.near}" }] },
+              "on": { "change": [{ "do": "set", "state": "$edge", "value": -1 }] }
             }
           ]
         },
@@ -63,7 +64,7 @@
             "records": "@records",
             "focus": "$focus",
             "edge": "$edge",
-            "isolated": { "path": "$isolated", "truthy": true },
+            "isolated": { "path": "$near.only", "truthy": true },
             "zoom": "$zoom",
             "panX": "$dx",
             "panY": "$dy"
@@ -81,18 +82,19 @@
             "note": "The classic canvas draws nodes and arrows like this; it needs SEED objects, edge roles, edge selection and state per instance."
           }
         },
-        { "id": "legend", "type": "Legend", "props": { "items": "@graphs[$mode].legend" }, "origin": "declared" },
+        { "id": "legend", "type": "Legend", "props": { "items": "@graphs[$mode].legend" }, "origin": "declared" }
+          ]
+        },
         {
           "id": "history",
-          "type": "Stack",
-          "props": { "style": "feed" },
+          "type": "Section",
+          "props": { "title": "{@w.links}" },
           "children": [
+            { "type": "References", "props": { "items": "@graphs[$mode].links" }, "on": { "click": [{ "do": "go", "to": "@event.item.opens" }] } },
             {
               "type": "Row",
-              "props": { "style": "strip" },
+              "props": { "style": "tools", "wrap": true },
               "children": [
-                { "type": "Text", "props": { "text": "{@w.history_of_the_claim}", "style": "bold" } },
-                { "type": "Spacer" },
                 {
                   "id": "full",
                   "type": "Button",
@@ -100,37 +102,9 @@
                   "on": { "click": [{ "do": "open", "doc": "Timeline" }] }
                 }
               ]
-            },
-            {
-              "type": "Repeat",
-              "props": { "over": "@steps.items", "as": "s", "limit": 3, "reverse": true },
-              "template": [
-                {
-                  "type": "Row",
-                  "props": { "style": "line" },
-                  "children": [
-                    {
-                      "type": "Row",
-                      "children": [{ "type": "Token", "props": { "text": "{@s.rid}" } }, { "type": "Text", "props": { "text": "{@s.state}" } }]
-                    },
-                    { "type": "Spacer" },
-                    {
-                      "type": "Button",
-                      "props": { "label": "{@s.why}", "variant": "link" },
-                      "on": { "click": [{ "do": "open", "doc": "Timeline", "view": { "version": "@s.i" } }] }
-                    }
-                  ]
-                }
-              ]
             }
           ],
-          "origin": "declared",
-          "plan": {
-            "phase": "S2",
-            "status": "planned",
-            "pulse": "ui/src/solution/lineage/history.rs",
-            "note": "Latest three milestones of the claim, newest first; the milestones are declared, with no dates."
-          }
+          "origin": "declared"
         }
       ],
       "origin": "declared",

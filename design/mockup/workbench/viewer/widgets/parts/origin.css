@@ -3,3 +3,9 @@
 .origin-badge.absent { --ink: var(--text_3) !important; border-style: dotted; background: transparent; }
 /* the usual origins show only with Alt+O */
 body:not(.origins) .origin-badge.quiet { display: none; }
+body:not(.origins) .row.tools:has(> .origin-badge.quiet:only-child) { display: none; }
+/* the usual origin is said once for a page or a panel, not on every line */
+.origin-foot { flex: none; margin: var(--space-xl) 0 0; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
+:is(.side-panel, .panel-body) > .origin-foot { margin: 0; padding: var(--space-s) var(--space-m); }
+/* a document has notes of its own */
+.stack.page:has(.document) > .origin-foot { display: none; }
