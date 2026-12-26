@@ -56,6 +56,7 @@
             }
           ]
         },
+        { "type": "Notes", "props": { "items": "@lab.notes" } },
         {
           "type": "Row",
           "props": { "style": "strip" },
@@ -64,21 +65,20 @@
               "id": "missing",
               "type": "Button",
               "when": { "path": "@folders", "eq": "found" },
-              "props": { "label": "{@w.missing}", "variant": "outline" },
+              "props": { "label": "{@w.missing}", "variant": "link" },
               "on": { "click": [{ "do": "setFolders", "to": "missing" }, { "do": "reveal", "rows": ["@lab.missing"] }] }
             },
             {
               "id": "found",
               "type": "Button",
               "when": { "path": "@folders", "eq": "missing" },
-              "props": { "label": "{@w.found}", "variant": "outline" },
+              "props": { "label": "{@w.found}", "variant": "link" },
               "on": { "click": [{ "do": "setFolders", "to": "found" }] }
             },
             { "type": "OriginBadge", "props": { "origin": "simulated", "source": "{@w.an_example_both_folders}" } }
           ],
           "origin": "simulated"
-        },
-        { "type": "Notes", "props": { "items": "@lab.notes" } }
+        }
       ]
     }
   ]
