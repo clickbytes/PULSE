@@ -1,8 +1,10 @@
 .panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.panel-head { display: flex; flex: none; align-items: center; gap: 2px; height: 35px; padding: 0 var(--space-s) 0 var(--space-m); border-bottom: 1px solid var(--line); }
-.panel-tabs { display: flex; flex: 0 1 auto; align-items: stretch; gap: 2px; min-width: 0; height: 100%; }
+.panel-head { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 2px; min-height: 35px; padding: 0 var(--space-s) 0 var(--space-m); border-bottom: 1px solid var(--line); }
+.panel-tabs { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: stretch; gap: 2px; min-width: 0; min-height: 34px; }
+/* when the tabs take the line, the tools go to the next one; no tab is ever cut */
+.panel-head > .small-tools { margin-left: auto; }
 .panel-head .segmented { margin-right: var(--space-s); padding: 2px; }
 .panel-head .segmented button { padding: 2px var(--space-s); font-size: var(--type-small-size); line-height: var(--type-small-line); }
-.panel.folded .panel-head { height: 34px; border-bottom: 0; } /* with the line above it the strip is 35 px */
+.panel.folded .panel-head { min-height: 34px; border-bottom: 0; } /* with the line above it the strip is 35 px */
 .panel.folded .panel-head:hover { background: var(--raised); }
 .panel-body { flex: 1; min-height: 0; overflow: auto; }

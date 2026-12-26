@@ -1,4 +1,4 @@
-.trust-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; align-items: start; gap: var(--space-xs) var(--space-s); min-height: var(--row-list); padding: var(--space-xs) var(--space-m); color: var(--text_2); font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.trust-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: start; gap: var(--space-xs) var(--space-s); min-height: var(--row-list); padding: var(--space-xs) var(--space-m); color: var(--text_2); font-size: var(--type-body-size); line-height: var(--type-body-line); }
 .trust-item.acts:hover { background: var(--hover); }
 .trust-item .sign { color: var(--text_disabled); }
 .trust-item.recorded .sign { color: var(--green); }
@@ -10,5 +10,5 @@
 .trust-item-main { min-width: 0; overflow-wrap: anywhere; }
 .trust-item-name { margin-right: var(--space-xs); }
 .trust-item:is(.notrecorded, .na) .trust-item-name { color: var(--text_2); }
-.trust-item:is(.notrecorded, .na) .trust-item-value { color: var(--text_disabled); font-style: italic; }
-.trust-item-note { grid-column: 2 / -1; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
+.trust-item:is(.notrecorded, .na) .trust-item-value { color: var(--text_disabled); }
+.trust-item-note { grid-column: 2; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }

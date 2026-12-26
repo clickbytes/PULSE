@@ -126,7 +126,7 @@ x-id { white-space: nowrap; }
 .check-item-name { min-width: 0; overflow-wrap: anywhere; }
 .check-item-word { display: none; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
 .check-item-kind { flex: 0 1 auto; min-width: 0; margin-left: 2px; color: var(--text_disabled); font-size: var(--type-small-size); line-height: var(--type-small-line); font-style: italic; }
-.check-item-text { flex: 1 1 auto; min-width: 0; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); font-variant-numeric: tabular-nums; text-align: right; }
+.check-item-text { flex: 0 1 auto; min-width: 0; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); font-variant-numeric: tabular-nums; }
 .check-item-run { min-width: 20px; height: 20px; padding: 2px; color: var(--green); opacity: 0; }
 .check-item-run .glyph { width: 13px; height: 13px; }
 .check-item:hover .check-item-run, .check-item-run:focus-visible { opacity: 1; }
@@ -265,7 +265,7 @@ x-id { white-space: nowrap; }
 .hairline { height: 1px; background: var(--line); }
 /* widgets/HoverCard.css */
 .hover-card {
-  position: absolute; top: 46px; left: 24px; z-index: 30; width: min(420px, calc(100% - 48px)); border: 1px solid var(--line_strong); border-left: 3px solid var(--ink, var(--kind_claim)); border-radius: 5px;
+  position: absolute; right: var(--space-l); bottom: var(--space-l); z-index: 30; width: min(420px, calc(100% - 48px)); border: 1px solid var(--line_strong); border-left: 3px solid var(--ink, var(--kind_claim)); border-radius: 5px;
   background: var(--overlay); box-shadow: var(--lifted); font-size: var(--type-body-size); line-height: var(--type-body-line);
 }
 .hover-card-head { display: flex; align-items: center; gap: var(--space-s); padding: var(--space-s) var(--space-m) var(--space-xs); border-bottom: 1px solid var(--line); }
@@ -337,11 +337,13 @@ x-id { white-space: nowrap; }
 .palette-list { padding: 2px 0 var(--space-xs); overflow: auto; }
 /* widgets/Panel.css */
 .panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.panel-head { display: flex; flex: none; align-items: center; gap: 2px; height: 35px; padding: 0 var(--space-s) 0 var(--space-m); border-bottom: 1px solid var(--line); }
-.panel-tabs { display: flex; flex: 0 1 auto; align-items: stretch; gap: 2px; min-width: 0; height: 100%; }
+.panel-head { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 2px; min-height: 35px; padding: 0 var(--space-s) 0 var(--space-m); border-bottom: 1px solid var(--line); }
+.panel-tabs { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: stretch; gap: 2px; min-width: 0; min-height: 34px; }
+/* when the tabs take the line, the tools go to the next one; no tab is ever cut */
+.panel-head > .small-tools { margin-left: auto; }
 .panel-head .segmented { margin-right: var(--space-s); padding: 2px; }
 .panel-head .segmented button { padding: 2px var(--space-s); font-size: var(--type-small-size); line-height: var(--type-small-line); }
-.panel.folded .panel-head { height: 34px; border-bottom: 0; } /* with the line above it the strip is 35 px */
+.panel.folded .panel-head { min-height: 34px; border-bottom: 0; } /* with the line above it the strip is 35 px */
 .panel.folded .panel-head:hover { background: var(--raised); }
 .panel-body { flex: 1; min-height: 0; overflow: auto; }
 /* widgets/PanelSection.css */
@@ -352,7 +354,7 @@ x-id { white-space: nowrap; }
 .panel-section:first-child { margin-top: 0; border-top: 0; }
 /* widgets/PanelTab.css */
 .panel-tab {
-  flex: 0 1 auto; gap: var(--space-s); max-width: 240px; height: 100%; margin-bottom: -1px; padding: 0 var(--space-s); overflow: hidden; border-bottom: 1px solid transparent; border-radius: 0;
+  flex: none; gap: var(--space-s); max-width: 240px; min-height: 34px; margin-bottom: -1px; padding: 0 var(--space-s); overflow: hidden; border-bottom: 1px solid transparent; border-radius: 0;
   color: var(--text_3); font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case);
 }
 .panel-tab { cursor: pointer; }
@@ -365,7 +367,8 @@ x-id { white-space: nowrap; }
 p.paragraph.paragraph { width: 100%; margin: 0 auto; color: var(--text_2); font-size: var(--type-reading-size); line-height: var(--type-reading-line); text-wrap: pretty; }
 .paragraph b { color: var(--text); font-weight: var(--type-reading-strong); }
 /* widgets/Peek.css */
-.peek { position: relative; margin: var(--space-s) var(--space-l); border: 1px solid var(--line_strong); border-top: 2px solid var(--ink, var(--kind_claim)); border-radius: 3px; background: var(--panel); box-shadow: var(--lifted); }
+/* over the page: what is under it does not move */
+.peek { position: absolute; top: var(--space-s); left: 0; right: 0; z-index: 30; width: min(600px, calc(100% - 32px)); max-height: calc(100% - 16px); margin: 0 auto; overflow: auto; border: 1px solid var(--line_strong); border-top: 2px solid var(--ink, var(--kind_claim)); border-radius: 3px; background: var(--overlay); box-shadow: var(--lifted); }
 .peek-head { display: flex; align-items: center; gap: var(--space-s); padding: var(--space-xs) var(--space-s) var(--space-xs) var(--space-m); border-bottom: 1px solid var(--line); background: var(--raised); color: var(--text_2); font-size: var(--type-small-size); line-height: var(--type-small-line); }
 .peek-title { font-weight: var(--type-body-strong); }
 .peek-title.acts { cursor: pointer; }
@@ -632,7 +635,7 @@ textarea[rows="2"] { min-height: 56px; }
 .tree-card-label { margin-top: var(--space-s); color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); font-weight: var(--type-body-strong); }
 .tree-card .tree-card-exact { margin-top: 2px; color: var(--text); overflow-wrap: anywhere; }
 /* widgets/TrustItem.css */
-.trust-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; align-items: start; gap: var(--space-xs) var(--space-s); min-height: var(--row-list); padding: var(--space-xs) var(--space-m); color: var(--text_2); font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.trust-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: start; gap: var(--space-xs) var(--space-s); min-height: var(--row-list); padding: var(--space-xs) var(--space-m); color: var(--text_2); font-size: var(--type-body-size); line-height: var(--type-body-line); }
 .trust-item.acts:hover { background: var(--hover); }
 .trust-item .sign { color: var(--text_disabled); }
 .trust-item.recorded .sign { color: var(--green); }
@@ -644,8 +647,8 @@ textarea[rows="2"] { min-height: 56px; }
 .trust-item-main { min-width: 0; overflow-wrap: anywhere; }
 .trust-item-name { margin-right: var(--space-xs); }
 .trust-item:is(.notrecorded, .na) .trust-item-name { color: var(--text_2); }
-.trust-item:is(.notrecorded, .na) .trust-item-value { color: var(--text_disabled); font-style: italic; }
-.trust-item-note { grid-column: 2 / -1; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
+.trust-item:is(.notrecorded, .na) .trust-item-value { color: var(--text_disabled); }
+.trust-item-note { grid-column: 2; color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
 /* widgets/ViewPane.css */
 .view-pane { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 22px; border-top: 1px solid var(--line); }
 .view-pane:first-child { border-top: 0; }
@@ -759,11 +762,17 @@ body:not(.origins) .row.tools:has(> .origin-badge.quiet:only-child) { display: n
 /* the head of a card takes the section role; the h2 that is the title of a page keeps the title role */
 .editor-group-page .card-head h2 { font-size: var(--type-section-size); line-height: var(--type-section-line); font-weight: var(--type-section-weight); }
 
-/* a box on top is narrow: what a row says about itself goes under its name and is read in full */
-.dialog-body .result-row { align-items: flex-start; padding-top: var(--space-xs); padding-bottom: var(--space-xs); }
-.dialog-body .result-row-main { flex-direction: column; align-items: stretch; gap: 0; }
-.dialog-body .result-row-name { max-width: none; white-space: normal; }
-.dialog-body .result-row-text { flex: none; white-space: normal; }
+/* a quick look inside a page keeps its own width, not that of the column */
+.editor-group-page .document > .peek { width: min(600px, calc(100% - 32px)); max-width: none; margin: 0 auto; }
+
+/* a box on top or a quick look is narrow: what a row says about itself goes under its name and is read in full */
+:is(.dialog-body, .peek-body) .result-row { align-items: flex-start; padding-top: var(--space-xs); padding-bottom: var(--space-xs); }
+:is(.dialog-body, .peek-body) .result-row-main { flex-direction: column; align-items: stretch; gap: 0; }
+:is(.dialog-body, .peek-body) .result-row-name { max-width: none; white-space: normal; }
+:is(.dialog-body, .peek-body) .result-row-text { flex: none; white-space: normal; }
+
+/* a tree ends with a whole row: the pane is as high as its head, its top inset and a number of rows */
+.window-left .view-pane-body:has(> .tree-item) { padding-bottom: 0; max-height: calc(2px + round(down, 100% - 24px, var(--row-list))); }
 /* style/tools.css */
 /* The tools of the mockup itself: the overlay of origins (Alt+O) and the scenario player (Alt+S). The window in Rust has neither. */
 .origin-note { position: absolute; top: 0; left: 0; z-index: 60; padding: 1px var(--space-xs); border-radius: 0 0 4px 0; color: var(--chrome); font: var(--type-body-strong) var(--type-small-size)/var(--type-small-line) var(--sans); letter-spacing: 0; text-transform: none; white-space: nowrap; opacity: .92; pointer-events: none; }
@@ -1999,9 +2008,21 @@ const { el } = $modules['core/dom.js'];
 
 function HoverCard(cx) {
   const title = cx.text('title'), color = cx.color(cx.text('color'));
-  return el('div', { class: 'hover-card', role: 'dialog', 'aria-label': title, style: color ? '--ink:' + color : null },
-    el('div', { class: 'hover-card-head' }, el('span', { class: 'kind' }, cx.text('kind')), el('b', { class: 'clip' }, title)),
+  const card = el('div', { class: 'hover-card', role: 'dialog', 'aria-label': title, style: color ? '--ink:' + color : null },
+    el('div', { class: 'hover-card-head' }, el('span', { class: 'kind' }, cx.text('kind')), el('b', null, title)),
     el('div', { class: 'hover-card-body' }, cx.children()));
+  // under the link or the row that names the thing, when the page has one; else it stays in its corner
+  const code = cx.text('kind').split(' ').pop();
+  cx.after(() => {
+    const host = card.offsetParent;
+    const at = host && [...host.querySelectorAll('a, button')].find((e) => !card.contains(e) && e.textContent.trim() === code);
+    if (!at) return;
+    const to = at.getBoundingClientRect(), from = host.getBoundingClientRect();
+    card.style.right = card.style.bottom = 'auto';
+    card.style.left = Math.max(0, Math.min(to.left - from.left, host.clientWidth - card.offsetWidth - 16)) + 'px';
+    card.style.top = to.bottom - from.top + host.scrollTop + 4 + 'px';
+  });
+  return card;
 }
 return { default: HoverCard };
 })();
@@ -2370,10 +2391,13 @@ const { originBadge } = $modules['widgets/parts/origin.js'];
 
 function ProblemRow(cx) {
   const severity = cx.text('severity'), message = cx.text('message'), word = cx.word(severity);
-  return cx.clickable(el('div', { class: classes('problem-row', cx.flag('selected') && 'on'), role: 'row', tabindex: '0', 'aria-label': word + ': ' + message },
+  const row = cx.clickable(el('div', { class: classes('problem-row', cx.flag('selected') && 'on'), role: 'row', tabindex: '0', 'aria-label': word + ': ' + message },
     el('span', { class: classes('problem-row-sign', severity), title: word }, cx.sign(severity)), el('span', { class: 'problem-row-text clip', title: message }, message),
     el('span', { class: 'problem-row-place clip' }, cx.text('location')), el('span', { class: 'grow' }), originBadge(cx, cx.text('origin')),
     cx.can('fixes') ? el('button', { type: 'button', class: 'problem-row-fixes', title: cx.word('fixesHint'), 'aria-label': cx.word('fixes'), onclick: (ev) => { ev.stopPropagation(); cx.fire('fixes'); } }, cx.sign('bulb')) : null));
+  // what can be done about the picked row stands under it and has to be in sight, whole
+  if (cx.flag('selected')) cx.after(() => (row.nextElementSibling || row).scrollIntoView({ block: 'nearest' }));
+  return row;
 }
 return { default: ProblemRow };
 })();
@@ -2835,8 +2859,7 @@ function TrustItem(cx) {
   return cx.clickable(el('div', { class: classes('trust-item', state, acts && 'acts'), role: acts ? 'button' : 'listitem', tabindex: acts ? '0' : null,
     'aria-label': label + ': ' + (plain === word ? word : plain + ' (' + word + ')') + (value ? ', ' + value : '') + (note ? '. ' + note : '') },
   el('span', { class: 'sign', title: word }, cx.sign(SIGNS[state])),
-  el('span', { class: 'trust-item-main' }, el('span', { class: 'trust-item-name' }, label), ' ', shown ? el('span', { class: 'trust-item-value' }, shown) : null),
-  el('span', { class: 'trust-item-aside' }, originBadge(cx, cx.text('origin'), cx.text('source'))), note ? el('span', { class: 'trust-item-note' }, note) : null));
+  el('span', { class: 'trust-item-main' }, el('span', { class: 'trust-item-name' }, label), ' ', shown ? el('span', { class: 'trust-item-value' }, shown) : null, ' ', originBadge(cx, cx.text('origin'), cx.text('source'))), note ? el('span', { class: 'trust-item-note' }, note) : null));
 }
 return { default: TrustItem };
 })();
