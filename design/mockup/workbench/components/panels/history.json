@@ -13,21 +13,7 @@
       "type": "ViewPane",
       "props": { "title": "{@w.changes}", "count": "{@changes.items|count}" },
       "children": [
-        {
-          "type": "Row",
-          "props": { "style": "tools", "wrap": true },
-          "children": [
-            {
-              "id": "mark",
-              "type": "Button",
-              "props": { "label": "{@w.mark}", "variant": "primary", "hint": "{@w.mark_hint}" },
-              "on": { "click": [{ "do": "markSeen" }] },
-              "origin": "recorded",
-              "plan": { "phase": "S4", "status": "planned", "pulse": "ui/src/solution/visits.rs Visit::from_snapshot" }
-            },
-            { "type": "Text", "props": { "text": "{@w.you_last_looked_at}", "style": "small", "tone": "muted" }, "origin": "simulated" }
-          ]
-        },
+        { "type": "Text", "props": { "text": "{@w.you_last_looked_at}", "style": "small", "tone": "muted" }, "origin": "simulated" },
         { "type": "OriginBadge", "props": { "origin": "{@changes.since.origin}", "source": "{@changes.since.note}" }, "origin": "simulated" },
         {
           "type": "Repeat",
@@ -40,6 +26,14 @@
             }
           ],
           "origin": "declared"
+        },
+        {
+          "id": "mark",
+          "type": "Button",
+          "props": { "label": "{@w.mark}", "variant": "outline", "hint": "{@w.mark_hint}" },
+          "on": { "click": [{ "do": "markSeen" }] },
+          "origin": "recorded",
+          "plan": { "phase": "S4", "status": "planned", "pulse": "ui/src/solution/visits.rs Visit::from_snapshot" }
         }
       ],
       "origin": "declared"
