@@ -42,7 +42,7 @@
     "items": [
       {
         "id": "DEC-1",
-        "title": "Decide about point S013 (over the limit by 0.34%) and write down why",
+        "title": "Decide about point S013 (0.34% against the limit of 0.2%) and write down why",
         "state": "open",
         "object": "Claim C-017, version 2",
         "needs": "reason",
