@@ -1,13 +1,13 @@
 .window { display: flex; flex-direction: column; min-width: 0; height: 100dvh; background: var(--panel); }
 .window-top { flex: none; height: 36px; border-bottom: 1px solid var(--line); background: var(--chrome); }
 .window-middle { display: flex; flex: 1; min-height: 0; }
-.window-icons { display: flex; flex: none; flex-direction: column; width: 64px; min-height: 0; border-right: 1px solid var(--line); background: var(--chrome); }
+.window-icons { display: flex; flex: none; flex-direction: column; width: 72px; min-height: 0; border-right: 1px solid var(--line); background: var(--chrome); }
 .window-left { display: flex; flex: none; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--raised); }
 .window-center { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .window-pages { display: flex; flex: 1; min-width: 0; min-height: 0; background: var(--panel); }
 .window-bottom { display: flex; flex: none; flex-direction: column; min-height: 0; border-top: 1px solid var(--line); background: var(--panel); }
 .window-right { display: flex; flex: none; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--raised); }
-.window-status { flex: none; height: 22px; border-top: 1px solid var(--line); background: var(--chrome); }
+.window-status { flex: none; height: var(--control-target); box-shadow: 0 -1px 0 var(--line); background: var(--chrome); } /* the line is outside, so the items keep their height */
 .window.bottom-large .window-pages { display: none; }
 /* below 1200 px there is room for one side panel only: Details lies where the tree was until it is closed */
 @media (max-width: 1199px) { .window-middle:has(> .window-right) > .window-left { display: none; } }

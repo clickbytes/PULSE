@@ -17,6 +17,6 @@
 .problem-row-main { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 .problem-row-text { margin-right: var(--space-xs); }
 .problem-row-place { color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); }
-.problem-row-fixes { min-width: 20px; height: 20px; padding: 2px; border-radius: 3px; color: var(--amber); opacity: 0; }
+.problem-row-fixes { min-width: var(--control-target); height: var(--control-target); padding: 2px; border-radius: 3px; color: var(--amber); opacity: 0; }
 .problem-row-fixes .glyph { width: 15px; height: 15px; }
 .problem-row:hover .problem-row-fixes, .problem-row.on .problem-row-fixes, .problem-row-fixes:focus-visible { opacity: 1; }

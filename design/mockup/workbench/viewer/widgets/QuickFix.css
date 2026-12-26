@@ -1,5 +1,5 @@
 .quick-fix {
-  position: fixed; bottom: 30px; left: 336px; z-index: 40; width: min(560px, 56vw); max-height: 62vh; overflow: auto;
+  position: fixed; bottom: 32px; left: 344px; z-index: 40; width: min(560px, 56vw); max-height: 62vh; overflow: auto;
   border: 1px solid var(--line_strong); border-radius: 5px; background: var(--overlay); box-shadow: var(--lifted); font-size: var(--type-body-size); line-height: var(--type-body-line);
 }
 .quick-fix-head { display: flex; align-items: center; gap: var(--space-s); padding: var(--space-s) var(--space-m); border-bottom: 1px solid var(--line); color: var(--text_2); font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); }

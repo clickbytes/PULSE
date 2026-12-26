@@ -9,7 +9,8 @@
 .tree-item.on { background: var(--selected); color: var(--text); }
 .tree-item.strong .tree-item-name { color: var(--text); font-weight: var(--type-body-strong); }
 .tree-item-icon { width: 15px; height: 15px; }
-.tree-item-fold { display: grid; flex: none; place-items: center; align-self: stretch; width: 12px; }
+/* the arrow takes the room of 12 px and is clicked on 24: the rest lies over the gaps beside it */
+.tree-item-fold { position: relative; z-index: 1; display: grid; flex: none; place-items: center; align-self: stretch; width: var(--control-target); margin: 0 calc((12px - var(--control-target)) / 2); } /* own drawing: it keeps the 12 px of the arrow */
 .tree-item-fold:hover .fold { color: var(--text); }
 .tree-item-name { flex: none; max-width: 100%; overflow: visible; }
 /* a code is shown whole or not at all: half of one is a wrong one; the card of the row always has it */

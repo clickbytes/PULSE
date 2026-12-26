@@ -1,4 +1,4 @@
 .title-bar { display: flex; align-items: center; gap: var(--space-xs); height: 100%; padding: 0 var(--space-s); }
-.title-bar .button.icon { min-width: 26px; height: 26px; padding: var(--space-xs); color: var(--text_2); }
+.title-bar .button.icon { min-width: var(--control-compact); height: var(--control-compact); padding: var(--space-xs); color: var(--text_2); }
 .title-bar .button.icon:hover { background: var(--hover); color: var(--text); }
 .title-bar .button.icon.on { background: var(--accent_soft); color: var(--accent_text); }
