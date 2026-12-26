@@ -7,7 +7,7 @@
 .view-pane-body > .key-value { margin: var(--space-s) var(--space-m) 0; }
 .view-pane-body .label { margin: var(--space-xl) var(--space-m) var(--space-s); }
 .view-pane-body > .label:first-child { margin-top: var(--space-s); }
-.view-pane + .label { margin: var(--space-l) var(--space-m) var(--space-s); }
+.view-pane + .label, .view-pane + .row.tools + .label { margin: var(--space-l) var(--space-m) var(--space-s); }
 .window-right .view-pane-body > .text + .key-value { margin-top: var(--space-xl); }
 .view-pane-body > button { margin: var(--space-xs) var(--space-m); }
 /* rows of a list keep the row height of the theme: no gap between them */
@@ -28,6 +28,7 @@
 .side-panel.right .hairline { margin: var(--space-xs) 0; }
 .side-panel.right .label { font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); }
 .side-panel.right .row.line, .side-panel.right .key-value { padding: var(--space-xs) 0; font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.side-panel.right .label + .row.line { padding-top: 0; }
 
 /* the panel at the bottom */
 .panel-body > .stack { display: flex; flex-direction: column; overflow: visible !important; }
