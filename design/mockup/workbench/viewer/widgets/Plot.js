@@ -42,9 +42,11 @@ export default function Plot(cx) {
   const marker = Number.isFinite(xs[at]) ? ['<path d="M' + X(xs[at]) + ' 20V278" stroke="' + ink('blue') + '" stroke-dasharray="4 4"/>'] : [];
   const lines = series.flatMap((s, k) => {
     const points = s.values.map((v, i) => [X(xs[i]), Y(v), i, v]).filter((p) => Number.isFinite(p[1]));
-    const dots = points.map(([x, y, i, v]) => '<circle cx="' + x + '" cy="' + y + '" r="' + (i === at ? 7 : rows.length > 80 ? 2.5 : 4.7) + '" fill="' + (limit && Math.abs(v) > limit ? ink('rose') : s.color) + '" stroke="' + (i === at ? ink('text') : ink('chrome')) + '" stroke-width="1.5" data-pt="' + i + '"><title>' + escape(s.name) + ' · ' + xs[i] + ' → ' + short(v) + '</title></circle>');
-    return ['<polyline points="' + points.map(([x, y]) => x + ',' + y).join(' ') + '" fill="none" stroke="' + s.color + '" stroke-width="2.3" opacity=".92"/>', ...dots,
-      '<text x="' + (80 + k * WORDS_APART) + '" y="330" fill="' + s.color + '">● ' + escape(s.name.slice(0, 24)) + '</text>'];
+    // the first series has full dots; the others have rings and a dashed line, so colour is not the only difference
+    const ring = k > 0, over = (v) => limit && Math.abs(v) > limit;
+    const dots = points.map(([x, y, i, v]) => '<circle cx="' + x + '" cy="' + y + '" r="' + (i === at ? 7 : rows.length > 80 ? 2.5 : ring ? 7 : 4.7) + '" fill="' + (ring ? 'transparent' : over(v) ? ink('rose') : s.color) + '" stroke="' + (ring ? (over(v) ? ink('rose') : s.color) : i === at ? ink('text') : ink('chrome')) + '" stroke-width="1.5" data-pt="' + i + '"><title>' + escape(s.name) + ' · ' + xs[i] + ' → ' + short(v) + '</title></circle>');
+    return ['<polyline points="' + points.map(([x, y]) => x + ',' + y).join(' ') + '" fill="none" stroke="' + s.color + '" stroke-width="2.3" opacity=".92"' + (ring ? ' stroke-dasharray="7 5"' : '') + '/>', ...dots,
+      '<text x="' + (80 + k * WORDS_APART) + '" y="330" fill="' + s.color + '">' + (ring ? '○ ' : '● ') + escape(s.name.slice(0, 24)) + '</text>'];
   });
   const drawing = svg({ class: 'plot', viewBox: '0 0 740 350', fill: ink('text_3'), 'font-size': '12' }, [...grid, ...limits, ...marker, ...lines].join(''));
   drawing.querySelectorAll('[data-pt]').forEach((p) => p.addEventListener('click', () => { const i = Number(p.getAttribute('data-pt')); cx.fire('point', { i, row: rows[i] }); }));

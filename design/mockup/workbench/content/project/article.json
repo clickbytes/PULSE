@@ -20,7 +20,7 @@
         "about": "Result, coarse grid: all 9 points within the limit, largest difference 0.16%. Only described.",
         "opens": { "doc": "F-042", "select": { "id": "F-042" } }
       },
-      { "text": ", uses 9 of those 17 points, so the two are not added up. " },
+      { "text": ", uses 9 of those 17 points, so the two results are not independent. " },
       { "strong": "Nobody has written down a judgement of version 2." }
     ],
     "exact": [
@@ -30,7 +30,7 @@
     ],
     "narrowed": [
       {
-        "text": "Version 2 applies to the whole range since step R-023. The claim was narrowed after a wider scan reported a violation at step R-019. The data of that scan are missing."
+        "text": "Version 2 applies to the whole range since step R-023. It was narrowed to −0.02 to 0.02 after a wider scan reported a violation at step R-019. The data of that scan are missing."
       }
     ],
     "method": [

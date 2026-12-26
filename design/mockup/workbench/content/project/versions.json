@@ -10,7 +10,7 @@
     "state": "Range narrowed after a failed test",
     "summary": [
       {
-        "text": "Where the claim applies changed: version 1 applied to sampled points, version 2 applies to the whole range from −0.02 to 0.02. Whether its wording or its test changed is not known, because neither is written down for version 1."
+        "text": "Two things changed. The range was narrowed: after a wider scan reported a violation, the history file says at step R-023 “Scope restricted to the interval [-0.02, 0.02].” And the claim now covers that whole range, while version 1 applied only to sampled points. The range, wording and test of version 1 are not written down."
       },
       { "note": "a" }
     ],

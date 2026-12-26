@@ -22,7 +22,7 @@
       },
       {
         "icon": "branch",
-        "text": "The only supporting result, F-042, uses the same 9 points as the result that disagrees, so the two are not added up.",
+        "text": "The only supporting result, F-042, uses the same 9 points as the result that disagrees, so the two results are not independent.",
         "origin": "declared",
         "source": "fixtures/seed/history.json relations[0], runs[1].shared_inputs"
       },

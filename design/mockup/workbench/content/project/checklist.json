@@ -409,6 +409,6 @@
         ]
       }
     },
-    "note": "A grey line means it is not written down."
+    "note": "A circle means it is not written down. A dash means the question does not apply."
   }
 }

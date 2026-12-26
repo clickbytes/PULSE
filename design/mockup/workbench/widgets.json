@@ -75,7 +75,6 @@
     "Kbd": { "props": { "keys": "text!" } },
     "KeyValue": { "props": { "key": "text!", "value": "text!" }, "slots": ["after"] },
     "Notice": { "props": { "tone": "warn|info|ok", "icon": "icon!", "caption": "text!", "title": "text!", "text": "text!" }, "slots": ["tools"] },
-    "PageTitle": { "props": { "caption": "text!", "title": "text!" }, "slots": ["stats", "tools"] },
     "Document": { "props": { "dense": "flag" }, "children": true },
     "DocumentTitle": {
       "props": { "caption": "text!", "title": "text!", "state": "text", "tone": "color", "icon": "icon" },

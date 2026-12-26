@@ -17,3 +17,5 @@
 .document-title + .row > svg { flex: none; margin-top: var(--space-xs); }
 .document-title + .row small { font-size: var(--type-body-size); line-height: var(--type-body-line); }
 .document.dense .document-tools { margin-block: calc(0px - var(--space-s)); }
+/* tools with no state beside them keep their own distance from the title */
+.document .document-tools:only-child { margin-block: var(--space-xs) 0; }

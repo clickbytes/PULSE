@@ -302,7 +302,8 @@
               "type": "Stack",
               "props": { "gap": 8 },
               "children": [
-                { "type": "Use", "props": { "part": "judge", "args": { "label": "@item.form.accept", "look": "primary", "decision": "accept" } } },
+                { "type": "Use", "props": { "part": "saves" } },
+                { "type": "Use", "props": { "part": "judge", "args": { "label": "@item.form.accept", "look": "outline", "decision": "accept" } } },
                 { "type": "Use", "props": { "part": "judge", "args": { "label": "@item.form.dismiss", "look": "outline", "decision": "dismiss" } } },
                 {
                   "id": "undecided",
@@ -316,7 +317,6 @@
                     ]
                   }
                 },
-                { "type": "Use", "props": { "part": "saves" } },
                 { "id": "withdraw", "type": "Text", "props": { "text": "{@w.withdraw}", "style": "small", "tone": "muted" }, "origin": "declared" }
               ]
             }

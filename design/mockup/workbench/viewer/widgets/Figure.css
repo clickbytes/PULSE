@@ -11,7 +11,7 @@
    centred in the document, so what is left to its right is half of the document and half of the section. */
 .document:has(.figure.wide) { container-type: inline-size; }
 .section > .figure.wide { width: min(var(--page-column), 50cqw + 50%); }
-.figure.wide td { vertical-align: top; white-space: pre-line; overflow-wrap: anywhere; }
+.figure.wide td { vertical-align: top; white-space: pre-line; overflow-wrap: break-word; }
 .figure.wide th:first-child { width: 11em; }
 /* a figure that stands by itself in a document goes right of the text, from the same left edge */
 .document > .figure.wide { width: auto; max-width: min(var(--page-column), 50% + var(--page-reading) / 2); margin: 0 0 0 max(0px, (100% - var(--page-reading)) / 2); }

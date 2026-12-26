@@ -97,20 +97,23 @@ Cyfry w Inter nie są domyślnie równej szerokości, a egui 0.38 nie ma na to u
 
 Zrobione na gałęzi `iter/readable-theme`:
 
-- wszystkie strony mają jeden układ: dokument (teza, pytanie, wynik, uruchomienie, eksperyment, hipoteza, porównanie, historia, dane, mapa, wzór, eksperymenty uzupełniające) albo jego gęstą odmianę (start, projekt, lab, pomoc, ocena);
+- wszystkie strony mają jeden układ: dokument (teza, pytanie, wynik, uruchomienie, eksperyment, hipoteza, porównanie, historia, dane, mapa, wzór, eksperymenty uzupełniające) albo jego gęstą odmianę (start, projekt, lab, pomoc, ocena, budowa okna);
 - 49 stanów narysowanych w 1440x900, 1920x1020 i 1100x800, bez pól błędu;
-- dwa niezależne przeglądy: wygląd (21 uwag, potem drugi przebieg) i zgodność zdań z zapisami (liczby bez błędów, 18 uwag do słów). Dwie z tych uwag zostały świadomie: etykieta „Range narrowed after a failed test” pochodzi z PLAIN-LANGUAGE-PL.md, a treść tezy bez wstępu stoi tylko w polach podpisanych jako teza;
+- trzy niezależne przeglądy: wygląd (21 uwag, drugi przebieg, na końcu trzeci z 10 uwagami, z których poprawiono 6) i zgodność zdań z zapisami (liczby bez błędów, 18 uwag do słów). Dwie z tych uwag zostały świadomie: etykieta „Range narrowed after a failed test” pochodzi z PLAIN-LANGUAGE-PL.md, a treść tezy bez wstępu stoi tylko w polach podpisanych jako teza;
 - nowe kontrole: `tools/mockup_clicks.py` (klika każdą stronę i sprawdza klawiaturę), `tools/test_mockup_graph.py` (napisy na mapie nie zachodzą na siebie), reguły 7–9 w `tools/test_mockup_readable.py`.
 
 Oba tła dają ten sam kontrast tekstu (najsłabiej na zaznaczonym wierszu: `text` 9,7, `text_2` 7,4, `text_3` 4,8), a warstwy różnią się o 1,12–1,15. Wybór tła jest więc sprawą upodobania.
 
 Znane ograniczenia:
 
-- strona „How the window is built” (dla projektantów) ma jeszcze stary układ;
 - przy 1100 px mapa przewija się w bok, bo słowa byłyby za małe;
 - strona oceny ma tytuł w innym miejscu niż dokumenty, bo obok stoi formularz;
 - `tools/layout_compare.py` nie rozpoznaje nowej ramy (szary pasek stanu, zamknięty Details); poprawka należy do fazy 2, razem z oknem;
 - klawiatura jest sprawdzona zdarzeniami w skrypcie, nie prawdziwym klawiszem Tab; czytnik ekranu nie był używany;
+- przy 1100x800 trzeci przycisk oceny („Not enough to decide”) jest niżej, trzeba do niego przewinąć;
+- przy otwartym dolnym panelu i oknie 1100x800 wykres pomiarów jest ucięty, a pierwsza grupa listy pokazuje skrawek wiersza;
+- liczniki na dole, z lewej i na stronie Start mówią o różnych rzeczach (do decyzji, do oceny, braki), a nic na ekranie nie tłumaczy różnicy;
+- przycisk główny drugiego rzędu ma to samo tło co wybrana opcja;
 - jasny wygląd nie istnieje.
 
 ## 6. Przeniesienie do okna (po bramce G1)
