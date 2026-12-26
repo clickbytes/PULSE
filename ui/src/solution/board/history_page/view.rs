@@ -21,7 +21,7 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
         return;
     };
     let key = ClaimKey::new(experiment);
-    header(b, ui, &key, experiment);
+    header(b, ui, experiment);
     let mut earlier = false;
     match experiment.history.as_ref() {
         None => {
@@ -38,9 +38,10 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
             look::notice(ui, Ink::Amber, caption, reason);
         }
         Some(HistoryProjection::Available(record)) => {
-            earlier = timeline(b, ui, key, experiment, record);
+            earlier = timeline(b, ui, key.clone(), experiment, record);
         }
     }
+    about(b, ui, &key, experiment);
     judgements(b, ui, experiment);
     full_list(b, ui, loc, experiment, earlier);
 }
@@ -50,7 +51,8 @@ fn heading() -> egui::Id {
     egui::Id::unique("history-heading")
 }
 
-fn header(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, experiment: &Experiment) {
+/// Short, so that the steps down to the last one are on the first screen.
+fn header(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment) {
     let (l, w) = (b.l, b.w);
     let claim = &experiment.evaluation.claim;
     let title = format!(
@@ -59,10 +61,21 @@ fn header(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, experiment: &Experimen
         claim.alias,
         l.t("history", "historia")
     );
-    let title = egui::RichText::new(title)
+    let title = look::text(title, 12.0, false).color(theme::TEXT_3());
+    widgets::anchor(ui, heading(), title, true);
+    let target = TreeTarget::Claim(ClaimKey::new(experiment));
+    let name = explorer::naming(w, &target)
+        .name
+        .unwrap_or(&claim.text);
+    let name = egui::RichText::new(name)
         .font(crate::fonts::sized(crate::fonts::Role::Title, 19.0))
         .color(theme::TEXT());
-    widgets::anchor(ui, heading(), title, true);
+    ui.add(egui::Label::new(name).wrap());
+}
+
+/// Which version the files hold now and where the claim and other histories are.
+fn about(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, experiment: &Experiment) {
+    let (l, w) = (b.l, b.w);
     ui.add(egui::Label::new(claim_now(l, experiment)).wrap());
     ui.weak(format!(
         "{} · {}",
@@ -94,7 +107,7 @@ fn header(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, experiment: &Experimen
     }
 }
 
-/// The header stands above every step, so its text says which version it is and from when.
+/// Not tied to a chosen step, so its text says which version it is and from when.
 pub(super) fn claim_now(l: Lang, experiment: &Experiment) -> String {
     let claim = &experiment.evaluation.claim;
     format!(
@@ -157,14 +170,6 @@ fn timeline(
     let Some(last) = axis.steps.len().checked_sub(1) else {
         return false;
     };
-    if record.synthetic {
-        let words = l.t("Made-up test data", "Zmyślone dane testowe");
-        look::pill(ui, words, Ink::Amber);
-    }
-    ui.weak(l.t(
-        "The history file gives the order of the steps. Steps, runs and results are only described in it.",
-        "Plik historii podaje kolejność etapów. Etapy, przebiegi i wyniki są w nim tylko opisane.",
-    ));
     let id = egui::Id::unique((
         "history-step",
         &experiment.node,
@@ -202,6 +207,14 @@ fn timeline(
         index,
     };
     steps(b, ui, &shown, &mut picked);
+    if record.synthetic {
+        let words = l.t("Made-up test data", "Zmyślone dane testowe");
+        look::pill(ui, words, Ink::Amber);
+    }
+    ui.weak(l.t(
+        "The history file gives the order of the steps. Steps, runs and results are only described in it.",
+        "Plik historii podaje kolejność etapów. Etapy, przebiegi i wyniki są w nim tylko opisane.",
+    ));
     claim_at(b, ui, &shown);
     with_now(b, ui, &shown);
     for row in &shown.axis.tests {

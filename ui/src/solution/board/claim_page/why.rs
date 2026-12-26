@@ -2,7 +2,6 @@
 use super::{
     super::claim_compare::{calculated, described},
     super::figures,
-    super::page_sections::section,
     *,
 };
 use crate::icons::Icon;
@@ -14,18 +13,35 @@ use crate::solution::look::{
 
 const SIGN: f32 = 14.0;
 
-/// One reason: a sign, the words, and at the right edge where they come from.
-fn reason(ui: &mut Ui, shape: Sign, ink: egui::Color32, words: &str, origin: impl FnOnce(&mut Ui)) {
+/// A mark, the words, and at the right edge where they come from.
+fn marked(
+    ui: &mut Ui,
+    mark: impl FnOnce(&mut Ui, egui::Rect),
+    words: &str,
+    origin: impl FnOnce(&mut Ui),
+) {
     look::row::line(
         ui,
         |ui| {
             let size = egui::vec2(SIGN, SIGN);
             let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-            sign(ui, rect, shape, ink);
+            mark(ui, rect);
             ui.add(egui::Label::new(words).wrap());
         },
         origin,
     );
+}
+
+/// One reason for the status. All carry the same mark: the words say which side each is on.
+fn reason(ui: &mut Ui, words: &str, origin: impl FnOnce(&mut Ui)) {
+    let mark = |ui: &mut Ui, rect: egui::Rect| crate::icons::paint(ui, Icon::Branch, rect, theme::TEXT_3());
+    marked(ui, mark, words, origin);
+}
+
+/// A limit of the status, whose sign says what kind it is.
+fn limit_row(ui: &mut Ui, shape: Sign, words: &str, origin: impl FnOnce(&mut Ui)) {
+    let mark = |ui: &mut Ui, rect: egui::Rect| sign(ui, rect, shape, theme::AMBER());
+    marked(ui, mark, words, origin);
 }
 
 pub(super) fn show(ui: &mut Ui, l: Lang, s: &Summary) {
@@ -43,7 +59,6 @@ pub(super) fn show(ui: &mut Ui, l: Lang, s: &Summary) {
             .into(),
     };
     look::shade::show(ui, |ui| {
-        section(ui, &title, Icon::Evidence);
         look::label(ui, &title);
         match (&s.history, &s.step) {
             (History::Missing, _) => {
@@ -65,9 +80,7 @@ pub(super) fn show(ui: &mut Ui, l: Lang, s: &Summary) {
                     step.id,
                     step.text
                 );
-                reason(ui, Sign::Declared, theme::ACCENT_TEXT(), &words, |ui| {
-                    described(ui, l)
-                });
+                reason(ui, &words, |ui| described(ui, l));
             }
             (History::Listed, None) => {}
         }
@@ -80,15 +93,13 @@ pub(super) fn show(ui: &mut Ui, l: Lang, s: &Summary) {
                     l.t("disagrees", "się nie zgadza"),
                     finding.relation.qualification
                 );
-                reason(ui, Sign::Warning, theme::ROSE(), &words, |ui| {
-                    described(ui, l)
-                });
+                reason(ui, &words, |ui| described(ui, l));
             }
         }
         computed(ui, l, s);
         if let Some(reason) = s.no_separate {
             let words = reason.text(l);
-            self::reason(ui, Sign::Info, theme::TEXT_3(), words, |_| {});
+            self::reason(ui, words, |ui| described(ui, l));
         }
     });
 }
@@ -99,9 +110,7 @@ fn computed(ui: &mut Ui, l: Lang, s: &Summary) {
             "PULSE finds no point of this data set over the limit.",
             "PULSE nie znajduje w tym zbiorze punktu ponad granicą.",
         );
-        reason(ui, Sign::Within, theme::GREEN(), words, |ui| {
-            calculated(ui, l)
-        });
+        reason(ui, words, |ui| calculated(ui, l));
         return;
     }
     for (id, value) in s.over.iter().take(3) {
@@ -111,9 +120,7 @@ fn computed(ui: &mut Ui, l: Lang, s: &Summary) {
             l.t("PULSE calculates point", "PULSE wylicza dla punktu"),
             l.t("over the limit of", "ponad granicą")
         );
-        reason(ui, Sign::Above, theme::ROSE(), &words, |ui| {
-            calculated(ui, l)
-        });
+        reason(ui, &words, |ui| calculated(ui, l));
     }
     if s.over.len() > 3 {
         ui.weak(format!(
@@ -146,14 +153,10 @@ pub(super) fn worth_knowing(ui: &mut Ui, l: Lang, s: &Summary) {
             l.t("after step", "po tym, jak etap"),
             l.t("was listed as challenged.", "opisano jako podważenie.")
         );
-        reason(ui, Sign::Changed, theme::AMBER(), &words, |ui| {
-            described(ui, l)
-        });
+        limit_row(ui, Sign::Changed, &words, |ui| described(ui, l));
     }
     for (status, step, finding) in &s.older {
         let words = format!("{}.", problems::older_words(l, status, step, finding));
-        reason(ui, Sign::Stale, theme::AMBER(), &words, |ui| {
-            described(ui, l)
-        });
+        limit_row(ui, Sign::Stale, &words, |ui| described(ui, l));
     }
 }

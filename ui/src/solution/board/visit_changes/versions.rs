@@ -1,6 +1,6 @@
 //! The versions of the claim at hand, as its history file writes them.
 use super::*;
-use crate::solution::look::{self, Ink};
+use crate::solution::look::{self, ButtonStyle, Ink};
 
 /// The claim of the open page, else the first one of the open project, else the first of the lab.
 fn at_hand(board: &Board<'_>) -> Option<workbench::ClaimKey> {
@@ -36,6 +36,8 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
     let mut versions: Vec<_> = record.revision_history.iter().collect();
     versions.sort_by_key(|entry| std::cmp::Reverse(entry.revision));
     let count = versions.len().to_string();
+    let changed = claim_compare::previous_revision(experiment, &[])
+        .and_then(|previous| claim_compare::contested_between(record, previous, claim.revision));
     let title = format!(
         "{} {}",
         l.t("Versions of claim", "Wersje tezy"),
@@ -65,7 +67,9 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
                     l.t("Compare with version", "Porównaj z wersją"),
                     entry.revision - 1
                 );
-                board.utility_link(ui, Panel::Changes, &label, Page::ClaimCompare(key.clone()));
+                let response = look::button(ui, &label, ButtonStyle::Primary);
+                let page = Page::ClaimCompare(key.clone());
+                board.utility_follow(widgets::reveal_focus(response), Panel::Changes, page);
             }
             look::origin(
                 ui,
@@ -73,6 +77,21 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui) {
                 l.t("only described", "tylko opisane"),
             );
             look::hairline(ui);
+            if let Some(step) = changed.as_ref().filter(|_| current) {
+                look::pill(ui, &claim_page::changed_words(l, &step.id), Ink::Amber);
+                ui.label(format!(
+                    "{}, {} {}",
+                    l.t("where it applies", "gdzie obowiązuje"),
+                    l.t("version", "wersja"),
+                    entry.revision
+                ));
+                look::origin(
+                    ui,
+                    look::Origin::Declared,
+                    l.t("only described", "tylko opisane"),
+                );
+                look::hairline(ui);
+            }
         }
     });
 }

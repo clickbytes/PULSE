@@ -17,7 +17,13 @@ pub(super) fn steps(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, picked: &
         )
     );
     section(ui, &title, crate::icons::Icon::History);
-    look::label(ui, &title);
+    look::row::tools(ui, |ui| {
+        look::label(ui, &title);
+        ui.weak(l.t(
+            "Pick a step to compare it with the one before.",
+            "Wybierz etap, aby porównać go z poprzednim.",
+        ));
+    });
     ui.scope(|ui| {
         widgets::follow_selection(
             ui,

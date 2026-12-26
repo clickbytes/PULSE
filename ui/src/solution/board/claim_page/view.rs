@@ -26,6 +26,7 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
 
 fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) -> Picked {
     let l = b.l;
+    section(ui, l.t("What it says", "Co mówi"), Icon::Evidence);
     header(ui, l, s);
     let mut picked = None;
     facts(b, ui, key, s, &mut picked);
@@ -54,7 +55,7 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) -> Picked {
         "For and against · declared findings",
         "Za i przeciw · zadeklarowane wyniki",
     );
-    section(ui, balanced, Icon::Network);
+    section(ui, l.t("For and against", "Za i przeciw"), Icon::Network);
     look::card(
         ui,
         Some(Icon::Network),
@@ -63,7 +64,6 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) -> Picked {
         |ui| sections::balance(b, ui, key, s, &mut picked),
     );
     let rests = l.t("What it rests on", "Na czym się opiera");
-    section(ui, rests, crate::icons::of(crate::icons::Thing::Data));
     look::card(
         ui,
         Some(crate::icons::of(crate::icons::Thing::Data)),
@@ -72,7 +72,6 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) -> Picked {
         |ui| sections::basis(b, ui, s),
     );
     let used = l.t("Where it is used", "Gdzie jest użyta");
-    section(ui, used, Icon::Relations);
     look::card(ui, Some(Icon::Relations), used, None, |ui| {
         sections::uses(b, ui, s)
     });
@@ -86,7 +85,7 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) -> Picked {
     picked
 }
 
-/// Which claim and since when, its status and its code, then its words as the title.
+/// Which claim and since when and its status, then its code and its words as the title.
 fn header(ui: &mut Ui, l: Lang, s: &Summary) {
     let states = |ui: &mut Ui| {
         let muted = |words: String| look::text(words, 12.0, false).color(theme::TEXT_3());
@@ -115,20 +114,12 @@ fn header(ui: &mut Ui, l: Lang, s: &Summary) {
             }
         }
         if let Some(step) = &s.changed_after {
-            let words = format!(
-                "{} {step}",
-                l.t(
-                    "Changed after a challenged step:",
-                    "Zmieniona po etapie z podważeniem:"
-                )
-            );
-            look::pill(ui, &words, Ink::Amber);
+            look::pill(ui, &changed_words(l, step), Ink::Amber);
         }
     };
-    // The code ends the strip at the right, as the mockup's spacer puts it.
-    look::row::strip_with_end(ui, states, |ui| {
-        look::token(ui, &s.alias, Ink::Claim);
-    });
+    look::row::tools(ui, states);
+    // The code stands on its own line above the words it names.
+    look::token(ui, &s.alias, Ink::Claim);
     let statement = egui::RichText::new(&s.statement)
         .font(sized(Role::Title, STATEMENT))
         .color(theme::TEXT());

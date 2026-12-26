@@ -17,6 +17,15 @@ mod why;
 
 pub(super) use view::show;
 
+/// Said by the head of the claim page and by the list of its versions.
+pub(super) fn changed_words(l: Lang, step: &str) -> String {
+    let words = l.t(
+        "Changed after a challenged step:",
+        "Zmieniona po etapie z podważeniem:",
+    );
+    format!("{words} {step}")
+}
+
 #[derive(Debug, PartialEq)]
 pub(super) enum History {
     Listed,

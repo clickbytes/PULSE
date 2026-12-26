@@ -445,7 +445,11 @@ pub(in crate::solution::board) fn active_target(
         Some(Page::Workspace(PageKind::Lab, _)) => return TreeTarget::Lab,
         Some(Page::Workspace(PageKind::History, loc)) if loc.experiment.is_some() => {
             let focus = loc.experiment.as_ref().expect("experiment cursor");
-            return TreeTarget::Experiment(focus.id.clone());
+            // The page is the history of the experiment's claim, so the claim's row is chosen.
+            return w.view.experiments.get(&focus.id).map_or_else(
+                || TreeTarget::Experiment(focus.id.clone()),
+                |exp| TreeTarget::Claim(ClaimKey::new(exp)),
+            );
         }
         Some(Page::Workspace(PageKind::Graph, loc)) if loc.experiment.is_some() => {
             let focus = loc.experiment.as_ref().expect("experiment cursor");
