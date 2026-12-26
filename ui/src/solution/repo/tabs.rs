@@ -31,15 +31,16 @@ pub(super) fn show(
                         .map_or(Icon::Inspector, |kind| crate::widgets::kind_icon(&kind)),
                     None => tab.kind.icon(),
                 };
-                let close = format!("{} {}", l.t("Close", "Zamknij"), tab.title());
+                let title = super::tab_name(l, tab);
+                let close = format!("{} {title}", l.t("Close", "Zamknij"));
                 let shown = editor_tab::show(
                     ui,
                     egui::Id::unique(("repo-tab", tab.record.clone())),
                     &editor_tab::Tab {
                         icon,
                         ink: Ink::Other,
-                        label: tab.title(),
-                        name: tab.title(),
+                        label: title,
+                        name: title,
                         on: pages.active.as_ref() == Some(tab),
                         focused_group: true,
                         choose: true,

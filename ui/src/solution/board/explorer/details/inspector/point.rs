@@ -64,7 +64,7 @@ pub(super) fn show(b: &mut Board<'_>, ui: &mut Ui, focus: &ExperimentFocus) {
         super::weak(
             ui,
             format!(
-                "{} {unit} {} {} {unit}",
+                "{} {} {} {unit}",
                 widgets::residuals::signed(sample.value, unit),
                 l.t("against a limit of", "przy granicy"),
                 exp.evaluation.threshold,
@@ -122,19 +122,23 @@ fn values(l: Lang, w: &SolutionView, exp: &Experiment, view: &str, id: &str) -> 
     };
     let heads = measurements::columns(l, exp.evaluation.method);
     let source = format!("{}/{}", exp.repo, exp.dataset.path);
-    let across = w
+    let declared = w
         .view
         .declared_data
         .get(&source)
-        .filter(|_| exp.evaluation.method == Method::ExpV1)
+        .filter(|_| exp.evaluation.method == Method::ExpV1);
+    let across = declared
         .and_then(|declared| experiments::across_at(declared, &exp.evaluation.dataset.key, id));
+    // Another column than `s` on the axis is said beside `s`, not instead of it.
+    let in_place = declared.is_some_and(|declared| declared.shape.x.as_deref() == Some("s"));
     heads
         .into_iter()
         .skip(1)
         .zip(row.cells)
         .enumerate()
         .map(|(index, (head, cell))| match &across {
-            Some(words) if index == 0 => words.clone(),
+            Some(words) if index == 0 && in_place => words.clone(),
+            Some(words) if index == 0 => format!("{words} · {head}: {cell}"),
             _ => format!("{head}: {cell}"),
         })
         .collect::<Vec<_>>()

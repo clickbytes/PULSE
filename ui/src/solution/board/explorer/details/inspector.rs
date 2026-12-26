@@ -245,7 +245,8 @@ fn pills(b: &Board<'_>, target: &TreeTarget) -> Vec<(String, Ink)> {
             }
         }
         TreeTarget::Finding(key, finding) => {
-            if let Some(words) = relation_words(l, w, key, finding) {
+            let said = key.resolve(w).and_then(|exp| said_relation(l, exp, finding));
+            if let Some((_, words)) = said {
                 pills.push((words, Ink::Muted));
             }
         }
@@ -308,22 +309,49 @@ fn over_limit(l: Lang, w: &SolutionView, node: &str) -> Option<String> {
     }
 }
 
-/// What a result says about the current version of its claim, in the words of the result page.
-fn relation_words(l: Lang, w: &SolutionView, key: &ClaimKey, finding: &str) -> Option<String> {
-    let exp = key.resolve(w)?;
-    let relation = lineage::claim_findings(exp).find(|relation| relation.source == finding)?;
-    let words = match relation.role.as_str() {
-        "challenges" => l.t("disagrees with claim", "nie zgadza się z tezą"),
-        "supports" => l.t("supports claim", "wspiera tezę"),
-        _ => return None,
+/// Everything the run of a result says about it, also about earlier versions of the claim.
+fn relations<'a>(
+    exp: &'a pulse::solution::experiment::Experiment,
+    finding: &str,
+) -> Vec<&'a pulse::solution::experiment::history::AuthoredRelation> {
+    let run = lineage::experiment_runs(exp).find(|(run, _)| run.finding == finding);
+    let Some((record, _)) = run.and_then(|(_, pin)| pin.declared_run(exp)) else {
+        return Vec::new();
     };
+    record
+        .relations
+        .iter()
+        .filter(|relation| relation.source == finding)
+        .collect()
+}
+
+/// The relation the pill says, the one to the current version first, in the words of the result
+/// page.
+fn said_relation<'a>(
+    l: Lang,
+    exp: &'a pulse::solution::experiment::Experiment,
+    finding: &str,
+) -> Option<(
+    &'a pulse::solution::experiment::history::AuthoredRelation,
+    String,
+)> {
     let claim = &exp.evaluation.claim;
-    Some(format!(
-        "{words} {}, {} {}",
-        claim.alias,
-        l.t("version", "wersja"),
-        claim.revision
-    ))
+    let current = claim.revision.to_string();
+    let mut all = relations(exp, finding);
+    all.sort_by_key(|relation| {
+        relation.target.rsplit_once('@').map(|(_, n)| n) != Some(current.as_str())
+    });
+    all.into_iter().find_map(|relation| {
+        let (alias, version) = relation.target.rsplit_once('@')?;
+        let words = match relation.role.as_str() {
+            "challenges" => l.t("disagrees with claim", "nie zgadza się z tezą"),
+            "supports" => l.t("supports claim", "wspiera tezę"),
+            _ => return None,
+        };
+        let version_word = l.t("version", "wersja");
+        (alias == claim.alias)
+            .then(|| (relation, format!("{words} {alias}, {version_word} {version}")))
+    })
 }
 
 /// A result's name and summary where the lab file gives them; the history gives no version.
@@ -354,15 +382,30 @@ fn about_finding(
         if let Some((run, _)) = lineage::experiment_runs(exp).find(|(run, _)| run.finding == finding)
         {
             let words = if l.0 {
-                format!("wynik przebiegu {}, który jest tylko opisany", run.id)
+                format!(
+                    "wynik przebiegu {} ({}), który jest tylko opisany",
+                    run.id, run.view
+                )
             } else {
-                format!("a result of the run {}, which is only described", run.id)
+                format!(
+                    "a result of the run {} ({}), which is only described",
+                    run.id, run.view
+                )
             };
             weak(ui, words);
         }
-        let relation = lineage::claim_findings(exp).find(|relation| relation.source == finding);
-        if let Some(relation) = relation {
-            weak(ui, relation.qualification.clone());
+        // The pill says the role and version of one relation; any other is said in full.
+        let said = said_relation(l, exp, finding).map(|(relation, _)| relation);
+        for relation in relations(exp, finding) {
+            if said.is_some_and(|said| std::ptr::eq(said, relation)) {
+                weak(ui, relation.qualification.clone());
+            } else {
+                let (role, target) = (&relation.role, &relation.target);
+                weak(
+                    ui,
+                    format!("{role} · {target} · {}", relation.qualification),
+                );
+            }
         }
     });
 }

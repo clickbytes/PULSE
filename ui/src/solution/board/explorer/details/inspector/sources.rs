@@ -59,6 +59,13 @@ fn folder_words(
     repo: &str,
     root: &str,
 ) -> Option<String> {
+    if files::scope_status(w, repo, root) == files::SourceStatus::Unmapped {
+        return Some(if l.0 {
+            format!("Nie wskazano jeszcze folderu {repo}. Wskaż programowi PULSE, gdzie jest.")
+        } else {
+            format!("No folder is chosen for {repo} yet. Show PULSE where it is.")
+        });
+    }
     if binding_availability(w, repo, root) == Some(false) {
         return Some(if l.0 {
             format!("PULSE nie znalazł folderu {repo}. Niczego nie usunięto: wskaż, gdzie jest teraz.")

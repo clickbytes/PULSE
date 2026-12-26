@@ -214,13 +214,10 @@ impl PulseApp {
                         note = Some((format!("saved window state not used: layout: {e}"), true))
                     }
                 }
-                if let Err(e) = app.repo_frame.restore(layout.get("repo_frame")) {
+                if let Err(e) = app.repo_frame.restore(layout.get("repo_frame"), &app.model) {
                     // Said only where the new frame is drawn; the old one does not use it.
                     if app.repo_frame.on && !note.as_ref().is_some_and(|(_, error)| *error) {
-                        note = Some((
-                            format!("saved window state not used: new frame layout: {e}"),
-                            true,
-                        ));
+                        note = Some((e, true));
                     }
                 }
             }

@@ -128,8 +128,9 @@ pub(crate) struct RepoFrame {
     layout: Layout,
     /// The window is narrow: one place at a time.
     narrow: bool,
-    /// In a narrow window, the left panel stands over the pages.
-    drawer: bool,
+    /// In a narrow window, the place that stands instead of the pages. Not saved, so a wide
+    /// window never inherits it.
+    front: Option<Place>,
     pages: Pages,
     /// A saved value this build cannot read; written back as it was.
     unreadable: Option<Value>,
@@ -144,7 +145,7 @@ impl Default for RepoFrame {
             on: false,
             layout: Layout::repository(),
             narrow: false,
-            drawer: false,
+            front: None,
             pages: Pages::default(),
             unreadable: None,
             had_key: false,
@@ -158,7 +159,7 @@ impl RepoFrame {
         &self.pages.open
     }
 
-    pub(crate) fn restore(&mut self, saved: Option<&Value>) -> Result<(), String> {
+    pub(crate) fn restore(&mut self, saved: Option<&Value>, m: &Model) -> Result<(), String> {
         let Some(value) = saved else {
             return Ok(());
         };
@@ -179,7 +180,11 @@ impl RepoFrame {
             }
             Err(e) => {
                 self.unreadable = Some(value.clone());
-                Err(e.to_string())
+                let words = Lang(m.solution.prefs.pl).t(
+                    "saved window state not used: new frame layout",
+                    "nie użyto zapisanego stanu okna: układ nowej ramki",
+                );
+                Err(format!("{words}: {e}"))
             }
         }
     }
@@ -199,40 +204,19 @@ impl RepoFrame {
     }
 
     fn shown(&self, place: Place) -> bool {
-        let in_front = match place {
-            _ if !self.narrow => true,
-            Place::Left => self.drawer,
-            _ => !self.drawer && self.layout.enlarged() == Some(place),
-        };
-        self.layout.visible(place) && in_front
+        self.layout.visible(place) && (!self.narrow || self.front == Some(place))
     }
 
     fn reveal(&mut self, panel: Panel) {
         self.layout.apply(LayoutCommand::Show(panel));
-        if !self.narrow {
-            return;
-        }
-        let place = panel.place();
-        self.drawer = place == Place::Left;
-        if place == Place::Left {
-            self.restore_size();
-        } else if self.layout.enlarged() != Some(place) {
-            self.layout.apply(LayoutCommand::Enlarge(place));
-        }
-    }
-
-    fn restore_size(&mut self) {
-        if let Some(place) = self.layout.enlarged() {
-            self.layout.apply(LayoutCommand::Enlarge(place));
+        if self.narrow {
+            self.front = Some(panel.place());
         }
     }
 
     /// In a narrow window, what covers the pages goes away.
     fn show_pages(&mut self) {
-        if self.narrow {
-            self.drawer = false;
-            self.restore_size();
-        }
+        self.front = None;
     }
 
     /// Ctrl+B, Ctrl+J, F4.
@@ -248,13 +232,35 @@ impl RepoFrame {
 }
 
 /// Words the old window says when a region is hidden or shown.
-fn region_status(place: Place, shown: bool) -> Option<&'static str> {
-    match (place, shown) {
-        (Place::Left, true) => Some("left region shown"),
-        (Place::Left, false) => Some("left region hidden (Ctrl+B shows it)"),
-        (Place::Bottom, true) => Some("bottom region shown"),
-        (Place::Bottom, false) => Some("bottom region hidden (Ctrl+J shows it)"),
-        (Place::Right, _) => None,
+fn region_status(l: Lang, place: Place, shown: bool) -> Option<&'static str> {
+    let (en, pl) = match (place, shown) {
+        (Place::Left, true) => ("left region shown", "lewy obszar pokazany"),
+        (Place::Left, false) => (
+            "left region hidden (Ctrl+B shows it)",
+            "lewy obszar ukryty (Ctrl+B go pokazuje)",
+        ),
+        (Place::Bottom, true) => ("bottom region shown", "dolny obszar pokazany"),
+        (Place::Bottom, false) => (
+            "bottom region hidden (Ctrl+J shows it)",
+            "dolny obszar ukryty (Ctrl+J go pokazuje)",
+        ),
+        (Place::Right, _) => return None,
+    };
+    Some(l.t(en, pl))
+}
+
+/// What a tab is called: the record's id, or the panel's name.
+fn tab_name(l: Lang, tab: &TabId) -> &str {
+    if let Some(id) = &tab.record {
+        return id;
+    }
+    match tab.kind {
+        Tab::Explorer => l.t("Explorer", "Rekordy"),
+        Tab::Queue => l.t("Queue", "Kolejka"),
+        Tab::Inspector => l.t("Inspector", "Inspektor"),
+        Tab::Evidence => l.t("Evidence", "Dowody"),
+        Tab::History => l.t("History", "Historia"),
+        Tab::Relations => l.t("Relations", "Powiązania"),
     }
 }
 
@@ -289,8 +295,8 @@ fn rail(ui: &mut Ui, frame: &mut RepoFrame, cx: &mut Cx<'_>) {
             let projects = activity_bar::Item {
                 icon: Icon::Projects,
                 label: l.t("Projects", "Projekty"),
-                name: "Projects (Ctrl+O)",
-                hint: "Projects (Ctrl+O)",
+                name: l.t("Projects (Ctrl+O)", "Projekty (Ctrl+O)"),
+                hint: l.t("Projects (Ctrl+O)", "Projekty (Ctrl+O)"),
                 active: false,
                 badge: None,
             };
@@ -300,8 +306,8 @@ fn rail(ui: &mut Ui, frame: &mut RepoFrame, cx: &mut Cx<'_>) {
             let keys = activity_bar::Item {
                 icon: Icon::Help,
                 label: l.t("Keys", "Klawisze"),
-                name: "All keys (F1)",
-                hint: "All keys (F1)",
+                name: l.t("All keys (F1)", "Wszystkie klawisze (F1)"),
+                hint: l.t("All keys (F1)", "Wszystkie klawisze (F1)"),
                 active: cx.m.help_open,
                 badge: None,
             };
@@ -313,7 +319,8 @@ fn rail(ui: &mut Ui, frame: &mut RepoFrame, cx: &mut Cx<'_>) {
 }
 
 /// The icons as one row, in a narrow window: a second press goes back to the pages.
-fn narrow_rail(ui: &mut Ui, frame: &mut RepoFrame, l: Lang) {
+fn narrow_rail(ui: &mut Ui, frame: &mut RepoFrame, cx: &mut Cx<'_>) {
+    let l = cx.l;
     ui.spacing_mut().item_spacing.x = 2.;
     for &panel in Panel::of_repository() {
         let place = panel.place();
@@ -341,6 +348,20 @@ fn narrow_rail(ui: &mut Ui, frame: &mut RepoFrame, l: Lang) {
             }
         }
     }
+    let projects = l.t("Projects (Ctrl+O)", "Projekty (Ctrl+O)");
+    if title_bar::tool(ui, Icon::Projects, projects, false)
+        .on_hover_text(projects)
+        .clicked()
+    {
+        cx.projects.add_project = true;
+    }
+    let keys = l.t("All keys (F1)", "Wszystkie klawisze (F1)");
+    if title_bar::tool(ui, Icon::Help, keys, cx.m.help_open)
+        .on_hover_text(keys)
+        .clicked()
+    {
+        cx.m.help_open = !cx.m.help_open;
+    }
 }
 
 impl PulseApp {
@@ -349,13 +370,18 @@ impl PulseApp {
         let ctx = ui.ctx().clone();
         let narrow = ctx.content_rect().width() < workbench_layout::NARROW;
         self.repo_frame.narrow = narrow;
+        if !narrow {
+            self.repo_frame.front = None;
+        }
         self.apply_requests(Phase::FrameStart, narrow);
         self.model.want_outline = self.repo_frame.layout.visible(Place::Left);
         self.model.want_graph = self.repo_frame.pages.has_relations();
         self.model.want_records = self.repo_frame.pages.records();
         self.model.refresh();
         self.check_head_when_due(&ctx);
-        if !ctx.text_edit_focused()
+        if self.model.session.is_some()
+            && !self.model.open_dialog
+            && !ctx.text_edit_focused()
             && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F4))
         {
             self.repo_frame.toggle(Place::Right);
@@ -406,7 +432,7 @@ impl PulseApp {
             ..Default::default()
         };
         let frame = &mut self.repo_frame;
-        let before = (frame.layout.clone(), frame.drawer);
+        let before = (frame.layout.clone(), frame.front);
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::CHROME()))
             .show(ui, |ui| {
@@ -438,7 +464,8 @@ impl PulseApp {
                         left: width(Place::Left, LEFT_WIDTH),
                         right: width(Place::Right, RIGHT_WIDTH),
                         bottom,
-                        bottom_large: enlarged == Some(Place::Bottom),
+                        // In a narrow window the bottom place takes the page whenever shown.
+                        bottom_large: narrow || enlarged == Some(Place::Bottom),
                         center_least: CENTER_LEAST,
                     },
                 );
@@ -446,7 +473,7 @@ impl PulseApp {
 
                 if narrow {
                     let mut row = region(ui, "repo-rail", places.rail, egui::Vec2::ZERO);
-                    row.horizontal(|ui| narrow_rail(ui, frame, l));
+                    row.horizontal(|ui| narrow_rail(ui, frame, &mut cx));
                 } else {
                     let mut column = region(ui, "repo-rail", places.rail, egui::Vec2::ZERO);
                     egui::ScrollArea::vertical()
@@ -528,7 +555,7 @@ impl PulseApp {
         crate::devtool::show(&ctx, &mut cx.m.devtool);
 
         self.repo_frame.parts = parts;
-        if (self.repo_frame.layout.clone(), self.repo_frame.drawer) != before {
+        if (self.repo_frame.layout.clone(), self.repo_frame.front) != before {
             ctx.request_repaint();
         }
         if let Some(tab) = pressed {
@@ -585,7 +612,8 @@ impl PulseApp {
                     Region::Bottom => Place::Bottom,
                 };
                 self.repo_frame.toggle(place);
-                if let Some(words) = region_status(place, self.repo_frame.shown(place)) {
+                let l = Lang(self.model.solution.prefs.pl);
+                if let Some(words) = region_status(l, place, self.repo_frame.shown(place)) {
                     self.model.status = words.into();
                     self.model.status_is_error = false;
                 }
@@ -595,7 +623,7 @@ impl PulseApp {
                 self.model.graph_target = None;
                 self.model.graph_return = None;
                 self.repo_frame.layout = Layout::repository();
-                self.repo_frame.drawer = false;
+                self.repo_frame.front = None;
                 self.repo_frame.pages = Pages::default();
                 self.repo_set_focus(&Tab::Queue.into());
             }
@@ -682,8 +710,10 @@ impl PulseApp {
         } else {
             TabId::from(self.model.focus)
         };
+        let l = Lang(self.model.solution.prefs.pl);
         if tab.record.is_none() && tab.kind == Tab::Queue {
-            self.model.set_error("The Queue cannot be closed".into());
+            let words = l.t("The Queue cannot be closed", "Kolejki nie można zamknąć");
+            self.model.set_error(words.into());
             return;
         }
         if self.repo_frame.pages.open.contains(&tab) {
@@ -696,7 +726,9 @@ impl PulseApp {
                 _ => None,
             };
             let Some(place) = place.filter(|p| self.repo_frame.shown(*p)) else {
-                self.model.set_error(format!("{} is not open", tab.title()));
+                let words = l.t("is not open", "nie jest otwarte");
+                self.model
+                    .set_error(format!("{} {words}", tab_name(l, &tab)));
                 return;
             };
             // History shares its place with the Queue, which stays.
@@ -707,7 +739,8 @@ impl PulseApp {
             }
             self.repo_set_focus(&Tab::Queue.into());
         }
-        self.model.status = format!("closed {}", tab.title());
+        let words = l.t("closed", "zamknięto");
+        self.model.status = format!("{words} {}", tab_name(l, &tab));
         self.model.status_is_error = false;
     }
 }
