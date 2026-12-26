@@ -3,8 +3,8 @@
 //!
 //! One file is one part, and each has one entry `show(ui, state, cx)`. What a part gets in `Cx`:
 //! `m` the model; `l` the language (`l.t("English", "Polski")`); `focused` the tab that has the
-//! keyboard; `pages` the tabs in the middle and the one in front; `out`, `acts` and `projects`,
-//! through which it asks for things.
+//! keyboard; `pages` the tabs in the middle and the one in front; `shown` and `pages_shown` what
+//! is on screen; `out`, `acts` and `projects`, through which it asks for things.
 //!
 //! How a part asks:
 //! - select a record: `out.push(Command::Select(id))`; filters, revision and capture are commands too;
@@ -121,6 +121,9 @@ pub(super) struct Cx<'a> {
     pub out: &'a mut Vec<Command>,
     pub acts: &'a mut Vec<PanelAction>,
     pub projects: &'a mut ExplorerOut,
+    /// The panels on screen, and whether the pages are (a narrow window may cover them).
+    pub shown: &'a [Panel],
+    pub pages_shown: bool,
 }
 
 /// The state of the repository face.
@@ -273,12 +276,20 @@ fn tab_name(l: Lang, tab: &TabId) -> &str {
         return id;
     }
     match tab.kind {
-        Tab::Explorer => l.t("Explorer", "Rekordy"),
-        Tab::Queue => l.t("Queue", "Kolejka"),
-        Tab::Inspector => l.t("Inspector", "Inspektor"),
-        Tab::Evidence => l.t("Evidence", "Dowody"),
-        Tab::History => l.t("History", "Historia"),
         Tab::Relations => l.t("Relations", "Powiązania"),
+        // The sources are a second stop of the keys inside Details.
+        Tab::Evidence => l.t("Details · sources", "Szczegóły · źródła"),
+        kind => panel_of(kind).title(l),
+    }
+}
+
+/// The panel that stands for a tab of the dock. Relations is a page; its record is in Details.
+fn panel_of(kind: Tab) -> Panel {
+    match kind {
+        Tab::Explorer => Panel::Records,
+        Tab::Queue => Panel::Queue,
+        Tab::History => Panel::History,
+        Tab::Inspector | Tab::Evidence | Tab::Relations => Panel::Details,
     }
 }
 
@@ -392,7 +403,9 @@ impl PulseApp {
             self.repo_frame.front = None;
         }
         self.apply_requests(Phase::FrameStart, narrow);
-        self.model.want_outline = self.repo_frame.layout.visible(Place::Left);
+        // The search lists records from the outline, also with the tree hidden.
+        self.model.want_outline =
+            self.repo_frame.layout.visible(Place::Left) || self.model.search_open;
         self.model.want_graph = self.repo_frame.pages.has_relations();
         self.model.want_records = self.repo_frame.pages.records();
         self.model.refresh();
@@ -414,6 +427,12 @@ impl PulseApp {
         let mut acts: Vec<PanelAction> = Vec::new();
         let mut projects = ExplorerOut::default();
         let mut pressed: Option<TabId> = None;
+        let shown: Vec<Panel> = [Place::Left, Place::Right, Place::Bottom]
+            .into_iter()
+            .filter(|place| self.repo_frame.shown(*place))
+            .map(|place| self.repo_frame.layout.active(place))
+            .collect();
+        let pages_shown = !(narrow && self.repo_frame.front.is_some());
         let mut cx = Cx {
             m: &mut self.model,
             l,
@@ -422,9 +441,14 @@ impl PulseApp {
             out: &mut out,
             acts: &mut acts,
             projects: &mut projects,
+            shown: &shown,
+            pages_shown,
         };
         if cx.m.session.is_none() {
             // No repository: the start card is the whole window.
+            // A search asked for here must not open over the next repository.
+            cx.m.focus_filter = false;
+            cx.m.search_open = false;
             status::show(ui, &mut parts.status, &mut cx);
             open::show(ui, &mut parts.open, &mut cx);
             keys::show(ui, &mut parts.keys, &mut cx);
@@ -674,12 +698,7 @@ impl PulseApp {
             }
             self.repo_frame.show_pages();
         } else {
-            self.repo_frame.reveal(match tab.kind {
-                Tab::Explorer => Panel::Records,
-                Tab::Queue => Panel::Queue,
-                Tab::History => Panel::History,
-                Tab::Inspector | Tab::Evidence | Tab::Relations => Panel::Details,
-            });
+            self.repo_frame.reveal(panel_of(tab.kind));
         }
         self.repo_set_focus(tab);
     }

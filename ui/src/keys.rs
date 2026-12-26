@@ -5,6 +5,7 @@ impl PulseApp {
     /// Key bindings of `pulse::command::CATALOG` that the window owns.
     pub(crate) fn handle_keys(&mut self, ctx: &egui::Context, out: &mut Vec<Command>) {
         let record_focus = self.last_dock_focus.record.clone();
+        let repo_face = self.repo_frame.on;
         let m = &mut self.model;
         // While the project dialog is over an open repository, the keys of the panels behind it
         // are not acted on (REVIEW-SHELL1 SH1-5); F1, Ctrl+O and Esc still work.
@@ -57,10 +58,16 @@ impl PulseApp {
             }
         });
         // The DevTool (debug builds only): F12 opens or closes its window, F11 swaps A and B.
+        // In the repository face F12 is "Open selected", so the window takes Ctrl+F12 there.
         if crate::devtool::enabled() {
+            let devtool_key = if repo_face {
+                Modifiers::COMMAND
+            } else {
+                Modifiers::NONE
+            };
             let (window, swap) = ctx.input_mut(|i| {
                 (
-                    i.consume_key(Modifiers::NONE, Key::F12),
+                    i.consume_key(devtool_key, Key::F12),
                     i.consume_key(Modifiers::NONE, Key::F11),
                 )
             });
@@ -71,12 +78,13 @@ impl PulseApp {
                 m.devtool.swap_ab();
             }
         }
-        let overlay_was_open = m.open_dialog || m.picker_open || m.help_open;
+        let overlay_was_open = m.open_dialog || m.picker_open || m.help_open || m.search_open;
         let text_field_has_focus = ctx.text_edit_focused();
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             m.picker_open = false;
             m.help_open = false;
             m.open_dialog = false;
+            m.search_open = false;
             if !overlay_was_open && !text_field_has_focus && m.focus == Tab::Relations {
                 if let Some(id) = m.graph_return.clone() {
                     m.request(PanelAction::FocusRecord(id));
@@ -93,6 +101,11 @@ impl PulseApp {
         // field has focus; the panels behind it get no keys.
         if m.session.is_none() || m.open_dialog {
             project_list_keys(ctx, m);
+            return;
+        }
+        // The dialogs of the new face keep Tab and Enter for themselves; no panel key acts behind
+        // them.
+        if repo_face && (m.search_open || m.picker_open) {
             return;
         }
         // Only a text field keeps the keys. Another focused widget (egui moves focus on Tab and
