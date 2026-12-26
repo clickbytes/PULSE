@@ -267,6 +267,8 @@ The new frame (`open` and `show`, section 9):
 48. Each refusal of section 9 that a test window can reach → its kind and message; nothing moves.
 49. `open` of a well-formed id that names no record → `ok`; `state.window.tabs` holds it.
 
+The window runs (`tools/windows_window.ps1`, `tools/linux_window.sh`) do the walkthrough and the attack with the new frame off. Then they start a second window with `PULSE_NEW_FRAME=1`, a fresh state file and token folder, `open` the record `C-0013`, check that `state.window.active` names it and save `windows-frame-c0013.png` or `linux-frame-c0013.png`.
+
 ## Lead's decisions (2026-12-15, before C3 code)
 
 1. Token randomness: the `getrandom` crate, in the window crate only. The core gains no dependency.
