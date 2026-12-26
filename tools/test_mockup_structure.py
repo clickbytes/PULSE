@@ -87,14 +87,12 @@ class CommittedModel(unittest.TestCase):
         self.assertTrue(all(p["phase"] for p in s["planned"]))
 
     def test_a_colour_points_at_one_of_the_window(self):
-        window = set()
-        def gather(value):
-            for k, v in value.items() if isinstance(value, dict) else ():
-                window.add(k)
-                gather(v)
-        gather(json.loads((FOLDER.parents[2] / "ui" / "theme.json").read_text(encoding="utf-8")))
+        """The names are the fields of `Colors` in the source: ui/theme.json is a local file that a fresh checkout does not have."""
+        source = (FOLDER.parents[2] / "ui" / "src" / "theme.rs").read_text(encoding="utf-8")
+        window = set(re.findall(r"^\s*pub (\w+):", re.search(r"^pub struct Colors \{(.*?)^\}", source, re.S | re.M).group(1), re.M))
+        self.assertGreater(len(window), 20)
         for name, c in MODEL["theme"]["tokens"]["colors"].items():
-            self.assertTrue(c["theme"] is None or c["theme"] in window, f"{name} points at {c['theme']}, which ui/theme.json does not have")
+            self.assertTrue(c["theme"] is None or c["theme"] in window, f"{name} points at {c['theme']}, which is no colour of the window")
 
     def test_the_lab_tree_is_shallow_and_every_row_explains_itself(self):
         """docs/EXPLORER-PL.md: at most 4 levels, one thing per row, a card with words for everybody."""
