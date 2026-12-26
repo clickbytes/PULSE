@@ -65,6 +65,7 @@ fn link(
     place: &Place,
     graph: &Graph<'_>,
     index: usize,
+    hint: Option<&str>,
     base: egui::Id,
 ) -> Option<egui::Id> {
     let edge = &graph.edges[index];
@@ -137,6 +138,10 @@ fn link(
     response.widget_info(|| WidgetInfo::selected(egui::Role::Button, true, chosen, &name));
     let response = crate::widgets::reveal_focus(response);
     ring(ui, &response, 5);
+    let response = match hint {
+        Some(words) => response.on_hover_text(words),
+        None => response,
+    };
     response.clicked().then_some(response.id)
 }
 
@@ -270,8 +275,18 @@ pub(in crate::solution) fn graph(
     salt: &str,
     graph: &Graph<'_>,
 ) -> Option<(Picked, egui::Id)> {
+    graph_with_hints(ui, salt, graph, &[])
+}
+
+/// The same, with what some lines that open something say on hover; `hints` follows the edges.
+pub(in crate::solution) fn graph_with_hints(
+    ui: &mut Ui,
+    salt: &str,
+    graph: &Graph<'_>,
+    hints: &[Option<&str>],
+) -> Option<(Picked, egui::Id)> {
     let screen = ui.ctx().content_rect();
-    let share = if screen.width() >= 1450.0 { 0.52 } else { 0.48 };
+    let share = if screen.width() >= 1450.0 { 0.52 } else { 0.44 };
     let height = (share * screen.height()).clamp(LOW, HIGH);
     let size = egui::vec2(ui.available_width().max(1.0), height);
     let (area, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -306,7 +321,8 @@ pub(in crate::solution) fn graph(
     let place = Place::new(area, camera);
     let mut picked = None;
     for index in 0..graph.edges.len() {
-        if let Some(id) = link(&mut canvas, &place, graph, index, base) {
+        let hint = hints.get(index).copied().flatten();
+        if let Some(id) = link(&mut canvas, &place, graph, index, hint, base) {
             picked = Some((Picked::Edge(index), id));
         }
     }

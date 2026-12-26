@@ -30,11 +30,16 @@ const MIDDLE: f32 = 227.0;
 const TOP: f32 = 38.0;
 /// Under the claim, for a second hypothesis.
 const BOTTOM: f32 = 375.0;
+/// The two rows of runs and results, and the column of the experiment between them.
+const ROWS: [f32; 2] = [91.0, 363.0];
+const BETWEEN: f32 = 410.0;
 
-/// The experiment above the data, with a line to each run. A map with no run has none.
+/// The experiment with a line to each run, above the data unless `at` puts it elsewhere. A map
+/// with no run has none.
 fn add_experiment(
     b: &Board<'_>,
     experiment: &Experiment,
+    at: egui::Pos2,
     things: &mut Vec<Thing>,
     links: &mut Vec<Link>,
 ) {
@@ -54,7 +59,7 @@ fn add_experiment(
             .to_owned(),
         ink: Ink::Experiment,
         icon: crate::icons::of(crate::icons::Thing::Experiment),
-        at: egui::pos2(90.0, TOP),
+        at,
         page: explorer::open_page(b.w, &target),
         reason: None,
     });
@@ -83,12 +88,7 @@ fn add_hypotheses(
             true => "",
             false => b.l.t("not written down", "nie zapisana"),
         };
-        let reason = (!written).then(|| {
-            b.l.t(
-                "Not written down: the history only names it, so there is no page to open.",
-                "Nie ma zapisu: historia tylko to wymienia, więc nie ma strony do otwarcia.",
-            )
-        });
+        let reason = (!written).then(|| super::unwritten(b.l));
         let x = 710.0 - 105.0 * (index / 2) as f32;
         let y = if index % 2 == 0 { TOP } else { BOTTOM };
         let to = things.len();
@@ -120,23 +120,6 @@ fn closed(l: Lang, thing: &Thing) -> Option<&'static str> {
     Some(thing.reason.unwrap_or(plain))
 }
 
-/// The switch above the drawing. Kept while the window is open, like zoom and pan.
-fn neighbours_only(b: &Board<'_>, ui: &mut Ui, experiment: &Experiment) -> bool {
-    let l = b.l;
-    let base = ui.make_persistent_id(("map-neighbours", &experiment.id));
-    let mut only: bool = ui.data(|data| data.get_temp(base)).unwrap_or_default();
-    let words = if only {
-        l.t("Show all", "Pokaż wszystko")
-    } else {
-        l.t("Direct neighbours only", "Tylko bezpośrednie sąsiedztwo")
-    };
-    if look::toggle_button(ui, words, only).clicked() {
-        only = !only;
-        ui.data_mut(|data| data.insert_temp(base, only));
-    }
-    only
-}
-
 /// Keeps the claim and what is joined to it, and numbers the links again. Returns where the
 /// claim stands now.
 fn keep_neighbours(things: &mut Vec<Thing>, links: &mut Vec<Link>) -> usize {
@@ -155,7 +138,13 @@ fn keep_neighbours(things: &mut Vec<Thing>, links: &mut Vec<Link>) -> usize {
     claim
 }
 
-pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, paths: &[Path]) {
+pub(super) fn draw(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    experiment: &Experiment,
+    paths: &[Path],
+    chosen: super::Chosen,
+) {
     let l = b.l;
     let key = ClaimKey::new(experiment);
     let claim = &experiment.evaluation.claim;
@@ -186,8 +175,20 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
         },
     ];
     let mut links = Vec::new();
+    // What a line says when the pointer rests on it, by the place of its two ends.
+    let mut said: Vec<(usize, usize, String)> = Vec::new();
+    // Two rows with the experiment between them, so that no line crosses, only where this holds:
+    // the experiment and the data set both join every run, and there are exactly two runs with
+    // one result each. Everywhere else things keep their usual places.
+    let rows = !chosen.affects
+        && !chosen.only
+        && matches!(paths, [first, second]
+            if matches!((&first.run, &second.run), (Some(a), Some(b)) if a.0 != b.0));
     for (index, path) in paths.iter().enumerate() {
-        let y = 455.0 * (index + 1) as f32 / (paths.len() + 1) as f32;
+        let y = match rows {
+            true => ROWS[index],
+            false => 455.0 * (index + 1) as f32 / (paths.len() + 1) as f32,
+        };
         let supports = path.role == "supports";
         let page = Some(Page::Finding(key.clone(), path.finding.clone()));
         let finding = things.len();
@@ -208,47 +209,73 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             page: page.clone(),
             reason: None,
         });
-        let from = match &path.run {
-            Some((run, points, to_run)) => {
-                if let Some(at) = things.iter().position(|thing| thing.id == *run) {
-                    at
-                } else {
-                    let at = things.len();
-                    things.push(Thing {
-                        id: run.clone(),
-                        caption: format!("{points} {}", l.t("points", "punktów")),
-                        ink: Ink::Run,
-                        icon: crate::icons::of(crate::icons::Thing::Run),
-                        at: egui::pos2(290.0, y),
-                        page: Some(to_run.clone()),
-                        reason: None,
-                    });
-                    // The run is listed only when its view is one of this data set.
-                    links.push(Link {
-                        from: DATA,
-                        to: at,
-                        label: l.t("read by", "czytany przez").to_owned(),
-                        side: Side::Plain,
-                        page: Some(to_run.clone()),
-                    });
-                    at
-                }
+        if chosen.affects {
+            // No file joins the data to a result: the line is a run that read the one and gave
+            // the other, and says so. A result without a run has none.
+            if let Some((run, _, to_run)) = &path.run {
+                said.push((
+                    DATA,
+                    finding,
+                    format!(
+                        "{} {} {} {} {} {run}",
+                        l.t("Result", "Wynik"),
+                        path.finding,
+                        l.t("comes from data set", "pochodzi ze zbioru danych"),
+                        experiment.evaluation.dataset.alias,
+                        l.t("through run", "przez przebieg"),
+                    ),
+                ));
+                links.push(Link {
+                    from: DATA,
+                    to: finding,
+                    label: format!("{} {run}", l.t("through", "przez")),
+                    side: Side::Plain,
+                    page: Some(to_run.clone()),
+                });
             }
-            None => DATA,
-        };
-        // A run's record names its result. Without the run the line only keeps the result on the
-        // map, so it says nothing.
-        let gave = match path.run {
-            Some(_) => l.t("gave", "dał"),
-            None => "",
-        };
-        links.push(Link {
-            from,
-            to: finding,
-            label: gave.to_owned(),
-            side: Side::Plain,
-            page: page.clone(),
-        });
+        } else {
+            let from = match &path.run {
+                Some((run, points, to_run)) => {
+                    if let Some(at) = things.iter().position(|thing| thing.id == *run) {
+                        at
+                    } else {
+                        let at = things.len();
+                        things.push(Thing {
+                            id: run.clone(),
+                            caption: format!("{points} {}", l.t("points", "punktów")),
+                            ink: Ink::Run,
+                            icon: crate::icons::of(crate::icons::Thing::Run),
+                            at: egui::pos2(290.0, y),
+                            page: Some(to_run.clone()),
+                            reason: None,
+                        });
+                        // The run is listed only when its view is one of this data set.
+                        links.push(Link {
+                            from: DATA,
+                            to: at,
+                            label: l.t("read by", "czytany przez").to_owned(),
+                            side: Side::Plain,
+                            page: Some(to_run.clone()),
+                        });
+                        at
+                    }
+                }
+                None => DATA,
+            };
+            // A run's record names its result. Without the run the line only keeps the result on
+            // the map, so it says nothing.
+            let gave = match path.run {
+                Some(_) => l.t("gave", "dał"),
+                None => "",
+            };
+            links.push(Link {
+                from,
+                to: finding,
+                label: gave.to_owned(),
+                side: Side::Plain,
+                page: page.clone(),
+            });
+        }
         links.push(Link {
             from: finding,
             to: CLAIM,
@@ -257,9 +284,20 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             page,
         });
     }
-    add_experiment(b, experiment, &mut things, &mut links);
+    if !chosen.affects {
+        let at = match rows {
+            true => egui::pos2(BETWEEN, MIDDLE),
+            false => egui::pos2(90.0, TOP),
+        };
+        add_experiment(b, experiment, at, &mut things, &mut links);
+    }
     add_hypotheses(b, experiment, &mut things, &mut links);
-    let centre = if neighbours_only(b, ui, experiment) {
+    // By the names of the ends: keeping only the neighbours numbers the things again.
+    let said: Vec<_> = said
+        .into_iter()
+        .map(|(from, to, words)| (things[from].id.clone(), things[to].id.clone(), words))
+        .collect();
+    let centre = if chosen.only {
         keep_neighbours(&mut things, &mut links)
     } else {
         CLAIM
@@ -290,7 +328,15 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             },
         })
         .collect();
-    let picked = look::graph(
+    let hints: Vec<_> = links
+        .iter()
+        .map(|link| {
+            said.iter()
+                .find(|(from, to, _)| *from == things[link.from].id && *to == things[link.to].id)
+                .map(|(_, _, words)| words.as_str())
+        })
+        .collect();
+    let picked = look::graph_with_hints(
         ui,
         &experiment.id,
         &Graph {
@@ -299,6 +345,7 @@ pub(super) fn draw(b: &mut Board<'_>, ui: &mut Ui, experiment: &Experiment, path
             chosen: Some(Picked::Node(centre)),
             fit: l.t("Fit", "Dopasuj"),
         },
+        &hints,
     );
     // Only the kinds that are on this map.
     let kinds = [

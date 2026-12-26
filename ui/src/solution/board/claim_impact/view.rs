@@ -1,10 +1,12 @@
 use super::{
-    super::claim_compare::{described, finding_token, link, role_pill},
+    super::claim_compare::{described, finding_token, link, missing},
+    super::map_page,
     super::page_sections::section,
     narrow::{self, Choice, Verdict},
     saved_checks::inputs,
     *,
 };
+use crate::icons::{self, Icon, Thing};
 use crate::solution::look::columns::Width;
 use crate::solution::look::{self, ButtonStyle, Ink};
 use pulse::solution::staleness::SharedKey;
@@ -66,20 +68,17 @@ fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, impact: &Impact) {
     ));
     ui.weak(&s.statement);
     let chosen = range_fields(ui, l, impact);
-    linked(b, ui, key, impact, chosen);
-    stays(ui, l, impact);
-    look::hairline(ui);
-    others(ui, l, impact);
+    rows(b, ui, key, impact, chosen);
     buttons(b, ui, key, impact, chosen);
     let saved = l.t(
         "Inputs of saved checks",
         "Dane wejściowe zapisanych sprawdzeń",
     );
-    section(ui, saved, crate::icons::Icon::Check);
+    section(ui, saved, Icon::Check);
     look::card(ui, None, saved, None, |ui| inputs(b, ui, impact));
     if !impact.shared.is_empty() {
         let same = l.t("Same data", "Te same dane");
-        section(ui, same, crate::icons::of(crate::icons::Thing::Data));
+        section(ui, same, icons::of(Thing::Data));
         look::card(ui, None, same, None, |ui| shared(ui, l, impact));
     }
     mentioned(b, ui, impact);
@@ -205,11 +204,33 @@ fn range_fields(ui: &mut Ui, l: Lang, impact: &Impact) -> Option<(f64, f64)> {
             "Ten zakres nie jest węższy od obecnego.",
         ),
     };
-    look::notice(ui, Ink::Amber, "", message);
+    ui.colored_label(theme::AMBER(), message);
     None
 }
 
-fn linked(
+/// One thing a narrower claim would touch: its sign, the sentence and where it comes from. The
+/// sentence wraps, because a consequence said only here must not be cut.
+fn item(
+    ui: &mut Ui,
+    sign: Icon,
+    ink: Ink,
+    words: impl FnOnce(&mut Ui),
+    origin: impl FnOnce(&mut Ui),
+) {
+    look::row::strip_with_end(
+        ui,
+        |ui| {
+            let size = egui::vec2(15.0, 15.0);
+            let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+            icons::paint(ui, sign, rect, ink.color());
+            words(ui);
+        },
+        origin,
+    );
+}
+
+/// The links of the present version, what follows from a new one, and the other projects.
+fn rows(
     b: &mut Board<'_>,
     ui: &mut Ui,
     key: &ClaimKey,
@@ -217,6 +238,7 @@ fn linked(
     range: Option<(f64, f64)>,
 ) {
     let l = b.l;
+    let s = &impact.summary;
     if impact.links.is_empty() {
         ui.weak(l.t(
             "No findings linked to this revision",
@@ -225,32 +247,94 @@ fn linked(
     }
     for row in &impact.links {
         ui.push_id((&row.finding, &row.role), |ui| {
-            look::row::line(
+            let (sign, ink, how) = match row.role.as_str() {
+                "challenges" => (
+                    Icon::Conflicts,
+                    Ink::Conflict,
+                    l.t("disagrees with claim", "nie zgadza się z tezą"),
+                ),
+                "supports" => (
+                    icons::of(Thing::Result),
+                    Ink::Finding,
+                    l.t("supports claim", "wspiera tezę"),
+                ),
+                other => (icons::of(Thing::Result), Ink::Finding, other),
+            };
+            item(
                 ui,
+                sign,
+                ink,
                 |ui| {
+                    ui.label(l.t("Result", "Wynik"));
                     let response = finding_token(ui, &row.finding, &row.role);
                     if response.clicked() {
                         b.page_out =
                             Some((Page::Finding(key.clone(), row.finding.clone()), response.id));
                     }
-                    role_pill(ui, l, &row.role);
-                    ui.weak(&row.qualification);
-                    if let Some(range) = range {
-                        ui.end_row();
-                        effect(ui, l, row, range);
+                    ui.label(format!("{how} {}", s.alias));
+                    ui.weak(format!(
+                        "“{}” · {} {}",
+                        row.qualification,
+                        l.t("stays with version", "zostaje przy wersji"),
+                        s.revision
+                    ));
+                },
+                |ui| described(ui, l),
+            );
+            if let Some(range) = range {
+                effect(ui, l, row, range);
+            }
+        });
+    }
+    tested(b, ui, key, impact, range);
+    stays(ui, l, impact);
+    others(ui, l, impact);
+}
+
+/// What the history file says that the claim tests.
+fn tested(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    key: &ClaimKey,
+    impact: &Impact,
+    range: Option<(f64, f64)>,
+) {
+    let (l, w) = (b.l, b.w);
+    let s = &impact.summary;
+    for (target, qualification, written) in &s.tests {
+        let page = key
+            .resolve(w)
+            .and_then(|experiment| map_page::tested_page(w, experiment, target));
+        ui.push_id(("tests", target), |ui| {
+            item(
+                ui,
+                icons::of(Thing::Hypothesis),
+                Ink::Question,
+                |ui| {
+                    ui.label(format!(
+                        "{} {} {}",
+                        l.t("Claim", "Teza"),
+                        s.alias,
+                        l.t("tests", "sprawdza")
+                    ));
+                    match page {
+                        Some(page) => {
+                            let response = look::token_link(ui, target, Ink::Question);
+                            if response.clicked() {
+                                b.page_out = Some((page, response.id));
+                            }
+                        }
+                        None => {
+                            ui.label(target).on_hover_text(map_page::unwritten(l));
+                        }
+                    }
+                    ui.weak(qualification);
+                    if !written {
+                        ui.weak(l.t("No record of it", "Brak jego zapisu"));
                     }
                 },
                 |ui| described(ui, l),
             );
-        });
-    }
-    for (target, qualification, written) in &impact.summary.tests {
-        look::row::strip(ui, |ui| {
-            ui.label(format!("{} {target}", l.t("Tests", "Sprawdza")));
-            ui.weak(qualification);
-            if !written {
-                ui.weak(l.t("No record of it", "Brak jego zapisu"));
-            }
         });
         if range.is_some() {
             ui.weak(l.t(
@@ -332,45 +416,69 @@ fn effect(ui: &mut Ui, l: Lang, row: &Link, range: (f64, f64)) {
 
 fn stays(ui: &mut Ui, l: Lang, impact: &Impact) {
     let s = &impact.summary;
-    ui.label(format!(
-        "{} {} {}",
-        l.t("Version", "Wersja"),
-        s.revision + 1,
-        l.t(
-            "would start with no results behind it.",
-            "zaczęłaby bez żadnych wyników."
-        )
-    ));
-    if let Some(step) = &s.step {
-        ui.label(format!(
-            "“{}” {} {} {}.",
-            versions::status_word(l, &step.status, s.disagrees()),
-            l.t("at step", "na etapie"),
-            step.id,
-            l.t(
-                "is not carried over to a new version",
-                "nie przechodzi na nową wersję"
-            )
-        ));
-    }
-    match s.checks {
-        None => {
-            ui.weak(l.t(
-                "No local check database is open, so saved checks are not shown.",
-                "Nie otwarto lokalnej bazy sprawdzeń, więc zapisanych sprawdzeń nie widać.",
-            ));
-        }
-        Some((points, assessed)) => {
+    item(
+        ui,
+        Icon::Clock,
+        Ink::Muted,
+        |ui| {
             ui.label(format!(
-                "{}: {points}. {}: {assessed}.",
+                "{} {} {}",
+                l.t("Version", "Wersja"),
+                s.revision + 1,
                 l.t(
-                    "Points in saved checks of this version",
-                    "Punkty w zapisanych sprawdzeniach tej wersji"
-                ),
-                l.t("Assessed by a person", "Ocenione przez człowieka")
+                    "would start with no results behind it.",
+                    "zaczęłaby bez żadnych wyników."
+                )
             ));
-        }
+        },
+        |_| {},
+    );
+    if let Some(step) = &s.step {
+        item(
+            ui,
+            Icon::Evidence,
+            Ink::Muted,
+            |ui| {
+                ui.label(format!(
+                    "“{}” {} {} {} {}",
+                    versions::status_word(l, &step.status, s.disagrees()),
+                    l.t("at step", "z etapu"),
+                    step.id,
+                    l.t("stays with version", "zostaje przy wersji"),
+                    s.revision
+                ));
+                ui.weak(l.t(
+                    "It is not carried over to a new version.",
+                    "Nie przechodzi na nową wersję.",
+                ));
+            },
+            |ui| described(ui, l),
+        );
     }
+    item(
+        ui,
+        Icon::Check,
+        Ink::Muted,
+        |ui| match s.checks {
+            None => {
+                ui.weak(l.t(
+                    "No local check database is open, so saved checks are not shown.",
+                    "Nie otwarto lokalnej bazy sprawdzeń, więc zapisanych sprawdzeń nie widać.",
+                ));
+            }
+            Some((points, assessed)) => {
+                ui.label(format!(
+                    "{}: {points}. {}: {assessed}.",
+                    l.t(
+                        "Points in saved checks of this version",
+                        "Punkty w zapisanych sprawdzeniach tej wersji"
+                    ),
+                    l.t("Assessed by a person", "Ocenione przez człowieka")
+                ));
+            }
+        },
+        |_| {},
+    );
 }
 
 fn shared(ui: &mut Ui, l: Lang, impact: &Impact) {
@@ -394,21 +502,45 @@ fn shared(ui: &mut Ui, l: Lang, impact: &Impact) {
 }
 
 fn others(ui: &mut Ui, l: Lang, impact: &Impact) {
-    ui.label(l.t(
-        "PULSE holds no “depends on” link from this claim to another project, so none can be listed.",
-        "PULSE nie ma powiązania „zależy od” z tej tezy do innego projektu, więc żadnego nie pokaże.",
-    ));
+    let project = icons::of(Thing::Project);
+    item(
+        ui,
+        project,
+        Ink::Muted,
+        |ui| {
+            ui.label(l.t(
+                "No claim of another project is known to depend on it.",
+                "Nie wiadomo o tezie innego projektu, która od niej zależy.",
+            ));
+            ui.weak(l.t(
+                "PULSE holds no “depends on” link from this claim to another project, so none can be listed.",
+                "PULSE nie ma powiązania „zależy od” z tej tezy do innego projektu, więc żadnego nie pokaże.",
+            ));
+        },
+        |ui| missing(ui, l),
+    );
     for neighbour in &impact.neighbours {
-        ui.weak(format!(
-            "{} {} {}: “{}” {}",
-            neighbour.project,
-            l.t("has its own claim", "ma własną tezę"),
-            impact.summary.alias,
-            neighbour.statement,
-            l.t(
-                "Same name, another project: not a dependent.",
-                "Ta sama nazwa, inny projekt: to nie jest teza zależna."
-            )
-        ));
+        item(
+            ui,
+            project,
+            Ink::Muted,
+            |ui| {
+                ui.label(format!(
+                    "{} {} {}",
+                    neighbour.project,
+                    l.t("has its own claim", "ma własną tezę"),
+                    impact.summary.alias
+                ));
+                ui.weak(format!(
+                    "“{}” {}",
+                    neighbour.statement,
+                    l.t(
+                        "Same name, another project: not a dependent.",
+                        "Ta sama nazwa, inny projekt: to nie jest teza zależna."
+                    )
+                ));
+            },
+            |_| {},
+        );
     }
 }
