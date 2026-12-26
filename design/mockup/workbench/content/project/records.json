@@ -20,8 +20,8 @@
     },
     "H-03": {
       "kind": "Hypothesis",
-      "title": "One parameter for all series?",
-      "desc": "Could one common parameter account for several measured series? This example checks only one series.",
+      "title": "Hypothesis H-03 (not written down)",
+      "desc": "The history file says that claim C-017 tests H-03, but no file explains what H-03 is.",
       "state": "no record of it",
       "icon": "branch",
       "color": "kind_question",
@@ -50,7 +50,7 @@
         { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
         { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
         { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
-        { "label": "Run", "text": "R-031", "opens": { "doc": "R-031" } },
+        { "label": "Run", "text": "RUN-031", "opens": { "doc": "R-031" } },
         { "label": "Result", "text": "F-042", "opens": { "doc": "F-042" } }
       ],
       "locate": { "doc": "Data", "select": { "point": 0 }, "view": { "series": "coarse", "chart": "difference" } }
@@ -73,7 +73,7 @@
         { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
         { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
         { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
-        { "label": "Run", "text": "R-041", "opens": { "doc": "R-041" } },
+        { "label": "Run", "text": "RUN-041", "opens": { "doc": "R-041" } },
         { "label": "Result", "text": "F-057", "opens": { "doc": "F-057" } }
       ],
       "locate": { "doc": "Data", "select": { "point": 13 }, "view": { "series": "both", "chart": "difference" } }
@@ -96,7 +96,7 @@
         { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
         { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
         { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
-        { "label": "Run", "text": "R-031", "opens": { "doc": "R-031" } },
+        { "label": "Run", "text": "RUN-031", "opens": { "doc": "R-031" } },
         { "label": "Result", "text": "F-042", "opens": { "doc": "F-042" } }
       ],
       "locate": { "doc": "Data", "select": { "point": 0 }, "view": { "series": "coarse", "chart": "difference" } }
@@ -119,7 +119,7 @@
         { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
         { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
         { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
-        { "label": "Run", "text": "R-041", "opens": { "doc": "R-041" } },
+        { "label": "Run", "text": "RUN-041", "opens": { "doc": "R-041" } },
         { "label": "Result", "text": "F-057", "opens": { "doc": "F-057" } }
       ],
       "locate": { "doc": "Data", "select": { "point": 13 }, "view": { "series": "both", "chart": "difference" } }
@@ -156,8 +156,8 @@
         { "label": "Method", "text": "Grid comparison · EXP-03", "opens": { "doc": "EXP-03" } },
         { "label": "Reference", "text": "α(s) / α₀ = exp(a·s)", "opens": { "doc": "Formula" } },
         { "label": "Data set", "text": "seed.csv · D-031", "opens": { "doc": "Data" } },
-        { "label": "Coarse grid", "text": "R-031", "opens": { "doc": "R-031" } },
-        { "label": "Fine grid", "text": "R-041", "opens": { "doc": "R-041" } }
+        { "label": "Coarse grid", "text": "RUN-031", "opens": { "doc": "R-031" } },
+        { "label": "Fine grid", "text": "RUN-041", "opens": { "doc": "R-041" } }
       ],
       "locate": { "doc": "Data", "select": { "point": 13 }, "view": { "series": "both", "chart": "difference" } }
     },

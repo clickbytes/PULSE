@@ -28,7 +28,7 @@
       },
       {
         "icon": "branch",
-        "label": "Claim C-017 is tested by hypothesis H-03",
+        "label": "Claim C-017 tests hypothesis H-03",
         "detail": "“one observable only”; H-03 is not written down, so other things that depend on it cannot be listed",
         "origin": "declared",
         "source": "fixtures/seed/history.json relations[2]",

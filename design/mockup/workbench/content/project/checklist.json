@@ -181,7 +181,7 @@
           {
             "state": "computed",
             "label": "How big is it, and how sure are we?",
-            "value": "point S013 is 0.34% over the limit of 0.2% · how sure: not written down",
+            "value": "point S013: 0.34% against the limit of 0.2% · how sure: not written down",
             "origin": "computed",
             "source": "fixtures/seed/expected.json fine",
             "note": "",

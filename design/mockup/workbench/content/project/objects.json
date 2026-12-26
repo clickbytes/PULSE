@@ -38,7 +38,7 @@
           "opens": { "doc": "F-057", "select": { "id": "F-057" }, "rows": ["SEED", "SEED/r"] }
         },
         {
-          "text": "is tested by",
+          "text": "tests",
           "other": "H-03",
           "note": "one observable only",
           "origin": "declared",
@@ -106,7 +106,7 @@
       "color": "kind_conflict",
       "kind": "Result",
       "icon": "alert",
-      "title": "Fine grid: point S013 is 0.34% over the limit of 0.2%",
+      "title": "Fine grid: point S013 at 0.34% against the limit of 0.2%",
       "rev": "no version",
       "revNote": "a result of the run RUN-041, which is only described",
       "status": "disagrees with claim C-017",

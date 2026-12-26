@@ -43,7 +43,7 @@
                 "opens": { "doc": "F-057", "select": { "id": "F-057" } }
               },
               {
-                "label": "Claim C-017 is tested by hypothesis H-03",
+                "label": "Claim C-017 tests hypothesis H-03",
                 "detail": "one observable only",
                 "origin": "declared",
                 "source": "fixtures/seed/history.json relations[2]",
