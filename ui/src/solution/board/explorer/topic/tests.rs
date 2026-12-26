@@ -167,8 +167,10 @@ fn unavailable_sources_keep_declarations_and_never_fill_missing_history() {
     let synapse = study(&rows, "synapse");
     assert_eq!(
         titles(synapse),
-        ["Questions", "Experiments", "Folders and references"]
+        ["Questions", "Experiments", "Data", "Folders and references"]
     );
+    // The listed data stay in the tree while they cannot be read.
+    assert_eq!(titles(group(synapse, "data")), ["synapse.csv"]);
     assert_eq!(titles(group(synapse, "questions")), ["Q-budget"]);
     let experiment = &group(synapse, "experiments").children[0];
     assert_eq!(experiment.title, "synapse-budget");

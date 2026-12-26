@@ -61,10 +61,11 @@ pub(in crate::solution::board) fn title(l: Lang, w: &SolutionView, target: &Tree
             .get(key)
             .map_or_else(|| key.clone(), |data| data.title.clone()),
         TreeTarget::Binding(_, repo, root) => {
+            let name = files::folder_name(w, repo);
             if root == "." || root.is_empty() {
-                repo.clone()
+                name.to_owned()
             } else {
-                format!("{repo}/{root}")
+                format!("{name}/{root}")
             }
         }
         TreeTarget::Directory(_, _, path) | TreeTarget::File(_, _, path) => {

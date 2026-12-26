@@ -90,6 +90,16 @@ fn snapshot_workbench_tree_topic() {
     capture_workbench(&mut h, "workbench_tree_topic_1440");
 }
 
+/// Opens or closes the part of Details that holds the technical lines; it is the one furthest
+/// right, as a page may have a part of the same name.
+fn toggle_origin<S>(h: &mut egui_kittest::Harness<'_, S>) {
+    h.query_all_by_label("Session, checksums and files")
+        .max_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .expect("the closed part about where this comes from")
+        .click();
+    h.run();
+}
+
 #[test]
 fn snapshot_workbench_tree_files() {
     let mut h = workbench_snapshot(true, "Open lab overview");
@@ -100,13 +110,20 @@ fn snapshot_workbench_tree_files() {
         .expect("SEED dataset file tree row")
         .focus();
     h.run();
+    h.get_by_label("is → Data set D-031");
+    toggle_origin(&mut h);
     h.get_by_label("Source available in this read");
     h.get_by_label("seed · seed-data / seed.csv");
-    h.get_by_label("Dataset · D-031@1");
     assert!(h
         .query_all_by_label_contains("File stamp · ")
         .next()
         .is_some());
+    toggle_origin(&mut h);
+    tree_buttons(&h, "seed.csv")
+        .next()
+        .expect("SEED dataset file tree row")
+        .focus();
+    h.run();
     capture_workbench(&mut h, "workbench_tree_files_1440");
 }
 
@@ -135,7 +152,14 @@ fn snapshot_workbench_tree_unmapped() {
         .focus();
     h.run();
     h.get_by_label("Source is not mapped");
+    toggle_origin(&mut h);
     h.get_by_label("synapse · synapse-data / .");
+    toggle_origin(&mut h);
+    tree_buttons(&h, "synapse-data")
+        .next()
+        .expect("SYNAPSE binding tree row")
+        .focus();
+    h.run();
     capture_workbench(&mut h, "workbench_tree_unmapped_1440");
 }
 

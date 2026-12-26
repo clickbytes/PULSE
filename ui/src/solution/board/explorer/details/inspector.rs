@@ -655,7 +655,8 @@ fn sentence(l: Lang, w: &SolutionView, target: &TreeTarget) -> String {
         }
         TreeTarget::Run(..) | TreeTarget::Finding(..) => history,
         TreeTarget::File(_, repo, _) => {
-            return format!("{} {repo}.", l.t("Folder", "Folder"));
+            let name = files::folder_name(w, repo);
+            return format!("{} {name}.", l.t("Folder", "Folder"));
         }
         TreeTarget::Binding(..) => l.t(
             "The lab file and your list of folders on this computer.",

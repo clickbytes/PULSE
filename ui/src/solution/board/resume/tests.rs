@@ -432,11 +432,19 @@ fn start_lists_the_pages_opened_newest_first() {
 
     let temp = tempfile::tempdir().unwrap();
     let h = restarted_on_start(temp.path(), studio);
-    // One link each: a second one would make the lookup fail.
+    // "Recent" lies under "Where you left off", which names the last page too; one link each there.
     let top = |label: &'static str| {
-        h.get_by_role_and_label(egui::accesskit::Role::Link, label)
-            .rect()
-            .top()
+        let head = h
+            .query_all_by_label("Recent")
+            .map(|node| node.rect().top())
+            .fold(0.0, f32::max);
+        let links: Vec<_> = h
+            .query_all_by_role_and_label(egui::accesskit::Role::Link, label)
+            .map(|node| node.rect().top())
+            .filter(|top| *top > head)
+            .collect();
+        assert_eq!(links.len(), 1, "{label}");
+        links[0]
     };
     assert!(top("Formula · seed-grid") < top("Formula · synapse-budget"));
 }
@@ -456,7 +464,12 @@ fn the_recent_list_survives_a_restart_and_a_click_opens_the_page() {
 
     let temp = tempfile::tempdir().unwrap();
     let mut h = restarted_on_start(temp.path(), studio);
-    testkit::click(&mut h, "Formula · seed-grid");
+    // The lowest of the links with this name is the one in "Recent".
+    h.query_all_by_role_and_label(egui::accesskit::Role::Link, "Formula · seed-grid")
+        .max_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        .unwrap()
+        .click();
+    testkit::settle(&mut h);
     assert_eq!(
         h.state().model.solution.workbench.segment.page(),
         Some(&grid)

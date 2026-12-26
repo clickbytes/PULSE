@@ -90,7 +90,7 @@ pub(super) fn build(w: &SolutionView) -> Vec<Node> {
         );
         if node.kind == Kind::Research {
             let mut files = BTreeMap::new();
-            for (repo, root, mut binding) in project_bindings(node) {
+            for (repo, root, mut binding) in project_bindings(w, node) {
                 let mut directory = Directory::default();
                 let mut listed: Vec<_> = paths_in(w, repo, root).collect();
                 listed.sort_by_cached_key(|(path, _)| rank(w, &node.id, repo, path));
@@ -159,12 +159,13 @@ impl Directory<'_> {
 pub(super) fn bindings(w: &SolutionView, project: &str) -> Vec<Node> {
     study(w, project)
         .into_iter()
-        .flat_map(project_bindings)
+        .flat_map(|node| project_bindings(w, node))
         .map(|(_, _, row)| row)
         .collect()
 }
 
 fn project_bindings<'a>(
+    w: &'a SolutionView,
     study: &'a ManifestNode,
 ) -> impl Iterator<Item = (&'a str, &'a str, Node)> + 'a {
     study
@@ -174,10 +175,11 @@ fn project_bindings<'a>(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .map(move |(repo, root)| {
+            let name = folder_name(w, repo);
             let title = if root == "." {
-                repo.to_owned()
+                name.to_owned()
             } else {
-                format!("{repo}/{root}")
+                format!("{name}/{root}")
             };
             let mut node = Node::new(
                 TreeTarget::Binding(study.id.clone(), repo.into(), root.into()),
@@ -186,6 +188,25 @@ fn project_bindings<'a>(
             node.summary = Some(format!("{repo}/{root}"));
             (repo, root, node)
         })
+}
+
+/// The name the lab file gives a folder. Where it only repeats the name of a project that uses
+/// the folder, its id tells the two apart.
+pub(super) fn folder_name<'a>(w: &'a SolutionView, repo: &'a str) -> &'a str {
+    let Some(found) = w.manifest.repositories.iter().find(|r| r.id == repo) else {
+        return repo;
+    };
+    let name = found.name.to_lowercase();
+    let repeats = w
+        .manifest
+        .uses(&found.id)
+        .into_iter()
+        .any(|(node, _)| node.name.to_lowercase() == name);
+    if repeats {
+        repo
+    } else {
+        &found.name
+    }
 }
 
 pub(super) fn binding_info<'a>(

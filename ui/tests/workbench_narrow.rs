@@ -305,7 +305,11 @@ fn log() {
         false,
         |h| bottom(h, "Log"),
         |h, l| {
-            tab_and_enter(h, l.t("Open", "Otwórz"));
+            // A line that leads somewhere is itself the link.
+            tab_to(h, "a line of the log that opens", |node| {
+                node.accesskit_node().role() == Role::Link && name(node).contains("manifest.json")
+            });
+            press(h, Modifiers::NONE, Key::Enter);
             panel_stepped_aside(h, l);
         },
     );

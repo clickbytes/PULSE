@@ -17,6 +17,17 @@ const FINDING: &str = "F-057";
 const OPEN_RUN: &str = "Open run · RUN-041";
 const OPEN_SAMPLE: &str = "Open sample · fine · S013";
 
+/// The head of a result's page names its claim beside its caption; Details says the same words
+/// on a line of its own.
+fn on_result_head(h: &Harness<'_, PulseApp>, words: &str) {
+    let head = h.get_by_label("Result in the history file").rect();
+    let beside = h
+        .query_all_by_label(words)
+        .filter(|node| (node.rect().center().y - head.center().y).abs() < 6.)
+        .count();
+    assert_eq!(beside, 1, "{words}");
+}
+
 /// How often a place above the status line says this; the line repeats what is selected.
 fn above_status(h: &Harness<'_, PulseApp>, label: &str) -> usize {
     let foot = h.ctx.content_rect().bottom() - status_bar::HEIGHT;
@@ -139,8 +150,7 @@ fn keyboard_follows_exact_seed_provenance_and_back_restores_focus() {
     h.run();
     h.query_all_by_label(FINDING).find(finding).unwrap().click();
     h.run();
-    h.get_by_label("Declared finding");
-    h.get_by_label("Challenges · C-017@2");
+    on_result_head(&h, "disagrees with claim C-017, version 2");
     testkit::click(&mut h, OPEN_RUN);
     h.get_by_label("Declared run");
     h.get_by_label("seed-data / history.json");

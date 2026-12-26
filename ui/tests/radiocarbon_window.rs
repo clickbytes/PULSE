@@ -152,7 +152,7 @@ fn in_front(h: &Window, tab: &str) {
         "{tab}"
     );
     // Only the tab of a data set has this button; the card of the middle view has none.
-    h.get_by_label("About this data");
+    h.get_by_label("What is in this file?");
 }
 
 #[test]
@@ -230,7 +230,7 @@ fn closing_the_measurements_tab_shows_no_earlier_point_of_it() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::W);
     h.run();
     assert!(!has(&h, "Tab · Measurements"));
-    assert!(!has(&h, "About this data"));
+    assert!(!has(&h, "What is in this file?"));
     h.get_by_label("Claim tab · C-101@1");
 }
 

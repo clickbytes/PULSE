@@ -44,13 +44,12 @@ fn row(ui: &mut Ui, l: Lang, section: &Section) {
     }
 }
 
-/// Always there while a page is in front; an empty list says so. The tree is drawn before the
-/// page, so for one frame after a switch it still shows what the frame before showed.
+/// Always there, so that the tree above keeps its height. The tree is drawn before the page, so
+/// for one frame after a switch it still shows the parts of the page drawn last. That there are
+/// none is said only of a page that is drawn; until then their line stays blank.
 pub(super) fn show(ui: &mut Ui, l: Lang) {
-    if !page_sections::drawn(ui.ctx()) {
-        return;
-    }
-    let sections = page_sections::list(ui.ctx());
+    let known = page_sections::drawn(ui.ctx());
+    let sections = page_sections::last(ui.ctx());
     let count = (!sections.is_empty()).then(|| sections.len().to_string());
     view_pane::show(
         ui,
@@ -61,7 +60,11 @@ pub(super) fn show(ui: &mut Ui, l: Lang) {
         |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             if sections.is_empty() {
-                ui.weak(l.t("No parts for this document.", "Ten dokument nie ma części."));
+                ui.weak(if known {
+                    l.t("No parts for this document.", "Ten dokument nie ma części.")
+                } else {
+                    " "
+                });
             }
             for section in &sections {
                 row(ui, l, section);

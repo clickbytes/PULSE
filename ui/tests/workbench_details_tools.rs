@@ -125,7 +125,7 @@ fn a_folder_keeps_its_buttons_and_the_tool_alone_has_the_shared_name() {
     let (_temp, mut h) = wide();
     click(&mut h, "Files");
     filter(&mut h, "seed-data");
-    button(&h, "SEED").focus();
+    button(&h, "seed-data").focus();
     h.run();
     h.key_press(Key::ArrowRight);
     h.run();

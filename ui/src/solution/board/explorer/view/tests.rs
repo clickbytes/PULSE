@@ -483,3 +483,35 @@ fn a_result_that_disagrees_with_its_claim_has_the_warning_sign() {
     assert_eq!(sign("F-057"), Icon::Conflicts);
     assert_eq!(sign("F-042"), Icon::Check);
 }
+
+#[test]
+fn a_row_whose_experiment_cannot_be_read_says_so() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let examples = root.join("docs/examples/experiments");
+    let mut map: Mapping =
+        serde_json::from_slice(&std::fs::read(examples.join("local.json")).unwrap()).unwrap();
+    map.remove("synapse-data");
+    for source in map.values_mut() {
+        source.path = root.join(&source.path);
+    }
+    let raw = std::fs::read_to_string(examples.join("history.solution.json")).unwrap();
+    let w = Workspace::load(raw, &map).unwrap();
+    let mut said = std::collections::BTreeMap::new();
+    let mut rows: Vec<_> = topic::build(&w).into_iter().map(Arc::new).collect();
+    while let Some(row) = rows.pop() {
+        let words = describe::words(Lang(false), &w, &row);
+        said.insert(format!("{:?}", row.target), words);
+        rows.extend(row.children.iter().cloned());
+    }
+    let of = |target: TreeTarget| said[&format!("{target:?}")].as_deref();
+    for target in [
+        TreeTarget::Experiment("synapse-budget".into()),
+        TreeTarget::Dataset("synapse-budget".into()),
+    ] {
+        assert_eq!(of(target), Some("cannot be read"));
+    }
+    assert_ne!(
+        of(TreeTarget::Experiment("seed-grid".into())),
+        Some("cannot be read")
+    );
+}

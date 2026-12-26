@@ -32,7 +32,7 @@ fn the_head_counts_what_it_was_given_and_names_the_described_runs() {
     h.get_by_label("Your lab: SEED + SYNAPSE · projects: 2");
     h.get_by_label("4 things are missing");
     h.get_by_label("0 need your decision");
-    h.get_by_label("Checks out of date: not known, no check database is open");
+    h.get_by_label("? checks out of date");
     h.get_by_label_contains("waiting for your judgement");
     h.get_by_label("These runs are only described; PULSE did not run them: RUN-031, RUN-041.");
     assert!(!*h.state());

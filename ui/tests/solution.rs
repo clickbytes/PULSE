@@ -317,7 +317,9 @@ fn temporary_setup_and_widgets_are_reversible() {
     h.run();
     h.get_by_label("Research overview");
     menu_line::reveal(&mut h, "Projects");
-    h.get_by_label("Projects").click();
+    // Details of the lab has a row of the same name; the menu line is the button.
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Projects")
+        .click();
     h.run();
     h.get_by_label("Research solution…").click();
     h.run();

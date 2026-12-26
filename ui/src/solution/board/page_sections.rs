@@ -73,8 +73,9 @@ pub(super) fn primary<R>(ui: &mut Ui, page: impl FnOnce(&mut Ui) -> R) -> R {
     let mut kept = read(&ctx);
     kept.recording = false;
     kept.wanted = None;
-    // The list was drawn before the page: draw again when the page turned out different.
-    if stale || kept.found != before {
+    // The list was drawn before the page: draw again when the page turned out different, or
+    // when it only now is known to have no parts.
+    if (stale && kept.found.is_empty()) || kept.found != before {
         ctx.request_repaint();
     }
     write(&ctx, kept);
@@ -88,6 +89,11 @@ pub(super) fn list(ctx: &Context) -> Vec<Section> {
         return Vec::new();
     }
     kept.found
+}
+
+/// The headings of the page drawn last, however long ago.
+pub(super) fn last(ctx: &Context) -> Vec<Section> {
+    read(ctx).found
 }
 
 /// Whether a page was drawn in this frame or the last, so that an empty list means no parts.
