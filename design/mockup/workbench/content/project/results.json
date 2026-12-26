@@ -123,11 +123,11 @@
         { "mark": "b", "text": "The run and the link to the claim are written in the history file. PULSE has not run it." }
       ],
       "source": [
-        { "key": "History file", "value": "fixtures/seed/history.json" },
+        { "key": "History file", "value": "seed-data/history.json" },
         { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" },
-        { "key": "Data file", "value": "fixtures/seed/seed.csv" },
+        { "key": "Data file", "value": "seed-data/seed.csv" },
         { "key": "Its checksum (sha256)", "value": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7" },
-        { "key": "Rule and limit", "value": "fixtures/seed/manifest.json" },
+        { "key": "Rule and limit", "value": "seed-data/manifest.json" },
         { "key": "Its checksum (sha256)", "value": "6896046807e927d4105ddbe22770edd924ca558b12e246be2195b30cd6b5523b" }
       ],
       "names": { "fine": "Fine grid, 17 points", "coarse": "Coarse grid, 9 points" }
@@ -247,11 +247,11 @@
         { "mark": "b", "text": "The run and the link to the claim are written in the history file. PULSE has not run it." }
       ],
       "source": [
-        { "key": "History file", "value": "fixtures/seed/history.json" },
+        { "key": "History file", "value": "seed-data/history.json" },
         { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" },
-        { "key": "Data file", "value": "fixtures/seed/seed.csv" },
+        { "key": "Data file", "value": "seed-data/seed.csv" },
         { "key": "Its checksum (sha256)", "value": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7" },
-        { "key": "Rule and limit", "value": "fixtures/seed/manifest.json" },
+        { "key": "Rule and limit", "value": "seed-data/manifest.json" },
         { "key": "Its checksum (sha256)", "value": "6896046807e927d4105ddbe22770edd924ca558b12e246be2195b30cd6b5523b" }
       ],
       "names": { "fine": "Fine grid, 17 points", "coarse": "Coarse grid, 9 points" }
@@ -366,11 +366,11 @@
       ],
       "notes": [{ "mark": "a", "text": "Calculated by PULSE from seed.csv." }, { "mark": "b", "text": "The run is written in the history file." }],
       "source": [
-        { "key": "History file", "value": "fixtures/seed/history.json" },
+        { "key": "History file", "value": "seed-data/history.json" },
         { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" },
-        { "key": "Data file", "value": "fixtures/seed/seed.csv" },
+        { "key": "Data file", "value": "seed-data/seed.csv" },
         { "key": "Its checksum (sha256)", "value": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7" },
-        { "key": "Rule and limit", "value": "fixtures/seed/manifest.json" },
+        { "key": "Rule and limit", "value": "seed-data/manifest.json" },
         { "key": "Its checksum (sha256)", "value": "6896046807e927d4105ddbe22770edd924ca558b12e246be2195b30cd6b5523b" }
       ],
       "names": { "fine": "Fine grid, 17 points", "coarse": "Coarse grid, 9 points" }
@@ -489,11 +489,11 @@
       ],
       "notes": [{ "mark": "a", "text": "Calculated by PULSE from seed.csv." }, { "mark": "b", "text": "The run is written in the history file." }],
       "source": [
-        { "key": "History file", "value": "fixtures/seed/history.json" },
+        { "key": "History file", "value": "seed-data/history.json" },
         { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" },
-        { "key": "Data file", "value": "fixtures/seed/seed.csv" },
+        { "key": "Data file", "value": "seed-data/seed.csv" },
         { "key": "Its checksum (sha256)", "value": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7" },
-        { "key": "Rule and limit", "value": "fixtures/seed/manifest.json" },
+        { "key": "Rule and limit", "value": "seed-data/manifest.json" },
         { "key": "Its checksum (sha256)", "value": "6896046807e927d4105ddbe22770edd924ca558b12e246be2195b30cd6b5523b" }
       ],
       "names": { "fine": "Fine grid, 17 points", "coarse": "Coarse grid, 9 points" }
@@ -648,11 +648,11 @@
       ],
       "source": [
         { "key": "Lab file", "value": "docs/examples/experiments/history.solution.json" },
-        { "key": "History file", "value": "fixtures/seed/history.json" },
+        { "key": "History file", "value": "seed-data/history.json" },
         { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" },
-        { "key": "Data file", "value": "fixtures/seed/seed.csv" },
+        { "key": "Data file", "value": "seed-data/seed.csv" },
         { "key": "Its checksum (sha256)", "value": "4542a486e38f903d52df95148932935334e1badce391fd8471bd8ae2209dd2b7" },
-        { "key": "Rule and limit", "value": "fixtures/seed/manifest.json" },
+        { "key": "Rule and limit", "value": "seed-data/manifest.json" },
         { "key": "Its checksum (sha256)", "value": "6896046807e927d4105ddbe22770edd924ca558b12e246be2195b30cd6b5523b" }
       ],
       "names": { "fine": "Fine grid, 17 points", "coarse": "Coarse grid, 9 points" }
@@ -686,7 +686,7 @@
       ],
       "notes": [{ "mark": "a", "text": "The history file holds this link and nothing else about H-03." }],
       "source": [
-        { "key": "History file", "value": "fixtures/seed/history.json" },
+        { "key": "History file", "value": "seed-data/history.json" },
         { "key": "Its checksum (sha256)", "value": "6268e1f4f33879420e289a556af6450618a421dfba1dd0e40da55a6fbee867e0" }
       ]
     }

@@ -217,7 +217,8 @@
         "state": "Found",
         "tone": "muted",
         "rows": [
-          { "k": "On this computer", "v": "fixtures/seed" },
+          { "k": "On this computer", "v": "seed-data" },
+          { "k": "Data", "v": "made-up test data" },
           { "k": "Files", "v": "4, PULSE uses 3" },
           { "k": "Also used by", "v": "no other project" }
         ],
@@ -244,7 +245,8 @@
         "state": "Found",
         "tone": "muted",
         "rows": [
-          { "k": "On this computer", "v": "fixtures/synapse" },
+          { "k": "On this computer", "v": "synapse-data" },
+          { "k": "Data", "v": "made-up test data" },
           { "k": "Files", "v": "3, PULSE uses 2" },
           { "k": "Also used by", "v": "no other project" }
         ],
@@ -581,7 +583,7 @@
         "say": "PULSE looked for the folder synapse-data and did not find it. PULSE deleted nothing: point PULSE at the new place.",
         "state": "Not found",
         "tone": "amber",
-        "rows": [{ "k": "Looked in", "v": "fixtures/synapse" }, { "k": "What stops working", "v": "claim, data and checks of SYNAPSE" }],
+        "rows": [{ "k": "Looked for", "v": "synapse-data" }, { "k": "What stops working", "v": "claim, data and checks of SYNAPSE" }],
         "from": "The lab file and your list of folders on this computer",
         "origin": "simulated",
         "source": "EXAMPLE STATE: state variable folders = missing. Both folders exist in the fixtures. Real field: view.unavailable (src/solution).",

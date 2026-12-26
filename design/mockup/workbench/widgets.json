@@ -79,10 +79,10 @@
     "Document": { "props": { "dense": "flag" }, "children": true },
     "DocumentTitle": {
       "props": { "caption": "text!", "title": "text!", "state": "text", "tone": "color", "icon": "icon" },
-      "slots": ["tools"]
+      "slots": ["mark", "tools"]
     },
     "Section": { "props": { "number": "text", "title": "text!" }, "children": true },
-    "Paragraph": { "props": { "pieces": "path!", "lead": "text" }, "events": { "click": ["piece"] } },
+    "Paragraph": { "props": { "pieces": "path!", "lead": "text", "quote": "flag" }, "events": { "click": ["piece"] } },
     "Equation": { "props": { "text": "text!", "number": "text!" } },
     "Figure": { "props": { "kind": "table|drawing!", "label": "text!", "caption": "text!", "note": "text", "wide": "flag" }, "children": true },
     "Notes": { "props": { "items": "path!" } },

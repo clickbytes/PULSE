@@ -116,11 +116,10 @@
     "datatype": {
       "do": [{ "do": "open", "doc": "Data", "select": { "id": "D-031" }, "view": { "about": true } }]
     },
-    "work": { "do": [{ "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } }, { "do": "show", "panel": "work" }] },
+    "work": { "do": [{ "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } }] },
     "steer": {
       "do": [
         { "do": "open", "doc": "Follow-ups", "select": { "id": "EXP-03" } },
-        { "do": "show", "panel": "work" },
         { "do": "steer", "text": "A and B used the same old baseline. Measure a new baseline first, then the same three points.", "reason": "broken" }
       ]
     },

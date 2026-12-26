@@ -88,7 +88,7 @@
                 {
                   "id": "prev",
                   "type": "Button",
-                  "props": { "label": "←", "variant": "plain" },
+                  "props": { "label": "←", "variant": "plain", "disabled": { "path": "$version", "eq": 0 } },
                   "on": { "click": [{ "do": "set", "state": "$version", "value": "@steps.items[$version].prev" }] }
                 },
                 {
@@ -99,7 +99,7 @@
                 {
                   "id": "next",
                   "type": "Button",
-                  "props": { "label": "→", "variant": "plain" },
+                  "props": { "label": "→", "variant": "plain", "disabled": { "path": "$version", "eq": "@steps.last" } },
                   "on": { "click": [{ "do": "set", "state": "$version", "value": "@steps.items[$version].next" }] }
                 },
                 {

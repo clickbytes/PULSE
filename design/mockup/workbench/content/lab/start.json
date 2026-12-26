@@ -46,7 +46,7 @@
         "do": [{ "do": "toast", "text": "time-matters-paradox-studies is repository on disk. Switching projects and repositories is not modelled." }]
       }
     ],
-    "recentNote": "PULSE keeps registrations and bookmarks, not a list of recent projects; this list is an example only. (src/solution/startup.rs)",
+    "recentNote": "PULSE keeps registrations and bookmarks, not a list of recent projects; this list is an example only.",
     "leftOff": {
       "items": [
         {
