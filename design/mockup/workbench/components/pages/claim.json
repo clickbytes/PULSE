@@ -262,18 +262,19 @@
             { "type": "Text", "props": { "text": "{@impact.draft}", "style": "small", "tone": "amber" } },
             {
               "type": "Repeat",
-              "props": { "over": "@impact.items", "as": "i" },
+              "props": { "over": "@impact.groups", "as": "g" },
               "template": [
+                { "type": "Label", "props": { "text": "{@g.title}" } },
                 {
-                  "type": "ResultRow",
-                  "props": {
-                    "icon": "{@i.icon}",
-                    "label": "{@i.label}",
-                    "detail": "{@i.group} · {@i.detail}",
-                    "origin": "{@i.origin}",
-                    "source": "{@i.source}"
-                  },
-                  "on": { "click": [{ "do": "go", "to": "@i.opens" }] }
+                  "type": "Repeat",
+                  "props": { "over": "@g.items", "as": "i" },
+                  "template": [
+                    {
+                      "type": "ResultRow",
+                      "props": { "icon": "{@i.icon}", "label": "{@i.label}", "detail": "{@i.detail}", "origin": "{@i.origin}", "source": "{@i.source}" },
+                      "on": { "click": [{ "do": "go", "to": "@i.opens" }] }
+                    }
+                  ]
                 }
               ]
             },
