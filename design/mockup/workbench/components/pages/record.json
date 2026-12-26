@@ -192,23 +192,18 @@
         { "type": "Notes", "props": { "items": "@r.notes" } },
         {
           "id": "source",
-          "type": "ViewPane",
+          "type": "Disclosure",
           "props": { "title": "{@w.source}", "folded": "$sourceFolded" },
           "origin": "recorded",
           "children": [
             {
-              "type": "Shade",
-              "children": [
+              "type": "Repeat",
+              "props": { "over": "@r.source", "as": "f" },
+              "template": [
                 {
-                  "type": "Repeat",
-                  "props": { "over": "@r.source", "as": "f" },
-                  "template": [
-                    {
-                      "type": "KeyValue",
-                      "props": { "key": "{@f.key}", "value": "" },
-                      "slots": { "after": [{ "type": "Token", "props": { "text": "{@f.value}" } }] }
-                    }
-                  ]
+                  "type": "KeyValue",
+                  "props": { "key": "{@f.key}", "value": "" },
+                  "slots": { "after": [{ "type": "Token", "props": { "text": "{@f.value}" } }] }
                 }
               ]
             }

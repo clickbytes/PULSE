@@ -9,14 +9,14 @@
       "origin": "declared",
       "focus": "C-017",
       "nodes": [
-        { "id": "EXP-03", "x": 112, "y": 83 },
-        { "id": "R-031", "x": 305, "y": 83 },
-        { "id": "R-041", "x": 305, "y": 355 },
-        { "id": "D-031", "x": 112, "y": 355 },
-        { "id": "F-042", "x": 493, "y": 83 },
-        { "id": "F-057", "x": 493, "y": 355 },
-        { "id": "C-017", "x": 645, "y": 217 },
-        { "id": "H-03", "x": 651, "y": 45 }
+        { "id": "EXP-03", "x": 75, "y": 75 },
+        { "id": "R-031", "x": 245, "y": 75, "label": "RUN-031" },
+        { "id": "R-041", "x": 245, "y": 340, "label": "RUN-041" },
+        { "id": "D-031", "x": 40, "y": 340 },
+        { "id": "F-042", "x": 425, "y": 75 },
+        { "id": "F-057", "x": 425, "y": 340 },
+        { "id": "C-017", "x": 590, "y": 197 },
+        { "id": "H-03", "x": 728, "y": 197 }
       ],
       "edges": [
         {
@@ -62,7 +62,6 @@
           "b": "C-017",
           "t": "supports",
           "side": "for",
-          "labelDx": 18,
           "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[0] supports C-017@2, \"sampled subset only\"." }
         },
         {
@@ -70,7 +69,8 @@
           "b": "C-017",
           "t": "disagrees with",
           "side": "against",
-          "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[1] challenges C-017@2, \"S013\"." }
+          "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[1] challenges C-017@2, \"S013\"." },
+          "at": 0.4
         },
         {
           "a": "C-017",
@@ -83,14 +83,29 @@
           }
         }
       ],
-      "legend": [
-        { "label": "Experiment", "color": "kind_experiment" },
-        { "label": "Run", "color": "kind_run" },
-        { "label": "Dataset", "color": "kind_data" },
-        { "label": "Finding", "color": "kind_result" },
-        { "label": "Conflict", "color": "kind_conflict" },
-        { "label": "Claim", "color": "kind_claim" },
-        { "label": "Hypothesis", "color": "kind_question" }
+      "legend": [{ "label": "Supports", "sign": "✓", "color": "green" }, { "label": "Disagrees with", "sign": "▲", "color": "rose" }],
+      "caption": "Map of connections",
+      "title": "Results and data behind claim C-017",
+      "summary": [
+        { "text": "The map shows how claim " },
+        { "ref": "C-017", "about": "Follows exp(s) within 0.2%", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "text": " rests on one data set, " },
+        { "ref": "D-031", "about": "seed.csv", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
+        { "text": ": result " },
+        { "ref": "F-042", "about": "Coarse grid: 9 within the limit", "opens": { "doc": "F-042", "select": { "id": "F-042" } } },
+        { "text": " supports it, result " },
+        { "ref": "F-057", "about": "Fine grid: S013 over the limit", "opens": { "doc": "F-057", "select": { "id": "F-057" } } },
+        { "text": " disagrees with it, and the two share 9 points." }
+      ],
+      "links": [
+        { "ref": "EXP-03", "name": "describes", "about": "RUN-031.", "opens": { "doc": "EXP-03", "select": { "id": "EXP-03" } } },
+        { "ref": "D-031", "name": "is read by", "about": "RUN-041.", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
+        { "ref": "D-031", "name": "is a part of", "about": "RUN-031.", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
+        { "ref": "RUN-031", "name": "gave", "about": "F-042.", "opens": { "doc": "R-031", "select": { "id": "R-031" } } },
+        { "ref": "RUN-041", "name": "gave", "about": "F-057.", "opens": { "doc": "R-041", "select": { "id": "R-041" } } },
+        { "ref": "F-042", "name": "supports", "about": "C-017.", "opens": { "doc": "F-042", "select": { "id": "F-042" } } },
+        { "ref": "F-057", "name": "disagrees with", "about": "C-017.", "opens": { "doc": "F-057", "select": { "id": "F-057" } } },
+        { "ref": "C-017", "name": "tests", "about": "H-03.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } }
       ]
     },
     "Projects": {
@@ -99,9 +114,9 @@
       "focus": "SEED",
       "nodes": [
         { "id": "SEED", "x": 393, "y": 210 },
-        { "id": "SEED-G", "x": 150, "y": 95 },
+        { "id": "SEED-G", "x": 90, "y": 95 },
         { "id": "AVED", "x": 650, "y": 95 },
-        { "id": "MATTER", "x": 150, "y": 340 },
+        { "id": "MATTER", "x": 270, "y": 345 },
         { "id": "BABE", "x": 650, "y": 340 }
       ],
       "edges": [
@@ -114,28 +129,36 @@
           "t": "is the baseline for",
           "real": { "origin": "absent", "note": "Graph mode Projects has no data in PULSE." }
         },
+        { "a": "SEED", "b": "MATTER", "t": "bounds", "real": { "origin": "absent", "note": "Graph mode Projects has no data in PULSE." } }
+      ],
+      "legend": [],
+      "caption": "Map of connections",
+      "title": "Other projects around SEED",
+      "summary": [
         {
-          "a": "SEED",
-          "b": "MATTER",
-          "t": "bounds",
-          "labelDy": 12,
-          "real": { "origin": "absent", "note": "Graph mode Projects has no data in PULSE." }
+          "text": "The map shows how project SEED could be linked to four others. PULSE records none of these links; they are made up for this mockup."
         }
       ],
-      "legend": [{ "label": "Project", "color": "kind_project" }]
+      "links": [
+        { "ref": "SEED", "name": "informs", "about": "SEED-G.", "opens": { "doc": "SEED", "select": { "id": "SEED" } } },
+        { "ref": "SEED", "name": "shares a model with", "about": "AVED.", "opens": { "doc": "SEED", "select": { "id": "SEED" } } },
+        { "ref": "SEED-G", "name": "limits", "about": "MATTER.", "opens": { "doc": "SEED", "select": { "id": "SEED" } } },
+        { "ref": "BABE", "name": "is the baseline for", "about": "MATTER.", "opens": { "doc": "SEED", "select": { "id": "SEED" } } },
+        { "ref": "SEED", "name": "bounds", "about": "MATTER.", "opens": { "doc": "SEED", "select": { "id": "SEED" } } }
+      ]
     },
     "Knowledge": {
       "label": "Ideas and model",
       "origin": "absent",
       "focus": "C-017",
       "nodes": [
-        { "id": "s", "x": 115, "y": 97 },
-        { "id": "a", "x": 115, "y": 339 },
-        { "id": "M-01", "x": 350, "y": 205 },
-        { "id": "α", "x": 350, "y": 50 },
-        { "id": "C-017", "x": 630, "y": 205 },
-        { "id": "H-03", "x": 630, "y": 50 },
-        { "id": "F-057", "x": 630, "y": 360 }
+        { "id": "s", "x": 100, "y": 80 },
+        { "id": "a", "x": 100, "y": 340 },
+        { "id": "M-01", "x": 350, "y": 215 },
+        { "id": "α", "x": 480, "y": 80 },
+        { "id": "C-017", "x": 590, "y": 205 },
+        { "id": "H-03", "x": 728, "y": 205 },
+        { "id": "F-057", "x": 440, "y": 350 }
       ],
       "edges": [
         {
@@ -154,7 +177,8 @@
           "a": "M-01",
           "b": "α",
           "t": "predicts",
-          "real": { "origin": "absent", "note": "No such object or relation in PULSE (M-01 or α is absent from the fixtures)." }
+          "real": { "origin": "absent", "note": "No such object or relation in PULSE (M-01 or α is absent from the fixtures)." },
+          "at": 0.4
         },
         {
           "a": "M-01",
@@ -177,15 +201,31 @@
           "b": "C-017",
           "t": "disagrees with",
           "side": "against",
-          "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[1] challenges C-017@2, \"S013\"." }
+          "real": { "origin": "declared", "source": "fixtures/seed/history.json", "note": "relations[1] challenges C-017@2, \"S013\"." },
+          "at": 0.3
         }
       ],
-      "legend": [
-        { "label": "Parameter", "color": "kind_other" },
-        { "label": "Model", "color": "kind_model" },
-        { "label": "Claim", "color": "kind_claim" },
-        { "label": "Hypothesis", "color": "kind_question" },
-        { "label": "Conflict", "color": "kind_conflict" }
+      "legend": [{ "label": "Disagrees with", "sign": "▲", "color": "rose" }],
+      "caption": "Map of connections",
+      "title": "Ideas and the model around claim C-017",
+      "summary": [
+        { "text": "The map shows the example formula " },
+        { "ref": "M-01", "about": "Exponential law (example)", "opens": { "doc": "Formula", "select": { "id": "M-01" } } },
+        { "text": " as the reference for claim " },
+        { "ref": "C-017", "about": "Follows exp(s) within 0.2%", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "text": ". PULSE records no formula object; of these links only those of " },
+        { "ref": "H-03", "about": "Hypothesis H-03 (not written down)", "opens": { "doc": "H-03", "select": { "id": "H-03" } } },
+        { "text": " and " },
+        { "ref": "F-057", "about": "Fine grid: S013 over the limit", "opens": { "doc": "F-057", "select": { "id": "F-057" } } },
+        { "text": " are in the history file." }
+      ],
+      "links": [
+        { "ref": "s", "name": "is read by", "about": "M-01.", "opens": { "doc": "s", "select": { "id": "s" } } },
+        { "ref": "a", "name": "sets the slope of", "about": "M-01.", "opens": { "doc": "a", "select": { "id": "a" } } },
+        { "ref": "M-01", "name": "predicts", "about": "α.", "opens": { "doc": "Formula", "select": { "id": "M-01" } } },
+        { "ref": "M-01", "name": "is the reference for", "about": "C-017.", "opens": { "doc": "Formula", "select": { "id": "M-01" } } },
+        { "ref": "C-017", "name": "tests", "about": "H-03.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "ref": "F-057", "name": "disagrees with", "about": "C-017.", "opens": { "doc": "F-057", "select": { "id": "F-057" } } }
       ]
     },
     "Impact": {
@@ -193,12 +233,12 @@
       "origin": "computed",
       "focus": "C-017",
       "nodes": [
-        { "id": "D-031", "x": 95, "y": 205 },
-        { "id": "F-042", "x": 280, "y": 78 },
-        { "id": "F-057", "x": 280, "y": 335 },
-        { "id": "C-017", "x": 470, "y": 205 },
-        { "id": "H-03", "x": 673, "y": 78 },
-        { "id": "SEED-G", "x": 673, "y": 335 }
+        { "id": "D-031", "x": 80, "y": 197 },
+        { "id": "F-042", "x": 265, "y": 75 },
+        { "id": "F-057", "x": 265, "y": 320 },
+        { "id": "C-017", "x": 470, "y": 197 },
+        { "id": "H-03", "x": 680, "y": 75 },
+        { "id": "SEED-G", "x": 680, "y": 320 }
       ],
       "edges": [
         {
@@ -252,13 +292,23 @@
           "real": { "origin": "absent", "note": "No such object or relation in PULSE (C-017 or SEED-G is absent from the fixtures)." }
         }
       ],
-      "legend": [
-        { "label": "Dataset", "color": "kind_data" },
-        { "label": "Finding", "color": "kind_result" },
-        { "label": "Conflict", "color": "kind_conflict" },
-        { "label": "Claim", "color": "kind_claim" },
-        { "label": "Hypothesis", "color": "kind_question" },
-        { "label": "Project", "color": "kind_project" }
+      "legend": [{ "label": "Supports", "sign": "✓", "color": "green" }, { "label": "Disagrees with", "sign": "▲", "color": "rose" }],
+      "caption": "Map of connections",
+      "title": "What a change would reach",
+      "summary": [
+        { "text": "The map shows what a change of data set " },
+        { "ref": "D-031", "about": "seed.csv", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
+        { "text": " would reach: both results and, through them, claim " },
+        { "ref": "C-017", "about": "Follows exp(s) within 0.2%", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "text": "." }
+      ],
+      "links": [
+        { "ref": "D-031", "name": "affects", "about": "F-042.", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
+        { "ref": "D-031", "name": "affects", "about": "F-057.", "opens": { "doc": "Data", "select": { "id": "D-031" } } },
+        { "ref": "F-042", "name": "supports", "about": "C-017.", "opens": { "doc": "F-042", "select": { "id": "F-042" } } },
+        { "ref": "F-057", "name": "disagrees with", "about": "C-017.", "opens": { "doc": "F-057", "select": { "id": "F-057" } } },
+        { "ref": "C-017", "name": "tests", "about": "H-03.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } },
+        { "ref": "C-017", "name": "is judged in", "about": "SEED-G.", "opens": { "doc": "C-017", "select": { "id": "C-017" } } }
       ]
     }
   }

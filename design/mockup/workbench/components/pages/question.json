@@ -114,7 +114,7 @@
         { "type": "Notes", "props": { "items": "@q.notes" } },
         {
           "id": "source",
-          "type": "ViewPane",
+          "type": "Disclosure",
           "props": { "title": "{@w.source}", "folded": "$sourceFolded" },
           "children": [
             { "type": "KeyValue", "props": { "key": "{@w.exact}", "value": "{@q.exact}" } },

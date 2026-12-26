@@ -374,13 +374,15 @@
       "col_difference": "Difference, %"
     },
     "pages.formula": {
-      "formula_try_it_example": "Formula {@formula.id} · try it (example only)",
+      "summary": "Summary.",
+      "equation": "The equation",
+      "rule": "The rule it is compared by",
+      "try": "Try the slope (an example)",
       "slope_a": "Slope a",
       "slope": "Slope",
       "reset": "Start again",
       "line_model_a_exp": "Model a = {$slope}",
-      "line_observed_observed": "Observed",
-      "across_s_up_relative": "Across: s · up: α relative to its value at s = 0. Changing the slope only changes this preview."
+      "line_observed_observed": "Observed"
     },
     "pages.history": {
       "claim_history": "Claim {@claim.id} · history",
@@ -410,7 +412,8 @@
       "near": "Direct neighbours only",
       "near_hint": "Only the items directly linked",
       "all": "Show all",
-      "history_of_the_claim": "History of the claim",
+      "summary": "Summary.",
+      "links": "The links in words",
       "full": "Open the full history"
     },
     "pages.review": {

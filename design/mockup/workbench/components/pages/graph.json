@@ -5,7 +5,7 @@
   "doc": "What is connected with what.",
   "origin": "declared",
   "props": { "doc": "value" },
-  "input": { "graphs": "project.graphs", "records": "project.records", "steps": "project.steps" },
+  "input": { "graphs": "project.graphs", "records": "project.records" },
   "state": {
     "mode": { "type": "text", "default": "Evidence", "doc": "Which map is shown." },
     "focus": { "type": "text?", "default": null, "from": "@graphs[$mode].focus", "doc": "The picked thing; each map starts with its own." },
@@ -15,16 +15,18 @@
     "dx": { "type": "number", "default": 0, "doc": "How far the map is moved to the right." },
     "dy": { "type": "number", "default": 0, "doc": "How far the map is moved down." }
   },
-  "commands": ["open"],
+  "commands": ["go", "open"],
   "view": [
     {
       "id": "page",
-      "type": "Stack",
+      "type": "Document",
       "children": [
+        { "type": "DocumentTitle", "props": { "caption": "{@graphs[$mode].caption}", "title": "{@graphs[$mode].title}" } },
+        { "type": "Paragraph", "props": { "pieces": "@graphs[$mode].summary", "lead": "{@w.summary}" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } },
         {
           "id": "bar",
           "type": "Row",
-          "props": { "style": "head" },
+          "props": { "style": "tools", "wrap": true },
           "children": [
             {
               "type": "Repeat",
@@ -38,7 +40,6 @@
                 }
               ]
             },
-            { "type": "Spacer" },
             {
               "id": "near",
               "type": "Button",
@@ -84,15 +85,14 @@
         { "id": "legend", "type": "Legend", "props": { "items": "@graphs[$mode].legend" }, "origin": "declared" },
         {
           "id": "history",
-          "type": "Stack",
-          "props": { "style": "feed" },
+          "type": "Section",
+          "props": { "title": "{@w.links}" },
           "children": [
+            { "type": "References", "props": { "items": "@graphs[$mode].links" }, "on": { "click": [{ "do": "go", "to": "@event.item.opens" }] } },
             {
               "type": "Row",
-              "props": { "style": "strip" },
+              "props": { "style": "tools", "wrap": true },
               "children": [
-                { "type": "Text", "props": { "text": "{@w.history_of_the_claim}", "style": "bold" } },
-                { "type": "Spacer" },
                 {
                   "id": "full",
                   "type": "Button",
@@ -100,37 +100,9 @@
                   "on": { "click": [{ "do": "open", "doc": "Timeline" }] }
                 }
               ]
-            },
-            {
-              "type": "Repeat",
-              "props": { "over": "@steps.items", "as": "s", "limit": 3, "reverse": true },
-              "template": [
-                {
-                  "type": "Row",
-                  "props": { "style": "line" },
-                  "children": [
-                    {
-                      "type": "Row",
-                      "children": [{ "type": "Token", "props": { "text": "{@s.rid}" } }, { "type": "Text", "props": { "text": "{@s.state}" } }]
-                    },
-                    { "type": "Spacer" },
-                    {
-                      "type": "Button",
-                      "props": { "label": "{@s.why}", "variant": "link" },
-                      "on": { "click": [{ "do": "open", "doc": "Timeline", "view": { "version": "@s.i" } }] }
-                    }
-                  ]
-                }
-              ]
             }
           ],
-          "origin": "declared",
-          "plan": {
-            "phase": "S2",
-            "status": "planned",
-            "pulse": "ui/src/solution/lineage/history.rs",
-            "note": "Latest three milestones of the claim, newest first; the milestones are declared, with no dates."
-          }
+          "origin": "declared"
         }
       ],
       "origin": "declared",

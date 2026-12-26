@@ -6,3 +6,6 @@
 .graph-zoom { position: absolute; right: 9px; bottom: 9px; border: 1px solid var(--line_strong); border-radius: 5px; background: var(--raised); }
 .graph-zoom button { padding: var(--space-xs) var(--space-s); }
 @media (min-width: 1450px) { .graph > svg { height: 52vh; } }
+/* a map in a document may be wider than the text, and keeps its shape */
+.document > .graph { max-width: calc(var(--page-reading) * 1.5); }
+.document > .graph > svg { height: auto; aspect-ratio: 800 / 455; }
