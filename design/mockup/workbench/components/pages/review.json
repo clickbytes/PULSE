@@ -18,11 +18,12 @@
     {
       "id": "page",
       "type": "Columns",
-      "props": { "widths": ["minmax(0,1fr)", "352px"], "gap": 0 },
+      "props": { "widths": ["minmax(0,664px)", "352px"], "gap": 0 },
       "children": [
         {
           "id": "item",
           "type": "Document",
+          "props": { "dense": true },
           "children": [
             {
               "type": "DocumentTitle",
@@ -91,18 +92,13 @@
                     "props": { "title": "{@w.evidence}" },
                     "children": [
                       {
-                        "type": "Repeat",
-                        "props": { "over": "@item.evidence", "as": "e" },
-                        "template": [
+                        "type": "Stack",
+                        "props": { "gap": 8 },
+                        "children": [
                           {
-                            "type": "Row",
-                            "props": { "style": "line", "wrap": true },
-                            "children": [
-                              { "type": "Text", "props": { "text": "{@e.role}", "style": "small", "tone": "muted" } },
-                              { "type": "Text", "props": { "text": "{@e.text}", "style": "small" } },
-                              { "type": "Token", "props": { "text": "{@e.id}" } },
-                              { "type": "OriginBadge", "props": { "origin": "{@e.origin}", "source": "{@e.source}" } }
-                            ]
+                            "type": "Repeat",
+                            "props": { "over": "@item.evidence", "as": "e" },
+                            "template": [{ "type": "Use", "props": { "part": "line", "args": { "x": "@e" } } }]
                           }
                         ]
                       },
@@ -122,7 +118,17 @@
                     "type": "Section",
                     "props": { "title": "{@w.tabs_raw}" },
                     "children": [
-                      { "type": "Repeat", "props": { "over": "@item.raw", "as": "x" }, "template": [{ "type": "Use", "props": { "part": "line", "args": { "x": "@x" } } }] },
+                      {
+                        "type": "Stack",
+                        "props": { "gap": 8 },
+                        "children": [
+                          {
+                            "type": "Repeat",
+                            "props": { "over": "@item.raw", "as": "x" },
+                            "template": [{ "type": "Use", "props": { "part": "line", "args": { "x": "@x" } } }]
+                          }
+                        ]
+                      },
                       { "type": "Text", "props": { "text": "{@w.these_lines_come_straight}", "style": "small", "tone": "muted" }, "origin": "static" }
                     ],
                     "origin": "declared"
@@ -134,7 +140,17 @@
                     "type": "Section",
                     "props": { "title": "{@w.tabs_audit}" },
                     "children": [
-                      { "type": "Repeat", "props": { "over": "@item.audit", "as": "x" }, "template": [{ "type": "Use", "props": { "part": "line", "args": { "x": "@x" } } }] },
+                      {
+                        "type": "Stack",
+                        "props": { "gap": 8 },
+                        "children": [
+                          {
+                            "type": "Repeat",
+                            "props": { "over": "@item.audit", "as": "x" },
+                            "template": [{ "type": "Use", "props": { "part": "line", "args": { "x": "@x" } } }]
+                          }
+                        ]
+                      },
                       { "type": "Text", "props": { "text": "{@w.the_file_gives_no}", "style": "small", "tone": "muted" }, "origin": "static" }
                     ],
                     "origin": "declared"
@@ -170,16 +186,10 @@
       "view": [
         {
           "type": "Row",
-          "props": { "style": "line", "wrap": true },
+          "props": { "style": "tools", "wrap": true, "gap": 8 },
           "children": [
-            { "type": "Text", "props": { "text": "{@x.text}", "style": "small" } },
-            { "type": "OriginBadge", "props": { "origin": "{@x.origin}", "source": "{@x.source}" } },
-            {
-              "type": "Button",
-              "when": { "path": "@x.doc", "truthy": true },
-              "props": { "label": "{@w.open_2}", "variant": "link" },
-              "on": { "click": [{ "do": "open", "doc": "@x.doc" }] }
-            }
+            { "type": "Paragraph", "props": { "pieces": "@x.line" }, "on": { "click": [{ "do": "go", "to": "@event.piece.opens" }] } },
+            { "type": "OriginBadge", "props": { "origin": "{@x.origin}", "source": "{@x.source}" } }
           ]
         }
       ]

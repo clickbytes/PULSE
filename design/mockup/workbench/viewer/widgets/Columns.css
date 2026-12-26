@@ -1,3 +1,10 @@
 .columns > * { min-width: 0; }
 /* a list of terms in a document is scanned, not read: the size of lists */
 .document .section > .stack > .columns { font-size: var(--type-body-size); line-height: var(--type-body-line); }
+/* A judgement form beside its evidence goes under it when the page is narrower than both need, so that its buttons
+   stay together and the evidence keeps the column of the documents. */
+:has(> .columns textarea) { container-type: inline-size; }
+@container (max-width: 1015px) {
+  .columns:has(textarea) { grid-template-columns: minmax(0, 1fr) !important; }
+  .columns:has(textarea) > .stack { width: 100%; max-width: calc(var(--page-reading) + 2 * var(--space-l)); margin: 0 auto; }
+}
