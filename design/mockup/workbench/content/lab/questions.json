@@ -11,7 +11,7 @@
       "answer": {
         "icon": "alert",
         "tone": "rose",
-        "line": "Yes. 9 points stay within the limit; with all 17, one is over it.",
+        "line": "9 points stay within the limit; with all 17 points, one is over it.",
         "detail": "At the 9 points of the coarse grid the largest difference is 0.16%, within the limit of 0.2%. With all 17 points, point S013 is over the limit, with a difference of 0.34%.",
         "note": "Calculated by PULSE from seed.csv. Nobody has written this answer down, and both runs are only described: PULSE did not run them.",
         "source": "fixtures/seed/expected.json; fixtures/seed/history.json",
