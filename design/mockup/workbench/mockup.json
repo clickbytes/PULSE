@@ -28,6 +28,11 @@
     "start": { "do": [{ "do": "open", "doc": "Start" }] },
     "claim": { "do": [] },
     "question": { "do": [{ "do": "open", "doc": "Q-grid", "select": { "id": "Q-grid" } }] },
+    "result": { "do": [{ "do": "open", "doc": "F-057", "select": { "id": "F-057" } }] },
+    "result-within": { "do": [{ "do": "open", "doc": "F-042", "select": { "id": "F-042" } }] },
+    "run": { "do": [{ "do": "open", "doc": "R-041", "select": { "id": "R-041" } }] },
+    "experiment": { "do": [{ "do": "open", "doc": "EXP-03", "select": { "id": "EXP-03" } }] },
+    "hypothesis": { "do": [{ "do": "open", "doc": "H-03", "select": { "id": "H-03" } }] },
     "hover": { "do": [{ "do": "hover", "id": "F-057" }] },
     "problem": { "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }, { "do": "show", "panel": "problems" }] },
     "quickfix": {

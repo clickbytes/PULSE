@@ -8,6 +8,7 @@ export function pieces(list, pick) {
     if (p.note) return el('sup', { class: 'note-mark' }, p.note);
     if (p.strong) return el('b', null, p.strong);
     if (!p.ref) return p.text;
-    return el('button', { type: 'button', class: 'cite', 'data-about': p.about || null, 'aria-description': p.about || null, onclick: pick ? (ev) => { ev.stopPropagation(); pick(p); } : null }, p.ref);
+    // a link and not a button: a button is a box, and the comma after a box may start the next line
+    return el('a', { href: '#', class: 'cite', 'data-about': p.about || null, 'aria-description': p.about || null, onclick: (ev) => { ev.preventDefault(); ev.stopPropagation(); if (pick) pick(p); } }, p.ref);
   });
 }
