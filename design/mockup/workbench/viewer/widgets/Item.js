@@ -15,7 +15,9 @@ export default function Item(cx) {
   const name = el('span', { class: 'item-name' }, goes
     ? [el('span', { class: 'item-text' }, label.slice(0, cut)), el('span', { class: 'item-end' }, el('span', { class: 'item-text' }, label.slice(cut)), cx.icon('arrow', 'item-arrow'))]
     : label);
-  const parts = [sign, el('span', { class: 'item-words' }, name, cx.text('detail') ? el('span', { class: 'item-detail' }, cx.text('detail')) : null)];
+  const detail = cx.text('detail') ? el('span', { class: 'item-detail' }, cx.text('detail')) : null;
+  // a fact reads label first: there the detail is the label and stands above the value
+  const parts = [sign, el('span', { class: 'item-words' }, cx.flag('over') ? [detail, name] : [name, detail])];
   const row = goes ? cx.clickable(el('button', { type: 'button', class: classes('item', sign && 'signed', quiet && 'quiet') }, parts))
     : el('div', { class: classes('item', sign && 'signed') }, parts);
   return cx.flag('heading') ? el('h2', { class: 'item-heading' }, row) : row;

@@ -33,7 +33,7 @@
               {
                 "id": "about",
                 "type": "Button",
-                "props": { "label": "{@w.about}", "variant": "soft", "active": { "path": "$about", "truthy": true } },
+                "props": { "label": "{@w.about}", "variant": "outline", "active": { "path": "$about", "truthy": true } },
                 "on": { "click": [{ "do": "toggle", "state": "$about" }] },
                 "origin": "simulated",
                 "plan": {
@@ -90,16 +90,12 @@
                   "props": { "style": "tools", "wrap": true },
                   "children": [
                     {
-                      "id": "difference",
-                      "type": "Button",
-                      "props": { "label": "{@w.difference}", "active": { "path": "$chart", "eq": "difference" } },
-                      "on": { "click": [{ "do": "set", "state": "$chart", "value": "difference" }] }
-                    },
-                    {
-                      "id": "values",
-                      "type": "Button",
-                      "props": { "label": "{@w.values}", "active": { "path": "$chart", "eq": "values" } },
-                      "on": { "click": [{ "do": "set", "state": "$chart", "value": "values" }] }
+                      "id": "chart",
+                      "type": "Segmented",
+                      "props": {
+                        "value": "$chart",
+                        "options": [{ "value": "difference", "label": "{@w.difference}" }, { "value": "values", "label": "{@w.values}" }]
+                      }
                     },
                     {
                       "id": "grid",

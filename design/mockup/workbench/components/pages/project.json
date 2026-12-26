@@ -68,7 +68,7 @@
                     {
                       "id": "decide",
                       "type": "Button",
-                      "props": { "label": "{@d.title}", "variant": "primary" },
+                      "props": { "label": "{@w.decide_first}", "variant": "primary", "hint": "{@d.title}" },
                       "on": { "click": [{ "do": "go", "to": "@d.opens" }] }
                     }
                   ]
@@ -79,18 +79,13 @@
               "type": "Stack",
               "props": { "gap": 4 },
               "children": [
-                { "type": "Label", "props": { "text": "{@w.others}" } },
                 {
                   "type": "Repeat",
-                  "props": {
-                    "over": "@problems.items",
-                    "as": "q",
-                    "where": { "all": [{ "path": "@q.family", "eq": "tension" }, { "not": { "path": "@q.id", "eq": "@p.firstProblem" } }] }
-                  },
+                  "props": { "over": "@problems.items", "as": "q", "where": { "path": "@q.family", "eq": "tension" } },
                   "template": [
                     {
                       "type": "Item",
-                      "props": { "label": "{@q.message}", "mark": "decision" },
+                      "props": { "label": "{@q.message}", "detail": "{@q.location}", "mark": "decision" },
                       "on": { "click": [{ "do": "go", "to": "@q.opens" }] }
                     }
                   ]
