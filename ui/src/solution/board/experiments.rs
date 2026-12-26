@@ -14,6 +14,7 @@ use widgets::{
 use pulse::command::ExperimentFocus;
 
 mod chart;
+pub(super) use chart::across_at;
 #[cfg(test)]
 mod tests;
 
@@ -361,15 +362,17 @@ pub(super) fn experiment(
                 .inner
         }
         Place::Tab => {
+            // One row of tools, so that the head of the table shows under the chart.
             ui.horizontal_wrapped(|ui| {
-                view_switch(ui, e, cursor, result_focus);
-                let first = coverage_pills(ui, l, &e.views[&cursor.view]);
                 if e.method == Method::ExpV1 {
                     values_switch(ui, l, values_id, values);
                 }
-                first
-            })
-            .inner
+                if ui.available_size_before_wrap().x < SWITCH_ROOM {
+                    ui.end_row();
+                }
+                view_switch(ui, e, cursor, result_focus);
+            });
+            None
         }
     };
     let v = &e.views[&cursor.view];
@@ -428,6 +431,16 @@ pub(super) fn experiment(
         );
     }
     super::measurements::table(ui, l, exp, cursor, place);
+    if place == Place::Tab {
+        let first = ui
+            .horizontal_wrapped(|ui| coverage_pills(ui, l, v))
+            .inner;
+        if let Some(rank) = first {
+            cursor.sample = Some(v.ids[rank].clone());
+            cursor.rank = Some(rank);
+            widgets::show_item(ui, (key, &cursor.view), rank);
+        }
+    }
     let tiles = match place {
         Place::Card => points.len(),
         Place::Tab => 0,

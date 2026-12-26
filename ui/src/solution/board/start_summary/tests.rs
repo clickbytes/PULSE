@@ -21,7 +21,7 @@ fn example() -> Workspace {
 #[test]
 fn the_head_counts_what_it_was_given_and_names_the_described_runs() {
     let w = example();
-    let summary = Summary::read(Lang(false), &w, None, None, (4, 0));
+    let summary = Summary::read(Lang(false), &w, None, None, (4, 0), None);
     let mut h = Harness::builder()
         .with_context_setup(theme::apply)
         .with_size(egui::vec2(850., 700.))

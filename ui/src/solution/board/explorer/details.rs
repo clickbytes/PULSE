@@ -44,7 +44,10 @@ pub(in crate::solution::board) fn title(l: Lang, w: &SolutionView, target: &Tree
         }
         TreeTarget::Run(_, run) => run.run.clone(),
         TreeTarget::Dataset(id) => w.view.experiments.get(id).map_or_else(
-            || id.clone(),
+            || {
+                experiment_ref(w, id)
+                    .map_or_else(|| id.clone(), |reference| reference.dataset.clone())
+            },
             |exp| {
                 format!(
                     "{}@{}",

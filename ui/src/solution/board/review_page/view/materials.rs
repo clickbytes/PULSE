@@ -5,11 +5,19 @@ pub(super) fn changes(b: &mut Board<'_>, ui: &mut Ui, card: &Card) {
     let l = b.l;
     let title = l.t("What changed", "Co się zmieniło");
     section(ui, title, Icon::Branch);
+    // A card is never a head alone: when nothing differs, the lines that say so are its body.
+    let only_aside = card.changes.iter().all(|line| line.aside);
     look::card(ui, Some(Icon::Branch), title, None, |ui| {
         // The blocks stand against each other, as the lines of one comparison.
         ui.spacing_mut().item_spacing.y = 0.0;
+        if card.changes.is_empty() {
+            ui.weak(l.t(
+                "No difference is listed for this check.",
+                "Dla tego sprawdzenia nie wypisano żadnych różnic.",
+            ));
+        }
         let shown = card.changes.iter().enumerate();
-        for (index, line) in shown.filter(|(_, line)| !line.aside) {
+        for (index, line) in shown.filter(|(_, line)| only_aside || !line.aside) {
             let (word, color) = match line.change {
                 Change::Unchanged => (
                     l.t("Unchanged", "Bez zmian"),
@@ -81,7 +89,8 @@ pub(super) fn changes(b: &mut Board<'_>, ui: &mut Ui, card: &Card) {
             });
         }
     });
-    for line in card.changes.iter().filter(|line| line.aside) {
+    let below = card.changes.iter().filter(|line| line.aside && !only_aside);
+    for line in below {
         ui.weak(&line.text);
     }
 }

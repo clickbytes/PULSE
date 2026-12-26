@@ -6,6 +6,11 @@ use crate::solution::look::quick_fix;
 
 const PANEL: Panel = Panel::Problems;
 const ACTOR: &str = "workbench-actor";
+/// The decisions about a point, listed before "More".
+const FIRST: [&str; 5] = ["narrow", "review", "separate", "undecided", "source"];
+/// The gap between the popup and the edges of the window.
+const EDGE: f32 = 8.0;
+const ABOVE_STATUS: f32 = 30.0;
 
 /// The actions in a window of their own, over the page: never cut off by the panel.
 pub(super) fn actions_popup(
@@ -26,21 +31,27 @@ pub(super) fn actions_popup(
         button.request_focus();
     }
     if !state.menu {
+        state.more = false;
         return;
     }
     let screen = ui.ctx().content_rect();
     let width = quick_fix::WIDTH.min(screen.width() - 32.0);
     let mut open = true;
+    // The position is the bottom left corner of the popup: it grows upwards from above the status
+    // line, under the chart, and stays inside the window at any width.
+    let left = (ui.clip_rect().left() + EDGE).min(screen.right() - EDGE - width);
+    let corner = egui::pos2(left.max(screen.left()), screen.bottom() - ABOVE_STATUS);
     egui::Popup::from_response(button)
         .id(egui::Id::unique("workbench-problem-actions"))
-        .align(egui::RectAlign::TOP_END)
+        .at_position(corner)
+        .align(egui::RectAlign::TOP_START)
         .frame(egui::Frame::NONE)
         .open_bool(&mut open)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             ui.set_width(width);
             // An area starts out 400 high; the whole list should be in sight where it fits.
-            let height = (screen.height() - 140.0).max(160.0);
+            let height = (screen.height() * 0.48).max(160.0);
             egui::ScrollArea::vertical()
                 .max_height(height)
                 .min_scrolled_height(height)
@@ -69,11 +80,47 @@ fn draw_actions(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelStat
                 ),
             );
         }
-        for (index, offer) in row.actions.iter().enumerate() {
+        let split = row.actions.len() > FIRST.len()
+            && row.actions.iter().any(|offer| offer.id == "narrow");
+        let (first, rest): (Vec<&Offer>, Vec<&Offer>) = if split {
+            (
+                FIRST
+                    .iter()
+                    .filter_map(|id| row.actions.iter().find(|offer| offer.id == *id))
+                    .collect(),
+                row.actions
+                    .iter()
+                    .filter(|offer| !FIRST.contains(&offer.id))
+                    .collect(),
+            )
+        } else {
+            (row.actions.iter().collect(), Vec::new())
+        };
+        for (index, offer) in first.iter().enumerate() {
             if index > 0 {
                 quick_fix::separator(ui);
             }
             ui.push_id((index, offer.id), |ui| draw_offer(b, ui, row, offer, state));
+        }
+        if rest.is_empty() {
+            return;
+        }
+        quick_fix::separator(ui);
+        let words = l.t("More actions", "Więcej działań");
+        let label = format!("{words} · {}", rest.len());
+        let effect = l.t("Open, check and draft", "Otwieranie, sprawdzenie i szkic");
+        let more = ui.push_id("more", |ui| {
+            quick_fix::item(ui, &label, effect, true, state.more)
+        });
+        if more.inner.clicked() {
+            state.more = !state.more;
+        }
+        if state.more {
+            for (index, offer) in rest.iter().enumerate() {
+                quick_fix::separator(ui);
+                let id = (first.len() + index, offer.id);
+                ui.push_id(id, |ui| draw_offer(b, ui, row, offer, state));
+            }
         }
     });
 }
@@ -143,9 +190,9 @@ fn draw_offer(b: &mut Board<'_>, ui: &mut Ui, row: &Row, offer: &Offer, state: &
                 );
             }
         }
+        // A greyed entry says only what it waits for.
         Err(reason) => {
-            entry(ui, false, false);
-            quick_fix::note(ui, reason);
+            quick_fix::item(ui, &offer.label, reason, false, false);
         }
     }
 }

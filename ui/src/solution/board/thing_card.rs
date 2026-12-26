@@ -1,5 +1,6 @@
 //! The card beside a row: what exactly the thing is, without leaving the current page.
 use super::*;
+use crate::solution::board::claim_compare as versions;
 use crate::solution::look::{hover_card, Ink};
 use content::{collect, Card};
 use eframe::egui::Id;
@@ -59,7 +60,23 @@ pub(super) fn facts(ui: &mut Ui, l: Lang, w: &SolutionView, page: &Page) {
             crate::solution::look::key_value(ui, key, value, |_| {});
         }
     }
-    if content.waits {
+    // The step of the history file behind the claim's status, when the file declares one.
+    let step = match &target {
+        TreeTarget::Claim(key) if content.waits => key.resolve(w).and_then(|experiment| {
+            let revision = experiment.evaluation.claim.revision;
+            versions::declared(experiment)
+                .and_then(|record| versions::latest_step(record, revision))
+        }),
+        _ => None,
+    };
+    if let Some(step) = step {
+        ui.weak(format!(
+            "{} {} · {}",
+            l.t("recorded at step", "zapisane w kroku"),
+            step.id,
+            l.t("needs your decision", "do Twojej decyzji")
+        ));
+    } else if content.waits {
         ui.weak(l.t("needs your decision", "do Twojej decyzji"));
     } else if content.described_only {
         ui.weak(l.t("only described", "tylko opisane"));

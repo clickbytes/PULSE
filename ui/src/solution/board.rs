@@ -493,7 +493,12 @@ impl Studio {
                     .then(|| workbench.resumable_page(w, &self.nav.current))
                     .flatten(),
                 recent,
-                open: workbench.tabs.clone(),
+                open: workbench
+                    .tabs
+                    .iter()
+                    .filter(|page| page.kind() != PageKind::Start)
+                    .cloned()
+                    .collect(),
             },
             start_changes: self.changes.as_ref(),
             start_basis: &self.basis,
@@ -1188,6 +1193,9 @@ impl Studio {
         } else {
             center_kind
         };
+        // What was chosen on the quick look, when it stood in the page; and whether a page shows.
+        let mut quick = None;
+        let mut page_shown = false;
         if narrow {
             let size = ui.available_size();
             // The status line stands under the part, one gap further down.
@@ -1267,6 +1275,11 @@ impl Studio {
                         });
                     } else {
                         editor_strip::path_line(ui, &b, page.as_ref());
+                        page_shown = true;
+                        quick = workbench
+                            .preview
+                            .as_ref()
+                            .map(|item| editor_strip::quick_look(ui, l, w, item));
                         page_sections::primary(ui, |ui| {
                             content(ui, &mut b, &mut self.lists, &mut self.comparison)
                         });
@@ -1338,6 +1351,11 @@ impl Studio {
                     ui.ctx().request_repaint();
                 }
                 editor_strip::path_line(&mut main, &b, page.as_ref());
+                page_shown = true;
+                quick = workbench
+                    .preview
+                    .as_ref()
+                    .map(|item| editor_strip::quick_look(&mut main, l, w, item));
                 page_sections::primary(&mut main, |ui| {
                     content(ui, &mut b, &mut self.lists, &mut self.comparison)
                 });
@@ -1681,7 +1699,15 @@ impl Studio {
             ui.ctx().request_repaint();
         }
         if let Some(item) = &workbench.preview {
-            let chosen = editor_strip::quick_look(ui, l, w, item, &parts);
+            let chosen = match quick {
+                Some(chosen) => chosen,
+                // Chosen after the page was drawn: the card stands in it from the next frame.
+                None if page_shown => {
+                    ui.ctx().request_repaint();
+                    editor_strip::Quick::Stay
+                }
+                None => editor_strip::quick_look_over(ui, l, w, item, &parts),
+            };
             if chosen == editor_strip::Quick::Open {
                 next_page = Some((
                     item.clone(),

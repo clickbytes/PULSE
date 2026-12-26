@@ -211,9 +211,9 @@ impl Board<'_> {
                                 .unwrap_or(!schema.usable)
                         });
                         let mut rule = None;
-                        look::page_title(ui, &line, &title, |ui| {
+                        look::page_title(ui, "", &title, |ui| {
                             if schema.is_some() {
-                                let words = l.t("About this data", "O tych danych");
+                                let words = l.t("What is in this file?", "Co jest w tym pliku?");
                                 if look::toggle_button(ui, words, open).clicked() {
                                     open = !open;
                                     ui.data_mut(|data| data.insert_temp(about, open));
@@ -221,6 +221,7 @@ impl Board<'_> {
                             }
                             rule = formula::open_button(ui, l, exp);
                         });
+                        ui.weak(&line);
                         if let Some(page) = rule {
                             self.page_out = Some(page);
                         }

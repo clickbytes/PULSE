@@ -163,9 +163,8 @@ pub(super) fn tab_label(l: Lang, w: &SolutionView, tabs: &[Page], tab: &Page) ->
     if let Page::Finding(key, id) = tab {
         let target = TreeTarget::Finding(key.clone(), id.clone());
         // A bare code does not say what kind of thing the tab holds.
-        if explorer::naming(w, &target).name.is_none() {
-            return format!("{} {title}", l.t("Result", "Wynik"));
-        }
+        let name = explorer::naming(w, &target).name.map(str::to_owned);
+        return name.unwrap_or_else(|| format!("{} {title}", l.t("Result", "Wynik")));
     }
     if matches!(tab, Page::Claim(_)) {
         let (claim, _) = super::editor_strip::spoken(l, &title);

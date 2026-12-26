@@ -193,8 +193,60 @@ pub(super) enum Quick {
     Open,
 }
 
-/// The quick look over the top of the page; true when its close button was pressed.
-pub(super) fn quick_look(
+/// The quick look at the head of the page, which moves down to make room for it.
+pub(super) fn quick_look(ui: &mut Ui, l: Lang, w: &SolutionView, item: &Page) -> Quick {
+    let screen = ui.ctx().content_rect();
+    let name = l.t("Quick look", "Szybki podgląd");
+    let claim = match item {
+        Page::Claim(key) | Page::ClaimCompare(key) | Page::ClaimImpact(key) => key.resolve(w),
+        _ => None,
+    };
+    let title = match claim {
+        Some(experiment) => format!(
+            "{name}: {} {}",
+            l.t("Claim", "Teza"),
+            experiment.evaluation.claim.alias
+        ),
+        None => format!("{name}: {}", item.title(l, w)),
+    };
+    let (_, ink) = page_look(w, item);
+    let head = peek::Head {
+        title: &title,
+        name,
+        close: l.t("Close quick look", "Zamknij szybki podgląd"),
+        ink,
+    };
+    let height = (screen.bottom() - ui.cursor().top() - 90.0).max(120.0);
+    let mut chosen = Quick::Stay;
+    let closed = peek::show(ui, &head, |ui| {
+        egui::ScrollArea::vertical()
+            .id_salt("quick-look")
+            .max_height(height)
+            .show(ui, |ui| {
+                pages::preview(ui, l, w, item);
+                thing_card::facts(ui, l, w, item);
+                ui.horizontal(|ui| {
+                    let open = l.t("Open this page", "Otwórz tę stronę");
+                    if button(ui, open, ButtonStyle::Primary).clicked() {
+                        chosen = Quick::Open;
+                    }
+                    let close = l.t("Close", "Zamknij");
+                    if button(ui, close, ButtonStyle::Outline).clicked() {
+                        chosen = Quick::Close;
+                    }
+                });
+            });
+    })
+    .0;
+    if closed {
+        Quick::Close
+    } else {
+        chosen
+    }
+}
+
+/// The same card over the window, for a narrow one where a panel stands in place of the page.
+pub(super) fn quick_look_over(
     ui: &mut Ui,
     l: Lang,
     w: &SolutionView,
@@ -207,45 +259,12 @@ pub(super) fn quick_look(
         .find_map(|(part, rect)| matches!(part, PartId::Page(_)).then_some(*rect))
         .unwrap_or(screen);
     let top = pane.top() + editor_tab::HEIGHT + breadcrumb::HEIGHT;
-    let name = l.t("Quick look", "Szybki podgląd");
-    let title = format!("{name}: {}", item.title(l, w));
-    let (_, ink) = page_look(w, item);
     egui::Area::new(egui::Id::unique("quick-look"))
         .order(egui::Order::Middle)
         .fixed_pos(egui::pos2(pane.left(), top))
         .show(ui.ctx(), |ui| {
             ui.set_width(pane.width().min(screen.right() - pane.left()));
-            let head = peek::Head {
-                title: &title,
-                name,
-                close: l.t("Close quick look", "Zamknij szybki podgląd"),
-                ink,
-            };
-            let mut chosen = Quick::Stay;
-            let closed = peek::show(ui, &head, |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height((screen.bottom() - top - 90.0).max(120.0))
-                    .show(ui, |ui| {
-                        pages::preview(ui, l, w, item);
-                        thing_card::facts(ui, l, w, item);
-                        ui.horizontal(|ui| {
-                            let open = l.t("Open this page", "Otwórz tę stronę");
-                            if button(ui, open, ButtonStyle::Primary).clicked() {
-                                chosen = Quick::Open;
-                            }
-                            let close = l.t("Close", "Zamknij");
-                            if button(ui, close, ButtonStyle::Outline).clicked() {
-                                chosen = Quick::Close;
-                            }
-                        });
-                    });
-            })
-            .0;
-            if closed {
-                Quick::Close
-            } else {
-                chosen
-            }
+            quick_look(ui, l, w, item)
         })
         .inner
 }

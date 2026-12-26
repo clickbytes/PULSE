@@ -325,19 +325,20 @@ fn stands(
 }
 
 pub(in crate::solution::board) fn preview(ui: &mut Ui, l: Lang, w: &SolutionView, page: &Page) {
+    // The head of the quick look already names a claim.
+    if let Page::Claim(key) | Page::ClaimCompare(key) | Page::ClaimImpact(key) = page {
+        if let Some(exp) = key.resolve(w) {
+            ui.strong(&exp.evaluation.claim.text);
+            return;
+        }
+    }
     crate::widgets::record_title(ui, &page.title(l, w));
     match page {
         Page::Explorer(target, _) => {
             explorer::details(ui, l, w, target, explorer::Surface::Preview);
             return;
         }
-        Page::Claim(key) | Page::ClaimCompare(key) | Page::ClaimImpact(key) => {
-            if let Some(exp) = key.resolve(w) {
-                ui.label(&exp.evaluation.claim.text);
-                ui.weak(format!("{} / {}", exp.repo, exp.manifest.path));
-                return;
-            }
-        }
+        Page::Claim(_) | Page::ClaimCompare(_) | Page::ClaimImpact(_) => {}
         Page::Finding(key, finding) => {
             if let Some(exp) = key.resolve(w) {
                 if let Some(relation) =

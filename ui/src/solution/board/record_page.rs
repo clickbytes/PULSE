@@ -217,21 +217,28 @@ fn rows(b: &mut Board<'_>, ui: &mut Ui, sources: &[Source]) {
     }
 }
 
+/// The history file that names the run of this result.
+fn history_path(w: &SolutionView, ui: &mut Ui, key: &ClaimKey, finding: &str) {
+    let Some(experiment) = key.resolve(w) else {
+        return;
+    };
+    let named = lineage::experiment_runs(experiment).any(|(run, _)| run.finding == finding);
+    if let Some(record) = claim_compare::declared(experiment).filter(|_| named) {
+        let path = &record.provenance.history.path;
+        ui.weak(format!("{} / {path}", experiment.repo));
+    }
+}
+
 /// Added under a declared result.
 pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, finding: &str) {
     let l = b.l;
     let Some(facts) = facts(b.w, l, key, finding) else {
+        history_path(b.w, ui, key, finding);
         return;
     };
     heading(ui, l.t("Where this comes from", "Skąd to jest"));
     rows(b, ui, &facts.sources);
-    let experiment = key.resolve(b.w);
-    if let Some((experiment, record)) =
-        experiment.and_then(|e| Some((e, claim_compare::declared(e)?)))
-    {
-        let path = &record.provenance.history.path;
-        ui.weak(format!("{} / {path}", experiment.repo));
-    }
+    history_path(b.w, ui, key, finding);
     heading(ui, l.t("How to repeat it", "Jak to powtórzyć"));
     look::notice(ui, look::Ink::Muted, "", &facts.repeat);
     heading(ui, l.t("What it cannot show", "Czego to nie pokazuje"));
