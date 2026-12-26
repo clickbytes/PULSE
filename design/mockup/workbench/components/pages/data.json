@@ -25,7 +25,7 @@
               {
                 "id": "download",
                 "type": "Button",
-                "props": { "label": "{@w.download}", "variant": "outline" },
+                "props": { "label": "{@w.download}", "variant": "ghost" },
                 "on": { "click": [{ "do": "simulate", "effect": "{@w.download_does}" }] },
                 "origin": "absent",
                 "plan": { "phase": "out", "status": "out", "note": "No export of the scan in PULSE." }
@@ -33,7 +33,7 @@
               {
                 "id": "about",
                 "type": "Button",
-                "props": { "label": "{@w.about}", "variant": "outline", "active": { "path": "$about", "truthy": true } },
+                "props": { "label": "{@w.about}", "variant": "ghost", "active": { "path": "$about", "truthy": true } },
                 "on": { "click": [{ "do": "toggle", "state": "$about" }] },
                 "origin": "simulated",
                 "plan": {

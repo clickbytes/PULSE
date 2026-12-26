@@ -44,8 +44,14 @@
               "on": { "click": [{ "do": "go", "to": "@start.continue.opens" }] },
               "origin": "simulated"
             },
-            { "type": "Text", "props": { "text": "{@w.you_were}" }, "origin": "simulated" },
-            { "type": "OriginBadge", "props": { "origin": "{@start.leftOff.items[0].origin}", "source": "{@start.leftOff.items[0].source}" } }
+            {
+              "type": "Row",
+              "props": { "style": "inline" },
+              "children": [
+                { "type": "Text", "props": { "text": "{@w.you_were}" }, "origin": "simulated" },
+                { "type": "OriginBadge", "props": { "origin": "{@start.leftOff.items[0].origin}", "source": "{@start.leftOff.items[0].source}" } }
+              ]
+            }
           ],
           "origin": "simulated"
         },

@@ -13,8 +13,14 @@
       "type": "Document",
       "origin": "simulated",
       "children": [
-        { "type": "DocumentTitle", "props": { "caption": "{@help.caption}", "title": "{@help.title}" } },
-        { "type": "Stack", "props": { "gap": 4 }, "children": [{ "type": "Text", "props": { "text": "{@w.local}", "style": "p" }, "origin": "static" }] },
+        {
+          "type": "Stack",
+          "props": { "gap": 8 },
+          "children": [
+            { "type": "DocumentTitle", "props": { "caption": "{@help.caption}", "title": "{@help.title}" } },
+            { "type": "Text", "props": { "text": "{@w.local}", "style": "p" }, "origin": "static" }
+          ]
+        },
         {
           "id": "glossary",
           "type": "Section",
