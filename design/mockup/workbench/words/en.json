@@ -223,10 +223,7 @@
     },
     "pages.start": {
       "start": "Start",
-      "things_are_missing": "things are missing",
-      "need_your_decision": "need your decision",
       "checks_out_of_date": "checks out of date",
-      "waiting_for_your_judgement": "waiting for your judgement",
       "all_decisions": "Show all {@families.tension.count} that need your decision",
       "all_judgements": "Show all {@reviews|count} that wait for your judgement",
       "left_off": "Where you left off",
@@ -238,6 +235,7 @@
       "changes": "Since you last looked",
       "compared_with": "Compared with {@changes.since.basis}: {@changes.since.label}",
       "what_changed": "What changed",
+      "standing": "{@families.tension.count} to decide · {@reviews|count} to judge · {@families.record.count} things missing",
       "decisions": "Needs your decision",
       "judgements": "Waiting for your judgement",
       "seen": "I have seen these",

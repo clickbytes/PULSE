@@ -5,11 +5,14 @@
 .item-words { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .item-name { font-weight: var(--type-body-weight); }
 .item-detail { color: var(--text_3); font-size: var(--type-small-size); line-height: var(--type-small-line); font-weight: var(--type-body-weight); }
-.item > .item-arrow { margin-left: auto; }
+.item-end { white-space: nowrap; }
+.item-gap { flex: none; width: 16px; } /* own drawing: the place of a sign */
+.item-arrow { width: 14px; height: 14px; margin-left: var(--space-xs); color: var(--text_3); vertical-align: -2px; } /* own drawing: an arrow of 14 after the name */
+button.item:hover .item-text, button.item:focus-visible .item-text { text-decoration: underline; text-underline-offset: 3px; }
 .item-heading { margin: 0; }
 .item-heading > .item { font-size: var(--type-chapter-size); line-height: var(--type-chapter-line); }
 .item-heading .item-name { font-weight: var(--type-chapter-weight); }
 .item-heading .item > .glyph { margin-top: var(--space-s); }
 /* the way to the rest of a list: a row like the others, said quietly */
-.item.quiet { color: var(--text_3); }
+.item.quiet { color: var(--text_2); }
 .item.quiet:hover { color: var(--text); }

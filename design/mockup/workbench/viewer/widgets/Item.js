@@ -5,11 +5,18 @@ import { keys } from './parts/keys.js';
 import { mark } from './parts/mark.js';
 
 export default function Item(cx) {
-  const sign = cx.text('mark') ? mark(cx, cx.text('mark'), '', '') : cx.text('icon') ? cx.icon(cx.text('icon')) : cx.has('keys') ? keys(cx.text('keys')) : null;
-  const parts = [sign,
-    el('span', { class: 'item-words' }, el('span', { class: 'item-name' }, cx.text('label')), cx.text('detail') ? el('span', { class: 'item-detail' }, cx.text('detail')) : null),
-    cx.flag('arrow') ? cx.icon('arrow', 'item-arrow') : null];
-  const row = cx.hears('click') ? cx.clickable(el('button', { type: 'button', class: classes('item', sign && 'signed', cx.flag('quiet') && 'quiet') }, parts))
+  const quiet = cx.flag('quiet'), goes = cx.hears('click');
+  // a quiet row has no sign of its own, but keeps the place of one, so that its words stand under the names
+  const sign = cx.text('mark') ? mark(cx, cx.text('mark'), '', '') : cx.text('icon') ? cx.icon(cx.text('icon')) : cx.has('keys') ? keys(cx.text('keys'))
+    : quiet ? el('span', { class: 'item-gap' }) : null;
+  // the arrow says that the row opens something: a row that does nothing has none
+  // the arrow may not stand alone on a new line, so it is kept with the last word
+  const label = cx.text('label'), cut = label.lastIndexOf(' ') + 1;
+  const name = el('span', { class: 'item-name' }, goes
+    ? [el('span', { class: 'item-text' }, label.slice(0, cut)), el('span', { class: 'item-end' }, el('span', { class: 'item-text' }, label.slice(cut)), cx.icon('arrow', 'item-arrow'))]
+    : label);
+  const parts = [sign, el('span', { class: 'item-words' }, name, cx.text('detail') ? el('span', { class: 'item-detail' }, cx.text('detail')) : null)];
+  const row = goes ? cx.clickable(el('button', { type: 'button', class: classes('item', sign && 'signed', quiet && 'quiet') }, parts))
     : el('div', { class: classes('item', sign && 'signed') }, parts);
   return cx.flag('heading') ? el('h2', { class: 'item-heading' }, row) : row;
 }

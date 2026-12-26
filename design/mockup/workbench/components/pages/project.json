@@ -98,7 +98,7 @@
                 {
                   "id": "problems",
                   "type": "Item",
-                  "props": { "label": "{@w.problems}", "icon": "arrow", "quiet": true },
+                  "props": { "label": "{@w.problems}", "quiet": true },
                   "on": { "click": [{ "do": "show", "panel": "problems" }] }
                 }
               ]
