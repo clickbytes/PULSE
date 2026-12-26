@@ -256,18 +256,32 @@ pub(in crate::solution) struct Plotted {
 }
 
 pub(in crate::solution) fn plot(ui: &mut Ui, plot: &Plot<'_>) -> Plotted {
-    ui.add_space(MARGIN);
+    draw(ui, plot, true)
+}
+
+/// The drawing alone, for a figure of a document: no frame, no ground and no room around it
+/// (`.figure .plot`).
+#[allow(dead_code)] // Only the trial page of a document draws it yet.
+pub(in crate::solution) fn bare(ui: &mut Ui, plot: &Plot<'_>) -> Plotted {
+    draw(ui, plot, false)
+}
+
+fn draw(ui: &mut Ui, plot: &Plot<'_>, framed: bool) -> Plotted {
+    let margin = if framed { MARGIN } else { 0.0 };
+    ui.add_space(margin);
     let width = ui.available_width().max(1.0);
     let unit = (width / VIEW.x).min(MAX_HEIGHT / VIEW.y);
     let size = egui::vec2(width, VIEW.y * unit);
     let (frame, _) = ui.allocate_exact_size(size, Sense::hover());
-    ui.painter().rect(
-        frame,
-        CornerRadius::same(RADIUS),
-        theme::CHROME(),
-        Stroke::new(1.0, theme::LINE()),
-        egui::StrokeKind::Inside,
-    );
+    if framed {
+        ui.painter().rect(
+            frame,
+            CornerRadius::same(RADIUS),
+            theme::CHROME(),
+            Stroke::new(1.0, theme::LINE()),
+            egui::StrokeKind::Inside,
+        );
+    }
     let drawing = Rect::from_center_size(frame.center(), VIEW * unit);
     let id = ui.make_persistent_id(("plot", plot.name));
     let response = ui.interact(drawing, id, Sense::click());
@@ -277,7 +291,7 @@ pub(in crate::solution) fn plot(ui: &mut Ui, plot: &Plot<'_>) -> Plotted {
     grid(ui, &scale, plot.ticks);
     lines(ui, &scale, plot);
     ring(ui, &response, RADIUS);
-    ui.add_space(MARGIN);
+    ui.add_space(margin);
     let hovered = response
         .hover_pos()
         .and_then(|place| scale.nearest(plot.xs, place));

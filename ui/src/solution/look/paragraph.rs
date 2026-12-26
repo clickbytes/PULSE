@@ -7,15 +7,10 @@ use eframe::egui::{
     text::{LayoutJob, TextFormat},
     Align, Galley, Id, Rect,
 };
-use std::ops::Range;
+use std::{borrow::Cow, ops::Range};
 
 #[cfg(test)]
 mod tests;
-
-/// The share of the line height a note mark is set in, which decides how far it is raised.
-const NOTE_LINE: f32 = 0.7;
-/// The size of a note mark, as a share of the text.
-const NOTE_SIZE: f32 = 0.68;
 
 /// Sizes at the built-in text size; `look::scale` moves them as it moves the other parts.
 #[derive(Clone, Copy, Debug)]
@@ -24,6 +19,12 @@ pub(in crate::solution) struct Style {
     pub line_height: f32,
     /// The widest a line may be; a narrower room wins.
     pub column: f32,
+    /// The size of a note mark, as a share of the text.
+    pub note_size: f32,
+    /// The share of the line height a note mark is set in, which decides how far it is raised.
+    pub note_line: f32,
+    /// A caption or a note: the words are the quieter ink, the strong ones the usual one.
+    pub quiet: bool,
 }
 
 /// The values to try (`docs/UX-RESEARCH-PL.md`, section 5).
@@ -33,6 +34,9 @@ impl Default for Style {
             size: 17.0,
             line_height: 26.0,
             column: 600.0,
+            note_size: 0.68,
+            note_line: 0.7,
+            quiet: false,
         }
     }
 }
@@ -70,8 +74,11 @@ pub(in crate::solution) fn paragraph<'a>(
     let job = job(pieces, style, ui.available_width());
     let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
     let (rect, whole) = ui.allocate_exact_size(galley.size(), Sense::hover());
-    // The text is taken from the galley only when something asks for it.
-    whole.widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, galley.text()));
+    // The words are put together only when something asks for them, with their plain hyphens.
+    whole.widget_info(|| {
+        let words: String = pieces.iter().map(|piece| piece.words()).collect();
+        WidgetInfo::labeled(egui::Role::Label, true, words)
+    });
     ui.painter().galley(rect.min, galley.clone(), theme::TEXT());
 
     let mut opened = None;
@@ -96,17 +103,40 @@ pub(in crate::solution) fn paragraph<'a>(
     opened
 }
 
+/// `words` with the hyphen of a record code (`F-057`, `RUN-041`) made non-breaking, so that a row
+/// never ends inside one. One `char` for one `char`; the accessible names keep the plain hyphen.
+pub(super) fn whole_codes(words: &str) -> Cow<'_, str> {
+    let bytes = words.as_bytes();
+    let code = |at: usize| {
+        at > 0
+            && bytes[at - 1].is_ascii_uppercase()
+            && bytes.get(at + 1).is_some_and(u8::is_ascii_digit)
+    };
+    if !words.match_indices('-').any(|(at, _)| code(at)) {
+        return Cow::Borrowed(words);
+    }
+    words
+        .char_indices()
+        .map(|(at, c)| if c == '-' && code(at) { '\u{2011}' } else { c })
+        .collect::<String>()
+        .into()
+}
+
 fn job(pieces: &[Piece<'_>], style: &Style, room: f32) -> LayoutJob {
     let scale = scale();
     let line = (style.line_height * scale).round();
     let mut job = LayoutJob::default();
     job.wrap.max_width = room.min(style.column * scale).max(0.0);
+    let (ink, strong_ink) = match style.quiet {
+        true => (theme::TEXT_3(), theme::TEXT_2()),
+        false => (theme::TEXT_2(), theme::TEXT()),
+    };
     for piece in pieces {
         let (size, strong, color) = match piece {
-            Piece::Text(_) => (style.size, false, theme::TEXT()),
-            Piece::Strong(_) => (style.size, true, theme::TEXT()),
+            Piece::Text(_) => (style.size, false, ink),
+            Piece::Strong(_) => (style.size, true, strong_ink),
             Piece::Reference { .. } => (style.size, false, theme::ACCENT_TEXT()),
-            Piece::Note(_) => (style.size * NOTE_SIZE, false, theme::TEXT_3()),
+            Piece::Note(_) => (style.size * style.note_size, false, theme::TEXT_3()),
         };
         let mut format = TextFormat {
             font_id: font(size, strong),
@@ -116,10 +146,10 @@ fn job(pieces: &[Piece<'_>], style: &Style, room: f32) -> LayoutJob {
         };
         if matches!(piece, Piece::Note(_)) {
             // A lower line of its own, set at the top of the row, raises the letter.
-            format.line_height = Some((line * NOTE_LINE).round());
+            format.line_height = Some((line * style.note_line).round());
             format.valign = Align::TOP;
         }
-        job.append(piece.words(), 0.0, format);
+        job.append(&whole_codes(piece.words()), 0.0, format);
     }
     job
 }

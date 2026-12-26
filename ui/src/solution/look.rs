@@ -13,6 +13,9 @@ mod common;
 mod count;
 pub(super) mod dialog;
 pub(super) mod diff;
+// Like `paragraph`: the parts of a page read as a document, not drawn by the program yet.
+#[allow(dead_code, unused_imports)]
+pub(super) mod document;
 pub(super) mod editor_group;
 pub(super) mod editor_tab;
 mod empty;

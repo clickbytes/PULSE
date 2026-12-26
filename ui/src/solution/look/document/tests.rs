@@ -1,0 +1,157 @@
+use super::*;
+use eframe::egui::{accesskit::Role, Key};
+use egui_kittest::{kittest::NodeT, kittest::Queryable, Harness};
+
+fn harness(width: f32, height: f32) -> Harness<'static> {
+    let mut h = Harness::builder()
+        .with_size(vec2(width, height))
+        .with_context_setup(theme::apply)
+        .build_ui(|ui| {
+            let screen = ui.ctx().content_rect();
+            ui.painter().rect_filled(screen, 0.0, theme::PANEL());
+            page::claim(ui);
+        });
+    h.run();
+    h
+}
+
+const CAPTION: &str = "Claim C-017 · version 2 · current since step R-023";
+const TABLE_CAPTION: &str = "Table 1. Results that bear on version 2 of the claim.b";
+const NOTE_B: &str = "Only described in the history file. PULSE has not run it.";
+
+#[test]
+fn title_text_table_and_notes_share_one_left_edge_in_a_column_in_the_middle() {
+    for width in [300.0, 600.0, 1000.0] {
+        let h = harness(width, 3200.0);
+        let left = h.get_by_label(CAPTION).rect().left();
+        let edges = [
+            h.get_by_label("Follows exp(s) within 0.2%").rect().left(),
+            h.get_by_label_contains("Summary.").rect().left(),
+            h.get_by_label("1").rect().left(),
+            h.get_by_label(TABLE_CAPTION).rect().left(),
+            h.get_by_label("Result").rect().left(),
+            h.get_all_by_label("a").next().unwrap().rect().left(),
+            h.get_all_by_label("b").next().unwrap().rect().left(),
+        ];
+        for (which, edge) in edges.into_iter().enumerate() {
+            assert!(
+                (edge - left).abs() < 1.0,
+                "at width {width} part {which} is at {edge}, the caption at {left}"
+            );
+        }
+        // The harness keeps 8 around the page.
+        let column = (width - 16.0 - 64.0).min(600.0);
+        assert!(
+            (left - (width - column) / 2.0).abs() < 1.5,
+            "{width}: {left}"
+        );
+    }
+}
+
+#[test]
+fn nothing_leaves_the_column() {
+    for width in [300.0, 600.0, 1000.0] {
+        let h = harness(width, 3200.0);
+        let column = (width - 16.0 - 64.0_f32).min(600.0);
+        let right = (width + column) / 2.0 + 1.0;
+        let mut seen = 0;
+        for node in h.root().children_recursive() {
+            let node = node.accesskit_node();
+            let Some(bounds) = node.raw_bounds() else {
+                continue;
+            };
+            if matches!(node.role(), Role::Label | Role::Link | Role::Heading) {
+                // The keyboard ring of a reference is inside the node; the drawing is its own.
+                assert!(
+                    bounds.x1 as f32 <= right,
+                    "{width}: {:?} {:?} {bounds:?}",
+                    node.label(),
+                    node.value()
+                );
+                seen += 1;
+            }
+        }
+        assert!(seen > 40, "{seen}");
+    }
+}
+
+#[test]
+fn the_keyboard_goes_down_the_page_in_reading_order() {
+    let mut h = harness(1000.0, 3200.0);
+    let row = "F-042 Coarse grid · 9 of 17 · 0.16% · 0.2% · supports";
+    let want = ["Judge", "More", "F-057", "F-042", row];
+    let mut got = Vec::new();
+    for _ in 0..13 {
+        h.key_press(Key::Tab);
+        h.run();
+        let focused = h
+            .root()
+            .children_recursive()
+            .find(|node| node.accesskit_node().is_focused())
+            .and_then(|node| {
+                node.accesskit_node()
+                    .label()
+                    .or(node.accesskit_node().value())
+            });
+        got.push(focused.unwrap_or_default());
+    }
+    assert_eq!(got[..5], want, "{got:?}");
+    assert_eq!(got[6], "Difference from exp(s) at each point", "{got:?}");
+    assert_eq!(
+        got[7..],
+        ["D-031", "F-057", "F-042", "F-057", "D-031", "H-03"],
+        "{got:?}"
+    );
+}
+
+#[test]
+fn every_part_has_its_name() {
+    let h = harness(1000.0, 3200.0);
+    for heading in [
+        "Follows exp(s) within 0.2%",
+        "What it says",
+        "How it is tested",
+        "For and against",
+        "Limits",
+        "References",
+    ] {
+        h.get_by_role_and_label(Role::Heading, heading);
+    }
+    h.get_by_label("Challenged: a result disagrees");
+    h.get_by_label("100 × (measured / exp(s) − 1)");
+    h.get_by_label("(1)");
+    h.get_by_label(TABLE_CAPTION);
+    h.get_by_label("Largest difference");
+    h.get_by_role_and_label(Role::Link, "H-03");
+    h.get_by_label(NOTE_B);
+}
+
+/// Pictures of the trial page, for a person to look at. It sets the theme of the whole process, so
+/// it runs alone: `PULSE_PICTURES=<folder> cargo test -p pulse-ui --features snapshots --lib
+/// pictures_of_the_claim_page -- --ignored`.
+#[cfg(feature = "snapshots")]
+#[test]
+#[ignore = "writes pictures and sets the theme of the process"]
+fn pictures_of_the_claim_page() {
+    let Ok(folder) = std::env::var("PULSE_PICTURES") else {
+        return;
+    };
+    let neutral = theme::Theme::from_json(
+        r##"{"colors":{"chrome":"#121212","panel":"#1e1e1e","raised":"#282828",
+        "overlay":"#323232","hover":"#363636","selected":"#3a3558","line":"#3a3a3a",
+        "line_strong":"#5a5a5a","text":"#ececec","text_2":"#cfcfcf","text_3":"#a8a8a8",
+        "text_disabled":"#929292"}}"##,
+    )
+    .unwrap();
+    for (name, theme) in [("present", theme::Theme::default()), ("neutral", neutral)] {
+        theme::set(theme);
+        for (width, height) in [(1076.0, 1500.0), (756.0, 900.0), (1076.0, 2100.0)] {
+            let mut h = harness(width, height);
+            h.render()
+                .unwrap()
+                .save(format!("{folder}/claim-{name}-{width}x{height}.png"))
+                .unwrap();
+        }
+    }
+    theme::set(theme::Theme::default());
+}

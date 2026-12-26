@@ -258,3 +258,24 @@ fn a_reference_at_the_end_of_a_broken_line_of_text_is_still_found() {
     click(&mut h, node.center());
     assert_eq!(h.state().opened, ["result:57"]);
 }
+
+#[test]
+fn a_record_code_is_not_broken_at_its_hyphen() {
+    // No space to break at: with a plain hyphen the row would end after "F-".
+    const TIGHT: &[Piece<'static>] = &[Piece::Text("abcdefghij,"), reference("F-057", "result:57")];
+    let h = harness(700.0, TIGHT);
+    let whole = h.get_by_role(Role::Label).rect().width();
+    let style = Style {
+        column: whole - 6.0,
+        ..Style::default()
+    };
+    let galley = h
+        .ctx
+        .fonts_mut(|fonts| fonts.layout_job(job(TIGHT, &style, 700.0)));
+    assert_eq!(galley.rows.len(), 2);
+    assert_eq!(galley.rows[1].glyphs[0].chr, 'F');
+    // The names keep the plain hyphen.
+    h.get_by_label("abcdefghij,F-057");
+    h.get_by_role_and_label(Role::Link, "F-057");
+    assert_eq!(whole_codes("well-known R-023"), "well-known R\u{2011}023");
+}
