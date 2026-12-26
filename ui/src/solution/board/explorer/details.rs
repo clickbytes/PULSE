@@ -58,16 +58,10 @@ pub(in crate::solution::board) fn title(l: Lang, w: &SolutionView, target: &Tree
             .get(key)
             .map_or_else(|| key.clone(), |data| data.title.clone()),
         TreeTarget::Binding(_, repo, root) => {
-            let name = w
-                .manifest
-                .repositories
-                .iter()
-                .find(|r| r.id == *repo)
-                .map_or(repo.as_str(), |r| r.name.as_str());
             if root == "." || root.is_empty() {
-                name.to_owned()
+                repo.clone()
             } else {
-                format!("{name}/{root}")
+                format!("{repo}/{root}")
             }
         }
         TreeTarget::Directory(_, _, path) | TreeTarget::File(_, _, path) => {
@@ -657,6 +651,14 @@ fn draw_actions(
         (l.t("Open", "Otwórz"), l.t("Setup", "Konfiguracja"))
     };
     let head = crate::solution::workbench_layout::details_head_drawn(ui.ctx());
+    // A folder that is not there asks to be found; there are no files to show.
+    let lost = matches!(target, TreeTarget::Binding(_, repo, root)
+        if super::binding_availability(w, repo, root) == Some(false));
+    let setup = if lost {
+        l.t("Find the folder…", "Wskaż folder…")
+    } else {
+        setup
+    };
     let shown: Vec<_> = [
         (
             Action::Open,
@@ -688,7 +690,12 @@ fn draw_actions(
     .filter_map(|(action, label, name)| {
         // Outside a folder the tools in the head of the panel stand for these three.
         let in_head = head && matches!(action, Action::Open | Action::Peek | Action::Uses);
-        if in_head && !folder {
+        // Peek stays in the head alone; so does opening a folder that is not there.
+        if in_head && (!folder || action == Action::Peek || (lost && action == Action::Open)) {
+            return None;
+        }
+        // Setup is on the folder and in the window's own menu, not on each file.
+        if action == Action::Setup && matches!(target, TreeTarget::File(..)) {
             return None;
         }
         // A folder keeps its buttons; the tool in the head owns the shared name.
@@ -708,10 +715,13 @@ fn draw_actions(
     }
     ui.horizontal_wrapped(|ui| {
         for (action, label, name, enabled) in shown {
+            let style = if lost && action == Action::Setup {
+                look::ButtonStyle::Primary
+            } else {
+                look::ButtonStyle::Soft
+            };
             let button = ui
-                .add_enabled(enabled, |ui: &mut Ui| {
-                    look::button(ui, label, look::ButtonStyle::Soft)
-                })
+                .add_enabled(enabled, |ui: &mut Ui| look::button(ui, label, style))
                 .accessible_name(name);
             if button.clicked() {
                 invoked = Some((target.clone(), action, button.id));

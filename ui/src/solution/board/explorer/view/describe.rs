@@ -68,9 +68,24 @@ fn roles(l: Lang, w: &SolutionView, project: &str, repo: &str, root: &str) -> Op
     (!words.is_empty()).then(|| words.join(", "))
 }
 
+/// An experiment that could not be read, or the data the lab file lists under one.
+fn unread(w: &SolutionView, target: &TreeTarget) -> bool {
+    match target {
+        TreeTarget::Experiment(id) => w.view.experiment_problems.contains_key(id),
+        TreeTarget::Dataset(id) => {
+            !w.view.experiments.contains_key(id)
+                && w.manifest.experiments.iter().any(|held| held.id == *id)
+        }
+        _ => false,
+    }
+}
+
 pub(super) fn words(l: Lang, w: &SolutionView, node: &Node) -> Option<String> {
     if missing(&node.target).is_some() {
         return Some(l.t("not written down", "nie zapisana").into());
+    }
+    if unread(w, &node.target) {
+        return Some(l.t("cannot be read", "nie da się odczytać").into());
     }
     if let Some(code) = &node.code {
         return Some(code.replace('@', " v"));
@@ -103,8 +118,16 @@ pub(super) fn words(l: Lang, w: &SolutionView, node: &Node) -> Option<String> {
             .get(id)
             .and_then(|experiment| experiment.evaluation.views.get(name))
             .map(|view| points(l, view.ids.len())),
-        TreeTarget::Binding(project, repo, root) => roles(l, w, project, repo, root),
-        TreeTarget::File(_, repo, path) => file(l, w, repo, path),
+        TreeTarget::Binding(project, repo, root) => {
+            match binding_availability(w, repo, root) {
+                Some(false) => Some(l.t("not found", "nie znaleziono").into()),
+                _ => roles(l, w, project, repo, root),
+            }
+        }
+        TreeTarget::File(project, repo, path) => file(l, w, repo, path).or_else(|| {
+            files::unused(w, project, repo, path)
+                .then(|| l.t("not used", "nieużywany").into())
+        }),
         _ => None,
     }
 }

@@ -3,8 +3,8 @@
 use super::*;
 use crate::icons;
 use crate::solution::board::{
-    checks_overview, claim_compare as versions, claim_page, independence, problems, project_status,
-    start_summary, trust,
+    checks_overview, claim_compare as versions, claim_page, problems, project_status, start_summary,
+    trust,
 };
 use crate::solution::look::{view_pane, Ink};
 use crate::solution::workbench_layout::{set_details_can, take_details_tool, DetailsTool};
@@ -58,9 +58,20 @@ fn item(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, follows: bool) {
             l.t("Folder in", "Folder w"),
             title(l, w, &TreeTarget::Study(project.clone()))
         )),
+        TreeTarget::Finding(key, _) => Some(format!(
+            "{} {}",
+            l.t("Result in", "Wynik w"),
+            title(l, w, &TreeTarget::Study(key.node.clone()))
+        )),
         _ => None,
     };
-    head(b, ui, target, place.as_deref().unwrap_or(&data.kind));
+    // A file, a folder and a project say their states after their sentence.
+    let states_in_head = !matches!(
+        target,
+        TreeTarget::Binding(..) | TreeTarget::File(..) | TreeTarget::Study(_)
+    );
+    let kind = place.as_deref().unwrap_or(&data.kind);
+    head(b, ui, target, kind, states_in_head);
     // The tools in the head of the panel act on the thing shown here, and only those it has
     // a use for can be pressed.
     let can = [Action::Open, Action::Peek, Action::Uses]
@@ -80,6 +91,8 @@ fn item(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, follows: bool) {
         TreeTarget::Lab | TreeTarget::Study(_) => {
             glance(b, ui, target, &data, follows);
         }
+        TreeTarget::Binding(..) | TreeTarget::File(..) => sources::intro(b, ui, target, &data),
+        TreeTarget::Finding(key, finding) => about_finding(b, ui, target, &data, key, finding),
         _ => about(b, ui, target, &data, follows),
     }
     match target {
@@ -90,14 +103,21 @@ fn item(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, follows: bool) {
         _ => {}
     }
     trust::section(b, ui, target, trust::Room::Details);
-    if let TreeTarget::Finding(key, finding) = target {
-        independence::section(b, ui, key, finding);
-    }
     if let Some((target, action)) = links::show(b, ui, target, &data.links) {
         b.detail_action = Some((target, action));
     }
-    let folded = (!shows_source(target)).then_some(data.source.as_slice());
-    origin_of(b, ui, &sentence(l, w, target), folded.unwrap_or_default());
+    let folded = folded_lines(w, target, &data);
+    origin_of(b, ui, &sentence(l, w, target), &folded);
+    if matches!(target, TreeTarget::File(..)) {
+        let chart = data.links.iter().find(|link| sources::opens_chart(link));
+        if let Some((words, to, action)) = chart {
+            look::row::tools(ui, |ui| {
+                if look::button(ui, words, look::ButtonStyle::Soft).clicked() {
+                    b.detail_action = Some((to.clone(), *action));
+                }
+            });
+        }
+    }
     if !follows {
         if let Some((target, action, _)) = draw_actions(ui, l, w, target) {
             b.detail_action = Some((target, action));
@@ -107,12 +127,29 @@ fn item(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, follows: bool) {
     }
 }
 
-/// A file or folder is its path, revision and stamp; elsewhere they are folded away.
+/// A directory is its path, revision and stamp; elsewhere they are folded away.
 fn shows_source(target: &TreeTarget) -> bool {
-    matches!(
-        target,
-        TreeTarget::Binding(..) | TreeTarget::Directory(..) | TreeTarget::File(..)
-    )
+    matches!(target, TreeTarget::Directory(..))
+}
+
+/// What stands in the closed part at the end. A file and a folder keep their technical lines
+/// there: the status, the size and the roles, then the path, revision and stamp.
+fn folded_lines(w: &SolutionView, target: &TreeTarget, data: &Details) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let TreeTarget::Binding(..) | TreeTarget::File(..) = target {
+        if sources::available(w, target) {
+            lines.extend(data.status.clone());
+        }
+        // The sentence of a file without a known use is already on the panel.
+        let said = |line: &&String| {
+            !(line.starts_with("No known use") || line.starts_with("Brak znanego użycia"))
+        };
+        lines.extend(data.summary.iter().filter(said).cloned());
+    }
+    if !shows_source(target) {
+        lines.extend(data.source.iter().cloned());
+    }
+    lines
 }
 
 fn code<'a>(w: &'a SolutionView, target: &'a TreeTarget) -> Option<&'a str> {
@@ -152,8 +189,12 @@ fn head_lines(ui: &mut Ui, name: impl FnOnce(&mut Ui), states: &[(&str, Ink)]) {
     ui.spacing_mut().interact_size.y = least;
 }
 
-fn head(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, kind: &str) {
-    let pills = pills(b, target);
+fn head(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, kind: &str, stated: bool) {
+    let pills = if stated {
+        pills(b, target)
+    } else {
+        Vec::new()
+    };
     let states: Vec<(&str, Ink)> = pills
         .iter()
         .map(|(words, ink)| (words.as_str(), *ink))
@@ -190,6 +231,8 @@ fn pills(b: &Board<'_>, target: &TreeTarget) -> Vec<(String, Ink)> {
             if challenged(w, node) {
                 let words = l.t("Its claim is challenged", "Jego teza jest podważona");
                 pills.push((words.to_owned(), Ink::Rose));
+            } else if let Some(words) = over_limit(l, w, node) {
+                pills.push((words, Ink::Rose));
             }
             if made_up(w, Some(node)) {
                 pills.push((made_up_words(l), Ink::Amber));
@@ -199,6 +242,11 @@ fn pills(b: &Board<'_>, target: &TreeTarget) -> Vec<(String, Ink)> {
             let node = w.view.experiments.get(id).map(|exp| exp.node.as_str());
             if node.is_some() && made_up(w, node) {
                 pills.push((made_up_words(l), Ink::Amber));
+            }
+        }
+        TreeTarget::Finding(key, finding) => {
+            if let Some(words) = relation_words(l, w, key, finding) {
+                pills.push((words, Ink::Muted));
             }
         }
         TreeTarget::Binding(_, repo, root)
@@ -242,6 +290,83 @@ fn made_up(w: &SolutionView, node: Option<&str>) -> bool {
             .any(start_summary::says_synthetic)
 }
 
+/// How many points of the project's data are over their limit, in words.
+fn over_limit(l: Lang, w: &SolutionView, node: &str) -> Option<String> {
+    let over = w
+        .view
+        .experiments
+        .values()
+        .filter(|exp| exp.node == node)
+        .flat_map(|exp| exp.evaluation.samples.values())
+        .filter(|sample| sample.exceeds)
+        .count();
+    match over {
+        0 => None,
+        _ if l.0 => Some(format!("Punkty ponad limitem: {over}")),
+        1 => Some("1 point is over the limit".to_owned()),
+        _ => Some(format!("{over} points are over the limit")),
+    }
+}
+
+/// What a result says about the current version of its claim, in the words of the result page.
+fn relation_words(l: Lang, w: &SolutionView, key: &ClaimKey, finding: &str) -> Option<String> {
+    let exp = key.resolve(w)?;
+    let relation = lineage::claim_findings(exp).find(|relation| relation.source == finding)?;
+    let words = match relation.role.as_str() {
+        "challenges" => l.t("disagrees with claim", "nie zgadza się z tezą"),
+        "supports" => l.t("supports claim", "wspiera tezę"),
+        _ => return None,
+    };
+    let claim = &exp.evaluation.claim;
+    Some(format!(
+        "{words} {}, {} {}",
+        claim.alias,
+        l.t("version", "wersja"),
+        claim.revision
+    ))
+}
+
+/// A result's name and summary where the lab file gives them; the history gives no version.
+fn about_finding(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    target: &TreeTarget,
+    data: &Details,
+    key: &ClaimKey,
+    finding: &str,
+) {
+    let (l, w) = (b.l, b.w);
+    let naming = names::naming(w, target);
+    let title = l.t("About this item", "O tym elemencie");
+    view_pane::show_words(ui, "details-about", title, None, true, |ui| {
+        strong(ui, naming.name.unwrap_or(&data.title));
+        if let Some(words) = naming.summary {
+            ui.label(words);
+        }
+        if let Some(status) = &data.status {
+            ui.label(status);
+        }
+        let none = l.t("no version", "brak wersji");
+        look::key_value(ui, l.t("Version", "Wersja"), none, |_| {});
+        let Some(exp) = key.resolve(w) else {
+            return;
+        };
+        if let Some((run, _)) = lineage::experiment_runs(exp).find(|(run, _)| run.finding == finding)
+        {
+            let words = if l.0 {
+                format!("wynik przebiegu {}, który jest tylko opisany", run.id)
+            } else {
+                format!("a result of the run {}, which is only described", run.id)
+            };
+            weak(ui, words);
+        }
+        let relation = lineage::claim_findings(exp).find(|relation| relation.source == finding);
+        if let Some(relation) = relation {
+            weak(ui, relation.qualification.clone());
+        }
+    });
+}
+
 fn weak(ui: &mut Ui, words: impl Into<String>) {
     ui.add(egui::Label::new(egui::RichText::new(words).color(theme::TEXT_2())).wrap());
 }
@@ -260,8 +385,8 @@ fn about(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, fo
         .count();
     let title = l.t("About this item", "O tym elemencie");
     view_pane::show_words(ui, "details-about", title, None, true, |ui| {
-        // A page about a file or record shows its words itself; they are not repeated beside it.
-        let shown = follows && matches!(target, TreeTarget::Document(_) | TreeTarget::File(..));
+        // A page about a record shows its words itself; they are not repeated beside it.
+        let shown = follows && matches!(target, TreeTarget::Document(_));
         let id = match target {
             TreeTarget::Document(key) if shown => w.view.documents.get(key).map(|doc| &doc.id),
             _ => None,
@@ -351,6 +476,14 @@ fn glance(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, f
             for line in data.summary.iter().skip(1).take(3) {
                 weak(ui, line);
             }
+            let pills = pills(b, target);
+            if !pills.is_empty() {
+                look::row::strip(ui, |ui| {
+                    for (words, ink) in &pills {
+                        look::pill(ui, words, *ink);
+                    }
+                });
+            }
         }
         _ => {}
     }
@@ -367,20 +500,23 @@ fn glance(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, f
                 .filter(|node| node.kind == Kind::Research)
                 .count();
             let total = w.manifest.repositories.len();
+            row(ui, l.t("Projects", "Projekty"), projects.to_string());
             row(
                 ui,
-                l.t("Projects in the lab", "Projekty w laboratorium"),
-                projects.to_string(),
-            );
-            row(
-                ui,
-                l.t("Folders", "Foldery"),
+                l.t("Folders found", "Znalezione foldery"),
                 format!(
                     "{} {} {total}",
                     total.saturating_sub(w.view.unavailable.len()),
                     l.t("of", "z")
                 ),
             );
+            if let Some(file) = b.lab_file.as_deref() {
+                row(
+                    ui,
+                    l.t("Lab file", "Plik laboratorium"),
+                    file.to_owned(),
+                );
+            }
         }
         TreeTarget::Study(node) => {
             let tasks = b.tasks.map(|tasks| tasks.all());
@@ -393,7 +529,7 @@ fn glance(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, f
             };
             row(
                 ui,
-                l.t("Decisions waiting", "Czekające decyzje"),
+                l.t("Needs your decision", "Wymaga Twojej decyzji"),
                 of(problems::Family::Decision),
             );
             row(
@@ -401,6 +537,13 @@ fn glance(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, f
                 l.t("Missing information", "Brakujące informacje"),
                 of(problems::Family::Record),
             );
+            let scope = w.manifest.scope(node);
+            let checks = checks_overview::collect(w, tasks, &scope, b.staleness);
+            if !checks.is_empty() {
+                let words = checks_overview::counted_words(l, &checks);
+                let name = l.t("Checks of this project", "Sprawdzenia tego projektu");
+                row(ui, name, words);
+            }
             let data: Vec<_> = w
                 .view
                 .experiments
@@ -409,18 +552,15 @@ fn glance(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, data: &Details, f
                 .collect();
             if !data.is_empty() {
                 let points: usize = data.iter().map(|exp| exp.evaluation.samples.len()).sum();
-                let mut words = format!("{} {points}", l.t("points:", "punkty:"));
+                let mut words = if l.0 {
+                    format!("punkty: {points}")
+                } else {
+                    format!("{points} points")
+                };
                 if made_up(w, Some(node)) {
                     words = format!("{words}, {}", l.t("made-up test data", "zmyślone dane"));
                 }
                 row(ui, l.t("Data", "Dane"), words);
-            }
-            let scope = w.manifest.scope(node);
-            let checks = checks_overview::collect(w, tasks, &scope, b.staleness);
-            if !checks.is_empty() {
-                let words = checks_overview::counted_words(l, &checks);
-                let name = l.t("Checks of this project", "Sprawdzenia tego projektu");
-                row(ui, name, words);
             }
         }
         _ => {}
@@ -472,14 +612,16 @@ fn sentence(l: Lang, w: &SolutionView, target: &TreeTarget) -> String {
             );
         }
         TreeTarget::Run(..) | TreeTarget::Finding(..) => history,
+        TreeTarget::File(_, repo, _) => {
+            return format!("{} {repo}.", l.t("Folder", "Folder"));
+        }
         TreeTarget::Binding(..) => l.t(
             "The lab file and your list of folders on this computer.",
             "Plik laboratorium i Twoja lista folderów na tym komputerze.",
         ),
         TreeTarget::Document(_)
         | TreeTarget::DeclaredData(..)
-        | TreeTarget::Directory(..)
-        | TreeTarget::File(..) => l.t(
+        | TreeTarget::Directory(..) => l.t(
             "Read from the files of the project's folder.",
             "Odczytane z plików folderu projektu.",
         ),

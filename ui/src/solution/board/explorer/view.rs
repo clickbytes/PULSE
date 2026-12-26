@@ -722,7 +722,12 @@ impl State {
                                                 TreeTarget::Group(..)
                                             ) && unwritten.is_none()
                                                 || signals.get(row.node, true)
-                                                    == Some(signals::Signal::Unavailable),
+                                                    == Some(signals::Signal::Unavailable)
+                                                || matches!(
+                                                    &row.node.target,
+                                                    TreeTarget::File(project, repo, path)
+                                                        if files::unused(w, project, repo, path)
+                                                ),
                                             strong: matches!(
                                                 &row.node.target,
                                                 TreeTarget::Study(_)

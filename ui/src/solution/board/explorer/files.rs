@@ -90,9 +90,11 @@ pub(super) fn build(w: &SolutionView) -> Vec<Node> {
         );
         if node.kind == Kind::Research {
             let mut files = BTreeMap::new();
-            for (repo, root, mut binding) in project_bindings(w, node) {
+            for (repo, root, mut binding) in project_bindings(node) {
                 let mut directory = Directory::default();
-                for (path, relative) in paths_in(w, repo, root) {
+                let mut listed: Vec<_> = paths_in(w, repo, root).collect();
+                listed.sort_by_cached_key(|(path, _)| rank(w, &node.id, repo, path));
+                for (path, relative) in listed {
                     let mut children = &mut directory;
                     let name = if let Some((ancestors, name)) = relative.rsplit_once('/') {
                         for component in ancestors.split('/') {
@@ -157,13 +159,12 @@ impl Directory<'_> {
 pub(super) fn bindings(w: &SolutionView, project: &str) -> Vec<Node> {
     study(w, project)
         .into_iter()
-        .flat_map(|node| project_bindings(w, node))
+        .flat_map(project_bindings)
         .map(|(_, _, row)| row)
         .collect()
 }
 
 fn project_bindings<'a>(
-    w: &'a SolutionView,
     study: &'a ManifestNode,
 ) -> impl Iterator<Item = (&'a str, &'a str, Node)> + 'a {
     study
@@ -173,16 +174,10 @@ fn project_bindings<'a>(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .map(move |(repo, root)| {
-            let name = w
-                .manifest
-                .repositories
-                .iter()
-                .find(|r| r.id == repo)
-                .map_or(repo, |r| r.name.as_str());
             let title = if root == "." {
-                name.to_owned()
+                repo.to_owned()
             } else {
-                format!("{name}/{root}")
+                format!("{repo}/{root}")
             };
             let mut node = Node::new(
                 TreeTarget::Binding(study.id.clone(), repo.into(), root.into()),
@@ -238,6 +233,24 @@ pub(super) fn directory_status<'a>(
     path: &str,
 ) -> Option<SourceStatus<'a>> {
     is_bound(w, project, repo, path).then(|| scope_status(w, repo, path))
+}
+
+/// The order of files in a folder: what describes the data, the data, its history, the rest.
+fn rank(w: &SolutionView, project: &str, repo: &str, path: &str) -> u8 {
+    let of = |usage: &FileUse<'_>| match usage {
+        FileUse::ExperimentManifest(_) => 0,
+        FileUse::ExperimentDataset(_) => 1,
+        FileUse::ExperimentHistory(_) => 2,
+        FileUse::Document(_) | FileUse::DocumentData(_) => 3,
+    };
+    let first = file_uses(w, project, repo, path).iter().map(of).min();
+    first.unwrap_or(if unused(w, project, repo, path) { 4 } else { 3 })
+}
+
+/// Nothing in the project reads this file.
+pub(super) fn unused(w: &SolutionView, project: &str, repo: &str, path: &str) -> bool {
+    file_uses(w, project, repo, path).is_empty()
+        && declared_keys(w, project, repo, path).is_empty()
 }
 
 /// How many files a bound folder holds, and how many of them the project reads.

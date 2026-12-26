@@ -70,6 +70,12 @@ pub(super) fn show(
         let verb = l.t("claims", "twierdzi");
         line(ui, verb, &name, TreeTarget::Claim(key), &mut picked);
     }
+    // The chart of a file's data is a button below, not one of these links.
+    let file = matches!(target, TreeTarget::File(..));
+    let links: Vec<&Link> = links
+        .iter()
+        .filter(|link| !(file && sources::opens_chart(link)))
+        .collect();
     let range = widgets::page_with_labels(
         ui,
         ("explorer-connections", format!("{target:?}")),
@@ -77,8 +83,17 @@ pub(super) fn show(
         l.t("Previous connections", "Poprzednie powiązania"),
         l.t("Next connections", "Następne powiązania"),
     );
-    for (label, linked, action) in &links[range] {
+    for &(label, linked, action) in &links[range] {
         match (target, linked) {
+            (TreeTarget::File(..), TreeTarget::Dataset(id)) => {
+                let alias = w
+                    .view
+                    .experiments
+                    .get(id)
+                    .map_or(id.as_str(), |exp| exp.evaluation.dataset.alias.as_str());
+                let name = format!("{} {alias}", l.t("Data set", "Zbiór danych"));
+                line(ui, l.t("is", "to"), &name, linked.clone(), &mut picked);
+            }
             (TreeTarget::Study(_), TreeTarget::Binding(_, repo, root)) => {
                 let folder = l.t("Folder", "Folder");
                 let name = match root.as_str() {
