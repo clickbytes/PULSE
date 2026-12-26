@@ -43,7 +43,7 @@
                 "summary": "Does checking the points in between change the answer?",
                 "summaryOrigin": "simulated",
                 "exact": "Does evaluating the intermediate grid points change the conclusion about the residual limit?",
-                "opens": { "doc": "SEED", "select": { "id": "Q-grid" } }
+                "opens": { "doc": "Q-grid", "select": { "id": "Q-grid" } }
               },
               {
                 "key": "SEED/H-03",

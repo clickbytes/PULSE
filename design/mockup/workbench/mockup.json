@@ -27,6 +27,7 @@
   "shots": {
     "start": { "do": [{ "do": "open", "doc": "Start" }] },
     "claim": { "do": [] },
+    "question": { "do": [{ "do": "open", "doc": "Q-grid", "select": { "id": "Q-grid" } }] },
     "hover": { "do": [{ "do": "hover", "id": "F-057" }] },
     "problem": { "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }] },
     "quickfix": {

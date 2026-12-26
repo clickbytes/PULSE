@@ -130,6 +130,15 @@
       "rev": "Formula M-01 (example only)",
       "selects": "M-01"
     },
+    "Q-grid": {
+      "page": "question",
+      "label": "Question Q-grid",
+      "icon": "search",
+      "color": "kind_question",
+      "crumb": "SEED › Questions › Q-grid",
+      "rev": "Question Q-grid",
+      "selects": "Q-grid"
+    },
     "SEED": {
       "page": "project",
       "label": "Project SEED",

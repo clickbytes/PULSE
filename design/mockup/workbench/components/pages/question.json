@@ -1,0 +1,164 @@
+{
+  "$schema": "../../schema.json#/$defs/component",
+  "id": "pages.question",
+  "kind": "page",
+  "doc": "A research question: the answer the data give, how it is checked, what it is related to and, folded, where that comes from.",
+  "origin": "declared",
+  "props": { "doc": "value" },
+  "input": { "q": "lab.questions[@doc]", "data": "project.data", "claim": "project.claim" },
+  "state": { "sourceFolded": { "type": "flag", "default": true, "doc": "\"Where this comes from\" is folded." } },
+  "commands": ["go", "select"],
+  "view": [
+    {
+      "id": "column",
+      "type": "Columns",
+      "props": { "widths": ["minmax(0, 820px)"], "gap": 0 },
+      "children": [
+        {
+          "type": "Stack",
+          "children": [
+            {
+              "type": "PageTitle",
+              "props": { "caption": "{@w.caption}", "title": "{@q.title}" },
+              "slots": {
+                "tools": [
+                  {
+                    "id": "code",
+                    "type": "Token",
+                    "props": { "text": "{@doc}", "color": "muted" },
+                    "on": { "click": [{ "do": "select", "id": "@doc" }] }
+                  }
+                ]
+              },
+              "origin": "simulated"
+            },
+            {
+              "id": "page",
+              "type": "Stack",
+              "props": { "style": "page", "gap": 24 },
+              "children": [
+                {
+                  "id": "answer",
+                  "type": "Stack",
+                  "props": { "gap": 8 },
+                  "children": [
+                    {
+                      "type": "Row",
+                      "props": { "wrap": true },
+                      "children": [
+                        { "type": "Icon", "props": { "name": "{@q.answer.icon}", "tone": "{@q.answer.tone}" } },
+                        { "type": "Text", "props": { "text": "{@q.answer.line}", "style": "bold" } },
+                        { "type": "OriginBadge", "props": { "origin": "computed", "source": "{@q.answer.source}" } }
+                      ]
+                    },
+                    { "type": "Text", "props": { "text": "{@q.answer.detail}", "style": "p" } },
+                    { "type": "Text", "props": { "text": "{@q.answer.note}", "style": "small", "tone": "muted" } },
+                    {
+                      "type": "Text",
+                      "when": { "path": "@data", "eq": "reimported" },
+                      "props": { "text": "{@claim.qualifierStale.label}. {@claim.qualifierStale.text}", "style": "small", "tone": "{@claim.qualifierStale.tone}" },
+                      "origin": "simulated"
+                    },
+                    {
+                      "type": "Row",
+                      "props": { "wrap": true },
+                      "children": [
+                        {
+                          "type": "Repeat",
+                          "props": { "over": "@q.answer.results", "as": "r" },
+                          "template": [
+                            {
+                              "type": "Button",
+                              "props": { "label": "{@r.text}", "variant": "link" },
+                              "on": { "click": [{ "do": "go", "to": "@r.opens" }] }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "origin": "computed"
+                },
+                {
+                  "id": "check",
+                  "type": "Stack",
+                  "props": { "gap": 4 },
+                  "children": [
+                    { "type": "Label", "props": { "text": "{@w.how}" } },
+                    { "type": "KeyValue", "props": { "key": "{@w.experiment}", "value": "{@q.check.experiment}" } },
+                    { "type": "Text", "props": { "text": "{@q.check.method}", "style": "p" } },
+                    { "type": "KeyValue", "props": { "key": "{@w.limit}", "value": "{@q.check.limit}" } },
+                    { "type": "Text", "props": { "text": "{@q.check.shared}", "style": "small", "tone": "muted" } },
+                    {
+                      "type": "Row",
+                      "children": [
+                        {
+                          "id": "experiment",
+                          "type": "Button",
+                          "props": { "label": "{@w.open_experiment}", "variant": "link" },
+                          "on": { "click": [{ "do": "go", "to": "@q.check.opens" }] }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "related",
+                  "type": "Stack",
+                  "children": [
+                    { "type": "Label", "props": { "text": "{@w.related}" } },
+                    {
+                      "type": "Repeat",
+                      "props": { "over": "@q.related", "as": "r" },
+                      "template": [
+                        {
+                          "type": "Row",
+                          "props": { "style": "line", "wrap": true },
+                          "children": [
+                            {
+                              "type": "Button",
+                              "props": { "label": "{@r.name}", "variant": "link" },
+                              "on": { "click": [{ "do": "go", "to": "@r.opens" }] }
+                            },
+                            { "type": "Text", "props": { "text": "{@r.about}", "style": "small" } }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "source",
+                  "type": "ViewPane",
+                  "props": { "title": "{@w.source}", "folded": "$sourceFolded" },
+                  "children": [
+                    { "type": "KeyValue", "props": { "key": "{@w.exact}", "value": "{@q.exact}" } },
+                    { "type": "Text", "props": { "text": "{@w.title_is}", "style": "small", "tone": "muted" } },
+                    {
+                      "type": "KeyValue",
+                      "props": { "key": "{@w.lab_file}", "value": "" },
+                      "slots": { "after": [{ "type": "Token", "props": { "text": "{@q.from.lab}" } }] }
+                    },
+                    {
+                      "type": "KeyValue",
+                      "props": { "key": "{@w.data_file}", "value": "" },
+                      "slots": { "after": [{ "type": "Token", "props": { "text": "{@q.from.file}" } }] }
+                    },
+                    { "type": "KeyValue", "props": { "key": "{@w.data_version}", "value": "{@q.from.version}" } },
+                    {
+                      "type": "KeyValue",
+                      "props": { "key": "{@w.checksum}", "value": "" },
+                      "slots": { "after": [{ "type": "Token", "props": { "text": "{@q.from.checksum}" } }] }
+                    }
+                  ],
+                  "origin": "recorded"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "plan": { "phase": "S2", "status": "planned", "pulse": "ui/src/solution/board", "note": "The page of one research question." }
+    }
+  ]
+}

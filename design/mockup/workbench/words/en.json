@@ -277,6 +277,21 @@
       "edit_done": "Opens Setup with the question and the method. Saving makes a new lab file; your files are not changed.",
       "files": "Show its files"
     },
+    "pages.question": {
+      "caption": "Research question · {@q.project}",
+      "how": "How it is checked",
+      "experiment": "Experiment",
+      "open_experiment": "Open the experiment",
+      "limit": "The limit",
+      "related": "Related",
+      "source": "Where this comes from",
+      "exact": "The question in the lab file, exact words",
+      "title_is": "The title above is a plain wording written for this mockup.",
+      "lab_file": "Lab file",
+      "data_file": "Data file",
+      "data_version": "Data version",
+      "checksum": "Checksum (sha256)"
+    },
     "pages.claim": {
       "seen": "You last looked at step {@seen}",
       "why_it_says_challenged": "WHY IT SAYS “CHALLENGED”",
