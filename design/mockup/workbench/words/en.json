@@ -227,6 +227,7 @@
       "all_decisions": "Show all {@families.tension.count} that need your decision",
       "all_judgements": "Show all {@reviews|count} that wait for your judgement",
       "left_off": "Where you left off",
+      "you_were": "Last page: {@start.leftOff.items[0].text}",
       "recent": "Recent",
       "find": "Go to a record…",
       "repository": "Browse the repository",
@@ -266,7 +267,7 @@
       "edit_done": "Opens Setup with the question and the method. Saving makes a new lab file; your files are not changed.",
       "files": "Show its files",
       "now": "Now.",
-      "others": "Also waiting for your decision"
+      "decide_first": "Decide the first one"
     },
     "pages.question": {
       "how": "How it is checked",
@@ -445,6 +446,7 @@
       "judge": "Judge"
     },
     "pages.help": {
+      "local": "PULSE works on this computer. It reads your files and does not change them.",
       "glossary": "What do these words mean?",
       "read": "How to read this screen",
       "codes": "Codes",
