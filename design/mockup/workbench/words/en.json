@@ -246,6 +246,7 @@
     },
     "pages.lab": {
       "lab": "Lab",
+      "and_more": "· {@p.more}",
       "a_lab_is_a": "A lab is a set of projects that you open together.",
       "missing": "Show what happens when a folder is missing",
       "found": "End the example",

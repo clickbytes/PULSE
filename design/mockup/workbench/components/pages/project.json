@@ -96,16 +96,10 @@
                   ]
                 },
                 {
-                  "type": "Row",
-                  "props": { "style": "strip" },
-                  "children": [
-                    {
-                      "id": "problems",
-                      "type": "Button",
-                      "props": { "label": "{@w.problems}", "variant": "outline" },
-                      "on": { "click": [{ "do": "show", "panel": "problems" }] }
-                    }
-                  ]
+                  "id": "problems",
+                  "type": "Item",
+                  "props": { "label": "{@w.problems}", "icon": "arrow", "quiet": true },
+                  "on": { "click": [{ "do": "show", "panel": "problems" }] }
                 }
               ]
             }

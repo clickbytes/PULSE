@@ -9,7 +9,7 @@ export default function Item(cx) {
   const parts = [sign,
     el('span', { class: 'item-words' }, el('span', { class: 'item-name' }, cx.text('label')), cx.text('detail') ? el('span', { class: 'item-detail' }, cx.text('detail')) : null),
     cx.flag('arrow') ? cx.icon('arrow', 'item-arrow') : null];
-  const row = cx.hears('click') ? cx.clickable(el('button', { type: 'button', class: classes('item', sign && 'signed') }, parts))
+  const row = cx.hears('click') ? cx.clickable(el('button', { type: 'button', class: classes('item', sign && 'signed', cx.flag('quiet') && 'quiet') }, parts))
     : el('div', { class: classes('item', sign && 'signed') }, parts);
   return cx.flag('heading') ? el('h2', { class: 'item-heading' }, row) : row;
 }
