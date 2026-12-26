@@ -1,8 +1,8 @@
 # Braki Rust wobec makiety Workbench v2
 
-Audyt z 2026-12-25 porównuje kod `pulse-ui` po scaleniu nowego wyglądu z makietą w tym samym katalogu roboczym. Zakres obejmuje 40 pozycji roadmapy, 41 stanów widoku, 9 scenariuszy i 34 komendy. Liczby odnoszą się do różnych poziomów opisu. Jeden brak może występować w kilku stanach lub scenariuszach. Porównanie dotyczy funkcji, danych, nawigacji i rozmieszczenia elementów. Odbiór pikselowy całej makiety pozostaje osobną bramką.
+Audyt z 2026-12-25, stany widoku ponownie 2026-12-26, porównuje kod `pulse-ui` po scaleniu nowego wyglądu z makietą w tym samym katalogu roboczym. Zakres obejmuje 40 pozycji roadmapy, 41 stanów widoku, 9 scenariuszy i 34 komendy. Liczby odnoszą się do różnych poziomów opisu. Jeden brak może występować w kilku stanach lub scenariuszach. Porównanie dotyczy funkcji, danych, nawigacji i rozmieszczenia elementów. Odbiór pikselowy całej makiety pozostaje osobną bramką.
 
-Tabele punktów i stanów opisują stan z 2026-12-25.
+Tabela punktów opisuje stan z 2026-12-25, a tabela stanów z 2026-12-26.
 
 [Roadmapa](../UI-ROADMAP.MD) · [Katalog stanów i scenariuszy](../design/mockup/workbench/mockup.json) · [Rejestr makiety](../design/mockup/workbench/framework.json)
 
@@ -51,39 +51,67 @@ Tabele punktów i stanów opisują stan z 2026-12-25.
 | 37 | Pokryte | Demonstracja O40: oznaczony przykład, oczekująca zgoda i wynik. |
 | 38 | Częściowe | Są A, B, notatka i C. Notatka i C są poniżej ekranu, a dolny panel nie przechodzi na „AI at work”. |
 | 39 | Częściowe | Są Help, strona rejestru i nakładka (Alt+F). Karty już się nie nakładają, ale paski zakrywają nagłówki paneli, a okienko na środku zasłania treść. |
-| 40 | Częściowe | Obrazy testowe obejmują 40 z 41 stanów (bez datatype). Pasują 4, celowo inne są 3, różni się 33, w tym 10 w drobnych sprawach. |
+| 40 | Częściowe | Obrazy testowe obejmują 39 z 41 stanów (bez `datatype` i `morning`). Stan z 2026-12-26: pasuje 0, różni się drobnie 10, różni się 26, celowo inne są 3; zadania w epiku #67. |
 
 [Rejestr Rust](../ui/src/solution/workbench_layout.rs) · [Nawigacja kart](../ui/src/solution/board/workbench_navigation.rs) · [Strony i panele](../ui/src/solution/board/pages.rs) · [Decyzje O27, O33, O35 i O40](OWNER-DECISIONS.md)
 
 ## 41 stanów widoku
 
-Wynik porównania obrazów: **pasują 4, celowo inne są 3, różni się 33, bez obrazu 1**.
+Porównanie z 2026-12-26: **pasuje 0, różni się drobnie 10, różni się 26, celowo inne są 3, bez obrazu 2**. Makietę narysowano od nowa w 1440 × 900 (`tools/mockup.py shots`), obrazy okna pochodzą z zapisanych obrazów jego testów (`ui/tests/snapshots/`), a ocenę wzrokowo wydało dwóch agentów, każdy dla połowy stanów. Ocena jest surowsza niż poprzednio: stan pasuje dopiero, gdy widać te same części w tych samych miejscach.
 
-| Stany makiety | Różnica do zamknięcia |
-|---|---|
-| `folder`, `help`, `lab`, `tree-card` | Pasują. |
-| `records`, `review`, `tasks` | Celowo inne. Lab demo nie ma rekordów ani zadań, a ocenę zapisuje się tylko dla lokalnego sprawdzenia. |
-| `datatype` | Bez obrazu: lab demo nie deklaruje typów danych. |
-| `start`, `morning` | Start mówi o labie zamiast projektu. `morning` nie ma w środku strony Start. |
-| `project`, `project-synapse`, `missing` | Drobne: zasłonięta dalsza część strony, brak pigułek lub sekcji „What is claimed”. |
-| `claim`, `compare`, `impact`, `history` | `claim` ma inne wiersze „Why”. W `compare` brak znaczków pochodzenia. `impact` jest kartą zamiast okna. `history` nie ma listy wersji po lewej. |
-| `hover`, `peek` | Karta najechania ma ucięty tytuł i sięga poza okno. Podgląd ma techniczny tytuł „C-017@2”. |
-| `files` | Drobne: nazwa folderu i brak „not used”. |
-| `palette`, `palette-parts`, `palette-commands`, `search` | Paleta pokazuje typy stron, nie rzeczy. Części strony i komendy różnią się nazwami i zestawem. W `search` brak grupy „Checks”. |
-| `problem`, `quickfix`, `checks`, `stale` | Sprawy i działania są. `checks` ma inny układ. `quickfix` ma dłuższe menu. `stale` pokazuje pomiary zamiast tezy. |
-| `review-reason`, `review-scope`, `review-raw`, `review-audit` | Część formularza, „For and against” lub dalsze wiersze danych i dziennika są poniżej ekranu. |
-| `trust`, `independence` | Brak części narzędzi tabeli; pochodzenie wyniku jako przyciski. |
-| `graph` | Brak filtrów, legendy, eksperymentu, hipotezy i historii. |
-| `decisions`, `output` | Inny układ wierszy; zawartość paczki i wiersze [check] są poniżej ekranu. |
-| `work`, `steer` | Dolny panel nie pokazuje „AI at work”; notatka i C są poniżej ekranu. |
-| `framework`, `frames` | Konteksty bez ramek. Paski nakładki zakrywają nagłówki. |
+Cztery stany, które 2026-12-25 pasowały (`folder`, `help`, `lab`, `tree-card`), są teraz „różni się drobnie” z powodu surowszej miary, a nie regresji.
+
+| Stan | Obraz okna | Ocena | Najważniejsze różnice | Przyczyna | Zadanie |
+|---|---|---|---|---|---|
+| `start` | `workbench_start_1440.png` | różni się | Start mówi o labie zamiast projektu i nie pokazuje otwartych stron. Details pokazuje lab zamiast tezy. | okno | #64 #58 |
+| `claim` | `workbench_claim_1440.png` | różni się drobnie | Kod tezy stoi z prawej, a wiersze „Why” mają inne znaki. „On this page” ma 8 pozycji zamiast 6. | okno | #62 |
+| `hover` | `workbench_hover_1440.png` | różni się drobnie | Tytuł karty jest ucięty, a karta dwa razy wyższa. W tle test ukrywa dolny panel i przewija stronę. | okno | #62 #58 |
+| `problem` | `workbench_needs_attention_1440.png` | różni się | Brakuje tabeli punktów i narzędzi w nagłówku. Details punktu nie ma zdania, wartości ani wersji. | okno | #60 #59 |
+| `quickfix` | `workbench_point_actions_1440.png` | różni się | Menu ma 10 działań zamiast 4 i zasłania stronę. Decyzje nie stoją na początku. | okno | #60 |
+| `peek` | `workbench_peek_1440.png` | różni się | Tytuł jest techniczny i powtórzony, a karta zasłania stronę. Details pokazuje tezę zamiast punktu. | okno | #60 #58 |
+| `checks` | `workbench_checks_1440.png` | różni się | Brakuje SYNAPSE, wersji i opisanych przebiegów. Dolna lista ma inne wiersze i podział liczników. | okno | #61 |
+| `history` | `workbench_claim_history_1440.png` | różni się | Żaden obraz nie pokazuje razem strony i panelu „What changed”. Brakuje dwóch bloków wersji i zaznaczonego kroku. | okno | #62 #58 |
+| `compare` | `workbench_compare_1440.png` | różni się drobnie | Brakuje znaczków pochodzenia, a nagłówki kolumn i „On this page” są inne. | okno | #62 |
+| `impact` | `workbench_narrow_impact_1440.png` | różni się | To cała strona zamiast okna dialogowego. Zamiast wierszy ze znakami są akapity i karty. | okno | #62 |
+| `review` | `workbench_review_1440.png` | celowo inny | Ocenę zapisuje się tylko dla lokalnego sprawdzenia, więc kolejka ma jedną sprawę. Poza tym: Details pokazuje projekt, a „For and against” jest poniżej ekranu. | celowo | celowo: treść pochodzi z lokalnego sprawdzenia; reszta #58 #63 |
+| `graph` | `workbench_graph_1440.png` | różni się | Brakuje filtrów, a nagłówek spycha legendę i historię pod ekran. Układ mapy jest inny. | okno | #62 |
+| `records` | `workbench_records_1440.png` | celowo inny | Lab testowy nie zapisuje rekordów. Panel nazywa się „Records” zamiast „Repository”. | celowo | celowo: brak rekordów (zwykłe repozytorium: #33); nazwa #59 |
+| `palette` | `workbench_palette_1440.png` | różni się drobnie | Bliźniacze wiersze nie mają nazwy projektu. Lista urywa się przed stronami. | okno | #65 |
+| `palette-parts` | `workbench_palette_parts_1440.png` | różni się drobnie | „@” widać dwa razy i brakuje „part of”. Zestaw części jest inny. | okno | #65 |
+| `palette-commands` | `workbench_palette_commands_1440.png` | różni się | Nazwy komend są techniczne, bez objaśnień i własnych znaków. Część wpisów jest podwójna. | okno | #65 |
+| `search` | `workbench_search_1440.png` | różni się drobnie | Grupa „Checks” jest poniżej ekranu przez długie wiersze. Dwa wiersze mają inne znaki. | okno | #65 |
+| `decisions` | `workbench_decisions_1440.png` | różni się | Brakuje wierszy z wyjaśnieniem i linii z liczbą. Luki i zawartość paczki są poniżej ekranu. | okno | #61 |
+| `tasks` | `workbench_tasks_1440.png` | celowo inny | Lab testowy nie ma zadań. Makieta pokazuje trzy wymyślone. | celowo | celowo: zadań z makiety nie kopiujemy, a tworzenie zadań jest tylko planowane |
+| `output` | `workbench_log_1440.png` | różni się | Dodatkowa zakładka i noty spychają wiersze [check] pod ekran. Wiersze niosą sumy kontrolne. | okno | #61 |
+| `morning` | brak | bez obrazu | Żaden test nie rysuje strony Start razem z panelem „What changed”. | test rysuje inną sytuację | #58 #64 |
+| `review-reason` | `workbench_review_reason_1440.png` | różni się | Otwarty dolny panel i przewinięta strona zasłaniają formularz. Details pokazuje projekt. | test rysuje inną sytuację | #58 |
+| `trust` | `workbench_point_trust_1440.png` | różni się | Brakuje narzędzi i nagłówka tabeli. „About this item” jest rozwinięte. | okno | #60 #58 |
+| `independence` | `workbench_independence_1440.png` | różni się | Nagłówek pokazuje kody i ścieżkę, a pochodzenie to przyciski. Sekcja „Can I rely on this?” jest zwinięta. | okno | #63 #59 #66 #58 |
+| `stale` | `workbench_stale_1440.png` | różni się | Drzewo i pasek stanu nie mówią o nieaktualności i nie ma „Check again”. Zmiana danych w teście psuje też plik historii. | okno | #61 #58 |
+| `review-scope` | `workbench_review_filled_1440.png` | różni się | Otwarty dolny panel zasłania przyciski oceny. Details pokazuje projekt. | test rysuje inną sytuację | #58 |
+| `review-raw` | `workbench_review_raw_1440.png` | różni się | Dodatkowe bloki spychają wiersz S013 pod ekran. Nie ma nagłówka listy z liczbą. | okno | #63 #58 |
+| `review-audit` | `workbench_review_audit_1440.png` | różni się | Dziennik zaczyna od najstarszych kroków, więc braku oceny nie widać. Nie ma pigułek ani nagłówka. | okno | #63 #58 |
+| `help` | `workbench_help_1440.png` | różni się drobnie | „On this page” ma 6 pozycji zamiast 2, a słowa nie są odnośnikami. Details pokazuje projekt. | okno | #66 #58 |
+| `lab` | `workbench_lab_1440.png` | różni się drobnie | Karty projektów mają dwa wiersze więcej. W Details brakuje pliku labu. | okno | #64; celowo: pytanie bez pogrubienia |
+| `project` | `workbench_project_seed_1440.png` | różni się | Otwarty dolny panel zasłania dwie sekcje. Pigułki i Details są ułożone inaczej. | okno | #64 #58 |
+| `project-synapse` | `workbench_project_synapse_1440.png` | różni się | Brakuje pigułek i sekcji „What the data says”. SEED jest rozwinięty, a dolny panel otwarty. | okno | #64 #58 |
+| `folder` | `workbench_folder_1440.png` | różni się drobnie | Details nie ma nazwy ani zdania i ma dodatkowy przycisk „Peek”. „On this page” ma więcej pozycji. | okno | #59 #62 |
+| `files` | `workbench_files_1440.png` | różni się | Folder nazywa się „SEED”, nieużywany plik nie ma oznaczenia, a Details pokazuje techniczne linie. SYNAPSE jest zwinięty. | okno | #59 #58 |
+| `missing` | `workbench_project_unmapped_1440.png` | różni się | Brakuje „What is claimed” i pomocy w znalezieniu folderu. Test nie wybiera folderu i nie odtwarza jego zniknięcia. | okno | #64 #59 #58 |
+| `tree-card` | `workbench_tree_card_1440.png` | różni się drobnie | Karta jest dwa razy wyższa. Wiersz o decyzji to mała pigułka. | okno | #62 |
+| `datatype` | brak | bez obrazu | Żaden test nie rysuje tego stanu, a lab demo nie deklaruje typów danych. | test rysuje inną sytuację | #58 |
+| `work` | `workbench_followups_1440.png` | różni się | „AI at work” nie jest na wierzchu i EXP-03 nie jest wybrany. Tytuł i układ kolumn są inne. | test rysuje inną sytuację | #58 #66 |
+| `steer` | `workbench_steer_1440.png` | różni się | Notatka stoi pod eksperymentami i nie widać C. Dolny panel pokazuje „Needs attention”. | okno | #66 #58 |
+| `framework` | `workbench_framework_1440.png` | różni się | Konteksty nie mają ramek i brakuje „On this page”. Otwarty dolny panel zasłania tabelę. | okno | #66 #58 |
+| `frames` | `workbench_frames_1440.png` | różni się | Paski zakrywają nagłówki paneli, a okienko na środku zasłania treść. | okno | #66 |
 
 ## Znane i otwarte
 
-- Panele Log, Decisions i Tasks budują listy od nowa w każdej klatce.
-- Program zgaduje, czy zakres tezy jest przedziałem, po słowie „point”.
-- Nowy wygląd działa tylko dla labu (plik rozwiązania). Zwykłe repozytorium otwiera się w starym oknie.
-- „Where is this used?” nie rozpoznaje H-03 ani identyfikatorów pytań.
+Otwarte prace są od 2026-12-25 w issues repozytorium, nie tutaj:
+
+- Różnice stanów widoku względem makiety: epik #67 i jego dziewięć zadań (#58–#66).
+- Nowy wygląd działa tylko dla labu (plik rozwiązania), a zwykłe repozytorium otwiera się w starym oknie: epik #33 i jego dwanaście zadań (#46–#57), analiza w [docs/ONE-WINDOW-SIZING.md](ONE-WINDOW-SIZING.md).
+- Trzy pozycje, które stały tu wcześniej, zamknął epik #25: listy Log, Decisions i To do (#34), zakres tezy czytany z pola `covers` (#35), „Where is this used?” dla hipotez i pytań (#36).
 
 ## 9 scenariuszy odbiorowych
 
@@ -127,7 +155,7 @@ Wynik porównania obrazów: **pasują 4, celowo inne są 3, różni się 33, bez
 
 ## Weryfikacja audytu
 
-- Stan z 2026-12-25 po ostatnim scaleniu: obrazy 1440 × 900 zestawione z makietą (przebieg z 10:40). Ocena jest wzrokowa, nie pikselowa, i surowsza niż poprzednia.
+- 2026-12-26: stany widoku porównano ponownie (makieta narysowana od nowa w 1440 × 900, zapisane obrazy testów okna, ocena wzrokowa dwóch czytających); scenariuszy, komend i pozycji planowanych nie sprawdzano ponownie.
 - Pełne testy z porównaniem obrazów: 1160 zaliczonych, 22 pominięte, 1 różnica obrazu `stale`, przyjęta: wróciło oznaczenie zmyślonych danych.
 - Clippy z `-D warnings` nie zgłasza uwag.
 - Scenariuszy, komend i pozycji planowanych nie sprawdzano ponownie; ich opis pochodzi z poprzedniego audytu.
