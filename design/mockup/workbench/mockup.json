@@ -39,7 +39,7 @@
       "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13, "problem": "P1" } }, { "do": "show", "panel": "problems" }, { "do": "offerFixes", "problem": "P1" }]
     },
     "peek": { "do": [{ "do": "open", "doc": "Data", "select": { "id": "S013", "point": 13 } }, { "do": "peek", "id": "C-017" }] },
-    "checks": { "do": [{ "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }] },
+    "checks": { "do": [{ "do": "show", "panel": "checks" }] },
     "history": { "do": [{ "do": "open", "doc": "Timeline" }, { "do": "show", "panel": "history" }] },
     "compare": { "do": [{ "do": "open", "doc": "Compare" }] },
     "impact": { "do": [{ "do": "open", "doc": "C-017", "view": { "impact": true } }] },
@@ -67,7 +67,7 @@
       ]
     },
     "independence": { "do": [{ "do": "open", "doc": "F-057", "select": { "id": "F-057" } }, { "do": "show", "panel": "details" }] },
-    "stale": { "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }] },
+    "stale": { "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }] },
     "review-scope": {
       "do": [
         {
@@ -264,8 +264,8 @@
           "do": [{ "do": "show", "panel": "decisions" }]
         },
         {
-          "caption": "„Checks” pokazują, ile punktów obejmują, i nie obiecują, że „wszystko jest zielone”: gruba siatka obejmuje 9 z 17 punktów, a drobna ma jeden punkt poza limitem; RUN-031 i RUN-041 są tylko opisane. Pod listą stoi zdanie „Within the limit at the points checked does not prove it holds everywhere.”",
-          "do": [{ "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }]
+          "caption": "„Checks” pokazują, ile punktów obejmują, i nie obiecują, że „wszystko jest zielone”: gruba siatka obejmuje 9 z 17 punktów, a drobna ma jeden punkt poza limitem; RUN-031 i RUN-041 są tylko opisane. Nad drzewem stoi zdanie „Within the limit at the points checked does not prove it holds everywhere.”",
+          "do": [{ "do": "show", "panel": "checks" }]
         },
         {
           "caption": "Każda rzecz do decyzji wymaga świadomej decyzji z powodem w „To review”. Dopiero potem można przygotować paczkę z dowodami.",
@@ -283,11 +283,11 @@
       "steps": [
         {
           "caption": "HIPOTETYCZNIE: po zmianie seed.csv pasek stanu mówi „Checks: 1 over the limit, 2 out of date, 4 not done · from the files, not a saved run”, a zakładka „Checks” pokazuje tylko liczbę rzeczy do uwagi. Słowo i kolor: kolor nigdy nie występuje sam.",
-          "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }]
+          "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }]
         },
         {
           "caption": "„Checks”: dwa sprawdzenia SEED (gruba i drobna siatka) są „Out of date: the data changed” (przykład), a SYNAPSE nie jest dotknięty. Stare wyniki zostają widoczne w opisie. „Out of date” znaczy, że dane się zmieniły, a nie że wynik jest zły.",
-          "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }]
+          "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }]
         },
         {
           "caption": "Strona tezy: obok statusu pojawia się „Out of date: the data changed” (przykład, ze źródłem). Pozostałe etykiety („Range narrowed after a failed test”, „No separate confirmation yet”, „The last review is out of date”) są takie jak w fixtures.",
@@ -295,7 +295,7 @@
         },
         {
           "caption": "„Check again with the new data (old results are kept)” tworzy nowe próby i nie nadpisuje starych wyników. Makieta niczego nie przelicza: nowe wartości pojawiłyby się obok starych dopiero w rdzeniu.",
-          "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }, { "do": "show", "panel": "results" }]
+          "do": [{ "do": "useData", "version": "reimported" }, { "do": "show", "panel": "checks" }]
         }
       ]
     },

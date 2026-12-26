@@ -64,7 +64,7 @@
           {
             "icon": "cube",
             "label": "No claim of another project is known to depend on it",
-            "detail": "PULSE has no ‘depends on’ link from claim C-017 to another project. The old prototype draws one; that is an example only.",
+            "detail": "PULSE has no ‘depends on’ link from claim C-017 to another project. An earlier sketch of this screen drew one; that is an example only.",
             "origin": "absent",
             "source": "src/solution/relations.rs; design/mockup/model/data/seed.json graphs.Impact edge 5",
             "opens": { "doc": "Graph" }

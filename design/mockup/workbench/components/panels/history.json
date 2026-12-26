@@ -4,7 +4,7 @@
   "kind": "panel",
   "doc": "What changed since the last look, and the versions of the claim.",
   "origin": "declared",
-  "input": { "changes": "lab.changes", "seen": "lab.seenAt", "claim": "project.claim.id", "versions": "project.versions" },
+  "input": { "changes": "lab.changes", "seen": "lab.seenAt", "claim": "project.claim.id", "versions": "project.versions", "doc": "lab.groups[lab.group].doc" },
   "commands": ["go", "markSeen", "open"],
   "badge": [{ "type": "Badge", "props": { "text": "{@changes.items|count}" } }],
   "view": [
@@ -28,7 +28,6 @@
             { "type": "Text", "props": { "text": "{@w.you_last_looked_at}", "style": "small", "tone": "muted" }, "origin": "simulated" }
           ]
         },
-        { "type": "Text", "props": { "text": "{@w.compared_with}", "style": "small", "tone": "muted" }, "origin": "simulated" },
         { "type": "OriginBadge", "props": { "origin": "{@changes.since.origin}", "source": "{@changes.since.note}" }, "origin": "simulated" },
         {
           "type": "Repeat",
@@ -69,6 +68,7 @@
         },
         {
           "id": "timeline",
+          "when": { "not": { "path": "@doc", "eq": "Timeline" } },
           "type": "Button",
           "props": { "label": "{@w.timeline}", "variant": "link" },
           "on": { "click": [{ "do": "open", "doc": "Timeline", "select": { "id": "@claim" } }] },

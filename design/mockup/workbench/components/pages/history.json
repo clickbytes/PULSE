@@ -20,7 +20,10 @@
         "note": "History of claim C-017: milestones R-003 to R-041 from fixtures/seed/history.json."
       },
       "children": [
-        { "type": "DocumentTitle", "props": { "caption": "{@w.claim_history}", "title": "{@claim.short}" } },
+        {
+          "type": "DocumentTitle",
+          "props": { "caption": "{@claim.short}", "title": "{@w.claim_history}", "state": "{@claim.header.status}", "tone": "{@claim.header.tone}", "icon": "alert" }
+        },
         { "type": "Paragraph", "props": { "pieces": "@steps.summary", "lead": "{@w.summary}" } },
         {
           "id": "list",
