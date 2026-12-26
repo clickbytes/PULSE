@@ -27,7 +27,8 @@ pub(super) fn show(ui: &mut Ui, _state: &mut State, cx: &mut Cx<'_>) {
 
 /// F12: the selected record gets its tab, as "Open selected" does in the research window.
 fn open_selected(ctx: &egui::Context, cx: &mut Cx<'_>) {
-    if cx.m.session.is_none() || cx.m.open_dialog || cx.m.picker_open || cx.m.help_open {
+    let dialog = cx.m.open_dialog || cx.m.picker_open || cx.m.help_open || cx.m.search_open;
+    if cx.m.session.is_none() || dialog {
         return;
     }
     if !ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F12)) {
@@ -193,7 +194,7 @@ fn row(ui: &mut Ui, keys: &str, words: &str) {
 }
 
 /// What a command of the catalogue does, with the names of this face's regions.
-fn help(l: Lang, command: &CommandInfo) -> &'static str {
+pub(super) fn help(l: Lang, command: &CommandInfo) -> &'static str {
     let english = command.help;
     let (english, polish) = match command.name {
         "select_next" => (english, "następny wiersz kolejki"),

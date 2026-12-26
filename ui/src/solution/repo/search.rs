@@ -18,6 +18,7 @@ const REVISION_WIDTH: (f32, f32) = (220.0, 130.0);
 /// With less room than this the search box is only its icon.
 const BOX_LEAST: f32 = 120.0;
 const LIST_MOST: f32 = 442.0;
+const FIELD: &str = "repo-find-field";
 
 #[derive(Default)]
 pub(super) struct State {
@@ -47,8 +48,11 @@ pub(super) fn show(ui: &mut Ui, state: &mut State, cx: &mut Cx<'_>) {
     if cx.m.search_open {
         find(&ctx, state, cx);
     }
+    // Closed, the list is still told each frame of the revision and the repository, as the old
+    // window's is; else the next opening takes a change made in between for one of its own and
+    // forgets the filter to restore.
     if !cx.m.search_open {
-        suggest::close(cx.m);
+        suggest::track(cx.m, Id::unique(FIELD), false, |_| None);
     }
     if cx.m.picker_open {
         picker::show(&ctx, cx);
@@ -189,7 +193,7 @@ fn find(ctx: &Context, state: &mut State, cx: &mut Cx<'_>) {
 /// True when the dialog has done its work.
 fn contents(ui: &mut Ui, state: &mut State, cx: &mut Cx<'_>) -> bool {
     let l = cx.l;
-    let id = Id::unique("repo-find-field");
+    let id = Id::unique(FIELD);
     let name = l.t(
         "Search records or run a command",
         "Szukaj rekordów lub wpisz polecenie",
@@ -266,8 +270,8 @@ fn row(ui: &mut Ui, l: Lang, item: &suggest::Item, at: bool) -> Response {
             None,
             format!("{} {id}", l.t("Suggestion", "Podpowiedź")),
         ),
-        suggest::Item::Window { name, help, key } => {
-            let (words, help) = words::command(l, name, *help);
+        suggest::Item::Window { name, key, .. } => {
+            let (words, help) = words::command(l, name);
             let label = format!("{command} {words}");
             (
                 None,

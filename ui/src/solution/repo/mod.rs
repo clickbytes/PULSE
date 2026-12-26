@@ -412,6 +412,7 @@ impl PulseApp {
         self.check_head_when_due(&ctx);
         if self.model.session.is_some()
             && !self.model.open_dialog
+            && !self.model.search_open
             && !ctx.text_edit_focused()
             && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F4))
         {
@@ -432,7 +433,12 @@ impl PulseApp {
             .filter(|place| self.repo_frame.shown(*place))
             .map(|place| self.repo_frame.layout.active(place))
             .collect();
-        let pages_shown = !(narrow && self.repo_frame.front.is_some());
+        // A panel hidden from its own head leaves `front` set with the pages back on screen.
+        let pages_shown = !(narrow
+            && self
+                .repo_frame
+                .front
+                .is_some_and(|place| self.repo_frame.shown(place)));
         let mut cx = Cx {
             m: &mut self.model,
             l,
