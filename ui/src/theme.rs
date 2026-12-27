@@ -427,8 +427,8 @@ impl Default for Shadows {
 
 /// The least heights of what is clicked, in points (decision D55), read by the parts in `look`.
 /// Each default is what the window draws in that place without a theme of its own, and
-/// `ui/themes/readable.json` holds the values of the readable theme. `compact`, `control` and the
-/// document's parts are still to be read.
+/// `ui/themes/readable.json` holds the values of the readable theme. `compact` and `control` are read by
+/// the check of the layout rules only.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Controls {
@@ -623,7 +623,7 @@ pub struct Page {
     pub margin: f32,
     pub gap: f32,
     /// The column of references and notes beside the text, the room between the two, and the
-    /// width of the page from which it stands there. Not drawn yet.
+    /// width of the page from which it stands there.
     pub beside: f32,
     pub beside_gap: f32,
     pub beside_from: f32,
