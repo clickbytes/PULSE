@@ -329,3 +329,51 @@ fn a_name_in_the_legend_is_cut_only_when_it_does_not_fit_and_hover_gives_it_whol
         assert_eq!(h.query_by_label(NAME).is_some(), cut, "{width}");
     }
 }
+
+/// Markers that would cover one another are painted once, so a frame does not cost more for every
+/// sample of a large data set; a point over the limit is not hidden behind one within it.
+#[test]
+fn a_dense_plot_paints_no_marker_on_top_of_the_one_before_it() {
+    fn painted(n: usize) -> usize {
+        let xs: Vec<f64> = (0..n).map(|i| i as f64 / n as f64).collect();
+        let values = vec![0.1; n];
+        let over: Vec<bool> = (0..n).map(|i| i == n / 2).collect();
+        let mut h = Harness::builder()
+            .with_context_setup(theme::apply)
+            .with_size(egui::vec2(600., 500.))
+            .build_ui(move |ui| {
+                let series = [Series {
+                    name: "View",
+                    values: &values,
+                }];
+                bare(
+                    ui,
+                    &Plot {
+                        name: "Dense",
+                        xs: &xs,
+                        ticks: &[],
+                        bounds: None,
+                        series: &series,
+                        limits: &[],
+                        over: &over,
+                        chosen: None,
+                    },
+                );
+            });
+        h.run();
+        let rose = theme::ROSE();
+        let circles: Vec<_> = h
+            .output()
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                Shape::Circle(circle) => Some(circle.fill),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(circles.iter().filter(|fill| **fill == rose).count(), 1);
+        circles.len()
+    }
+    let (many, more) = (painted(5_000), painted(20_000));
+    assert!(many < 700 && more < 700, "{many} {more}");
+}
