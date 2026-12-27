@@ -1,5 +1,7 @@
 # Review of the panel abstraction (commit 04c1456)
 
+**Status: record** of 2026-12-17 · not updated
+
 Scope: `ui/src/shell.rs`, `model.rs`, `keys.rs`, `lib.rs`, `worker.rs`, the record-tab part of `inspector.rs`, the opening paths in `explorer.rs` and `suggest.rs`, and `ui/tests/record_tab.rs` and `persist.rs`. Read-only review by reading the code; I did not run a failing test for finding 1 (I was told not to edit `ui/`), so its confidence rests on the code alone.
 
 Overall: the split of `lib.rs` is clean, `TabId` and its serde form are sound for good input, and `PanelAction` is a fair replacement for the old Cells. The weak part is the record-tab state in the model: it is not reset where every other cache is.

@@ -1,5 +1,7 @@
 # Code review IT5: records read by object id, and the dependant index
 
+**Status: record** of 2026-12-15 · not updated
+
 Review of commit `42bdd87` ("Read records by object id and walk dependants with an index"), against its parent `4376708`. Targets: `Git::tree_entries` and `Batch::read_blob` (`src/git.rs`), `record::load` (`src/record.rs`), `dependants` (`src/retro.rs`), and its use in `src/evidence.rs`. The stated aim: behaviour for valid repositories must equal the old loader.
 
 ## Scope and method

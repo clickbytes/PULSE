@@ -1,5 +1,7 @@
 # Research debugger delivery log
 
+**Status: record** of 2026-12-18 · not updated
+
 Owner request of 2026-12-18 in Warsaw. Six-hour session, 2026-12-17 23:53 UTC to 2026-12-18 05:53 UTC. Work on branch `iter/research-debugger-20261218` based on `iter/it4-debt`. The two independent workers use Sol 6.2 low. The lead integrates, reviews and exercises the product. Human usability, release, merging and live providers remain separate from this work.
 
 ## Work graph

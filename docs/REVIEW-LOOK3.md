@@ -1,5 +1,7 @@
 # Review of look round 3 (commits 1823e69, 09e22a5, a010261)
 
+**Status: record** of 2026-12-17 · not updated
+
 Scope: `git diff c8147ba HEAD` for `ui/` and `tools/`, checked against the sections "Specyfikacja docelowa", "Fala 1" and "Fala 2" of the round-3 plan. Visual checks on `ui/tests/snapshots/*.png` (palette, gallery, window_c0013, window_queue_selected, window_suggest, window_help, window_projects, window_narrow, window_wide, window_relations_c0013, window_history_c0012, window_retro_c0012) and on the real-window capture `windows-c0013.png`; 300% nearest-neighbour crops of the header, the Inspector head, the Queue rows and the Explorer top. Old snapshots were compared through `git show c8147ba:...`. I did not run the test suite and did not edit source. `cargo clippy -p pulse-ui --all-targets -- -D warnings` is clean (exit 0; the only output is the NTFS hard-link cache warning).
 
 Overall: the system is in. One id style, Lucide icons at a 1.5 px stroke, four type sizes, neutral surfaces and status colours that stay on statuses all hold on screen. The faults are a few violet leftovers, one surface rule that was not implemented as specified, a regression in the Inspector layout, and fragile or leftover code around the icon and tab helpers.

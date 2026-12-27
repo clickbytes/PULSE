@@ -1,67 +1,69 @@
 # Open items register
 
-## Current open items (2026-12-18, after the merge to `main` in PR #12)
+**Status: current** · checked against the code 2026-12-27
 
-This section is the live list. The iteration-3 register below is kept as history. Its "open" rows are carried into this section. Each item has an owner: the owner of the project, a person's trial, or a wave of the work plan.
+Open work lives in the [GitHub issues](https://github.com/clickbytes/PULSE/issues); nothing new is added here. "Open, no issue" below means that no issue covers the item.
 
-The work plan has four waves. Two Sonnet agents do the work. The lead (Opus) reviews and merges each wave to `main` with a merge commit. Each wave needs a full local test run on Windows and the Linux suite in Docker. GitHub Actions comes back once it is unlocked (O15).
+## Items of 2026-12-18, state on 2026-12-27
+
+The list was made after the merge to `main` in PR #12. It planned waves of work by two Sonnet agents and a lead, and carried the "open" rows of the iteration-3 register below.
 
 ### Waiting for the owner or a person
 
-| Item | What | Where |
-|---|---|---|
-| O2 / IT2-X6 | A person walks the window by keyboard and pointer | OWNER-DECISIONS.md |
-| O3 to O11, O15 to O18 | Owner decisions: CI billing, saving drafts into a project, start view, chip text | OWNER-DECISIONS.md |
-| D10, D11, D12 | Corpus for the field exercise; data envelope and shared clock (A06); providers (M3 to M6) | DECISIONS.md |
-| Field exercise | Two publications, A-02 and signed checks, timed against the current workflow | RESEARCH-FIELD-PL.md |
-| A15, A16 | Physical scaling at 125 to 200% on Windows and Linux; the full journey on the owner's material | TRACEABILITY.md |
+| Item | What | Where | State on 2026-12-27 |
+|---|---|---|---|
+| O2 / IT2-X6 | A person walks the window by keyboard and pointer | OWNER-DECISIONS.md | Open, no issue. |
+| O3 to O11, O15 to O18 | Owner decisions: CI billing, saving drafts into a project, start view, chip text | OWNER-DECISIONS.md | State of each: [OWNER-DECISIONS.md](OWNER-DECISIONS.md). |
+| D10, D11, D12 | Corpus for the field exercise; data envelope and shared clock (A06); providers (M3 to M6) | DECISIONS.md | Open, no issue. |
+| Field exercise | Two publications, A-02 and signed checks, timed against the current workflow | RESEARCH-FIELD-PL.md | Open, no issue. |
+| A15, A16 | Physical scaling at 125 to 200% on Windows and Linux; the full journey on the owner's material | TRACEABILITY.md | Open, no issue. |
 
 ### Wave 1: debt and P0 (branch `iter/wave-1-debt-p0`)
 
-| ID | What | Agent |
-|---|---|---|
-| U01, U02 | Action target: focus, row selection and active record tab kept apart. Preview vs Open in tab. | A, closed: d1b1427. U01 already held; three tests now pin it (active tab vs selected row, J/K only in the focused list, after a project switch). U02: a double click on a Queue row opens the record tab. |
-| U05, U06 | Readable full text, visible focus apart from selection, Esc returns focus, narrow and wide proportions | A, closed: d1b1427. The preview shows the whole title and statement. Esc, the narrow Explorer and the split restore were already right and are now pinned. Not done: an icon beside the status word (status is already text). Focus vs selection is drawn, so only the snapshots cover it. |
-| LOOK-QUEUE-NAME | The Queue tab's accessible name reads "Queue 11" | A, closed: d1b1427. It reads "Queue, 11 records"; the active tab is marked selected. |
-| GRAPH-ZOOM, GRAPH-EDGES | Zoom does not re-centre; edges can pass under node labels | A, closed: c50598c. Zoom keeps the centre node in place; edges bend round other nodes' labels. The review pass (084ba83) added vertical crossings, node discs and label chips clear of nodes. |
-| IT2-N5-N6 | GUI wording for a rewritten history vs a different repository | A, closed without change: the classic window never calls `state::reopen`; only the CLI reports these two cases (`src/state.rs`). |
-| CI-LINUX-FLAKES, LOOK3-BUSY | Log slow frames around control commands; trace attack test 29; choose between moving SetRevision's read to the worker and retrying | B, d903d77. Not reproduced: 6 real-window runs (3 Windows, 3 Xvfb) had no frame over 100 ms. Test 29 most likely met a connection test 27 had not yet released; it now retries a busy first answer and counts answers by kind. SetRevision stays on the UI thread. The window now logs slow frames and late or busy requests, so the next CI failure shows which case it was. Open until CI runs again (O15). |
-| IT3-S8, IT4-N2-N4, IT2-N4 | Missing tests: drop `Git` before removing a folder; `since` windows; clones sharing a cursor | B, closed: dd83177 (five tests in `tests/gaps.rs`; S8 fails with Windows error 32 when one clone leaks). |
-| DRAFT-PERSIST | A claim draft survives restart, kept in the window's state file, never in a research repository | B, closed: 56e0c12. Versioned; the pin is re-frozen and kept only on an equal hash; problems are named and no substitute is chosen. |
-| FOCUS-SOLUTION | Focus after Back from an experiment, scroll offset per view, pager focus at high scaling (RESEARCH-NEXT section 2) | B, closed: ff58c20. None reproduced; three tests pin the right behaviour. |
-| SELF-BASIS | An assessment resting on itself, an earlier revision and a cycle across repositories (RESEARCH-GAPS) | B, closed: 69051f0. Already handled by `circular_basis`; three tests pin it. |
-| UI3-K6, LOCAL-WIN-RUNS, CLOSE-SLOW | Ten off-screen real-window runs on an idle machine, exit codes recorded (2026-12-18, at ecfd4ff). Nine runs were clean: walkthrough 16/16, attack 20/20, closed with exit 0 in 27 to 29 s. In run 2 the end check found a window of the process on screen at 130,130 (993×519). That was the console window: the debug build is a console program, and `Start-Process` without `-NoNewWindow` gave it a visible console on the desktop in every run. `CloseMainWindow` then closed that console instead of the PULSE window, giving exit 0xC000013A (STATUS_CONTROL_C_EXIT). This also explains the 0xC000013A exits and the early closes in LOCAL-WIN-RUNS. Fixed in 3248b6c: the window starts with `-NoNewWindow`, the check covers every visible window of the process (only winit's never-drawn helper window is skipped), and the script sends WM_CLOSE to the drawn window. Six runs after the fix were clean. Ten runs on the final code (a5c6ce0): run 6 found the off-screen window in the foreground at start; the check failed it and closed the window (DESKTOP-WINDOWS, fixed in 18772d8). Ten runs at 18772d8 (2026-12-18, 13:52 to 13:57) were all clean: walkthrough 16/16, attack 20/20, 27 s each, closed by WM_CLOSE with exit 0; foreground False and no-activate True at all 20 checks. | lead, closed |
-| MACHINE-RESETS | The lead's machine reset five times during the wave-1 gate (Kernel-Power 41 on 2026-12-16 15:42 and 2026-12-18 10:41, 11:36, 12:18, about 12:38; no bugcheck, no WHEA error). The last two came with a single compile at `-j 6` and `-j 4`. One reset corrupted the branch ref and three commits on the exFAT checkout; they were recovered from a clean clone and `git fsck` is clean. The owner reported the hardware checked on 2026-12-18. Since then: one heavy job at a time on the machine (a build lock in `%TEMP%`, `-j 4`, Docker `--cpus 4`, never beside a compile), push after each commit, and after any reset `git fsck` and stale locks first. | lead, watch |
-| SNAP-SUGGEST-FLAKE | Watch: keep the `.diff.png` and the log if it recurs | lead, closed: ecfd4ff. It recurred on 2026-12-18; the diff was only the text caret, which blinks with the clock. Test windows now draw it steadily; 3 of 3 runs passed after. |
-| SOLUTION-ACCESS-FLAKE | `keyboard_review_at_requested_window_sizes_and_scales` failed once in the parallel Linux run of PR #12 ("Run check was not rendered after the local worker completed", at 1366×768 and 1.5×). It passed 3 of 3 alone. | B, closed: c74e25b. The wait counted 400 frames, not time; it now waits for the label with a 60 s bound. 3 of 3 passed beside two other UI test binaries. |
-| REVIEW-WAVE1 | Independent read-only review of wave 1 (two reviewers, 2026-12-18). Confirmed and fixed: a restored draft lost at the next autosave after a refused draft-from-finding; one unreadable solution setting erased every saved draft; a source remap restored a draft with no notice; a double click on the lowest visible Queue row opened the row below; edge routing missed vertical crossings, gave up on one impassable label and cut through node discs; a bent edge's label sat under a node title; several tests passed without the behaviour they named; two docs said what the code does not. | lead, closed: 084ba83, db5f20e |
-| DRAFT-MULTIWINDOW | Two windows on one state file, or an older build beside a newer one, overwrite each other's saved drafts: the last save wins (docs/CLAIM-DRAFTS.md, "Not covered"). Options: merge the drafts on save, or keep drafts in a file of their own with a per-entry write. | wave 2 or 3, B |
-| SNAP-NOT-IN-CI | The window snapshots are local only (they need a GPU), so two went stale unseen after b807a99 (the Research solution button). Updated in ecfd4ff. Each wave's gate runs them and the lead looks at every changed image before updating it. | lead, process |
-| EXPLORER-SH3-9-LINUX | `the_records_section_says_it_is_reading_until_the_tree_arrives` failed 3 of 3 on Linux: the test assumed that the first frame has no tree. Fixed on PR #12: the test now checks both rules on every frame. | lead, closed |
-| DESKTOP-WINDOWS | Real-window runs showed windows on the owner's desktop and took their keys (Ctrl+Shift+O switched one to the solution view) and a console Ctrl+C. Fixed on PR #12: `PULSE_WINDOW_OFFSCREEN=1`, the default of `tools/windows_window.ps1` outside CI, with an off-screen check. The rule is in AGENTS.md. Reopened and fixed again on 2026-12-18: run 6 of ten found the off-screen window in the foreground at start. `Start-Process` passes no show command (STARTUPINFO flags 0x100), so winit's `SW_SHOWNOACTIVATE` stands; Windows can still activate a shown window when the active one closes or by Alt+Tab. The window now carries `WS_EX_NOACTIVATE` and `WS_EX_TOOLWINDOW`, set again at each frame because winit rewrites the extended style (ui/src/main.rs `keep_out_of_focus`), and the check fails a window without them. | lead, closed |
+| ID | What | Agent | State on 2026-12-27 |
+|---|---|---|---|
+| U01, U02 | Action target: focus, row selection and active record tab kept apart. Preview vs Open in tab. | A, closed: d1b1427. U01 already held; three tests now pin it (active tab vs selected row, J/K only in the focused list, after a project switch). U02: a double click on a Queue row opens the record tab. | Done (d1b1427). |
+| U05, U06 | Readable full text, visible focus apart from selection, Esc returns focus, narrow and wide proportions | A, closed: d1b1427. The preview shows the whole title and statement. Esc, the narrow Explorer and the split restore were already right and are now pinned. Not done: an icon beside the status word (status is already text). Focus vs selection is drawn, so only the snapshots cover it. | Done (d1b1427). The icon beside the status word: open, no issue. |
+| LOOK-QUEUE-NAME | The Queue tab's accessible name reads "Queue 11" | A, closed: d1b1427. It reads "Queue, 11 records"; the active tab is marked selected. | Done (d1b1427). |
+| GRAPH-ZOOM, GRAPH-EDGES | Zoom does not re-centre; edges can pass under node labels | A, closed: c50598c. Zoom keeps the centre node in place; edges bend round other nodes' labels. The review pass (084ba83) added vertical crossings, node discs and label chips clear of nodes. | Done (c50598c). |
+| IT2-N5-N6 | GUI wording for a rewritten history vs a different repository | A, closed without change: the classic window never calls `state::reopen`; only the CLI reports these two cases (`src/state.rs`). | Closed without change. |
+| CI-LINUX-FLAKES, LOOK3-BUSY | Log slow frames around control commands; trace attack test 29; choose between moving SetRevision's read to the worker and retrying | B, d903d77. Not reproduced: 6 real-window runs (3 Windows, 3 Xvfb) had no frame over 100 ms. Test 29 most likely met a connection test 27 had not yet released; it now retries a busy first answer and counts answers by kind. SetRevision stays on the UI thread. The window now logs slow frames and late or busy requests, so the next CI failure shows which case it was. Open until CI runs again (O15). | Open, no issue. Hosted CI still does not run (O15). |
+| IT3-S8, IT4-N2-N4, IT2-N4 | Missing tests: drop `Git` before removing a folder; `since` windows; clones sharing a cursor | B, closed: dd83177 (five tests in `tests/gaps.rs`; S8 fails with Windows error 32 when one clone leaks). | Done (dd83177). |
+| DRAFT-PERSIST | A claim draft survives restart, kept in the window's state file, never in a research repository | B, closed: 56e0c12. Versioned; the pin is re-frozen and kept only on an equal hash; problems are named and no substitute is chosen. | Done (56e0c12). |
+| FOCUS-SOLUTION | Focus after Back from an experiment, scroll offset per view, pager focus at high scaling (RESEARCH-NEXT section 2) | B, closed: ff58c20. None reproduced; three tests pin the right behaviour. | Done (ff58c20). |
+| SELF-BASIS | An assessment resting on itself, an earlier revision and a cycle across repositories (RESEARCH-GAPS) | B, closed: 69051f0. Already handled by `circular_basis`; three tests pin it. | Done (69051f0). |
+| UI3-K6, LOCAL-WIN-RUNS, CLOSE-SLOW | Ten off-screen real-window runs on an idle machine, exit codes recorded (2026-12-18, at ecfd4ff). Nine runs were clean: walkthrough 16/16, attack 20/20, closed with exit 0 in 27 to 29 s. In run 2 the end check found a window of the process on screen at 130,130 (993×519). That was the console window: the debug build is a console program, and `Start-Process` without `-NoNewWindow` gave it a visible console on the desktop in every run. `CloseMainWindow` then closed that console instead of the PULSE window, giving exit 0xC000013A (STATUS_CONTROL_C_EXIT). This also explains the 0xC000013A exits and the early closes in LOCAL-WIN-RUNS. Fixed in 3248b6c: the window starts with `-NoNewWindow`, the check covers every visible window of the process (only winit's never-drawn helper window is skipped), and the script sends WM_CLOSE to the drawn window. Six runs after the fix were clean. Ten runs on the final code (a5c6ce0): run 6 found the off-screen window in the foreground at start; the check failed it and closed the window (DESKTOP-WINDOWS, fixed in 18772d8). Ten runs at 18772d8 (2026-12-18, 13:52 to 13:57) were all clean: walkthrough 16/16, attack 20/20, 27 s each, closed by WM_CLOSE with exit 0; foreground False and no-activate True at all 20 checks. | lead, closed | Done. |
+| MACHINE-RESETS | The lead's machine reset five times during the wave-1 gate (Kernel-Power 41 on 2026-12-16 15:42 and 2026-12-18 10:41, 11:36, 12:18, about 12:38; no bugcheck, no WHEA error). The last two came with a single compile at `-j 6` and `-j 4`. One reset corrupted the branch ref and three commits on the exFAT checkout; they were recovered from a clean clone and `git fsck` is clean. The owner reported the hardware checked on 2026-12-18. Since then: one heavy job at a time on the machine (a build lock in `%TEMP%`, `-j 4`, Docker `--cpus 4`, never beside a compile), push after each commit, and after any reset `git fsck` and stale locks first. | lead, watch | A watch note, no issue. |
+| SNAP-SUGGEST-FLAKE | Watch: keep the `.diff.png` and the log if it recurs | lead, closed: ecfd4ff. It recurred on 2026-12-18; the diff was only the text caret, which blinks with the clock. Test windows now draw it steadily; 3 of 3 runs passed after. | Done (ecfd4ff). |
+| SOLUTION-ACCESS-FLAKE | `keyboard_review_at_requested_window_sizes_and_scales` failed once in the parallel Linux run of PR #12 ("Run check was not rendered after the local worker completed", at 1366×768 and 1.5×). It passed 3 of 3 alone. | B, closed: c74e25b. The wait counted 400 frames, not time; it now waits for the label with a 60 s bound. 3 of 3 passed beside two other UI test binaries. | Done (c74e25b). |
+| REVIEW-WAVE1 | Independent read-only review of wave 1 (two reviewers, 2026-12-18). Confirmed and fixed: a restored draft lost at the next autosave after a refused draft-from-finding; one unreadable solution setting erased every saved draft; a source remap restored a draft with no notice; a double click on the lowest visible Queue row opened the row below; edge routing missed vertical crossings, gave up on one impassable label and cut through node discs; a bent edge's label sat under a node title; several tests passed without the behaviour they named; two docs said what the code does not. | lead, closed: 084ba83, db5f20e | Done (084ba83, db5f20e). |
+| DRAFT-MULTIWINDOW | Two windows on one state file, or an older build beside a newer one, overwrite each other's saved drafts: the last save wins (docs/CLAIM-DRAFTS.md, "Not covered"). Options: merge the drafts on save, or keep drafts in a file of their own with a per-entry write. | wave 2 or 3, B | Open, no issue. [CLAIM-DRAFTS.md](CLAIM-DRAFTS.md) states the limit. |
+| SNAP-NOT-IN-CI | The window snapshots are local only (they need a GPU), so two went stale unseen after b807a99 (the Research solution button). Updated in ecfd4ff. Each wave's gate runs them and the lead looks at every changed image before updating it. | lead, process | Still so: the pictures are drawn only on a computer with a GPU ([#43](https://github.com/clickbytes/PULSE/issues/43), `tools/ci.py`). |
+| EXPLORER-SH3-9-LINUX | `the_records_section_says_it_is_reading_until_the_tree_arrives` failed 3 of 3 on Linux: the test assumed that the first frame has no tree. Fixed on PR #12: the test now checks both rules on every frame. | lead, closed | Done. |
+| DESKTOP-WINDOWS | Real-window runs showed windows on the owner's desktop and took their keys (Ctrl+Shift+O switched one to the solution view) and a console Ctrl+C. Fixed on PR #12: `PULSE_WINDOW_OFFSCREEN=1`, the default of `tools/windows_window.ps1` outside CI, with an off-screen check. The rule is in AGENTS.md. Reopened and fixed again on 2026-12-18: run 6 of ten found the off-screen window in the foreground at start. `Start-Process` passes no show command (STARTUPINFO flags 0x100), so winit's `SW_SHOWNOACTIVATE` stands; Windows can still activate a shown window when the active one closes or by Alt+Tab. The window now carries `WS_EX_NOACTIVATE` and `WS_EX_TOOLWINDOW`, set again at each frame because winit rewrites the extended style (ui/src/main.rs `keep_out_of_focus`), and the check fails a window without them. | lead, closed | Done. |
 
 ### Wave 2: classic window P1
 
-| ID | What | Agent |
-|---|---|---|
-| U03 | Compare two revisions of one record side by side; record tabs pin a revision | A |
-| U04 | Back and Forward in the classic window; pinned tabs come back after restart; never substitute HEAD | A |
-| U09 / S6 | Ctrl+K over record bodies; the Queue filter gets its own field and Clear | A |
-| U07 / S5 | Start dialog actions kept apart; labs and a lab switcher | A |
-| U11 | Graph: edge description, an equivalent table, filters, hidden counts, cancel, keyboard cursor | B |
-| U08 | Project Overview (Queue stays the default view, O17) | B |
-| U10 | Record details by kind | B |
-| U12 | Data: line and residual plots beside the table in the solution view; Restore source series | B |
+| ID | What | Agent | State on 2026-12-27 |
+|---|---|---|---|
+| U03 | Compare two revisions of one record side by side; record tabs pin a revision | A | Open, no issue. The research window compares documents and claim wording; the window over a plain repository does not. |
+| U04 | Back and Forward in the classic window; pinned tabs come back after restart; never substitute HEAD | A | Open, no issue. The research window has Back and Forward and saved pins; record tabs of a plain repository share one revision. |
+| U09 / S6 | Ctrl+K over record bodies; the Queue filter gets its own field and Clear | A | Open, no issue. The search over a plain repository does not look in record bodies. |
+| U07 / S5 | Start dialog actions kept apart; labs and a lab switcher | A | The projects dialog of the new window: [#53](https://github.com/clickbytes/PULSE/issues/53). Labs and a lab switcher: open, no issue. |
+| U11 | Graph: edge description, an equivalent table, filters, hidden counts, cancel, keyboard cursor | B | Open, no issue. Partly: the research window has a graph with a table; the relations page of a plain repository has neither filters nor a table. |
+| U08 | Project Overview (Queue stays the default view, O17) | B | Done in the research window (project overview, c39a436). For a plain repository: open, no issue. |
+| U10 | Record details by kind | B | Done in the research window (Details for every kind). For a plain repository: open, no issue. |
+| U12 | Data: line and residual plots beside the table in the solution view; Restore source series | B | Done in the research window (`ui/src/solution/widgets/residuals.rs`, "Restore source series"). |
 
 ### Wave 3: research view gaps
 
-| ID | What | Agent |
-|---|---|---|
-| GAP-4 | One reconciled start-of-day list: challenges, addressed items, missing sources, pending responses | A |
-| A07-A08-UI | Graph, table and Inspector on one combined adversarial corpus | A |
-| GAP-3 | Question → protocol → runs → findings as a typed path | B |
-| JOURNAL-CUT | Label dependencies "at the cut"; a separate list of current obligations; count assessments apart from input edges | B |
-| A13-NATIVE | The native window with git, network, Dev and voice disabled, each unavailable operation named | B |
+| ID | What | Agent | State on 2026-12-27 |
+|---|---|---|---|
+| GAP-4 | One reconciled start-of-day list: challenges, addressed items, missing sources, pending responses | A | Open, no issue. Partly: the [research inbox](RESEARCH-INBOX.md) lists decisions, blocked and recorded rows from a store that a person opens. |
+| A07-A08-UI | Graph, table and Inspector on one combined adversarial corpus | A | Open, no issue. Partly: [graph and table](GRAPH-WINDOW-SCALE.md) cover one mixed set; the large case is tested on the index only ([TRACEABILITY.md](TRACEABILITY.md)). |
+| GAP-3 | Question → protocol → runs → findings as a typed path | B | Open, no issue. Partly: [experiment lineage](EXPERIMENT-LINEAGE.md) and [declared history](EXPERIMENT-HISTORY.md). |
+| JOURNAL-CUT | Label dependencies "at the cut"; a separate list of current obligations; count assessments apart from input edges | B | Open, no issue. No list of current obligations found in the window. |
+| A13-NATIVE | The native window with git, network, Dev and voice disabled, each unavailable operation named | B | Open, no issue. A13 is partial ([TRACEABILITY.md](TRACEABILITY.md)). |
 
 ### Deferred by decision (no work due)
 

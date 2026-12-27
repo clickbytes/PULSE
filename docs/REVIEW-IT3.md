@@ -1,14 +1,16 @@
 # Code review IT3: shared reader, inbox, retrospective answer, workspace diverged rows
 
+**Status: record** of 2026-12-15 · not updated
+
 Third pass. It targets the code added since `REVIEW-IT2.md`: the shared `cat-file --batch` reader and `Batch::list` in `src/git.rs`, the `changes_of` cache, `src/inbox.rs`, `src/retro.rs`, and the diverged rows of `src/workspace.rs`.
 
 ## Scope and method
 
 - Reviewed commit: `404e1fb` for the committed code. Its `src/` was exported with `git archive` to the scratch directory and built there with `cargo build --release --offline` (separate target directory, no file under `src/` or `tests/` touched).
 - HEAD moved while the review ran: `040ea5f` (docs and usage text), then `4adcd1c` (adds registry claims to `inbox`, RA14, opt-in). I re-ran the registry and inbox cases against `4adcd1c` (scratch build). A working-tree edit to `src/inbox.rs` by another session was present at 15:00 and is not reviewed here.
-- Fixtures: git repositories built under `<scratch>/it3/t/`, never inside `D:\Git`. Windows cannot hold file names with a newline or a colon, so those names were added with `git update-index` (with `core.protectNTFS=false`), not as files.
+- Fixtures: git repositories built under `<scratch>/it3/t/`, never inside `<lab>`. Windows cannot hold file names with a newline or a colon, so those names were added with `git update-index` (with `core.protectNTFS=false`), not as files.
 - Library probes: a scratch crate (`<scratch>/it3/probe`) depends on the scratch copy of `404e1fb` and calls `Git`, `Batch`, `changes_of`, `tags` directly. It does not link to `src/`.
-- Workspace comparison: `pulse workspace D:/Git --no-status` against `tools/oracle_workspace.py` at D:/Git HEAD `2da1fce`, with the split counts compared in a scratch script.
+- Workspace comparison: `pulse workspace <lab> --no-status` against `tools/oracle_workspace.py` at <lab> HEAD `2da1fce`, with the split counts compared in a scratch script.
 - Tags: **[run]** = reproduced by running (pulse, git, or a probe); **[read]** = by reading the code only.
 - Severity: **bug** = wrong output or broken contract, reproduced; **risk** = a case that needs a decision, or a divergence that is not yet reached by a normal input; **nit** = cosmetic or small.
 
@@ -105,7 +107,7 @@ Third pass. It targets the code added since `REVIEW-IT2.md`: the shared `cat-fil
 - Not changed here (scope: review files only). Two gaps in the oracle that `docs/WORKSPACE-ORACLE.md` does not mention:
   1. It checks only that `<path>/.git` exists and then runs `git -C <path> rev-parse HEAD`. For an empty `.git` directory this gives the enclosing repository's HEAD (same as S1).
   2. For a `.git` file that points nowhere (`gitdir: ../nowhere`) its `rev-parse` fails, and the whole run stops with an error instead of classifying the row `not checked out`. Pulse classifies it correctly [run].
-- The conclusion in `WORKSPACE-ORACLE.md` (5 rows differ only in `commits_between`) still holds for the real D:/Git workspace, where no submodule folder has these shapes. Fix: check `rev-parse --show-toplevel` against the folder, and catch `rev-parse` failure as `not checked out`.
+- The conclusion in `WORKSPACE-ORACLE.md` (5 rows differ only in `commits_between`) still holds for the real <lab> workspace, where no submodule folder has these shapes. Fix: check `rev-parse --show-toplevel` against the folder, and catch `rev-parse` failure as `not checked out`.
 
 ### S12 - `retro` reads the same snapshot more than once (nit)
 
@@ -126,7 +128,7 @@ Third pass. It targets the code added since `REVIEW-IT2.md`: the shared `cat-fil
 - [run] Amend: `changes_of("HEAD")` after `commit --amend` answers for the new commit (new key). A live reader reads the old commit before pruning. After `reflog expire` and `gc --prune=now`, reading the old commit errors (`not a tree object`) and reading HEAD works.
 - [run] Eight threads sharing clones of one `Git` value made 1600 correct reads. A 64 MiB blob was read correctly in 111 ms. The reader is restarted after an error (no leaked state).
 - [run] `tags()`: a nested annotated tag (`v1-of-tag` on `v1`) is listed; a tag on a tree is left out.
-- [run] Workspace diverged rows (`commits_only_in_head` / `commits_only_in_pin`) match the oracle for all five diverged submodules of D:/Git: `astrophysics/quasars` 1/3, `origins/fate-of-carbon` 2/20, `origins/recurrent-abiogenesis-supplement` 8/9, `physics/dessert` 21/2, `physics/mass-confusion` 51/9. The ahead and behind rows give `null` in the new fields, as intended. The oracle and pulse agree on the other fields of all 47 rows.
+- [run] Workspace diverged rows (`commits_only_in_head` / `commits_only_in_pin`) match the oracle for all five diverged submodules of <lab>: `astrophysics/quasars` 1/3, `origins/fate-of-carbon` 2/20, `origins/recurrent-abiogenesis-supplement` 8/9, `physics/dessert` 21/2, `physics/mass-confusion` 51/9. The ahead and behind rows give `null` in the new fields, as intended. The oracle and pulse agree on the other fields of all 47 rows.
 - [run] Workspace: a `.git` file that points nowhere gives `not checked out`. A pin missing from a checked-out repository gives `pin not available locally`.
 - [run] Inbox: `blocked_by` a missing record gives `waiting_on` with that id and `ready: false`. `needs: [author]` and `needs: author` both count.
 - [run] Retro: an id absent at both revisions gives `present: false`, no error, no corrections. An id absent at `now` (after rename) gives `current.present: false`.

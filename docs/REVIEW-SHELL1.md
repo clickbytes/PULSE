@@ -1,11 +1,13 @@
 # Review of 4f60a6e: start dialog over the project list (SH1)
 
+**Status: record** of 2026-12-16 · not updated
+
 Scope: `git show 4f60a6e`, checked against docs/SHELL.md sections 3 and 4 and D40 in docs/DECISIONS.md. The committed sources were exported with `git archive` into a scratch copy, so the shared tree and the lead's working-tree edits were not read or changed. Budget: 30 minutes.
 
 Runs (scratch copy at commit 4f60a6e, debug build, CARGO_TARGET_DIR under the scratchpad):
 - `cargo test -p pulse --test projects`: 17 passed.
 - `cargo test -p pulse-ui --test projects_dialog`: 2 passed.
-- Scratch checks, not added to the tree: `C:/Users/ppotepa/AppData/Local/Temp/claude/s/643139544036/scratchpad/r1-4f60/ui/tests/sh1_scratch.rs` (A1 to A5) and `C:/Users/ppotepa/AppData/Local/Temp/claude/s/643139544036/scratchpad/r1-4f60/tests/sh1_scratch_core.rs` (S1 to S4). Logs: `.../scratchpad/r1-sh1-scratch.log` and `.../scratchpad/r1-sh1-core.log`.
+- Scratch checks, not added to the tree: `<scratch>/r1-4f60/ui/tests/sh1_scratch.rs` (A1 to A5) and `<scratch>/r1-4f60/tests/sh1_scratch_core.rs` (S1 to S4). Logs: `.../scratchpad/r1-sh1-scratch.log` and `.../scratchpad/r1-sh1-core.log`.
 
 Line references are to the committed files: `src/projects.rs`, `ui/src/lib.rs`, `ui/src/panels.rs`.
 

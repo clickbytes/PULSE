@@ -1,6 +1,8 @@
 # Iteration 2 plan: the first read-only window (M2 vertical slice)
 
-Status: **proposed**, written 2026-12-15 by the lead after iteration 1. Budget: **3 hours of wall time**.
+**Status: plan** · done: the tasks and the first window ([iteration log](ITERATIONS.md)); left: a person has not walked the window by keyboard (X6), no issue
+
+Written 2026-12-15 by the lead after iteration 1. Budget: **3 hours of wall time**.
 Team: lead (Opus) + one implementation worker (Sonnet) + one checking worker (Haiku).
 Branch: `iter/it2-m2-ui`, based on `iter/it1-wp6-relations` (PR #4). Nothing is merged by agents.
 
@@ -23,7 +25,7 @@ traces to a test that compares it with an independent oracle.
 
 | ID | Criterion | Evidence |
 |---|---|---|
-| X1 | `cargo run -p pulse-ui --release -- D:\Git\origins\half-life-3` opens a window with Queue, Inspector, Evidence and History tabs | lead's manual run + kittest smoke test |
+| X1 | `cargo run -p pulse-ui --release -- <lab>\origins\half-life-3` opens a window with Queue, Inspector, Evidence and History tabs | lead's manual run + kittest smoke test |
 | X2 | The queue lists the 11 records of RA13 in the documented order; filters `needs author` (2) and `ready only` work | view tests against `expected_view.json` |
 | X3 | Selecting C-0013 shows support S-0001, S-0003, S-0006, S-0007 and, for S-0001, also C-0006, C-0014, C-0016 | view tests against RA16 edges |
 | X4 | Revision picker set to `9444f6d^` shows C-0012 as `reported`, and the correction to `withdrawn` is shown as a distinct overlay, not a replacement | view test (RA12) + snapshot |
@@ -52,7 +54,7 @@ selections, cursors, from now on UI layout) is one JSON file.
 
 ### 1.2 Repository facts
 
-- `D:\Git\PULSE`, public `clickbytes/PULSE`. Rust 1.99 on this machine, edition 2021.
+- `<checkout>`, public `clickbytes/PULSE`. Rust 1.99 on this machine, edition 2021.
 - Open PR chain, none merged: #1 plan → #2 core → #3 LAMB submodule → #4 iteration 1 → (#5 this).
 - Core crate `pulse` (lib + `pulse` binary). Dependencies: `sha2`, `toml`, `serde_json`; dev `tempfile`.
 - Modules in `src/`: `git` (git CLI adapter, shared `cat-file --batch` reader), `record` (load
@@ -75,14 +77,14 @@ pulse::state::State::open(path) / capture / reopen / compare
 ```
 cargo fmt; cargo clippy --all-targets -- -D warnings
 cargo test                                                   # core
-$env:PULSE_TIME_MATTERS="D:\Git\physics\time-matters"; cargo test   # + opt-in real registry tests
+$env:PULSE_TIME_MATTERS="<lab>\physics\time-matters"; cargo test   # + opt-in real registry tests
 py -3 -B tools/verify.py        # handoff baseline and doc links; must print PASS
 py -3 -B tools/oracle_real.py; py -3 -B tools/oracle_inbox.py   # must leave fixtures/ unchanged
 ```
 
 Real data: bundles in `fixtures/real/*.bundle` (half-life-3 at `dfb5cec4`, pinned; tests clone them
-with `tests/support/mod.rs::bundle`). Live checkouts for manual runs: `D:\Git\origins\half-life-3`,
-`D:\Git\origins\fate-of-carbon`, `D:\Git\physics\time-matters`.
+with `tests/support/mod.rs::bundle`). Live checkouts for manual runs: `<lab>\origins\half-life-3`,
+`<lab>\origins\fate-of-carbon`, `<lab>\physics\time-matters`.
 
 ### 1.4 Known numbers the window must reproduce (from oracles)
 
@@ -95,8 +97,8 @@ with `tests/support/mod.rs::bundle`). Live checkouts for manual runs: `D:\Git\or
 
 ### 1.5 Rules every agent follows (from `AGENTS.md` and the lab rules)
 
-1. Read-only on research repositories. Write only inside `D:\Git\PULSE` and the scratchpad
-   `C:\Users\ppotepa\AppData\Local\Temp\claude\s\643139544036\scratchpad`.
+1. Read-only on research repositories. Write only inside `<checkout>` and the scratchpad
+   `<scratch>`.
 2. Do not change `prototypes/`, `archive/`, baseline fixtures, or expected files to make a test pass.
 3. Do not claim something works on a platform or in a window without having run it. Write what you
    ran and what you saw. "Not run" is an acceptable answer; a guess is not.

@@ -1,6 +1,8 @@
 # Plan · PULSE on real research repositories
 
-**Status:** accepted by the owner 2026-12-15; WP0 to WP5 are implemented (see [the report](IMPLEMENTATION-REPORT.md)). It revises the first scope in [INITIAL_AGENT.md](../prompts/INITIAL_AGENT.md) after the owner chose real repositories as the first targets. The synthetic fixtures stay as the contract layer. Nothing here is implemented yet.
+**Status: plan** · done: WP0 to WP6; left: nothing
+
+Accepted by the owner 2026-12-15; see [the report](IMPLEMENTATION-REPORT.md). It revises the first scope in [INITIAL_AGENT.md](../prompts/INITIAL_AGENT.md) after the owner chose real repositories as the first targets. The synthetic fixtures stay as the contract layer.
 
 ## Question
 

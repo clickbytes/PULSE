@@ -1,12 +1,14 @@
 # Security review UI3: the control channel (ui/src/control.rs, flags in ui/src/main.rs)
 
+**Status: record** of 2026-12-15 · not updated
+
 Reviewer: independent security pass against `docs/CONTROL-CHANNEL.md` (decisions 1 to 4 included). Read-only with respect to `ui/`: nothing in `ui/` was changed and nothing was committed.
 
 ## Scope and method
 
 - Snapshot: HEAD `b20c612` (C3 is in `11e6097`; the working tree at the time had no changes under `ui/`).
 - Read: all of `ui/src/control.rs` (822 lines), `ui/src/main.rs` (62 lines), the parts of `ui/src/lib.rs` that call the channel (`start_control`, `flush_deferred`, the drain loop at lines 835 to 857), `src/git.rs:70` (revision guard), and `docs/CONTROL-CHANNEL.md` sections 2, 5 to 9, 13 and the decision log.
-- Live check: release build `cargo build -p pulse-ui --release` (ok, 12.8 s). Window started on `D:\Git\origins\half-life-3` with `--control 0 --control-token-file <scratch>\c4\token --control-write-root <scratch>\c4\shots --state <scratch>\c4\state.json`. Scratch folder: `C:/Users/ppotepa/AppData/Local/Temp/claude/s/643139544036/scratchpad/c4/`. Probe script: `.../c4/probe.py` (stdlib, outside the repository).
+- Live check: release build `cargo build -p pulse-ui --release` (ok, 12.8 s). Window started on `<lab>\origins\half-life-3` with `--control 0 --control-token-file <scratch>\c4\token --control-write-root <scratch>\c4\shots --state <scratch>\c4\state.json`. Scratch folder: `<scratch>/c4/`. Probe script: `.../c4/probe.py` (stdlib, outside the repository).
 - Client: `tools/control_client.py attack` and `walkthrough --write-root`, plus the probe script. `tools/control_client.py` was also changed (tests 37 to 39 made start-condition-aware; see Notes).
 - Tags: **[run]** = reproduced on the live window; **[read]** = from the code only.
 - Severity: **bug** = a reproduced wrong behaviour or an unexplained failure; **risk** = a divergence from the spec or a weakness with a plausible trigger; **nit** = small or cosmetic.
@@ -66,7 +68,7 @@ Reviewer: independent security pass against `docs/CONTROL-CHANNEL.md` (decisions
 ## Report
 
 - Task: C4, independent security review of the control channel, with the live check (steps 1 to 5 of the brief).
-- Commit or files: `docs/REVIEW-UI3.md` (new); `tools/control_client.py` (tests 37 to 39 start-condition-aware). Nothing committed. Nothing under `ui/` changed. Scratch files under `C:/Users/ppotepa/AppData/Local/Temp/claude/s/643139544036/scratchpad/c4/`.
+- Commit or files: `docs/REVIEW-UI3.md` (new); `tools/control_client.py` (tests 37 to 39 start-condition-aware). Nothing committed. Nothing under `ui/` changed. Scratch files under `<scratch>/c4/`.
 - Ran: `cargo build -p pulse-ui --release` (ok); the window on half-life-3 with the four scratch flags, and fresh windows for the no-root case and a second root window (ports in the notes above); `tools/control_client.py attack` (root window: 20 PASS, 3 SKIP; no-root window: 21 PASS); `tools/control_client.py walkthrough --write-root` (16 of 16 PASS); a stdlib probe for the path rules and auth order; refused start cases (bind addresses, token path in a new write root); a second window on the same token path; token search in all outputs and logs (not found); `--dry-run attack` (exit 0).
 - Result: no confirmed security bug in the token, bind or limit code. Risks: K1 (reserved names accepted, reproduced), K2 (auth after parse, reproduced), K3, K4 (read only), K5 (reproduced ACL inheritance), K6 (window process gone with no stderr, probably an outside kill, not proven). Nits: K7 to K11. The channel's main promises hold in the runs: loopback only, token never logged, auth delay and close, path refusals.
 - Saw: K1 (seven reserved-name variants accepted and written as files); K2 (token-less lines get no delay); K6 (windows gone with no stderr; an unrelated pulse-ui.exe running at the same time); K5 (the token file inherits a folder ACL with about 20 SIDs and Modify).
@@ -102,7 +104,7 @@ Run 19:36 to 19:41, by the reviewer. Windows: scratch folder `c5` (window pid 71
 - Attack, window c5, run 1 and run 2: 15 PASS, 2 SKIP (14, 28), 1 SKIP (37: write root set, not applicable), and FAIL on tests 29, 31, 32, 33 and 34 in both runs. The failures are "no answer" (29, 32) and "busy" (31, 33, 34), which suggests the connection slots were not free after test 29. Not root-caused.
 - Attack, window b: run 1 FAIL on test 27 (the ninth connection got no answer, closed=true, not busy); run 2 FAIL on 29, 31, 32, 33, 34; run 3 20 PASS. So the failures are intermittent, not tied to one run.
 - Walkthrough on window c5 (`--write-root`): 16 of 16 steps PASS; screenshots written for steps 9 and 16.
-- Screenshot of C-0013: `select` applied; state shows selected C-0013; PNG at `C:\Users\ppotepa\AppData\Local\Temp\claude\s\643139544036\scratchpad\c5\shots\c0013.png` (207418 bytes). The image shows the Inspector for C-0013 and the queue with 8 shown of 8 (filters on from the walkthrough).
+- Screenshot of C-0013: `select` applied; state shows selected C-0013; PNG at `<scratch>\c5\shots\c0013.png` (207418 bytes). The image shows the Inspector for C-0013 and the queue with 8 shown of 8 (filters on from the walkthrough).
 
 New finding (K12, risk, run): when the connection limit is reached, `accept_loop` writes the `busy` line and drops the socket without reading the client's request (`ui/src/control.rs`, the busy branch). If the client's bytes are unread on close, Windows can send a reset, and the client sees no answer. Test 27 showed this once (window b, run 1). Expected: write `busy`, then shut down the write side and drain briefly, as `serve` does. The same reasoning may explain the "no answer" on request 201 in test 29 (the refusal path also closes after reading), but that is not confirmed.
 

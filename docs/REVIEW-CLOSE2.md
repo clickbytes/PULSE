@@ -1,5 +1,7 @@
 # Fact check of today's documents (REVIEW-CLOSE2)
 
+**Status: record** of 2026-12-15 · not updated
+
 Date: 2026-12-15. Checked at HEAD `0d71233` on branch `iter/it3-closing` (the status snapshot said `eae082b`; HEAD had moved to `0d71233` before the check ran). Reviewer: independent fact check, iteration 3, budget 30 minutes. Each claim is marked true, false, partly true, or cannot verify, with the evidence. Paths are relative to the repository root. No commits were made, and no file other than this one was written in the shared tree.
 
 Scope: `README.md` (paragraph and table rows changed in `1333c92`), `docs/ARCHITECTURE.md` ("As built"), `docs/OWNER-DECISIONS.md` (all), `docs/ACCEPTANCE.md` (status paragraph), `docs/IMPLEMENTATION-REPORT.md` ("Later" note), `docs/DECISIONS.md` (D24 to D38), `docs/ITERATIONS.md` (iteration-3 section), plus `docs/OPEN-ITEMS.md` counts, which the iteration-3 section cites.
@@ -11,7 +13,7 @@ Scope: `README.md` (paragraph and table rows changed in `1333c92`), `docs/ARCHIT
 | 1 | `gh pr list --repo clickbytes/PULSE --state all` | Six PRs, all OPEN, all MERGEABLE. #5 and #6 are drafts. Bases: #1 main, #2 docs/real-repo-plan, #3 feat/m0-m1-real-repos, #4 feat/lamb-submodule, #5 iter/it1-wp6-relations, #6 iter/it2-m2-ui. |
 | 2 | `gh pr view N --json statusCheckRollup` for #1 to #6 | #2, #3, #4 and #5 have SUCCESS on ubuntu-latest and windows-latest (#5 also has `ui` on both). #1 and #6 report no checks. |
 | 3 | `gh run list` and `gh run view 49631178123` (failed run) | Each pushed commit from `2e78ba5` to `eae082b` (and `1333c92`) has a successful `ci` run, except `07bb1a5`. In `07bb1a5` the failing job is `ui (windows-latest)`, where `no_frame_waits_for_git ... FAILED`. The runs for `bfd2993` and `0d71233` were still in progress. |
-| 4 | `git archive HEAD` into the scratchpad, then `cargo test --workspace` with `CARGO_TARGET_DIR` in the scratchpad (`target-head`) | Exit 0. 197 tests passed, 0 failed, 1 ignored (`tests/control.rs`, 34 passed and 1 ignored). Log: `C:\Users\ppotepa\AppData\Local\Temp\claude\s\643139544036\scratchpad\head-test.log`. The root package has 117 tests at HEAD (10 unit and 107 integration). |
+| 4 | `git archive HEAD` into the scratchpad, then `cargo test --workspace` with `CARGO_TARGET_DIR` in the scratchpad (`target-head`) | Exit 0. 197 tests passed, 0 failed, 1 ignored (`tests/control.rs`, 34 passed and 1 ignored). Log: `<scratch>\head-test.log`. The root package has 117 tests at HEAD (10 unit and 107 integration). |
 | 5 | awk over the `docs/OPEN-ITEMS.md` table (56 rows, status in column 8, class in column 4) | 39 closed (37 closed, 1 closed under Xvfb, 1 closed as not reproduced), 17 open. Open by class: OPEN-BUG 0, OPEN-RISK 2, OPEN-NIT 2, ACTUALLY-FIXED 1, DEFERRED-BY-DECISION 12. All classes: 1 bug, 9 risk, 18 nit, 7 actually fixed, 21 deferred. |
 | 6 | Code and test reads (grep and `sed -n`) | Evidence cited per claim below. |
 | 7 | `curl https://crates.io/api/v1/crates/egui_dock` | HTTP 403 from this environment, so the latest release could not be checked. |
@@ -114,4 +116,4 @@ Caveat on the working tree: at the time of the check `docs/ITERATIONS.md` and `s
 - P1 to P3: add the `pulse::state` and open-path exceptions to ARCHITECTURE and D37, and say "read-only for the repository" in the README.
 - O1 should say that #5 and #6 are drafts, and that #6 targets `iter/it2-m2-ui`.
 - The ITERATIONS line "CI green at each pushed commit" needs a refresh once `bfd2993` and `0d71233` finish.
-- The scratch copy used for check 4 is under `C:\Users\ppotepa\AppData\Local\Temp\claude\s\643139544036\scratchpad\head-check`. No worktree was created.
+- The scratch copy used for check 4 is under `<scratch>\head-check`. No worktree was created.

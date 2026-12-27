@@ -1,5 +1,7 @@
 # Review of debt batch wave 1, worker B's part (commit d49519a)
 
+**Status: record** of 2026-12-17 · not updated
+
 Scope: `src/view.rs` and the one line in `src/registry.rs` (`#[derive(Debug)]` on `Claim`), `tests/view.rs` (module `graph_cache`), `ui/src/graph.rs` (`header_counts` and its unit test), `ui/tests/relations.rs`, and the additive icon API in `ui/src/widgets.rs` and `ui/src/icons.rs`. Items SH3-5, SH3-7 and SH3-10 (core).
 
 Independence limit: I did not write this code, but I worked beside it in the same batch (worker A of the same wave, same checkout, same model), and I wrote the other half of the commit. I read the committed state with `git show d49519a`. No code or test file was edited.

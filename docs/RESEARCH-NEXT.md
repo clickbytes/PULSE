@@ -1,5 +1,7 @@
 # Next research workflow slices
 
+**Status: record** of 2026-12-18 · not updated
+
 The solution can now reach a pinned observation, record a local verification and editorial decision, and reopen an exact handoff. The next work should make it easier to author the research question and to maintain orientation across long or interrupted investigations. This review covers the workflow adjacent to the existing lineage and inbox roadmap. It uses the original product and acceptance documents, the local Polish UX plan, current implementation and recorded test results. No new runtime or human measurements were taken. [Product](PRODUCT.md) · [UX](UX.md) · [Acceptance](ACCEPTANCE.md) · [Decisions](DECISIONS.md)
 
 ## 1. Author a new claim from an exact context

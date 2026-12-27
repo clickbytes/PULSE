@@ -1,5 +1,7 @@
 # REVIEW-CLOSE3: independent correctness review
 
+**Status: record** of 2026-12-16 · not updated
+
 Scope: the commits no review had covered yet.
 
 - 4a486f3 `src/git.rs`: `Head::Submodule`, `MAX_OBJECT`, `take`/`skip`, symlink mode 120000 in `tree_entries`.
@@ -13,7 +15,7 @@ Reviewed at HEAD 48dd6b8 on `iter/it3-closing`. Findings refer to the committed 
 Method, for the evidence labels:
 
 - Old binary: built from a worktree at 4a486f3 (`cargo build -p pulse`, `CARGO_TARGET_DIR` in the scratchpad). The worktree was removed after use.
-- HEAD binary: built from the shared tree with `--locked` after `cargo clean -p pulse`. A first attempt reused the worktree's artifacts (cargo saw the same package path and did not recompile), so it was discarded; the second build logged `Compiling pulse (D:\Git\PULSE)`. The two binaries have different SHA-256 values.
+- HEAD binary: built from the shared tree with `--locked` after `cargo clean -p pulse`. A first attempt reused the worktree's artifacts (cargo saw the same package path and did not recompile), so it was discarded; the second build logged `Compiling pulse (<checkout>)`. The two binaries have different SHA-256 values.
 - Fixtures: `fixtures/real/*.bundle` copied to the scratchpad and cloned into fresh repositories (`HEAD` set to `main`). Two annotated tags (`ann-1`, `ann-2`) were added to a scratch clone, never to a fixture. `fixtures/real/SHA256SUMS` checks OK for every line.
 
 ## Findings, most severe first

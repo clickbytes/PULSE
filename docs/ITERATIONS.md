@@ -1,5 +1,7 @@
 # Iteration log
 
+**Status: record** of 2026-12-15 to 2026-12-17 · earlier entries are not updated
+
 Working record of sustained iterations. Newest first. The plan for iteration 2 (first read-only window, 3 hours, lead + Sonnet + Haiku) is in `docs/PLAN-IT2.md`. Each entry has the question, the evidence and what it changed. Team: lead (integration, Rust, review, records) and one worker (independent Python oracles, then review). The worker never edits the same files as the lead.
 
 ## Iteration 3 · 2026-12-15 20:23 → (planned end 23:23): closing open topics

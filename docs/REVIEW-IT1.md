@@ -1,12 +1,14 @@
 # Code review IT1: the Rust package (src/, tests/)
 
+**Status: record** of 2026-12-15 · not updated
+
 Reviewer: independent pass over the Rust core, read-only with respect to `src/` and `tests/`.
 
 ## Scope and method
 
 - Snapshot: HEAD `ec46e25` plus uncommitted edits to `src/lib.rs`, `src/main.rs`, `src/relations.rs`, and the untracked `src/workspace.rs`. The source hashes were recorded before the review and the snapshot was copied and built unchanged. Another session changed `src/workspace.rs` after the snapshot; the findings were checked against the snapshot version.
 - Read: every module under `src/` and every test under `tests/`.
-- Run: a debug `pulse` binary built from that snapshot (`cargo build --offline`). Each case below ran against throwaway git repositories created under the scratch directory, never inside `D:\Git`.
+- Run: a debug `pulse` binary built from that snapshot (`cargo build --offline`). Each case below ran against throwaway git repositories created under the scratch directory, never inside `<lab>`.
 - Tags: **[run]** = reproduced by running the binary; **[read]** = reading only, not run.
 - Severity: **bug** = wrong output, panic or a broken contract, reproduced; **risk** = divergence or latent failure that needs a decision or an unusual input; **nit** = small or cosmetic.
 
