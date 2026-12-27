@@ -1,5 +1,7 @@
 # Identity, provenance and time
 
+**Status: plan** · done: scoped keys, pinned revisions and samples, time cuts, challenged claims and local checks; left: HQ records, probe and delivery records, `pulse://` links
+
 ## Rules for the first implementation
 
 1. A human alias such as C-017 is local to a project. Use stable IDs scoped by lab and project. A revision has an immutable identity. Renaming a folder, sorting rows or moving a branch must never change the target of an existing task.

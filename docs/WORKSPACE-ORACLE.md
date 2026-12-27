@@ -1,5 +1,7 @@
 # Workspace oracle: `pulse workspace` against independent git reads
 
+**Status: record** of 2026-12-15 · not updated
+
 Scope: an independent check of `pulse workspace D:/Git --no-status` (Task 3). The oracle is
 `tools/oracle_workspace.py` (Python stdlib, `py -3 -B`). It shares no code with the Rust crate.
 No file under `src/` or `tests/` was edited.

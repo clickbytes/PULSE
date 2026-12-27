@@ -1,5 +1,7 @@
 # Initial local implementation brief · PULSE M0–M1
 
+**Status: plan** · done: M0 and M1 (2026-12-15); left: nothing of this brief. The window came after it: [Architecture](../docs/ARCHITECTURE.md)
+
 You are implementing the first local, reproducible investigation in the current PULSE repository. Work autonomously through M0 and M1 only. Start by inspecting the repository and existing user changes. Respect AGENTS.md. Read README.md, docs/DOMAIN.md, contracts/README.md, docs/ACCEPTANCE.md and the two fixture manifests. Look at prototypes/PULSE_SEED.html for intent. Keep the prototype intact.
 
 ## Outcome

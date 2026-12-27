@@ -1,5 +1,7 @@
 # T1 stack spike: measurements (2026-12-15, Windows 10, Rust 1.99)
 
+**Status: record** of 2026-12-15 · not updated
+
 Stack: eframe 0.38.1 (`glow`, `default_fonts`, `accesskit`, `x11`, `wayland`; no default features),
 egui_dock 0.23.0 (`serde`), dev: egui_kittest 0.38.1 (no `wgpu`, no `snapshot`).
 Other resolved versions (Cargo.lock): egui 0.38.1, accesskit 0.25.2, kittest 0.5.0, winit 0.30.13,

@@ -1,5 +1,7 @@
 # Workbench v2 w Rust
 
+**Otwarte prace** są w [issues](https://github.com/clickbytes/PULSE/issues), nie w tym pliku: m.in. epik #67 (różnice między oknem a stanami makiety), epik #33 (zwykłe repozytorium w nowym oknie) i #76 (czytelny motyw i wzór strony). Numerowane listy niżej to plan prac w zapisanym brzmieniu.
+
 Makieta zawiera 41 stanów widoku i 9 scenariuszy. Poniżej jest 40 prac wdrożeniowych i 9 pozycji planowanych.
 
 [Audyt pokrycia makiety w Rust](docs/WORKBENCH-MOCKUP-GAPS-PL.md) zawiera status każdej pozycji, różnice w poszczególnych stanach, przebiegi odbiorowe i luki w komendach.
@@ -17,7 +19,7 @@ Makieta zawiera 41 stanów widoku i 9 scenariuszy. Poniżej jest 40 prac wdroże
 - **Sprawdzenie po epiku #25.** Pełny przebieg obu pakietów bez przerysowania obrazów: 1285 zaliczonych, 0 niezaliczonych, 22 pominięte. Wszystkie 50 obrazów okna przerysowane i obejrzane. Clippy z `-D warnings` i `cargo fmt --check` bez uwag, `tools/verify.py` PASS. `tools/layout_compare.py`: 2 z 234 miejsc różnią się o więcej niż 2 px (dwa rzędy kart dolnego panelu przy 1200 px, celowo), a miejsc, których nie da się porównać, jest 0 (przedtem 21). Dwa obrazy zależą od checkoutu (#41): obraz folderu pasuje w checkoucie w zwykłym miejscu repozytorium, obraz dziennika w checkoucie z plikami w LF.
 - **Poprawki po epiku #25 (2026-12-26).** Po „Check again” karty, których rzecz nadal jest w plikach, zostają w swojej kolejności z tą samą kartą na wierzchu; kartę, której rzecz zniknęła, okno zamyka i wymienia w jednym wierszu (#38). Karta porównania zamyka się zawsze, bo jej wynik pochodzi z poprzedniego odczytu. Węzeł mapy bez strony i linia do niego są szare, nie przyjmują kliknięcia ani fokusu i mówią dlaczego po najechaniu; węzły ze stroną mają kursor dłoni (#39). Po „Show later corrections” okno otwiera stronę z dziennikiem, także gdy na wierzchu jest karta, a Wstecz wraca do niej (#40). Dwa obrazy okna nie zależą już od checkoutu (#41), a sprawdzenia uruchamia jedno polecenie, `python tools/ci.py` (#43).
 - **Stany makiety ponownie (2026-12-26, #45).** Makieta narysowana od nowa i zestawiona z obrazami testów okna, oceniona surowiej niż dzień wcześniej: z 41 stanów pasuje 0, drobnie różni się 10, różni się 26, celowo inne są 3, bez obrazu 2. Ze 157 różnic 110 jest w oknie, 34 w teście rysującym obraz (pokazuje inną sytuację niż makieta), 10 w danych labu testowego, 3 są celowe. Stan po stanie: [audyt](docs/WORKBENCH-MOCKUP-GAPS-PL.md).
-- **Otwarte prace** są w issues, nie tutaj: epik #67 (dziewięć zadań, które zamykają różnice stanów) i epik #33 (zwykłe repozytorium w nowym oknie, dwanaście zadań; [analiza](docs/ONE-WINDOW-SIZING.md): 92 funkcje starego okna, 68 do przeniesienia, 19 już jest, 5 do porzucenia).
+- Inwentarz starego okna: [analiza](docs/ONE-WINDOW-SIZING.md), 92 funkcje, z tego 68 do przeniesienia, 19 już jest, 5 do porzucenia.
 
 ### Batch 1 · Przegląd laboratorium i projektu
 

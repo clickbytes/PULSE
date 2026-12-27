@@ -1,5 +1,7 @@
 # Integrations and authority
 
+**Status: plan** · done: local sample checks, local handoffs between studies and the [control channel](CONTROL-CHANNEL.md); left: a real agent CLI, LINKZ delivery, extensions, MCP and LAMB
+
 ## Agent execution
 
 Begin with one deterministic local executor, then one real CLI. Codex, Claude and Qwen are illustrative targets. Record capabilities per adapter and version. Distinguish agent turn, operating-system process, test result, data validity and scientific assessment. Show progress percentages only with a real denominator. State which evidence confirms completion.

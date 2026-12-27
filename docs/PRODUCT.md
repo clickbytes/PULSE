@@ -1,5 +1,7 @@
 # Product charter
 
+**Status: plan** · done: a local window and command line over research files; left: agent requests to outside tools, sharing between projects and the rest in the [issues](https://github.com/clickbytes/PULSE/issues)
+
 ## Purpose
 
 A researcher managing independent repositories, simulations and concurrent agent sessions needs to answer three questions quickly. What needs my decision? What exact evidence supports this conclusion? What changes if the evidence is revised?

@@ -1,5 +1,7 @@
 # Delivery order
 
+Open work is in the [issues](https://github.com/clickbytes/PULSE/issues), not in this file.
+
 Review numbers refer to past experiments or pending investigations. Milestones below are implementation gates, with no dates or implied completed work.
 
 | Gate | Deliverable | Exit evidence |
@@ -14,7 +16,7 @@ Review numbers refer to past experiments or pending investigations. Milestones b
 
 ## Research solution preview
 
-Follow the [acceptance matrix and evidence](docs/TRACEABILITY.md) and [iteration log](docs/RESEARCH-ITERATION.md) for the current work. The dated status below describes the earlier handoff.
+The [acceptance matrix and evidence](docs/TRACEABILITY.md) and the [iteration log](docs/RESEARCH-ITERATION.md) record how this preview was built.
 
 The [implementation guide and demo](docs/RESEARCH-SOLUTION-PL.md) cover the portable manifest, source snapshots and widget workspace in the [research-boilerplate plan](docs/PLAN-RESEARCH-SOLUTION-PL.md). The original dock retains a single active Git repository. The opt-in solution view aggregates read-only inputs. Next gate is a human walkthrough with two local mappings and independent replay.
 
@@ -37,7 +39,7 @@ These are partial implementation results. The milestone gates above still requir
 - **M2:** met in tests. A person's walkthrough (O2) is still open.
 - **M3 and M4:** local slices exist. These are a SQLite verification store, explicit assessments, an inbox and bounded local handoffs. M3 has no executor adapter. M4 has no live provider. Both wait for D12.
 - **M5 and M6:** not started. Windows is the only desktop where the window has been run. Linux has run only under Xvfb and in containers.
-- **Current work plan:** the waves in [OPEN-ITEMS.md](docs/OPEN-ITEMS.md).
+- **Work plan at that date:** the waves in [OPEN-ITEMS.md](docs/OPEN-ITEMS.md).
 
 ## Status on 2026-12-15 (after iteration 3)
 
@@ -48,9 +50,9 @@ These are partial implementation results. The milestone gates above still requir
 
 ## First targets on real repositories
 
-The proposed [real-repository plan](docs/PLAN-REAL-REPOS.md) applies M0 and M1 to three public CC0 repositories (time-matters-paradox-studies, half-life-3 and half-life-3-demo) before the GUI. The synthetic fixtures remain the contract layer.
+The [real-repository plan](docs/PLAN-REAL-REPOS.md) applied M0 and M1 to three public CC0 repositories (time-matters-paradox-studies, half-life-3 and half-life-3-demo) before the GUI; the [report](docs/IMPLEMENTATION-REPORT.md) records the result. The synthetic fixtures remain the contract layer.
 
-## Open research backlog
+## Research backlog of 2026-12-15
 
 - R06 — historical knowledge vs retrospective corrections, late evidence, withdrawal and changed assumptions.
 - R07 — compare existing UI with change-first landing view. Test discoverability and balanced graph summaries.

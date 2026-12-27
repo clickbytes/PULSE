@@ -1,12 +1,12 @@
 # Control channel (C3): threat model and test list
 
-Status: proposed, not implemented. Task C3 in section 11 of `docs/PLAN-IT2.md`. The channel is off by default. Nothing in this document is committed to code yet; the lead records the decision (D24) when accepted.
+**Status: current** · checked against the code 2026-12-27. The last three sections ("Lead's decisions", "Protocol answers", "Timing findings") are dated records.
 
-Sources: section 1.9 and section 9 of `docs/PLAN-IT2.md`, and the design inputs in the task message (token file with mode 0600, read and write roots). Section 1.9 does not say how PhotoCraft's protocol is built, so the PhotoCraft details here are the task's description, not checked against PhotoCraft's code. Nothing here copies PhotoCraft code (D22).
+The channel is in `ui/src/control.rs`; it is off by default and `--control PORT` turns it on. Its tests are in `ui/tests/control.rs`. It was task C3 of `docs/PLAN-IT2.md`. Nothing in it copies PhotoCraft code (D22).
 
 ## 1. Scope
 
-In scope: a single user on a Windows 10 workstation (CI runs Linux too, and the channel must behave the same way there), with the window running under that user's account.
+In scope: a single user on a Windows 10 workstation (Linux too, and the channel must behave the same way there), with the window running under that user's account.
 
 Assets:
 
@@ -28,7 +28,7 @@ Out of scope: a local administrator (who can read any file and any process memor
 
 Roots:
 
-- Read root: the repository the window was started with. No request can change it, and no request names a path to read.
+- Read root: the repository the window shows. No request can change it, and no request names a path to read.
 - Write root: the directory given by `--control-write-root <dir>` at start. Screenshots are written only inside it. With no write root, `screenshot` is refused.
 - State file: the path given at start (`--state`, or the default). Requests cannot name a path, so `capture` writes only there.
 - No operation takes a repository path, a state path, a token path or any other file path as input. Adding such an operation needs a new threat review before it is merged.
@@ -48,45 +48,38 @@ If a future transport is HTTP or WebSocket, it needs its own review, with Host a
 ## 4. Bind address and port
 
 - The bind address is `127.0.0.1`, fixed in code. The option takes a port number and nothing else. Any host text (`0.0.0.0`, an address, `localhost`, an IPv6 address, a name) is refused at start with exit code 2, before any window or listener exists. Names are never resolved.
-- Port `0` is allowed: the operating system picks a free port, and the window writes the chosen port into the token file.
+- Port `0` is allowed: the operating system picks a free port, and the window writes the chosen port into `control.port`, beside the token file.
 - The listener binds before the token file is written. If the bind fails, no token file is written.
 - Each accepted peer is checked: its address must be `127.0.0.1`. Anything else is closed at once. This is a second check on top of the bind.
-- Not verified here: whether `std::net::TcpListener::bind` on Windows sets `SO_REUSEADDR`, which would let a second bind take a port a live listener holds. Test 5 must confirm that a second bind fails on Windows, and the channel must refuse to start if it does not.
+- A second bind of a port that a live listener holds fails, and the window then runs without a channel (test 5).
 
 ## 5. Two windows that want the same port
 
 Two cases.
 
 - Same port: the second window's bind fails. It opens without a control channel and says so in the status bar ("control port N is in use; this window has no control channel"). It does not touch the token file, so the first window's token keeps working. Test 5.
-- Different ports, same token path: before writing the token file, the window reads the port the existing file names and tries to connect to it (without sending anything). If the connection succeeds, another control channel is live, and the second window refuses to replace the file. If the connection is refused, the file is stale (a crashed window), and it is replaced. Test 6 and test 7.
+- Different ports, same token path: before writing the token file, the window reads the port in `control.port` beside it and tries to connect to it (without sending anything). If the connection succeeds, another control channel is live, and the second window refuses to replace the file. If the connection is refused, the file is stale (a crashed window), and it is replaced. Test 6 and test 7.
 
 A stale file from a crash is never trusted for authentication. The next start writes a new token, so the old one stops working as soon as the new window is up.
 
 ## 6. The token
 
 - Length: 32 bytes from the operating system's random source, written as 64 lower-case hex characters. A new token is made for every start and is never reused.
-- Random source. Standard library has no documented random source for secrets. `std::collections::hash_map::RandomState` is seeded from the operating system but is not documented for this use, so it must not be used. Two options:
-  - (a) a documented dependency, the `getrandom` crate (small, widely used; Unix uses `getrandom(2)` or `/dev/urandom`, Windows uses `BCryptGenRandom`). AGENTS.md asks for a note on each dependency choice; this would need a row in the decision log.
-  - (b) no new dependency: a small module with one `extern "system"` call to `BCryptGenRandom` on Windows and a read of `/dev/urandom` on Unix. This adds the first `unsafe` block in the window crate, so it needs its own review and a test.
-  Recommendation: (a). The owner decides; the decision is recorded before code is written.
-- Comparison: a constant-time function `token_eq(a, b)`. It compares lengths first (the length is always 64 and is not secret), then folds the XOR of all bytes into one accumulator and reads it with `std::hint::black_box`. No `==` on tokens anywhere; a grep check in review. The token is never logged, never put in an error message, never put in a URL or query string.
+- Random source: the `getrandom` crate, in the window crate. The standard library has no documented random source for secrets.
+- Comparison: a constant-time function `token_eq(a, b)`. It compares lengths first (the length is always 64 and is not secret), then folds the XOR of all bytes into one accumulator and reads it with `std::hint::black_box`. No `==` on tokens anywhere (test 13). The token is never logged, never put in an error message, never put in a URL or query string.
 - Transport: a field `"token"` in the JSON envelope of every request. Cleartext on loopback. A local administrator can read it; that is out of scope.
 
 ## 7. The token file
 
 Unix (Linux CI, macOS):
 
-- Create with `OpenOptions::new().write(true).create_new(true).mode(0o600)`. `create_new` refuses a file or a symbolic link that is already there, so a planted link is not followed.
-- Write the token to a temporary name in the same directory, fsync it, and rename it over the target. The rename replaces a link at the target instead of following it.
+- Write the token to a temporary name in the same directory, created with `create_new` and mode `0600`; fsync it, and rename it over the target. The rename replaces a link at the target instead of following it.
 - Check the mode after creation (`0o600` exactly); if it differs, delete the file and refuse.
 - Refuse a token path whose parent directory is writable by others (mode with the group or other write bit, and no sticky bit).
 
-Windows (the Windows equivalent of 0600 is an access control list that grants only the current user). The standard library cannot set an access control list, and `std::fs::Permissions` only controls the read-only attribute, which is not a permission. Approximation with the standard library:
+Windows: there is no permission step (decision 2 below, D35). The default folder `%LOCALAPPDATA%\pulse\control\` inherits an access list limited to the user, SYSTEM and administrators. A token file elsewhere gets a warning at start. The write uses the same temporary file and rename.
 
-1. Write the file in `%LOCALAPPDATA%\pulse\` by default. The folder inherits the profile's permissions (the user, SYSTEM, Administrators), not other users.
-2. Run `%SystemRoot%\System32\icacls.exe` by its absolute path (not a `PATH` lookup), through `std::process::Command`: `icacls <file> /inheritance:r /grant:r <DOMAIN>\<USER>:F`. Removing inherited entries leaves only the listed principals.
-3. Run `icacls <file>` again and parse its output. The only principal named must be the current user (SYSTEM and Administrators are removed by `/inheritance:r` and must not appear). If the output does not match, delete the file and refuse control (fail closed).
-4. Create the file with `create_new` in the same way as on Unix, and use the temporary file and rename pattern.
+The default path on Unix is `$XDG_RUNTIME_DIR/pulse/control/token`, else `$HOME/.local/state/pulse/control/token`; a missing directory is created with mode `0700`.
 
 Other rules, both platforms:
 
@@ -104,7 +97,7 @@ Other rules, both platforms:
 - `busy` after a wait does not mean "not applied" (REVIEW-UI3 K3): the request stays queued and the window may still apply it on its next frame. A client that wants to retry a `command` after `busy` reads `state` first and retries only if the command's effect is not there. A `busy` for a ninth connection is different: that request was never read and is not applied.
 - `state` is answered only once the views match the state (after a command that reloads them, such as a revision change, the worker must finish first). On a slow machine that can take longer than the 5 s, so a `state` after such a command can answer `busy` although nothing is wrong. `state` only reads, so a client repeats it while it answers `busy`, with a short pause, for a bounded time (`tools/control_client.py` repeats for at most 60 s). A `command` is never repeated blindly (see above).
 - HTTP-looking input: a first line that is not a JSON object is `bad_request`, and the connection is closed. Test 21 and test 22.
-- Failed authentication: `unauthorized` after a 1 s delay; the connection is closed after the third failure on it.
+- Failed authentication: `unauthorized` after a 1 s delay; the connection is closed after the third failure on it. A line that is not JSON gets `bad_request`, after the same delay, and counts as a failure.
 
 Envelope:
 
@@ -124,7 +117,8 @@ Messages never contain the token, the state path, an absolute path, or the text 
 ## 9. Rules for each operation
 
 - `command`: any `Command` variant is accepted. `set_revision` with a value that starts with `-` is refused before git is called, so no option can reach `git rev-parse`. Selection of an unknown id is allowed (it shows "absent"); the core refuses ids with whitespace. `capture` writes only to the state file given at start; a request that contains a `path` field is `bad_request`.
-- `screenshot`: the path must be relative, with normal components only (no `..`, no root, no drive prefix, no `:` which would name an alternate data stream on Windows, no reserved Windows device names such as CON, PRN, AUX, NUL, COM1 to COM9, LPT1 to LPT9). It must end in `.png` (case-insensitive). No component that already exists may be a symbolic link or a Windows reparse point (junctions included). The file is created with `create_new` (no overwrite). The PNG is written to a temporary name in the same folder and placed with a hard link, which fails if the name exists (unlike a rename, it cannot replace a file created after the checks); the temporary name is then removed. A file system without hard links (FAT, exFAT and some network shares) refuses the screenshot with "cannot place the file": choose a write root on NTFS, ext4, APFS or a similar file system (REVIEW-CLOSE1 CL1-7). The PNG is at most 8 MiB. The response has the relative path only.
+- `screenshot`: the path must be relative, with normal components only (no `..`, no root, no drive prefix, no `:` which would name an alternate data stream on Windows, no reserved Windows device names such as CON, PRN, AUX, NUL, COM1 to COM9, LPT1 to LPT9). A component holds ASCII letters, digits, dot, dash and underscore, at most 64 of them, starts with a letter or a digit and does not end with a dot. Missing folders are created. It must end in `.png` (case-insensitive). No component that already exists may be a symbolic link or a Windows reparse point (junctions included). The file is created with `create_new` (no overwrite). The PNG is written to a temporary name in the same folder and placed with a hard link, which fails if the name exists (unlike a rename, it cannot replace a file created after the checks); the temporary name is then removed. A file system without hard links (FAT, exFAT and some network shares) refuses the screenshot with "cannot place the file": choose a write root on NTFS, ext4, APFS or a similar file system (REVIEW-CLOSE1 CL1-7). The PNG is at most 8 MiB. The response has the relative path only.
+- `state` and `command` work only over a plain repository. In the lab window they get `not_available`; only `screenshot` works there.
 - `state`: returns the UiState (which includes the repository path) and the visible rows. It does not return the token, the state file path, or any file path other than the repository path. With the new frame on it also returns `window` (below); with it off the answer has no such key.
 - `open` and `show` work only with the new frame (`PULSE_NEW_FRAME=1`) over a repository. Both answer `{"applied": true}`.
   - `open`: `target` is an object with exactly one key. `record` opens the record's page, or brings its tab forward; `relations` opens the relations page for that record; `page` takes only `"help"` and shows the list of keys, as F1 does. Opening a record or the relations closes the list of keys. A record id is 1 to 64 printable ASCII characters without spaces.
@@ -159,11 +153,13 @@ Known limits:
 
 Logged:
 
-- the port the channel listens on, and the token file path (never its content);
+- the port the channel listens on;
 - each connection's open and close, with the peer port and the counts of requests and failures;
-- each request's operation name and outcome kind (`ok`, `unauthorized`, `bad_request`, `refused`, `busy`, `too_large`, `not_available`);
-- each failed authentication, with the peer port;
-- each start refusal, with its reason.
+- each request's operation name (`?` when the request was not accepted as a request) and outcome kind (`ok`, `unauthorized`, `bad_request`, `refused`, `busy`, `not_available`);
+- each failed authentication;
+- a connection refused because eight are open.
+
+A start that is refused is printed on stderr, not logged.
 
 Never logged: the token (the value, its length, a prefix); envelope bodies; command arguments (a typed revision or filter text can name research records); state content and record text; screenshot bytes; the raw request lines.
 
@@ -176,21 +172,21 @@ What is timed: only the window's `ui` call. Tessellation, painting and the buffe
 - `request <op> busy after N ms; ...`: the answer did not come within `request_wait`. The line says either "the window never took it" (the UI thread did not reach it: a stalled frame or no frame) or "the window took it after N ms and had not answered (views still loading)" (a `state` held until the worker finishes, see section 8; a screenshot that is taken but not delivered says "the screenshot was not delivered" instead), plus the same UI-thread facts.
 - `the window system asked the window to close (last frame took N ms)`: a close request reached the window (a click on the close button, `CloseMainWindow`, `taskkill` without `/f`). A window that closes with no such line was ended another way (a crash, or `Stop-Process`).
 
-Destination: stderr when a console is attached. The GUI build has no console, so it writes to `control.log` beside the token file, and stops writing after 1 MiB. Test 14 checks that the token is absent from the log.
+Destination: every line goes to stderr and to `control.log` beside the token file. One run adds at most about 1 MiB to the file, and a start cuts an older file to its last 1 MiB. Without a channel, the timing lines go to stderr only. Test 14 checks that the token is absent from the log.
 
 ## 11. Thread model
 
-The connection threads never touch the model or git. Each one parses its request and sends it with a reply channel to the UI thread. The UI applies it in the next frame and sends the answer back. A request not answered in 5 s gets `busy`. `state` reads a snapshot the UI publishes each frame, so it does not wait on git. This fits the non-blocking window of task C2.
+The connection threads never touch the model or git. Each one parses its request and sends it with a reply channel to the UI thread. The UI applies it in the next frame and sends the answer back. A request not answered in 5 s gets `busy`. A `state` is held until the views match the state and then answered by the UI thread (section 8).
 
 ## 12. Residual risks (accepted, and why)
 
 - A same-user process can read the token and act as the user. It already can read the repositories and the state file, so the channel adds no new reach for it.
 - The token is cleartext on loopback. A local administrator can read it. Out of scope.
-- Port squatting before the window starts: a process of another user cannot bind a port that a live window holds. If it takes the port first, a client that connects to that port would send its token to the squatter. Agents must read the port from the token file the window wrote after binding, and check that the file is newer than their last run. This is not solved in C3; it is documented for the agent author.
+- Port squatting before the window starts: a process of another user cannot bind a port that a live window holds. If it takes the port first, a client that connects to that port would send its token to the squatter. Agents must read the port from the `control.port` file the window wrote after binding, and check that the file is newer than their last run. This is not solved; it is documented for the agent author.
 - A stale token file stays after a crash until the next start. It is useless once the next start writes a new token, but a squatter could accept connections on the stale port until then.
 - On Windows there is no permission step (decision 2 below, D35): the default folder `%LOCALAPPDATA%\pulse\control\` inherits an access list limited to the user, SYSTEM and administrators; a token file elsewhere gets a warning at start. (Iteration 3: this line said that the channel depends on `icacls`, which contradicted decision 2 and the code.)
 
-## 13. Tests C3 must pass
+## 13. Tests
 
 Each line is: input, then the expected refusal or answer. Tests run in the window crate (`ui/tests/control.rs`), with a short timeout and a fixed token where the test needs one. Scratch repositories only.
 
@@ -199,10 +195,10 @@ Start and bind:
 1. `--control 0.0.0.0:7000`, `--control 192.168.1.5`, `--control localhost` and `--control ::1` → start refused, exit code 2, no listener, no token file.
 2. `--control 7000` without `--control-token-file` → start refused, exit code 2.
 3. `--control 7000 --control-token-file <path inside a git working tree>` → start refused, nothing written.
-4. `--control 0` → a listener on `127.0.0.1` with a port chosen by the system; the token file names that port; the listener's local address is `127.0.0.1`.
+4. `--control 0` → a listener on `127.0.0.1` with a port chosen by the system; `control.port` names that port; the listener's local address is `127.0.0.1`.
 5. Port already held by a live socket, then start with `--control <that port>` → the window opens; the status bar says the port is in use; the token file is not written (its hash is unchanged); the other socket still accepts.
 6. Live window A on port P with token file F; window B on port Q with the same token path F, while port P accepts connections → B refuses to replace F; A's token still answers `state`.
-7. Token file F naming port P, where nothing listens on P any more → a new start replaces F; the old token gets `unauthorized`.
+7. Token file F with `control.port` naming port P, where nothing listens on P any more → a new start replaces F; the old token gets `unauthorized`.
 
 Authentication:
 

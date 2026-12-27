@@ -1,5 +1,7 @@
 # Local CI
 
+**Status: current** · checked against the code 2026-12-27
+
 ## What it is and why
 
 The jobs of the [hosted workflow](../.github/workflows/ci.yml) do not start at present. So the checks run on the computer of whoever works on the repository, with `tools/ci.py`.
