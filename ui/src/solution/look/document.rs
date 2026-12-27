@@ -189,6 +189,7 @@ fn column(ui: &mut Ui, at: egui::Pos2, width: f32, gap: f32) -> Ui {
 }
 
 /// The column of the document in the middle of the room, `add` under each other in it.
+#[cfg(test)]
 pub(in crate::solution) fn document<R>(
     ui: &mut Ui,
     style: &Style,
@@ -307,6 +308,8 @@ pub(in crate::solution) struct State<'a> {
     pub words: &'a str,
     pub ink: Ink,
     pub sign: Sign,
+    /// A raised mark after the words and what it says, which a screen reader gets with them.
+    pub note: Option<(&'a str, &'a str)>,
 }
 
 pub(in crate::solution) struct Title<'a> {
@@ -363,6 +366,9 @@ pub(in crate::solution) fn title<R>(
     .inner
 }
 
+/// The size of the mark of a note, as a share of the words it follows (`paragraph::Style`).
+const NOTE_SIZE: f32 = 0.68;
+
 fn state_line<R>(
     ui: &mut Ui,
     style: &Style,
@@ -395,8 +401,23 @@ fn state_line<R>(
         taken = side + gap + galley.size().x + gap;
         let area = Rect::from_min_size(at, galley.size());
         ui.painter().galley(at, galley, state.ink.color());
-        ui.interact(area, ui.scope_id().with("state"), Sense::hover())
-            .widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, state.words));
+        let id = ui.scope_id().with("state");
+        let said = ui.interact(area, id, Sense::hover());
+        said.widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, state.words));
+        if let Some((mark, meaning)) = state.note {
+            let raised = ui.painter().layout_no_wrap(
+                mark.to_owned(),
+                font(style.reading.size * NOTE_SIZE, false),
+                theme::TEXT_3(),
+            );
+            let width = raised.size().x;
+            ui.painter()
+                .galley(pos2(area.right(), area.top()), raised, theme::TEXT_3());
+            taken += width;
+            ui.ctx()
+                .accesskit_node_builder(id, |node| node.set_description(meaning));
+            said.on_hover_text(meaning);
+        }
     }
     // The tools go under the state when both do not fit on one line; their width is the one of
     // the frame before.

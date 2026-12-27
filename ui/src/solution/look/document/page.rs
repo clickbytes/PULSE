@@ -66,6 +66,7 @@ pub(in crate::solution) fn claim(ui: &mut Ui, style: Style) {
                 words: "Challenged: a result disagrees",
                 ink: Ink::Rose,
                 sign: Sign::Warning,
+                note: None,
             }),
         };
         title(ui, &style, &head, |ui| {
@@ -116,6 +117,7 @@ pub(in crate::solution) fn claim(ui: &mut Ui, style: Style) {
 
 fn list() -> [Reference<'static>; 4] {
     let item = |code, name, about| Reference {
+        hover: "",
         code,
         name,
         about,

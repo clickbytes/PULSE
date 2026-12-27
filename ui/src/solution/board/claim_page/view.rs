@@ -151,7 +151,7 @@ fn body(
     header(ui, &style, l, s, out);
     tools(ui, l, w, key, s, out);
     beside_level(ui);
-    summary_text(l, s).draw(ui, &style, key, s, &mut out.links);
+    summary_text(l, s).draw(ui, &style, l, key, s, &mut out.links);
 
     let mut chapter = |ui: &mut Ui,
                        number: &str,
@@ -198,16 +198,50 @@ fn header(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out) {
             l.t("current since step", "obowiązuje od etapu")
         )
     });
-    let (words, ink) = match &s.step {
+    let described = (
+        DESCRIBED,
+        l.t(
+            "Only described: written in the history file",
+            "Tylko opisane: zapisane w pliku historii",
+        ),
+    );
+    let supported = s
+        .findings
+        .iter()
+        .any(|finding| finding.relation.role == "supports");
+    let (words, ink, note) = match &s.step {
+        // The head does not say results support the claim when the page lists none that does.
+        Some(step) if step.status == "Supported" && !supported => (
+            l.t(
+                "The history file calls it supported",
+                "Plik historii nazywa ją wspartą",
+            )
+            .to_owned(),
+            Ink::Muted,
+            Some(described),
+        ),
         Some(step) => (
             versions::status_word(l, &step.status, s.disagrees()).to_owned(),
             status_ink(&step.status, s.disagrees()),
+            Some(described),
         ),
-        None => (
-            l.t("No status written down", "Nie zapisano stanu")
+        None => match s.history {
+            History::Unavailable(_) => (
+                l.t(
+                    "The history file could not be read",
+                    "Nie udało się odczytać pliku historii",
+                )
                 .to_owned(),
-            Ink::Muted,
-        ),
+                Ink::Amber,
+                None,
+            ),
+            _ => (
+                l.t("No status written down", "Nie zapisano stanu")
+                    .to_owned(),
+                Ink::Muted,
+                None,
+            ),
+        },
     };
     let sign = match ink {
         Ink::Rose => Sign::Warning,
@@ -223,6 +257,7 @@ fn header(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out) {
             words: &words,
             ink,
             sign,
+            note,
         }),
     };
     title(ui, style, &head, |ui| {
@@ -382,8 +417,10 @@ pub(super) fn summary_text(l: Lang, s: &Summary) -> Text {
             text = text
                 .say(l.t("The only supporting result,", "Jedyny wynik za tezą,"))
                 .link(code, text::finding(code))
-                .join(format!(", {} {covers}.", l.t("covers", "obejmuje")))
-                .note(DESCRIBED);
+                .join(",")
+                .note(DESCRIBED)
+                .say(format!("{} {covers}.", l.t("covers", "obejmuje")))
+                .note(CALCULATED);
         }
         _ => {
             let codes = codes(&supports);
@@ -395,7 +432,7 @@ pub(super) fn summary_text(l: Lang, s: &Summary) -> Text {
         }
     }
     if let Some(reason) = s.no_separate {
-        text = text.say(reason.text(l));
+        text = text.say(reason.text(l)).note(DESCRIBED);
     }
     text
 }

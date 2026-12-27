@@ -202,9 +202,14 @@ fn the_parts_of_the_page_follow_the_mockup_order() {
             "For and against",
             "Limits",
             "Where it is used",
+            "References",
         ]
     );
-    let tops: Vec<_> = parts.iter().map(|part| heading(&h, part).top()).collect();
+    // The references stand beside the text in a window this wide.
+    let tops: Vec<_> = parts[..5]
+        .iter()
+        .map(|part| heading(&h, part).top())
+        .collect();
     assert!(tops.is_sorted(), "{tops:?}");
 }
 
@@ -295,7 +300,7 @@ fn the_summary_says_only_what_the_records_hold() {
         text,
         "Summary. PULSE calculates that point S013 is over the limit (+0.34% against 0.2%). \
          Result F-057 disagrees. The only supporting result, F-042, covers 9 of 17 grid points. \
-         The supporting and the disagreeing results use the same input data, so they are not \
+         Each supporting result uses the same input data as a disagreeing one, so they are not \
          separate confirmations."
     );
     let key = ClaimKey::new(&w.view.experiments["synapse-budget"]);

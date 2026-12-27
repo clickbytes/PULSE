@@ -13,6 +13,8 @@ pub(in crate::solution) struct Reference<'a> {
     pub name: &'a str,
     pub about: &'a str,
     pub target: &'a str,
+    /// What the record is, for the pointer and a screen reader.
+    pub hover: &'a str,
 }
 
 /// A narrow column of `left`, the rest for `right`.
@@ -94,7 +96,7 @@ pub(in crate::solution) fn references(
                 target => [Piece::Reference {
                     label: item.code,
                     target,
-                    hover: "",
+                    hover: item.hover,
                 }],
             };
             let about = [
