@@ -1,4 +1,5 @@
 //! Solution shell. Views emit navigation commands and never perform source I/O.
+mod appearance;
 mod attention;
 mod authoring;
 mod board;
@@ -68,6 +69,8 @@ impl<T> SavedEntry<T> {
 #[serde(default)]
 pub(crate) struct Preferences {
     pl: bool,
+    /// The id of a built-in theme; an unknown or empty one means the first (`themes::find`).
+    theme: String,
     maps: std::collections::BTreeMap<String, Mapping>,
     recent: Vec<String>,
     snapshots: Vec<String>,
@@ -123,6 +126,7 @@ pub(crate) struct Studio {
     editor: String,
     wizard: Option<wizard::Wizard>,
     settings: bool,
+    theme_from_file: bool,
     setup_source: Option<String>,
     workbench_visit_dir: Option<PathBuf>,
     keep: bool,

@@ -60,9 +60,9 @@ fn main() -> eframe::Result {
     } else {
         PulseApp::with_state(repo.as_deref(), state)
     };
-    // Debug builds use ui/theme.json when it exists; a broken file keeps the built-in theme and
-    // opens the DevTool with the reason.
-    if let Err(e) = pulse_ui::devtool::load_at_start() {
+    // The chosen theme. Debug builds use ui/theme.json when it exists; a broken file keeps the
+    // chosen theme and opens the DevTool with the reason.
+    if let Err(e) = app.start_theme() {
         eprintln!("pulse-ui: {e}");
         app.model.devtool.message = Some((e, true));
         app.model.devtool.open = true;
