@@ -1,3 +1,4 @@
+use super::super::table::{Cell, Column};
 use super::*;
 use eframe::egui::{accesskit::Role, Key};
 use egui_kittest::{kittest::NodeT, kittest::Queryable, Harness};
@@ -20,7 +21,7 @@ fn harness_with(width: f32, height: f32, style: Style) -> Harness<'static> {
 }
 
 const CAPTION: &str = "Claim C-017 · version 2 · current since step R-023";
-const TABLE_CAPTION: &str = "Table 1. Results that bear on version 2 of the claim.b";
+const TABLE_CAPTION: &str = "Table 1. Results that bear on version 2 of the claim. [b]";
 const NOTE_B: &str = "Only described in the history file. PULSE has not run it.";
 
 #[test]
@@ -332,4 +333,64 @@ fn pictures_of_the_typefaces_and_grounds() {
             .unwrap();
     }
     theme::set(theme::Theme::default());
+}
+
+#[test]
+fn a_row_that_opens_nothing_is_read_and_not_pressed() {
+    use eframe::egui::accesskit::Role;
+    let mut frames = 0;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(600.0, 300.0))
+        .build_ui_state(
+            move |ui, opened: &mut Vec<usize>| {
+                theme::apply(ui.ctx());
+                frames += 1;
+                if frames < 2 {
+                    ui.ctx().request_repaint();
+                    return;
+                }
+                let columns = ["Result", "It says"].map(|title| Column {
+                    title,
+                    right: false,
+                });
+                let cell = |words| Cell {
+                    words,
+                    ink: None,
+                    sign: None,
+                };
+                let rows = [
+                    vec![cell("View coarse"), cell("No result")],
+                    vec![cell("F-057"), cell("Disagrees")],
+                ];
+                let style = Style::default();
+                opened.extend(table_opening(ui, &style, &columns, &rows, |row| row == 1));
+            },
+            Vec::new(),
+        );
+    h.run();
+    assert_eq!(h.query_all_by_role(Role::Link).count(), 1);
+    h.get_by_role_and_label(Role::Link, "F-057 · Disagrees");
+    let read = h.get_by_role_and_label(Role::Label, "View coarse").rect();
+    h.get_by_role_and_label(Role::Label, "No result");
+
+    h.hover_at(read.center());
+    h.run();
+    let hover = theme::HOVER();
+    let ground = h
+        .output()
+        .shapes
+        .iter()
+        .any(|clipped| matches!(&clipped.shape, egui::Shape::Rect(rect) if rect.fill == hover));
+    assert!(!ground, "no ground under the pointer");
+    h.get_by_role_and_label(Role::Label, "View coarse").click();
+    h.run();
+    // The only Tab stop is the row that opens something.
+    for _ in 0..3 {
+        h.key_press(egui::Key::Tab);
+        h.run();
+        h.key_press(egui::Key::Enter);
+        h.run();
+    }
+    assert!(h.state().iter().all(|row| *row == 1), "{:?}", h.state());
+    assert!(!h.state().is_empty());
 }

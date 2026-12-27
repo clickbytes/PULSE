@@ -31,7 +31,7 @@ const SHORT: &[Piece<'static>] = &[
     Piece::Note("a"),
 ];
 const SHORT_TEXT: &str = "The limit holds. The error stays under it on the coarse grid (F-057) \
-and is over it at one point of the fine one, see RUN-041.a";
+and is over it at one point of the fine one, see RUN-041. [a]";
 
 const LONG: &str = "the second replication run on the held out fine grid with the new solver";
 const SPLIT: &[Piece<'static>] = &[
@@ -278,4 +278,23 @@ fn a_record_code_is_not_broken_at_its_hyphen() {
     h.get_by_label("abcdefghij,F-057");
     h.get_by_role_and_label(Role::Link, "F-057");
     assert_eq!(whole_codes("well-known R-023"), "well-known R\u{2011}023");
+}
+
+#[test]
+fn the_hover_words_of_a_reference_describe_it_and_the_code_stays_its_name() {
+    let h = harness(700.0, SHORT);
+    let link = h.get_by_role_and_label(Role::Link, "F-057");
+    assert_eq!(
+        link.accesskit_node().description().as_deref(),
+        Some("Error on the coarse grid")
+    );
+    let bare = h.get_by_role_and_label(Role::Link, "RUN-041");
+    assert_eq!(bare.accesskit_node().description(), None);
+}
+
+#[test]
+fn a_note_mark_is_set_apart_from_the_word_before_it() {
+    let h = harness(700.0, SHORT);
+    h.get_by_label(SHORT_TEXT);
+    assert!(h.query_by_label_contains("041.a").is_none());
 }

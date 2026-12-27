@@ -1,7 +1,7 @@
 //! The look of the window, chosen on the settings page.
 use super::widgets::{self, card, Lang};
 use super::Studio;
-use crate::themes;
+use crate::{theme, themes};
 use eframe::egui::Ui;
 
 impl Studio {
@@ -19,6 +19,8 @@ impl Studio {
         card(ui, l.t("Appearance", "Wygląd"), |ui| {
             let chosen = themes::find(&self.prefs.theme).id;
             ui.horizontal_wrapped(|ui| {
+                // Far more than between a circle and its label, so each pair reads as one.
+                ui.spacing_mut().item_spacing.x = theme::space::XL();
                 for built_in in &themes::BUILT_IN {
                     let name = l.t(built_in.en, built_in.pl);
                     let radio = ui.radio(built_in.id == chosen, name);
@@ -46,6 +48,31 @@ impl Studio {
 mod tests {
     use super::*;
     use egui_kittest::{kittest::Queryable, Harness};
+
+    #[test]
+    fn a_choice_stands_well_apart_from_the_next() {
+        let mut frames = 0;
+        let mut h = Harness::new_ui_state(
+            move |ui, studio: &mut Studio| {
+                crate::theme::apply(ui.ctx());
+                frames += 1;
+                if frames > 1 {
+                    studio.appearance(ui, Lang(false));
+                } else {
+                    ui.ctx().request_repaint();
+                }
+            },
+            Studio::default(),
+        );
+        h.run();
+        let first = h.get_by_label("Readable").rect();
+        let second = h.get_by_label("Violet").rect();
+        let inside = crate::theme::with(|t| t.space.xs) + 2.0;
+        assert!(
+            second.left() - first.right() >= 3.0 * inside,
+            "{first:?} {second:?}"
+        );
+    }
 
     // A file in use, so that the choice does not reach the theme the other tests draw with.
     // Switching the theme itself is tested in `tests/themes.rs`, a process of its own.

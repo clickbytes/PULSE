@@ -217,3 +217,115 @@ fn the_numbers_of_an_axis_are_round() {
     );
     assert!(figure::round_ticks(1.0, 1.0).is_empty());
 }
+
+fn keyboard(xs: &'static [f64]) -> Harness<'static, Vec<usize>> {
+    let mut frames = 0;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(600.0, 500.0))
+        .build_ui_state(
+            move |ui, picked: &mut Vec<usize>| {
+                theme::apply(ui.ctx());
+                frames += 1;
+                if frames < 2 {
+                    ui.ctx().request_repaint();
+                    return;
+                }
+                let series = [Series {
+                    name: "Fine",
+                    values: &[0.1, -0.3, 0.34],
+                }];
+                let limits = [(0.2, "0.2%".to_owned()), (-0.2, "-0.2%".to_owned())];
+                let found = bare(
+                    ui,
+                    &Plot {
+                        name: "Difference",
+                        xs,
+                        ticks: &[],
+                        bounds: None,
+                        series: &series,
+                        limits: &limits,
+                        over: &[false, true, true],
+                        chosen: None,
+                    },
+                );
+                picked.extend(found.picked);
+            },
+            Vec::new(),
+        );
+    h.run();
+    h
+}
+
+#[test]
+fn a_drawing_says_its_values_and_the_arrows_read_each_point() {
+    use eframe::egui::{accesskit::Role, Key};
+    use egui_kittest::kittest::NodeT;
+    let mut h = keyboard(&[0.0, 1.0, 2.0]);
+    let drawing = h.get_by_role_and_label(Role::Slider, "Difference");
+    assert_eq!(
+        drawing.accesskit_node().description().as_deref(),
+        Some(
+            "n = 3 · x: 0 … 2 · Fine: -0.3 … 0.34 · \
+             x = 1: -0.3 < -0.2% · x = 2: 0.34 > 0.2%"
+        )
+    );
+    h.key_press(Key::Tab);
+    h.run();
+    for (key, said) in [
+        (Key::ArrowRight, "x = 0 · Fine: 0.1"),
+        (Key::ArrowRight, "x = 1 · Fine: -0.3 < -0.2%"),
+        (Key::End, "x = 2 · Fine: 0.34 > 0.2%"),
+        (Key::ArrowRight, "x = 2 · Fine: 0.34 > 0.2%"),
+        (Key::ArrowLeft, "x = 1 · Fine: -0.3 < -0.2%"),
+        (Key::Home, "x = 0 · Fine: 0.1"),
+    ] {
+        h.key_press(key);
+        h.run();
+        let drawing = h.get_by_role_and_label(Role::Slider, "Difference");
+        assert!(drawing.accesskit_node().is_focused(), "{key:?}");
+        assert_eq!(drawing.accesskit_node().value().as_deref(), Some(said));
+    }
+    h.key_press(Key::Enter);
+    h.run();
+    assert_eq!(h.state(), &[0]);
+}
+
+#[test]
+fn a_drawing_without_points_takes_no_tab_stop() {
+    use eframe::egui::{accesskit::Role, Key};
+    use egui_kittest::kittest::NodeT;
+    let mut h = keyboard(&[]);
+    h.key_press(Key::Tab);
+    h.run();
+    let drawing = h.get_by_role_and_label(Role::Slider, "Difference");
+    assert!(!drawing.accesskit_node().is_focused());
+}
+
+#[test]
+fn a_name_in_the_legend_is_cut_only_when_it_does_not_fit_and_hover_gives_it_whole() {
+    const NAME: &str = "Coarse grid of the second replication, held out, new solver";
+    for (width, cut) in [(900.0, false), (240.0, true)] {
+        let elided = std::cell::Cell::new(false);
+        // Higher than the drawing, so that the pointer can stand on the legend.
+        let builder = Harness::builder().with_size(egui::vec2(width, 500.0));
+        let mut h = builder.with_context_setup(theme::apply).build_ui(|ui| {
+            let series = [Series {
+                name: NAME,
+                values: &FINE,
+            }];
+            let room = ui.available_width();
+            let (entries, _) = figure::legend(ui, &series, room);
+            elided.set(entries[0].0.elided);
+            bare(ui, &of_a_document(&series, &[]));
+        });
+        h.run();
+        assert_eq!(elided.get(), cut, "{width}");
+        let area = h.get_by_label("Difference").rect();
+        let legend = egui::pos2(area.left() + 40.0, area.top() + figure::LEGEND_Y);
+        h.hover_at(legend);
+        for _ in 0..12 {
+            h.step();
+        }
+        assert_eq!(h.query_by_label(NAME).is_some(), cut, "{width}");
+    }
+}
