@@ -60,6 +60,7 @@ pub(super) fn claim(ui: &mut Ui, style: Style) {
     let body = |ui: &mut Ui| {
         let head = Title {
             caption: "Claim C-017 · version 2 · current since step R-023",
+            after: None,
             title: "Follows exp(s) within 0.2%",
             state: Some(State {
                 words: "Challenged: a result disagrees",

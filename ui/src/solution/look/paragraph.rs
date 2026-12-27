@@ -71,6 +71,20 @@ pub(in crate::solution) fn paragraph<'a>(
     pieces: &[Piece<'a>],
     style: &Style,
 ) -> Option<&'a str> {
+    let links = linked(ui, pieces, style);
+    links
+        .into_iter()
+        .rfind(|(_, link)| link.clicked())
+        .map(|(target, _)| target)
+}
+
+/// Draws the paragraph and returns every reference in it with its link, in order: for a caller
+/// that needs the id of the link, or hangs a card on it.
+pub(in crate::solution) fn linked<'a>(
+    ui: &mut Ui,
+    pieces: &[Piece<'a>],
+    style: &Style,
+) -> Vec<(&'a str, Response)> {
     let job = job(pieces, style, ui.available_width());
     let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
     let (rect, whole) = ui.allocate_exact_size(galley.size(), Sense::hover());
@@ -81,7 +95,7 @@ pub(in crate::solution) fn paragraph<'a>(
     });
     ui.painter().galley(rect.min, galley.clone(), theme::TEXT());
 
-    let mut opened = None;
+    let mut links = Vec::new();
     // Glyphs are one for each `char`, so a piece is found by counting chars.
     let mut start = 0;
     for (index, piece) in pieces.iter().enumerate() {
@@ -96,11 +110,11 @@ pub(in crate::solution) fn paragraph<'a>(
             continue;
         };
         let id = whole.id.with(("reference", index));
-        if reference(ui, id, &galley, rect.min, chars, label, hover) {
-            opened = Some(target);
+        if let Some(link) = reference(ui, id, &galley, rect.min, chars, label, hover) {
+            links.push((target, link));
         }
     }
-    opened
+    links
 }
 
 /// `words` with the hyphen of a record code (`F-057`, `RUN-041`) made non-breaking, so that a row
@@ -175,7 +189,7 @@ fn runs(galley: &Galley, chars: Range<usize>) -> impl Iterator<Item = Rect> + '_
     })
 }
 
-/// The hit areas, the ring and the accessibility node of one reference. True when it is opened.
+/// The hit areas, the ring and the accessibility node of one reference.
 fn reference(
     ui: &Ui,
     id: Id,
@@ -184,12 +198,10 @@ fn reference(
     chars: Range<usize>,
     label: &str,
     hover: &str,
-) -> bool {
+) -> Option<Response> {
     let rects = || runs(galley, chars.clone()).map(|run| run.translate(origin.to_vec2()));
     let mut rows = rects();
-    let Some(first) = rows.next() else {
-        return false;
-    };
+    let first = rows.next()?;
     // The first row takes the keyboard; the rows it wraps onto take only the pointer, so Tab stops
     // once on each reference.
     let mut response = ui.interact(first, id, Sense::click());
@@ -219,7 +231,6 @@ fn reference(
             );
         }
     }
-    let clicked = response.clicked();
     let response =
         crate::widgets::reveal_focus(response).on_hover_cursor(egui::CursorIcon::PointingHand);
     if !hover.is_empty() {
@@ -227,7 +238,7 @@ fn reference(
         if response.has_focus() && !response.hovered() {
             response.show_tooltip_text(hover);
         }
-        response.on_hover_text(hover);
+        return Some(response.on_hover_text(hover));
     }
-    clicked
+    Some(response)
 }
