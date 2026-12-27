@@ -18,6 +18,46 @@ pub(in crate::solution) enum ButtonStyle {
     Link,
 }
 
+/// The mark of a dense place is an entry of the style of a `Ui`: it can be set on a `Ui` that
+/// already stands, moves nothing and changes no id, and every `Ui` made inside it has it too. A
+/// window over the page (a pop-up, an area) starts from the style of the program and marks itself.
+static DENSE: std::sync::LazyLock<egui::TextStyle> =
+    std::sync::LazyLock::new(|| egui::TextStyle::Name("pulse-dense".into()));
+
+/// Draws `add` as a dense place: what is clicked in it stands `controls.dense` high at most.
+pub(in crate::solution) fn dense<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let before = ui.style().clone();
+    let (field, most, usual) =
+        theme::with(|t| (t.controls.field, t.controls.dense, t.sizes.interact_height));
+    let style = ui.style_mut();
+    style.text_styles.insert(DENSE.clone(), FontId::default());
+    if field > 0.0 {
+        style.spacing.interact_size.y = field.min(most).max(usual);
+    }
+    let out = add(ui);
+    ui.set_style(before);
+    out
+}
+
+/// `height`, held to `controls.dense` in a dense place.
+pub(super) fn placed(ui: &Ui, height: f32) -> f32 {
+    match ui.style().text_styles.contains_key(&*DENSE) {
+        true => height.min(theme::with(|t| t.controls.dense)),
+        false => height,
+    }
+}
+
+/// Grows the click area of a widget that egui has drawn to the least target, where nothing else
+/// that takes a click stands within that reach.
+pub(in crate::solution) fn reach(ui: &Ui, response: Response) -> Response {
+    let area = click_area(response.rect, egui::Vec2::INFINITY);
+    if area == response.rect {
+        response
+    } else {
+        ui.interact(area, response.id, response.sense)
+    }
+}
+
 /// The click area of something drawn at `rect`: at least `controls.target` wide and high, grown
 /// equally on both sides, but on each side by no more than `room`, so that it reaches no neighbour.
 pub(super) fn click_area(rect: Rect, room: egui::Vec2) -> Rect {
@@ -128,7 +168,8 @@ fn draw(
         wrap,
     );
     let content = galley.size().x + drawing;
-    let height = (galley.size().y + 2.0 * pad.y).max(style.least_height());
+    let least = placed(ui, style.least_height());
+    let height = (galley.size().y + 2.0 * pad.y).max(least);
     let (id, rect) = ui.allocate_space(vec2(content + 2.0 * pad.x, height));
     let area = click_area(rect, ui.spacing().item_spacing / 2.0);
     let response = ui.interact(area, id, Sense::click());
@@ -242,5 +283,63 @@ mod tests {
             assert_ne!(soft(), theme::ACCENT_SOFT());
             assert_eq!(ButtonStyle::Primary.colors(false).0, theme::ACCENT());
         });
+    }
+
+    #[test]
+    fn a_dense_place_holds_its_buttons_switches_and_fields() {
+        for (theme, page, panel, field, field_dense) in [
+            (theme::Theme::default(), 31.0, 31.0, 24.0, 24.0),
+            (theme::readable(), 36.0, 28.0, 36.0, 28.0),
+        ] {
+            theme::with_local(theme, || {
+                let mut words = [String::new(), String::new()];
+                // The fields of the test have no labels, so the check of the harness is off.
+                let mut h = egui_kittest::Harness::builder()
+                    .with_size(egui::vec2(400.0, 320.0))
+                    .with_accessibility_check(false)
+                    .with_context_setup(theme::apply)
+                    .build_ui(|ui| {
+                        button(ui, "On the page", ButtonStyle::Soft);
+                        let chosen = egui::ComboBox::from_id_salt("page")
+                            .selected_text("On a page")
+                            .show_ui(ui, |_| {});
+                        let text = ui.text_edit_singleline(&mut words[0]);
+                        ui.ctx().data_mut(|d| {
+                            let sizes = [chosen.response.rect.height(), text.rect.height()];
+                            d.insert_temp(egui::Id::unique("page"), sizes);
+                        });
+                        dense(ui, |ui| {
+                            // A `Ui` inside the dense place is dense too.
+                            ui.vertical(|ui| button(ui, "In a panel", ButtonStyle::Soft));
+                            super::super::segmented(ui, &["One", "Two"], 0);
+                            let chosen = egui::ComboBox::from_id_salt("panel")
+                                .selected_text("In a panel")
+                                .show_ui(ui, |_| {});
+                            let text = ui.text_edit_singleline(&mut words[1]);
+                            ui.ctx().data_mut(|d| {
+                                let sizes = [chosen.response.rect.height(), text.rect.height()];
+                                d.insert_temp(egui::Id::unique("panel"), sizes);
+                            });
+                        });
+                        button(ui, "After it", ButtonStyle::Soft);
+                    });
+                h.run();
+                let high = |words| h.get_by_label(words).rect().height();
+                assert_eq!(high("On the page"), page);
+                assert_eq!(high("In a panel"), panel);
+                assert_eq!(high("After it"), page);
+                assert!(high("One") <= panel);
+                let of = |key| {
+                    let id = egui::Id::unique(key);
+                    h.ctx.data(|d| d.get_temp::<[f32; 2]>(id)).unwrap()
+                };
+                assert_eq!(of("page")[0], field);
+                assert_eq!(of("panel")[0], field_dense);
+                assert!(of("page")[1] <= field && of("panel")[1] <= field_dense);
+                if field > 24.0 {
+                    assert_eq!([of("page")[1], of("panel")[1]], [field, field_dense]);
+                }
+            });
+        }
     }
 }

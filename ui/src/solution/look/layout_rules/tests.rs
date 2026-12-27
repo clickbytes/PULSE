@@ -94,6 +94,7 @@ fn a_tall_button_passes_only_as_a_row_where_the_theme_has_rows() {
         control: 36.0,
         item: 44.0,
         target: 24.0,
+        ..theme::Theme::default().controls
     };
     let judged = |h: &Harness<'_>| {
         let mut found = Vec::new();

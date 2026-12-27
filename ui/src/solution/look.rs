@@ -69,7 +69,7 @@ use crate::fonts::{self, Role};
 use eframe::egui::{Color32, CornerRadius, FontId, Response, RichText, Sense, Stroke, WidgetInfo};
 pub(super) use {
     badge::badge_on_icon,
-    button::{button, button_with_icon, toggle_button, ButtonStyle},
+    button::{button, button_with_icon, dense, reach, toggle_button, ButtonStyle},
     card::{card, card_with_tools},
     empty::empty,
     formula::formula,

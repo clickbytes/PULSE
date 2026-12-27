@@ -159,6 +159,10 @@ Owner decisions: Inter stays (O13 confirmed); record ids are neutral text and th
 | Group | What | Read by |
 |---|---|---|
 | `controls` | `compact`, `control`, `item`: the least height of what is clicked in bars and panels, on a page, and on a row of two lines; `target`: the least width and height of anything clicked; `button`, `link`, `segment`, `segment_head`, `list_row`, `check_row`, `pane_head`, `editor_tab`, `status`: the height of each of those parts, with the paddings `button_pad`, `link_pad`, `segment_pad` and the rims `segment_frame`, `segment_head_frame`; `choice_line`: above 0, a switch and a second button are grey and the chosen word has this line under it | the parts in `look/` (`compact` and `control` not yet) |
+
+A panel, a bar, a quick look, the list of what can be done and a line of a list are **dense**: `look::dense` marks the `Ui`, every `Ui` inside it has the mark, and a button, a link or a switch there stands `controls.dense` high at most (31 built in, which changes nothing; 28 readable). `controls.field` raises egui's own buttons, drop-downs and fields (36 readable, 28 in a dense place; 0 built in). `controls.tool` and `controls.bar_tool` are the icon buttons of the heads (22, readable 28) and of the top bar (26, readable 28).
+
+The plot of a document (`look::plot::bare`) is drawn in points of the screen with letters of 12 points at any width; the plot of the pages (`look::plot`) is as before.
 | `stack` | the insets of a page (and of a wide one, from `wide_from`), a feed, the head of a list, a note, the right panel, a part that folds and the words of the bottom panel, with the gaps in the last two bodies but one (`side_gap`, `fold_gap`) | `look/stack.rs` |
 | `page` | the document page: column, margin and gaps; the column `beside` the text, `beside_gap` and `beside_from` (nothing draws it yet); the type `body`, `reading`, `chapter`, `headline`, each a size and a line height | `look/document.rs` |
 

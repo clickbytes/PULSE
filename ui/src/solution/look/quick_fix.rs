@@ -36,7 +36,7 @@ pub(in crate::solution) fn frame<R>(
             ui.set_width(width);
             ui.spacing_mut().item_spacing.y = 0.0;
             head(ui, title);
-            body(ui)
+            dense(ui, body)
         })
         .inner
 }

@@ -36,7 +36,8 @@ fn band(
 ) -> Response {
     let out = frame.show(ui, |ui| {
         ui.set_min_width(ui.available_width());
-        edges(ui, left, right);
+        // The lines of a list are dense.
+        dense(ui, |ui| edges(ui, left, right));
     });
     line_below(ui, out.response.rect);
     out.response

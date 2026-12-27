@@ -4,11 +4,11 @@ use crate::solution::board::page_sections::{self, Section};
 use crate::solution::look::view_pane;
 use eframe::egui::{Align2, FontId, Rect, Sense, WidgetInfo};
 
-const HEIGHT: f32 = 24.0;
-
 fn row(ui: &mut Ui, l: Lang, section: &Section) {
+    // A row of a list, as high as a row of the tree over it.
+    let height = crate::solution::look::tree::height();
     let (rect, response) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), HEIGHT), Sense::click());
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::click());
     if response.hovered() {
         ui.painter().rect_filled(rect, 0.0, crate::theme::HOVER());
     }

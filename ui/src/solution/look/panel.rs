@@ -82,7 +82,7 @@ pub(in crate::solution) fn head<R>(
     );
     let (_, out) = at_end(ui, first, "panel-tools", |ui| {
         ui.spacing_mut().item_spacing.x = GAP;
-        tools(ui)
+        dense(ui, tools)
     });
     (clicked, out)
 }
