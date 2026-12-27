@@ -154,11 +154,12 @@ Owner decisions: Inter stays (O13 confirmed); record ids are neutral text and th
 
 **Tokens are a value, not constants.** All tokens live in `theme::Theme` (colours, the face, size and tracking of each text role in `fonts::Role`, spacing, heights, corners, shadows); its `Default` is the look described above. Code reads them through accessors under the old constant names (`TEXT()`, `space::S()`, `size::ROW()`, `radius::PILL()`), so a changed theme shows on the next frame. A face is a bundled name (`Inter-Regular`, `Inter-Medium`, `JetBrainsMono`) or a path to a `.ttf`/`.otf`; one that cannot be loaded falls back to Inter and says why.
 
-**Layout is part of the theme** (decision D49). Three groups hold it, next to `space` and `sizes`:
+**Layout is part of the theme** (decision D49). Four groups hold it, next to `space` and `sizes`:
 
 | Group | What | Read by |
 |---|---|---|
 | `controls` | `compact`, `control`, `item`: the least height of what is clicked in bars and panels, on a page, and on a row of two lines; `target`: the least width and height of anything clicked; `button`, `link`, `segment`, `segment_head`, `list_row`, `check_row`, `pane_head`, `editor_tab`, `status`: the height of each of those parts, with the paddings `button_pad`, `link_pad`, `segment_pad` and the rims `segment_frame`, `segment_head_frame`; `choice_line`: above 0, a switch and a second button are grey and the chosen word has this line under it | the parts in `look/` (`compact` and `control` not yet) |
+| `marks` | `quiet`: badges, numbers and captions are grey (violet and blue are not used on them), a state pill keeps the colour of its words but has no tinted ground, and record text in a list of problems and in the log is in ordinary small letters, not code letters. Off by default; on in `readable`. | `look/` |
 
 A panel, a bar, a quick look, the list of what can be done and a line of a list are **dense**: `look::dense` marks the `Ui`, every `Ui` inside it has the mark, and a button, a link or a switch there stands `controls.dense` high at most (31 built in, which changes nothing; 28 readable). `controls.field` raises egui's own buttons, drop-downs and fields (36 readable, 28 in a dense place; 0 built in). `controls.tool` and `controls.bar_tool` are the icon buttons of the heads (22, readable 28) and of the top bar (26, readable 28).
 

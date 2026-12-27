@@ -678,6 +678,16 @@ impl Default for Page {
     }
 }
 
+/// How the small marks of the window speak: origins, states, numbers and record text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Marks {
+    /// Badges and numbers are grey, a state keeps the colour of its sign and words but has no
+    /// tinted ground, and record text in a list is in ordinary small letters, not in code
+    /// letters. Off by default.
+    pub quiet: bool,
+}
+
 /// All tokens. JSON may give any subset: missing fields keep their default, unknown ones are an
 /// error (a typo should not pass silently).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -692,6 +702,7 @@ pub struct Theme {
     pub page: Page,
     pub radius: Radius,
     pub shadows: Shadows,
+    pub marks: Marks,
 }
 
 impl Theme {
@@ -1544,9 +1555,11 @@ mod tests {
             controls: Controls::default(),
             stack: Stack::default(),
             page: Page::default(),
+            marks: Marks::default(),
             ..t
         };
         assert_eq!(rest, Theme::default());
+        assert!(t.marks.quiet);
     }
 
     #[test]
@@ -1578,6 +1591,20 @@ mod tests {
         // The words of the primary button.
         let r = contrast(c.text.0, c.accent.0);
         assert!(r >= 4.5, "text on accent: {r:.2}:1");
+        // Quiet marks: a state without a ground stands on any surface, a number on a grey one.
+        for (name, ink) in [("green", c.green), ("rose", c.rose), ("amber", c.amber)] {
+            let lowest = min_contrast_on_surfaces(&t, ink.0);
+            assert!(lowest >= 4.5, "{name} at {lowest:.2}:1");
+        }
+        for (name, ink, ground) in [
+            ("text_2 on a badge", c.text_2, c.overlay),
+            ("text_3 on a badge", c.text_3, c.overlay),
+            ("text_2 on a number", c.text_2, c.line),
+            ("text on a number on an icon", c.text, c.line_strong),
+        ] {
+            let r = contrast(ink.0, ground.0);
+            assert!(r >= 4.5, "{name}: {r:.2}:1");
+        }
     }
 
     #[test]
