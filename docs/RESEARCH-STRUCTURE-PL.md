@@ -1,8 +1,10 @@
 # Jedna struktura badania
 
+**Stan: plan** · zrobione: opis danych `.data.json` ([DATA-TYPES-PL.md](DATA-TYPES-PL.md)); zostało: układ plików z §5 i jedno okno dla Records i Research (#33, #57)
+
 Propozycja z 2026-12-19. Odpowiada na trzy uwagi właściciela: zaczynamy bez starych plików i bez przenoszenia, formaty plików to najwyżej eksport, a nauka na pewno ma jakiś uniwersalny układ badania.
 
-**Stan:** propozycja. Nic z niej nie jest zbudowane. Rozkład badania na części jest już w [RESEARCH-MODEL-PL.md](RESEARCH-MODEL-PL.md). Ten dokument sprawdza go ze standardami i robi z niego jeden układ plików i okna.
+Układu plików z §5 PULSE nie czyta; dzisiejsze badanie opisuje plik `research.solution.json` ([RESEARCH-SOLUTION-PL.md](RESEARCH-SOLUTION-PL.md)). Rozkład badania na części jest już w [RESEARCH-MODEL-PL.md](RESEARCH-MODEL-PL.md). Ten dokument sprawdza go ze standardami i robi z niego jeden układ plików i okna.
 
 ## 1. W skrócie
 

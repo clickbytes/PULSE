@@ -1,5 +1,7 @@
 # Opt-in SEED experiment history
 
+**Status: current** · checked against the code 2026-12-27
+
 The SEED history fixture already supplies eight authored milestones, two scope descriptions, two run references, and three relation declarations. The reader shows these beside the independently evaluated bundle after an explicit association. The history is synthetic and provides no occurrence timestamps, recording sequence, individual authors, raw wider-scan input, execution receipts, or locally accepted decisions. Its milestone IDs retain their authored order and meaning. They cannot supply a historical cut in the imported review journal or local editorial ledger. [History fixture](../fixtures/seed/history.json) · [Domain](DOMAIN.md) · [Timeline UX](UX.md)
 
 | Authored record | What the exact bundle can show |
@@ -33,7 +35,7 @@ Use raw SHA-256 for the three declared digests. Preserve normal provider source 
 
 ## Names in the lab file
 
-An experiment of the lab file may carry a `name` and a `summary` for itself, its claim and its question, and for its runs, its results and its data set (D47). Runs and results are named by their ids in the history. All are optional; the codes stay beside the names. A name is one line, and no words are blank. A build from before the last three fields refuses a lab file that has them.
+An experiment of the lab file may carry a `name` and a `summary` for itself, its claim (`claim`, which also names the `revision`) and its question (`lineage.question`), and for its runs, its results and its data set (`data`) (D47). Runs and results are named by their ids in the history. All are optional; the codes stay beside the names. A name is one line, and no words are blank. A build from before the last three fields refuses a lab file that has them.
 
 ```json
 "runs": {"RUN-041": {"name": "Fine check, every point"}},
@@ -57,7 +59,7 @@ The field is optional. Without it nothing is recorded, so the window raises no r
 
 ## Validation and projection
 
-Use a small strict parser for this specific version. Require `synthetic: true`, supported authored milestone statuses and relation kinds, nonempty bounded text and IDs, unique IDs across milestones, runs and findings, unique positive claim revisions, and resolvable local references. The bound contract revision must be present in the authored revision list. Validate run milestones and named views, and validate an optional sample against that run's exact view. Validate explicit shared-input run references as prior distinct authored runs and reject cycles. A typed external identifier such as H-03 may be displayed as a declaration with no target navigation. There is no fallback to another claim, sample, experiment, alias, or newer bundle.
+The parser is small and strict. It requires `synthetic: true` for `seed-history-v1` (`research-history-v1` states it either way), supported authored milestone statuses and relation kinds, nonempty bounded text and IDs, unique IDs across milestones, runs and findings, unique positive claim revisions, and resolvable local references. The bound contract revision must be present in the authored revision list. Validate run milestones and named views, and validate an optional sample against that run's exact view. Validate explicit shared-input run references as prior distinct authored runs and reject cycles. A typed external identifier such as H-03 may be displayed as a declaration with no target navigation. There is no fallback to another claim, sample, experiment, alias, or newer bundle.
 
 The optional projection is omitted when history is undeclared. The [source reader](../src/solution/source.rs) only requests the history preview for a declared JSON path. The ordinary preview has a 4 MiB limit. The [history parser](../src/solution/experiment/history.rs) accepts at most 64 KiB with 1–128 entries per collection. [Inventory](SOLUTION-INVENTORY.md) remains independent of the history parser. More than one study can explicitly refer to the same history source. Each association checks its own bundle and pins independently.
 
@@ -79,9 +81,9 @@ With `--run RUN-041`, the result separates the authored milestone, declaration a
 
 ## Follow a claim in Research
 
-The Research tree in a solution with a history declaration exposes the bound claim revision under its project. Select a row by clicking it or moving focus with the arrow keys to update **Details**. Double-click the row or press Enter to open its tab. The claim text and revision come from the evaluated contract. The finding and run pages show the authored relation and run declaration, and the sample page shows the independently recomputed observation and its CSV source. For SEED, follow **C-017@2 → F-057 → RUN-041 → fine / S013**. Switch to **coarse** to see that S013 is absent, then return to **fine** to see the same observation. **Back** returns through those views and pages.
+The Lab tree in a solution with a history declaration exposes the bound claim revision under its project. Select a row by clicking it or moving focus with the arrow keys to update **Details**. Double-click the row or press Enter to open its tab. The claim text and revision come from the evaluated contract. The finding and run pages show the authored relation and run declaration, and the sample page shows the independently recomputed observation and its CSV source. For SEED, follow **C-017@2 → F-057 → RUN-041 → fine / S013**. Switch to **coarse** to see that S013 is absent, then return to **fine** to see the same observation. **Back** returns through those views and pages.
 
-This Workbench slice covers the Research tree, Details, claim tabs, and the read-only path to an exact sample. Research also opens canonical Git records in the existing Records inspector and returns to the originating card. The SEED claim comes from an experiment contract, so its path ends in the sample and CSV source in Research. Broader Workbench tree and page types, a unified Records and Research view, and AI at work remain to be ported.
+Research also opens canonical Git records in the existing Records inspector and returns to the originating card. The SEED claim comes from an experiment contract, so its path ends in the sample and CSV source in Research. Opening a plain repository of records in the new window is tracked in issue #33.
 
 ## Replay in a new process
 

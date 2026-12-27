@@ -1,10 +1,12 @@
 # Badanie samo opisuje swoje dane
 
+**Stan: plan** · zrobione: odczyt `.data.json` i CSV (Folder, Git), tabela, kształt i niezgodności, opis poziomej osi wykresu; zostało: wykresy tworzone z deklaracji, plik pomocniczy w `research-kit`, podgląd bez opisu, inne formaty
+
 Propozycja z 2026-12-19. Odpowiada na uwagę właściciela: CSV to jeden z wielu formatów, a badanie, na przykład w Pythonie, powinno samo określać format danych wyjściowych.
 
 **Zmiana z 2026-12-19:** właściciel zdecydował, że zaczynamy bez starych plików i bez przenoszenia, a inne formaty to najwyżej eksport. Opis danych jest częścią nowej struktury badania: [RESEARCH-STRUCTURE-PL.md](RESEARCH-STRUCTURE-PL.md).
 
-**Stan:** Workbench pokazuje opis przypiętego CSV, tabelę podglądu i niezgodności. Odczytywane są także deklaracje kształtu i osi. Wykresy generowane z deklaracji należą do dalszej pracy. Przykład w makiecie jest dostępny pod `design/mockup/workbench.html#shot=datatype`.
+Przykład w makiecie jest dostępny pod `design/mockup/workbench.html#shot=datatype`.
 
 ## 1. W skrócie
 
@@ -27,7 +29,7 @@ Inne wyniki, na przykład mapa temperatury, mogą zadeklarować kolumny, jednost
 
 ## 3. Opis danych
 
-Plik leży obok danych i nazywa się tak samo, z końcówką `.data.json`. Przykład dla danych testowych SEED (klucz `pulse` dostanie neutralną nazwę, bo format będzie należał do `research-kit`, a nie do PULSE):
+Plik leży obok danych i nazywa się tak samo, z końcówką `.data.json` (`seed.csv.data.json` albo `seed.data.json`). PULSE czyta go tylko w powiązaniu o roli **Dane**. Przykład dla danych testowych SEED (klucz `pulse` dostanie neutralną nazwę, bo format będzie należał do `research-kit`, a nie do PULSE):
 
 ```json
 {

@@ -1,6 +1,8 @@
 # PULSE i research-boilerplate — projekt środowiska badawczego
 
-**Status — plan i makieta.** [Instrukcja uruchomienia i zakres implementacji](RESEARCH-SOLUTION-PL.md) opisuje wersję dostępną w PULSE. Format pozostaje lokalną propozycją dla research-boilerplate. Obowiązujące decyzje pozostają w [DECISIONS.md](DECISIONS.md).
+**Stan: plan** · zrobione: plik rozwiązania i `pulse solution check`, odczyt z Git i katalogów, zapis i ponowne otwarcie, wiele źródeł, widoki badawcze i kreator; zostało: odbiór ręczny na drugim stanowisku i decyzje z końca dokumentu
+
+[Instrukcja uruchomienia i zakres implementacji](RESEARCH-SOLUTION-PL.md) opisuje wersję dostępną w PULSE. Format pozostaje lokalną propozycją dla research-boilerplate. Obowiązujące decyzje pozostają w [DECISIONS.md](DECISIONS.md).
 
 ## Co otwiera użytkownik
 

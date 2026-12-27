@@ -1,5 +1,7 @@
 # Reopen a selected experiment sample
 
+**Status: current** · checked against the code 2026-12-27
+
 The SEED and SYNAPSE rule bundles can be inspected through a [solution manifest and mapping](examples/experiments/research.solution.json). Capture a named experiment, view and sample to make the selection reproducible across processes. This uses the same receipt and retained archive publication as a document selection.
 
 ```powershell

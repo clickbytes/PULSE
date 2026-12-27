@@ -1,5 +1,7 @@
 # Draft origins
 
+**Status: current** · checked against the code 2026-12-27
+
 The claim draft desk keeps the preview, output path and discard state in memory. The text and the attached sample are also saved in the window's own state file and come back after a restart (see "Saved draft" in [Claim drafts](CLAIM-DRAFTS.md)). For a workspace opened from a manifest file, the buffer belongs to the mounted manifest path, exact manifest bytes, and applied local source mapping. Opening a second file with identical bytes starts a separate buffer. Returning to the original origin restores its unsaved text, output and sample attachment during the same app session. [Draft desk](../ui/src/solution/drafts.rs)
 
 An applied change to a repository path or provider starts a separate buffer even when the manifest file and its bytes are unchanged. Identical portable IDs can refer to unrelated local sources. The draft key therefore includes the sorted repository IDs, providers and configured absolute source paths. Unapplied Setup edits do not affect that key. The key uses the already mounted paths and performs no filesystem lookup during rendering. Different configured aliases for the same location may produce separate drafts. Revisions and content changes within the same configured source keep the buffer, and exact pin validation still governs preview. [Workspace mapping](../src/solution/snapshot.rs) · [Draft preview](../src/solution/draft.rs)

@@ -1,5 +1,7 @@
 # Read-only rule bundles
 
+**Status: current** · checked against the code 2026-12-27
+
 The [SEED and SYNAPSE example](examples/experiments/research.solution.json) adds an optional `experiments` array to a solution manifest. Each entry names a research node, repository, and the two files that make up a contract v1 bundle. Both repository-relative paths must belong to one Data binding on that study.
 
 ```json
@@ -27,7 +29,7 @@ Retained folder replay reads the pinned archive objects and reevaluates the same
 
 ```powershell
 rtk proxy cargo run -p pulse -- solution inspect docs/examples/experiments/research.solution.json --map docs/examples/experiments/local.json
-rtk proxy cargo test --target-dir target/solution-build -p pulse --test rules --test solution_experiments
+rtk proxy cargo test -p pulse --test rules --test solution_experiments
 ```
 
 The tests use temporary copies of the synthetic bundles and recover the original anomaly after the live fixture moves it to another sample. A read-only Windows CLI check also mapped the small fixtures to repository Git objects at `7f9df12` and reproduced the signed SEED and SYNAPSE observations.

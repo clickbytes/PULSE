@@ -1,5 +1,7 @@
 # Badanie z pierwszych zasad i stół roboczy w stylu IDE
 
+**Stan: plan** · zrobione: okno badań ze stołem roboczym (drzewo, karty, panele problemów, sprawdzeń i decyzji, paleta, szczegóły); zostało: zgodność z makietą (#67) i zwykłe repozytoria w nowym oknie (#33)
+
 Propozycja z 18 grudnia 2026. Prośba właściciela:
 - praca w PULSE ma przypominać pracę w Visual Studio 2026 i Visual Studio Code, bo badanie przypomina projekt programistyczny;
 - aplikacja ma być **user first**;
@@ -9,7 +11,7 @@ Ten dokument robi to rozłożenie i z niego wyprowadza układ okna. Ten układ j
 
 ## 1. Z czego składa się badanie
 
-Badanie to praca nad zmniejszeniem niepewności co do pytania. Ktoś formułuje tezę, sprawdza ją metodą na materiale, ocenia wynik i przekazuje go dalej. Każdy etap ma własne obiekty. Kolumna „PULSE dziś” mówi, co z tego istnieje w kodzie.
+Badanie to praca nad zmniejszeniem niepewności co do pytania. Ktoś formułuje tezę, sprawdza ją metodą na materiale, ocenia wynik i przekazuje go dalej. Każdy etap ma własne obiekty. Kolumna „PULSE dziś” mówi, co z tego istniało w kodzie 18 grudnia 2026.
 
 | Warstwa | Pytanie, na które odpowiada | Obiekty | PULSE dziś |
 |---|---|---|---|

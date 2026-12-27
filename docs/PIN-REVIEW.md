@@ -1,5 +1,7 @@
 # Saved pin review
 
+**Status: record** of 2026-12-18 · not updated · today: [Saved research pins](SAVED-PINS.md)
+
 The independent review exercised the public SavedPin and Workspace APIs against disposable folder workspaces. The pin bound the exact saved receipt bytes, scoped solution, manifest and selected record. No substitution was reproduced. The [implementation tests](../tests/solution_pins.rs) and [independent tests](../tests/solution_pin_review.rs) passed six active cases, including reopening from a child process. The child helper was ignored as a standalone test.
 
 | Case | Observed result |

@@ -1,5 +1,7 @@
 # Find a path through solution relationships
 
+**Status: current** · checked against the code 2026-12-27
+
 `RelationshipIndex::find_path(&from, &to, &options, cancelled)` performs a read-only breadth-first search in one loaded index. The endpoint must match its entity kind, scoped key and revision. A self-query returns a found path with zero steps. An endpoint whose exact revision is unavailable is rejected. Passing a historical journal graph searches the edges active at that cut.
 
 `PathOptions` selects outgoing edges, incoming edges or both and carries an explicit set of relation kinds. The default uses outgoing mentions, measurement lineage and the four ordinary evidence roles. Study membership, ambiguous mentions and circular evidence are opt-in. An evidence-only query can select the desired evidence roles directly. Each found step includes its direction of travel and the original relationship, including its type and review provenance. A route describes graph reachability. Shared inputs, mentions and circular links carry their recorded meanings throughout the route.
@@ -20,8 +22,8 @@ Graph edges stay in the shared index. Search reads pages of at most 100 rows and
 ```powershell
 $env:CARGO_PROFILE_TEST_DEBUG = '0'
 $env:CARGO_INCREMENTAL = '0'
-rtk proxy cargo test --offline --target-dir target/solution-build --test solution_paths
-rtk proxy cargo test --offline --target-dir target/solution-build --lib lazy_fifty_thousand_candidate_rows
+rtk proxy cargo test --offline --test solution_paths
+rtk proxy cargo test --offline --lib lazy_fifty_thousand_candidate_rows
 ```
 
 The tests cover exact revisions, shortest-path tie order, qualified provenance, inverse travel, membership opt-in, cycles, withdrawal at a journal cut, isolation, limits and cancellation with a shared ambiguous bucket of 50,000 candidate rows. [Path tests](../tests/solution_paths.rs) · [Lazy bucket test](../src/solution/relations/paths.rs)

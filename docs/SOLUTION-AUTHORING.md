@@ -1,5 +1,7 @@
 # Structured solution authoring
 
+**Status: current** · checked against the code 2026-12-27
+
 In Setup, choose **Single research**, **Group**, or **Edit structure** on
 an existing raw description. The form supports stable display-name edits,
 new repositories, shared sources, sibling studies and grouping. Use

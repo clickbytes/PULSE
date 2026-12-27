@@ -1,5 +1,7 @@
 # Independent claim draft review
 
+**Status: record** of 2026-12-18 · not updated · today: [Claim drafts](CLAIM-DRAFTS.md)
+
 The Windows process tests create a temporary folder-mode solution with a
 claim under a nested binding root. They preview a draft in one process,
 confirm export in a second, and read the exported Markdown from a separate

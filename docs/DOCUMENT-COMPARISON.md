@@ -1,5 +1,7 @@
 # Compare the same document across solution snapshots
 
+**Status: current** · checked against the code 2026-12-27
+
 `current.compare_document(&previous, key, sample)` compares a loaded solution with a workspace reopened from a saved receipt using its exact pins. Both workspaces must belong to the same lab and solution. The caller supplies one full `lab/study/repository/path.md` key and, optionally, one stable sample ID. Matching aliases in another study or repository cannot satisfy the key. A comparison can inspect any scoped document already captured by the receipt, even when the receipt selects a different document.
 
 Each side identifies the manifest hash, repository and file path, and the known provider, source revision, file hash and byte count. A side can report the document present, absent from its captured inventory, outside its study bindings, or unavailable. For example, an unreadable retained blob or a Markdown file too large to preview is unavailable. The comparison produces no text or field delta when a side is unavailable. A confirmed absence yields a one-sided addition or removal from that scope.
@@ -19,7 +21,7 @@ The [targeted tests](../tests/solution_compare.rs) exercise two studies with the
 ```powershell
 $env:CARGO_PROFILE_TEST_DEBUG = '0'
 $env:CARGO_INCREMENTAL = '0'
-rtk proxy cargo test --offline --target-dir target/solution-build --test solution_compare
+rtk proxy cargo test --offline --test solution_compare
 ```
 
 ## Run a comparison

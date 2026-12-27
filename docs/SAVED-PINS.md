@@ -1,5 +1,7 @@
 # Saved research pins
 
+**Status: current** · checked against the code 2026-12-27
+
 A saved pin is a local bookmark to an existing solution receipt. It selects a
 research study, a scoped document with an optional stable sample ID, or an exact
 experiment, view, and sample. The bookmark can select a different item from
