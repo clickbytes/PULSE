@@ -1,6 +1,8 @@
 //! The parts of a page read as a document (`Document.css`, `DocumentTitle.css`, `Section.css`,
-//! `Equation.css`, `Figure.css`): one column in the middle, sections under each other. Tables are
-//! in `document/table.rs`, the notes and the list of references in `document/lists.rs`.
+//! `Equation.css`, `Figure.css`, `Aside.css`): one column in the middle, sections under each
+//! other, and on a wide page an end part beside them. Tables are in `document/table.rs`, the notes
+//! and the list of references in `document/lists.rs`.
+use super::columns::{split, Width};
 use super::common::at_end;
 use super::paragraph::{self, paragraph, Piece};
 use super::sign::{sign, Sign};
@@ -41,6 +43,11 @@ pub(in crate::solution) struct Style {
     pub column: f32,
     pub margin: f32,
     pub gap: f32,
+    /// The column of the end part beside the text, the room between the two, and the width of the
+    /// page from which it stands there.
+    pub beside: f32,
+    pub beside_gap: f32,
+    pub beside_from: f32,
     /// Between the paragraphs of a section, and below its head.
     pub block_gap: f32,
     pub head_gap: f32,
@@ -50,6 +57,8 @@ pub(in crate::solution) struct Style {
     pub chapter: Type,
     /// Between the lines of the head of a document, and in a figure.
     pub small_gap: f32,
+    /// The least height of a line of the list of references, so that its code can be hit.
+    pub cite_row: f32,
     pub number_gap: f32,
     pub sign: f32,
     /// Above and below a formula.
@@ -70,6 +79,9 @@ impl From<&theme::Page> for Style {
             column: page.column,
             margin: page.margin,
             gap: page.gap,
+            beside: page.beside,
+            beside_gap: page.beside_gap,
+            beside_from: page.beside_from,
             block_gap: page.block_gap,
             head_gap: page.head_gap,
             reading: page.reading.into(),
@@ -77,6 +89,7 @@ impl From<&theme::Page> for Style {
             title: page.headline.into(),
             chapter: page.chapter.into(),
             small_gap: page.small_gap,
+            cite_row: 0.0,
             number_gap: page.number_gap,
             sign: page.sign,
             formula_pad: page.formula_pad,
@@ -93,7 +106,10 @@ impl From<&theme::Page> for Style {
 
 impl Default for Style {
     fn default() -> Self {
-        theme::with(|theme| Self::from(&theme.page))
+        theme::with(|theme| Self {
+            cite_row: theme.controls.compact,
+            ..Self::from(&theme.page)
+        })
     }
 }
 
@@ -124,6 +140,53 @@ impl Style {
     }
 }
 
+/// The text and, on a wide page, the room beside it: where they start and how wide they are.
+struct Sheet {
+    /// From the left edge of the page to the text.
+    left: f32,
+    text: f32,
+    /// The room between the two and the width of the end part, where it stands beside the text.
+    side: Option<(f32, f32)>,
+}
+
+/// From `beside_from` on the text stands where it stands with an end part, whether the page has
+/// one or not, so that it does not move from page to page. Narrower pages centre it.
+fn sheet(style: &Style, room: f32) -> Sheet {
+    let content = room - 2.0 * Style::px(style.margin);
+    let gap = Style::px(style.beside_gap);
+    let widths = [
+        Width::AtMost(Style::px(style.column)),
+        Width::Fixed(Style::px(style.beside)),
+    ];
+    let both = (room >= Style::px(style.beside_from))
+        .then(|| split(&widths, gap, content))
+        .flatten();
+    let (text, side) = match both.as_deref() {
+        Some(&[text, side]) => (text, Some((gap, side))),
+        _ => (content.clamp(0.0, Style::px(style.column)), None),
+    };
+    let all = text + side.map_or(0.0, |(gap, side)| gap + side);
+    Sheet {
+        left: ((room - all) / 2.0).max(0.0).round(),
+        text,
+        side,
+    }
+}
+
+/// A column of its own inside the page, `width` wide from `at` down.
+fn column(ui: &mut Ui, at: egui::Pos2, width: f32, gap: f32) -> Ui {
+    let bottom = ui.max_rect().bottom().max(at.y);
+    let area = Rect::from_min_max(at, pos2(at.x + width, bottom));
+    let mut column = ui.new_child(
+        UiBuilder::new()
+            .max_rect(area)
+            .layout(Layout::top_down(egui::Align::Min)),
+    );
+    column.set_width(width);
+    column.spacing_mut().item_spacing = vec2(0.0, gap);
+    column
+}
+
 /// The column of the document in the middle of the room, `add` under each other in it.
 pub(in crate::solution) fn document<R>(
     ui: &mut Ui,
@@ -132,21 +195,82 @@ pub(in crate::solution) fn document<R>(
 ) -> R {
     let margin = Style::px(style.margin);
     let room = ui.available_width();
-    let width = (room - 2.0 * margin).clamp(0.0, Style::px(style.column));
-    let left = ui.cursor().left() + ((room - width) / 2.0).max(0.0).round();
-    let top = ui.cursor().top() + margin;
-    let area = Rect::from_min_max(pos2(left, top), pos2(left + width, ui.max_rect().bottom()));
-    let mut column = ui.new_child(
-        UiBuilder::new()
-            .max_rect(area)
-            .layout(Layout::top_down(egui::Align::Min)),
-    );
-    column.set_width(width);
-    column.spacing_mut().item_spacing = vec2(0.0, Style::px(style.gap));
-    let inner = add(&mut column);
-    let used = column.min_rect().bottom() + margin - ui.cursor().top();
+    let sheet = sheet(style, room);
+    let at = ui.cursor().min + vec2(sheet.left, margin);
+    let mut text = column(ui, at, sheet.text, Style::px(style.gap));
+    let inner = add(&mut text);
+    let used = text.min_rect().bottom() + margin - ui.cursor().top();
     ui.allocate_space(vec2(room, used.max(0.0)));
     inner
+}
+
+/// Where `beside_level` leaves the height for the document that is being drawn.
+fn level_id() -> egui::Id {
+    egui::Id::unique("document-beside-level")
+}
+
+/// Called in the text of `document_with_end`: beside the text, the end part starts level with
+/// what comes next, such as the summary. Without this it starts with the text.
+pub(in crate::solution) fn beside_level(ui: &Ui) {
+    let top = ui.cursor().top();
+    ui.data_mut(|data| data.insert_temp(level_id(), top));
+}
+
+/// A document with a part that is read after it, such as its references and notes. It stands
+/// beside the text when the page is at least `beside_from` wide, and under it when narrower. `end`
+/// is drawn after `text`, so it is always the last for the keyboard and the screen reader. Draw it
+/// with the style `end` is given; a section there has no number, so pass an empty one.
+pub(in crate::solution) fn document_with_end<T, E>(
+    ui: &mut Ui,
+    style: &Style,
+    text: impl FnOnce(&mut Ui) -> T,
+    end: impl FnOnce(&mut Ui, &Style) -> E,
+) -> (T, E) {
+    let margin = Style::px(style.margin);
+    let room = ui.available_width();
+    let sheet = sheet(style, room);
+    let at = ui.cursor().min + vec2(sheet.left, margin);
+    ui.data_mut(|data| data.remove::<f32>(level_id()));
+    let mut main = column(ui, at, sheet.text, Style::px(style.gap));
+    let first = text(&mut main);
+    let level = ui.data_mut(|data| data.remove_temp::<f32>(level_id()));
+    let (last, bottom) = match sheet.side {
+        None => {
+            let last = end(&mut main, style);
+            (last, main.min_rect().bottom())
+        }
+        Some((gap, width)) => {
+            // `Aside.css`: a thin line at the left of the column, the words `XL` in from it.
+            let inset = Style::px(theme::space::XL()) + 1.0;
+            let line = at.x + sheet.text + gap;
+            let top = pos2(line + inset, level.unwrap_or(at.y));
+            let small = style.beside_text();
+            let mut side = column(ui, top, (width - inset).max(0.0), Style::px(small.gap));
+            let last = end(&mut side, &small);
+            let below = side.min_rect().bottom();
+            ui.painter().vline(
+                line + 0.5,
+                top.y..=below,
+                egui::Stroke::new(1.0, theme::LINE()),
+            );
+            (last, below.max(main.min_rect().bottom()))
+        }
+    };
+    let used = bottom + margin - ui.cursor().top();
+    ui.allocate_space(vec2(room, used.max(0.0)));
+    (first, last)
+}
+
+impl Style {
+    /// Beside the text a section has the size of the small text and stands closer to the next.
+    fn beside_text(&self) -> Self {
+        Self {
+            chapter: self.caption,
+            head_gap: self.small_gap,
+            gap: theme::space::XL(),
+            ..*self
+        }
+    }
 }
 
 /// Words that wrap in the room there is, as one node of `role`.
@@ -225,7 +349,12 @@ fn state_line<R>(
     tools: impl FnOnce(&mut Ui) -> R,
 ) -> R {
     let width = ui.available_width();
-    let height = tall(style.row);
+    // As high as the line of the state; taller tools stand over it (`DocumentTitle.css`).
+    let height = match state {
+        Some(_) => tall(style.reading.line),
+        None => tall(style.row),
+    };
+    let under = tall(style.row);
     let top = ui.cursor().min;
     let row = Rect::from_min_size(top, vec2(width, height));
     let mut taken = 0.0;
@@ -254,7 +383,7 @@ fn state_line<R>(
     let known = ui.data(|data| data.get_temp::<f32>(id)).unwrap_or(0.0);
     let below = taken > 0.0 && taken + known > width;
     let area = match below {
-        true => row.translate(vec2(0.0, height)),
+        true => Rect::from_min_size(pos2(top.x, row.bottom()), vec2(width, under)),
         false => row,
     };
     let (used, inner) = at_end(ui, area, "tools", |ui| {
@@ -262,11 +391,12 @@ fn state_line<R>(
         tools(ui)
     });
     ui.data_mut(|data| data.insert_temp(id, used));
-    ui.allocate_space(vec2(width, if below { 2.0 * height } else { height }));
+    ui.allocate_space(vec2(width, if below { height + under } else { height }));
     inner
 }
 
-/// A numbered section: its head, close under it the text, `block_gap` between the blocks.
+/// A section: its head, close under it the text, `block_gap` between the blocks. An empty
+/// `number` draws none.
 pub(in crate::solution) fn section<R>(
     ui: &mut Ui,
     style: &Style,
@@ -277,15 +407,17 @@ pub(in crate::solution) fn section<R>(
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         ui.horizontal_top(|ui| {
-            words(
-                ui,
-                number,
-                style.chapter,
-                true,
-                theme::TEXT_3(),
-                egui::Role::Label,
-            );
-            ui.add_space(Style::px(style.number_gap));
+            if !number.is_empty() {
+                words(
+                    ui,
+                    number,
+                    style.chapter,
+                    true,
+                    theme::TEXT_3(),
+                    egui::Role::Label,
+                );
+                ui.add_space(Style::px(style.number_gap));
+            }
             ui.vertical(|ui| {
                 words(
                     ui,
