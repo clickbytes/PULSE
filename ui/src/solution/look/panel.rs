@@ -1,6 +1,6 @@
 //! The head of the bottom panel and its tabs (`Panel.css`, `PanelTab.css`).
 use super::{
-    common::{badge, badge_width, counted, fit, one_line, put, BADGE},
+    common::{badge, badge_width, counted, one_line, put, BADGE},
     *,
 };
 use eframe::egui::{pos2, vec2, Rect};
@@ -20,7 +20,7 @@ const TAB_PAD: f32 = 9.0;
 const TAB_PAD_LEAST: f32 = 3.0;
 const TAB_GAP: f32 = 6.0;
 const TAB_MAX: f32 = 240.0;
-/// Below this a tab is no longer cut: the tabs take another row instead.
+/// The least room the first row keeps for tabs, however wide the tools are.
 const TAB_LEAST: f32 = 64.0;
 const NAME: f32 = 11.0;
 const TRACKING: f32 = 0.5;
@@ -44,70 +44,48 @@ pub(in crate::solution) struct Tab<'a> {
 
 /// Where the tabs stand and what stays beside them.
 struct Plan {
-    /// The room of the tabs on their row.
-    room: f32,
+    /// The room of the tabs on the first row, and on each row after it.
+    first: f32,
+    rest: f32,
     widths: Vec<f32>,
     /// The room at the sides of each name.
     pad: f32,
-    /// The switch leaves the first row for a line of its own under the tabs.
+    /// The switch leaves the first row for a later line.
     switch_below: bool,
 }
 
 /// `whole` is the width of each tab with no room at its sides; `beside` the room of the tabs
-/// with the switch on their row, `alone` without it. In this order: the names get less room at
-/// their sides, then the switch goes under the tabs, and only then names are cut, the chosen one
-/// last.
-fn plan(whole: &[f32], active: Option<usize>, beside: f32, alone: f32, switch: bool) -> Plan {
+/// with the switch on their row, `alone` without it, `full` that of a row with nothing else.
+/// In this order: the names get less room at their sides, then the switch leaves the row, then
+/// tabs wrap to further rows. A name is cut only where it is wider than a whole row.
+fn plan(whole: &[f32], beside: f32, alone: f32, full: f32, switch: bool) -> Plan {
     let count = whole.len() as f32;
     let gaps = GAP * (count - 1.0).max(0.0);
     let all: f32 = whole.iter().sum();
-    let padded = |pad: f32| -> Vec<f32> {
+    let padded = |pad: f32, most: f32| -> Vec<f32> {
         let tabs = whole.iter();
-        tabs.map(|tab| (tab + 2.0 * pad).min(TAB_MAX)).collect()
-    };
-    let fitting = |room: f32| -> Option<f32> {
-        let pad = ((room - gaps - all) / (2.0 * count.max(1.0))).floor();
-        let pad = pad.min(TAB_PAD);
-        (pad >= TAB_PAD_LEAST).then_some(pad)
+        tabs.map(|tab| (tab + 2.0 * pad).min(TAB_MAX).min(most))
+            .collect()
     };
     let rooms = [(beside, false), (alone, true)];
     for (room, switch_below) in rooms.into_iter().take(if switch { 2 } else { 1 }) {
-        if let Some(pad) = fitting(room) {
+        let pad = ((room - gaps - all) / (2.0 * count.max(1.0))).floor();
+        let pad = pad.min(TAB_PAD);
+        if pad >= TAB_PAD_LEAST {
             return Plan {
-                room,
-                widths: padded(pad),
+                first: room,
+                rest: full,
+                widths: padded(pad, TAB_MAX),
                 pad,
                 switch_below,
             };
         }
     }
-    let room = if switch { alone } else { beside };
-    let pad = TAB_PAD_LEAST;
-    let naturals: Vec<f32> = padded(pad).iter().map(|tab| tab.min(room)).collect();
-    // The chosen tab keeps its width while the others can still give way.
-    let kept = active.filter(|at| {
-        let tabs = naturals.iter().enumerate();
-        let others: f32 = tabs
-            .filter(|(other, _)| other != at)
-            .map(|(_, tab)| tab.min(TAB_LEAST))
-            .sum();
-        naturals[*at] + gaps + others <= room
-    });
-    let cut: Vec<f32> = (naturals.iter().enumerate())
-        .filter(|(at, _)| Some(*at) != kept)
-        .map(|(_, tab)| *tab)
-        .collect();
-    let left = room - kept.map_or(0.0, |at| naturals[at] + GAP);
-    let mut widths = fit(&cut, GAP, left, TAB_LEAST);
-    if let Some(at) = kept {
-        widths.insert(at, naturals[at]);
-    }
-    // What cannot be cut enough stands whole on further rows.
-    let one_row = widths.iter().sum::<f32>() + gaps <= room + 0.5;
     Plan {
-        room,
-        widths: if one_row { widths } else { naturals },
-        pad,
+        first: if switch { alone } else { beside },
+        rest: full,
+        widths: padded(TAB_PAD, full),
+        pad: TAB_PAD,
         switch_below: switch,
     }
 }
@@ -145,7 +123,7 @@ fn part<R>(ui: &mut Ui, rect: Rect, key: &str, add: impl FnOnce(&mut Ui) -> R) -
 }
 
 /// The tabs, then `switch` and `tools` at the right end of the first row; where the tabs do not
-/// fit beside the switch, it may stand under them. Returns the tab that was clicked.
+/// fit beside the switch, it stands at the end of a later line. Returns the tab that was clicked.
 pub(in crate::solution) fn head<R>(
     ui: &mut Ui,
     tabs: &[Tab<'_>],
@@ -165,30 +143,38 @@ pub(in crate::solution) fn head<R>(
     let switch_size = measured(ui, "switch", &mut switch);
     let room = |end: f32| (width - PAD_LEFT - PAD_RIGHT - end - GAP).max(TAB_LEAST);
     let whole: Vec<f32> = tabs.iter().map(|tab| natural(ui, tab)).collect();
-    let active = tabs.iter().position(|tab| tab.active);
+    let full = (width - PAD_LEFT - PAD_RIGHT).max(TAB_LEAST);
     let plan = plan(
         &whole,
-        active,
         room(with_switch),
         room(tools_width),
+        full,
         switch_size.x > 0.0,
     );
     let row_height = row();
     let mut places = Vec::with_capacity(plan.widths.len());
     let (mut x, mut row) = (0.0, 0);
     for tab_width in &plan.widths {
-        if x > 0.0 && x + tab_width > plan.room + 0.5 {
+        let room = if row == 0 { plan.first } else { plan.rest };
+        // A tab too wide for the first row, beside the tools, starts on the second.
+        if x + tab_width > room + 0.5 && (x > 0.0 || (row == 0 && *tab_width <= plan.rest + 0.5)) {
             (x, row) = (0.0, row + 1);
         }
         places.push((x, row as f32 * row_height));
         x += tab_width + GAP;
     }
     let tabs_height = row_height * (row + 1) as f32;
-    let under = match plan.switch_below {
-        true => switch_size.y + 2.0 * SWITCH_PAD,
-        false => 0.0,
+    // The switch joins the last row of wrapped tabs where it fits, else it has a line of its own.
+    let joins = plan.switch_below && row > 0 && x + switch_size.x <= plan.rest + 0.5;
+    let (switch_top, switch_height, height) = match (plan.switch_below, joins) {
+        (true, true) => (tabs_height - row_height, row_height, tabs_height),
+        (true, false) => {
+            let own = switch_size.y + 2.0 * SWITCH_PAD;
+            (tabs_height + SWITCH_PAD, switch_size.y, tabs_height + own)
+        }
+        (false, _) => (0.0, 0.0, tabs_height),
     };
-    let (rect, _) = ui.allocate_exact_size(vec2(width, tabs_height + under), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     line_below(ui, rect);
     let mut clicked = None;
     let drawn = tabs.iter().zip(places).zip(&plan.widths);
@@ -202,12 +188,10 @@ pub(in crate::solution) fn head<R>(
         }
     }
     if plan.switch_below {
+        let left = (rect.right() - PAD_RIGHT - switch_size.x).max(rect.left() + PAD_LEFT);
         let line = Rect::from_min_size(
-            pos2(
-                rect.left() + PAD_LEFT,
-                rect.top() + tabs_height + SWITCH_PAD,
-            ),
-            vec2(width - PAD_LEFT - PAD_RIGHT, switch_size.y),
+            pos2(left, rect.top() + switch_top),
+            vec2(switch_size.x, switch_height),
         );
         part(ui, line, "panel-switch", &mut switch);
     }

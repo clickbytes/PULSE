@@ -142,28 +142,50 @@ fn cut(h: &Harness<'_>) -> Vec<String> {
 }
 
 #[test]
-fn the_names_give_up_room_then_the_switch_leaves_the_row_and_only_then_are_they_cut() {
+fn the_names_give_up_room_then_the_switch_leaves_the_row_and_the_tabs_wrap() {
     for theme in [theme::Theme::default(), theme::readable()] {
         theme::with_local(theme, || {
             let mut below = Vec::new();
-            for width in [1200.0, 760.0, 720.0, 640.0, 520.0, 460.0] {
+            for width in [1200.0, 760.0, 640.0, 520.0, 460.0, 300.0, 240.0] {
                 let h = switched(width, 2);
                 let switch = h.get_by_label("Cały lab · Ten projekt").rect();
-                let first = h.get_by_label("Wymaga uwagi").rect();
-                let chosen = h.get_by_label("Praca AI").rect();
+                let first = h.get_by_label(FIVE[0]).rect();
+                let last = h.get_by_label(FIVE[4]).rect();
                 let moved = switch.top() >= first.bottom() - 0.5;
                 below.push(moved);
-                let cut = cut(&h);
-                assert!(cut.is_empty() || moved, "{width}: {cut:?}");
-                assert!(!cut.contains(&"PRACA AI".to_owned()), "{width}: {cut:?}");
-                assert!(chosen.right() <= width, "{width}");
-                if width >= 640.0 {
-                    assert!(cut.is_empty(), "{width}: {cut:?}");
+                assert_eq!(cut(&h), Vec::<String>::new(), "{width}");
+                for name in FIVE {
+                    let tab = h.get_by_label(name).rect();
+                    assert!(tab.right() <= width, "{width} {name}");
+                    assert!(!tab.intersects(switch.shrink(1.0)), "{width} {name}");
+                }
+                if moved {
+                    assert!(switch.right() > width - 30.0, "{width}: {switch:?}");
+                }
+                // Under wrapped tabs it shares their last row where it fits.
+                let fits = last.right() + switch.width() < width - 30.0;
+                if moved && last.top() > first.top() && fits {
+                    assert!(switch.center().y < last.bottom(), "{width}: {switch:?}");
                 }
             }
             assert_eq!(below.first(), Some(&false));
             assert_eq!(below.last(), Some(&true));
         });
+    }
+}
+
+#[test]
+fn the_keyboard_takes_the_tabs_and_then_the_switch() {
+    for width in [1200.0, 520.0, 300.0] {
+        let mut h = switched(width, 2);
+        for name in FIVE.into_iter().chain(["Cały lab · Ten projekt", "x"]) {
+            h.key_press(egui::Key::Tab);
+            h.run();
+            assert!(
+                h.get_by_label(name).accesskit_node().is_focused(),
+                "{width} {name}"
+            );
+        }
     }
 }
 

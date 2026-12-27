@@ -68,17 +68,20 @@ const POLISH: [&str; 5] = [
 ];
 
 #[test]
-fn the_tabs_of_the_bottom_panel_are_whole_at_1440_and_the_chosen_one_at_1200() {
+fn no_tab_of_the_bottom_panel_is_cut_at_1440_1200_or_780() {
     let readable = theme::Theme::from_json(include_str!("../themes/readable.json")).unwrap();
     for theme in [theme::Theme::default(), readable] {
         theme::set(theme);
-        for (width, polish) in [
-            (1440.0, false),
-            (1440.0, true),
-            (1200.0, false),
-            (1200.0, true),
-        ] {
-            let h = claim(width, polish);
+        for (width, polish) in [1440.0, 1200.0, 780.0]
+            .into_iter()
+            .flat_map(|width| [(width, false), (width, true)])
+        {
+            let mut h = claim(width, polish);
+            // The narrow window shows the panel only when asked for it.
+            if width < 1000.0 {
+                h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::M);
+                h.run();
+            }
             let names = if polish { POLISH } else { ENGLISH };
             let drawn: Vec<(String, bool)> = h
                 .output()
@@ -92,12 +95,8 @@ fn the_tabs_of_the_bottom_panel_are_whole_at_1440_and_the_chosen_one_at_1200() {
                 })
                 .collect();
             let whole = |name: &str| drawn.contains(&(name.to_owned(), false));
-            // The first is the chosen one.
-            assert!(whole(names[0]), "{width} {polish}: {drawn:?}");
-            if width >= 1440.0 {
-                for name in names {
-                    assert!(whole(name), "{width} {polish} {name}: {drawn:?}");
-                }
+            for name in names {
+                assert!(whole(name), "{width} {polish} {name}: {drawn:?}");
             }
             // One switch for a reader of the screen, wherever it stands.
             let switch = if polish { "Cały lab" } else { "Whole lab" };
