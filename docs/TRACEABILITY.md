@@ -1,5 +1,7 @@
 # Research debugger acceptance traceability
 
+**Status: record** of 2026-12-18 · not updated
+
 I1 baseline for build `b807a99` and the replay test added during this iteration. [Acceptance](ACCEPTANCE.md) defines the targets. [UX](UX.md), [Domain](DOMAIN.md) and [Integrations](INTEGRATIONS.md) describe their intent. [SEED](../prototypes/PULSE_SEED.html) gives interaction examples. Its jobs, clock, evidence deliveries and extensions are simulated, and the [prototype corrections](UX.md#intentional-corrections-to-the-html) govern how to interpret them.
 
 **Established** marks direct tests of the named contract. **Partial** marks evidence for individual steps of a broader exercise. **Open** marks a gate with no direct native evidence. The original status in Acceptance is dated December 15. The rows below distinguish its synthetic fixtures, later native slices and the complete original exercises.
