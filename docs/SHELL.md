@@ -1,11 +1,13 @@
 # The main window: start dialog and docked shell
 
-Status: written 2026-12-16. Slice 1 (the project list and the start dialog) is built and reviewed (docs/REVIEW-SHELL1.md). S2 and S3 are built: the activity rail, the four-region default layout, the region toggles, and the Explorer with the projects and the records of the open project. After the owner's screenshot of the prototype (16a6e98):
+**Status: plan** · done: S1, S1b, S2, S3; left: S4 and S6 done in part, S5 not done; this window is to be replaced by the one-window work ([#33](https://github.com/ppotepa/PULSE/issues/33)).
+
+Written 2026-12-16. Slice 1 (the project list and the start dialog) was reviewed in [REVIEW-SHELL1.md](REVIEW-SHELL1.md). S2 and S3 gave the activity rail, the four-region default layout, the region toggles, and the Explorer with the projects and the records of the open project. After the owner's screenshot of the prototype (16a6e98):
 - the rail has drawn icons, and a breadcrumb strip sits over the dock;
 - the Explorer is in sections (Projects, Records, Knowledge);
 - a first document, Relations, draws the declared links around the selected record (`Session::graph`; ui/src/graph.rs), with a 1 or 2 hop switch.
 
-S4 (per-record documents) to S6 are planned. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) and the surface table of [UX.md](UX.md). What the window does today is in [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3).
+It is about the window on a repository of records; the window of a lab is described in [UX.md](UX.md). The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html). What this window does today is in [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3).
 
 ## 1. What the owner asked for
 
@@ -58,13 +60,13 @@ flowchart LR
 ┌ PULSE ─────────────────────────────────────────────────────────────┐
 │ Projects                                   [filter: ____________]  │
 │                                                                    │
-│ ▸ half-life-3         D:\Git\origins\half-life-3     pinned · root │
-│   time-matters        D:\Git\physics\time-matters    D:\Git\physics│
-│   fate-of-carbon      D:\Git\origins\fate-of-carbon  D:\Git\origins│
-│   old-thing           E:\gone\old-thing              pinned · missing
+│ ▸ half-life-3         <projects>/origins/half-life-3 pinned · root │
+│   time-matters        <projects>/physics/time-matters  physics       │
+│   fate-of-carbon      <projects>/origins/fate-of-carbon origins      │
+│   old-thing           <gone>/old-thing                 pinned · missing
 │                                                                    │
 │ Add: [path ______________________________] [Project] [Folder]      │
-│ Folders: D:\Git\origins ✕   D:\Git\physics ✕                       │
+│ Folders: <projects>/origins ✕  <projects>/physics ✕                    │
 │ ↑↓ move · Enter open · Del remove pinned · Ctrl+O this dialog      │
 └────────────────────────────────────────────────────────────────────┘
 ```
@@ -133,5 +135,5 @@ flowchart TD
 
 - **D40 (proposed with S1):** the project list is shell state, stored in the state file under `layout.projects`. Discovery is filesystem-only, at depth 1, and never runs git or writes. It belongs to `pulse::projects` so that it is tested without a window.
 - **O10 (owner):** should the window use a native folder picker (the `rfd` crate, a new dependency)? Until then a typed path is used.
-- **O11 (owner):** should a root list nested repositories (depth 2), such as `D:\Git\physics\*`, which sits one level under `D:\Git`? Today the answer is to add `D:\Git\physics` as its own root.
+- **O11 (owner):** should a root list nested repositories (depth 2), such as `<projects>/physics/*`, which sits one level under `<projects>`? Today the answer is to add `<projects>/physics` as its own root.
 - **R-SH1 (closed by S1b):** a root on a slow drive made the dialog's scan slow on the UI thread; the scan now runs on its own thread.

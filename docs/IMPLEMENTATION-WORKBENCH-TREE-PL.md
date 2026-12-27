@@ -1,10 +1,12 @@
 # Pakiet wdrożeniowy Workbench 9–15
 
+**Stan: zapis** z 2026-12-19 · nieaktualizowany
+
 Plan dla leada, wykonawców i niezależnego QA. Obejmuje drzewo labu, By topic, Files, powiązania katalogów, podgląd wiersza, Details i akcje. Jednostką odbioru jest rzeczywiste przejście w Rust przez scenariusz S-H oraz zachowanie wcześniejszych przebiegów SEED i Records. [Roadmap](../UI-ROADMAP.MD) · [Kontekst produktu](PLAN-WORKBENCH-TREE-PL.md)
 
 ## 0. Jak rozpocząć pracę
 
-- Repozytorium i wspólny katalog pracy to `D:\Git\PULSE`. Stan zebrano przy `HEAD 4328656582907a035521290ed78efc56c7c48eb2` z istotnymi zmianami w working tree. Sam commit nie zawiera iteracji 1–8.
+- Repozytorium i wspólny katalog pracy to `<checkout>`. Stan zebrano przy `HEAD 4328656582907a035521290ed78efc56c7c48eb2` z istotnymi zmianami w working tree. Sam commit nie zawiera iteracji 1–8.
 - Lead porównuje przed przydziałem `rtk git status --short` i `rtk git rev-parse HEAD`, wkleja agentowi wspólny kontrakt z §1–§4 i konkretną kartę z §5. Dopisuje bieżące różnice tylko w plikach przydzielonych temu agentowi. Współdzielony katalog jest źródłem prawdy o edycjach. Tworzenie checkoutu z samego HEAD zgubiłoby dotychczasowe wdrożenie.
 - Punkty 1–8 są zastanymi zmianami w `board.rs`, `board/pages.rs`, `board/pages/`, `board/workbench.rs`, `board/workbench/`, `board/workbench_navigation.rs`, `workbench_layout.rs`, `workbench_palette.rs`, `workbench_palette/`, `records.rs`, `lineage.rs`, `lineage/history.rs`, `lineage/history/`, `comparison.rs`, `controls.rs`, `mod.rs`, `board/experiments.rs`, `board/relationships.rs` i `board/comparison_actions/tests.rs` pod `ui/src/solution/`, w `ui/src/{lib,model,panels}.rs`, w testach `solution`, `snapshot`, `workbench_navigation` oraz w dwóch obrazach 1440 × 900. Plan zakłada ich zachowanie, w tym zmian nieśledzonych. Zastane edycje makiety i generatora pozostają materiałem referencyjnym.
 - Przed edycją obowiązuje [AGENTS.md](../AGENTS.md), [README](../README.md), [ROADMAP](../ROADMAP.md) i ten pakiet. CodeGraph jest już zindeksowany. Każda karta wskazuje zapytanie do pierwszego odczytu kodu. To sprawdzenie bieżącej wersji przypisanych symboli, a nie osobne rozpoznanie repozytorium. Polecenia uruchamiać przez `rtk`. Zasady wyniku: lokalne zmiany, zachowane fixtures, brak commitów i publikacji, brak nowych usług i submodułów, brak okna na pulpicie. Dane do mutacji trafiają do `tempfile::TempDir`.

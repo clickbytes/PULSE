@@ -1,5 +1,7 @@
 # Iteracja Workbench 9–15
 
+**Stan: zapis** z 2026-12-19 · nieaktualizowany
+
 Okno iteracji 19 grudnia 2026, 15:40–16:40 czasu Warszawy. Punkt wyjścia `4328656` z lokalnym wdrożeniem 1–8. Zakres i kryteria odbioru są w [pakiecie wdrożeniowym](IMPLEMENTATION-WORKBENCH-TREE-PL.md).
 
 ## Zadania i zależności

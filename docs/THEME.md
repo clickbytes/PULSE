@@ -1,15 +1,170 @@
-# THEME: how to make the window's layout and look match the prototype
+# THEME: the look of the window
 
-Status: research, 2026-12-16, on the owner's request ("we want this layout and design theme to be nicer; we need to research how"). The owner then asked for 40 minutes of work on the look ("fresh, compact, orderly"). Built in 0dcda99 and b2c0901:
-- **T1:** role tokens.
-- **T2:** Inter 4.1 in three weights (OFL), with the caption and heading helpers.
-- **T3:** `theme::dock_style`.
-- **T4 and T6, in part:** tinted pills, full-width tree rows, quieter chips, an accent primary button, and the violet status bar.
-- **T8:** the Relations canvas: dot grid, glow, halo nodes and label chips.
+**Status: current** · checked against the code 2026-12-27
 
-Not done: T5 (the prototype's icons; the rail still has drawn shapes), the `widgets.rs` component module, and the gallery snapshot (T7). O12 to O14 were taken at the recommended answers, since the owner asked to proceed. The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html) (its dark theme). The window today is [ui/src/theme.rs](../ui/src/theme.rs), [panels.rs](../ui/src/panels.rs), [explorer.rs](../ui/src/explorer.rs) and [graph.rs](../ui/src/graph.rs).
+The look of the window is a theme: one value, `theme::Theme` in [ui/src/theme.rs](../ui/src/theme.rs), that holds every colour, type role, spacing, height, corner and shadow. This document says which themes there are, how to make one, and what each field is. The end of the document keeps the research of 2026-12-16 as a record.
 
-## 1. Method
+Where else to look: decisions D53, D55 and D56 in [DECISIONS.md](DECISIONS.md), the frame of the window in [UX.md](UX.md), the words in [PLAIN-LANGUAGE-PL.md](PLAIN-LANGUAGE-PL.md).
+
+## The two built-in themes
+
+[ui/src/themes.rs](../ui/src/themes.rs) lists them. A person picks one on the settings page (Setup, "Appearance"); the choice is kept in the state file.
+
+| Theme | Name in the window | Made of |
+|---|---|---|
+| `readable` | Readable / Czytelny. The program starts in it, and an unknown or empty choice means it | [ui/themes/readable.json](../ui/themes/readable.json) over `Theme::default()` |
+| `violet` | Violet / Fioletowy | `Theme::default()`; it has no file |
+
+A release build has only these two. `Theme::default()` stays violet, so the older pictures of the tests keep guarding it (D56).
+
+## Making a theme of your own
+
+The theme editor and theme files work in debug builds only.
+
+1. Run a debug build on a repository: `cargo run -p pulse-ui -- <repository>`. Press Ctrl+K and type `devtool`, then take **devtool theme editor**. F12 opens and closes the editor too (Ctrl+F12 where F12 means "Open selected", in the new repository frame). The window of a lab draws no editor; the theme chosen or saved applies to it as well.
+2. Edit. Every token changes on the next frame: colour pickers, a face list (bundled faces, `ui/assets/fonts/dev/`, system font folders, or a typed path), numbers, and a filter. The JSON section takes pasted JSON: any subset of the tokens, unknown names are refused.
+3. Keep it:
+   - **Save ui/theme.json** writes `ui/theme.json`. A debug build reads this file at start and draws it **instead of the theme chosen on the settings page**; the page then says so. The file is git-ignored. **Reload** reads it again. Delete it to get the chosen theme back.
+   - **Save as** writes a profile, `ui/themes/<name>.json` (lower-case letters, digits, hyphens), with only the tokens that differ from `Theme::default()`. The Profile picker loads a profile; it does not load one at start. See [ui/themes/README.md](../ui/themes/README.md).
+
+A file or a profile that leaves a token out gets the value of `Theme::default()` (violet), not of `readable`. To start from the readable look, load the `readable` profile and then edit.
+
+**Pin as B** keeps the live theme as B, **Swap A/B** (F11) exchanges the two. **Reset** goes to `Theme::default()`, the violet one. The editor itself is drawn in egui's dark visuals with a fixed 13 px font, so it stays readable. Text, kind and status colours show their lowest contrast on the six surfaces.
+
+A theme that everyone should have is a change of the program: a JSON file in `ui/themes/` and an entry in `BUILT_IN` in `ui/src/themes.rs`.
+
+## Tokens
+
+Code reads tokens through accessors (`TEXT()`, `space::S()`, `size::ROW()`, `radius::PILL()`) or `theme::with`. The groups of the theme are `colors`, `fonts`, `space`, `sizes`, `controls`, `stack`, `page`, `radius`, `shadows` and `marks`; these are also the JSON keys. A colour is `"#rrggbb"`.
+
+### Colours
+
+| Token | Violet | Readable | Role |
+|---|---|---|---|
+| `chrome` | #17181e | #121212 | rail, header, tab strip, status bar, graph canvas |
+| `panel` | #181920 | #1e1e1e | docked panels, pages, the active tab |
+| `raised` | #1f212a | #282828 | section bands, fields, cards, badges |
+| `overlay` | #252733 | #323232 | dialogs, suggestions, tooltips |
+| `hover` | #2a2c37 | #363636 | hover |
+| `selected` | #383351 | #3a3558 | selection |
+| `line` | #343640 | #3a3a3a | hairlines |
+| `line_strong` | #4a4d62 | #5a5a5a | field borders |
+| `text` | #e4e6ef | #ececec | titles, ids, values |
+| `text_2` | #c9cde0 | #cfcfcf | row titles, labels, running text |
+| `text_3` | #a1a7b9 | #a8a8a8 | captions, counts, hints, idle icons |
+| `text_disabled` | #8c91a6 | #929292 | switched off, absent |
+| `accent` | #6d4fd2 | #6d4fd2 | the primary action |
+| `accent_text` | #b9a7ff | #b9a7ff | links, focus line, selection bar, active rail icon |
+| `accent_soft` | #383151 | #3a3558 | secondary actions |
+| `green` | #57deba | #57deba | status |
+| `rose` | #ff8299 | #ff8299 | status, errors, absent |
+| `amber` | #ffc476 | #ffc476 | status "needs attention" |
+| `blue` | #79baff | #79baff | calculated by PULSE, changed, a hint |
+| `kind_claims` | #b69afa | #cfcfcf | icon of a record kind |
+| `kind_questions` | #c798ff | #cfcfcf | |
+| `kind_tasks` | #77cfcf | #cfcfcf | |
+| `kind_sources` | #ffbd75 | #cfcfcf | |
+| `kind_decisions` | #deb67f | #cfcfcf | |
+| `kind_conflicts` | #ff879f | #ff879f | |
+| `kind_experiment` | #ffbc70 | #cfcfcf | |
+| `kind_run` | #ffb96a | #cfcfcf | |
+| `kind_data` | #7cbcff | #cfcfcf | |
+| `kind_result` | #55dabb | #cfcfcf | |
+| `kind_project` | #9dacf9 | #cfcfcf | |
+
+Rules:
+
+- Violet is for interaction only: the primary button, links, focus, selection.
+- A status is a word with its colour (`theme::status_color`): open `text_3`; proposed `amber`; reported, accepted, done, closed `green`; withdrawn, rejected, retracted, contested `rose`.
+- A kind colours only its icon (`theme::kind_color`). Findings and datasets take the colour of sources, experiments of decisions, hypotheses of claims; iterations use `text_3`.
+- Contrast is tested. For the violet theme: `text`, `text_2`, `text_3` at least 4.5:1 on all six surfaces, status and kind colours on `panel`. For `readable`: `text` at least 7:1, `text_2`, `text_3`, `accent_text` and the status colours at least 4.5:1 on every surface, `text_disabled` at least 3:1 on `panel`.
+- The colours of `readable` are those of the mockup (`design/mockup/workbench/theme/tokens.json`); a test compares them.
+
+### Type (`fonts`)
+
+`family` is "Inter", `mono_family` is "JetBrains Mono NL". Only Inter Regular and Medium are bundled. `y_offset` 0.06 and `mono_y_offset` 0.04 move the glyphs down, `leading` 1.5 is the line height of running text. A role has `weight`, `size`, `letter_spacing` and an optional `face` (a bundled name or a path to a `.ttf`/`.otf`); a face that cannot be loaded falls back to Inter and says why.
+
+| Role | Violet: weight, size | Readable | Used for |
+|---|---|---|---|
+| `body` | 400, 13 | | rows, labels, running text |
+| `small` | 400, 12 | | hints, detail |
+| `pill` | 400, 12 | | pills, badges, chips |
+| `button` | 400, 13 | | buttons, tabs |
+| `strong` | 500, 13 | | the primary button, emphasis |
+| `id` | 500, 13 | | record ids |
+| `caption` | 400, 11, tracking 0.5 | 500, 12, tracking 0.6 | tracked captions |
+| `title` | 500, 16 | 500, 17 | titles of Details and dialogs |
+| `logo` | 500, 16, tracking 2 | | the PULSE word |
+| `mono` | 400, 13 | 400, 12 | hashes, paths, code |
+
+An empty cell means the same as violet. Record ids are neutral text with the kind icon in front.
+
+### Spacing, sizes, corners, shadows
+
+| Group | Fields and values (both themes) |
+|---|---|
+| `space` | `xs` 4, `s` 8, `m` 12, `l` 16, `xl` 24 |
+| `sizes` | `row` 28, `table_row` 31, `band` 31, `band_gap` 8, `panel_pad` 12, `tab_bar` 34, `pill_height` 18, `badge_height` 18, `button_height` 35, `interact_height` 24, `field_height` 28 |
+| `radius` | `widget` 4, `pill` 4, `badge` 4, `chip` 3, `card` 6, `popup` 5, `window` 6 |
+| `shadows` | `window`: `y` 16, `blur` 48, `spread` 0, `alpha` 150; `popup`: 6, 18, 0, 110 |
+
+### Controls and marks
+
+Heights and paddings of what is clicked (D55), in points.
+
+| Field | Violet | Readable | What |
+|---|---|---|---|
+| `compact`, `control` | 28, 35 | 28, 36 | the two heights of a control in bars and on a page; the layout check reads them, the drawing does not yet |
+| `item` | 0 | 44 | a row of two lines; 0: as high as its words |
+| `target` | 24 | 24 | least width and height of anything clicked, where there is room around the drawing |
+| `button`, `button_pad` | 31, 7 | 36, 4 | a button with a ground |
+| `link`, `link_pad` | 27, 5 | 28, 4 | a button that reads as a link |
+| `segment`, `segment_head`, `segment_pad` | 25, 21, 4 | 36, 28, 4 | a switch, and the smaller one in a panel head |
+| `segment_frame`, `segment_head_frame` | 3, 2 | 0, 0 | the rim around the parts of a switch |
+| `list_row`, `check_row` | 24, 22 | 28, 28 | a row of a tree or list; a row of the checks |
+| `pane_head`, `editor_tab`, `status` | 22, 35, 22 | 28, 36, 24 | the head of a folding part, a page tab, the line at the foot |
+| `choice_line` | 0 | 2 | above 0 a switch and a second button are grey and the chosen word is underlined |
+| `dense` | 31 | 28 | the most a control stands high in a panel, bar, quick look or list line (`look::dense`) |
+| `field` | 0 | 36 | raises egui's own buttons, drop-downs and fields; 0: no more than `sizes.interact_height` |
+| `tool`, `bar_tool` | 22, 26 | 28, 28 | icon buttons in panel heads and in the top bar |
+| `command`, `panel_tab` | 24, 35 | 28, 36 | the command box; a tab of the bottom panel |
+| `status_quiet` | 0 | 1 | 0: the status bar is on the accent; 1: on `chrome` with `text_2` |
+| `activity` | 64 | 80 | width of the column of icons with words at the left |
+
+`marks.quiet` (off in violet, on in `readable`): badges, numbers and captions are grey, a state pill keeps the colour of its words without a tinted ground, and record text in the list of problems and in the log is in ordinary small letters.
+
+### Layout of pages and panels (`stack`, `page`)
+
+`stack` (read by `look/stack.rs`) holds the insets of panels and pages. Violet: `page` 18, `wide_page` 23 from `wide_from` 1450, `feed`, `head`, `note`, `side`, `fold`, `words` insets, `side_gap` 6, `fold_gap` 3. `readable` puts every one of them on 0, 4, 8, 12, 16, 24 or 32 (`page` 16, `wide_page` 24); a test checks it. The values are in the two sources.
+
+`page` (read by `look/document.rs`) holds the document page.
+
+| Field | Violet | Readable |
+|---|---|---|
+| `column` (running text) | 600 | 712 |
+| `margin`, `gap` | 32, 32 | the same |
+| `beside`, `beside_gap`, `beside_from`: the column of references and notes beside the text, the room between, the page width it needs | 280, 48, 1200 | the same |
+| `body`, `reading`, `chapter`, `headline` (size / line) | 13/20, 17/26, 20/28, 24/32 | the same |
+
+The other fields of `page` are the gaps of a document (`block_gap`, `head_gap`, `small_gap`, `number_gap`, `formula_pad`, `figure_margin`, `notes_top`, `notes_gap`), its rows and cells (`row`, `cell_pad_x`, `cell_pad_y`), and `sign`, `mark_column`, `code_column`. `page` is given at a 13 px body and grows with `fonts.body.size`; `stack` does not.
+
+## Layout rules
+
+[ui/src/solution/look/layout_rules.rs](../ui/src/solution/look/layout_rules.rs) checks D55 on drawn pages in the normal tests: targets at least `controls.target`; a button or drop-down as high as `compact`, `control` or `item`; at most one filled button; one left edge in a document and nothing leaving its column; no overlap; every click target named; keyboard order follows reading. The whole window and the claim page have a written limit of violations. Type sizes, broken words and colours are not checked.
+
+## Icons
+
+[ui/src/icons.rs](../ui/src/icons.rs): Lucide icons (ISC, `ui/assets/icons/LICENSE`), one icon per concept. The table is in [ui/assets/icons/README.md](../ui/assets/icons/README.md).
+
+## Where to look
+
+`ui/tests/snapshots/palette.png` shows the colour tokens, `gallery.png` every component and icon, `readable_*.png` and `claim_page_readable_*.png` the readable theme in the window. A colour is written only in `theme.rs` and the theme files.
+
+## Record: the research of 2026-12-16
+
+What follows was written before the theme existed, on the owner's request. It is not updated and does not describe the window of today. Built from it at that time: role tokens (T1), Inter (T2), `theme::dock_style` (T3), parts of T4 and T6, the Relations canvas (T8). Code comments cite these step names and section 3.
+
+### 1. Method
 
 1. **Prototype tokens.** A worker read the prototype's CSS and extracted its design system: colours, type, spacing, shape, components and icons, with line numbers. The extract is summarised in section 3.
 2. **egui baseline.** The defaults were read from the local egui 0.38.1 source: `Visuals::dark()` and the widget visuals.
@@ -17,7 +172,7 @@ Not done: T5 (the prototype's icons; the rail still has drawn shapes), the `widg
 4. **How others do it.** Rerun's `re_ui` is the most worked-out egui design system. Icon and font crates were checked on crates.io for egui 0.38 compatibility and licence.
 5. **The window as it is.** Compared with the snapshots in `ui/tests/snapshots/` and the owner's screenshot of the prototype.
 
-## 2. Why the window looks plain today
+### 2. Why the window looks plain today
 
 Ranked by how much each one shows.
 
@@ -32,7 +187,7 @@ Ranked by how much each one shows.
 | 7 | **Icons.** Ours are five hand-drawn line shapes. The prototype has a 27-icon outline set: one SVG path each, 24×24, stroke 1.75, round caps. | `panels.rs` `draw_icon` |
 | 8 | **Density.** The prototype: 13 px body, 31 px tree rows, 42 px header, 24 px status bar in violet `#372d57`, 48 px rail. Ours: 14 px body, a 40 px header and a neutral status bar. | `theme.rs`, `panels.rs` |
 
-## 3. The prototype's design system, in short
+### 3. The prototype's design system, in short
 
 The full extract is kept in the session's scratchpad. It is reproduced here only where the plan needs it.
 
@@ -43,7 +198,7 @@ The full extract is kept in the session's scratchpad. It is reproduced here only
 - **Shape.** Containers are square (radius 0) and separated by hairlines. Buttons have radius 4, inputs 7, node cards 7, dialogs 9, pills 12. Shadows appear only on node cards and dialogs (`0 20px 70px #080911aa`).
 - **Canvas.** The graph sits on a dot grid (`#303341`, every 18 px) with a violet radial glow. Nodes have a halo: a kind-coloured ring 1.3 px wide (2 px when selected) on `#1c1f2c`. Edges are 1.55 px; supports is mint, challenges is a dashed pink, and each label sits on a chip `#1a1c27`.
 
-## 4. What egui 0.38 offers for each gap
+### 4. What egui 0.38 offers for each gap
 
 | Need | egui 0.38 / egui_dock 0.23 | Note |
 |---|---|---|
@@ -59,13 +214,13 @@ The full extract is kept in the session's scratchpad. It is reproduced here only
 | Dot grid and glow | Painter: circles on a grid, and a radial glow as a mesh with vertex colours (`Mesh` with a centre vertex in colour and edge vertices transparent) | Only on the Relations canvas |
 | Animation | `ctx.animate_bool` and `animate_value_with_time` | Hover fades; the prototype has almost none, so keep it minimal |
 
-## 5. How Rerun does it (the reference egui design system)
+### 5. How Rerun does it (the reference egui design system)
 
 `re_ui` keeps design tokens per theme (dark and light) in data files. It loads them into a struct once, applies fonts once, writes the tokens into each theme's `egui::Style`, and stores the style in the context. Widgets read the tokens through extension traits: `ui.tokens()`, which resolves by the ui's theme. A development flag hot-reloads the token file. Many tokens are written straight into `egui::Style`; the rest are read by custom widgets. Its colours are hue scales with named roles. (Sources: docs.rs `re_ui` `design_tokens.rs`, `lib.rs`, `hot_reload_design_tokens.rs`.)
 
 What to take from it: **roles, not colours.** A panel asks for `tokens.surface.panel`, never for `#1b1d24`. A theme then becomes one struct, and a light theme or a palette change is a data change. We do not take its hot reload or its RON files for now: a Rust struct of `const` values is enough at our size, and it stays checked by the compiler.
 
-## 6. Recommendation
+### 6. Recommendation
 
 1. **Tokens by role** in `ui/src/theme.rs`. Group them as `Surface` (app, rail, header, tabs, panel, tree, inspector, card, hover, selected), `Text` (primary, secondary, muted, caption, on-accent), `Accent`, `Status` (each a pair of fill and text), `Kind` (per record kind), `Line` (hairline and strong), `Radius`, `Space` and `Size` (row 31, header 42, status 24, rail 48). Keep today's constant names as aliases while the panels move over.
 2. **Fonts.** Bundle Inter Regular, Medium and SemiBold, and add a Bold only if needed. They go in `ui/assets/fonts/` with the OFL text beside them. Keep Hack for monospace. Set `TextStyle::Body` to 13 px. Add helpers: `text::caption(..)` for the tracked uppercase, `text::title(..)` for semibold, and `text::id(..)` for monospace in the kind colour.
@@ -75,7 +230,7 @@ What to take from it: **roles, not colours.** A panel asks for `tokens.surface.p
 6. **A theme gallery snapshot.** A new kittest snapshot draws every component in each state: tree rows, tabs, pills, buttons, captions, a node. It is the one image to review after a change. It serves as our storybook, and it compares directly with the prototype.
 7. **The Relations canvas** last: dot grid, glow, halo nodes, label chips and dashed challenges.
 
-## 7. Plan
+### 7. Plan
 
 ```mermaid
 graph LR
@@ -106,77 +261,14 @@ graph LR
 
 **Order of value.** T2 and T3 change the most for the least work, because weight and tab chrome are most of the "plain" look. T1 must come first because everything else reads from it.
 
-## 8. Open questions for the owner
+### 8. Open questions for the owner
 
 - **O12 icons.** The prototype's own 27 SVG icons, which are exact and few, or Phosphor, which has about 1500 and is not the prototype's look? The recommendation is the prototype's own.
 - **O13 UI font.** Bundled Inter, which looks the same on every platform and in CI, or the system Segoe UI, which is exactly the prototype's on Windows but falls back to another font elsewhere? The recommendation is Inter.
 - **O14 light theme.** Plan for one now (tokens by role make it cheap later) or dark only? The recommendation is dark only, with tokens ready for a light theme.
 
-## 9. Risks
+### 9. Risks
 
 - **R-TH1.** Font files add about 300 KB per weight to the binary. This is acceptable; take only the weights we use.
 - **R-TH2.** The snapshots change at every step. Each change is checked by eye, never accepted blindly; the baseline rule in AGENTS.md is about fixtures, but the same care applies here.
 - **R-TH3.** Changing the tab chrome must not change the tab titles or the accessible labels the kittest and control tests click on.
-
-## 10. Look round 3: one token system (2026-12-17)
-
-The owner judged the font, the icons and the colours after look round 2 as still far from good. The analysis of their 1920x1080 screenshot found no sharpness problem: Inter 4.1 and JetBrains Mono carry TrueType hints and egui 0.38 runs them (skrifa, `TextOptions::font_hinting` on by default); egui has no ClearType, so text stays softer than in native Windows apps. Three `SmoothHinting` variants (default, horizontal snapping, light) rendered pixel-identical, so the default stays. The problem was the lack of one system: 12 backgrounds within 0.8 to 2.1 % luminance, 9 text greys, 9 type sizes plus 17 literal sizes, ids in 5 styles, four hues carrying about 15 meanings, violet in 11 places, two hand-drawn icon tables with a 1.17 px stroke and one glyph for several meanings.
-
-Owner decisions: Inter stays (O13 confirmed); record ids are neutral text and the kind colour sits only on the icon in front of them; real Lucide icons replace the prototype's hand-drawn paths (O12 revised).
-
-**Surfaces** (OKLCH hue 280, chroma 0.012). Every docked panel is `PANEL`, the colour of its active tab, so tab and panel read as one piece.
-
-| Token | Hex | Role |
-|---|---|---|
-| `CHROME` | #111218 | rail, header, tab strip, status bar, graph canvas |
-| `PANEL` | #18191f | docked panels, the active tab |
-| `RAISED` | #212229 | section bands, fields, cards, badges |
-| `OVERLAY` | #2a2b31 | dialogs, suggestions, tooltips |
-| `HOVER` | #2c2d34 | hover |
-| `SELECTED` | #2b2740 | selection, with a 2 px `ACCENT_TEXT` bar |
-| `LINE` / `LINE_STRONG` | #313239 / #414249 | hairlines / field borders |
-
-**Text.** `TEXT` #e6e7f0 (titles, ids, values), `TEXT_2` #bcbdc6 (row titles, labels, running text), `TEXT_3` #93959d (captions, counts, "none", hints, idle icons), `TEXT_DISABLED` #62636a. A unit test (`theme::tests`) checks WCAG contrast of at least 4.5:1 for every text token on every surface, and for status and kind colours on `PANEL`.
-
-**Violet is for interaction only.** `ACCENT` #6b50c2 fills the one primary action of a dialog; `ACCENT_TEXT` #bcb3fa is every link, the focus line, the selection bar and the active rail icon; `ACCENT_SOFT` #332c54 is the soft fill of secondary actions such as Show relations. The logo keeps its violet. The status bar, the project name and tab titles are neutral.
-
-**Statuses** are always a pill with the word: open `TEXT_3`; proposed `AMBER` #e6ac3d ("needs attention", also the corrections banner); reported, accepted, done, closed `GREEN` #63d18f; withdrawn, rejected, retracted, contested `ROSE` #ff909a (also errors and "absent"). These three colours mean nothing else.
-
-**Kinds** colour only their icon (`theme::kind_color`), at one lightness and chroma (OKLCH L 0.80, C 0.085): claims #d3aee4, questions #99c1f4, tasks #77cfcf, sources #a6ca93, decisions #deb67f, conflicts #efa8ac; iterations `TEXT_3`. Graph-only kinds take their family's colour (hypotheses as claims, findings and datasets as sources, experiments as decisions).
-
-**Type scale** (`theme::size`): two weights only, Inter Regular and Inter Medium. `CAPTION` 11 Regular tracked capitals; `SMALL` 12 Regular for pills, badges, chips, hints; `BODY` 13 Regular for text, rows, tabs and buttons, Medium for ids; `TITLE` 16 Medium for the Inspector title and dialog titles. The graph scales these by its zoom. Monospace (JetBrains Mono, no longer scaled down) is for hashes, paths and code only. Until 2026-12-17 body text was Medium and ids, captions and titles SemiBold (Regular had read thin in egui's greyscale rendering); the owner found that too heavy, so everything moved down one weight and SemiBold is no longer bundled. Captions moved to Regular so they stay subtle and get their presence from tracking and uppercase, not weight. Wrapped labels never sit in a justified layout, which would stretch their word gaps (Evidence columns, help dialog).
-
-**Corners.** Widgets, the search field, pills, badges and chips use 4 px (value chips 3 px); cards and the absent box 6 px; windows 6 px, the suggestion popup 5 px. No fully rounded pills.
-
-**Ids** (`widgets::id_label`): Inter Medium 13 in `TEXT` everywhere (Explorer, queue, Inspector, Evidence, suggestions, breadcrumbs, record tab titles, graph nodes), with the kind icon in the kind colour in front.
-
-**Icons** (`ui/src/icons.rs`): Lucide (ISC, `ui/assets/icons/LICENSE`), one icon per concept, enforced by a test. The SVG stroke follows the drawn size so the line is about 1.5 px at 16 px (tabs, rows) and at 20 px (rail). Main mapping: Queue `inbox`, History `history`, Relations `share-2`, Inspector `panel-right`, Evidence `file-search`, Explorer `folder-tree`, HEAD `git-commit-horizontal`, Open `folder-open`, help `keyboard`; questions `circle-help`, tasks `circle-dot`, decisions `scale`, claims `quote`, iterations `repeat-2`, sources `book-open`, conflicts `triangle-alert`. The full table is in `ui/assets/icons/README.md` and in the `gallery` snapshot.
-
-**Tokens are a value, not constants.** All tokens live in `theme::Theme` (colours, the face, size and tracking of each text role in `fonts::Role`, spacing, heights, corners, shadows); its `Default` is the look described above. Code reads them through accessors under the old constant names (`TEXT()`, `space::S()`, `size::ROW()`, `radius::PILL()`), so a changed theme shows on the next frame. A face is a bundled name (`Inter-Regular`, `Inter-Medium`, `JetBrainsMono`) or a path to a `.ttf`/`.otf`; one that cannot be loaded falls back to Inter and says why.
-
-**Layout is part of the theme** (decision D55). Four groups hold it, next to `space` and `sizes`:
-
-| Group | What | Read by |
-|---|---|---|
-| `controls` | `compact`, `control`, `item`: the least height of what is clicked in bars and panels, on a page, and on a row of two lines; `target`: the least width and height of anything clicked; `button`, `link`, `segment`, `segment_head`, `list_row`, `check_row`, `pane_head`, `editor_tab`, `status`: the height of each of those parts, with the paddings `button_pad`, `link_pad`, `segment_pad` and the rims `segment_frame`, `segment_head_frame`; `choice_line`: above 0, a switch and a second button are grey and the chosen word has this line under it | the parts in `look/` (`compact` and `control` not yet) |
-| `marks` | `quiet`: badges, numbers and captions are grey (violet and blue are not used on them), a state pill keeps the colour of its words but has no tinted ground, and record text in a list of problems and in the log is in ordinary small letters, not code letters. Off by default; on in `readable`. | `look/` |
-
-A panel, a bar, a quick look, the list of what can be done and a line of a list are **dense**: `look::dense` marks the `Ui`, every `Ui` inside it has the mark, and a button, a link or a switch there stands `controls.dense` high at most (31 built in, which changes nothing; 28 readable). `controls.field` raises egui's own buttons, drop-downs and fields (36 readable, 28 in a dense place; 0 built in). `controls.status_quiet` 1 puts the status bar on `chrome` with its words in `text_2` (0 built in: on the accent). `controls.command` and `controls.panel_tab` are the command box (24, readable 28) and a tab of the bottom panel (35, readable 36). `controls.tool` and `controls.bar_tool` are the icon buttons of the heads (22, readable 28) and of the top bar (26, readable 28).
-
-The plot of a document (`look::plot::bare`) is drawn in points of the screen with letters of 12 points at any width; the plot of the pages (`look::plot`) is as before.
-| `stack` | the insets of a page (and of a wide one, from `wide_from`), a feed, the head of a list, a note, the right panel, a part that folds and the words of the bottom panel, with the gaps in the last two bodies but one (`side_gap`, `fold_gap`) | `look/stack.rs` |
-| `page` | the document page: column, margin and gaps; the column `beside` the text, `beside_gap` and `beside_from` (nothing draws it yet); the type `body`, `reading`, `chapter`, `headline`, each a size and a line height | `look/document.rs` |
-
-The built-in values are what the window drew before they moved here: `controls` 28, 35, 0 (as high as its words) and 24, buttons 31, rows 24 and 22, the document column 600. A click area is at least `target` where there is room around the drawing; rows that touch each other (checks and heads of 22, the status bar) reach it only when the theme makes them 24 or more, as `readable` does. `page` is given at the built-in text size and grows with `fonts.body.size`; `stack` does not. The weight of the document's text stays with `fonts.body` and `fonts.strong`. The profile `readable` holds the layout of the readable theme (28, 36, 44, 24; column 712; every inset and gap on 0, 4, 8, 12, 16, 24 or 32, and the gutter `beside_gap` 48), and tests compare it with `design/mockup/workbench/theme/tokens.json` where the same measure is there. It also holds the colours of the mockup (`theme/tokens.json`, field by field; `kind_tasks` takes `kind_other` and `kind_decisions` takes `kind_claim`, which the mockup has in their place) and the type sizes the roles of `fonts` share with it (caption 12 at 500 with 0.6 tracking, title 17, small and mono 12). Corners, shadows and faces are those of the built-in theme. The program starts with it; the settings page offers the built-in violet look (`Theme::default()`) as the second theme (`ui/src/themes.rs`).
-
-**DevTool (debug builds only).** Type `devtool` in the command search (Ctrl+K): *theme editor* opens a window that edits every token live (colour pickers, a face list of the bundled faces, `ui/assets/fonts/dev/` and the system font folders, or a typed path), with a filter; *copy theme json*, *save theme* (writes `ui/theme.json`), *reload theme*, *reset theme*. The editor's JSON section takes a pasted theme; any subset of tokens is accepted, unknown names are refused. A debug build reads `ui/theme.json` at start when it exists; a release build shows none of this and uses the built-in theme. `ui/theme.json` is the owner's working file and is git-ignored: a look to share goes in a profile. Values settled in `ui/theme.json` go into the `Default` impls before a release.
-
-*Profiles* are partial themes in `ui/themes/<name>.json` (see `ui/themes/README.md`). The Profile picker loads one, Save profile overwrites the active one, and Save as writes a new one. The editor marks each token and section that differs from the active profile (a dot, and a button that restores it). The built-in theme is the profile `default`, which has no file.
-
-*A/B*: Pin as B keeps the live theme as B; Swap A/B (or F11) exchanges the two, and a label says which one is shown. F12 opens and closes the window.
-
-*Contrast*: the text, kind and status colours show their lowest contrast on the six surfaces, e.g. "4.8:1"; below 4.5:1 the figure is rose.
-
-*Fixed look*: the window draws with egui's dark visuals and a fixed 13 px font (`fonts::devtool_font`, bundled Inter Regular), so it stays readable whatever theme it edits. Under the family pickers, a line says that `y_offset` is tuned per family, in the profile.
-
-**Where to look.** `ui/tests/snapshots/palette.png` shows every token; `gallery.png` every component and icon. No `Color32` literal remains outside `theme.rs` (`panels::lighten` computes one).

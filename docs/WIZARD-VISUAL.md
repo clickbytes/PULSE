@@ -1,5 +1,7 @@
 # Wizard visual QA
 
+**Status: current** · checked against the code 2026-12-27
+
 The opt-in test renders the production authoring form and structure review at
 440 × 760 and 1180 × 760, in English and Polish. The test uses the Pulse theme
 and the actual wizard controls inside a scrollable egui harness. It excludes
@@ -25,6 +27,8 @@ path into view. The test checks the focused binding action and local-path
 field against viewport bounds and verifies the PNG dimensions. It does not
 exercise native scaling, screen readers outside AccessKit, or the native
 window compositor.
+
+The sections that follow are results of the runs on their days and are not run again for this status.
 
 ## Initial Windows render
 

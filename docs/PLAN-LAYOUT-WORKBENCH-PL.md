@@ -1,6 +1,8 @@
 # Układ okna a makieta v2: analiza i plan
 
-**Stan na 2026-12-25.** Analiza powstała na wersji `f5ce106` (PR #24 scalony). Etapy 0 i 1 z §4 są zrobione na gałęzi `iter/workbench-layout`, a z etapów 2–4 to, co wylicza „Stan etapów 2–4” w §4; tabela B pokazuje liczby sprzed zmiany etapu 1 i po niej. Dokument odpowiada na pytanie, dlaczego okno PULSE wygląda inaczej niż `design/mockup/workbench.html`, i co po kolei zmienić. Lista różnic stan po stanie jest w [audycie](WORKBENCH-MOCKUP-GAPS-PL.md).
+**Stan: plan** · zrobione: etapy 0–2, część etapów 3 i 4, a z etapu 5 repozytorium w nowej ramce za przełącznikiem `PULSE_NEW_FRAME=1`; zostało: jedno okno (#33, #57) i zgodność z makietą (#67).
+
+Analiza z 2026-12-25 na wersji `f5ce106` (po PR #24); tabela B pokazuje liczby sprzed zmiany etapu 1 i po niej. Dokument odpowiada na pytanie, dlaczego okno PULSE wygląda inaczej niż `design/mockup/workbench.html`, i co po kolei zmienić. Lista różnic stan po stanie jest w [audycie](WORKBENCH-MOCKUP-GAPS-PL.md).
 
 ## 1. Wniosek
 

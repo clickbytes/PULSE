@@ -1,38 +1,61 @@
 # Workspace and interaction specification
 
-The reference is [PULSE_SEED.html](../prototypes/PULSE_SEED.html). Preserve the dense desktop layout, dark neutral surfaces, subtle dividers, violet selection, mint positive cues, amber decisions and rose challenges. Use text and shape alongside color. Borrow familiar IDE docking and command discovery. Make research the default.
+**Status: current** · checked against the code 2026-12-27
 
-| Surface | Destination and behavior |
+How the window is laid out and driven today. The look is in [THEME.md](THEME.md), the words in [PLAIN-LANGUAGE-PL.md](PLAIN-LANGUAGE-PL.md), how the frame is built (mockup and code) in [UI-FRAMEWORK-PL.md](UI-FRAMEWORK-PL.md). The first reference was [PULSE_SEED.html](../prototypes/PULSE_SEED.html), a demo with simulated data.
+
+## Two windows
+
+`pulse-ui` has two faces until [#33](https://github.com/ppotepa/PULSE/issues/33) is done:
+
+- **The lab window** (workbench), for a lab file: `pulse-ui <lab.solution.json> --map <map.json>`, or Ctrl+Shift+O from a repository.
+- **The repository window**, for a git repository of records: `pulse-ui <repository>`. It is the older docked window ([SHELL.md](SHELL.md), [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3)). With `PULSE_NEW_FRAME=1` it is drawn in the frame of the lab window instead, with Records on the left, Queue and History at the bottom and Details on the right.
+
+The rest of this document describes the lab window.
+
+## Frame
+
+| Part | What it holds |
 |---|---|
-| Header | HQ / lab switcher, search, back and forward, connection freshness, voice and settings. Ctrl+K searches IDs, terms, tasks and commands. |
-| Activity rail | Research, Queue, LINKZ, optional Dev, extensions, widgets. Preserve pending counts across views. |
-| Explorer | Projects, saved searches, watched objects, research questions, hypotheses, claims, findings, experiments, datasets, formulas, artifacts and probes. Files belong in Dev. Ctrl+B toggles. |
-| Documents | One tab strip scoped to the lab. Open objects from different projects and two revisions of one claim. Store selection, filter, zoom and scroll per document. No global tab per project. |
-| Inspector | Single selection previews object or relationship. Enter or double-click opens. Pin for comparison. Back restores previous context. Right click offers permitted actions, also accessible by keyboard. |
-| Bottom panel | Agent queue, outputs, decisions and logs. Ctrl+J toggles. Full Queue shows the same records. The composer always displays project, agent, input revision and intent. |
-| Status | Lab, active project, repository state when known, pending decisions, offline/demo and stale information. |
+| Top bar | Back and Forward (Alt+Left, Alt+Right), the box "Search or type a command" (Ctrl+P), "What needs your attention" with its number, Help (F1), and More: start page, Checks, Inbox, Draft claim, Setup, Refresh (F5), split, Details, bottom panel, window parts, reset of the layout, Projects, PL / EN. Notes such as "Made-up test data" and warnings stand here too. |
+| Column of icons | Lab (Ctrl+Shift+E), Find (Ctrl+Shift+F), What changed (Ctrl+Shift+G), Checks, To review, Records; Settings at the foot. Icons carry their words. |
+| Left panel | The chosen one of those six, 300 px. Ctrl+B shows or hides it. The Lab panel is one tree of the lab and its projects, seen "By topic" or as "Files". |
+| Pages | Tabs, one per opened thing; Ctrl+W closes, Ctrl+\ splits the page in two. A tab keeps its own page state. |
+| Right panel | Details of the selected thing, 320 px, F4. Selecting never changes the page. |
+| Bottom panel | Needs attention (Ctrl+Shift+M), Check results, Decisions, To do, Log, AI at work (an example only: PULSE runs no AI). 230 px, Ctrl+J. |
+| Status bar | The open thing, sources that are not available, and how many of the lab's folders were found. |
 
-At narrow widths collapse peripheral panels into explicit drawers. Never remove the only route to a pending question. Support visible focus, screen-readable names, reduced motion and keyboard equivalents. Ctrl+1 through Ctrl+4 may switch perspectives where available. Resolve collisions with terminal input and host shortcuts explicitly.
+Ctrl+Shift+0 resets the layout. The side panels get narrower when the pages would have less than 420 px. Below 928 px of width one column is shown: the icons become a row and the side panels open on request.
 
-## Object details
+Keys for the selected thing: F12 open, Alt+F12 quick look, Shift+F12 "Where is this used?", Ctrl+. "What can I do?". Alt+F shows the names of the window's parts. Ctrl+Shift+P runs a command, Ctrl+K searches the research. F1 lists the keys.
 
-- Project overview shows question, protocol, changes, disputed claims, affected dependencies, agent work, inbound and outbound probes. Opening a project must not silently retarget a drafted command.
-- Claim shows exact wording, domain, assumptions, criterion, version, assessment, evidence for and against, limitations, independent checks, discussion, dependencies, impact and change history.
-- Finding shows observation separately from interpretation, uncertainty, limitations, inputs, execution, method, reproducibility steps, artifacts, claims and delivery decisions. Offer reproduce, challenge, compare, visualize, propose, create claim and ask agent. Actions may be unavailable with a reason.
-- Run shows inputs, working copy, version, configuration, executor, exit details and resulting artifacts. Never derive confidence from the number of agents.
-- Timeline compares wording and assessments independently. Examples R-014 and R-041 show what was known at each point. Display subsequent corrections in a distinct overlay.
+## Pages
 
-## Graphs
+Start, Lab overview, Project, Claim, Record, Object details, Finding, Run, Measurements, Formula, History, Compare, Narrowing the claim, Follow-ups, Map of connections, To review, Help, and "How the window is built".
 
-Projects shows actual project relationships. Knowledge connects concepts, models and symbols. Evidence explains why a revision was assessed. Impact traverses selected dependency types with a visited set, cancellation and stated limits. Probe routes remain a separate selectable overlay. Clicking an edge explains direction, scope, justification, provenance and reviewer. Offer a table equivalent.
+- The claim page is a document made of the records alone (D56): a fact that is not written down makes no sentence, or says that it is not written down; notes say what PULSE calculated and what the history file only describes.
+- A project page shows its question, chain and open decisions. Opening a project does not retarget anything that was being typed.
+- Confidence is never derived from the number of runs or agents. Results that use the same input data are said not to be separate confirmations.
 
-Begin with direct neighbors, group by relation, expose hidden counts and preserve each nonempty evidence category. A visible subset must be marked as a subset. Never imply weight from displayed proportions. Show shared data lineage. Expand, isolate, zoom, fit and find paths first. Later evaluate depth up to six, graph snapshots, cycles, shared assumptions, missing evidence, orphans and saved layouts.
+## Behaviour that holds everywhere
 
-## Data
+- A state is told by a word or a sign, not by colour alone.
+- Every click target has a name, a visible focus and a way from the keyboard; the layout check of D55 watches this ([THEME.md](THEME.md#layout-rules)).
+- Nothing looks done without a record. Simulated and only-declared things are marked.
+- PULSE does not change the research files it reads.
+- A narrow window never removes the only route to a pending question.
 
-Link table and plot by stable sample key. Label units, series, transformations, thresholds and uncertainty. Explicitly flag missing data. If a selected point is filtered away keep its identity with Restore source series and disable operations requiring a visible replacement. Start with scatter, residual, line and table. Preserve a figure recipe and artifact hash for export. The demo CSV viewer is separate from project ingestion.
+## Intended, not built
 
-Formula preview changes a parameter locally. Turning the preview into a run captures expression, parameter values, range, units and model revision. Later candidates include error bars, histograms, heatmaps, contours, surfaces, correlations and parameter sweeps. Prioritize a verified use case before each additional viewer.
+The first specification also asked for the following. None of it is in the window; what is being worked on is in the [issues](https://github.com/ppotepa/PULSE/issues).
+
+- A header with an HQ / lab switcher, connection freshness and voice.
+- LINKZ, a Dev perspective with files and terminal, extensions, widgets, Ctrl+1 to Ctrl+4 for perspectives.
+- Saved searches and watched objects in the tree; an agent composer that shows project, agent, input revision and intent.
+- Two revisions of one record side by side in the repository window.
+- Graphs of projects and of knowledge; impact over chosen dependency types with cancellation and stated limits; probe routes; a table equivalent of every graph; depth up to six and graph snapshots.
+- A parameter control on a formula with a run that captures expression, values, range, units and model revision; figure recipes and exports; more kinds of plots.
+- On a finding, the actions reproduce, challenge, visualize, propose, create claim and ask agent.
 
 ## Intentional corrections to the HTML
 

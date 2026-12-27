@@ -1,5 +1,7 @@
 # Braki Rust wobec makiety Workbench v2
 
+**Stan: zapis** z 2026-12-26 · nieaktualizowany
+
 Audyt z 2026-12-25, stany widoku ponownie 2026-12-26, porównuje kod `pulse-ui` po scaleniu nowego wyglądu z makietą w tym samym katalogu roboczym. Zakres obejmuje 40 pozycji roadmapy, 41 stanów widoku, 9 scenariuszy i 34 komendy. Liczby odnoszą się do różnych poziomów opisu. Jeden brak może występować w kilku stanach lub scenariuszach. Porównanie dotyczy funkcji, danych, nawigacji i rozmieszczenia elementów. Odbiór pikselowy całej makiety pozostaje osobną bramką.
 
 Tabela punktów opisuje stan z 2026-12-25, a tabela stanów z 2026-12-26.
