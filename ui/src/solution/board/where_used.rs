@@ -261,7 +261,7 @@ fn links(l: Lang, w: &SolutionView, tasks: Option<&[Task]>, thing: &Thing<'_>) -
                         "{} {} {} {name}",
                         l.t("Claim", "Teza"),
                         summary.alias,
-                        l.t("is tested by", "jest sprawdzana przez")
+                        l.t("tests", "sprawdza")
                     );
                     let second = if written {
                         qualification

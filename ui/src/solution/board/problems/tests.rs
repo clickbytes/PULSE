@@ -199,3 +199,17 @@ fn a_read_with_nothing_wrong_has_no_rows() {
     assert!(collect(&w, Some(&[]), None, Lang(false)).is_empty());
     assert_eq!(counts(&w, None, None), (0, 0));
 }
+
+/// The same relation from the side of the hypothesis: the claim is what tests it.
+#[test]
+fn a_hypothesis_is_tested_by_the_claim_in_both_languages() {
+    let w = demo(|_, _| {});
+    for (polish, words) in [
+        (false, "H-03 · tested by claim C-017, version 2 · "),
+        (true, "H-03 · sprawdza ją teza C-017, wersja 2 · "),
+    ] {
+        let rows = collect(&w, None, None, Lang(polish));
+        let missing = row(&rows, "hypothesis:seed-grid:H-03");
+        assert!(missing.detail.starts_with(words), "{}", missing.detail);
+    }
+}
