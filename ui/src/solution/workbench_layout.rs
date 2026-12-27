@@ -791,13 +791,13 @@ pub(super) fn panel_controls(
     place: Place,
     available: &[Panel],
     counts: &Counts,
-    lead: impl FnOnce(&mut Ui),
+    mut lead: impl FnMut(&mut Ui),
 ) {
     ui.push_id(place as u8, |ui| {
         let active = layout.active(place);
         let title = active.title(l);
         let enlarged = layout.enlarged() == Some(place);
-        let tools = |ui: &mut Ui| {
+        let mut tools = |ui: &mut Ui| {
             if active == Panel::Lab {
                 tree_tools(ui, l);
             }
@@ -813,7 +813,6 @@ pub(super) fn panel_controls(
                 (Icon::Corners, l.t("Enlarge panel", "Powiększ panel"))
             };
             let mut command = None;
-            lead(ui);
             // The mockup's Details head has no tool to enlarge the panel, and its quick look is
             // drawn with the same four corners. The command stays in the palette; the way back
             // from an enlarged panel stays here.
@@ -828,8 +827,14 @@ pub(super) fn panel_controls(
             command
         };
         let command = match place {
-            Place::Left => side_panel::head(ui, side_panel::Side::Left, title, tools),
-            Place::Right => side_panel::head(ui, side_panel::Side::Right, title, tools),
+            Place::Left => side_panel::head(ui, side_panel::Side::Left, title, |ui| {
+                lead(ui);
+                tools(ui)
+            }),
+            Place::Right => side_panel::head(ui, side_panel::Side::Right, title, |ui| {
+                lead(ui);
+                tools(ui)
+            }),
             Place::Bottom => {
                 let shown: Vec<Panel> = Panel::all()
                     .filter(|panel| panel.place() == place && available.contains(panel))
@@ -860,7 +865,7 @@ pub(super) fn panel_controls(
                         active: *panel == active,
                     })
                     .collect();
-                let (clicked, command) = panel::head(ui, &tabs, tools);
+                let (clicked, command) = panel::head(ui, &tabs, &mut lead, &mut tools);
                 clicked
                     .map(|index| LayoutCommand::Show(shown[index]))
                     .or(command)
