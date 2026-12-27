@@ -232,24 +232,21 @@ fn every_part_has_its_name() {
 }
 
 /// The claim page in the readable theme, with a page area as wide as the mockup's at windows of
-/// 1440 and 1920, and in a narrow one. It sets the theme of the whole process, so it runs alone:
-/// `cargo test -p pulse-ui --features snapshots --lib claim_page_readable -- --ignored`.
+/// 1440 and 1920, and in a narrow one.
 #[cfg(feature = "snapshots")]
 #[test]
-#[ignore = "sets the theme of the process"]
 fn snapshots_of_the_claim_page_readable() {
-    let readable = include_str!("../../../../themes/readable.json");
-    theme::set(theme::Theme::from_json(readable).unwrap());
-    let mut results = egui_kittest::SnapshotResults::new();
-    for (name, width, height) in [
-        ("claim_page_readable_1440", 1074.0, 1900.0),
-        ("claim_page_readable_1920", 1554.0, 1700.0),
-        ("claim_page_readable_narrow", 556.0, 2300.0),
-    ] {
-        let mut h = harness(width, height);
-        results.add(h.try_snapshot(name));
-    }
-    theme::set(theme::Theme::default());
+    theme::with_local(theme::readable(), || {
+        let mut results = egui_kittest::SnapshotResults::new();
+        for (name, width, height) in [
+            ("claim_page_readable_1440", 1074.0, 1900.0),
+            ("claim_page_readable_1920", 1554.0, 1700.0),
+            ("claim_page_readable_narrow", 556.0, 2300.0),
+        ] {
+            let mut h = harness(width, height);
+            results.add(h.try_snapshot(name));
+        }
+    });
 }
 
 /// Pictures of the trial page, for a person to look at. It sets the theme of the whole process, so

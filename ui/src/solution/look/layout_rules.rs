@@ -10,39 +10,33 @@
 //!   stands inside a sentence (inside the box of a longer text that holds its words);
 //! - height: a button or a drop-down is as high as `controls.compact`, `control` or `item`. It may
 //!   be higher than `item` only as one row of a column of rows (another button of the same left and
-//!   right edge above or below): the tree has no list role, so this is told by position;
+//!   right edge above or below): the tree has no list role, so this is told by position. An item of
+//!   the status line (in the lowest `controls.status` of the page, or `target` if that is more) is excepted; it still has to be
+//!   `controls.target` high, which the target rule asks of it;
 //! - primary: at most one button filled with the accent colour;
 //! - edge: in a document (the smallest box that holds all its headings) whatever starts a row
 //!   starts at the left edge of its title. A row may also start centred (a formula) or with a
 //!   control that ends at the right edge of the column (tools). A painted sign at the edge starts
-//!   the row too, though it is not in the tree;
+//!   the row too, though it is not in the tree. On a page from `page.beside_from` on, the end part
+//!   beside the text is a column of its own, with its own edge and width;
 //! - outside: nothing leaves the page sideways, and nothing in a document leaves its column;
-//! - overlap: two named or clickable parts do not cover each other, except a link in its sentence
-//!   and a clickable row over its own words;
+//! - overlap: two named or clickable parts do not cover each other where they are shown, except a
+//!   link in its sentence, a clickable row over its own words, and the arrow that folds a row
+//!   inside that row (told by its id, the row's with "fold", as `tree.rs` makes it). What a scroll
+//!   area or another clip cuts off covers nothing: egui tells what is left of each part;
 //! - name: what takes a click has a name;
 //! - order: Tab never goes back up, or back left in the same row.
 //!
 //! Not checked, because the tree cannot tell it:
 //! - type sizes, a word broken over two lines and the colours;
-//! - what a scroll area cuts off: the boxes are those of the whole part, shown or not, so on a
-//!   window with scroll areas a part that is scrolled out of sight can be reported as overlapping;
 //! - a selectable text of egui takes clicks too, so anything with the role of a text is never
 //!   counted as a target, also when a part gave that role to something that is meant to be clicked;
 //! - whether everything clickable can be reached with the keyboard: egui lets the further rows of a
 //!   wrapped link take only the pointer.
-// The page of claim C-017 is private to `document`, so it is compiled here a second time: this
-// module stands as deep as `document`, and what the page takes from `super` is brought in below.
-#[allow(clippy::duplicate_mod)]
-#[path = "document/page.rs"]
-mod trial;
-
-use super::document::*;
-use super::paragraph::{paragraph, Piece};
-use super::sign::Sign;
 use super::*;
 use eframe::egui::{
     accesskit::{Action, Role},
-    pos2, Color32, Key, Rect, Shape,
+    pos2, Color32, Id, Key, Rect, Shape,
 };
 use egui_kittest::{kittest::NodeT, Harness};
 use std::fmt;
@@ -88,6 +82,8 @@ pub(in crate::solution) struct Violation {
     pub part: String,
     pub detail: String,
     pub rect: Rect,
+    /// False when a clip cuts the whole part off: it is scrolled out of sight.
+    pub shown: bool,
 }
 
 impl fmt::Display for Violation {
@@ -109,11 +105,15 @@ impl fmt::Display for Violation {
 #[derive(Clone, Debug)]
 struct Part {
     id: String,
+    /// The egui id of the widget.
+    widget: Option<Id>,
     parent: Option<usize>,
     leaf: bool,
     role: Role,
     name: String,
     rect: Rect,
+    /// What is left of `rect` after the clip it is drawn in.
+    seen: Rect,
     clicks: bool,
 }
 
@@ -129,6 +129,7 @@ impl Part {
             part: self.said(),
             detail: detail.into(),
             rect: self.rect,
+            shown: self.seen.is_positive(),
         }
     }
 
@@ -152,35 +153,46 @@ fn parts<S>(harness: &Harness<'_, S>) -> Vec<Part> {
     fn walk(
         node: egui_kittest::kittest::AccessKitNode<'_>,
         parent: Option<usize>,
-        scale: f32,
+        ctx: &eframe::egui::Context,
         out: &mut Vec<Part>,
     ) {
         if node.is_hidden() || node.role() == Role::TextRun {
             return;
         }
+        let scale = ctx.pixels_per_point();
         let at = |x: f64, y: f64| pos2(x as f32 / scale, y as f32 / scale);
+        let rect = node.bounding_box().map_or(Rect::NOTHING, |b| {
+            Rect::from_min_max(at(b.x0, b.y0), at(b.x1, b.y1))
+        });
+        // The number of a node is the egui id of its widget.
+        let id: Option<Id> = serde_json::from_value(node.locate().0 .0.into()).ok();
+        let shown = id.and_then(|id| ctx.read_response(id));
         let mine = out.len();
         out.push(Part {
             id: format!("{:?}", node.id()),
+            widget: id,
             parent,
             leaf: true,
             role: node.role(),
             name: node.label().or_else(|| node.value()).unwrap_or_default(),
-            rect: node.bounding_box().map_or(Rect::NOTHING, |b| {
-                Rect::from_min_max(at(b.x0, b.y0), at(b.x1, b.y1))
-            }),
+            rect,
+            seen: shown.map_or(rect, |response| response.interact_rect),
             clicks: node.data().supports_action(Action::Click),
         });
         if let Some(up) = parent {
             out[up].leaf = false;
         }
         for child in node.children() {
-            walk(child, Some(mine), scale, out);
+            walk(child, Some(mine), ctx, out);
         }
     }
     let mut out = Vec::new();
-    let scale = harness.ctx.pixels_per_point();
-    walk(harness.root().accesskit_node(), None, scale, &mut out);
+    walk(
+        harness.root().accesskit_node(),
+        None,
+        &harness.ctx,
+        &mut out,
+    );
     out
 }
 
@@ -208,7 +220,10 @@ fn targets(all: &[Part], found: &mut Vec<Violation>) {
     }
 }
 
-fn heights(all: &[Part], controls: theme::Controls, found: &mut Vec<Violation>) {
+fn heights(all: &[Part], controls: theme::Controls, page: Rect, found: &mut Vec<Violation>) {
+    // The line is as high as the theme says; where that is under the least target, its items are
+    // still as high as the target.
+    let status_line = page.bottom() - (controls.status * scale()).max(controls.target) - ROUNDING;
     let named: Vec<f32> = [controls.compact, controls.control, controls.item]
         .into_iter()
         .filter(|height| *height > 0.0)
@@ -217,7 +232,7 @@ fn heights(all: &[Part], controls: theme::Controls, found: &mut Vec<Violation>) 
         |part: &&Part| matches!(part.role, Role::Button | Role::ComboBox) && part.rect.is_finite();
     for part in all.iter().filter(button) {
         let height = part.rect.height();
-        if named.iter().any(|h| (height - h).abs() <= ROUNDING) {
+        if part.rect.top() >= status_line || named.iter().any(|h| (height - h).abs() <= ROUNDING) {
             continue;
         }
         let row = controls.item > 0.0
@@ -314,9 +329,39 @@ fn overlap(a: Rect, b: Rect) -> bool {
     both.width() > EDGE && both.height() > EDGE
 }
 
-/// The left edge of the column is that of the topmost heading, the title. Boxes around parts have
-/// no rectangle in the tree, so its right edge is the theme's `page.column` further on, and not
-/// nearer to the side of the page than `page.margin`.
+/// A column of the document: where its parts start and how far they may reach.
+#[derive(Clone, Copy)]
+struct Zone {
+    left: f32,
+    right: f32,
+}
+
+/// The column of the text and, on a page from `page.beside_from` on, the column of the end part
+/// beside it, as `document.rs` places them. Boxes around parts have no rectangle in the tree, so
+/// everything is measured from `left`, the edge of the title, with the theme's measures.
+fn zones(left: f32, page: Rect) -> (Zone, Option<Zone>) {
+    let of = theme::with(|theme| theme.page);
+    let px = |points: f32| points * scale();
+    let content = page.width() - 2.0 * px(of.margin);
+    let room = content - px(of.beside_gap) - px(of.beside);
+    let wide = page.width() >= px(of.beside_from) && room > 0.0;
+    let text = px(of.column).min(if wide { room } else { content });
+    let main = Zone {
+        left,
+        right: (left + text).min(page.right() - px(of.margin)),
+    };
+    let beside = wide.then(|| {
+        let line = main.right + px(of.beside_gap);
+        Zone {
+            // A thin line, then the room of `Aside.css` before the words.
+            left: line + px(theme::space::XL()) + 1.0,
+            right: line + px(of.beside),
+        }
+    });
+    (main, beside)
+}
+
+/// The left edge of the column is that of the topmost heading, the title.
 fn column_edges(all: &[Part], marks: &[Rect], page: Rect, found: &mut Vec<Violation>) {
     let Some(sheet) = sheet(all) else {
         return;
@@ -333,15 +378,26 @@ fn column_edges(all: &[Part], marks: &[Rect], page: Rect, found: &mut Vec<Violat
     let Some(left) = title.map(|title| title.rect.left()) else {
         return;
     };
-    let (width, margin, sign) =
-        theme::with(|theme| (theme.page.column, theme.page.margin, theme.page.sign));
-    let right = (left + width * scale()).min(page.right() - margin * scale());
-    for part in &inside {
+    let (main, beside) = zones(left, page);
+    let in_beside = |part: &&Part| {
+        beside.is_some_and(|zone| part.rect.left() >= zone.left - theme::space::XL() * scale())
+    };
+    let (end, text): (Vec<&Part>, Vec<&Part>) = inside.into_iter().partition(in_beside);
+    edges(&text, main, marks, found);
+    if let Some(beside) = beside {
+        edges(&end, beside, marks, found);
+    }
+}
+
+fn edges(parts: &[&Part], zone: Zone, marks: &[Rect], found: &mut Vec<Violation>) {
+    let Zone { left, right } = zone;
+    let sign = theme::with(|theme| theme.page.sign) * scale();
+    for part in parts {
         let over = part.rect.right() - right;
         if over > EDGE {
             found.push(part.violation(Rule::Outside, format!("{over:.0} past the column")));
         }
-        let first = !inside.iter().any(|other| {
+        let first = !parts.iter().any(|other| {
             other.rect.left() < part.rect.left() - ROUNDING
                 && other.rect.top() < part.rect.bottom() - EDGE
                 && part.rect.top() < other.rect.bottom() - EDGE
@@ -351,7 +407,7 @@ fn column_edges(all: &[Part], marks: &[Rect], page: Rect, found: &mut Vec<Violat
         let tools = part.clickable() && (part.rect.right() - right).abs() <= EDGE;
         let marked = marks.iter().any(|mark| {
             mark.left() >= left - EDGE
-                && mark.left() <= left + sign * scale()
+                && mark.left() <= left + sign
                 && mark.right() <= part.rect.left() + EDGE
                 && mark.top() < part.rect.bottom()
                 && part.rect.top() < mark.bottom()
@@ -380,7 +436,7 @@ fn overlaps(all: &[Part], found: &mut Vec<Violation>) {
     let content: Vec<&Part> = all.iter().filter(|part| part.content()).collect();
     for (at, a) in content.iter().enumerate() {
         for b in &content[at + 1..] {
-            if !overlap(a.rect, b.rect) {
+            if !overlap(a.seen, b.seen) {
                 continue;
             }
             let row_over_words = |row: &Part, words: &Part| {
@@ -388,7 +444,15 @@ fn overlaps(all: &[Part], found: &mut Vec<Violation>) {
                     && !words.clickable()
                     && row.rect.expand(EDGE).contains_rect(words.rect)
             };
-            if row_over_words(a, b)
+            let folds = |arrow: &Part, row: &Part| {
+                row.clickable()
+                    && arrow.widget.is_some()
+                    && arrow.widget == row.widget.map(|row| row.with("fold"))
+                    && row.rect.expand(EDGE).contains_rect(arrow.rect)
+            };
+            if folds(a, b)
+                || folds(b, a)
+                || row_over_words(a, b)
                 || row_over_words(b, a)
                 || in_a_sentence(a, all)
                 || in_a_sentence(b, all)
@@ -414,7 +478,7 @@ pub(in crate::solution) fn check<S>(harness: &Harness<'_, S>, page: Rect) -> Vec
     let all = parts(harness);
     let mut found = Vec::new();
     targets(&all, &mut found);
-    heights(&all, theme::with(|theme| theme.controls), &mut found);
+    heights(&all, theme::with(|theme| theme.controls), page, &mut found);
     primaries(&all, &accent_fills(harness), &mut found);
     column_edges(&all, &marks(harness), page, &mut found);
     outside(&all, page, &mut found);

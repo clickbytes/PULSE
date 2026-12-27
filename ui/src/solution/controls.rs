@@ -316,6 +316,8 @@ impl Studio {
                     }
                 });
             });
+            // before the text of the manifest, which keeps Tab for itself
+            self.appearance(ui, l);
             if let Some(w) = w {
                 self.mapping_form(ui, l, w);
                 self.review_form(ui, l);

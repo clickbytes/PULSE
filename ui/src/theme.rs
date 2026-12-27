@@ -1462,8 +1462,49 @@ mod tests {
         std::fs::read_to_string(crate::devtool::profiles_dir().join("readable.json")).unwrap()
     }
 
+    /// Every colour of the window and the colour of the mockup it stands for. The mockup has no
+    /// colour of tasks and of decisions: a task is of "everything else", a decision of the claims.
+    const COLOURS_OF_THE_MOCKUP: [(&str, &str); 30] = [
+        ("chrome", "chrome"),
+        ("panel", "panel"),
+        ("raised", "raised"),
+        ("overlay", "overlay"),
+        ("hover", "hover"),
+        ("selected", "selected"),
+        ("line", "line"),
+        ("line_strong", "line_strong"),
+        ("text", "text"),
+        ("text_2", "text_2"),
+        ("text_3", "text_3"),
+        ("text_disabled", "text_disabled"),
+        ("accent", "accent"),
+        ("accent_text", "accent_text"),
+        ("accent_soft", "accent_soft"),
+        ("green", "green"),
+        ("rose", "rose"),
+        ("amber", "amber"),
+        ("blue", "blue"),
+        ("kind_claims", "kind_claim"),
+        ("kind_questions", "kind_question"),
+        ("kind_tasks", "kind_other"),
+        ("kind_sources", "kind_other"),
+        ("kind_decisions", "kind_claim"),
+        ("kind_conflicts", "kind_conflict"),
+        ("kind_experiment", "kind_experiment"),
+        ("kind_run", "kind_run"),
+        ("kind_data", "kind_data"),
+        ("kind_result", "kind_result"),
+        ("kind_project", "kind_project"),
+    ];
+
+    fn mockup_tokens() -> Value {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../design/mockup/workbench/theme/tokens.json");
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
     #[test]
-    fn the_readable_theme_changes_layout_and_nothing_else() {
+    fn the_readable_theme_has_the_colours_of_the_mockup_and_changes_nothing_else_unasked() {
         let t = Theme::from_json(&readable_json()).unwrap();
         let c = t.controls;
         assert_eq!(
@@ -1480,13 +1521,69 @@ mod tests {
         assert_eq!(p.reading, TextSize::new(17.0, 26.0));
         assert_eq!(p.chapter, TextSize::new(20.0, 28.0));
         assert_eq!(p.headline, TextSize::new(24.0, 32.0));
+
+        let tokens = mockup_tokens();
+        let ours = serde_json::to_value(&t.colors).unwrap();
+        // No colour of the window is left out of the list.
+        assert_eq!(ours.as_object().unwrap().len(), COLOURS_OF_THE_MOCKUP.len());
+        for (field, token) in COLOURS_OF_THE_MOCKUP {
+            let want = tokens["colors"][token]["value"].as_str();
+            assert!(want.is_some(), "tokens.json has no colour {token}");
+            assert_eq!(ours[field].as_str(), want, "{field} against {token}");
+        }
+
+        // The type differs only in the sizes of the mockup, the weight of its captions and
+        // their tracking: families, faces, nudges and leading are those of the built-in theme.
+        let mut fonts = Fonts::default();
+        fonts.small.size = 12.0;
+        fonts.caption.weight = 500;
+        fonts.caption.size = 12.0;
+        fonts.caption.letter_spacing = 0.6;
+        fonts.title.size = 17.0;
+        fonts.mono.size = 12.0;
+        assert_eq!(t.fonts, fonts);
+
+        // Corners, shadows, spacing and the other heights stay as they are.
         let rest = Theme {
+            colors: Colors::default(),
+            fonts: Fonts::default(),
             controls: Controls::default(),
             stack: Stack::default(),
             page: Page::default(),
             ..t
         };
         assert_eq!(rest, Theme::default());
+    }
+
+    #[test]
+    fn the_text_of_the_readable_theme_is_readable_on_every_ground() {
+        let t = Theme::from_json(&readable_json()).unwrap();
+        let c = &t.colors;
+        for (name, ink, least) in [
+            ("text", c.text, 7.0),
+            ("text_2", c.text_2, 4.5),
+            ("text_3", c.text_3, 4.5),
+            ("accent_text", c.accent_text, 4.5),
+        ] {
+            let lowest = min_contrast_on_surfaces(&t, ink.0);
+            assert!(lowest >= least, "{name} at {lowest:.2}:1");
+        }
+        for (name, ink) in [
+            ("text_disabled", c.text_disabled),
+            ("green", c.green),
+            ("rose", c.rose),
+            ("amber", c.amber),
+            ("blue", c.blue),
+            ("kind_claims", c.kind_claims),
+            ("kind_conflicts", c.kind_conflicts),
+        ] {
+            let least = if name == "text_disabled" { 3.0 } else { 4.5 };
+            let r = contrast(ink.0, c.panel.0);
+            assert!(r >= least, "{name} on panel: {r:.2}:1");
+        }
+        // The words of the primary button.
+        let r = contrast(c.text.0, c.accent.0);
+        assert!(r >= 4.5, "text on accent: {r:.2}:1");
     }
 
     #[test]
@@ -1535,9 +1632,7 @@ mod tests {
 
     #[test]
     fn the_readable_theme_agrees_with_the_tokens_of_the_mockup() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../design/mockup/workbench/theme/tokens.json");
-        let tokens: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let tokens = mockup_tokens();
         let theme: Value =
             serde_json::to_value(Theme::from_json(&readable_json()).unwrap()).unwrap();
         // `page.gap` is not here: the mockup's token is the gap of a list of sections (24), while
@@ -1564,6 +1659,18 @@ mod tests {
         for name in ["xs", "s", "m", "l", "xl"] {
             pairs.push((format!("space/{name}"), format!("space/{name}")));
         }
+        // The roles of the window's type that have a counterpart: the window's title is the
+        // head of a section of the mockup.
+        for (ours, theirs) in [
+            ("body", "body"),
+            ("small", "small"),
+            ("caption", "caption"),
+            ("title", "section"),
+            ("mono", "mono"),
+        ] {
+            pairs.push((format!("fonts/{ours}/size"), format!("type/{theirs}/size")));
+        }
+        pairs.push(("fonts/caption/weight".into(), "type/caption/weight".into()));
         for (ours, theirs) in pairs {
             let get = |v: &Value, at: &str| v.pointer(&format!("/{at}")).and_then(Value::as_f64);
             let want = get(&tokens, &theirs);
