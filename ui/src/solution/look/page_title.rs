@@ -1,4 +1,5 @@
 //! The title on top of a page: plain words on most pages, `.page-title` (a band) on Start.
+use super::bar::bar;
 use super::*;
 use eframe::egui::Margin;
 
@@ -7,39 +8,19 @@ const PAD_Y: i8 = 11;
 const SIZE: f32 = 19.0;
 const CAPTION: f32 = 10.0;
 const TRACKING: f32 = 1.1;
-/// From this width the tools stand beside the title, in this much room.
-const BESIDE: f32 = 700.0;
-const TOOLS: f32 = 340.0;
-
-/// `caption` may be empty. Returns the response of the title.
+/// `caption` may be empty. Returns the response of the title. `tools` stand beside the title when
+/// both fit and under it when they do not; they run twice in a frame, see `bar`.
 pub(in crate::solution) fn page_title(
     ui: &mut Ui,
     caption: &str,
     title: &str,
-    tools: impl FnOnce(&mut Ui),
+    tools: impl FnMut(&mut Ui),
 ) -> Response {
     let out = egui::Frame::new()
         .inner_margin(Margin::symmetric(0, 4))
         .show(ui, |ui| {
-            let width = ui.available_width();
-            ui.set_min_width(width);
-            if width >= BESIDE {
-                ui.horizontal_top(|ui| {
-                    let response = ui
-                        .vertical(|ui| {
-                            ui.set_width(width - TOOLS);
-                            words(ui, caption, title)
-                        })
-                        .inner;
-                    ui.horizontal_wrapped(tools);
-                    response
-                })
-                .inner
-            } else {
-                let response = ui.vertical(|ui| words(ui, caption, title)).inner;
-                ui.horizontal_wrapped(tools);
-                response
-            }
+            ui.set_min_width(ui.available_width());
+            bar(ui, |ui| words(ui, caption, title), tools)
         });
     out.inner
 }
@@ -78,7 +59,7 @@ mod tests {
 
     #[test]
     fn the_title_wraps_inside_the_band() {
-        for width in [240.0, 900.0] {
+        for width in [240.0, 300.0, 712.0, 900.0, 1100.0] {
             let long = "Claim C-017 ".repeat(20);
             let words = long.clone();
             let mut h = Harness::builder()
