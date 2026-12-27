@@ -79,6 +79,8 @@ pub(in crate::solution) struct Violation {
     pub part: String,
     pub detail: String,
     pub rect: Rect,
+    /// False when a clip cuts the whole part off: it is scrolled out of sight.
+    pub shown: bool,
 }
 
 impl fmt::Display for Violation {
@@ -122,6 +124,7 @@ impl Part {
             part: self.said(),
             detail: detail.into(),
             rect: self.rect,
+            shown: self.seen.is_positive(),
         }
     }
 

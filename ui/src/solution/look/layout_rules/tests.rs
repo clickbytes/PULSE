@@ -375,9 +375,11 @@ fn workbench() -> Harness<'static, PulseApp> {
 }
 
 /// Where in the window a part stands, told from its corner: the icons at the left, the two sides
-/// and the bottom panel around the pages.
-fn place(rect: Rect) -> &'static str {
-    let (x, y) = (rect.left(), rect.top());
+/// and the bottom panel around the pages. A part scrolled out of sight stands in the column it
+/// scrolls in, not in the panel its corner happens to lie under.
+fn place(violation: &Violation) -> &'static str {
+    let (x, y) = (violation.rect.left(), violation.rect.top());
+    let y = if violation.shown { y } else { 100.0 };
     match () {
         () if y >= 900.0 - 32.0 => "status",
         () if y < 44.0 => "top",
@@ -393,12 +395,12 @@ fn place(rect: Rect) -> &'static str {
 /// raise one to let a change through.
 const LIMITS: &Limits = &[
     ("bottom", Rule::Target, 3),
-    ("bottom", Rule::Height, 10),
+    ("bottom", Rule::Height, 7),
     ("left", Rule::Target, 5),
     ("left", Rule::Height, 5),
     ("left", Rule::Overlap, 6),
     ("pages", Rule::Target, 2),
-    ("pages", Rule::Height, 6),
+    ("pages", Rule::Height, 9),
     ("right", Rule::Target, 4),
     ("right", Rule::Height, 4),
     ("status", Rule::Height, 1),
@@ -412,7 +414,7 @@ fn the_whole_workbench_breaks_no_more_than_it_did() {
         let window = h.ctx.content_rect();
         let mut found = check(&h, window);
         found.extend(keyboard(&mut h));
-        let found: Vec<_> = found.into_iter().map(|v| (place(v.rect), v)).collect();
+        let found: Vec<_> = found.into_iter().map(|v| (place(&v), v)).collect();
         for (at, violation) in &found {
             println!("- {at} | {violation}");
         }
