@@ -1,6 +1,8 @@
 # Szkielet okna: konteksty, miejsca, panele i połączenia
 
-**Stan na 2026-12-19:** szkielet działa w makiecie v2 (`design/mockup/workbench.html`). Prawdziwe okno jeszcze go nie ma, §10 mówi, co z tego wynika.
+**Stan: aktualny** · sprawdzony z kodem 2026-12-27
+
+Szkielet działa w makiecie v2 (`design/mockup/workbench.html`), a ramę, panele i strony ma też okno labu w programie. §1–§9 opisują makietę, §10 to, co z tego jest w oknie.
 
 **Po co:** interfejs będzie się jeszcze długo zmieniał. Dlatego każda rzecz, którą łatwo zmienić, jest zapisana **w jednym miejscu**, a narzędzie pilnuje, czy reszta się z nią zgadza. Makieta ma przy tym taki podział na części, jaki później dostanie kod w Rust (§9).
 
@@ -52,11 +54,11 @@ Kontekst odpowiada na pytanie „czego to dotyczy i jak długo żyje”.
 |---|---|---|
 | Top bar | wstecz, dalej, szukanie, pomoc | – |
 | Icon bar | wybór lewego panelu | – |
-| Left panel | znajdowanie rzeczy | Lab, Find, What changed, Checks, To review, Repository |
+| Left panel | znajdowanie rzeczy | Lab, Find, What changed, Checks, To review, Repository (w oknie: Records) |
 | Pages | czytanie i praca, także dwie strony obok siebie | strony z §4 |
-| Bottom panel | listy spraw | Needs attention, Checks, Decisions, To do, Log; planowany **AI at work** |
+| Bottom panel | listy spraw | Needs attention, Checks, Decisions, To do, Log, AI at work (przykład) |
 | Right panel | zaznaczona rzecz | Details |
-| Status bar | jedno zdanie o całym labie | – |
+| Status bar | co jest otwarte i ile folderów labu znaleziono | – |
 | On top | szukanie, okienka, komunikaty | – |
 
 **Panel zapisuje o sobie:** nazwę, ikonę, skrót, miejsce, licznik i zawartość. Tytuł panelu rysuje miejsce, w którym panel stoi. Konteksty, które panel czyta i zmienia, **wylicza narzędzie** z jego zawartości, więc nikt ich nie wpisuje.
@@ -67,7 +69,7 @@ Kontekst odpowiada na pytanie „czego to dotyczy i jak długo żyje”.
 
 ## 4. Strony
 
-Start, Lab overview, Project, Claim, Record, Measurements, Formula, History, Compare, Map of connections, To review, Help. Planowana: Paper.
+Start, Lab overview, Project, Question, Claim, Record, Measurements, Formula, History, Compare, Experiments side by side, Map of connections, To review, Help, How the window is built. Planowana: Paper.
 
 - **Rodzaj rzeczy wskazuje stronę.** Wynik, przebieg i eksperyment otwierają się jako Record.
 - **Strona nie zmienia zaznaczenia sama z siebie**, a panel Details nie zmienia strony.
@@ -139,7 +141,7 @@ Po każdej zmianie: `py -3 -X utf8 tools/mockup.py check`, potem `build`.
 |---|---|---|
 | `contexts/` | wspólny stan okna, po jednym pliku na kontekst | jedna struktura na plik |
 | `commands.json`, `viewer/commands/` | jedyne miejsce, w którym konteksty się zmieniają | `enum Command` i `apply` |
-| `widgets.json`, `viewer/widgets/` | 68 małych elementów; każdy ma swój plik z kodem i obok plik z wyglądem | jedna funkcja `show` na widget, ze stałymi wyglądu w tym samym pliku |
+| `widgets.json`, `viewer/widgets/` | 78 małych elementów; każdy ma swój plik z kodem i obok plik z wyglądem | jedna funkcja `show` na widget, ze stałymi wyglądu w tym samym pliku |
 | `components/` | ramy okna, panele, strony, okienka i ich wspólne kawałki | jeden typ na plik |
 | `framework.json` | co jest panelem, co stroną i gdzie mieszka | rejestr paneli i stron |
 | `content/` | dane przykładu SEED | zastąpią je prawdziwe dane projektu |
@@ -150,7 +152,7 @@ Po każdej zmianie: `py -3 -X utf8 tools/mockup.py check`, potem `build`.
 
 **Kontekst widgetu.** Widget dostaje jeden obiekt i nic więcej. Przez ten obiekt czyta swoje właściwości, rysuje to, co włożono do środka, i zgłasza zdarzenie, na przykład „kliknięto”. Nie widzi labu, projektu ani innych widgetów. W Rust będzie to parametr `cx` funkcji `show`.
 
-**Kolory.** Widget nie zna wartości koloru, zna tylko nazwę, np. `green` albo `text_2`. Kolory tła, linii i tekstu nazywają się tak samo jak w `ui/theme.json`. Pole `theme` mówi, który kolor okna gra tę samą rolę; `null` znaczy, że okno go jeszcze nie ma. Wartości w makiecie i w oknie na razie się różnią.
+**Kolory.** Widget nie zna wartości koloru, zna tylko nazwę, np. `green` albo `text_2`. Kolory tła, linii i tekstu nazywają się tak samo jak w `ui/theme.json`. Pole `theme` mówi, który kolor okna gra tę samą rolę; `null` znaczy, że okno go jeszcze nie ma. Motyw okna „readable” ma kolory makiety, a test w `ui/src/theme.rs` je porównuje ([THEME.md](THEME.md)).
 
 **Jedna część, jeden powód do zmiany:**
 
@@ -173,17 +175,19 @@ Po każdej zmianie: `py -3 -X utf8 tools/mockup.py check`, potem `build`.
 
 Każda z tych zasad ma test, który psuje makietę i sprawdza, czy narzędzie to zauważy ([`test_mockup_structure.py`](../tools/test_mockup_structure.py)).
 
-## 10. Przejście do prawdziwego okna
+## 10. Co z tego jest w prawdziwym oknie
 
-| Dziś w kodzie | Docelowo |
+| Część | W oknie dziś |
 |---|---|
-| `Model` (`ui/src/model.rs`, 68 pól) trzyma wszystko razem | podział na `AppContext`, `LabContext`, `ProjectContext`, `PageContext` |
-| `Studio` (`ui/src/solution/mod.rs`, 39 pól) to drugi taki zbiór, z własną nawigacją | te same konteksty, jedna nawigacja |
-| `Tab` i `PanelAction` (`ui/src/shell.rs`) opisują tylko część paneli | jeden rejestr paneli |
-| `Command` i `CATALOG` (`src/command.rs`) | zostają; dochodzi „pokaż panel” |
-| `EntityKind` (`src/solution/relations.rs`) zna trzy rodzaje | rodzaje i połączenia z §5 i §6 |
+| Miejsca i panele | Lewe, dolne i prawe miejsce oraz rejestr paneli w `ui/src/solution/workbench_layout.rs`. Panele: Lab, Find, What changed, Checks, To review, Records; Needs attention, Check results, Decisions, To do, Log, AI at work; Details. Skróty i działanie okna opisuje [UX.md](UX.md). |
+| Strony | Rodzaje stron w tym samym pliku (`PageKind`). Nie ma osobnej strony Question ani Paper. Są Narrowing the claim, Finding, Run, Object details. |
+| Ramka i widgety | `ui/src/solution/look/`; wartości wyglądu w motywie ([THEME.md](THEME.md)). |
+| Konteksty | Nie są rozdzielone: stan trzymają `Model` (`ui/src/model.rs`) i `Studio` (`ui/src/solution/mod.rs`). |
+| Komendy | `Command` i `CATALOG` (`src/command.rs`) są osobne od poleceń palety okna labu. |
+| Rodzaje rzeczy i połączeń | `EntityKind` (`src/solution/relations.rs`) zna trzy rodzaje. Makieta ma 17 rodzajów i 16 połączeń. |
+| Repozytorium | Druga twarz tej samej ramki w `ui/src/solution/repo/`, na razie za przełącznikiem `PULSE_NEW_FRAME=1` (#33). |
 
-**Kolejność:** konteksty → komendy → widgety → panele → strony. Każdy krok osobno, bez zmiany wyglądu okna.
+Różnice wobec makiety, stan po stanie, śledzi epik #67.
 
 ## 11. Czego jeszcze nie ma
 

@@ -1,6 +1,8 @@
 # One window for a repository of records and for a lab: size of the work
 
-This is the analysis behind the epic #33, made on 2026-12-26 by reading the code at the merge of pull request #44. Nothing was compiled or run for it. "New window" means the lab window (`ui/src/solution/`). In the tables, "there" means the ability works today in a form a repository of records could use once it stands in that frame; most "move" rows have no counterpart that reads a repository. The open work and the questions for the owner are in the issues, not here.
+**Status: plan** · done: #46 to #56, the repository drawn in the frame of the lab window behind `PULSE_NEW_FRAME=1` (`ui/src/solution/repo/`); left: #57, the new frame as the only one.
+
+The column "New window today" and the other words "today" are of 2026-12-26, before the tasks were done. This is the analysis behind the epic #33, made on 2026-12-26 by reading the code at the merge of pull request #44. Nothing was compiled or run for it. "New window" means the lab window (`ui/src/solution/`). In the tables, "there" means the ability works today in a form a repository of records could use once it stands in that frame; most "move" rows have no counterpart that reads a repository. The open work and the questions for the owner are in the issues, not here.
 
 ## 0. The main finding
 

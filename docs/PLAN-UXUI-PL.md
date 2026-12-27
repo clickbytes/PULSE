@@ -1,5 +1,7 @@
 # PULSE · plan prac UX/UI
 
+**Stan: zapis** z 2026-12-17 · nieaktualizowany · dziś: [UX.md](UX.md)
+
 Propozycja z 17 grudnia 2026 dla gałęzi `iter/it4-debt` przy `aaedc94`. To plan do realizacji. Priorytety i układ ekranów są rekomendacją. Nazwy kontrolek pozostają angielskie zgodnie z [założeniami produktu](PRODUCT.md).
 
 ## 1. Co dziś utrudnia pracę

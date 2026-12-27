@@ -1,6 +1,8 @@
 # Drzewo labu, panel Details i strony zamiast okienek
 
-Propozycja z 2026-12-19, przyjęta tego samego dnia (O31–O33). **Część pierwsza jest w makiecie v2. W prawdziwym oknie nie ma jeszcze nic.**
+**Stan: plan** · zrobione: część pierwsza w makiecie v2, a w oknie labu drzewo „By topic” i „Files”, panel Details dla zaznaczonej rzeczy, strony labu i projektu, krótkie nazwy i streszczenia; zostało: wiersze Details i Files jak w makiecie (#59) oraz to, co z §11 nie weszło.
+
+Propozycja z 2026-12-19, przyjęta tego samego dnia (O31–O33). Opisy „dziś” w §2 i dalej są z tego dnia. Jak okno działa teraz: [UX.md](UX.md).
 
 **Makieta:** otwórz `design/mockup/workbench.html#scenario=lab&step=1`. Pięć kroków pokazuje lab, projekt, dymek z pełną treścią, pliki i brakujący folder.
 

@@ -1,5 +1,7 @@
 # Workbench v2 · iteracja 9–15
 
+**Stan: plan** · zrobione: w oknie labu drzewo labu z widokami „By topic” i „Files”, panel Details i akcje na zaznaczonej rzeczy; zostało: wiersze Details i Files jak w makiecie (#59).
+
 Plan wdrożenia drzewa labu, widoków **By topic** i **Files**, panelu **Details** oraz akcji na wskazanym obiekcie. Dotyczy obecnego okna Rust i istniejących manifestów. Po zakończeniu użytkownik powinien móc przejść od labu do rzeczy badawczej albo pliku, ustalić jego pochodzenie i wrócić do tej samej gałęzi oraz zaznaczenia.
 
 [Pakiet implementacyjny i karty dla agentów](IMPLEMENTATION-WORKBENCH-TREE-PL.md)

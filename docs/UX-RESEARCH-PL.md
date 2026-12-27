@@ -1,6 +1,8 @@
 # Czytelność okna PULSE: co poprawić i w jakiej kolejności
 
-Stan: 26 grudnia 2026. Propozycja do decyzji właściciela, nic z niej nie jest jeszcze wdrożone. Do decyzji wystarczą sekcje 1–6 i 10. Sekcje 7–9 są dla wykonawców, a dodatki zawierają szczegóły.
+**Stan: zapis** z 2026-12-26 · nieaktualizowany · dziś: [THEME.md](THEME.md)
+
+Propozycja dla właściciela. Do decyzji wystarczą sekcje 1–6 i 10. Sekcje 7–9 są dla wykonawców, a dodatki zawierają szczegóły.
 
 ## 1. Wniosek i decyzje
 

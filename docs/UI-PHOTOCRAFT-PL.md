@@ -1,6 +1,8 @@
 # Wygląd okna: czego uczy PhotoCraft i jak do tego podejść
 
-Stan: analiza z 26 grudnia 2026, propozycja do decyzji właściciela. Niczego z niej jeszcze nie wdrożono.
+**Stan: zapis** z 2026-12-26 · nieaktualizowany · dziś: [THEME.md](THEME.md)
+
+Analiza i propozycja dla właściciela.
 
 Źródła: `storytold/photocraft` w `be38fb56` i jego biblioteka interfejsu `storytold/craft-libs` w `bcdf58ee` (obie MIT OR Apache-2.0). Przeczytano dokumenty, motywy, tokeny, reguły lintera i obrazki z README. Programu nie uruchomiono. Po stronie PULSE: gałąź `iter/workbench-layout` w `7dc45344`.
 

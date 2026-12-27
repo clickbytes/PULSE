@@ -1,6 +1,14 @@
 # Skąd okno weźmie zdania stron „teza” i „pytanie”
 
-Stan z 26 grudnia 2026. Kod programu: gałąź `rt/2-egui`; makieta: gałąź `iter/readable-theme`. Dokument należy do kroków 4 i 5 z [THEME-READABLE-PL.md](THEME-READABLE-PL.md), sekcja 6. Numery wierszy sprawdzono wyrywkowo.
+**Stan: plan** · zrobione: strona tezy w oknie (`ui/src/solution/board/claim_page.rs` i `claim_page/`); zostało: strona pytania i pozostałe strony (#74, #75).
+
+Spis z 26 grudnia 2026. Dokument należy do kroków 4 i 5 z [THEME-READABLE-PL.md](THEME-READABLE-PL.md), sekcja 6. Numery wierszy w kodzie i kolumna „Liczone dziś?” są z tego dnia, sprzed przebudowy strony tezy.
+
+## Co jest w programie
+
+- Strona tezy jest dokumentem: nagłówek z pełną treścią tezy jako tytułem i stanem, streszczenie, sekcje „What it says”, „How it is tested”, „For and against” (z tabelą wyników i wykresem), „Limits”, „Where it is used”, odnośniki i przypisy. Dokładne zdania są w `claim_page/view.rs` (`summary_text`) i `claim_page/sections.rs`; brzmią miejscami inaczej niż reguły w tabeli niżej.
+- Strony pytania okno nie ma. Pytanie widać w drzewie labu i w panelu Details.
+- Plik labu może nieść krótką nazwę i streszczenie eksperymentu i tezy, a plik historii lub eksperymentu nazwę i streszczenie pytania ([EXPERIMENT-HISTORY.md](EXPERIMENT-HISTORY.md), D47). Drzewo, Details i karty ich używają. Tytułem strony tezy jest pełna treść, nie nazwa. Żadne z tych pól nie jest oceną tezy ani odpowiedzią na pytanie.
 
 Skróty ścieżek:
 - `CP` = `ui/src/solution/board/claim_page.rs`

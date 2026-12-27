@@ -1,6 +1,8 @@
 # Układ okna PULSE a dobre praktyki
 
-Stan na 26 grudnia 2026, makieta po zmianie kolumny na 712 px. To uzupełnienie [UX-RESEARCH-PL.md](UX-RESEARCH-PL.md): tam jest typografia i wzorzec dokumentu, tu tylko układ i narzędzia do niego w egui.
+**Stan: plan** · zrobione: poprawki 1–9 w makiecie (§6), narzędzia układu i strona tezy w oknie (§7); zostało: pozostałe strony (#75).
+
+Analiza z 26 grudnia 2026, na makiecie po zmianie kolumny na 712 px; §1–§4 opisują stan z tego dnia. Reguły, które dziś obowiązują: decyzja D55 i [THEME.md](THEME.md#layout-rules). To uzupełnienie [UX-RESEARCH-PL.md](UX-RESEARCH-PL.md): tam jest typografia i wzorzec dokumentu, tu tylko układ i narzędzia do niego w egui.
 
 ## 1. Wniosek
 
@@ -95,7 +97,7 @@ Czego nie sprawdzono: czytnika ekranu, prawdziwego przeciągania okna i pracy u�
 
 ## 7. Stan okna (27 grudnia 2026)
 
-Pięć brakujących narzędzi z rozdziału 4 jest w programie, na gałęzi `rt/2-egui`. Tabela w rozdziale 4 opisuje stan sprzed tych prac.
+Pięć brakujących narzędzi z rozdziału 4 jest w programie. Tabela w rozdziale 4 opisuje stan sprzed tych prac.
 
 | Narzędzie | Gdzie | Uwagi |
 |---|---|---|

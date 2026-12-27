@@ -1,8 +1,10 @@
 # Motyw „Czytelny”: zasady i wartości
 
-Stan: specyfikacja z 26 grudnia 2026 dla prac z epiku „Czytelny motyw i wzorzec strony”. Uzasadnienie i porównanie z PhotoCraft: [UI-PHOTOCRAFT-PL.md](UI-PHOTOCRAFT-PL.md). Badanie układu: [UX-RESEARCH-PL.md](UX-RESEARCH-PL.md). Decyzja: D53 w [DECISIONS.md](DECISIONS.md).
+**Stan: plan** · zrobione: makieta (§5), a w oknie kroki 1, 2 i 4 z §6; zostało: kroki 3, 5, 6 i 7 (#74, #75).
 
-Zmiana z 26 grudnia 2026, po uwadze właściciela o układzie, odstępach i dokumencie z odniesieniami: strony rekordów są dokumentami, panele otwierają się na żądanie, doszły role pisma do czytania. To propozycja zbudowana w makiecie; czeka na bramkę G1.
+Specyfikacja z 26 grudnia 2026 dla prac z epiku „Czytelny motyw i wzorzec strony” (#76). Uzasadnienie i porównanie z PhotoCraft: [UI-PHOTOCRAFT-PL.md](UI-PHOTOCRAFT-PL.md). Badanie układu: [UX-RESEARCH-PL.md](UX-RESEARCH-PL.md). Decyzje: D53, D55 i D56 w [DECISIONS.md](DECISIONS.md). Motyw, jaki program ma dziś, ze wszystkimi polami: [THEME.md](THEME.md).
+
+Zmiana z 26 grudnia 2026, po uwadze właściciela o układzie, odstępach i dokumencie z odniesieniami: strony rekordów są dokumentami, panele otwierają się na żądanie, doszły role pisma do czytania. Właściciel przyjął makietę 27 grudnia 2026.
 
 Wygląd okna jest motywem. Motywów będzie kilka; ten jest pierwszy i domyślny, i ma być najbardziej czytelny. Najpierw dostaje go makieta (`design/mockup/workbench`), potem okno (`ui/`).
 
@@ -33,6 +35,8 @@ Wygląd okna jest motywem. Motywów będzie kilka; ten jest pierwszy i domyślny
 13. **Pochodzenie.** Zwykłe pochodzenie wyjaśnia jeden przypis; plakietkę dostaje tylko wyjątek („example only”, „missing”).
 
 ## 3. Wartości początkowe
+
+Obowiązujące wartości są w `ui/themes/readable.json`. Tabela pisma różni się od nich: `caption` ma 12 (nie 11), a tytuł paneli i okienek 17.
 
 Agent może je przesunąć, jeśli test zasad 1 i 2 tego wymaga; każdą zmianę podaje w raporcie.
 
@@ -95,7 +99,7 @@ Cyfry w Inter nie są domyślnie równej szerokości, a egui 0.38 nie ma na to u
 
 ## 5. Stan makiety po pracach 26 grudnia 2026
 
-Zrobione na gałęzi `iter/readable-theme`:
+Zrobione w makiecie:
 
 - wszystkie strony mają jeden układ: dokument (teza, pytanie, wynik, uruchomienie, eksperyment, hipoteza, porównanie, historia, dane, mapa, wzór, eksperymenty uzupełniające) albo jego gęstą odmianę (start, projekt, lab, pomoc, ocena, budowa okna);
 - 49 stanów narysowanych w 1440x900, 1920x1020 i 1100x800, bez pól błędu;
@@ -118,7 +122,7 @@ Znane ograniczenia:
 
 ## 6. Przeniesienie do okna (po bramce G1)
 
-Stan 27 grudnia 2026 (gałąź `rt/2-egui`): kroki 1, 2 i 4 są zrobione. Program startuje w motywie „Czytelny”; dzisiejszy fioletowy wygląd wybiera się w ustawieniach („Wygląd”). W wersji deweloperskiej plik `ui/theme.json` nadal ma pierwszeństwo przed tym wyborem. Kroki 3, 5, 6 i 7 są przed nami, więc pozostałe strony mają szare kolory, ale stary układ. Użyte narzędzia układu opisuje [LAYOUT-ANALYSIS-PL.md](LAYOUT-ANALYSIS-PL.md), rozdział 7.
+Kroki 1, 2 i 4 są zrobione: `ui/src/theme.rs`, `ui/themes/readable.json`, `ui/src/themes.rs`, `ui/src/solution/appearance.rs`, `ui/src/solution/board/claim_page.rs` z katalogiem `claim_page/` i `ui/src/solution/look/document.rs`. Program startuje w motywie „Czytelny”; fioletowy wygląd wybiera się w ustawieniach („Wygląd”). W wersji deweloperskiej plik `ui/theme.json` nadal ma pierwszeństwo przed tym wyborem. Kroki 3, 5, 6 i 7 są przed nami, więc pozostałe strony mają szare kolory, ale stary układ. Narzędzia układu opisuje [LAYOUT-ANALYSIS-PL.md](LAYOUT-ANALYSIS-PL.md), rozdział 7.
 
 | Krok | Co | Gdzie | Gotowe, gdy |
 |---|---|---|---|

@@ -1,6 +1,8 @@
 # THEME-COMPARE: the prototype against the window, region by region
 
-Status: written 2026-12-16 from two screenshots the owner sent:
+**Status: record** of 2026-12-16 · not updated · today: [THEME.md](THEME.md)
+
+Written from two screenshots the owner sent:
 - the prototype, [PULSE_SEED.html](../prototypes/PULSE_SEED.html), at 1915×934;
 - the window at 330fd3f, at 1920×1080 on Windows, with Q-0009 selected.
 
@@ -45,7 +47,7 @@ The prototype gets its depth from **layers, bands and hierarchy**, not from shad
 | 7 | Tabs | Icons; active means a top accent line, a lighter fill and bright text; each tab has a 1 px right divider | Text only; active is a lighter fill (the focused tab has violet text); no dividers | Medium |
 | 8 | Inspector | A structured card, top to bottom. A row with the id chip (`C-017` on a dark chip) and "Claim" in the accent on the right. A 17 px semibold title, then the statement. A status pill with "8 revisions ↗". A full-width primary **Open C-017** button and a secondary **Queue verification** button. A "DIRECT RELATIONS" caption, then rows with hairline separators: the field on the left ("← supports"), the id on the right in its kind colour | A large id, two pills and a small "Show relations". A 16 px title, a body card, key-value lines ("introduced 0.5.0", "needs [data]"). No actions, separators or relations list | **High**: the Inspector is where the eye lands |
 | 9 | Bottom region | A "Research timeline" card: a title row with "Full history ↗" on the right, rows with mono id chips, the status in bright text, the reason right-aligned in lavender, and hairlines between rows. About 160 px tall | History with two dot-and-pill rows, then about 230 px empty | **High**: the empty lower third reads as unfinished |
-| 10 | Status bar | An icon, then "Physics / Theory of Objectivity · Offline simulation"; actions on the right (Reset, Widgets) | The full path "D:\Git\origins\half-life-3", the commit, and "Layout restored" | Low, but it reads as a log |
+| 10 | Status bar | An icon, then "Physics / Theory of Objectivity · Offline simulation"; actions on the right (Reset, Widgets) | The full path "<checkout>", the commit, and "Layout restored" | Low, but it reads as a log |
 | 11 | Weights | Rows and buttons in 500; tab labels 600; captions 700; node names 720 | Rows in 400; only headings are semibold | Medium: no texture |
 | 12 | Accent use | Rare and deliberate: the active tab line, the primary button, links | Lavender on the selected row text in both the Queue and the Explorer, on the focused tab, on chips | Low |
 | 13 | Spacing | One grid: 12 to 16 px left padding everywhere; rows 31 px; card headers 40 px | Paddings differ by panel (8, 10 and 12 px); the Queue table, the Explorer and the Inspector start at different insets | Medium: "not orderly" |

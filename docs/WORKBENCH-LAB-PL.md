@@ -1,5 +1,9 @@
 # Stół roboczy oczami naukowca: szczegółowy projekt
 
+**Stan: plan** · zrobione: część w makiecie v2 i w oknie labu (między innymi „Can I rely on this?”, „Needs attention”, „To review”, „What changed”); zostało: reszta, śledzona w #67.
+
+Projekt powstał przed oknem labu w dzisiejszej postaci; kolumny i zdania „dziś w makiecie” są z dnia napisania. Jak okno działa teraz: [UX.md](UX.md), jakimi słowami: [PLAIN-LANGUAGE-PL.md](PLAIN-LANGUAGE-PL.md).
+
 Ten dokument przekłada raport [Na co patrzy naukowiec w laboratorium](research/lab-scientist/REPORT-PL.md) na konkretny projekt okna PULSE. Notatki źródłowe czterech badaczy leżą w [research/lab-scientist/notes](research/lab-scientist/notes/). Punktem wyjścia jest układ z [RESEARCH-MODEL-PL.md](RESEARCH-MODEL-PL.md) i makieta v2 (`design/mockup/workbench.html`).
 
 Wniosek raportu w jednym zdaniu: **szkielet IDE zostaje, zmienia się znaczenie stanów**. Okno ma pokazywać dwie rzeczy: co naukowiec sprawdza, zanim zaufa wynikowi, oraz czego w zapisie brakuje. Nie ma nagradzać stanu „wszystko zielone”.

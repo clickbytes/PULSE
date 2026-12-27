@@ -1,8 +1,12 @@
 # Interfejs ludzkim językiem
 
+**Stan: aktualny** · sprawdzony z kodem 2026-12-27
+
+Zasady (§2) i słownik (§4, §5) obowiązują. Napisy okna są w kodzie jako pary `l.t(EN, PL)`; tam, gdzie okno pisze coś trochę inaczej niż słownik (nagłówki bez wersalików, słowa dodane później), obowiązuje napis z kodu. Nie każdy wiersz słownika ma dziś miejsce w oknie. §8 to dziennik testów z dni, w których je zrobiono.
+
 Cel: okno PULSE ma zrozumieć ktoś, kto ostatnio prowadził badania 30 lat temu. Taka osoba zna zeszyt laboratoryjny, pomiar, próg i powtórzenie. Nie zna Gita, IDE, ELN ani skrótów w rodzaju „C-017@2”.
 
-Dokument jest kontraktem dla makiety v2 i dla przyszłego tłumaczenia na okno w egui. Decyzje: O29 (prosty język domyślnie) i O30 (polskie słowa teraz czy później) w [OWNER-DECISIONS.md](OWNER-DECISIONS.md). Uzupełnia [WORKBENCH-LAB-PL.md](WORKBENCH-LAB-PL.md): tamten mówi, **co** pokazać, ten mówi, **jakimi słowami**.
+Dokument jest kontraktem dla makiety v2 i dla okna w egui. Decyzje: O29 (prosty język domyślnie) i O30 (polskie słowa teraz czy później) w [OWNER-DECISIONS.md](OWNER-DECISIONS.md). Uzupełnia [WORKBENCH-LAB-PL.md](WORKBENCH-LAB-PL.md): tamten mówi, **co** pokazać, ten mówi, **jakimi słowami**.
 
 Interfejs zostaje po angielsku (PRODUCT.md: „English UI follows the prototype. Keep room for localization.”). Słownik w §4 ma już kolumnę polską, bo prawdziwe okno ma przełącznik PL/EN (`widgets::Lang`).
 
@@ -204,8 +208,8 @@ Typ sprawdzenia (`kind`): „threshold check in scope” → **„compares value
 | Meaning: reviewed, approved, authored | **Your signature means: I checked it · I approve it · I wrote it** |
 | Finding: no issues found, issues found | **What did you find? Nothing wrong · Something is wrong** |
 | Reason | **Why? (required)** |
-| Accept: record reviewed | **Accept the result** (podpis pod przyciskiem: „Saves: you checked the original data and the calculation, and found nothing wrong.”) |
-| Dismiss: record reviewed | **Reject the result** (podpis jak wyżej) |
+| Accept: record reviewed | **Count this result** (ponad limitem: **Count this result against the claim**); nad przyciskami zdanie o tym, co zostanie zapisane |
+| Dismiss: record reviewed | **Do not count this result** (zdanie jak wyżej) |
 | Mark inconclusive | **Not enough to decide** |
 
 ### 4.9 Edytor tezy
@@ -265,7 +269,7 @@ Kryterium: co najmniej 5 z 6 dobrych odpowiedzi bez podpowiedzi. Każdą złą o
 ## 7. Jak to wprowadzić
 
 1. Makieta v2: wszystkie teksty interfejsu według §4. Znaczki pochodzenia według §5, chowanie według §3. Pole `note` w modelu zachowuje termin techniczny i źródło dla tłumacza.
-2. Okno w egui: słownik z §4 staje się tabelą etykiet `l.t(EN, PL)`, z kolumną PL jako pierwszą propozycją tłumaczenia.
+2. Okno w egui: etykiety są parami `l.t(EN, PL)` w kodzie, z kolumną PL z §4 jako pierwszą propozycją tłumaczenia.
 3. Nowe teksty sprawdzamy według zasad Z1–Z13 i testu z §6.
 
 ## 8. Wyniki testu czytelnika

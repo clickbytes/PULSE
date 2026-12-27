@@ -1,6 +1,8 @@
 # PULSE · widok badań według makiety SEED
 
-**Status:** plan fali 2, zatwierdzony przez właściciela 18.12.2026. Zastępuje fale 2a i 2b z planu prac. Obowiązujące decyzje są w [DECISIONS.md](DECISIONS.md) i [OWNER-DECISIONS.md](OWNER-DECISIONS.md) (O19, O20).
+**Stan: zapis** z 2026-12-18 · nieaktualizowany · dziś: [UX.md](UX.md)
+
+Plan fali 2, zatwierdzony przez właściciela 18.12.2026. Zastępował fale 2a i 2b z planu prac. Obowiązujące decyzje są w [DECISIONS.md](DECISIONS.md) i [OWNER-DECISIONS.md](OWNER-DECISIONS.md) (O19, O20).
 
 **Wzorzec:** [prototypes/PULSE_SEED.html](../prototypes/PULSE_SEED.html), makieta z danymi symulowanymi. Obraz makiety pokazuje układ, nigdy wynik. Zdjęcia jej widoków robi `py -3 tools/prototype_shots.py` (headless, bez okien, makieta pozostaje nietknięta).
 
