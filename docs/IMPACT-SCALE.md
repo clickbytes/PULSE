@@ -1,5 +1,7 @@
 # Solution input impact at scale
 
+**Status: record** of 2026-12-18 · not updated
+
 The in-memory fixture changes every stamp in a 12,288-file inventory. Its 259 studies declare 519 bindings, including 256 distinct roots, a lookalike sibling prefix, a duplicate nested scope within one study, and two shared scopes. Both implementations report 36,864 reasons in sorted order. The test also checks role-only binding changes and both repository availability transitions against the same large inventory. Those checks run outside the timed section. [Fixture and assertions](../tests/solution_impact.rs)
 
 ```powershell

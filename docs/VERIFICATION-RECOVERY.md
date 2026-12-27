@@ -1,5 +1,7 @@
 # Local verification recovery
 
+**Status: record** of 2026-12-18 · not updated
+
 `VerificationStore` opens a SQLite `IMMEDIATE` transaction before checking a command ID and the current attempt. The task update and serialized command result commit together. When an answer is lost, reopen the store to inspect current state. Replaying the same command ID with the exact request returns the recorded outcome if the transaction committed. That outcome belongs to the original attempt.
 
 | Case | Windows test evidence |

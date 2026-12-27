@@ -1,5 +1,7 @@
 # Independent startup check review
 
+**Status: record** of 2026-12-18 · not updated
+
 The Windows regression tests used disposable solutions and real directory
 junctions. A registered manifest locator redirected to a different directory
 with identical manifest bytes failed both the inventory check and registered

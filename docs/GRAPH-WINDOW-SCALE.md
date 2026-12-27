@@ -1,5 +1,7 @@
 # Combined graph, table, and inspector scale test
 
+**Status: record** of 2026-12-18 · not updated
+
 The A07/A08 window exercise generates a folder-mode solution in a disposable
 directory. It creates a study containing source claims that refer to one
 ambiguous alias, with independently keyed candidate claims carrying that alias.

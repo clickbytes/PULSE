@@ -1,5 +1,7 @@
 # Offline research acceptance
 
+**Status: record** of 2026-12-18 · not updated
+
 This Windows test exercises the local CLI slice of [A13](ACCEPTANCE.md). It starts the already built `pulse` executable by absolute path in separate child processes, with an empty working directory and an empty tool search directory. Child processes clear their inherited environment and receive only the scratch directory variables, the isolated `PATH`, and `SystemRoot` on Windows. The parent environment, host networking, firewall, and services remain as they were.
 
 ```powershell

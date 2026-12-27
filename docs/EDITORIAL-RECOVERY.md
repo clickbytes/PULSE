@@ -1,5 +1,7 @@
 # Editorial process termination
 
+**Status: record** of 2026-12-18 · not updated
+
 The local SQLite editorial ledger has a subprocess test for two frozen inputs,
 the measured-document sample A-02 and the SEED experiment sample S013 in the
 fine view. For each input it terminates the child immediately before or after

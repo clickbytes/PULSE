@@ -1,5 +1,7 @@
 # Compare local challenge recordings
 
+**Status: current** · checked against the code 2026-12-27
+
 ```text
 pulse verify challenges DB --lab LAB --solution SOLUTION [--since FILE [--offset N] [--limit N]]
 ```

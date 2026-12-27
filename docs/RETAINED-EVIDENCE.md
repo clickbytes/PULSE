@@ -1,5 +1,7 @@
 # Reconstruct an archived observation behind a finding
 
+**Status: current** · checked against the code 2026-12-27
+
 The researcher can choose a retained receipt and inspect the exact archived inputs behind a finding. The finding's frozen target chooses the document and sample, or the experiment, view and scoped sample. The receipt may have been saved while another document or sample was selected. Its saved selection is still validated during replay. The evidence report uses the finding's target within that receipt and gives the receipt session and manifest hash. [Receipt replay](SOLUTION-RECOVERY.md) · [Frozen experiment replay](EXPERIMENT-REPLAY.md)
 
 The core `retained::inspect` operation requires an explicitly retained receipt for the same lab, solution and manifest hash as the frozen inputs. It reopens with an empty mapping. It performs no store access, receipt update or sample pin update. A Git source without retained folder bytes remains unavailable. The report lists both expected inputs with repository, path, source revision, digest and byte count. For a document these are the claim file and measurement series; for an experiment they are the contract and CSV. [Retained evidence reader](../src/verification/retained.rs) · [Workspace replay](../src/solution/snapshot.rs)
@@ -9,6 +11,10 @@ An input is exact when the replayed source provides its full pin. A valid retain
 Only when both inputs and the reconstructed frozen selector match does the report include a recomputed observation. It uses the original deterministic policy and reports signed value, unit, threshold, band, and whether the comparison uses upper bound or absolute magnitude. It creates no finding or editorial decision. An exact series cell containing no value stays unavailable in the observation, with its input pins still reported as exact. The UI can show this recomputation beside the observation already recorded for the finding. [Verification rules](../src/verification.rs)
 
 The core regression uses disposable source copies and verifies independent paper and measurement changes, replay after live drift, missing archived input despite live matching bytes, and exact experiment selection when both bundles use S013. It checks signed SYNAPSE and absolute SEED comparisons. A retained receipt whose saved focus is an unrelated experiment or document still supplies a matching finding target from its captured inputs. [Retained evidence tests](../tests/verification_retained.rs)
+
+## CLI
+
+`pulse verify evidence DB --task TASK --attempt ATTEMPT --receipt FILE [--store STORE_ID]` prints the same report for one attempt.
 
 ## Window
 

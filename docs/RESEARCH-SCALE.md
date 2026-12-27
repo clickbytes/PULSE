@@ -1,5 +1,7 @@
 # Git-free solution scale
 
+**Status: record** of 2026-12-18 · not updated
+
 The opt-in test generated 10,000 Markdown claim files totaling 730,490 bytes. A second solution mapped 64 additional one-file folders containing the same claim alias. Exactly 256 documents referred to the overloaded alias, producing 16,384 extra candidate targets. Both cases used the same generated main folder. No real research data, Git process, UI, network, or provider was involved. [Synthetic test](../tests/solution_scale.rs)
 
 Run from the repository root.

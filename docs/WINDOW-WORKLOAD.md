@@ -1,5 +1,7 @@
 # Mixed research window workload
 
+**Status: record** of 2026-12-18 · not updated
+
 The opt-in Windows workload drives a fresh headless PulseApp through research actions, with a second process sampling the window process by PID. It covers the whole-state peaks identified in the [research workflow review](RESEARCH-NEXT.md).
 
 The parent creates a disposable folder solution, a retained prior receipt, and an external SQLite database before running the measured child. The child uses the ordinary Browser, document view, Setup and Checks surfaces. The generated inputs contain 160 long Markdown claims, 6,000 signed experiment samples shared by 24 views, and 320 verification tasks. The verification fixture includes 160 queued tasks, 80 pending reviews, 80 accepted findings and 40 editorial links on accepted findings. Each phase checks for the expected visible result, including one exact body match, the chosen sample in all 24 views, a real document difference and the expected inbox counts.
