@@ -36,7 +36,7 @@ fn every_item_stays_in_the_window_and_the_last_ones_stand_at_the_end() {
         h.run();
         for words in WORDS {
             let rect = h.get_by_label(words).rect();
-            assert_eq!(rect.height(), HEIGHT);
+            assert_eq!(rect.height(), 22.0);
             assert!(rect.right() <= width, "{words} at {width}: {rect:?}");
         }
         h.get_by_label(WORDS[1]).click();
@@ -60,5 +60,63 @@ fn a_toned_item_in_the_top_bar_keeps_its_words_as_its_name() {
         };
         item(ui, &entry, Look::Title, 240.0);
     });
-    assert_eq!(h.get_by_label("Made-up test data").rect().height(), HEIGHT);
+    assert_eq!(h.get_by_label("Made-up test data").rect().height(), 22.0);
+}
+
+#[test]
+fn items_take_their_height_from_the_theme_and_keep_apart() {
+    // The bar's rows touch each other, so only the readable theme can give them the least target.
+    for (theme, bar, title) in [
+        (theme::Theme::default(), 22.0, 24.0),
+        (theme::readable(), 24.0, 24.0),
+    ] {
+        theme::with_local(theme, || {
+            let h = window(240.0, |ui| {
+                let entry = |text| Item {
+                    icon: None,
+                    text,
+                    hint: "",
+                    tone: None,
+                    click: true,
+                };
+                item(ui, &entry("In the top bar"), Look::Title, 240.0);
+                ui.add_space(8.0);
+                show(ui, &WORDS.map(entry), 2);
+            });
+            let top = h.get_by_label("In the top bar").rect();
+            assert_eq!(top.height(), title);
+            let rects = WORDS.map(|words| h.get_by_label(words).rect());
+            for (at, rect) in rects.iter().enumerate() {
+                assert_eq!(rect.height(), bar);
+                for other in &rects[at + 1..] {
+                    let both = rect.intersect(*other);
+                    assert!(both.width() <= 0.01 || both.height() <= 0.01, "{both:?}");
+                }
+            }
+        });
+    }
+}
+
+#[test]
+fn the_words_of_the_bar_are_readable_on_its_ground_and_under_the_pointer() {
+    for (theme, ground, least) in [
+        // Violet, as it was: the hover is under the 4.5 of small text there.
+        (
+            theme::Theme::default(),
+            theme::Theme::default().colors.accent,
+            3.0,
+        ),
+        (theme::readable(), theme::readable().colors.chrome, 4.5),
+    ] {
+        theme::with_local(theme, || {
+            let (bar, words) = inks();
+            assert_eq!(bar, ground.0);
+            let lit = bar.lerp_to_gamma(theme::TEXT(), LIT);
+            for (name, ink, on) in [("rest", words, bar), ("hover", theme::TEXT(), lit)] {
+                let ratio = theme::contrast(ink, on);
+                println!("{name}: {ratio:.2}:1");
+                assert!(ratio >= least, "{name}: {ratio:.2}:1");
+            }
+        });
+    }
 }

@@ -2,6 +2,7 @@
 use super::*;
 use eframe::egui::{Align2, Pos2, Rect, Shape};
 
+mod figure;
 #[cfg(test)]
 mod tests;
 
@@ -256,6 +257,18 @@ pub(in crate::solution) struct Plotted {
 }
 
 pub(in crate::solution) fn plot(ui: &mut Ui, plot: &Plot<'_>) -> Plotted {
+    draw(ui, plot)
+}
+
+/// The drawing alone, for a figure of a document: no frame, no ground and no room around it
+/// (`.figure .plot`), in points of the screen with letters of one size at any width (`figure`).
+/// The framed drawing of the pages is as it was: they are not documents yet.
+#[allow(dead_code)] // Only the trial page of a document draws it yet.
+pub(in crate::solution) fn bare(ui: &mut Ui, plot: &Plot<'_>) -> Plotted {
+    figure::draw(ui, plot)
+}
+
+fn draw(ui: &mut Ui, plot: &Plot<'_>) -> Plotted {
     ui.add_space(MARGIN);
     let width = ui.available_width().max(1.0);
     let unit = (width / VIEW.x).min(MAX_HEIGHT / VIEW.y);

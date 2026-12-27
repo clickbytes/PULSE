@@ -3,6 +3,7 @@
 //! what it is given: no loaded data, no navigation, no page names.
 pub(super) mod activity_bar;
 mod badge;
+pub(super) mod bar;
 pub(super) mod breadcrumb;
 mod button;
 mod card;
@@ -13,6 +14,7 @@ mod common;
 mod count;
 pub(super) mod dialog;
 pub(super) mod diff;
+pub(super) mod document;
 pub(super) mod editor_group;
 pub(super) mod editor_tab;
 mod empty;
@@ -22,6 +24,8 @@ mod hairline;
 pub(super) mod hover_card;
 mod key_value;
 mod label;
+#[cfg(test)]
+pub(super) mod layout_rules;
 pub(super) mod legend;
 pub(super) mod logo;
 mod notice;
@@ -29,6 +33,9 @@ mod origin;
 mod page_title;
 pub(super) mod palette_list;
 pub(super) mod panel;
+// Nothing in the program draws it yet: the pages read as documents are still to be decided on.
+#[allow(dead_code)]
+pub(super) mod paragraph;
 pub(super) mod peek;
 mod pill;
 mod plot;
@@ -38,7 +45,6 @@ pub(super) mod result_row;
 pub(super) mod row;
 pub(super) mod row_parts;
 mod segmented;
-pub(super) mod shade;
 pub(super) mod side_panel;
 pub(super) mod sign;
 pub(super) mod stack;
@@ -60,7 +66,7 @@ use crate::fonts::{self, Role};
 use eframe::egui::{Color32, CornerRadius, FontId, Response, RichText, Sense, Stroke, WidgetInfo};
 pub(super) use {
     badge::badge_on_icon,
-    button::{button, button_with_icon, toggle_button, ButtonStyle},
+    button::{button, button_with_icon, dense, reach, toggle_button, ButtonStyle},
     card::{card, card_with_tools},
     empty::empty,
     formula::formula,
@@ -129,6 +135,47 @@ impl Ink {
     /// The border of a quiet ground (`.tinted`).
     pub fn edge(self) -> Stroke {
         Stroke::new(1.0, mix(self.color(), theme::PANEL(), 0.38))
+    }
+}
+
+/// The theme asks for grey marks and plain record text.
+pub(super) fn quiet() -> bool {
+    theme::with(|theme| theme.marks.quiet)
+}
+
+/// The words of a badge, a state or a caption in `ink`. In quiet marks only a state keeps its
+/// colour: violet is left to links, the selection and the main button.
+pub(super) fn mark_words(ink: Ink) -> Color32 {
+    match ink {
+        Ink::Accent | Ink::Blue if quiet() => theme::TEXT_2(),
+        _ => ink.color(),
+    }
+}
+
+/// The ground and the edge of a badge that says where something comes from.
+pub(super) fn badge_frame(ink: Ink) -> (Color32, Stroke) {
+    if quiet() {
+        (theme::OVERLAY(), Stroke::new(1.0, theme::LINE()))
+    } else {
+        (ink.ground(), ink.edge())
+    }
+}
+
+/// The ground and the edge of a state: in quiet marks its colour stays on the words alone.
+pub(super) fn state_frame(ink: Ink) -> (Color32, Stroke) {
+    if quiet() {
+        (Color32::TRANSPARENT, Stroke::new(1.0, theme::LINE_STRONG()))
+    } else {
+        (ink.ground(), ink.edge())
+    }
+}
+
+/// Record text beside the words of a row: code letters, or ordinary small ones in quiet marks.
+pub(super) fn record_font(size: f32) -> FontId {
+    if quiet() {
+        font(12.0, false)
+    } else {
+        mono(size)
     }
 }
 

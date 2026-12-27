@@ -1,6 +1,7 @@
 //! One row of the lab tree (Tree.css, TreeItem.css): a line for every level, an icon in the colour of
 //! its kind, the name, its code after it and the marks at the right. The caller sets no space between
 //! rows, so the lines of the levels stay unbroken.
+use super::button::{click_area, ring_on};
 use super::row_parts::{cut, ground, put, width_of};
 use super::sign::{sign, Sign};
 use super::*;
@@ -10,7 +11,11 @@ use eframe::egui::{self, vec2, Rect, Response, Sense, Stroke, Ui, WidgetInfo};
 #[cfg(test)]
 mod tests;
 
-pub(in crate::solution) const HEIGHT: f32 = 24.0;
+/// The height of a row at the built-in text size.
+pub(in crate::solution) fn height() -> f32 {
+    theme::with(|t| t.controls.list_row)
+}
+
 const START: f32 = 6.0;
 const STEP: f32 = 14.0;
 const LINE_START: f32 = 12.0;
@@ -48,7 +53,7 @@ pub(in crate::solution) struct TreeItem<'a> {
 /// The row, and whether its fold control was used.
 pub(in crate::solution) fn tree_item(ui: &mut Ui, item: &TreeItem<'_>) -> (Response, bool) {
     let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), tall(HEIGHT)), Sense::click());
+        ui.allocate_exact_size(vec2(ui.available_width(), tall(height())), Sense::click());
     ground(ui, &response, rect, item.selected);
     let y = rect.center().y;
     for level in 0..item.level {
@@ -130,7 +135,9 @@ pub(in crate::solution) fn tree_item(ui: &mut Ui, item: &TreeItem<'_>) -> (Respo
     let mut turned = false;
     if let Some((open, words)) = item.fold {
         let area = Rect::from_x_y_ranges(fold_left - 2.0..=fold_left + FOLD + 2.0, rect.y_range());
-        let fold = ui.interact(area, response.id.with("fold"), Sense::click());
+        // The arrow is small: it is clicked on the least target, over the gaps beside it.
+        let wide = click_area(area, vec2(f32::INFINITY, 0.0));
+        let fold = ui.interact(wide, response.id.with("fold"), Sense::click());
         fold.widget_info(|| WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), words));
         let arrow = Rect::from_center_size(area.center(), vec2(FOLD, FOLD));
         let ink = if fold.hovered() {
@@ -139,7 +146,7 @@ pub(in crate::solution) fn tree_item(ui: &mut Ui, item: &TreeItem<'_>) -> (Respo
             theme::TEXT_3()
         };
         icons::paint(ui, crate::widgets::chevron_icon(open), arrow, ink);
-        ring(ui, &fold, 3);
+        ring_on(ui, &fold, area, 3);
         turned = crate::widgets::reveal_focus(fold).clicked();
     }
     (response, turned)

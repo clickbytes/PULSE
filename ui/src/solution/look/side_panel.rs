@@ -1,6 +1,7 @@
 //! What the left or the right place draws around a panel (`SidePanel.css`), and the small buttons
 //! of a head (`.small-tools`).
 use super::{
+    button::{click_area, ring_on},
     common::{at_end, one_line, put},
     *,
 };
@@ -14,7 +15,6 @@ pub(in crate::solution) const HEAD: f32 = 35.0;
 const GAP: f32 = 6.0;
 const TITLE: f32 = 11.0;
 const TRACKING: f32 = 0.7;
-pub(in crate::solution) const TOOL: f32 = 22.0;
 const TOOL_GLYPH: f32 = 15.0;
 const TOOL_GAP: f32 = 2.0;
 const TOOL_RADIUS: u8 = 4;
@@ -51,7 +51,7 @@ pub(in crate::solution) fn head<R>(
     );
     let (used, out) = at_end(ui, inner, "side-tools", |ui| {
         ui.spacing_mut().item_spacing.x = TOOL_GAP;
-        tools(ui)
+        dense(ui, tools)
     });
     let words = one_line(
         ui,
@@ -79,7 +79,10 @@ pub(in crate::solution) fn head<R>(
 
 /// A small icon button in the head of a frame.
 pub(in crate::solution) fn tool(ui: &mut Ui, icon: Icon, name: &str, on: bool) -> Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(TOOL, TOOL), Sense::click());
+    let side = theme::with(|t| t.controls.tool);
+    let (id, rect) = ui.allocate_space(vec2(side, side));
+    let area = click_area(rect, ui.spacing().item_spacing / 2.0);
+    let response = ui.interact(area, id, Sense::click());
     let response = crate::widgets::reveal_focus(response);
     let (ground, ink) = match (on, response.hovered()) {
         (true, _) => (Some(theme::ACCENT_SOFT()), theme::ACCENT_TEXT()),
@@ -96,7 +99,7 @@ pub(in crate::solution) fn tool(ui: &mut Ui, icon: Icon, name: &str, on: bool) -
         Rect::from_center_size(rect.center(), vec2(TOOL_GLYPH, TOOL_GLYPH)),
         ink,
     );
-    ring(ui, &response, TOOL_RADIUS);
+    ring_on(ui, &response, rect, TOOL_RADIUS);
     let enabled = ui.is_enabled();
     response.widget_info(|| WidgetInfo::selected(egui::Role::Button, enabled, on, name));
     // A tool that cannot be pressed still says what it is.

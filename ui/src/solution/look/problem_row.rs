@@ -6,7 +6,11 @@ use super::sign::{sign, Sign};
 use super::*;
 use eframe::egui::{self, pos2, vec2, Rect, Response, Sense, Ui, WidgetInfo};
 
-pub(in crate::solution) const HEIGHT: f32 = 24.0;
+/// The least height of a row at the built-in text size.
+pub(in crate::solution) fn height() -> f32 {
+    theme::with(|t| t.controls.list_row)
+}
+
 const LEFT: f32 = 36.0;
 const RIGHT: f32 = 12.0;
 const GAP: f32 = 7.0;
@@ -39,7 +43,7 @@ pub(in crate::solution) fn problem_row(ui: &mut Ui, row: &ProblemRow<'_>) -> Res
     let room = width - pad - SIGN - GAP - RIGHT - origin_width;
     let lines = (row.selected && width_of(ui, row.message, font(TEXT, false)) > room)
         .then(|| wrapped(ui, row.message, font(TEXT, false), color, room));
-    let line = tall(HEIGHT);
+    let line = tall(height());
     let height = lines
         .as_ref()
         .map_or(line, |words| (words.size().y + 8.0).max(line));
@@ -60,7 +64,10 @@ pub(in crate::solution) fn problem_row(ui: &mut Ui, row: &ProblemRow<'_>) -> Res
     let mut whole = true;
     let message = match lines {
         Some(words) => {
-            let at = Rect::from_min_size(pos2(x, rect.top() + 4.0), words.size());
+            // The first line of the words stands in the middle of the first row, as the sign.
+            let first = words.rows.first().map_or(line, |row| row.rect().height());
+            let top = ((line - first) / 2.0).floor().max(4.0);
+            let at = Rect::from_min_size(pos2(x, rect.top() + top), words.size());
             ui.painter().galley(at.min, words, color);
             // No room is left beside a sentence of several lines.
             Rect::from_min_max(at.min, pos2(right, at.max.y))
@@ -72,9 +79,15 @@ pub(in crate::solution) fn problem_row(ui: &mut Ui, row: &ProblemRow<'_>) -> Res
         }
     };
     let place_left = message.right() + GAP;
-    let place_width = (right - place_left).min(width_of(ui, row.place, mono(PLACE)) + 0.5);
+    let place_width = (right - place_left).min(width_of(ui, row.place, record_font(PLACE)) + 0.5);
     if !row.place.is_empty() {
-        let shown = cut(ui, row.place, mono(PLACE), theme::TEXT_3(), place_width);
+        let shown = cut(
+            ui,
+            row.place,
+            record_font(PLACE),
+            theme::TEXT_3(),
+            place_width,
+        );
         whole &= !shown.elided && place_width > 8.0;
         let at = if place_width > 8.0 {
             put(ui, place_left, y, shown)
@@ -148,13 +161,42 @@ mod tests {
             );
             // Chosen: one line where the sentence fits, all of it on more lines where not.
             if width > 500.0 {
-                assert!((row.rect().height() - HEIGHT).abs() < 0.5);
+                assert!((row.rect().height() - 24.0).abs() < 0.5);
             } else {
-                assert!(row.rect().height() > 2.0 * HEIGHT);
+                assert!(row.rect().height() > 48.0);
             }
             assert!(row.rect().right() <= width);
             h.get_by_label("Result F-057 · point S013");
             h.get_by_label("only described");
+        }
+    }
+
+    #[test]
+    fn rows_take_their_height_from_the_theme_and_keep_apart() {
+        for (theme, high) in [
+            (crate::theme::Theme::default(), 24.0),
+            (crate::theme::readable(), 28.0),
+        ] {
+            crate::theme::with_local(theme, || {
+                let h = super::super::common::window(600.0, |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    for message in ["First gap", "Second gap"] {
+                        let row = ProblemRow {
+                            sign: Sign::Info,
+                            ink: Ink::Blue,
+                            message,
+                            place: "",
+                            badge: None,
+                            selected: false,
+                        };
+                        problem_row(ui, &row);
+                    }
+                });
+                let first = h.get_by_label("First gap").rect();
+                let second = h.get_by_label("Second gap").rect();
+                assert_eq!((first.height(), second.height()), (high, high));
+                assert!(first.bottom() <= second.top());
+            });
         }
     }
 }

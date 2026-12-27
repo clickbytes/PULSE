@@ -8,7 +8,10 @@ fn the_box_is_as_wide_as_asked_whatever_it_says() {
     let h = window(300.0, move |ui| {
         show(ui, &long, "Ctrl+P", "Palette", 180.0);
     });
-    assert_eq!(h.get_by_label("Palette").rect().size(), vec2(180.0, HEIGHT));
+    assert_eq!(
+        h.get_by_label("Palette").rect().size(),
+        vec2(180.0, height())
+    );
 }
 
 #[test]

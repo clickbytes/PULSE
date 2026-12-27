@@ -17,5 +17,10 @@ pub(in crate::solution) fn badge_on_icon(ui: &Ui, area: Rect, number: usize) {
     let rect = Rect::from_min_size(min, vec2(width, BADGE));
     ui.painter()
         .rect_filled(rect.expand(2.0), CornerRadius::same(10), theme::CHROME());
-    paint(ui, rect, &words, ON_ICON, theme::ACCENT(), theme::TEXT());
+    let ground = if quiet() {
+        theme::LINE_STRONG()
+    } else {
+        theme::ACCENT()
+    };
+    paint(ui, rect, &words, ON_ICON, ground, theme::TEXT());
 }

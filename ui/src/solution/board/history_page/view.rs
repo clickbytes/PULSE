@@ -205,14 +205,7 @@ fn timeline(
     claim_at(b, ui, &shown);
     with_now(b, ui, &shown);
     for row in &shown.axis.tests {
-        ui.weak(format!(
-            "{}: {} {} {} · {}",
-            l.t("Written down without a step", "Zapisane bez etapu"),
-            row.source,
-            l.t("is tested by", "jest sprawdzana przez"),
-            row.target,
-            row.qualification
-        ));
+        ui.weak(without_step(l, row));
         ui.weak(l.t(
             "The hypothesis itself is not written down in this history.",
             "Samej hipotezy ta historia nie zawiera.",
@@ -267,4 +260,16 @@ fn full_list(
             focus: pick.focus,
         });
     }
+}
+
+/// A relation with the role "tests": the claim is its source and tests what it names.
+pub(super) fn without_step(l: Lang, row: &Unplaced) -> String {
+    format!(
+        "{}: {} {} {} · {}",
+        l.t("Written down without a step", "Zapisane bez etapu"),
+        row.source,
+        l.t("tests", "sprawdza"),
+        row.target,
+        row.qualification
+    )
 }

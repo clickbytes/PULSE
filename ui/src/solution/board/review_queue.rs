@@ -61,7 +61,7 @@ pub(super) fn affected<'a>(
 
 /// The attempt a person can still judge, or has judged. A proposal can be judged only while it is
 /// the latest attempt; a judgement stays after a retry.
-fn reviewable(task: &Task) -> Option<&Attempt> {
+pub(super) fn reviewable(task: &Task) -> Option<&Attempt> {
     let answered = |a: &&Attempt| a.observation.is_some() && a.finding.is_some();
     task.attempts.last().filter(answered).or_else(|| {
         task.attempts

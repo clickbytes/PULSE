@@ -12,12 +12,13 @@ const SIZE: f32 = 10.0;
 
 pub(in crate::solution) fn pill(ui: &mut Ui, words: &str, ink: Ink) -> Response {
     let width = room(ui) - 2.0 * INSET;
-    let galley = one_line(ui, words, font(SIZE, true), ink.color(), 0.0, width);
+    let galley = one_line(ui, words, font(SIZE, true), mark_words(ink), 0.0, width);
     let size = vec2(galley.size().x + 2.0 * INSET, HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
     let radius = CornerRadius::same(RADIUS);
+    let (ground, edge) = state_frame(ink);
     ui.painter()
-        .rect(rect, radius, ink.ground(), ink.edge(), StrokeKind::Inside);
+        .rect(rect, radius, ground, edge, StrokeKind::Inside);
     let elided = galley.elided;
     put(ui, rect.left() + INSET, rect.center().y, galley);
     response.widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, words));

@@ -15,6 +15,7 @@ mod shell;
 mod solution;
 mod suggest;
 pub mod theme;
+pub mod themes;
 mod widgets;
 mod worker;
 

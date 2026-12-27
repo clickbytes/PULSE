@@ -3,7 +3,7 @@ use super::actions::actions_popup;
 use super::*;
 use crate::solution::look::{
     self,
-    problem_row::{problem_row, ProblemRow, HEIGHT},
+    problem_row::{self, problem_row, ProblemRow},
     row_parts::Badge,
     segmented_in_head,
     sign::Sign,
@@ -159,7 +159,9 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             .iter()
             .any(|row| state.chosen.as_ref() == Some(&row.id))
         {
-            state.chosen = rows.first().map(|row| row.id.clone());
+            // The first row of the panel: the decisions stand first.
+            let decision = rows.iter().find(|row| row.family == Family::Decision);
+            state.chosen = decision.or(rows.first()).map(|row| row.id.clone());
         }
         state.menu = true;
         state.focus = state.chosen.clone();
@@ -168,8 +170,8 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     let mut step = None;
     // The heads of the groups and the rows reach the edges of the panel and touch each other.
     ui.spacing_mut().item_spacing.y = 0.0;
-    for family in [Family::Record, Family::Decision] {
-        let total = rows.iter().filter(|row| row.family == family).count();
+    // What asks for a decision is in sight when the panel is opened.
+    let lists = [Family::Decision, Family::Record].map(|family| {
         let list: Vec<&Row> = rows
             .iter()
             .filter(|row| row.family == family)
@@ -179,12 +181,29 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
                     || !row.projects.is_disjoint(&b.scope)
             })
             .collect();
+        (family, list)
+    });
+    // What holds for more than one list is said once, over the first of them.
+    let of_panel = Origins::of_panel(&lists.each_ref().map(|(_, list)| Origins::of(list)));
+    if let Some(words) = of_panel {
+        look::stack::words(ui, |ui| ui.weak(words.sentence(l)));
+    }
+    for (family, list) in lists {
+        let total = rows.iter().filter(|row| row.family == family).count();
         order.extend(list.iter().map(|row| row.id.clone()));
         let focus = state.head == Some(family);
         if focus {
             state.head = None;
         }
-        heading(ui, l, family, list.len(), focus, family == Family::Record);
+        // Where a row comes from is said once for its list, in its head when there is room. A
+        // mark stands only on the few rows that differ from the rest.
+        let origin = Origins::of(&list);
+        let said = origin
+            .needs_saying()
+            .filter(|_| of_panel.is_none())
+            .map(|origin| origin.in_group(l));
+        let first = family == Family::Decision;
+        let in_head = heading(ui, l, family, list.len(), said, focus, first);
         if total == 0 {
             look::stack::words(ui, |ui| {
                 ui.label(match family {
@@ -203,6 +222,9 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
                 ui.weak(l.t("None for this project", "Brak dla tego projektu"))
             });
         }
+        if let Some(words) = said.filter(|_| !in_head) {
+            look::stack::words(ui, |ui| ui.weak(words));
+        }
         let pager = ("problems", family);
         if let Some(rank) = list
             .iter()
@@ -211,7 +233,8 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             widgets::show_item(ui, pager, rank);
         }
         for row in &list[widgets::page(ui, l, pager, list.len())] {
-            let moved = ui.push_id(&row.id, |ui| draw_row(b, ui, row, &mut state));
+            let marked = origin == Origins::Few && row.declared;
+            let moved = ui.push_id(&row.id, |ui| draw_row(b, ui, row, marked, &mut state));
             step = step.or(moved.inner.map(|by| (row.id.clone(), by)));
         }
     }
@@ -242,17 +265,25 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             node: w.manifest.entry.clone(),
             ..Default::default()
         };
-        b.utility_link(
-            ui,
-            PANEL,
-            l.t("Inspect source details", "Sprawdź pochodzenie źródeł"),
-            Page::Workspace(PageKind::Lab, lab),
-        );
+        // The last line of the list: nothing stands where its click area grows.
+        let words = l.t("Inspect source details", "Sprawdź pochodzenie źródeł");
+        let link = widgets::reveal_focus(ui.link(words));
+        let link = look::reach(ui, link);
+        b.utility_follow(link, PANEL, Page::Workspace(PageKind::Lab, lab));
     });
     ui.data_mut(|data| data.insert_temp(key, state));
 }
 
-fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize, focus: bool, first: bool) {
+/// Returns whether `note` stands in the head, at its right end.
+fn heading(
+    ui: &mut Ui,
+    l: Lang,
+    family: Family,
+    count: usize,
+    note: Option<&str>,
+    focus: bool,
+    first: bool,
+) -> bool {
     let (label, hint) = match family {
         Family::Record => (
             l.t(
@@ -300,14 +331,38 @@ fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize, focus: bool, firs
         egui::pos2(right + 18.0, rect.center().y),
         egui::vec2(20.0, 16.0),
     );
-    ui.painter().rect_filled(badge, 8.0, ink.ground());
+    let (ground, words) = if look::quiet() {
+        (theme::LINE(), theme::TEXT_2())
+    } else {
+        (ink.ground(), ink.color())
+    };
+    ui.painter().rect_filled(badge, 8.0, ground);
     ui.painter().text(
         badge.center(),
         egui::Align2::CENTER_CENTER,
         count,
         look::font(10.0, true),
-        ink.color(),
+        words,
     );
+    let mut said = false;
+    if let Some(note) = note {
+        let galley =
+            ui.painter()
+                .layout_no_wrap(note.to_owned(), look::font(12.0, false), theme::TEXT_3());
+        let at = egui::Rect::from_min_size(
+            egui::pos2(
+                rect.right() - 12.0 - galley.size().x,
+                rect.center().y - galley.size().y / 2.0,
+            ),
+            galley.size(),
+        );
+        if at.left() >= badge.right() + 12.0 {
+            ui.painter().galley(at.min, galley, theme::TEXT_3());
+            ui.interact(at, response.id.with("origin"), egui::Sense::hover())
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, note));
+            said = true;
+        }
+    }
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &name));
     look::ring(ui, &response, 0);
     let response = widgets::reveal_focus(response);
@@ -316,10 +371,88 @@ fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize, focus: bool, firs
         response.scroll_to_me(None);
     }
     response.on_hover_text(hint);
+    said
+}
+
+/// How many rows of one list rest on what is only described.
+#[derive(Clone, Copy, PartialEq)]
+enum Origins {
+    None,
+    /// Half of the rows or fewer: each of them carries a mark.
+    Few,
+    Most,
+    All,
+}
+
+impl Origins {
+    fn of(list: &[&Row]) -> Self {
+        match list.iter().filter(|row| row.declared).count() {
+            0 => Self::None,
+            n if n == list.len() => Self::All,
+            n if 2 * n <= list.len() => Self::Few,
+            _ => Self::Most,
+        }
+    }
+
+    /// The origins that are told in words and not by marks.
+    fn needs_saying(self) -> Option<Self> {
+        matches!(self, Self::Most | Self::All).then_some(self)
+    }
+
+    /// What is said once for the whole panel, when more than one list would say it.
+    fn of_panel(lists: &[Self]) -> Option<Self> {
+        let saying = lists.iter().filter(|list| list.needs_saying().is_some());
+        if saying.count() < 2 {
+            return None;
+        }
+        let all = lists.iter().all(|list| *list == Self::All);
+        Some(if all { Self::All } else { Self::Most })
+    }
+
+    /// The sentence over the panel. It claims nothing about a row that is not only described,
+    /// and not only runs are: a hypothesis, a scope or a step of the history is one too.
+    fn sentence(self, l: Lang) -> &'static str {
+        if self == Self::All {
+            l.t(
+                "All lines rest on what a history file says: PULSE has not run or checked it.",
+                "Wszystkie wiersze opierają się na tym, co mówi plik historii: PULSE tego nie uruchomił ani nie sprawdził.",
+            )
+        } else {
+            l.t(
+                "Some lines rest on what a history file says: PULSE has not run or checked it. Choose a line to see which.",
+                "Część wierszy opiera się na tym, co mówi plik historii: PULSE tego nie uruchomił ani nie sprawdził. Wybierz wiersz, aby zobaczyć, które to.",
+            )
+        }
+    }
+
+    /// The same for one list, in its head.
+    fn in_group(self, l: Lang) -> &'static str {
+        if self == Self::All {
+            l.t(
+                "Every line of this group rests on what a history file says: PULSE has not run or checked it.",
+                "Każdy wiersz tej grupy opiera się na tym, co mówi plik historii: PULSE tego nie uruchomił ani nie sprawdził.",
+            )
+        } else {
+            self.sentence(l)
+        }
+    }
+}
+
+fn described_only(l: Lang) -> &'static str {
+    l.t(
+        "From the history file: PULSE has not run or checked it.",
+        "Z pliku historii: PULSE tego nie uruchomił ani nie sprawdził.",
+    )
 }
 
 /// Returns how far the arrow keys asked to move from this row.
-fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -> Option<isize> {
+fn draw_row(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    row: &Row,
+    marked: bool,
+    state: &mut PanelState,
+) -> Option<isize> {
     let l = b.l;
     let selected = state.chosen.as_ref() == Some(&row.id);
     let (sign, ink) = match row.family {
@@ -333,7 +466,10 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
         .horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             let spare = if selected { BUTTON } else { 0.0 };
-            let size = egui::vec2((ui.available_width() - spare).max(120.0), HEIGHT);
+            let size = egui::vec2(
+                (ui.available_width() - spare).max(120.0),
+                problem_row::height(),
+            );
             let down = egui::Layout::top_down(egui::Align::Min);
             let response = ui
                 .allocate_ui_with_layout(size, down, |ui| {
@@ -344,7 +480,7 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
                             ink,
                             message: &row.title,
                             place: &row.detail,
-                            badge: row.declared.then(|| Badge {
+                            badge: marked.then(|| Badge {
                                 words: l.t("only described", "tylko opisane"),
                                 kind: look::Origin::Declared,
                             }),
@@ -359,6 +495,11 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
             response
         })
         .inner;
+    if row.declared {
+        // A screen reader hears it on the row itself, marked or not.
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_description(described_only(l)));
+    }
     let returned = state.opened.as_ref().is_some_and(|(id, page)| {
         *id == row.id
             && b.restore_utility
@@ -428,6 +569,9 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
         if !row.detail.is_empty() {
             ui.weak(&row.detail);
         }
+        if row.declared {
+            ui.weak(described_only(l));
+        }
         ui.horizontal_wrapped(|ui| {
             let label = l.t("Open the exact place", "Otwórz dokładne miejsce");
             match &row.page {
@@ -460,4 +604,20 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
         actions_popup(b, ui, row, state, &button);
     }
     step
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_holds_for_two_lists_is_said_once_for_the_panel() {
+        use Origins::{All, Few, Most, None as Nothing};
+        assert!(Origins::of_panel(&[Most, Most]) == Some(Most));
+        assert!(Origins::of_panel(&[All, Most]) == Some(Most));
+        assert!(Origins::of_panel(&[All, All]) == Some(All));
+        // One list says it in its own head, and marked rows need no words.
+        assert!(Origins::of_panel(&[Most, Few]).is_none());
+        assert!(Origins::of_panel(&[All, Nothing]).is_none());
+    }
 }

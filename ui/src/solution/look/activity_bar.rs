@@ -14,7 +14,10 @@ use eframe::egui::{
 #[cfg(test)]
 mod tests;
 
-pub(in crate::solution) const WIDTH: f32 = 64.0;
+/// The width of the column, a value of the theme.
+pub(in crate::solution) fn width() -> f32 {
+    theme::with(|t| t.controls.activity)
+}
 pub(in crate::solution) const ITEM: f32 = 56.0;
 const TOP: f32 = 6.0;
 const SIDE: f32 = 4.0;
@@ -35,6 +38,8 @@ pub(in crate::solution) struct Item<'a> {
     pub icon: Icon,
     /// The words under the icon.
     pub label: &'a str,
+    /// Stands under the icon instead, where a word of `label` is wider than the column.
+    pub short: Option<&'a str>,
     /// What the button is called.
     pub name: &'a str,
     pub hint: &'a str,
@@ -42,9 +47,28 @@ pub(in crate::solution) struct Item<'a> {
     pub badge: Option<&'a str>,
 }
 
-pub(in crate::solution) fn item(ui: &mut Ui, item: &Item<'_>) -> Response {
+/// The widest a line of the words may be.
+fn room() -> f32 {
+    width() - EDGE - 2.0 * SIDE
+}
+
+/// Whether every word of `words` stands on a line unbroken.
+fn fits(ui: &Ui, words: &str) -> bool {
+    words.split_whitespace().all(|word| {
+        let font = font(NAME, false);
+        let word = ui
+            .painter()
+            .layout_no_wrap(word.to_owned(), font, Color32::PLACEHOLDER);
+        word.size().x <= room()
+    })
+}
+
+/// The words under the icon, on at most two rows that break only between words. A word wider
+/// than the column is cut with an ellipsis; the hint then says it whole.
+fn words_of(ui: &Ui, words: &str) -> std::sync::Arc<egui::Galley> {
+    let whole = fits(ui, words);
     let mut job = LayoutJob::single_section(
-        item.label.to_owned(),
+        words.to_owned(),
         egui::TextFormat {
             font_id: font(NAME, false),
             line_height: Some(NAME * LEADING),
@@ -54,13 +78,20 @@ pub(in crate::solution) fn item(ui: &mut Ui, item: &Item<'_>) -> Response {
     );
     job.halign = egui::Align::Center;
     job.wrap = TextWrapping {
-        max_width: WIDTH - EDGE - 2.0 * SIDE,
-        max_rows: 2,
+        max_width: room(),
+        max_rows: if whole { 2 } else { 1 },
+        break_anywhere: !whole,
         ..Default::default()
     };
-    let name = ui.fonts_mut(|fonts| fonts.layout_job(job));
+    ui.fonts_mut(|fonts| fonts.layout_job(job))
+}
+
+pub(in crate::solution) fn item(ui: &mut Ui, item: &Item<'_>) -> Response {
+    let short = item.short.filter(|_| !fits(ui, item.label));
+    let name = words_of(ui, short.unwrap_or(item.label));
+    let width = width();
     let height = (TOP + GLYPH + GAP + name.size().y + BOTTOM).max(ITEM);
-    let (rect, response) = ui.allocate_exact_size(vec2(WIDTH, height), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
     let response = crate::widgets::reveal_focus(response);
     let ink = if item.active || response.hovered() {
         theme::TEXT()
@@ -82,10 +113,10 @@ pub(in crate::solution) fn item(ui: &mut Ui, item: &Item<'_>) -> Response {
     ui.painter()
         .galley(pos2(middle, glyph.bottom() + GAP), name, ink);
     if let Some(count) = counted(item.badge) {
-        let width = badge_width(ui, count, BADGE_TEXT, BADGE_PAD);
+        let wide = badge_width(ui, count, BADGE_TEXT, BADGE_PAD);
         let at = Rect::from_min_size(
-            pos2(rect.right() - BADGE_RIGHT - width, rect.top() + BADGE_TOP),
-            vec2(width, BADGE),
+            pos2(rect.right() - BADGE_RIGHT - wide, rect.top() + BADGE_TOP),
+            vec2(wide, BADGE),
         );
         ui.painter().rect_filled(
             at.expand(BADGE_RING),
@@ -98,8 +129,21 @@ pub(in crate::solution) fn item(ui: &mut Ui, item: &Item<'_>) -> Response {
     let enabled = ui.is_enabled();
     response
         .widget_info(|| WidgetInfo::selected(egui::Role::Button, enabled, item.active, item.name));
-    if !item.hint.is_empty() {
-        response.on_hover_text(item.hint)
+    // A label that is not shown whole is said whole: in the hint, and for a reader of the screen
+    // where the name does not hold it already.
+    let mut hint = item.hint.to_owned();
+    if short.is_some() && !hint.contains(item.label) {
+        hint = match hint.as_str() {
+            "" => item.label.to_owned(),
+            hint => format!("{} · {hint}", item.label),
+        };
+    }
+    if short.is_some() && !item.name.contains(item.label) {
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_description(item.label));
+    }
+    if !hint.is_empty() {
+        response.on_hover_text(hint)
     } else if cut {
         response.on_hover_text(item.label)
     } else {

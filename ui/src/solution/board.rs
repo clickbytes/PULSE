@@ -463,12 +463,13 @@ impl Studio {
             draft_sample: None,
             draft_scope: None,
         };
-        let counts = workbench_layout::Counts {
+        let mut counts = workbench_layout::Counts {
             changed: changed_sources,
             review: review_queue::judgeable(&review_queue::listed(&b, ui)),
             attention: attention.0 + attention.1,
             over: over_limit(&b, ui),
             open_tasks: open_tasks(&b, ui),
+            said: Default::default(),
         };
         let mut open_settings = false;
         let mut next_page = None;
@@ -626,7 +627,7 @@ impl Studio {
             .to_string();
         if narrow {
             tab_row(ui, |ui| {
-                ui.strong(&heading);
+                project_name(ui, &heading);
                 draw_tabs(ui, &mut b, &mut picks);
             });
         } else {
@@ -738,24 +739,21 @@ impl Studio {
                         .map(|experiment| (&experiment.id, &experiment.view)),
                 );
                 scroll(ui, key, |ui| {
+                    // A document brings its own margin.
+                    if let Some(Page::Claim(key)) = &page {
+                        if let Some((finding, id)) = claim_page::show(b, ui, key) {
+                            next_page = Some((
+                                Page::Finding(key.clone(), finding),
+                                Some(ReturnFocus::Button(id)),
+                            ));
+                        }
+                        return;
+                    }
                     look::stack::page(ui, |ui| {
                         let restore_link = matches!(return_focus, Some(ReturnFocus::Link));
                         match &page {
-                            Some(Page::Claim(key)) => {
-                                if let Some((finding, id)) = claim_page::show(b, ui, key) {
-                                    next_page = Some((
-                                        Page::Finding(key.clone(), finding),
-                                        Some(ReturnFocus::Button(id)),
-                                    ));
-                                }
-                                trust::section(
-                                    b,
-                                    ui,
-                                    &TreeTarget::Claim(key.clone()),
-                                    trust::Room::Page,
-                                );
-                                return;
-                            }
+                            // Drawn above, without the margin of a page.
+                            Some(Page::Claim(_)) => return,
                             Some(Page::Review(key)) => {
                                 review_page::show(b, ui, key);
                                 return;
@@ -1006,6 +1004,18 @@ impl Studio {
         let enlarged = window.enlarged();
         let left_panel = window.active(Place::Left);
         let bottom_panel = window.active(Place::Bottom);
+        // The example of work waiting is said only where its list or its page is in front.
+        let show_work = bottom && bottom_panel == Panel::Work
+            || page
+                .as_ref()
+                .is_some_and(|page| page.kind() == PageKind::Followups);
+        counts.said = workbench_layout::Said::new(
+            l,
+            counts.changed,
+            attention,
+            lab_checks(ui, w, l),
+            show_work && work_demo::waiting(ui, w, &b.scope_node),
+        );
         let mut utility_page = None;
         let mut split_action = None;
         let workbench_preview_open = workbench.preview.is_some();
@@ -1087,7 +1097,7 @@ impl Studio {
                     split_action = Some(action);
                 }
                 scroll(ui, "split", |ui| {
-                    look::stack::page(ui, |ui| {
+                    let mut split_page = |ui: &mut Ui| {
                         if let Some(id) = split_focus {
                             ui.memory_mut(|m| m.request_focus(id));
                         }
@@ -1130,7 +1140,12 @@ impl Studio {
                         }
                         b.out = primary;
                         b.page_out = primary_page;
-                    })
+                    };
+                    // A document brings its own margin.
+                    match item {
+                        Page::Claim(_) => split_page(ui),
+                        _ => look::stack::page(ui, &mut split_page),
+                    }
                 });
             };
         parts.push((
@@ -1151,7 +1166,7 @@ impl Studio {
             let size = ui.available_size();
             // The status line stands under the part, one gap further down.
             let gap = ui.spacing().item_spacing.y;
-            let height = (size.y - look::workbench::STATUS - gap).max(20.);
+            let height = (size.y - look::status_bar::height() - gap).max(20.);
             let part = if self.drawer {
                 PartId::Panel(window.active(Place::Left))
             } else if bottom && enlarged == Some(Place::Bottom) {
@@ -1225,9 +1240,10 @@ impl Studio {
                             })
                         });
                     } else {
-                        editor_strip::path_line(ui, &b, page.as_ref());
-                        page_sections::primary(ui, |ui| {
-                            content(ui, &mut b, &mut self.lists, &mut self.comparison)
+                        editor_strip::under_path(ui, &mut b, page.as_ref(), |ui, b| {
+                            page_sections::primary(ui, |ui| {
+                                content(ui, b, &mut self.lists, &mut self.comparison)
+                            });
                         });
                     }
                 },
@@ -1296,9 +1312,10 @@ impl Studio {
                     window.apply(LayoutCommand::Toggle(Place::Right));
                     ui.ctx().request_repaint();
                 }
-                editor_strip::path_line(&mut main, &b, page.as_ref());
-                page_sections::primary(&mut main, |ui| {
-                    content(ui, &mut b, &mut self.lists, &mut self.comparison)
+                editor_strip::under_path(&mut main, &mut b, page.as_ref(), |ui, b| {
+                    page_sections::primary(ui, |ui| {
+                        content(ui, b, &mut self.lists, &mut self.comparison)
+                    });
                 });
                 parts.push((PartId::Page(shown_kind), first));
                 if let (Some(rect), Some(item)) = (second, &workbench.split) {
@@ -1397,28 +1414,14 @@ impl Studio {
                 _ => title,
             }
         });
-        let show_work_status = bottom && bottom_panel == Panel::Work
-            || page
-                .as_ref()
-                .is_some_and(|page| page.kind() == PageKind::Followups);
-        let work_waiting = show_work_status && work_demo::waiting(ui, w, &b.scope_node);
         let mut foot = (!narrow).then(|| region(ui, "status", places.status, egui::Vec2::ZERO));
-        let status = foot.as_mut().unwrap_or(ui).scope(|ui| {
-            workbench_layout::status(ui, l, w, &counts, attention, work_waiting, selected_title)
-        });
+        let status = foot
+            .as_mut()
+            .unwrap_or(ui)
+            .scope(|ui| workbench_layout::status(ui, l, w, selected_title));
         parts.push((PartId::Status, status.response.rect));
         if !narrow {
             ui.advance_cursor_after_rect(area);
-        }
-        if let Some(panel) = status.inner {
-            window.apply(LayoutCommand::Show(panel));
-            if narrow {
-                self.drawer = panel.place() == Place::Left;
-                if !self.drawer && window.enlarged() != Some(panel.place()) {
-                    window.apply(LayoutCommand::Enlarge(panel.place()));
-                }
-            }
-            ui.ctx().request_repaint();
         }
         if let Some(panel) = b.panel_request.take() {
             window.apply(LayoutCommand::Show(panel));
@@ -1902,7 +1905,7 @@ fn frame_of(
     look::workbench::frame(
         area,
         &look::workbench::Open {
-            status: look::workbench::STATUS,
+            status: look::status_bar::height(),
             left: width(Place::Left),
             right: width(Place::Right),
             bottom,
@@ -1943,11 +1946,14 @@ fn padded(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 /// edges (`own`) gets the whole place; each of its parts keeps its own distance from the edges.
 fn body(ui: &mut Ui, own: bool, add: impl FnOnce(&mut Ui)) {
     ui.add_space(-ui.spacing().item_spacing.y);
-    if own {
-        add(ui);
-    } else {
-        padded(ui, add);
-    }
+    // What stands in a panel is dense, wherever the panel stands.
+    look::dense(ui, |ui| {
+        if own {
+            add(ui);
+        } else {
+            padded(ui, add);
+        }
+    });
 }
 
 /// The panels that keep their own distance from the edges, as the mockup does: rows and heads
@@ -1972,15 +1978,30 @@ fn places_rows(panel: Panel) -> bool {
 }
 
 /// The open pages in one row that scrolls sideways.
+/// The project before the tabs of a narrow window: clear of the edge, and whole or not at all.
+fn project_name(ui: &mut Ui, name: &str) {
+    ui.add_space(theme::space::M());
+    let words = egui::WidgetText::from(egui::RichText::new(name).strong());
+    let wrap = Some(egui::TextWrapMode::Extend);
+    let width = words.into_galley(ui, wrap, f32::INFINITY, egui::TextStyle::Body);
+    let room = egui::Rect::from_min_size(ui.cursor().min, width.size());
+    let clip = ui.clip_rect();
+    if look::editor_tab::shown_in_part(ui, room) {
+        ui.set_clip_rect(egui::Rect::NOTHING);
+    }
+    ui.strong(name);
+    ui.set_clip_rect(clip);
+}
+
 fn tab_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     egui::ScrollArea::horizontal()
         .id_salt("compact-tabs")
-        .max_height(crate::solution::look::editor_tab::HEIGHT)
+        .max_height(crate::solution::look::editor_tab::height())
         .auto_shrink([false, true])
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 // The row is as tall as a tab from the start, so what comes first sits level with it.
-                ui.set_min_height(crate::solution::look::editor_tab::HEIGHT);
+                ui.set_min_height(crate::solution::look::editor_tab::height());
                 add(ui)
             });
         });

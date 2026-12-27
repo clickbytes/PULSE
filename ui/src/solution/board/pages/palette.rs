@@ -185,14 +185,20 @@ pub(in crate::solution::board) fn palette_items(
     }
     items.extend(rows::records(w, l));
     items.extend(points(w, l));
-    for (english, polish, action) in [
-        ("Settings", "Ustawienia", Action::OpenSettings),
-        ("Check again", "Sprawdź ponownie", Action::Reload),
+    // The third entry: other words the line is found by, here for what the settings page holds.
+    for (english, polish, also, action) in [
+        (
+            "Settings",
+            "Ustawienia",
+            " theme appearance motyw wygląd",
+            Action::OpenSettings,
+        ),
+        ("Check again", "Sprawdź ponownie", "", Action::Reload),
     ] {
         items.push(Item {
             title: l.t(english, polish).into(),
             detail: String::new(),
-            aliases: l.t(polish, english).into(),
+            aliases: format!("{}{also}", l.t(polish, english)),
             action,
             shown: None,
         });
@@ -475,7 +481,14 @@ mod tests {
         assert_eq!(sign("F-057"), crate::icons::Icon::Conflicts);
         assert_eq!(sign("F-042"), crate::icons::Icon::Check);
         assert!(detail("RUN-041").ends_with("only described"));
-        assert!(items.iter().any(|item| item.action == Action::OpenSettings));
+        let settings = items
+            .iter()
+            .find(|item| item.action == Action::OpenSettings);
+        let words = &settings.unwrap().aliases;
+        assert!(
+            words.contains("theme") && words.contains("motyw"),
+            "{words}"
+        );
         assert!(items.iter().any(|item| item.action == Action::Reload));
     }
 

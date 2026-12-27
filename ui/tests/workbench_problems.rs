@@ -313,7 +313,61 @@ fn a_chosen_row_is_scrolled_into_view_with_its_explanation() {
         h.run();
         h.run();
         let link = h.get_by_label("Open the exact place").rect();
-        let status = h.get_by_label_contains("your files are not changed").rect();
+        let status = h.get_by_label("2 of 2 folders found").rect();
         assert!(link.bottom() <= status.top(), "step {step}: {link:?}");
     }
+}
+
+/// That something is only described is said once for a list, on the chosen row and to a screen
+/// reader, and never as a mark on every line.
+#[test]
+fn only_described_is_said_once_and_on_the_row_it_holds_for() {
+    const ONE: &str = "From the history file: PULSE has not run or checked it.";
+    let mut h = seed(1440.);
+    needs_attention(&mut h);
+    assert!(has(&h, "Some lines rest on what a history file says"));
+    let described = |h: &Window, row: &str| {
+        let node = control(h, row);
+        let said = node.accesskit_node().description();
+        said.as_deref() == Some(ONE)
+    };
+    assert!(described(&h, HYPOTHESIS));
+    assert!(!described(
+        &h,
+        "has one value; repeats are not written down"
+    ));
+    // The row stands under the decisions, so it is chosen with the keyboard.
+    activate(&mut h, HYPOTHESIS);
+    assert!(h.query_by_label(ONE).is_some());
+}
+
+/// The links of a claim read from the claim: results stand towards it, and it tests the hypothesis.
+#[test]
+fn the_links_of_a_claim_say_which_way_each_relation_goes() {
+    let mut h = seed(1440.);
+    needs_attention(&mut h);
+    activate(&mut h, HYPOTHESIS);
+    expect(&mut h, "tests →");
+    for words in ["← supported by", "← disagrees with"] {
+        assert!(has(&h, words), "{words}");
+    }
+    assert!(!has(&h, "is tested by"));
+}
+
+/// The decisions are the first thing in the panel, for the eye and for the arrow keys.
+#[test]
+fn what_needs_a_decision_stands_first() {
+    let mut h = seed(1440.);
+    needs_attention(&mut h);
+    let top = |h: &Window, text: &str| {
+        h.query_all_by_label_contains(text)
+            .next()
+            .unwrap()
+            .rect()
+            .top()
+    };
+    assert!(top(&h, DECIDE) < top(&h, MISSING));
+    assert!(control(&h, OVER_LIMIT).rect().top() < control(&h, HYPOTHESIS).rect().top());
+    let once = h.query_all_by_label_contains("Some lines rest on what a history file says");
+    assert_eq!(once.count(), 1);
 }

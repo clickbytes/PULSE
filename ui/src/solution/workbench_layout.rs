@@ -430,7 +430,7 @@ impl Layout {
 
 /// One opener per supported panel, with a selected state and accessible name.
 /// What is counted on the rail and the panel tabs; a panel without a count has nothing to count.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Counts {
     /// Folders that changed since the last visit.
     pub changed: usize,
@@ -442,6 +442,75 @@ pub(super) struct Counts {
     pub over: usize,
     /// Open tasks.
     pub open_tasks: usize,
+    /// The words that say the counts, on the tabs and the icons of the panels.
+    pub said: Said,
+}
+
+/// What a panel says about itself in its hint and its description. The status bar names only the
+/// open thing and the folders, so the quiet counts are said here.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Said {
+    problems: Option<String>,
+    changes: Option<String>,
+    checks: Option<String>,
+    work: Option<String>,
+}
+
+impl Said {
+    pub(super) fn new(
+        l: Lang,
+        changed: usize,
+        (issues, decisions): (usize, usize),
+        checks: Option<String>,
+        work_waiting: bool,
+    ) -> Self {
+        let attention = [
+            (issues, missing(l, issues)),
+            (
+                decisions,
+                match decisions {
+                    1 => l.t("needs your decision", "do Twojej decyzji"),
+                    _ => l.t("need your decision", "do Twojej decyzji"),
+                },
+            ),
+        ]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, words)| format!("{count} {words}"))
+        .collect::<Vec<_>>()
+        .join(" · ");
+        Self {
+            problems: (!attention.is_empty()).then_some(attention),
+            changes: (changed > 0).then(|| format!("{} · {changed}", Panel::Changes.title(l))),
+            checks,
+            work: work_waiting.then(|| {
+                l.t(
+                    "AI example · 1 awaiting your decision",
+                    "Przykład AI · 1 sprawa czeka na decyzję",
+                )
+                .into()
+            }),
+        }
+    }
+
+    fn of(&self, panel: Panel) -> Option<&str> {
+        match panel {
+            Panel::Problems => self.problems.as_deref(),
+            Panel::Changes => self.changes.as_deref(),
+            // The lab's checks are listed by the Checks place; their results have a tab below.
+            Panel::Checks | Panel::Results => self.checks.as_deref(),
+            Panel::Work => self.work.as_deref(),
+            _ => None,
+        }
+    }
+}
+
+/// Gives a part a description for a screen reader, the same words as its hint.
+fn describe(ui: &Ui, response: &egui::Response, words: Option<&str>) {
+    if let Some(words) = words {
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_description(words));
+    }
 }
 
 fn count_of(panel: Panel, counts: &Counts) -> Option<usize> {
@@ -454,6 +523,23 @@ fn count_of(panel: Panel, counts: &Counts) -> Option<usize> {
         _ => None,
     }
     .filter(|count| *count > 0)
+}
+
+/// The label of the column of icons where the title has a word wider than the column.
+fn short_title(l: Lang, panel: Panel) -> Option<&'static str> {
+    match panel {
+        Panel::Lab => Some("Lab"),
+        Panel::Checks => Some(l.t("Checks", "Kontrole")),
+        _ => None,
+    }
+}
+
+/// The column with every panel it can offer, for a test of its words.
+#[cfg(test)]
+pub(super) fn rail_of_every_panel(ui: &mut Ui, polish: bool) {
+    let every: Vec<Panel> = PANELS.iter().map(|spec| spec.panel).collect();
+    let mut layout = Layout::default();
+    rail(ui, Lang(polish), &mut layout, &every, &Counts::default());
 }
 
 fn rail_name(l: Lang, title: &str) -> String {
@@ -501,15 +587,24 @@ pub(super) fn rail(
                 let title = spec.panel.title(l);
                 let count = count_of(spec.panel, counts);
                 let badge = count.map(|count| count.to_string());
+                let said = counts.said.of(spec.panel);
+                let hint = match said {
+                    Some(said) if said.starts_with(title) => said.to_owned(),
+                    Some(said) => format!("{title} · {said}"),
+                    None => rail_hint(title, count),
+                };
                 let item = activity_bar::Item {
                     icon: spec.icon,
                     label: title,
+                    short: short_title(l, spec.panel),
                     name: &rail_name(l, title),
-                    hint: &rail_hint(title, count),
+                    hint: &hint,
                     active: seen.visible(spec.place) && seen.active(spec.place) == spec.panel,
                     badge: badge.as_deref(),
                 };
-                if activity_bar::item(ui, &item).clicked() {
+                let response = activity_bar::item(ui, &item);
+                describe(ui, &response, said);
+                if response.clicked() {
                     picked = Some((spec.panel, item.active));
                 }
             }
@@ -518,6 +613,7 @@ pub(super) fn rail(
             let item = activity_bar::Item {
                 icon: Icon::Gear,
                 label: l.t("Settings", "Ustawienia"),
+                short: Some(l.t("Options", "Opcje")),
                 name: l.t("Setup", "Konfiguracja"),
                 hint: l.t("Setup", "Konfiguracja"),
                 active: false,
@@ -552,8 +648,15 @@ pub(super) fn compact_rail(
         };
         let selected = visible && layout.active(spec.place) == spec.panel;
         let count = count_of(spec.panel, counts).filter(|_| spec.panel == Panel::Changes);
-        let response = title_bar::tool(ui, spec.icon, &rail_name(l, title), selected)
-            .on_hover_text(rail_hint(title, count));
+        let said = counts.said.of(spec.panel);
+        let hint = match said {
+            Some(said) if said.starts_with(title) => said.to_owned(),
+            Some(said) => format!("{title} · {said}"),
+            None => rail_hint(title, count),
+        };
+        let response =
+            title_bar::tool(ui, spec.icon, &rail_name(l, title), selected).on_hover_text(hint);
+        describe(ui, &response, said);
         if let Some(count) = count {
             ui.painter().text(
                 response.rect.right_top() + egui::vec2(-1., 0.),
@@ -688,13 +791,13 @@ pub(super) fn panel_controls(
     place: Place,
     available: &[Panel],
     counts: &Counts,
-    lead: impl FnOnce(&mut Ui),
+    mut lead: impl FnMut(&mut Ui),
 ) {
     ui.push_id(place as u8, |ui| {
         let active = layout.active(place);
         let title = active.title(l);
         let enlarged = layout.enlarged() == Some(place);
-        let tools = |ui: &mut Ui| {
+        let mut tools = |ui: &mut Ui| {
             if active == Panel::Lab {
                 tree_tools(ui, l);
             }
@@ -710,7 +813,6 @@ pub(super) fn panel_controls(
                 (Icon::Corners, l.t("Enlarge panel", "Powiększ panel"))
             };
             let mut command = None;
-            lead(ui);
             // The mockup's Details head has no tool to enlarge the panel, and its quick look is
             // drawn with the same four corners. The command stays in the palette; the way back
             // from an enlarged panel stays here.
@@ -725,8 +827,14 @@ pub(super) fn panel_controls(
             command
         };
         let command = match place {
-            Place::Left => side_panel::head(ui, side_panel::Side::Left, title, tools),
-            Place::Right => side_panel::head(ui, side_panel::Side::Right, title, tools),
+            Place::Left => side_panel::head(ui, side_panel::Side::Left, title, |ui| {
+                lead(ui);
+                tools(ui)
+            }),
+            Place::Right => side_panel::head(ui, side_panel::Side::Right, title, |ui| {
+                lead(ui);
+                tools(ui)
+            }),
             Place::Bottom => {
                 let shown: Vec<Panel> = Panel::all()
                     .filter(|panel| panel.place() == place && available.contains(panel))
@@ -751,13 +859,13 @@ pub(super) fn panel_controls(
                             panel => panel.title(l),
                         },
                         name,
-                        hint: "",
+                        hint: counts.said.of(*panel).unwrap_or(""),
                         count: count.as_deref(),
                         ink: Ink::Muted,
                         active: *panel == active,
                     })
                     .collect();
-                let (clicked, command) = panel::head(ui, &tabs, tools);
+                let (clicked, command) = panel::head(ui, &tabs, &mut lead, &mut tools);
                 clicked
                     .map(|index| LayoutCommand::Show(shown[index]))
                     .or(command)
@@ -779,95 +887,45 @@ pub(super) fn layout_shortcut(ui: &Ui) -> Option<LayoutCommand> {
     })
 }
 
-/// The line about the lab: what you are at and what waits, then where the files are.
-pub(super) fn status(
-    ui: &mut Ui,
-    l: Lang,
-    w: &SolutionView,
-    counts: &Counts,
-    (issues, decisions): (usize, usize),
-    work_waiting: bool,
-    selected: Option<String>,
-) -> Option<Panel> {
+/// The line at the foot: the open thing, then the folders. What waits is said by the tabs and
+/// icons of the panels (`Said`); only lost data stands here beside the folders.
+pub(super) fn status(ui: &mut Ui, l: Lang, w: &SolutionView, selected: Option<String>) {
     // The narrow window keeps one line of status.
     let wide = ui.available_width() >= NARROW;
-    let mut entries: Vec<(Option<Icon>, String, &str, Option<Panel>)> = Vec::new();
+    let mut entries: Vec<(Option<Icon>, String, &str, Option<Ink>)> = Vec::new();
     if let Some(selected) = selected.filter(|_| wide) {
         let hint = l.t("What you are looking at", "Na co teraz patrzysz");
         entries.push((Some(Icon::Head), selected, hint, None));
     }
-    let attention = [
-        (issues, missing(l, issues)),
-        (
-            decisions,
-            match decisions {
-                1 => l.t("needs your decision", "do Twojej decyzji"),
-                _ => l.t("need your decision", "do Twojej decyzji"),
-            },
-        ),
-    ]
-    .into_iter()
-    .filter(|(count, _)| *count > 0)
-    .map(|(count, words)| format!("{count} {words}"))
-    .collect::<Vec<_>>()
-    .join(" · ");
-    if !attention.is_empty() {
-        let hint = Panel::Problems.title(l);
-        entries.push((None, attention, hint, Some(Panel::Problems)));
-    }
-    if counts.changed > 0 {
-        let title = Panel::Changes.title(l);
-        let text = format!("{title} · {}", counts.changed);
-        entries.push((None, text, title, Some(Panel::Changes)));
-    }
-    if let Some(line) = super::board::lab_checks(ui, w, l).filter(|_| wide) {
-        entries.push((None, line, Panel::Checks.title(l), Some(Panel::Checks)));
-    }
-    if work_waiting {
-        let text = l.t(
-            "AI example · 1 awaiting your decision",
-            "Przykład AI · 1 sprawa czeka na decyzję",
-        );
-        entries.push((None, text.into(), Panel::Work.title(l), Some(Panel::Work)));
-    }
     let end = entries.len();
-    if wide {
-        // PULSE only reads the files it was pointed at; what it writes are new files that were
-        // asked for and its own stores.
-        let text = l.t(
-            "On this computer · your files are not changed",
-            "Na tym komputerze · twoje pliki nie są zmieniane",
-        );
-        let hint = l.t(
-            "PULSE reads your files. It writes its own stores and new files you ask for.",
-            "PULSE czyta twoje pliki. Zapisuje własne bazy i nowe pliki, o które poprosisz.",
-        );
-        entries.push((None, text.into(), hint, None));
-    }
     let unavailable = w.view.unavailable.len();
-    let missing_at = (unavailable > 0).then_some(entries.len());
     if unavailable > 0 {
         let words = l.t("unavailable", "niedostępnych");
-        entries.push((None, format!("{unavailable} {words}"), "", None));
+        entries.push((None, format!("{unavailable} {words}"), "", Some(Ink::Amber)));
     }
+    // PULSE only reads the files it was pointed at; what it writes are new files that were
+    // asked for and its own stores.
+    let hint = l.t(
+        "On this computer · your files are not changed. PULSE reads your files. It writes its own stores and new files you ask for.",
+        "Na tym komputerze · twoje pliki nie są zmieniane. PULSE czyta twoje pliki. Zapisuje własne bazy i nowe pliki, o które poprosisz.",
+    );
     entries.push((
         Some(crate::icons::of(crate::icons::Thing::Folder)),
         folders_found(l, w),
-        "",
+        hint,
         None,
     ));
     let items: Vec<status_bar::Item<'_>> = entries
         .iter()
-        .enumerate()
-        .map(|(index, (icon, text, hint, panel))| status_bar::Item {
+        .map(|(icon, text, hint, tone)| status_bar::Item {
             icon: *icon,
             text,
             hint,
-            tone: (missing_at == Some(index)).then_some(Ink::Amber),
-            click: panel.is_some(),
+            tone: *tone,
+            click: false,
         })
         .collect();
-    status_bar::show(ui, &items, end).and_then(|index| entries[index].3)
+    status_bar::show(ui, &items, end);
 }
 
 pub(super) fn folders_found(l: Lang, w: &SolutionView) -> String {

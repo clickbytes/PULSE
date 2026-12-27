@@ -48,3 +48,39 @@ fn a_claim_id_lists_its_places_in_the_open_project_and_names_the_other() {
         .all(|i| i.open.is_some()));
     assert!(find(Lang(false), &w, None, None, "seed", "nothing").is_none());
 }
+
+#[test]
+fn each_role_reads_the_right_way_round_from_the_claim_and_from_the_result() {
+    let w = example();
+    let exp = &w.view.experiments["seed-grid"];
+    let said = |l: Lang, thing: Thing<'_>| {
+        links(l, &w, None, &thing)
+            .into_iter()
+            .map(|item| item.name)
+            .collect::<Vec<_>>()
+    };
+    let has = |names: &[String], name: &str| {
+        assert!(names.iter().any(|held| held == name), "{name}: {names:?}");
+    };
+    for (l, supports, disagrees, tests) in [
+        (
+            Lang(false),
+            "Result F-042 supports claim C-017",
+            "Result F-057 disagrees with claim C-017",
+            "Claim C-017 tests H-03",
+        ),
+        (
+            Lang(true),
+            "Wynik F-042 wspiera teza C-017",
+            "Wynik F-057 nie zgadza się z teza C-017",
+            "Teza C-017 sprawdza H-03",
+        ),
+    ] {
+        let claim = said(l, Thing::Claim(exp));
+        for name in [supports, disagrees, tests] {
+            has(&claim, name);
+        }
+        has(&said(l, Thing::Finding(exp, "F-042")), supports);
+        has(&said(l, Thing::Finding(exp, "F-057")), disagrees);
+    }
+}

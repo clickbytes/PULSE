@@ -1,19 +1,23 @@
 use super::{
     claim_compare::{self as versions, Relation, Step},
+    review_page::ReviewKey,
+    review_queue,
     workbench::{authored_scope, ClaimKey},
     *,
 };
 use pulse::{
-    rules::{Grid, Method},
+    command::{ExperimentFocus, Location},
+    rules::{Grid, Method, SampleInput},
     solution::experiment::{history::HistoryProjection, Experiment},
     verification::Task,
 };
 
+mod end;
 mod sections;
 #[cfg(test)]
 mod tests;
+mod text;
 mod view;
-mod why;
 
 pub(super) use view::show;
 
@@ -40,6 +44,10 @@ pub(super) struct ViewRow {
     pub points: usize,
     pub of: Option<usize>,
     pub over: usize,
+    /// The largest difference PULSE calculates in the view, with its sign for a budget.
+    pub largest: f64,
+    /// The point it is at, when it is over the limit.
+    pub largest_at: Option<String>,
 }
 
 #[derive(Debug)]
@@ -73,6 +81,11 @@ pub(super) struct Summary {
     /// `None` when no check database is open.
     pub checks: Option<(usize, usize)>,
     pub other_wording: bool,
+    /// Assessments of checks of this revision, as "Who judged it?" reads them; `None` when no
+    /// check database is open.
+    pub judgements: Option<usize>,
+    /// A check of this revision that waits for a judgement.
+    pub waiting: Option<ReviewKey>,
     /// Declared `tests` relations: target, qualification, whether it has a record.
     pub tests: Vec<(String, String, bool)>,
     /// How many steps the history file lists.
@@ -139,8 +152,8 @@ impl Unconfirmed {
                 "Za tezą przemawia tylko jeden wynik, więc nic go osobno nie potwierdza.",
             ),
             Self::SameAsDisagreeing => l.t(
-                "The supporting and the disagreeing results use the same input data, so they are not separate confirmations.",
-                "Wyniki za i przeciw korzystają z tych samych danych, więc nie są osobnymi potwierdzeniami.",
+                "Each supporting result uses the same input data as a disagreeing one, so they are not separate confirmations.",
+                "Każdy wynik za tezą korzysta z tych samych danych co któryś wynik przeciw, więc nie są osobnymi potwierdzeniami.",
             ),
             Self::SameData => l.t(
                 "The supporting results use the same input data, so they are not separate confirmations.",
@@ -150,14 +163,27 @@ impl Unconfirmed {
     }
 }
 
+/// Whether two results rest on the same input data, as the history file says.
+fn shares(a: &Finding, b: &Finding) -> bool {
+    a.shared_with.as_ref() == Some(&b.run)
+        || b.shared_with.as_ref() == Some(&a.run)
+        || (a.shared_with.is_some() && a.shared_with == b.shared_with)
+}
+
+/// Every two results that share data, at least one of them for the claim.
+fn sharing(findings: &[Finding]) -> Vec<(&Finding, &Finding)> {
+    let supports = |finding: &Finding| finding.relation.role == "supports";
+    findings
+        .iter()
+        .enumerate()
+        .flat_map(|(at, a)| findings[at + 1..].iter().map(move |b| (a, b)))
+        .filter(|(a, b)| (supports(a) || supports(b)) && shares(a, b))
+        .collect()
+}
+
 /// `None` when nothing supports the claim, or two supporting results declare no shared inputs
 /// and not each of them shares inputs with a disagreeing one.
 fn unconfirmed(findings: &[Finding]) -> Option<Unconfirmed> {
-    let shares = |a: &Finding, b: &Finding| {
-        a.shared_with.as_ref() == Some(&b.run)
-            || b.shared_with.as_ref() == Some(&a.run)
-            || (a.shared_with.is_some() && a.shared_with == b.shared_with)
-    };
     let supports: Vec<_> = findings
         .iter()
         .filter(|finding| finding.relation.role == "supports")
@@ -246,6 +272,24 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
                     .unwrap_or(view.coverage.samples),
                 of: view.coverage.grid_points_declared,
                 over: view.exceedances.len(),
+                largest: match evaluation.method {
+                    Method::ExpV1 => view.max_abs,
+                    Method::BudgetV1 => view
+                        .ids
+                        .iter()
+                        .filter_map(|id| evaluation.samples.get(id))
+                        .map(|sample| sample.value)
+                        .fold(f64::NEG_INFINITY, f64::max),
+                },
+                // Only the points over the limit are looked up: this runs in every frame, and
+                // more than once.
+                largest_at: view
+                    .exceedances
+                    .iter()
+                    .filter_map(|at| view.ids.get(*at))
+                    .filter_map(|id| Some((id, evaluation.samples.get(id)?)))
+                    .max_by(|a, b| a.1.value.abs().total_cmp(&b.1.value.abs()))
+                    .map(|(id, _)| id.clone()),
             })
             .collect(),
         over: evaluation
@@ -283,6 +327,24 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
                 .count();
             (current.len(), assessed)
         }),
+        judgements: tasks.map(|_| {
+            current
+                .iter()
+                .flat_map(|(task, _)| &task.attempts)
+                .filter(|attempt| attempt.assessment.is_some())
+                .count()
+        }),
+        waiting: current.iter().find_map(|(task, _)| {
+            let attempt = review_queue::reviewable(task)?;
+            let finding = attempt.finding.as_ref()?;
+            attempt.assessment.is_none().then(|| ReviewKey {
+                node: experiment.node.clone(),
+                task: task.id.clone(),
+                attempt: attempt.id.clone(),
+                finding: finding.id.clone(),
+                sample: task.target.sample().to_owned(),
+            })
+        }),
         other_wording: current
             .iter()
             .any(|(_, frozen)| frozen.claim_text != claim.text),
@@ -301,6 +363,60 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
                     relation.qualification.clone(),
                     written,
                 )
+            })
+            .collect(),
+    })
+}
+
+/// The values of every view over the points that have a place along one axis.
+#[derive(Debug)]
+pub(super) struct Drawing {
+    pub xs: Vec<f64>,
+    /// The point at each x.
+    pub ids: Vec<String>,
+    /// View and its value at each x; `NaN` where the view does not hold the point. The view with
+    /// most points first.
+    pub lines: Vec<(String, Vec<f64>)>,
+    pub over: Vec<bool>,
+}
+
+/// `None` when the points have no such axis. Reads every point of every view: keep the answer.
+pub(super) fn drawing(w: &SolutionView, key: &ClaimKey) -> Option<Drawing> {
+    let e = &key.resolve(w)?.evaluation;
+    if e.method != Method::ExpV1 {
+        return None;
+    }
+    let mut places = e
+        .samples
+        .iter()
+        .map(|(id, sample)| match sample.input {
+            SampleInput::Exponential { s, .. } => Some((id, s)),
+            SampleInput::Budget { .. } => None,
+        })
+        .collect::<Option<Vec<_>>>()
+        .filter(|places| !places.is_empty())?;
+    places.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let mut views: Vec<_> = e.views.iter().collect();
+    views.sort_by_key(|(_, view)| std::cmp::Reverse(view.ids.len()));
+    Some(Drawing {
+        xs: places.iter().map(|(_, s)| *s).collect(),
+        ids: places.iter().map(|(id, _)| (*id).clone()).collect(),
+        over: places
+            .iter()
+            .map(|(id, _)| e.samples[*id].exceeds)
+            .collect(),
+        lines: views
+            .into_iter()
+            .map(|(name, view)| {
+                let held: std::collections::HashSet<_> = view.ids.iter().collect();
+                let values = places
+                    .iter()
+                    .map(|(id, _)| match held.contains(id) {
+                        true => e.samples[*id].value,
+                        false => f64::NAN,
+                    })
+                    .collect();
+                (name.clone(), values)
             })
             .collect(),
     })

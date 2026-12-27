@@ -9,7 +9,10 @@ use eframe::egui::{pos2, vec2, Rect, StrokeKind};
 #[cfg(test)]
 mod tests;
 
-pub(in crate::solution) const HEIGHT: f32 = 24.0;
+/// The height of the box.
+pub(in crate::solution) fn height() -> f32 {
+    theme::with(|t| t.controls.command)
+}
 const PAD: f32 = 10.0;
 const GAP: f32 = 8.0;
 const GLYPH: f32 = 14.0;
@@ -36,7 +39,7 @@ pub(in crate::solution) fn show(
     width: f32,
 ) -> Response {
     let (rect, response) =
-        ui.allocate_exact_size(vec2(width.max(GLYPH + 2.0 * PAD), HEIGHT), Sense::click());
+        ui.allocate_exact_size(vec2(width.max(GLYPH + 2.0 * PAD), height()), Sense::click());
     let response = crate::widgets::reveal_focus(response);
     let (ground, border) = if response.hovered() {
         (theme::HOVER(), theme::TEXT_DISABLED())

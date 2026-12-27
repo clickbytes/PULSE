@@ -1,6 +1,7 @@
 //! The head of a group of pages: tabs that scroll sideways and the tools at the right end
 //! (`EditorGroup.css`).
 use super::{
+    button::{click_area, ring_on},
     common::{at_end, one_line},
     *,
 };
@@ -13,7 +14,17 @@ mod tests;
 pub(in crate::solution) const HEIGHT: f32 = 35.0;
 const TOOLS_PAD: f32 = 6.0;
 const TOOL_GAP: f32 = 2.0;
-const TOOL: f32 = 22.0;
+/// The side of a tool.
+fn side() -> f32 {
+    theme::with(|t| t.controls.tool)
+}
+
+/// The room of a tool and where it is clicked: at least the least target.
+fn room_of(ui: &mut Ui, width: f32, sense: Sense) -> (Rect, Response) {
+    let (id, rect) = ui.allocate_space(vec2(width, side()));
+    let area = click_area(rect, ui.spacing().item_spacing / 2.0);
+    (rect, ui.interact(area, id, sense))
+}
 const GLYPH: f32 = 15.0;
 const WORD: f32 = 12.0;
 const WORD_PAD: f32 = 6.0;
@@ -121,7 +132,7 @@ pub(in crate::solution) fn tool(
     hover: &str,
     on: bool,
 ) -> Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(TOOL, TOOL), Sense::click());
+    let (rect, response) = room_of(ui, side(), Sense::click());
     let response = crate::widgets::reveal_focus(response);
     let ink = ground(ui, &response, rect, on);
     icons::paint(
@@ -130,7 +141,7 @@ pub(in crate::solution) fn tool(
         Rect::from_center_size(rect.center(), vec2(GLYPH, GLYPH)),
         ink,
     );
-    ring(ui, &response, RADIUS);
+    ring_on(ui, &response, rect, RADIUS);
     let enabled = ui.is_enabled();
     response.widget_info(|| WidgetInfo::selected(egui::Role::Button, enabled, on, name));
     response.on_hover_text(hover)
@@ -151,8 +162,7 @@ pub(in crate::solution) fn word(ui: &mut Ui, label: &str, enabled: bool) -> Resp
     } else {
         Sense::hover()
     };
-    let (rect, response) =
-        ui.allocate_exact_size(vec2(words.size().x + 2.0 * WORD_PAD, TOOL), sense);
+    let (rect, response) = room_of(ui, words.size().x + 2.0 * WORD_PAD, sense);
     let response = crate::widgets::reveal_focus(response);
     let ink = if enabled {
         ground(ui, &response, rect, false)
@@ -164,7 +174,7 @@ pub(in crate::solution) fn word(ui: &mut Ui, label: &str, enabled: bool) -> Resp
         rect.center().y - words.size().y / 2.0,
     );
     ui.painter().galley(at, words, ink);
-    ring(ui, &response, RADIUS);
+    ring_on(ui, &response, rect, RADIUS);
     response.widget_info(|| WidgetInfo::labeled(egui::Role::Button, enabled, label));
     response
 }

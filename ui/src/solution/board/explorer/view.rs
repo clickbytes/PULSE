@@ -410,14 +410,21 @@ impl State {
         // The rows of the panel touch; each part keeps its own distance from the edges.
         ui.spacing_mut().item_spacing.y = 0.0;
         let (lab, chosen) = stack::head(ui, |ui| {
-            let lab = stack::line(ui, NAME_LINE, |ui| {
+            // Where egui's buttons stand higher, the name is one of them; 0 leaves one low line.
+            let high = crate::theme::with(|t| t.controls.field.min(t.controls.dense));
+            let lab = stack::line(ui, NAME_LINE.max(high), |ui| {
                 let name = egui::RichText::new(lab_title)
                     .font(crate::solution::look::font(NAME, true))
                     .color(crate::theme::TEXT());
-                ui.add(egui::Button::new(name).frame(false))
+                ui.add(
+                    egui::Button::new(name)
+                        .frame(false)
+                        .min_size(egui::vec2(0.0, high)),
+                )
             })
-            .accessible_name(l.t("Open lab overview", "Otwórz przegląd laboratorium"))
-            .on_hover_text(PageKind::Lab.title(l));
+            .accessible_name(l.t("Open lab overview", "Otwórz przegląd laboratorium"));
+            // The name is one low line: it is clicked on the least target.
+            let lab = crate::solution::look::reach(ui, lab).on_hover_text(PageKind::Lab.title(l));
             stack::line(ui, COUNTS_LINE, |ui| {
                 let words = egui::RichText::new(counts)
                     .font(crate::solution::look::font(COUNTS, false))
@@ -632,7 +639,7 @@ impl State {
             .show_viewport(ui, |ui, viewport| {
                 // The lines of the levels run unbroken from row to row.
                 ui.spacing_mut().item_spacing.y = 0.0;
-                let pitch = crate::solution::look::tall(crate::solution::look::tree::HEIGHT);
+                let pitch = crate::solution::look::tall(crate::solution::look::tree::height());
                 let count = rows.len();
                 // Every row keeps its place although only the rows in view are built.
                 ui.set_height(TREE_TOP + pitch * count as f32 + TREE_BOTTOM);

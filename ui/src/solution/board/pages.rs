@@ -337,10 +337,8 @@ pub(super) fn secondary(
             }
         }
         Page::Claim(key) => {
-            let next = claim_page::show(b, ui, key)
+            return claim_page::show(b, ui, key)
                 .map(|(finding, id)| (Page::Finding(key.clone(), finding), Some(id)));
-            trust::section(b, ui, &TreeTarget::Claim(key.clone()), trust::Room::Page);
-            return next;
         }
         Page::ClaimCompare(key) => claim_compare::show(b, ui, key),
         Page::ClaimImpact(key) => claim_impact::show(b, ui, key),

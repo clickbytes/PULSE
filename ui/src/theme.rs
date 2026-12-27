@@ -425,6 +425,283 @@ impl Default for Shadows {
     }
 }
 
+/// The least heights of what is clicked, in points (decision D49), read by the parts in `look`.
+/// Each default is what the window draws in that place without a theme of its own, and
+/// `ui/themes/readable.json` holds the values of the readable theme. `compact`, `control` and the
+/// document's parts are still to be read.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Controls {
+    /// In bars, panels and dense rows. By default as high as `sizes.row` and `sizes.field_height`.
+    pub compact: f32,
+    /// On a page. By default as high as `sizes.button_height`.
+    pub control: f32,
+    /// A row of two lines. By default 0: such a row is as high as its words.
+    pub item: f32,
+    /// The least width and height of anything clicked; its drawing may be smaller. By default
+    /// as `sizes.interact_height`.
+    pub target: f32,
+    /// A button with a ground, and the room over and under its words.
+    pub button: f32,
+    pub button_pad: f32,
+    /// A button that reads as a link, and the room over and under its words.
+    pub link: f32,
+    pub link_pad: f32,
+    /// A part of a switch between a few words, and of the smaller switch in the head of a panel;
+    /// the room over and under the words; the rim of the switch around its parts, in whole points.
+    pub segment: f32,
+    pub segment_head: f32,
+    pub segment_pad: f32,
+    pub segment_frame: f32,
+    pub segment_head_frame: f32,
+    /// A row of a tree and of the list of problems, and a row of the list of checks, at the
+    /// built-in text size.
+    pub list_row: f32,
+    pub check_row: f32,
+    /// The head of a part that folds, the tab of an open page and the line at the foot.
+    pub pane_head: f32,
+    pub editor_tab: f32,
+    pub status: f32,
+    /// The line under a chosen word. 0: a switch and a second button are violet. Above 0 they are
+    /// grey and the chosen word has this line, so that colour is not the only sign.
+    pub choice_line: f32,
+    /// The most a button, a link or a switch stands high in a dense place: a panel, a bar, a
+    /// quick look, a line of a list (`look::dense`).
+    pub dense: f32,
+    /// The least height of egui's own buttons, drop-downs and fields where it is more than
+    /// `sizes.interact_height`; a dense place holds it to `dense`. 0: no more than that.
+    pub field: f32,
+    /// A small icon button in the head of a panel or a group of pages, and one in the top bar.
+    pub tool: f32,
+    pub bar_tool: f32,
+    /// The box that opens the commands, in the top bar.
+    pub command: f32,
+    /// A tab of the bottom panel.
+    pub panel_tab: f32,
+    /// The ground of the status bar: 0 the accent; 1 the quiet grey of the window (`chrome`), with
+    /// its words in the second text colour.
+    pub status_quiet: f32,
+    /// The width of the column of icons at the left, with their words. A word that does not fit
+    /// it takes a shorter label.
+    pub activity: f32,
+}
+
+impl Default for Controls {
+    fn default() -> Controls {
+        Controls {
+            compact: 28.0,
+            control: 35.0,
+            item: 0.0,
+            target: 24.0,
+            button: 31.0,
+            button_pad: 7.0,
+            link: 27.0,
+            link_pad: 5.0,
+            segment: 25.0,
+            segment_head: 21.0,
+            segment_pad: 4.0,
+            segment_frame: 3.0,
+            segment_head_frame: 2.0,
+            list_row: 24.0,
+            check_row: 22.0,
+            pane_head: 22.0,
+            editor_tab: 35.0,
+            status: 22.0,
+            choice_line: 0.0,
+            dense: 31.0,
+            field: 0.0,
+            tool: 22.0,
+            bar_tool: 26.0,
+            command: 24.0,
+            panel_tab: 35.0,
+            status_quiet: 0.0,
+            activity: 64.0,
+        }
+    }
+}
+
+/// The room inside the four edges of a box, in whole points up to 127.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Inset {
+    pub left: u8,
+    pub right: u8,
+    pub top: u8,
+    pub bottom: u8,
+}
+
+impl Inset {
+    const fn new(left: u8, right: u8, top: u8, bottom: u8) -> Inset {
+        Inset {
+            left,
+            right,
+            top,
+            bottom,
+        }
+    }
+
+    pub fn margin(self) -> egui::Margin {
+        let side = |v: u8| i8::try_from(v).unwrap_or(i8::MAX);
+        egui::Margin {
+            left: side(self.left),
+            right: side(self.right),
+            top: side(self.top),
+            bottom: side(self.bottom),
+        }
+    }
+}
+
+/// The insets of things that stand under each other and of the bodies of the panels
+/// (`look::stack`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Stack {
+    /// All four edges of a page, and of a page in a window at least `wide_from` wide.
+    pub page: u8,
+    pub wide_page: u8,
+    pub wide_from: f32,
+    pub feed: Inset,
+    /// The name and the choices over a list.
+    pub head: Inset,
+    /// A sentence between a head and its list.
+    pub note: Inset,
+    /// The body of the right panel, and the gap between what stands in it.
+    pub side: Inset,
+    pub side_gap: f32,
+    /// What a part that folds shows while it is open, and the gap between those.
+    pub fold: Inset,
+    pub fold_gap: f32,
+    /// Sentences in the body of the bottom panel.
+    pub words: Inset,
+}
+
+impl Default for Stack {
+    fn default() -> Stack {
+        Stack {
+            page: 18,
+            wide_page: 23,
+            wide_from: 1450.0,
+            feed: Inset::new(18, 18, 12, 12),
+            head: Inset::new(20, 12, 0, 8),
+            note: Inset::new(20, 12, 4, 4),
+            side: Inset::new(16, 16, 6, 16),
+            side_gap: 6.0,
+            fold: Inset::new(12, 12, 5, 9),
+            fold_gap: 3.0,
+            words: Inset::new(12, 12, 3, 3),
+        }
+    }
+}
+
+/// The size of a line of words and the height of its row.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TextSize {
+    pub size: f32,
+    pub line: f32,
+}
+
+impl TextSize {
+    const fn new(size: f32, line: f32) -> TextSize {
+        TextSize { size, line }
+    }
+}
+
+impl Default for TextSize {
+    fn default() -> TextSize {
+        TextSize::new(13.0, 20.0)
+    }
+}
+
+/// The measures of a page read as a document (`look::document`), at the built-in text size: a
+/// larger or smaller `fonts.body.size` moves them all by the same share.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Page {
+    /// The column of running text, the margin around it and the gap between the parts of the page.
+    pub column: f32,
+    pub margin: f32,
+    pub gap: f32,
+    /// The column of references and notes beside the text, the room between the two, and the
+    /// width of the page from which it stands there. Not drawn yet.
+    pub beside: f32,
+    pub beside_gap: f32,
+    pub beside_from: f32,
+    /// Between the paragraphs of a section, and below its head.
+    pub block_gap: f32,
+    pub head_gap: f32,
+    /// Between the lines of the head of a document, and in a figure.
+    pub small_gap: f32,
+    /// Between the number of a section and its title.
+    pub number_gap: f32,
+    /// The side of the sign in front of the state.
+    pub sign: f32,
+    /// Above and below a formula.
+    pub formula_pad: f32,
+    /// Above and below a figure, on top of the gap of its section.
+    pub figure_margin: f32,
+    /// The least height of a row of a table and of the line of the state.
+    pub row: f32,
+    /// The room in a cell of a table, at its side and above and below.
+    pub cell_pad_x: f32,
+    pub cell_pad_y: f32,
+    /// Below the line over the notes, and between the notes.
+    pub notes_top: f32,
+    pub notes_gap: f32,
+    /// The columns of the marks of the notes and of the codes of the references.
+    pub mark_column: f32,
+    pub code_column: f32,
+    /// Captions, tables, notes and references.
+    pub body: TextSize,
+    /// The running text of the document.
+    pub reading: TextSize,
+    /// The title of a section.
+    pub chapter: TextSize,
+    /// The title of the document.
+    pub headline: TextSize,
+}
+
+impl Default for Page {
+    fn default() -> Page {
+        Page {
+            column: 600.0,
+            margin: 32.0,
+            gap: 32.0,
+            beside: 280.0,
+            beside_gap: 48.0,
+            beside_from: 1200.0,
+            block_gap: 16.0,
+            head_gap: 8.0,
+            small_gap: 8.0,
+            number_gap: 12.0,
+            sign: 16.0,
+            formula_pad: 4.0,
+            figure_margin: 8.0,
+            row: 32.0,
+            cell_pad_x: 12.0,
+            cell_pad_y: 4.0,
+            notes_top: 12.0,
+            notes_gap: 4.0,
+            mark_column: 16.0,
+            code_column: 72.0,
+            body: TextSize::new(13.0, 20.0),
+            reading: TextSize::new(17.0, 26.0),
+            chapter: TextSize::new(20.0, 28.0),
+            headline: TextSize::new(24.0, 32.0),
+        }
+    }
+}
+
+/// How the small marks of the window speak: origins, states, numbers and record text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Marks {
+    /// Badges and numbers are grey, a state keeps the colour of its sign and words but has no
+    /// tinted ground, and record text in a list is in ordinary small letters, not in code
+    /// letters. Off by default.
+    pub quiet: bool,
+}
+
 /// All tokens. JSON may give any subset: missing fields keep their default, unknown ones are an
 /// error (a typo should not pass silently).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -434,8 +711,12 @@ pub struct Theme {
     pub fonts: Fonts,
     pub space: Space,
     pub sizes: Sizes,
+    pub controls: Controls,
+    pub stack: Stack,
+    pub page: Page,
     pub radius: Radius,
     pub shadows: Shadows,
+    pub marks: Marks,
 }
 
 impl Theme {
@@ -495,8 +776,33 @@ static CURRENT: LazyLock<RwLock<Theme>> = LazyLock::new(|| RwLock::new(Theme::de
 /// Bumped by every `set`; `apply` re-styles a context whose last generation differs.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
+#[cfg(test)]
+thread_local! {
+    static OF_THIS_TEST: std::cell::RefCell<Option<Theme>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `test` with `theme` as the current one on this thread only, so that tests that run at the
+/// same time keep theirs.
+#[cfg(test)]
+pub(crate) fn with_local<R>(theme: Theme, test: impl FnOnce() -> R) -> R {
+    OF_THIS_TEST.set(Some(theme));
+    let out = test();
+    OF_THIS_TEST.set(None);
+    out
+}
+
+/// The built-in theme with the layout of `themes/readable.json`.
+#[cfg(test)]
+pub(crate) fn readable() -> Theme {
+    Theme::from_json(include_str!("../themes/readable.json")).expect("readable.json")
+}
+
 /// Reads the current theme.
 pub fn with<R>(f: impl FnOnce(&Theme) -> R) -> R {
+    #[cfg(test)]
+    if let Some(theme) = OF_THIS_TEST.with_borrow(Clone::clone) {
+        return f(&theme);
+    }
     let guard = CURRENT.read().unwrap_or_else(|e| e.into_inner());
     f(&guard)
 }
@@ -817,7 +1123,7 @@ pub fn apply(ctx: &egui::Context) {
         // One spacing scale (`space`) and one type scale (`fonts`) for every panel.
         s.spacing.item_spacing = egui::vec2(sp.s, sp.xs + 2.0);
         s.spacing.button_padding = egui::vec2(sp.m - 2.0, sp.xs);
-        s.spacing.interact_size.y = t.sizes.interact_height;
+        s.spacing.interact_size.y = t.sizes.interact_height.max(t.controls.field);
         s.spacing.icon_spacing = sp.xs + 2.0;
         s.spacing.window_margin = egui::Margin::same(sp.l as i8);
         s.spacing.menu_margin = egui::Margin::same(sp.s as i8);
@@ -1169,6 +1475,243 @@ mod tests {
             seen += 1;
         }
         assert!(seen >= 6, "only {seen} profiles in {}", dir.display());
+    }
+
+    fn readable_json() -> String {
+        std::fs::read_to_string(crate::devtool::profiles_dir().join("readable.json")).unwrap()
+    }
+
+    /// Every colour of the window and the colour of the mockup it stands for. The mockup has no
+    /// colour of tasks and of decisions: a task is of "everything else", a decision of the claims.
+    const COLOURS_OF_THE_MOCKUP: [(&str, &str); 30] = [
+        ("chrome", "chrome"),
+        ("panel", "panel"),
+        ("raised", "raised"),
+        ("overlay", "overlay"),
+        ("hover", "hover"),
+        ("selected", "selected"),
+        ("line", "line"),
+        ("line_strong", "line_strong"),
+        ("text", "text"),
+        ("text_2", "text_2"),
+        ("text_3", "text_3"),
+        ("text_disabled", "text_disabled"),
+        ("accent", "accent"),
+        ("accent_text", "accent_text"),
+        ("accent_soft", "accent_soft"),
+        ("green", "green"),
+        ("rose", "rose"),
+        ("amber", "amber"),
+        ("blue", "blue"),
+        ("kind_claims", "kind_claim"),
+        ("kind_questions", "kind_question"),
+        ("kind_tasks", "kind_other"),
+        ("kind_sources", "kind_other"),
+        ("kind_decisions", "kind_claim"),
+        ("kind_conflicts", "kind_conflict"),
+        ("kind_experiment", "kind_experiment"),
+        ("kind_run", "kind_run"),
+        ("kind_data", "kind_data"),
+        ("kind_result", "kind_result"),
+        ("kind_project", "kind_project"),
+    ];
+
+    fn mockup_tokens() -> Value {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../design/mockup/workbench/theme/tokens.json");
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn the_readable_theme_has_the_colours_of_the_mockup_and_changes_nothing_else_unasked() {
+        let t = Theme::from_json(&readable_json()).unwrap();
+        let c = t.controls;
+        assert_eq!(
+            [c.compact, c.control, c.item, c.target],
+            [28.0, 36.0, 44.0, 24.0]
+        );
+        let p = t.page;
+        assert_eq!(p.column, 712.0);
+        assert_eq!([p.margin, p.gap], [32.0, 32.0]);
+        assert_eq!(
+            [p.beside, p.beside_gap, p.beside_from],
+            [280.0, 48.0, 1200.0]
+        );
+        assert_eq!(p.reading, TextSize::new(17.0, 26.0));
+        assert_eq!(p.chapter, TextSize::new(20.0, 28.0));
+        assert_eq!(p.headline, TextSize::new(24.0, 32.0));
+
+        let tokens = mockup_tokens();
+        let ours = serde_json::to_value(&t.colors).unwrap();
+        // No colour of the window is left out of the list.
+        assert_eq!(ours.as_object().unwrap().len(), COLOURS_OF_THE_MOCKUP.len());
+        for (field, token) in COLOURS_OF_THE_MOCKUP {
+            let want = tokens["colors"][token]["value"].as_str();
+            assert!(want.is_some(), "tokens.json has no colour {token}");
+            assert_eq!(ours[field].as_str(), want, "{field} against {token}");
+        }
+
+        // The type differs only in the sizes of the mockup, the weight of its captions and
+        // their tracking: families, faces, nudges and leading are those of the built-in theme.
+        let mut fonts = Fonts::default();
+        fonts.small.size = 12.0;
+        fonts.caption.weight = 500;
+        fonts.caption.size = 12.0;
+        fonts.caption.letter_spacing = 0.6;
+        fonts.title.size = 17.0;
+        fonts.mono.size = 12.0;
+        assert_eq!(t.fonts, fonts);
+
+        // Corners, shadows, spacing and the other heights stay as they are.
+        let rest = Theme {
+            colors: Colors::default(),
+            fonts: Fonts::default(),
+            controls: Controls::default(),
+            stack: Stack::default(),
+            page: Page::default(),
+            marks: Marks::default(),
+            ..t
+        };
+        assert_eq!(rest, Theme::default());
+        assert!(t.marks.quiet);
+    }
+
+    #[test]
+    fn the_text_of_the_readable_theme_is_readable_on_every_ground() {
+        let t = Theme::from_json(&readable_json()).unwrap();
+        let c = &t.colors;
+        for (name, ink, least) in [
+            ("text", c.text, 7.0),
+            ("text_2", c.text_2, 4.5),
+            ("text_3", c.text_3, 4.5),
+            ("accent_text", c.accent_text, 4.5),
+        ] {
+            let lowest = min_contrast_on_surfaces(&t, ink.0);
+            assert!(lowest >= least, "{name} at {lowest:.2}:1");
+        }
+        for (name, ink) in [
+            ("text_disabled", c.text_disabled),
+            ("green", c.green),
+            ("rose", c.rose),
+            ("amber", c.amber),
+            ("blue", c.blue),
+            ("kind_claims", c.kind_claims),
+            ("kind_conflicts", c.kind_conflicts),
+        ] {
+            let least = if name == "text_disabled" { 3.0 } else { 4.5 };
+            let r = contrast(ink.0, c.panel.0);
+            assert!(r >= least, "{name} on panel: {r:.2}:1");
+        }
+        // The words of the primary button.
+        let r = contrast(c.text.0, c.accent.0);
+        assert!(r >= 4.5, "text on accent: {r:.2}:1");
+        // Quiet marks: a state without a ground stands on any surface, a number on a grey one.
+        for (name, ink) in [("green", c.green), ("rose", c.rose), ("amber", c.amber)] {
+            let lowest = min_contrast_on_surfaces(&t, ink.0);
+            assert!(lowest >= 4.5, "{name} at {lowest:.2}:1");
+        }
+        for (name, ink, ground) in [
+            ("text_2 on a badge", c.text_2, c.overlay),
+            ("text_3 on a badge", c.text_3, c.overlay),
+            ("text_2 on a number", c.text_2, c.line),
+            ("text on a number on an icon", c.text, c.line_strong),
+        ] {
+            let r = contrast(ink.0, ground.0);
+            assert!(r >= 4.5, "{name}: {r:.2}:1");
+        }
+    }
+
+    #[test]
+    fn every_gap_of_the_readable_theme_is_on_the_scale() {
+        let t = Theme::from_json(&readable_json()).unwrap();
+        let s = &t.space;
+        // Nothing, the spacing scale, and 32 as the margin of a page and between its sections.
+        let scale = [0.0, s.xs, s.s, s.m, s.l, s.xl, 32.0];
+        let k = t.stack;
+        let mut gaps = vec![
+            ("stack.page", f32::from(k.page)),
+            ("stack.wide_page", f32::from(k.wide_page)),
+            ("stack.side_gap", k.side_gap),
+            ("stack.fold_gap", k.fold_gap),
+        ];
+        for (name, i) in [
+            ("stack.feed", k.feed),
+            ("stack.head", k.head),
+            ("stack.note", k.note),
+            ("stack.side", k.side),
+            ("stack.fold", k.fold),
+            ("stack.words", k.words),
+        ] {
+            gaps.extend([i.left, i.right, i.top, i.bottom].map(|v| (name, f32::from(v))));
+        }
+        // `beside_gap` is not here: the gutter between two columns is 48 (D49).
+        let p = t.page;
+        gaps.extend([
+            ("page.margin", p.margin),
+            ("page.gap", p.gap),
+            ("page.block_gap", p.block_gap),
+            ("page.head_gap", p.head_gap),
+            ("page.small_gap", p.small_gap),
+            ("page.number_gap", p.number_gap),
+            ("page.formula_pad", p.formula_pad),
+            ("page.figure_margin", p.figure_margin),
+            ("page.cell_pad_x", p.cell_pad_x),
+            ("page.cell_pad_y", p.cell_pad_y),
+            ("page.notes_top", p.notes_top),
+            ("page.notes_gap", p.notes_gap),
+        ]);
+        for (name, gap) in gaps {
+            assert!(scale.contains(&gap), "{name} is {gap}");
+        }
+    }
+
+    #[test]
+    fn the_readable_theme_agrees_with_the_tokens_of_the_mockup() {
+        let tokens = mockup_tokens();
+        let theme: Value =
+            serde_json::to_value(Theme::from_json(&readable_json()).unwrap()).unwrap();
+        // `page.gap` is not here: the mockup's token is the gap of a list of sections (24), while
+        // its document puts `page.margin` between its parts, as the window does.
+        let mut pairs: Vec<(String, String)> = [
+            ("page/column", "page/reading"),
+            ("page/margin", "page/margin"),
+            ("page/gap", "page/margin"),
+            ("page/beside", "page/beside"),
+            ("page/beside_gap", "page/beside_gap"),
+            ("page/beside_from", "page/beside_from"),
+            ("page/row", "rows/table"),
+        ]
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .to_vec();
+        for name in ["compact", "control", "item", "target"] {
+            pairs.push((format!("controls/{name}"), format!("controls/{name}")));
+        }
+        for role in ["body", "reading", "chapter", "headline"] {
+            for part in ["size", "line"] {
+                pairs.push((format!("page/{role}/{part}"), format!("type/{role}/{part}")));
+            }
+        }
+        for name in ["xs", "s", "m", "l", "xl"] {
+            pairs.push((format!("space/{name}"), format!("space/{name}")));
+        }
+        // The roles of the window's type that have a counterpart: the window's title is the
+        // head of a section of the mockup.
+        for (ours, theirs) in [
+            ("body", "body"),
+            ("small", "small"),
+            ("caption", "caption"),
+            ("title", "section"),
+            ("mono", "mono"),
+        ] {
+            pairs.push((format!("fonts/{ours}/size"), format!("type/{theirs}/size")));
+        }
+        pairs.push(("fonts/caption/weight".into(), "type/caption/weight".into()));
+        for (ours, theirs) in pairs {
+            let get = |v: &Value, at: &str| v.pointer(&format!("/{at}")).and_then(Value::as_f64);
+            let want = get(&tokens, &theirs);
+            assert!(want.is_some(), "tokens.json has no {theirs}");
+            assert_eq!(get(&theme, &ours), want, "{ours} against {theirs}");
+        }
     }
 
     #[test]

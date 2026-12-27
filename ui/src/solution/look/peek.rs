@@ -57,7 +57,7 @@ pub(in crate::solution) fn show<R>(
                 .inner_margin(BODY)
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    body(ui)
+                    dense(ui, body)
                 })
                 .inner;
             (closed, inner)

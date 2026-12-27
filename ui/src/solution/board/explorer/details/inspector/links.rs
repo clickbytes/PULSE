@@ -1,6 +1,5 @@
 //! The links of the Details pane: what kind of link it is, where it leads, and how it is known.
 use super::*;
-use crate::solution::look::Origin;
 
 type Link = (String, TreeTarget, Action);
 
@@ -129,7 +128,6 @@ fn claim(
     let Some(summary) = claim_page::summary(w, tasks, key) else {
         return;
     };
-    let described = l.t("only described", "tylko opisane");
     let mut found = false;
     for (index, relation) in lineage::claim_findings(exp).enumerate() {
         found = true;
@@ -148,7 +146,6 @@ fn claim(
                     *picked = Some((to, Action::Open));
                 }
                 ui.weak(format!("“{}”", relation.qualification));
-                look::origin(ui, Origin::Declared, described);
             });
         });
     }
@@ -156,15 +153,21 @@ fn claim(
         found = true;
         ui.push_id(("tests", index), |ui| {
             look::row::strip(ui, |ui| {
-                ui.weak(l.t("is tested by", "sprawdza ją"));
+                ui.weak(l.t("tests →", "sprawdza →"));
                 look::token(ui, name, Ink::Text);
                 ui.weak(qualification);
                 if !written {
                     ui.weak(l.t("not written down", "nie zapisano"));
                 }
-                look::origin(ui, Origin::Declared, described);
             });
         });
+    }
+    // Said once for the lines above; the earlier version below is not one of them.
+    if found {
+        ui.weak(l.t(
+            "The results and the hypotheses above are from the history file: PULSE has not run or checked them.",
+            "Wyniki i hipotezy powyżej pochodzą z pliku historii: PULSE ich nie uruchomił ani nie sprawdził.",
+        ));
     }
     if let Some(previous) = summary.previous {
         found = true;

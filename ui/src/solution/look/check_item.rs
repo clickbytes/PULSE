@@ -4,7 +4,6 @@ use super::sign::{sign, Sign};
 use super::*;
 use eframe::egui::{self, pos2, vec2, Rect, Response, Sense, Ui, WidgetInfo};
 
-pub(in crate::solution) const HEIGHT: f32 = 22.0;
 const LEFT: f32 = 8.0;
 const STEP: f32 = 14.0;
 const RIGHT: f32 = 12.0;
@@ -39,7 +38,7 @@ pub(in crate::solution) fn check_item(ui: &mut Ui, item: &CheckItem<'_>) -> Resp
         Sense::hover()
     };
     let width = ui.available_width();
-    let line = tall(HEIGHT);
+    let line = tall(theme::with(|t| t.controls.check_row));
     let lead = LEFT + item.level as f32 * STEP + FOLD + GAP + SIGN_BOX + GAP;
     // The detail takes its share of the first line, as when the name is cut.
     let reserved = if item.detail.is_empty() {
@@ -81,7 +80,10 @@ pub(in crate::solution) fn check_item(ui: &mut Ui, item: &CheckItem<'_>) -> Resp
     let mut whole = true;
     let name = match lines {
         Some(words) => {
-            let at = Rect::from_min_size(pos2(x, rect.top() + 3.0), words.size());
+            // The first line of the words stands in the middle of the first row, as the sign.
+            let first = words.rows.first().map_or(line, |row| row.rect().height());
+            let top = ((line - first) / 2.0).floor().max(3.0);
+            let at = Rect::from_min_size(pos2(x, rect.top() + top), words.size());
             ui.painter().galley(at.min, words, theme::TEXT_2());
             Rect::from_min_max(at.min, pos2(x + room, at.max.y))
         }
@@ -174,8 +176,41 @@ mod tests {
             });
         h.run();
         let row = h.get_by_label("Fine grid (over the limit)");
-        assert!((row.rect().height() - HEIGHT).abs() < 0.5);
+        assert!((row.rect().height() - 22.0).abs() < 0.5);
         assert!(row.rect().right() <= 200.0);
         h.get_by_label("point S013 over the limit: +0.34%");
+    }
+
+    #[test]
+    fn checks_take_their_height_from_the_theme_and_keep_apart() {
+        for (theme, high) in [
+            (crate::theme::Theme::default(), 22.0),
+            (crate::theme::readable(), 28.0),
+        ] {
+            crate::theme::with_local(theme, || {
+                let h = super::super::common::window(400.0, |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    for name in ["First check", "Second check"] {
+                        let item = CheckItem {
+                            level: 0,
+                            open: Some(false),
+                            sign: None,
+                            name,
+                            kind: "",
+                            detail: "",
+                            label: name,
+                            selected: false,
+                            acts: true,
+                            wrap: false,
+                        };
+                        check_item(ui, &item);
+                    }
+                });
+                let first = h.get_by_label("First check").rect();
+                let second = h.get_by_label("Second check").rect();
+                assert_eq!((first.height(), second.height()), (high, high));
+                assert!(first.bottom() <= second.top());
+            });
+        }
     }
 }

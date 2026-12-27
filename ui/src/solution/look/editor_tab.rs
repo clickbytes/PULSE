@@ -1,12 +1,20 @@
 //! One open page in the strip of tabs (`EditorTab.css`).
-use super::{common::one_line, *};
+use super::{
+    button::{click_area, ring_on},
+    common::one_line,
+    *,
+};
 use crate::icons::{self, Icon};
 use eframe::egui::{pos2, vec2, Id, Pos2, Rect};
 
 #[cfg(test)]
 mod tests;
 
-pub(in crate::solution) const HEIGHT: f32 = 35.0;
+/// The height of a tab, and so of the strip.
+pub(in crate::solution) fn height() -> f32 {
+    theme::with(|t| t.controls.editor_tab)
+}
+
 const PAD_LEFT: f32 = 12.0;
 const PAD_RIGHT: f32 = 6.0;
 const GAP: f32 = 6.0;
@@ -40,6 +48,14 @@ pub(in crate::solution) struct Shown {
     pub close: Option<Response>,
 }
 
+/// Whether the strip that scrolls shows `rect` only in part. What is shown in part is not drawn:
+/// the mark at the edge says that there is more. Something wider than the strip is drawn anyway.
+pub(in crate::solution) fn shown_in_part(ui: &Ui, rect: Rect) -> bool {
+    let strip = ui.clip_rect();
+    let cut = rect.left() < strip.left() - 0.5 || rect.right() > strip.right() + 0.5;
+    cut && rect.width() <= strip.width()
+}
+
 pub(in crate::solution) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Shown {
     let words = one_line(
         ui,
@@ -52,13 +68,19 @@ pub(in crate::solution) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Shown {
     let cut = words.elided;
     let tail = tab.close.map_or(0.0, |_| GAP + CLOSE);
     let width = PAD_LEFT + ICON + GAP + words.size().x + tail + PAD_RIGHT + 1.0;
-    let (_, rect) = ui.allocate_space(vec2(width, HEIGHT));
+    let (_, rect) = ui.allocate_space(vec2(width, height()));
     let sense = if tab.choose {
         Sense::click()
     } else {
         Sense::hover()
     };
     let response = crate::widgets::reveal_focus(ui.interact(rect, id, sense));
+    // Out of the strip it still takes its room, its clicks and the keyboard.
+    let whole = ui.painter().clone();
+    let hidden = shown_in_part(ui, rect);
+    if hidden {
+        ui.set_clip_rect(Rect::NOTHING);
+    }
     // The pointer over the close button still counts as over the tab.
     let over = ui.rect_contains_pointer(rect);
     let ground = if tab.on {
@@ -119,8 +141,11 @@ pub(in crate::solution) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Shown {
             pos2(rect.right() - 1.0 - PAD_RIGHT - CLOSE / 2.0, middle),
             vec2(CLOSE, CLOSE_HEIGHT),
         );
+        // The cross is drawn smaller than the least target; the click area stays in the tab.
+        let room = vec2(GAP.min(PAD_RIGHT), (rect.height() - CLOSE_HEIGHT) / 2.0);
+        let area = click_area(at, room);
         let button =
-            crate::widgets::reveal_focus(ui.interact(at, id.with("close"), Sense::click()));
+            crate::widgets::reveal_focus(ui.interact(area, id.with("close"), Sense::click()));
         let lit = button.hovered();
         if lit {
             ui.painter()
@@ -130,10 +155,13 @@ pub(in crate::solution) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Shown {
             let color = if lit { theme::TEXT() } else { theme::TEXT_2() };
             cross(ui, at.center(), CROSS, color);
         }
-        ring(ui, &button, 4);
+        ring_on(ui, &button, at, 4);
         button.widget_info(|| WidgetInfo::labeled(egui::Role::Button, enabled, name));
         button.on_hover_text(name)
     });
+    if hidden {
+        ui.set_clip_rect(whole.clip_rect());
+    }
     Shown { response, close }
 }
 

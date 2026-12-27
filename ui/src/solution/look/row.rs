@@ -36,7 +36,8 @@ fn band(
 ) -> Response {
     let out = frame.show(ui, |ui| {
         ui.set_min_width(ui.available_width());
-        edges(ui, left, right);
+        // The lines of a list are dense.
+        dense(ui, |ui| edges(ui, left, right));
     });
     line_below(ui, out.response.rect);
     out.response
@@ -63,26 +64,6 @@ fn wrapped<R>(ui: &mut Ui, gap: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
 /// `.row.strip`: codes, pills and short words.
 pub(in crate::solution) fn strip<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     wrapped(ui, STRIP_GAP, add)
-}
-
-/// `.row.strip` with a `Spacer` before its last part: `end` stands at the right edge of the
-/// first line and the rest wraps beside it.
-pub(in crate::solution) fn strip_with_end(
-    ui: &mut Ui,
-    add: impl FnOnce(&mut Ui),
-    end: impl FnOnce(&mut Ui),
-) {
-    // As `horizontal_wrapped` does it: a line as tall as a control, so that words and pills are
-    // centred on it instead of hanging from its top.
-    let line = ui.spacing().interact_size.y;
-    let size = vec2(ui.available_width(), line);
-    ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), |ui| {
-        ui.spacing_mut().item_spacing.x = STRIP_GAP;
-        end(ui);
-        let rest = vec2(ui.available_width(), line);
-        let wrapped = Layout::left_to_right(Align::Center).with_main_wrap(true);
-        ui.allocate_ui_with_layout(rest, wrapped, add);
-    });
 }
 
 /// `.row.tools`: buttons side by side.
