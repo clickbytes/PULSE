@@ -10,7 +10,9 @@
 //!   stands inside a sentence (inside the box of a longer text that holds its words);
 //! - height: a button or a drop-down is as high as `controls.compact`, `control` or `item`. It may
 //!   be higher than `item` only as one row of a column of rows (another button of the same left and
-//!   right edge above or below): the tree has no list role, so this is told by position;
+//!   right edge above or below): the tree has no list role, so this is told by position. An item of
+//!   the status line (in the lowest `controls.status` of the page, or `target` if that is more) is excepted; it still has to be
+//!   `controls.target` high, which the target rule asks of it;
 //! - primary: at most one button filled with the accent colour;
 //! - edge: in a document (the smallest box that holds all its headings) whatever starts a row
 //!   starts at the left edge of its title. A row may also start centred (a formula) or with a
@@ -19,8 +21,9 @@
 //!   beside the text is a column of its own, with its own edge and width;
 //! - outside: nothing leaves the page sideways, and nothing in a document leaves its column;
 //! - overlap: two named or clickable parts do not cover each other where they are shown, except a
-//!   link in its sentence and a clickable row over its own words. What a scroll area or another
-//!   clip cuts off covers nothing: egui tells what is left of each part;
+//!   link in its sentence, a clickable row over its own words, and the arrow that folds a row
+//!   inside that row (told by its id, the row's with "fold", as `tree.rs` makes it). What a scroll
+//!   area or another clip cuts off covers nothing: egui tells what is left of each part;
 //! - name: what takes a click has a name;
 //! - order: Tab never goes back up, or back left in the same row.
 //!
@@ -102,6 +105,8 @@ impl fmt::Display for Violation {
 #[derive(Clone, Debug)]
 struct Part {
     id: String,
+    /// The egui id of the widget.
+    widget: Option<Id>,
     parent: Option<usize>,
     leaf: bool,
     role: Role,
@@ -165,6 +170,7 @@ fn parts<S>(harness: &Harness<'_, S>) -> Vec<Part> {
         let mine = out.len();
         out.push(Part {
             id: format!("{:?}", node.id()),
+            widget: id,
             parent,
             leaf: true,
             role: node.role(),
@@ -214,7 +220,10 @@ fn targets(all: &[Part], found: &mut Vec<Violation>) {
     }
 }
 
-fn heights(all: &[Part], controls: theme::Controls, found: &mut Vec<Violation>) {
+fn heights(all: &[Part], controls: theme::Controls, page: Rect, found: &mut Vec<Violation>) {
+    // The line is as high as the theme says; where that is under the least target, its items are
+    // still as high as the target.
+    let status_line = page.bottom() - (controls.status * scale()).max(controls.target) - ROUNDING;
     let named: Vec<f32> = [controls.compact, controls.control, controls.item]
         .into_iter()
         .filter(|height| *height > 0.0)
@@ -223,7 +232,7 @@ fn heights(all: &[Part], controls: theme::Controls, found: &mut Vec<Violation>) 
         |part: &&Part| matches!(part.role, Role::Button | Role::ComboBox) && part.rect.is_finite();
     for part in all.iter().filter(button) {
         let height = part.rect.height();
-        if named.iter().any(|h| (height - h).abs() <= ROUNDING) {
+        if part.rect.top() >= status_line || named.iter().any(|h| (height - h).abs() <= ROUNDING) {
             continue;
         }
         let row = controls.item > 0.0
@@ -435,7 +444,15 @@ fn overlaps(all: &[Part], found: &mut Vec<Violation>) {
                     && !words.clickable()
                     && row.rect.expand(EDGE).contains_rect(words.rect)
             };
-            if row_over_words(a, b)
+            let folds = |arrow: &Part, row: &Part| {
+                row.clickable()
+                    && arrow.widget.is_some()
+                    && arrow.widget == row.widget.map(|row| row.with("fold"))
+                    && row.rect.expand(EDGE).contains_rect(arrow.rect)
+            };
+            if folds(a, b)
+                || folds(b, a)
+                || row_over_words(a, b)
                 || row_over_words(b, a)
                 || in_a_sentence(a, all)
                 || in_a_sentence(b, all)
@@ -461,7 +478,7 @@ pub(in crate::solution) fn check<S>(harness: &Harness<'_, S>, page: Rect) -> Vec
     let all = parts(harness);
     let mut found = Vec::new();
     targets(&all, &mut found);
-    heights(&all, theme::with(|theme| theme.controls), &mut found);
+    heights(&all, theme::with(|theme| theme.controls), page, &mut found);
     primaries(&all, &accent_fills(harness), &mut found);
     column_edges(&all, &marks(harness), page, &mut found);
     outside(&all, page, &mut found);

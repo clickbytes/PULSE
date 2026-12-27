@@ -94,7 +94,7 @@ fn a_tall_button_passes_only_as_a_row_where_the_theme_has_rows() {
     let controls = theme::readable().controls;
     let judged = |h: &Harness<'_>| {
         let mut found = Vec::new();
-        heights(&parts(h), controls, &mut found);
+        heights(&parts(h), controls, h.ctx.content_rect(), &mut found);
         found.len()
     };
     let rows = drawn(|ui| {
@@ -104,6 +104,37 @@ fn a_tall_button_passes_only_as_a_row_where_the_theme_has_rows() {
     assert_eq!(judged(&rows), 0);
     let alone = drawn(|ui| button_at(ui, 20.0, 20.0, 200.0, 60.0, "Big"));
     assert_eq!(judged(&alone), 1);
+}
+
+#[test]
+fn an_item_of_the_status_line_needs_only_the_least_target() {
+    let at_the_foot = |high: f32| {
+        drawn(move |ui| {
+            let foot = ui.ctx().content_rect().bottom();
+            button_at(ui, 20.0, foot - high, 120.0, high, "1 needs your decision");
+        })
+    };
+    assert_eq!(rules(&at_the_foot(least())), []);
+    assert_eq!(rules(&at_the_foot(least() - 2.0)), [Rule::Target]);
+    let above = drawn(|ui| button_at(ui, 20.0, 200.0, 120.0, least(), "Elsewhere"));
+    assert_eq!(rules(&above), [Rule::Height]);
+}
+
+#[test]
+fn the_arrow_that_folds_a_row_may_stand_in_it() {
+    let row = |salt: &'static str| {
+        drawn(move |ui| {
+            let id = ui.scope_id().with("row");
+            let whole = at(20.0, 20.0, 200.0, control());
+            ui.interact(whole, id, Sense::click())
+                .widget_info(|| WidgetInfo::labeled(Role::Button, true, "Claims"));
+            let arrow = at(30.0, 20.0, least(), control());
+            ui.interact(arrow, id.with(salt), Sense::click())
+                .widget_info(|| WidgetInfo::labeled(Role::Button, true, "Collapse Claims"));
+        })
+    };
+    assert_eq!(rules(&row("fold")), []);
+    assert_eq!(rules(&row("another tool")), [Rule::Overlap]);
 }
 
 #[test]
@@ -358,6 +389,14 @@ fn the_trial_claim_page_breaks_no_more_than_it_did_in_the_readable_theme() {
     });
 }
 
+/// The window as the program draws it: the harness alone puts 8 px around a ui.
+fn whole(ui: &mut Ui, app: &mut PulseApp) {
+    let rect = ui.ctx().content_rect();
+    let mut window = ui.new_child(UiBuilder::new().max_rect(rect));
+    window.set_clip_rect(rect);
+    app.draw(&mut window);
+}
+
 /// The workbench of the tests at 1440x900, as `board/workbench/tests.rs` opens it.
 fn workbench() -> Harness<'static, PulseApp> {
     let mut app = PulseApp::new(None);
@@ -369,7 +408,7 @@ fn workbench() -> Harness<'static, PulseApp> {
         .with_step_dt(1.0 / 60.0)
         .with_max_steps(20)
         .with_accessibility_check(false)
-        .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+        .build_ui_state(whole, app);
     testkit::settle(&mut h);
     h
 }
@@ -394,17 +433,10 @@ fn place(violation: &Violation) -> &'static str {
 /// How many parts of each place break each rule today. Lower a number when a part is fixed; never
 /// raise one to let a change through.
 const LIMITS: &Limits = &[
-    ("bottom", Rule::Target, 3),
-    ("bottom", Rule::Height, 7),
-    ("left", Rule::Target, 5),
-    ("left", Rule::Height, 5),
-    ("left", Rule::Overlap, 6),
-    ("pages", Rule::Target, 2),
-    ("pages", Rule::Height, 9),
-    ("right", Rule::Target, 4),
-    ("right", Rule::Height, 4),
-    ("status", Rule::Height, 1),
-    ("top", Rule::Height, 6),
+    ("bottom", Rule::Height, 5),
+    ("left", Rule::Height, 1),
+    ("left", Rule::Overlap, 1),
+    ("top", Rule::Height, 1),
 ];
 
 #[test]
