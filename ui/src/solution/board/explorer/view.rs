@@ -416,8 +416,9 @@ impl State {
                     .color(crate::theme::TEXT());
                 ui.add(egui::Button::new(name).frame(false))
             })
-            .accessible_name(l.t("Open lab overview", "Otwórz przegląd laboratorium"))
-            .on_hover_text(PageKind::Lab.title(l));
+            .accessible_name(l.t("Open lab overview", "Otwórz przegląd laboratorium"));
+            // The name is one low line: it is clicked on the least target.
+            let lab = crate::solution::look::reach(ui, lab).on_hover_text(PageKind::Lab.title(l));
             stack::line(ui, COUNTS_LINE, |ui| {
                 let words = egui::RichText::new(counts)
                     .font(crate::solution::look::font(COUNTS, false))

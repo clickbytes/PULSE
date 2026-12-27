@@ -465,6 +465,15 @@ pub struct Controls {
     /// The line under a chosen word. 0: a switch and a second button are violet. Above 0 they are
     /// grey and the chosen word has this line, so that colour is not the only sign.
     pub choice_line: f32,
+    /// The most a button, a link or a switch stands high in a dense place: a panel, a bar, a
+    /// quick look, a line of a list (`look::dense`).
+    pub dense: f32,
+    /// The least height of egui's own buttons, drop-downs and fields where it is more than
+    /// `sizes.interact_height`; a dense place holds it to `dense`. 0: no more than that.
+    pub field: f32,
+    /// A small icon button in the head of a panel or a group of pages, and one in the top bar.
+    pub tool: f32,
+    pub bar_tool: f32,
 }
 
 impl Default for Controls {
@@ -489,6 +498,10 @@ impl Default for Controls {
             editor_tab: 35.0,
             status: 22.0,
             choice_line: 0.0,
+            dense: 31.0,
+            field: 0.0,
+            tool: 22.0,
+            bar_tool: 26.0,
         }
     }
 }
@@ -1085,7 +1098,7 @@ pub fn apply(ctx: &egui::Context) {
         // One spacing scale (`space`) and one type scale (`fonts`) for every panel.
         s.spacing.item_spacing = egui::vec2(sp.s, sp.xs + 2.0);
         s.spacing.button_padding = egui::vec2(sp.m - 2.0, sp.xs);
-        s.spacing.interact_size.y = t.sizes.interact_height;
+        s.spacing.interact_size.y = t.sizes.interact_height.max(t.controls.field);
         s.spacing.icon_spacing = sp.xs + 2.0;
         s.spacing.window_margin = egui::Margin::same(sp.l as i8);
         s.spacing.menu_margin = egui::Margin::same(sp.s as i8);

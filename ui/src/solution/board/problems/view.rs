@@ -242,12 +242,11 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             node: w.manifest.entry.clone(),
             ..Default::default()
         };
-        b.utility_link(
-            ui,
-            PANEL,
-            l.t("Inspect source details", "Sprawdź pochodzenie źródeł"),
-            Page::Workspace(PageKind::Lab, lab),
-        );
+        // The last line of the list: nothing stands where its click area grows.
+        let words = l.t("Inspect source details", "Sprawdź pochodzenie źródeł");
+        let link = widgets::reveal_focus(ui.link(words));
+        let link = look::reach(ui, link);
+        b.utility_follow(link, PANEL, Page::Workspace(PageKind::Lab, lab));
     });
     ui.data_mut(|data| data.insert_temp(key, state));
 }

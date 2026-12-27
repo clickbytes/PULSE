@@ -1,5 +1,5 @@
 //! `.segmented`: a choice between a few words that stand next to each other.
-use super::button::{choice_line, click_area, grey_choices, ring_on};
+use super::button::{choice_line, click_area, grey_choices, placed, ring_on};
 use super::row::room;
 use super::*;
 use eframe::egui::{pos2, vec2, Margin};
@@ -94,7 +94,7 @@ fn option(ui: &mut Ui, shape: &Shape, words: &str, on: bool, reach: f32) -> Resp
     let (least, inset) = theme::with(|t| (t.controls.target, t.controls.segment_pad));
     let size = vec2(
         (galley.size().x + 2.0 * pad).max(least),
-        (galley.size().y + 2.0 * inset).max(shape.height),
+        (galley.size().y + 2.0 * inset).max(placed(ui, shape.height)),
     );
     let (id, rect) = ui.allocate_space(size);
     let response = ui.interact(click_area(rect, vec2(0.0, reach)), id, Sense::click());

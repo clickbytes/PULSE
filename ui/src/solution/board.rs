@@ -1943,11 +1943,14 @@ fn padded(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 /// edges (`own`) gets the whole place; each of its parts keeps its own distance from the edges.
 fn body(ui: &mut Ui, own: bool, add: impl FnOnce(&mut Ui)) {
     ui.add_space(-ui.spacing().item_spacing.y);
-    if own {
-        add(ui);
-    } else {
-        padded(ui, add);
-    }
+    // What stands in a panel is dense, wherever the panel stands.
+    look::dense(ui, |ui| {
+        if own {
+            add(ui);
+        } else {
+            padded(ui, add);
+        }
+    });
 }
 
 /// The panels that keep their own distance from the edges, as the mockup does: rows and heads

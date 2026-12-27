@@ -13,8 +13,10 @@ pub(in crate::solution) const HEIGHT: f32 = 36.0;
 const GAP: f32 = 4.0;
 const PAD_LEFT: f32 = 10.0;
 const PAD_RIGHT: f32 = 8.0;
-/// `.button.icon` in the title bar.
-pub(in crate::solution) const TOOL: f32 = 26.0;
+/// The height of a button of the bar, and the side of an icon alone (`.button.icon`).
+fn side() -> f32 {
+    theme::with(|t| t.controls.bar_tool)
+}
 const GLYPH: f32 = 17.0;
 const RADIUS: u8 = 4;
 const LABEL: f32 = 12.0;
@@ -37,7 +39,7 @@ pub(in crate::solution) fn show<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) 
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
     row.spacing_mut().item_spacing.x = GAP;
-    add(&mut row)
+    dense(&mut row, add)
 }
 
 /// The parts after the spacer, at the right end of the bar.
@@ -65,7 +67,7 @@ pub(in crate::solution) fn wrapped<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> 
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(GAP, GAP);
-                add(ui)
+                dense(ui, add)
             })
             .inner
         });
@@ -104,8 +106,8 @@ fn draw(ui: &mut Ui, icon: Option<Icon>, label: &str, name: &str, on: bool) -> R
     let sign = icon.map_or(0.0, |_| GLYPH + LABEL_GAP);
     let width = words
         .as_ref()
-        .map_or(TOOL, |words| 2.0 * LABEL_PAD + sign + words.size().x);
-    let (rect, response) = ui.allocate_exact_size(vec2(width, TOOL), Sense::click());
+        .map_or(side(), |words| 2.0 * LABEL_PAD + sign + words.size().x);
+    let (rect, response) = ui.allocate_exact_size(vec2(width, side()), Sense::click());
     let response = crate::widgets::reveal_focus(response);
     let lit = response.hovered() && ui.is_enabled();
     let (ground, ink) = match (on, lit) {
