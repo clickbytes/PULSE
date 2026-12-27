@@ -1,5 +1,7 @@
 # Combined snapshot publication and backup recovery
 
+**Status: record** of 2026-12-18 · not updated
+
 The A14 exercise ran on Windows 10 IoT Enterprise LTSC 10.0.19044 with the
 unoptimized test profile, using a local build based on 4110f70. Every source,
 archive, restore location, and verification database was disposable. The

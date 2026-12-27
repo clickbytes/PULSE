@@ -1,5 +1,7 @@
 # Navigation on a 50,000-row experiment
 
+**Status: record** of 2026-12-18 · not updated
+
 The opt-in test drives the public Navigation API on a loaded, validated synthetic budget experiment. Its CSV contains 50,000 distinct sample IDs. The full view has all rows, and a prefix view has the first 25,000. The contract is 1,125,425 bytes and the CSV 1,058,364 bytes. The fixture lives in a temporary directory. The test verifies the exact rank or explicit absence, preserves a hidden sample’s ID, and checks that Back and Forward restore both its visible and hidden states. [Benchmark](../tests/navigation_scale.rs) · [Navigation implementation](../src/command.rs)
 
 The baseline used three serial executions on Windows with an Intel Core i5-12600K, Rust 1.99.0 and an unoptimized test build with debug symbols disabled. First workspace reads ran after fixture creation, with no attempt to clear OS caches. Single lookups use 200 samples per case. The timer surrounds Navigate::Experiment after forming the command. Repeating the same selection isolates rank resolution from history growth. These elapsed times cover core operations. Painting, allocator-wide memory use, OS cold startup and native desktop responsiveness were outside the measurement.

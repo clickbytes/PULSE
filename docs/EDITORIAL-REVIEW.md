@@ -1,5 +1,7 @@
 # Editorial implementation review
 
+**Status: record** of 2026-12-18 · not updated
+
 Reviewed the editorial UI at `4e57c6c` and its verification-store and CLI dependencies. Three independent scratch tests used temporary SQLite databases and synthetic repository fixtures. The tests reproduced the three integrity findings below. The recording-cut and display findings come from source inspection.
 
 ## Findings

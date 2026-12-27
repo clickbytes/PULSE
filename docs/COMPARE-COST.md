@@ -1,5 +1,7 @@
 # Cost of comparing one retained document
 
+**Status: record** of 2026-12-18 · not updated
+
 The original window comparison mounted the entire prior workspace while
 keeping the live workspace resident. With the mixed synthetic folder
 workload, it took 907–908 ms until the comparison became visible. The

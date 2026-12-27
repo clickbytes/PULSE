@@ -1,5 +1,7 @@
 # Startup review across local solutions
 
+**Status: plan** · done: registered locations, the startup list, the source check and counts from a loaded inbox; left: nothing tracked in an issue; row names and statuses in the window differ from the proposal
+
 The Product target is a Research start that shows changes since the last confirmed visit, plus pending work and unavailable inputs. The existing solution board can show a verified source comparison once a workspace is open. An across-solution startup view needs its own explicit list of known locations and provenance for each result. Start with captured source changes and link to the current workspace for local work. [Product](PRODUCT.md) · [UX](UX.md) · [I4](RESEARCH-ITERATION.md)
 
 ## What happens today

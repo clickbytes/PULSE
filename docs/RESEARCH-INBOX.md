@@ -1,5 +1,7 @@
 # Research inbox
 
+**Status: plan** · done: the read-only inbox of checks, handoffs and editorial links, in window and [CLI](INBOX-CLI.md); left: imported journal challenges and captured changes as inbox rows
+
 The solution overview should answer “What needs my decision?” for the mounted studies. Start with one read-only list on the Research board. Each row says what happened, whether a choice is pending, which exact record establishes it and where to inspect it. Checks, Handoffs, Editorial decisions and Review overlays remain the places that perform work. The inbox opens those surfaces without creating tasks, reviews or transfers. [Product](PRODUCT.md) · [Workspace UX](UX.md) · [Research gap 4](RESEARCH-GAPS.md)
 
 ## First slice

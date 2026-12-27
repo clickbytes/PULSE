@@ -1,5 +1,7 @@
 # Review time and circular evidence
 
+**Status: current** · checked against the code 2026-12-27
+
 A solution review journal records exact dependency endpoints. An endpoint includes its kind, scoped key and source revision. An occurrence time describes when something happened. The recording sequence orders what the journal knew, including multiple actions with the same occurrence time. Neither time query changes repository pins or decides whether a claim is true. [Domain](DOMAIN.md)
 
 ## Two dependency questions

@@ -1,6 +1,8 @@
 # Odbiór przepływu badania z dwiema publikacjami
 
-Ten scenariusz czeka na sesję z badaczem. [A15 i A16](ACCEPTANCE.md) obejmują też inne zadania. Wybór właściwego korpusu oraz właściciela pozostaje otwarty w [D10](DECISIONS.md).
+**Stan: plan** · zrobione: scenariusz i skrypt przygotowujący kopie; zostało: sesja z badaczem
+
+[A15 i A16](ACCEPTANCE.md) obejmują też inne zadania. Wybór właściwego korpusu oraz właściciela pozostaje otwarty w [D10](DECISIONS.md).
 
 ## Przygotowanie
 

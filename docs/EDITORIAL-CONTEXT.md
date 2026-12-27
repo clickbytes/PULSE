@@ -1,5 +1,7 @@
 # Exact editorial links from a research selection
 
+**Status: current** · checked against the code 2026-12-27
+
 From a displayed claim or selected sample, a researcher can inspect active editorial links already loaded in the local Inbox. The action returns exact editorial row keys. Each row still exposes its role, head, recording sequence and accepted finding in the existing detail. The action performs no database read or write, source reload, journal lookup, or automatic editorial action. An explicitly opened editorial desk keeps its existing revalidation behavior. [Inbox projection](../src/verification/inbox/project.rs) · [Local editorial ledger](EDITORIAL-DESIGN.md)
 
 ## Read model

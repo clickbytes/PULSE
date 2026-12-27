@@ -1,5 +1,7 @@
 # Read the research inbox from the CLI
 
+**Status: current** · checked against the code 2026-12-27
+
 ```text
 pulse verify inbox DB --manifest FILE --map FILE [--study ID] [--status work|decision|blocked|recorded] [--offset N] [--limit N]
 ```

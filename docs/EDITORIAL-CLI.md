@@ -1,5 +1,7 @@
 # Record an editorial decision about a verified sample
 
+**Status: current** · checked against the code 2026-12-27
+
 Use a local database containing an accepted observation from the [verification workflow](LOCAL-VERIFICATION.md). Acceptance records a review of that observation. Linking it to a claim requires an explicit editor name, role and reason. The editor name is supplied by the local operator. The program does not authenticate it.
 
 ## Prepare an older verification database

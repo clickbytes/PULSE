@@ -1,5 +1,7 @@
 # From a selected measurement to a local decision
 
+**Status: current** · checked against the code 2026-12-27
+
 The solution window and CLI share a local verification store. This is a deterministic check of a **single sample** against the declared threshold. It does not evaluate a claim about a median, replicate an experiment or ask an external provider to do work.
 
 ## Walkthrough
@@ -22,7 +24,9 @@ cargo run -p pulse -- verify accept $db --id a1 @target --finding $proposal.find
 cargo run -p pulse -- verify list $db
 ```
 
-The observation is 18.4 ms, at or below 20 ms. Inspect the observation before making the proposal. Accept and dismiss are distinct editorial choices. To dismiss, substitute `dismiss` for `accept` with a reason. Run `verify retry $db --id t2 @target --actor analyst` to request a new attempt on the same frozen inputs after closing the previous attempt. Use the returned attempt ID for subsequent actions.
+The observation is 18.4 ms, at or below 20 ms. Inspect the observation before making the proposal. Accept and dismiss are distinct editorial choices. To dismiss, substitute `dismiss` for `accept` with a reason. From the CLI, `accept` and `dismiss` can also record what the reviewer declares: `--reviewed` (a comma-separated list of `raw_data`, `analysis`, `interpretation`), `--meaning` (`reviewed`, `approved` or `authored`) and `--result` (`no_issues_found`, or `issues_found` together with `--issue TEXT`). The window's review page asks for the same declaration. PULSE stores it and does not verify it.
+
+Run `verify retry $db --id t2 @target --actor analyst` to request a new attempt on the same frozen inputs after closing the previous attempt. Use the returned attempt ID for subsequent actions.
 
 The user supplies an idempotency key with each command. Repeat a request using the same ID and exact action to recover the prior result after an interrupted reply. A conflicting payload or stale attempt is rejected. The queue operation needs the receipt and matching inputs when issued. Once queued, executing the comparison uses the frozen target stored in SQLite. A missing measurement produces an unavailable observation. No finding can be proposed from it.
 
@@ -86,6 +90,6 @@ The Windows [two-process test](../ui/tests/solution_journey.rs) exercises these 
 
 ## Local claim decisions
 
-Schema version 3 adds the [editorial stream](EDITORIAL-DESIGN.md). A writable open migrates supported earlier stores. Read-only inspection leaves their schema intact. The [CLI](EDITORIAL-CLI.md) and [window](../ui/src/solution/editorial.rs) preserve the distinction between an accepted check and an editor's assessment. A retry preserves the earlier accepted occurrence. An active link can be corrected or withdrawn only against its exact head. Each head includes the identity of its store.
+Schema version 3 adds the [editorial stream](EDITORIAL-DESIGN.md). A writable open migrates supported earlier stores. The first assessment that carries a review declaration raises the store to version 4, which older builds refuse. Read-only inspection leaves their schema intact. The [CLI](EDITORIAL-CLI.md) and [window](../ui/src/solution/editorial.rs) preserve the distinction between an accepted check and an editor's assessment. A retry preserves the earlier accepted occurrence. An active link can be corrected or withdrawn only against its exact head. Each head includes the identity of its store.
 
 The window loads a complete task snapshot, indexes task and attempt IDs for selection, and renders 40 rows per page. Its presentation cache uses the immutable workspace identity and frozen input hash. Action handlers revalidate their inputs. Changing the database path clears pending notes and proposals. Reload after replacing a file in place. The earlier assessment is still inspectable when source data have changed, but navigation requires a matching sample.

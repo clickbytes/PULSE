@@ -1,5 +1,7 @@
 # Explain a recorded challenge
 
+**Status: plan** · done: the review point, the challenge comparison in window and CLI, claim wording and direct citations; left: a recorded link between claim revisions, and a journal endpoint for experiment claims
+
 The current inbox can open an explicit challenge and show its pinned claim
 statement, exact verification attempt, observation, and editorial rationale.
 A saved review point distinguishes activity recorded since the researcher’s

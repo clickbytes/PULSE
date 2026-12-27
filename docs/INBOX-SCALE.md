@@ -1,5 +1,7 @@
 # Local inbox and editorial ledger scale
 
+**Status: record** of 2026-12-18 · not updated
+
 The benchmark uses a fresh temporary SQLite database for each size. It queues,
 runs, proposes, and accepts independent logical checks of the bundled synthetic
 A-02 measurement. Every accepted occurrence has its own task, attempt, finding,
