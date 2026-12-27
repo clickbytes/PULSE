@@ -3,6 +3,7 @@
 //! what it is given: no loaded data, no navigation, no page names.
 pub(super) mod activity_bar;
 mod badge;
+pub(super) mod bar;
 pub(super) mod breadcrumb;
 mod button;
 mod card;
@@ -25,6 +26,8 @@ mod hairline;
 pub(super) mod hover_card;
 mod key_value;
 mod label;
+#[cfg(test)]
+mod layout_rules;
 pub(super) mod legend;
 pub(super) mod logo;
 mod notice;
