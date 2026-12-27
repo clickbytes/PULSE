@@ -431,12 +431,7 @@ fn place(violation: &Violation) -> &'static str {
 
 /// How many parts of each place break each rule today. Lower a number when a part is fixed; never
 /// raise one to let a change through.
-const LIMITS: &Limits = &[
-    ("bottom", Rule::Height, 5),
-    ("left", Rule::Height, 1),
-    ("left", Rule::Overlap, 1),
-    ("top", Rule::Height, 1),
-];
+const LIMITS: &Limits = &[];
 
 #[test]
 fn the_whole_workbench_breaks_no_more_than_it_did() {
