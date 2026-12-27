@@ -79,9 +79,110 @@ fn nothing_leaves_the_column() {
     }
 }
 
+/// Two short pages that differ only in having an end part.
+fn small(width: f32, with_end: bool) -> Harness<'static> {
+    let mut h = Harness::builder()
+        .with_size(vec2(width, 900.0))
+        .with_context_setup(theme::apply)
+        .build_ui(move |ui| {
+            let style = Style::default();
+            let text = style.text();
+            let body = |ui: &mut Ui| {
+                paragraph(ui, &[Piece::Text("Above the summary.")], &text);
+                beside_level(ui);
+                paragraph(ui, &[Piece::Text("Summary of the page.")], &text);
+            };
+            if with_end {
+                document_with_end(ui, &style, body, |ui, end| {
+                    section(ui, end, "", "References", |ui| {
+                        paragraph(ui, &[Piece::Text("One reference.")], &end.small_text(false));
+                    });
+                });
+            } else {
+                document(ui, &style, body);
+            }
+        });
+    h.run();
+    h
+}
+
+/// The harness keeps 8 around the page.
+const AROUND: f32 = 16.0;
+
+#[test]
+fn a_page_keeps_one_left_edge_with_and_without_an_end_part() {
+    for room in [300.0, 712.0, 1100.0, 1199.0, 1200.0, 1700.0] {
+        let edge = |with_end| {
+            let h = small(room + AROUND, with_end);
+            h.get_by_label("Summary of the page.").rect().left()
+        };
+        assert!((edge(true) - edge(false)).abs() < 0.5, "{room}");
+    }
+}
+
+#[test]
+fn the_end_part_is_beside_the_text_from_beside_from_and_under_it_below() {
+    for (room, beside) in [
+        (1100.0, false),
+        (1199.0, false),
+        (1200.0, true),
+        (1700.0, true),
+    ] {
+        let h = small(room + AROUND, true);
+        let summary = h.get_by_label("Summary of the page.").rect();
+        let head = h.get_by_role_and_label(Role::Heading, "References").rect();
+        if beside {
+            // The column, the gap, the line and the room inside it; level with the summary.
+            let left = summary.left() + 600.0 + 48.0 + 25.0;
+            assert!((head.left() - left).abs() < 1.0, "{room}: {head:?}");
+            assert!((head.top() - summary.top()).abs() < 1.0, "{room}: {head:?}");
+            // Both together stand in the middle.
+            let edge = 8.0 + (room - 928.0) / 2.0;
+            assert!((summary.left() - edge).abs() < 1.0, "{room}: {summary:?}");
+        } else {
+            assert!(
+                (head.left() - summary.left()).abs() < 1.0,
+                "{room}: {head:?}"
+            );
+            assert!(head.top() > summary.bottom(), "{room}: {head:?}");
+        }
+    }
+}
+
+#[test]
+fn nothing_leaves_the_page() {
+    for room in [300.0, 712.0, 1100.0, 1700.0] {
+        let h = harness(room + AROUND, 3200.0);
+        let mut seen = 0;
+        for node in h.root().children_recursive() {
+            let node = node.accesskit_node();
+            let Some(bounds) = node.raw_bounds() else {
+                continue;
+            };
+            if matches!(node.role(), Role::Label | Role::Link | Role::Heading) {
+                assert!(
+                    bounds.x0 as f32 >= 7.0 && bounds.x1 as f32 <= room + 9.0,
+                    "{room}: {:?} {:?} {bounds:?}",
+                    node.label(),
+                    node.value()
+                );
+                seen += 1;
+            }
+        }
+        assert!(seen > 40, "{seen}");
+    }
+}
+
 #[test]
 fn the_keyboard_goes_down_the_page_in_reading_order() {
-    let mut h = harness(1000.0, 3200.0);
+    // Under the text (1000) and beside it (1700) the end part comes last.
+    for width in [1000.0, 1700.0] {
+        keyboard(width);
+    }
+}
+
+fn keyboard(width: f32) {
+    let mut h = harness(width, 3200.0);
     let row = "F-042 Coarse grid · 9 of 17 · 0.16% · 0.2% · supports";
     let want = ["Judge", "More", "F-057", "F-042", row];
     let mut got = Vec::new();
@@ -128,6 +229,27 @@ fn every_part_has_its_name() {
     h.get_by_label("Largest difference");
     h.get_by_role_and_label(Role::Link, "H-03");
     h.get_by_label(NOTE_B);
+}
+
+/// The claim page in the readable theme, with a page area as wide as the mockup's at windows of
+/// 1440 and 1920, and in a narrow one. It sets the theme of the whole process, so it runs alone:
+/// `cargo test -p pulse-ui --features snapshots --lib claim_page_readable -- --ignored`.
+#[cfg(feature = "snapshots")]
+#[test]
+#[ignore = "sets the theme of the process"]
+fn snapshots_of_the_claim_page_readable() {
+    let readable = include_str!("../../../../themes/readable.json");
+    theme::set(theme::Theme::from_json(readable).unwrap());
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (name, width, height) in [
+        ("claim_page_readable_1440", 1074.0, 1900.0),
+        ("claim_page_readable_1920", 1554.0, 1700.0),
+        ("claim_page_readable_narrow", 556.0, 2300.0),
+    ] {
+        let mut h = harness(width, height);
+        results.add(h.try_snapshot(name));
+    }
+    theme::set(theme::Theme::default());
 }
 
 /// Pictures of the trial page, for a person to look at. It sets the theme of the whole process, so

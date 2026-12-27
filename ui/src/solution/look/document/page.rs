@@ -57,7 +57,7 @@ pub(super) const RESIDUALS: [f64; 17] = [
 
 pub(super) fn claim(ui: &mut Ui, style: Style) {
     let text = style.text();
-    document(ui, &style, |ui| {
+    let body = |ui: &mut Ui| {
         let head = Title {
             caption: "Claim C-017 · version 2 · current since step R-023",
             title: "Follows exp(s) within 0.2%",
@@ -71,6 +71,7 @@ pub(super) fn claim(ui: &mut Ui, style: Style) {
             button(ui, "Judge", ButtonStyle::Soft);
             button(ui, "More", ButtonStyle::Plain);
         });
+        beside_level(ui);
         paragraph(ui, SUMMARY, &text);
         section(ui, &style, "1", "What it says", |ui| {
             paragraph(ui, &[Piece::Text(EXACT)], &text);
@@ -90,12 +91,14 @@ pub(super) fn claim(ui: &mut Ui, style: Style) {
             paragraph(ui, LIMITS, &text);
             paragraph(ui, LATE, &text);
         });
-        section(ui, &style, "5", "References", |ui| {
-            references(ui, &style, &list());
+    };
+    document_with_end(ui, &style, body, |ui, end| {
+        section(ui, end, "", "References", |ui| {
+            references(ui, end, &list());
         });
         notes(
             ui,
-            &style,
+            end,
             &[
                 Note {
                     mark: "a",

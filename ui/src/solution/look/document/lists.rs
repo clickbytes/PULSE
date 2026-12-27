@@ -76,6 +76,12 @@ pub(in crate::solution) fn references<'a>(
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, Style::px(style.small_gap));
         let text = style.small_text(false);
+        // Both columns start lower by the same, so that the line of a short entry is in the
+        // middle of its least height (`References.css`).
+        let least = Style::px(style.cite_row);
+        let drop = ((least - Style::px(style.caption.line)) / 2.0)
+            .max(0.0)
+            .round();
         for item in items {
             let code = [Piece::Reference {
                 label: item.code,
@@ -87,12 +93,23 @@ pub(in crate::solution) fn references<'a>(
                 Piece::Text(" "),
                 Piece::Text(item.about),
             ];
+            let top = ui.cursor().top();
             let (picked, _) = pair(
                 ui,
                 Style::px(style.code_column),
-                |ui| paragraph(ui, &code, &text),
-                |ui| paragraph(ui, &about, &text).is_some(),
+                |ui| {
+                    ui.add_space(drop);
+                    paragraph(ui, &code, &text)
+                },
+                |ui| {
+                    ui.add_space(drop);
+                    paragraph(ui, &about, &text).is_some()
+                },
             );
+            let used = ui.min_rect().bottom() - top;
+            if used < least {
+                ui.add_space(least - used);
+            }
             opened = opened.or(picked);
         }
     });
