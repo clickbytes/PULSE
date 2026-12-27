@@ -45,7 +45,7 @@ fn every_tab_stays_reachable_at_any_width() {
         h.run();
         for name in NAMES {
             let rect = h.get_by_label(name).rect();
-            assert_eq!(rect.height(), HEAD);
+            assert_eq!(rect.height(), row());
             assert!(rect.right() <= width, "{name} at {width}: {rect:?}");
         }
         h.get_by_label(NAMES[4]).click();
@@ -72,5 +72,12 @@ fn one_tab_is_one_row() {
         head(ui, &[tab], |_| {});
         ui.label("after");
     });
-    assert!(h.get_by_label("after").rect().top() < 2.0 * HEAD);
+    assert!(h.get_by_label("after").rect().top() < 2.0 * row());
+}
+
+#[test]
+fn a_tab_takes_its_height_from_the_theme() {
+    for (theme, high) in [(theme::Theme::default(), 35.0), (theme::readable(), 36.0)] {
+        theme::with_local(theme, || assert_eq!(row(), high));
+    }
 }

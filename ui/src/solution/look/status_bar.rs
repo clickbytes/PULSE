@@ -15,6 +15,17 @@ pub(in crate::solution) fn height() -> f32 {
     theme::with(|t| t.controls.status)
 }
 
+/// How much of the text colour lies over an item under the pointer.
+const LIT: f32 = 0.15;
+
+/// The ground of the bar and the colour of its words.
+fn inks() -> (Color32, Color32) {
+    match theme::with(|t| t.controls.status_quiet > 0.0) {
+        true => (theme::CHROME(), theme::TEXT_2()),
+        false => (theme::ACCENT(), theme::TEXT()),
+    }
+}
+
 const BAR_PAD: f32 = 4.0;
 const PAD: f32 = 8.0;
 const GAP: f32 = 5.0;
@@ -68,7 +79,11 @@ pub(in crate::solution) fn item(ui: &mut Ui, item: &Item<'_>, look: Look, room: 
     };
     let response = crate::widgets::reveal_focus(response);
     let lit = item.click && response.hovered();
-    let mut ink = theme::TEXT();
+    // A word under the pointer or on a toned ground is in the first text colour.
+    let mut ink = match look {
+        Look::Bar if !lit && item.tone.is_none() => inks().1,
+        _ => theme::TEXT(),
+    };
     match (look, item.tone) {
         (Look::Bar, Some(tone)) => {
             let ground = mix(tone.color(), theme::CHROME(), 0.30);
@@ -88,7 +103,7 @@ pub(in crate::solution) fn item(ui: &mut Ui, item: &Item<'_>, look: Look, room: 
     }
     if lit {
         ui.painter()
-            .rect_filled(rect, 0.0, theme::TEXT().gamma_multiply(0.15));
+            .rect_filled(rect, 0.0, theme::TEXT().gamma_multiply(LIT));
     }
     let mut left = rect.left() + PAD;
     if let Some(icon) = item.icon {
@@ -117,6 +132,10 @@ pub(in crate::solution) fn item(ui: &mut Ui, item: &Item<'_>, look: Look, room: 
         egui::Role::Label
     };
     response.widget_info(|| WidgetInfo::labeled(role, enabled, item.text));
+    if !item.hint.is_empty() {
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_description(item.hint));
+    }
     match (cut, item.hint.is_empty()) {
         (true, false) => response.on_hover_text(format!("{} · {}", item.text, item.hint)),
         (true, true) => response.on_hover_text(item.text),
@@ -153,7 +172,7 @@ pub(in crate::solution) fn show(ui: &mut Ui, items: &[Item<'_>], split: usize) -
     }
     let all = line * (row + 1) as f32;
     let (rect, _) = ui.allocate_exact_size(vec2(width_all, all), Sense::hover());
-    ui.painter().rect_filled(rect, 0.0, theme::ACCENT());
+    ui.painter().rect_filled(rect, 0.0, inks().0);
     let mut clicked = None;
     for (index, ((entry, (x, y)), item_width)) in items.iter().zip(places).zip(widths).enumerate() {
         let at = Rect::from_min_size(

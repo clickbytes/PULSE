@@ -220,3 +220,48 @@ fn keyboard_follows_exact_seed_provenance_and_back_restores_focus() {
         .unwrap()
         .is_empty());
 }
+
+#[test]
+fn the_status_line_names_the_open_thing_and_the_folders_and_the_tabs_say_the_counts() {
+    let h = research(None);
+    let foot = h.ctx.content_rect().bottom() - status_bar::height();
+    // What a list scrolls out of sight can stand here too, so the old words are looked for.
+    let shown = foot..h.ctx.content_rect().bottom();
+    let line: Vec<String> = h
+        .query_all_by_role(egui::accesskit::Role::Label)
+        .filter(|node| shown.contains(&node.rect().center().y))
+        .filter_map(|node| {
+            let node = node.accesskit_node();
+            node.label().or_else(|| node.value())
+        })
+        .collect();
+    assert_eq!(
+        line.last().map(String::as_str),
+        Some("2 of 2 folders found")
+    );
+    for gone in [
+        "need your decision",
+        "needs your decision ·",
+        "things are missing",
+        "files are not changed",
+        "Lab checks",
+        "awaiting your decision",
+    ] {
+        assert!(!line.iter().any(|words| words.contains(gone)), "{line:?}");
+    }
+    let folders = h.get_by_label("2 of 2 folders found");
+    let said = folders.accesskit_node().description().unwrap_or_default();
+    assert!(said.contains("your files are not changed"), "{said}");
+    assert!(said.contains("On this computer"), "{said}");
+    let described = |name: &str| {
+        h.get_by_label(name)
+            .accesskit_node()
+            .description()
+            .unwrap_or_default()
+    };
+    let attention = described("Panel tab · Needs attention");
+    assert!(attention.contains("decision"), "{attention}");
+    let checks = described("Panel tab · Check results");
+    assert!(checks.starts_with("Lab checks: "), "{checks}");
+    assert_eq!(described("Checks panel"), checks);
+}
