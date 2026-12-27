@@ -69,8 +69,8 @@ pub(in crate::solution) fn claim(ui: &mut Ui, style: Style) {
             }),
         };
         title(ui, &style, &head, |ui| {
-            button(ui, "Judge", ButtonStyle::Soft);
-            button(ui, "More", ButtonStyle::Plain);
+            button(ui, "Judge", ButtonStyle::Primary);
+            button(ui, "More", ButtonStyle::Outline);
         });
         beside_level(ui);
         paragraph(ui, SUMMARY, &text);

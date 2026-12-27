@@ -14,8 +14,6 @@ mod common;
 mod count;
 pub(super) mod dialog;
 pub(super) mod diff;
-// Like `paragraph`: the parts of a page read as a document, not drawn by the program yet.
-#[allow(dead_code, unused_imports)]
 pub(super) mod document;
 pub(super) mod editor_group;
 pub(super) mod editor_tab;
@@ -27,7 +25,7 @@ pub(super) mod hover_card;
 mod key_value;
 mod label;
 #[cfg(test)]
-mod layout_rules;
+pub(super) mod layout_rules;
 pub(super) mod legend;
 pub(super) mod logo;
 mod notice;
@@ -47,7 +45,6 @@ pub(super) mod result_row;
 pub(super) mod row;
 pub(super) mod row_parts;
 mod segmented;
-pub(super) mod shade;
 pub(super) mod side_panel;
 pub(super) mod sign;
 pub(super) mod stack;

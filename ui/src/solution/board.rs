@@ -738,24 +738,21 @@ impl Studio {
                         .map(|experiment| (&experiment.id, &experiment.view)),
                 );
                 scroll(ui, key, |ui| {
+                    // A document brings its own margin.
+                    if let Some(Page::Claim(key)) = &page {
+                        if let Some((finding, id)) = claim_page::show(b, ui, key) {
+                            next_page = Some((
+                                Page::Finding(key.clone(), finding),
+                                Some(ReturnFocus::Button(id)),
+                            ));
+                        }
+                        return;
+                    }
                     look::stack::page(ui, |ui| {
                         let restore_link = matches!(return_focus, Some(ReturnFocus::Link));
                         match &page {
-                            Some(Page::Claim(key)) => {
-                                if let Some((finding, id)) = claim_page::show(b, ui, key) {
-                                    next_page = Some((
-                                        Page::Finding(key.clone(), finding),
-                                        Some(ReturnFocus::Button(id)),
-                                    ));
-                                }
-                                trust::section(
-                                    b,
-                                    ui,
-                                    &TreeTarget::Claim(key.clone()),
-                                    trust::Room::Page,
-                                );
-                                return;
-                            }
+                            // Drawn above, without the margin of a page.
+                            Some(Page::Claim(_)) => return,
                             Some(Page::Review(key)) => {
                                 review_page::show(b, ui, key);
                                 return;
@@ -1087,7 +1084,7 @@ impl Studio {
                     split_action = Some(action);
                 }
                 scroll(ui, "split", |ui| {
-                    look::stack::page(ui, |ui| {
+                    let mut split_page = |ui: &mut Ui| {
                         if let Some(id) = split_focus {
                             ui.memory_mut(|m| m.request_focus(id));
                         }
@@ -1130,7 +1127,12 @@ impl Studio {
                         }
                         b.out = primary;
                         b.page_out = primary_page;
-                    })
+                    };
+                    // A document brings its own margin.
+                    match item {
+                        Page::Claim(_) => split_page(ui),
+                        _ => look::stack::page(ui, &mut split_page),
+                    }
                 });
             };
         parts.push((

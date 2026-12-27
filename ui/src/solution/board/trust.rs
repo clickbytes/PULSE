@@ -162,6 +162,9 @@ pub(super) fn focus_section(b: &mut Board<'_>, ui: &mut Ui, focus: &ExperimentFo
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Room {
     Page,
+    /// The column of a document: the answers are shown, and the words of the part start on the
+    /// left edge of the text.
+    Document,
     Details,
 }
 
@@ -187,8 +190,9 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, subject: &Subject, room: Room) {
         l.t("answered", "z odpowiedzią")
     );
     let key = format!("trust {subject:?}");
+    let in_document = room == Room::Document;
     let body = |ui: &mut Ui| {
-        inset(ui, |ui| {
+        inset(ui, in_document, |ui| {
             ui.weak(l.t(
                 "✓ from the records · ◆ worth a look · ○ not written down · — does not apply",
                 "✓ z zapisów · ◆ warto sprawdzić · ○ nie zapisano · — nie dotyczy",
@@ -198,26 +202,28 @@ fn draw(b: &mut Board<'_>, ui: &mut Ui, subject: &Subject, room: Room) {
             if index == COUNTED {
                 look::hairline(ui);
                 let judged = l.t("Judgement and currency", "Ocena i aktualność");
-                inset(ui, |ui| {
+                inset(ui, in_document, |ui| {
                     look::label(ui, judged);
                 });
             }
-            ui.push_id(index, |ui| row(b, ui, answer));
+            ui.push_id(index, |ui| row(b, ui, answer, in_document));
         }
     };
     match room {
         Room::Page => view_pane::show_words(ui, &key, title, Some(&count), false, body),
+        Room::Document => view_pane::show(ui, &key, title, Some(&count), false, body),
         Room::Details => view_pane::show_words_folded(ui, &key, title, Some(&count), false, body),
     };
 }
 
 /// The padding the items of the list have, for what stands between them.
-fn inset(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    let margin = egui::Margin::symmetric(ITEM_PAD, 3);
+fn inset(ui: &mut Ui, in_document: bool, add: impl FnOnce(&mut Ui)) {
+    let side = if in_document { 0 } else { ITEM_PAD };
+    let margin = egui::Margin::symmetric(side, 3);
     egui::Frame::new().inner_margin(margin).show(ui, add);
 }
 
-fn row(b: &mut Board<'_>, ui: &mut Ui, answer: &Answer) {
+fn row(b: &mut Board<'_>, ui: &mut Ui, answer: &Answer, in_document: bool) {
     let l = b.l;
     let (state, meaning) = match answer.state {
         State::Answered => (Trust::Recorded, l.t("from the records", "z zapisów")),
@@ -238,10 +244,17 @@ fn row(b: &mut Board<'_>, ui: &mut Ui, answer: &Answer) {
     };
     trust_item(ui, &item).on_hover_text(meaning);
     if let Some((label, page)) = &answer.opens {
-        ui.horizontal_wrapped(|ui| {
-            ui.add_space(UNDER_SIGN);
-            claim_compare::link(b, ui, label, page.clone());
-        });
+        // In a document a link stands at the right edge: an indent would be a second left edge.
+        if in_document {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                claim_compare::link(b, ui, label, page.clone());
+            });
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                ui.add_space(UNDER_SIGN);
+                claim_compare::link(b, ui, label, page.clone());
+            });
+        }
     }
 }
 

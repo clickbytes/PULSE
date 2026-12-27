@@ -23,15 +23,6 @@ pub(in crate::solution::board) fn described(ui: &mut Ui, l: Lang) {
     ));
 }
 
-/// Marks what PULSE worked out itself from the data.
-#[allow(dead_code)] // The claim page says it in a note now.
-pub(in crate::solution::board) fn calculated(ui: &mut Ui, l: Lang) {
-    look::origin(ui, Origin::Computed, l.t("calculated", "obliczone")).on_hover_text(l.t(
-        "Calculated by PULSE from the data file as it was read.",
-        "Obliczone przez PULSE z odczytanego pliku danych.",
-    ));
-}
-
 /// The code of a result, which opens it.
 pub(in crate::solution::board) fn finding_token(
     ui: &mut Ui,

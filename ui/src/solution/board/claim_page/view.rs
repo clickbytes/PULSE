@@ -6,7 +6,7 @@ use super::{
     text::{self, Links, Text, CALCULATED, DESCRIBED},
     *,
 };
-use crate::icons::{self, Icon};
+use crate::icons::Icon;
 use crate::solution::look::{
     self,
     document::{beside_level, document_with_end, section, title, State, Style, Title},
@@ -50,11 +50,20 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
         || drawing(w, key),
     );
     let drawn = drawn.as_ref().as_ref();
-    let out = page(ui, l, w, key, &s, &named, drawn);
+    let out = page(ui, l, w, key, &s, &named, drawn, |ui| {
+        trust::section(
+            b,
+            ui,
+            &TreeTarget::Claim(key.clone()),
+            trust::Room::Document,
+        );
+    });
     apply(b, ui, &s, out)
 }
 
-/// The whole page from the summary of the claim; what was picked on it comes back.
+/// The whole page from the summary of the claim; what was picked on it comes back. `after` is
+/// drawn in the column of the text, under its last section.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn page(
     ui: &mut Ui,
     l: Lang,
@@ -63,13 +72,20 @@ pub(super) fn page(
     s: &Summary,
     named: &[String],
     drawn: Option<&Drawing>,
+    after: impl FnOnce(&mut Ui),
 ) -> Out {
+    let usual = ui.spacing().item_spacing;
     let (mut out, end) = document_with_end(
         ui,
         &Style::default(),
         |ui| {
             let mut out = Out::default();
             body(ui, l, w, key, s, named, drawn, &mut out);
+            // What is not written as a document keeps the gaps of the window.
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing = usual;
+                after(ui);
+            });
             out
         },
         |ui, style| {
@@ -227,38 +243,43 @@ fn header(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out) {
     }
 }
 
-/// The quiet actions, under the head.
+/// The quiet actions, under the head: words alone, so that they start where the text starts and
+/// the four of them stand on one line.
 fn tools(ui: &mut Ui, l: Lang, w: &SolutionView, key: &ClaimKey, s: &Summary, out: &mut Out) {
-    let mut actions: Vec<(Icon, String, Page)> = Vec::new();
+    let mut actions: Vec<(String, Page)> = Vec::new();
     if let Some(previous) = s.previous {
         let words = format!(
             "{} {previous}",
             l.t("Compare with version", "Porównaj z wersją")
         );
-        actions.push((Icon::Branch, words, Page::ClaimCompare(key.clone())));
+        actions.push((words, Page::ClaimCompare(key.clone())));
     }
     if let Some(experiment) = key.resolve(w) {
         if s.history != History::Missing {
             let words = l.t("History of this claim", "Historia tej tezy");
             let page = Page::Workspace(PageKind::History, versions::location(experiment));
-            actions.push((Icon::Clock, words.to_owned(), page));
+            actions.push((words.to_owned(), page));
         }
         let words = l.t("Where is this used?", "Gdzie to jest użyte?");
         let page = Page::Workspace(PageKind::Graph, versions::location(experiment));
-        actions.push((icons::Icon::Network, words.to_owned(), page));
+        actions.push((words.to_owned(), page));
     }
     if let Some(page) = versions::consequences(w, key) {
         let words = l.t("What if I narrow the claim?", "Co, jeśli zawężę tezę?");
-        actions.push((Icon::Conflicts, words.to_owned(), page));
+        actions.push((words.to_owned(), page));
     }
+    // A line of buttons is as high as they are; a row takes the height it starts with from
+    // the room around it.
+    let control = std::mem::take(&mut ui.spacing_mut().interact_size.y);
     ui.horizontal_wrapped(|ui| {
-        let gap = Style::px(Style::default().small_gap);
-        ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
-        for (icon, words, page) in actions {
-            let response = look::button_with_icon(ui, icon, &words, ButtonStyle::Plain);
+        let gap = Style::px(theme::space::L());
+        ui.spacing_mut().item_spacing = egui::vec2(gap, Style::px(theme::space::XS()));
+        for (words, page) in actions {
+            let response = look::button(ui, &words, ButtonStyle::Link);
             out.pages.push((page, response));
         }
     });
+    ui.spacing_mut().interact_size.y = control;
 }
 
 /// What the records say about the claim, in sentences. A fact that is missing makes no sentence

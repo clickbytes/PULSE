@@ -84,6 +84,10 @@ pub(in crate::solution) fn references(
         let drop = ((least - Style::px(style.caption.line)) / 2.0)
             .max(0.0)
             .round();
+        // The code stands alone, so its link is as high as anything that is clicked.
+        let mut tall_code = text;
+        tall_code.line_height = theme::with(|theme| theme.controls.target).max(text.line_height);
+        let code_drop = ((least - Style::px(tall_code.line_height)) / 2.0).max(0.0);
         for item in items {
             let code = match item.target {
                 "" => [Piece::Text(item.code)],
@@ -103,8 +107,8 @@ pub(in crate::solution) fn references(
                 ui,
                 Style::px(style.code_column),
                 |ui| {
-                    ui.add_space(drop);
-                    linked(ui, &code, &text).pop().map(|(_, link)| link)
+                    ui.add_space(code_drop);
+                    linked(ui, &code, &tall_code).pop().map(|(_, link)| link)
                 },
                 |ui| {
                     ui.add_space(drop);
