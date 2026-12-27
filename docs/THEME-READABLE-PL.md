@@ -118,7 +118,7 @@ Znane ograniczenia:
 
 ## 6. Przeniesienie do okna (po bramce G1)
 
-Części dokumentu są już narysowane w egui na gałęzi `rt/2-egui` (`ui/src/solution/look/paragraph.rs`, `document.rs`); strona tezy wychodzi prawie tak samo jak w makiecie. Nic nie jest jeszcze podłączone do programu. Jakich narzędzi układu brakuje w oknie i co poprawić w samym układzie, opisuje [LAYOUT-ANALYSIS-PL.md](LAYOUT-ANALYSIS-PL.md) (propozycja, czeka na decyzję właściciela).
+Stan 27 grudnia 2026 (gałąź `rt/2-egui`): kroki 1, 2 i 4 są zrobione. Program startuje w motywie „Czytelny”; dzisiejszy fioletowy wygląd wybiera się w ustawieniach („Wygląd”). W wersji deweloperskiej plik `ui/theme.json` nadal ma pierwszeństwo przed tym wyborem. Kroki 3, 5, 6 i 7 są przed nami, więc pozostałe strony mają szare kolory, ale stary układ. Użyte narzędzia układu opisuje [LAYOUT-ANALYSIS-PL.md](LAYOUT-ANALYSIS-PL.md), rozdział 7.
 
 | Krok | Co | Gdzie | Gotowe, gdy |
 |---|---|---|---|

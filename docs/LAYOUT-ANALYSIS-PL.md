@@ -93,7 +93,21 @@ Wszystkie dziewięć punktów z rozdziału 3 jest wprowadzonych w makiecie. `too
 
 Czego nie sprawdzono: czytnika ekranu, prawdziwego przeciągania okna i pracy użytkowników na zadaniach. Wiersze „On this page” w makiecie nadal nie przewijają strony.
 
-## 7. Źródła
+## 7. Stan okna (27 grudnia 2026)
+
+Pięć brakujących narzędzi z rozdziału 4 jest w programie, na gałęzi `rt/2-egui`. Tabela w rozdziale 4 opisuje stan sprzed tych prac.
+
+| Narzędzie | Gdzie | Uwagi |
+|---|---|---|
+| Odstępy i wysokości w motywie | grupy `controls`, `stack`, `page` w `ui/src/theme.rs`; wartości w `ui/themes/readable.json` | Panele i paski biorą mniejsze wysokości same, przez `look::dense` |
+| Rząd z zawijaniem | `look/bar.rs`; używa go `page_title.rs` | Mierzy obie strony w tej samej klatce, więc nic nie skacze |
+| Kolumny o stałej szerokości, odnośniki obok tekstu | `look/columns.rs` (`Fixed`, `AtMost`), `document_with_end` w `look/document.rs` | Od 1200 px szerokości strony |
+| Komórka, która się zawija | `look/table.rs`, `look/document/table.rs` | Tabela, która się mieści, wygląda jak dawniej |
+| Kontrola układu | `look/layout_rules.rs` | Działa w zwykłych testach; całe okno i strona tezy mają zapisany limit naruszeń |
+
+Strona tezy (`board/claim_page*`) jest dokumentem zbudowanym z zapisów projektu. Czego w zapisach nie ma, o tym strona mówi wprost albo milczy.
+
+## 8. Źródła
 
 - Windows, odstępy: <https://learn.microsoft.com/windows/apps/design/basics/content-basics>
 - VS Code, pasek stanu i panele: <https://code.visualstudio.com/api/ux-guidelines/status-bar>, <https://code.visualstudio.com/api/ux-guidelines/panel>
