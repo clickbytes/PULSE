@@ -119,8 +119,7 @@ pub(super) fn legend(
         .enumerate()
         .map(|(k, series)| {
             let mark = if k == 0 { "●" } else { "○" };
-            let name: String = series.name.chars().take(24).collect();
-            format!("{mark} {name}")
+            format!("{mark} {}", series.name)
         })
         .collect();
     let apart = WORDS_APART.min(width / series.len().max(1) as f32);
@@ -236,31 +235,186 @@ fn lines(ui: &Ui, axes: &Axes, plot: &Plot<'_>, frame: Rect) {
     }
 }
 
+/// The points that have a place, from the least x.
+fn placed(xs: &[f64]) -> Vec<usize> {
+    let mut at: Vec<usize> = (0..xs.len()).filter(|i| xs[*i].is_finite()).collect();
+    at.sort_by(|a, b| xs[*a].total_cmp(&xs[*b]));
+    at
+}
+
+/// `value`, and after it the limit it is beyond: `0.34 > 0.2%`.
+fn beside_limit(plot: &Plot<'_>, value: f64) -> String {
+    let above = plot.limits.iter().filter(|(limit, _)| value > *limit);
+    let below = plot.limits.iter().filter(|(limit, _)| value < *limit);
+    let highest = above.max_by(|a, b| a.0.total_cmp(&b.0));
+    let lowest = below.min_by(|a, b| a.0.total_cmp(&b.0));
+    let top = plot.limits.iter().map(|(limit, _)| *limit);
+    let top = top.fold(f64::NEG_INFINITY, f64::max);
+    match (highest, lowest) {
+        (Some((limit, words)), _) if *limit >= top => format!("{} > {words}", short(value)),
+        (_, Some((_, words))) => format!("{} < {words}", short(value)),
+        _ => short(value),
+    }
+}
+
+/// One point as it is read: its x and the value of every series that has one there.
+fn point(plot: &Plot<'_>, i: usize) -> String {
+    let over = plot.over.get(i).copied().unwrap_or(false);
+    let mut said = vec![format!("x = {}", short(plot.xs[i]))];
+    for series in plot.series {
+        let Some(value) = series.values.get(i).filter(|v| v.is_finite()) else {
+            continue;
+        };
+        let value = match over {
+            true => beside_limit(plot, *value),
+            false => short(*value),
+        };
+        said.push(format!("{}: {value}", series.name));
+    }
+    said.join(" · ")
+}
+
+/// How many points over the limit the description names.
+const NAMED: usize = 10;
+
+/// The essential values without words of a language: how many points, the range of x and of each
+/// series, and which points are over the limit and by how much.
+fn description(plot: &Plot<'_>) -> String {
+    let range = |values: &mut dyn Iterator<Item = f64>| {
+        let found = values.filter(|v| v.is_finite()).fold(None, |range, v| {
+            let (low, high) = range.unwrap_or((v, v));
+            Some((v.min(low), v.max(high)))
+        });
+        found.map(|(low, high)| format!("{} … {}", short(low), short(high)))
+    };
+    let at = placed(plot.xs);
+    let mut said = vec![format!("n = {}", at.len())];
+    if let Some(range) = range(&mut at.iter().map(|i| plot.xs[*i])) {
+        said.push(format!("x: {range}"));
+    }
+    for series in plot.series {
+        if let Some(range) = range(&mut series.values.iter().copied()) {
+            said.push(format!("{}: {range}", series.name));
+        }
+    }
+    let over: Vec<usize> = at
+        .into_iter()
+        .filter(|i| plot.over.get(*i).copied().unwrap_or(false))
+        .collect();
+    for i in over.iter().take(NAMED) {
+        let value = plot
+            .series
+            .iter()
+            .filter_map(|series| series.values.get(*i))
+            .find(|v| v.is_finite());
+        if let Some(value) = value {
+            let value = beside_limit(plot, *value);
+            said.push(format!("x = {}: {value}", short(plot.xs[*i])));
+        }
+    }
+    if over.len() > NAMED {
+        said.push(format!("+{}", over.len() - NAMED));
+    }
+    said.join(" · ")
+}
+
+/// The point the keyboard stands on. The arrows go through the points while the drawing has the
+/// focus, Home and End to the ends; a click moves it to the point that was clicked.
+fn cursor(ui: &Ui, plot: &Plot<'_>, response: &Response, clicked: Option<usize>) -> Option<usize> {
+    let id = response.id.with("cursor");
+    let order = placed(plot.xs);
+    let mut at = ui
+        .data(|data| data.get_temp::<usize>(id))
+        .or(plot.chosen)
+        .and_then(|i| order.iter().position(|point| *point == i));
+    if response.has_focus() {
+        ui.memory_mut(|memory| {
+            let arrows = egui::EventFilter {
+                horizontal_arrows: true,
+                ..Default::default()
+            };
+            memory.set_focus_lock_filter(response.id, arrows);
+        });
+        let last = order.len().saturating_sub(1);
+        ui.input_mut(|input| {
+            let mut pressed = |key| input.consume_key(egui::Modifiers::NONE, key);
+            if pressed(egui::Key::ArrowRight) {
+                at = Some(at.map_or(0, |at| (at + 1).min(last)));
+            }
+            if pressed(egui::Key::ArrowLeft) {
+                at = Some(at.map_or(last, |at| at.saturating_sub(1)));
+            }
+            if pressed(egui::Key::Home) {
+                at = Some(0);
+            }
+            if pressed(egui::Key::End) {
+                at = Some(last);
+            }
+        });
+    }
+    let found = clicked.or_else(|| at.and_then(|at| order.get(at).copied()));
+    if let Some(found) = found {
+        ui.data_mut(|data| data.insert_temp(id, found));
+    }
+    found
+}
+
 pub(super) fn draw(ui: &mut Ui, plot: &Plot<'_>) -> Plotted {
     let width = ui.available_width().max(1.0);
     let (entries, rows) = legend(ui, plot.series, width);
     let height = HEIGHT + (rows - 1) as f32 * LEGEND_ROW;
     let (frame, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     let id = ui.make_persistent_id(("plot", plot.name));
-    let response = ui.interact(frame, id, Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, plot.name));
+    // A drawing without points has nothing to go through and takes no Tab stop.
+    let sense = match placed(plot.xs).is_empty() {
+        true => Sense::hover(),
+        false => Sense::click(),
+    };
+    let response = ui.interact(frame, id, sense);
     let response = crate::widgets::reveal_focus(response);
     let axes = Axes::new(ui, plot, frame);
-    grid(ui, &axes, plot, frame);
-    lines(ui, &axes, plot, frame);
-    for (galley, at) in entries {
-        let middle = frame.top() + LEGEND_Y + at.y;
-        let place = pos2(frame.left() + at.x, middle - galley.size().y / 2.0);
-        paint(ui, place, galley);
-    }
-    ring(ui, &response, 0);
     let hovered = response
         .hover_pos()
         .and_then(|place| axes.nearest(plot.xs, place));
-    let picked = response
+    // A click of the pointer picks the point under it, Enter or Space the point of the cursor.
+    let pointed = response
         .interact_pointer_pos()
         .filter(|_| response.clicked())
         .and_then(|place| axes.nearest(plot.xs, place));
+    let cursor = cursor(ui, plot, &response, pointed);
+    let picked = pointed.or(cursor.filter(|_| response.clicked()));
+    let read = cursor.filter(|_| response.has_focus());
+    response.widget_info(|| WidgetInfo::labeled(egui::Role::Slider, true, plot.name));
+    ui.ctx().accesskit_node_builder(response.id, |node| {
+        node.set_description(description(plot));
+        if let Some(i) = cursor {
+            node.set_value(point(plot, i));
+        }
+    });
+    grid(ui, &axes, plot, frame);
+    lines(ui, &axes, plot, frame);
+    if let Some(i) = read {
+        let x = axes.x(plot.xs[i]);
+        let ends = [
+            pos2(x, frame.top() + TOP - 2.0),
+            pos2(x, frame.top() + BOTTOM + 1.0),
+        ];
+        ui.painter()
+            .line_segment(ends, Stroke::new(1.0, theme::TEXT()));
+        // The keyboard sees what the pointer sees.
+        response.show_tooltip_text(point(plot, i));
+    }
+    for (k, (galley, at)) in entries.into_iter().enumerate() {
+        let middle = frame.top() + LEGEND_Y + at.y;
+        let place = pos2(frame.left() + at.x, middle - galley.size().y / 2.0);
+        if galley.elided {
+            let area = Rect::from_min_size(place, galley.size());
+            ui.interact(area, id.with(("legend", k)), Sense::hover())
+                .on_hover_text(plot.series[k].name);
+        }
+        paint(ui, place, galley);
+    }
+    ring(ui, &response, 0);
     Plotted {
         response,
         hovered,

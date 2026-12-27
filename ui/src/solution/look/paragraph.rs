@@ -90,7 +90,16 @@ pub(in crate::solution) fn linked<'a>(
     let (rect, whole) = ui.allocate_exact_size(galley.size(), Sense::hover());
     // The words are put together only when something asks for them, with their plain hyphens.
     whole.widget_info(|| {
-        let words: String = pieces.iter().map(|piece| piece.words()).collect();
+        // A note mark is set apart, ` [a]`, so that it is not read as part of the word before
+        // it and still says which sentence the note is about.
+        let words: String = pieces
+            .iter()
+            .map(|piece| match piece {
+                Piece::Note("") => String::new(),
+                Piece::Note(mark) => format!(" [{mark}]"),
+                piece => piece.words().to_owned(),
+            })
+            .collect();
         WidgetInfo::labeled(egui::Role::Label, true, words)
     });
     ui.painter().galley(rect.min, galley.clone(), theme::TEXT());
