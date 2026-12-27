@@ -627,7 +627,7 @@ impl Studio {
             .to_string();
         if narrow {
             tab_row(ui, |ui| {
-                ui.strong(&heading);
+                project_name(ui, &heading);
                 draw_tabs(ui, &mut b, &mut picks);
             });
         } else {
@@ -1978,6 +1978,21 @@ fn places_rows(panel: Panel) -> bool {
 }
 
 /// The open pages in one row that scrolls sideways.
+/// The project before the tabs of a narrow window: clear of the edge, and whole or not at all.
+fn project_name(ui: &mut Ui, name: &str) {
+    ui.add_space(theme::space::M());
+    let words = egui::WidgetText::from(egui::RichText::new(name).strong());
+    let wrap = Some(egui::TextWrapMode::Extend);
+    let width = words.into_galley(ui, wrap, f32::INFINITY, egui::TextStyle::Body);
+    let room = egui::Rect::from_min_size(ui.cursor().min, width.size());
+    let clip = ui.clip_rect();
+    if look::editor_tab::shown_in_part(ui, room) {
+        ui.set_clip_rect(egui::Rect::NOTHING);
+    }
+    ui.strong(name);
+    ui.set_clip_rect(clip);
+}
+
 fn tab_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     egui::ScrollArea::horizontal()
         .id_salt("compact-tabs")

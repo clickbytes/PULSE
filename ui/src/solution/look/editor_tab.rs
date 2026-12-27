@@ -48,6 +48,14 @@ pub(in crate::solution) struct Shown {
     pub close: Option<Response>,
 }
 
+/// Whether the strip that scrolls shows `rect` only in part. What is shown in part is not drawn:
+/// the mark at the edge says that there is more. Something wider than the strip is drawn anyway.
+pub(in crate::solution) fn shown_in_part(ui: &Ui, rect: Rect) -> bool {
+    let strip = ui.clip_rect();
+    let cut = rect.left() < strip.left() - 0.5 || rect.right() > strip.right() + 0.5;
+    cut && rect.width() <= strip.width()
+}
+
 pub(in crate::solution) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Shown {
     let words = one_line(
         ui,
@@ -67,6 +75,12 @@ pub(in crate::solution) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Shown {
         Sense::hover()
     };
     let response = crate::widgets::reveal_focus(ui.interact(rect, id, sense));
+    // Out of the strip it still takes its room, its clicks and the keyboard.
+    let whole = ui.painter().clone();
+    let hidden = shown_in_part(ui, rect);
+    if hidden {
+        ui.set_clip_rect(Rect::NOTHING);
+    }
     // The pointer over the close button still counts as over the tab.
     let over = ui.rect_contains_pointer(rect);
     let ground = if tab.on {
@@ -145,6 +159,9 @@ pub(in crate::solution) fn show(ui: &mut Ui, id: Id, tab: &Tab<'_>) -> Shown {
         button.widget_info(|| WidgetInfo::labeled(egui::Role::Button, enabled, name));
         button.on_hover_text(name)
     });
+    if hidden {
+        ui.set_clip_rect(whole.clip_rect());
+    }
     Shown { response, close }
 }
 

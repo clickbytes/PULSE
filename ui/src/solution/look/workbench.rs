@@ -6,7 +6,10 @@ use eframe::egui::{pos2, vec2, Rect};
 #[cfg(test)]
 mod tests;
 
-pub(in crate::solution) const RAIL: f32 = 64.0;
+/// The column of icons and the line at its right.
+pub(in crate::solution) fn rail_width() -> f32 {
+    theme::with(|t| t.controls.activity)
+}
 #[cfg(test)]
 pub(in crate::solution) const STATUS: f32 = 22.0;
 pub(in crate::solution) const LINE: f32 = 1.0;
@@ -88,7 +91,7 @@ fn narrow(frame: &mut Frame, middle: Rect, open: &Open) {
 
 fn wide(frame: &mut Frame, middle: Rect, open: &Open) {
     let (top, bottom) = (middle.top(), middle.bottom());
-    let rail_end = (middle.left() + RAIL).min(middle.right());
+    let rail_end = (middle.left() + rail_width()).min(middle.right());
     frame.rail = part(middle.left(), top, rail_end - LINE, bottom);
     frame
         .lines

@@ -481,6 +481,9 @@ pub struct Controls {
     /// The ground of the status bar: 0 the accent; 1 the quiet grey of the window (`chrome`), with
     /// its words in the second text colour.
     pub status_quiet: f32,
+    /// The width of the column of icons at the left, with their words. A word that does not fit
+    /// it takes a shorter label.
+    pub activity: f32,
 }
 
 impl Default for Controls {
@@ -512,6 +515,7 @@ impl Default for Controls {
             command: 24.0,
             panel_tab: 35.0,
             status_quiet: 0.0,
+            activity: 64.0,
         }
     }
 }

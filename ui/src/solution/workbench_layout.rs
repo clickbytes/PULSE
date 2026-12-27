@@ -525,6 +525,23 @@ fn count_of(panel: Panel, counts: &Counts) -> Option<usize> {
     .filter(|count| *count > 0)
 }
 
+/// The label of the column of icons where the title has a word wider than the column.
+fn short_title(l: Lang, panel: Panel) -> Option<&'static str> {
+    match panel {
+        Panel::Lab => Some("Lab"),
+        Panel::Checks => Some(l.t("Checks", "Kontrole")),
+        _ => None,
+    }
+}
+
+/// The column with every panel it can offer, for a test of its words.
+#[cfg(test)]
+pub(super) fn rail_of_every_panel(ui: &mut Ui, polish: bool) {
+    let every: Vec<Panel> = PANELS.iter().map(|spec| spec.panel).collect();
+    let mut layout = Layout::default();
+    rail(ui, Lang(polish), &mut layout, &every, &Counts::default());
+}
+
 fn rail_name(l: Lang, title: &str) -> String {
     if l.0 {
         format!("Panel {title}")
@@ -579,6 +596,7 @@ pub(super) fn rail(
                 let item = activity_bar::Item {
                     icon: spec.icon,
                     label: title,
+                    short: short_title(l, spec.panel),
                     name: &rail_name(l, title),
                     hint: &hint,
                     active: seen.visible(spec.place) && seen.active(spec.place) == spec.panel,
@@ -595,6 +613,7 @@ pub(super) fn rail(
             let item = activity_bar::Item {
                 icon: Icon::Gear,
                 label: l.t("Settings", "Ustawienia"),
+                short: Some(l.t("Options", "Opcje")),
                 name: l.t("Setup", "Konfiguracja"),
                 hint: l.t("Setup", "Konfiguracja"),
                 active: false,

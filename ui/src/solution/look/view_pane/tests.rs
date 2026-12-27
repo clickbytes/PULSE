@@ -47,3 +47,32 @@ fn a_head_is_as_high_as_the_theme_says_and_stands_clear_of_the_next() {
         });
     }
 }
+
+#[test]
+fn a_title_that_does_not_fit_wraps_and_its_number_goes_under_it() {
+    let title = "Can I rely on this answer of the measurement?";
+    for theme in [theme::Theme::default(), theme::readable()] {
+        theme::with_local(theme, || {
+            let h = window(200.0, |ui| {
+                head(ui, title, Some("7 of 10 answered"), true, false);
+                head(ui, "Next", None, false, false);
+            });
+            let long = h.get_by_label(title).rect();
+            assert!(long.height() > height() + BADGE, "{long:?}");
+            assert!(long.bottom() <= h.get_by_label("Next").rect().top());
+            let mut said = Vec::new();
+            for clipped in &h.output().shapes {
+                if let egui::Shape::Text(text) = &clipped.shape {
+                    assert!(!text.galley.elided, "{}", text.galley.text());
+                    assert!(
+                        long.expand(0.5).contains_rect(text.visual_bounding_rect())
+                            || text.pos.y > long.bottom()
+                    );
+                    said.push(text.galley.text().to_owned());
+                }
+            }
+            assert!(said.contains(&title.to_uppercase()), "{said:?}");
+            assert!(said.contains(&"7 of 10 answered".to_owned()), "{said:?}");
+        });
+    }
+}
