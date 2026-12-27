@@ -13,7 +13,7 @@ mod lists;
 mod table;
 pub(in crate::solution) use super::plot::bare;
 pub(in crate::solution) use lists::{notes, references, Note, Reference};
-pub(in crate::solution) use table::table;
+pub(in crate::solution) use table::{table, table_opening};
 
 #[cfg(test)]
 pub(super) mod page;
