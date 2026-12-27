@@ -517,8 +517,8 @@ fn only_declared(b: &Board<'_>) -> Option<String> {
                 "Przebiegi tylko opisane, nieuruchomione przez PULSE"
             ),
             l.t(
-                "Tests with no record, not run",
-                "Testy bez zapisu, nieuruchomione"
+                "Hypotheses a claim tests, with no record",
+                "Hipotezy sprawdzane przez tezy, bez zapisu"
             )
         )
     })

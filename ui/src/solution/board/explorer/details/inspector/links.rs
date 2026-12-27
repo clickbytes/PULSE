@@ -153,7 +153,7 @@ fn claim(
         found = true;
         ui.push_id(("tests", index), |ui| {
             look::row::strip(ui, |ui| {
-                ui.weak(l.t("is tested by", "sprawdza ją"));
+                ui.weak(l.t("tests →", "sprawdza →"));
                 look::token(ui, name, Ink::Text);
                 ui.weak(qualification);
                 if !written {
@@ -165,8 +165,8 @@ fn claim(
     // Said once for the lines above; the earlier version below is not one of them.
     if found {
         ui.weak(l.t(
-            "The results and tests above are only described in the history file: PULSE has not run them.",
-            "Wyniki i testy powyżej są tylko opisane w pliku historii: PULSE ich nie uruchomił.",
+            "The results and the hypotheses above are from the history file: PULSE has not run or checked them.",
+            "Wyniki i hipotezy powyżej pochodzą z pliku historii: PULSE ich nie uruchomił ani nie sprawdził.",
         ));
     }
     if let Some(previous) = summary.previous {

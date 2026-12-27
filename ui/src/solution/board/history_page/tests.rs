@@ -212,3 +212,14 @@ fn the_header_and_the_journal_say_no_more_than_was_read() {
     assert!(nothing.contains("withdrawn entries are not searched"));
     assert!(super::judgements::nothing_listed(l, false).starts_with("No review journal is loaded"));
 }
+
+#[test]
+fn a_claim_tests_its_hypothesis_and_is_not_tested_by_it() {
+    let w = demo();
+    let axis = axis(record(&w));
+    let row = &axis.tests[0];
+    assert!(view::without_step(Lang(false), row)
+        .starts_with("Written down without a step: C-017@2 tests H-03 · "));
+    assert!(view::without_step(Lang(true), row)
+        .starts_with("Zapisane bez etapu: C-017@2 sprawdza H-03 · "));
+}
