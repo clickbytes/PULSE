@@ -1,5 +1,7 @@
 # Review of SHELL S2 and S3 (SH2)
 
+**Status: record** of 2026-12-16 · not updated
+
 Scope: commits 1413684, 7d6ddd2 and e7f883a, against docs/SHELL.md steps S2 and S3. Reviewed in a `git archive e7f883a` export (scratchpad `r2`); the shared tree was not touched and nothing was committed.
 
 Tags: `[run]` = reproduced by a scratch test in the export (not added to the tree); `[read]` = from the code, not run.

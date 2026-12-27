@@ -1,12 +1,14 @@
 # Code review IT2: the fixes of IT1 and the code they added
 
+**Status: record** of 2026-12-15 · not updated
+
 Second pass over the fixes for the findings of `REVIEW-IT1.md`, and over the code those fixes added.
 
 ## Scope and method
 
 - Build: `target/release/pulse.exe`, `cargo build --release --offline` at `86d84bb`. The working tree was clean; no file under `src/` or `tests/` was edited. HEAD moved to `ec1ec28` (documentation only, no change under `src/` or `tests/`) while the review ran.
 - Pre-fix comparison binary: built from `95c4283` (the commit reviewed in IT1) with `git archive` into the scratch directory.
-- Repositories: created under the scratch directory only, never inside `D:\Git`. Commits in scenario repositories use fixed identities; commit trees for octopus merges were built with `git commit-tree`.
+- Repositories: created under the scratch directory only, never inside `<lab>`. Commits in scenario repositories use fixed identities; commit trees for octopus merges were built with `git commit-tree`.
 - Test suite at HEAD: `cargo test --release --offline` passes (all test binaries green).
 - Tags: **[run]** = reproduced by running the binary (or git, where stated); **[read]** = reading only.
 - Severity: **bug** = wrong output, panic or broken contract, reproduced; **risk** = divergence or a case that needs a decision; **nit** = cosmetic or small.

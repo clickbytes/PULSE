@@ -1,5 +1,7 @@
 # Review of commit 16a6e98 (SH3)
 
+**Status: record** of 2026-12-16 · not updated
+
 Scope: commit 16a6e98, "Main window after the prototype: rail icons, breadcrumbs, a sectioned Explorer, and a Relations graph of the selected record". Reviewed in a `git archive 16a6e98` export (scratchpad `r3`); the shared tree was not touched and nothing was committed.
 
 Tags: `[run]` = reproduced by a scratch test in the export (not added to the tree); `[read]` = from the code, not run.

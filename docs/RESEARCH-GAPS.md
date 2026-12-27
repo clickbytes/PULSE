@@ -1,5 +1,7 @@
 # Research workflow gaps
 
+**Status: record** of 2026-12-18 · not updated
+
 ## Status after the 18 December implementation
 
 The original observations below describe earlier builds. The [delivery log](RESEARCH-ITERATION.md) records the interventions. The [acceptance matrix and dated checkpoints](TRACEABILITY.md) distinguish local results from unresolved field tests.

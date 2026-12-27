@@ -1,12 +1,14 @@
 # Review CLOSE1: iteration 3 code changes
 
+**Status: record** of 2026-12-15 · not updated
+
 Independent review of the code changes since `iter/it2-m2-ui`, read from the committed diff
 `git diff iter/it2-m2-ui..HEAD -- src ui/src` (HEAD `07bb1a5`). The uncommitted working-tree edits
 (`src/state.rs`, `tests/review.rs`, `ui/tests/async_view.rs`) are not reviewed.
 
 Method. Code read at HEAD. Probes were run in a scratch copy of HEAD (`git archive`), never in the
 repository and never on the fixtures:
-`C:\Users\ppotepa\AppData\Local\Temp\claude\s\643139544036\scratchpad\close1\`. The probes are
+`<scratch>\close1\`. The probes are
 `tests/close1_git.rs` (batch reader), and `close1_probe` modules appended to `ui/src/control.rs`
 and `ui/src/lib.rs`. They are not part of the repository.
 

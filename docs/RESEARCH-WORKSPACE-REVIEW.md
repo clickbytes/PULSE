@@ -1,5 +1,7 @@
 # Research Workspace review
 
+**Status: record** of 2026-12-18 · not updated
+
 ## What to check
 
 Use the bundled `half-life-3` history on `main`. The [keyboard walkthrough](UI-WALKTHROUGH.md#current-record-document-route) describes the keys. The checks below deliberately keep a queue selection and a different document open.

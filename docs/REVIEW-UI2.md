@@ -1,12 +1,14 @@
 # Code review UI2: the window (ui/src, ui/tests), committed version
 
+**Status: record** of 2026-12-15 · not updated
+
 Reviewer: independent pass over the committed window, read-only with respect to `ui/` (Sonnet is still editing the working tree; nothing in `ui/` was changed).
 
 ## Scope and method
 
 - Snapshot: HEAD `f1f7499` (after T7, `5e87762`). The first read of this pass was of an older commit (before T7); the diff against it was read too, and the findings below refer to the current HEAD only.
 - Read: `ui/src/lib.rs`, `ui/src/panels.rs`, `ui/src/theme.rs`, `ui/src/main.rs`, `ui/tests/walkthrough.rs`, `ui/tests/support.rs`, `ui/tests/persist.rs` (the layout and state tests), and `docs/UI-WALKTHROUGH.md`. `egui_extras` 0.38.1 and `epaint` 0.38.1 read from the cargo registry where needed.
-- Run: the committed tree exported to a scratch copy (`git archive HEAD`) and built there with its own target directory. `cargo test -p pulse-ui --test walkthrough`: 7 of 7 pass. A probe file, `ui/tests/r2_probe.rs`, was added in the scratch copy only (11 probes, R01 to R11). The probe file is `C:/Users/ppotepa/AppData/Local/Temp/claude/s/643139544036/scratchpad/ui-r2/full/ui/tests/r2_probe.rs`.
+- Run: the committed tree exported to a scratch copy (`git archive HEAD`) and built there with its own target directory. `cargo test -p pulse-ui --test walkthrough`: 7 of 7 pass. A probe file, `ui/tests/r2_probe.rs`, was added in the scratch copy only (11 probes, R01 to R11). The probe file is `<scratch>/ui-r2/full/ui/tests/r2_probe.rs`.
 - Tags: **[run]** = reproduced by running; **[read]** = reading only.
 - Severity: **bug** = wrong output, crash or a broken contract, reproduced; **risk** = divergence, a silent failure, or a latent problem; **nit** = small or cosmetic.
 

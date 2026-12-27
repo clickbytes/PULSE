@@ -1,5 +1,7 @@
 # Code review IT4: fixes for the IT3 findings, and the new code
 
+**Status: record** of 2026-12-15 · not updated
+
 Fourth pass. It checks the fixes for `REVIEW-IT3.md` (S1 to S7 and S10) by running them, and reviews the new statement-edit classes in `since` and the new `Batch::check_line` and `Git::is_toplevel`.
 
 ## Scope and method
