@@ -19,6 +19,9 @@ const AFTER: f32 = 8.0;
 pub(super) const TEXT: f32 = 12.0;
 const STEPS: f64 = 5.0;
 const DENSE_POINTS: usize = 80;
+/// In a dense plot a marker nearer than this to the one before it of its kind is not painted: it
+/// would cover it, and every marker costs time in every frame.
+const APART: f32 = 1.0;
 
 fn inks() -> [Color32; 3] {
     [theme::BLUE(), theme::TEXT_2(), theme::TEXT_3()]
@@ -211,10 +214,18 @@ fn lines(ui: &Ui, axes: &Axes, plot: &Plot<'_>, frame: Rect) {
         } else {
             painter.add(Shape::line(path, stroke));
         }
+        // The last marker painted within the limit and the last one over it.
+        let mut last: [Option<Pos2>; 2] = [None; 2];
         for (i, at) in points {
             let chosen = plot.chosen == Some(i);
             let over = plot.over.get(i).copied().unwrap_or(false);
-            let radius = match (chosen, plot.xs.len() > DENSE_POINTS, ring) {
+            let dense = plot.xs.len() > DENSE_POINTS;
+            let before = &mut last[usize::from(over)];
+            if dense && !chosen && before.is_some_and(|before| before.distance(at) < APART) {
+                continue;
+            }
+            *before = Some(at);
+            let radius = match (chosen, dense, ring) {
                 (true, _, _) => 7.0,
                 (false, true, _) => 2.5,
                 (false, false, true) => 7.0,
@@ -322,11 +333,13 @@ fn description(plot: &Plot<'_>) -> String {
 /// focus, Home and End to the ends; a click moves it to the point that was clicked.
 fn cursor(ui: &Ui, plot: &Plot<'_>, response: &Response, clicked: Option<usize>) -> Option<usize> {
     let id = response.id.with("cursor");
+    let stored = ui.data(|data| data.get_temp::<usize>(id)).or(plot.chosen);
+    // Most frames have no cursor to place, and then the points are not put in order.
+    if stored.is_none() && clicked.is_none() && !response.has_focus() {
+        return None;
+    }
     let order = placed(plot.xs);
-    let mut at = ui
-        .data(|data| data.get_temp::<usize>(id))
-        .or(plot.chosen)
-        .and_then(|i| order.iter().position(|point| *point == i));
+    let mut at = stored.and_then(|i| order.iter().position(|point| *point == i));
     if response.has_focus() {
         ui.memory_mut(|memory| {
             let arrows = egui::EventFilter {
@@ -366,9 +379,9 @@ pub(super) fn draw(ui: &mut Ui, plot: &Plot<'_>) -> Plotted {
     let (frame, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     let id = ui.make_persistent_id(("plot", plot.name));
     // A drawing without points has nothing to go through and takes no Tab stop.
-    let sense = match placed(plot.xs).is_empty() {
-        true => Sense::hover(),
-        false => Sense::click(),
+    let sense = match plot.xs.iter().any(|x| x.is_finite()) {
+        true => Sense::click(),
+        false => Sense::hover(),
     };
     let response = ui.interact(frame, id, sense);
     let response = crate::widgets::reveal_focus(response);
