@@ -4,6 +4,7 @@ use super::{
     *,
 };
 use pulse::{
+    command::{ExperimentFocus, Location},
     rules::{Grid, Method, SampleInput},
     solution::experiment::{history::HistoryProjection, Experiment},
     verification::Task,
@@ -41,7 +42,7 @@ pub(super) struct ViewRow {
     pub points: usize,
     pub of: Option<usize>,
     pub over: usize,
-    /// The largest difference PULSE calculates in the view.
+    /// The largest difference PULSE calculates in the view, with its sign for a budget.
     pub largest: f64,
     /// The point it is at, when it is over the limit.
     pub largest_at: Option<String>,
@@ -144,8 +145,8 @@ impl Unconfirmed {
                 "Za tezą przemawia tylko jeden wynik, więc nic go osobno nie potwierdza.",
             ),
             Self::SameAsDisagreeing => l.t(
-                "The supporting and the disagreeing results use the same input data, so they are not separate confirmations.",
-                "Wyniki za i przeciw korzystają z tych samych danych, więc nie są osobnymi potwierdzeniami.",
+                "Each supporting result uses the same input data as a disagreeing one, so they are not separate confirmations.",
+                "Każdy wynik za tezą korzysta z tych samych danych co któryś wynik przeciw, więc nie są osobnymi potwierdzeniami.",
             ),
             Self::SameData => l.t(
                 "The supporting results use the same input data, so they are not separate confirmations.",
@@ -251,7 +252,15 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
                     .unwrap_or(view.coverage.samples),
                 of: view.coverage.grid_points_declared,
                 over: view.exceedances.len(),
-                largest: view.max_abs,
+                largest: match evaluation.method {
+                    Method::ExpV1 => view.max_abs,
+                    Method::BudgetV1 => view
+                        .ids
+                        .iter()
+                        .filter_map(|id| evaluation.samples.get(id))
+                        .map(|sample| sample.value)
+                        .fold(f64::NEG_INFINITY, f64::max),
+                },
                 largest_at: view
                     .ids
                     .iter()
@@ -323,6 +332,8 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
 #[derive(Debug)]
 pub(super) struct Drawing {
     pub xs: Vec<f64>,
+    /// The point at each x.
+    pub ids: Vec<String>,
     /// View and its value at each x; `NaN` where the view does not hold the point. The view with
     /// most points first.
     pub lines: Vec<(String, Vec<f64>)>,
@@ -349,6 +360,7 @@ pub(super) fn drawing(w: &SolutionView, key: &ClaimKey) -> Option<Drawing> {
     views.sort_by_key(|(_, view)| std::cmp::Reverse(view.ids.len()));
     Some(Drawing {
         xs: places.iter().map(|(_, s)| *s).collect(),
+        ids: places.iter().map(|(id, _)| (*id).clone()).collect(),
         over: places
             .iter()
             .map(|(id, _)| e.samples[*id].exceeds)

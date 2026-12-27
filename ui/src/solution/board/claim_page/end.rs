@@ -1,5 +1,6 @@
 //! The end part of the claim page: the records it names and the notes on where facts come from.
 use super::{
+    super::page_sections::section as part,
     sections,
     text::{self, CALCULATED, DESCRIBED},
     view::Out,
@@ -113,12 +114,20 @@ pub(super) fn show(
     named: &[String],
     out: &mut Out,
 ) {
-    section(ui, style, "", l.t("References", "Odnośniki"), |ui| {
+    let title = l.t("References", "Odnośniki");
+    part(ui, title, crate::icons::Icon::Relations);
+    section(ui, style, "", title, |ui| {
         let shown = widgets::page(ui, l, "claim-mentions", named.len());
         let entries = entries(l, w, s, named, shown);
+        let hints: Vec<_> = entries
+            .iter()
+            .map(|entry| text::hint(l, s, &entry.target))
+            .collect();
         let items: Vec<_> = entries
             .iter()
-            .map(|entry| Reference {
+            .zip(&hints)
+            .map(|(entry, hint)| Reference {
+                hover: hint,
                 code: &entry.code,
                 name: &entry.name,
                 about: &entry.about,

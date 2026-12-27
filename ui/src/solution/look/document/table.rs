@@ -6,6 +6,7 @@ use eframe::egui::{Galley, Stroke};
 use std::sync::Arc;
 
 /// A table whose every row opens something. Returns the row that was opened.
+#[cfg(test)]
 pub(in crate::solution) fn table(
     ui: &mut Ui,
     style: &Style,

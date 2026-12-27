@@ -7,10 +7,16 @@ use super::{
 };
 use crate::solution::look::{
     self,
-    document::{bare, equation, figure, table, Caption, Figure, Style},
+    document::{bare, equation, figure, table_opening, Caption, Figure, Style},
     table::{Cell, Column},
     ButtonStyle, Ink,
 };
+
+/// The words of a file without the full stop they may end with, before a comma or a stop.
+fn unstopped(words: &str) -> &str {
+    let words = words.trim_end();
+    words.strip_suffix('.').unwrap_or(words)
+}
 
 /// How much of the grid a view holds.
 pub(super) fn coverage(l: Lang, points: usize, of: Option<usize>) -> String {
@@ -24,12 +30,14 @@ pub(super) fn coverage(l: Lang, points: usize, of: Option<usize>) -> String {
     }
 }
 
-/// The largest difference of a view, without a sign: it is a size.
+/// The value of a view nearest to breaking the rule. A difference in either direction is a size,
+/// so it has no sign; time over a budget keeps it, because under the budget is not over it.
 fn largest(method: Method, value: f64, limit: f64) -> String {
-    figures::against(method, value, limit)
-        .0
-        .trim_start_matches('+')
-        .to_owned()
+    let words = figures::against(method, value, limit).0;
+    match method {
+        Method::ExpV1 => words.trim_start_matches('+').to_owned(),
+        Method::BudgetV1 => words,
+    }
 }
 
 pub(super) fn says(
@@ -40,17 +48,26 @@ pub(super) fn says(
     s: &Summary,
     links: &mut Links,
 ) {
-    let mut draw = |ui: &mut Ui, text: Text| text.draw(ui, style, key, s, links);
+    let mut draw = |ui: &mut Ui, text: Text| text.draw(ui, style, l, key, s, links);
     let exact = format!(
         "{} “{}”",
         l.t("The exact words are:", "Dokładne słowa:"),
         s.statement
     );
     draw(ui, Text::new().say(exact));
+    let unread = matches!(s.history, History::Unavailable(_));
     let scope = match &s.scope {
         Some(scope) => Text::new()
-            .say(format!("{} {scope}.", l.t("It applies to:", "Dotyczy:")))
+            .say(format!(
+                "{} {}.",
+                l.t("It applies to:", "Dotyczy:"),
+                unstopped(scope)
+            ))
             .note(DESCRIBED),
+        None if unread => Text::new().say(l.t(
+            "The history file, which may say where it applies, could not be read.",
+            "Nie udało się odczytać pliku historii, który może mówić, gdzie obowiązuje.",
+        )),
         None => Text::new().say(l.t(
             "Where it applies is not written down separately from the wording above.",
             "Gdzie obowiązuje, nie zapisano osobno, poza treścią powyżej.",
@@ -117,8 +134,9 @@ pub(super) fn says(
             false => "",
         };
         let words = format!(
-            "{} {revision}{current}: {scope}, {} {from}.",
+            "{} {revision}{current}: {}, {} {from}.",
             l.t("Claim version", "Wersja tezy"),
+            unstopped(scope),
             l.t("since step", "od etapu")
         );
         draw(ui, Text::new().say(words).note(DESCRIBED));
@@ -134,7 +152,7 @@ pub(super) fn tested(
     links: &mut Links,
 ) {
     let rule = versions::criterion(l, s.method, s.threshold);
-    Text::new().say(rule).draw(ui, style, key, s, links);
+    Text::new().say(rule).draw(ui, style, l, key, s, links);
     equation(ui, style, s.method.formula(), "1");
     let set = format!(
         "{} {} {} {}.",
@@ -143,12 +161,12 @@ pub(super) fn tested(
         l.t("is set in", "jest zapisana w"),
         s.contract_file
     );
-    Text::new().say(set).draw(ui, style, key, s, links);
+    Text::new().say(set).draw(ui, style, l, key, s, links);
     let assumed = l.t(
         "Assumptions are not written down: the experiment file has no field for them.",
         "Założeń nie zapisano: plik eksperymentu nie ma na nie pola.",
     );
-    Text::new().say(assumed).draw(ui, style, key, s, links);
+    Text::new().say(assumed).draw(ui, style, l, key, s, links);
 }
 
 /// One row of the table of results, in words.
@@ -200,7 +218,13 @@ fn rows(l: Lang, s: &Summary) -> Vec<Row> {
         .filter(|view| !s.findings.iter().any(|finding| finding.view == view.name))
         .map(|view| {
             let name = format!("{} {}", l.t("View", "Widok"), view.name);
-            let says = l.t("No result written down", "Nie zapisano wyniku");
+            let says = match s.history {
+                History::Unavailable(_) => l.t(
+                    "The history file could not be read",
+                    "Nie udało się odczytać pliku historii",
+                ),
+                _ => l.t("No result written down", "Nie zapisano wyniku"),
+            };
             row(name, view, says.to_owned(), None, None)
         });
     found.chain(rest).collect()
@@ -211,12 +235,16 @@ fn results_table(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out
     if rows.is_empty() {
         return;
     }
+    // The numbers of the table are PULSE's; which result bears on the claim is the file's.
     let caption = match s.findings.is_empty() {
         false => format!(
             "{} {} {}",
             l.t("Results that bear on version", "Wyniki dotyczące wersji"),
             s.revision,
-            l.t("of the claim.", "tezy.")
+            l.t(
+                "of the claim, as the history file names them; the numbers are PULSE's.",
+                "tezy, tak jak nazywa je plik historii; liczby wylicza PULSE."
+            )
         ),
         true => l
             .t(
@@ -228,14 +256,20 @@ fn results_table(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out
     let of = Figure {
         label: l.t("Table 1.", "Tabela 1."),
         caption: &caption,
-        note: (!s.findings.is_empty()).then_some(DESCRIBED),
+        note: Some(CALCULATED),
         place: Caption::Above,
     };
     let column = |title, right| Column { title, right };
     let columns = [
         column(l.t("Result", "Wynik"), false),
         column(l.t("Points", "Punkty"), true),
-        column(l.t("Largest difference", "Największa różnica"), true),
+        column(
+            match s.method {
+                Method::ExpV1 => l.t("Largest difference", "Największa różnica"),
+                Method::BudgetV1 => l.t("Highest latency minus budget", "Najwyżej ponad budżet"),
+            },
+            true,
+        ),
         column(l.t("Limit", "Granica"), true),
         column(l.t("It says", "Ocena"), false),
     ];
@@ -256,13 +290,23 @@ fn results_table(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out
             ]
         })
         .collect();
-    let picked = figure(ui, style, &of, |ui| table(ui, style, &columns, &cells));
+    let opens = |at: usize| rows[at].finding.is_some();
+    let picked = figure(ui, style, &of, |ui| {
+        table_opening(ui, style, &columns, &cells, opens)
+    });
     if let Some(finding) = picked.and_then(|at| rows[at].finding.clone()) {
         out.row = Some(finding);
     }
 }
 
-fn drawing_figure(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, drawn: &Drawing) {
+/// The drawing, and the point picked in it with the id that takes the focus back.
+fn drawing_figure(
+    ui: &mut Ui,
+    style: &Style,
+    l: Lang,
+    s: &Summary,
+    drawn: &Drawing,
+) -> Option<(usize, egui::Id)> {
     let mut caption = String::new();
     if let [(id, _)] = s.over.as_slice() {
         caption = format!(
@@ -310,7 +354,7 @@ fn drawing_figure(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, drawn: &Draw
         "Różnica od exp(s) w każdym punkcie",
     );
     figure(ui, style, &of, |ui| {
-        bare(
+        let plotted = bare(
             ui,
             &look::Plot {
                 name,
@@ -323,7 +367,29 @@ fn drawing_figure(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, drawn: &Draw
                 chosen: None,
             },
         );
-    });
+        plotted.picked.map(|at| (at, plotted.response.id))
+    })
+}
+
+/// The page of a point, in the widest view that holds it.
+fn point_page(s: &Summary, drawn: &Drawing, at: usize) -> Option<Page> {
+    let view = drawn
+        .lines
+        .iter()
+        .find(|(_, values)| values.get(at).is_some_and(|value| !value.is_nan()))?;
+    Some(Page::Workspace(
+        PageKind::Data,
+        Location {
+            node: s.node.clone(),
+            experiment: Some(ExperimentFocus {
+                id: s.experiment.clone(),
+                view: view.0.clone(),
+                sample: Some(drawn.ids.get(at)?.clone()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    ))
 }
 
 /// Points over the limit, the first three by name.
@@ -409,7 +475,7 @@ pub(super) fn balance(
                 );
                 Text::new()
                     .say(none)
-                    .draw(ui, style, key, s, &mut out.links);
+                    .draw(ui, style, l, key, s, &mut out.links);
             }
         }
     }
@@ -425,22 +491,29 @@ pub(super) fn balance(
             .say(l.t("Result", "Wynik"))
             .link(&relation.finding, text::finding(&relation.finding))
             .say(format!(
-                "{does}: {}. {} {}, {} {}, {}.",
-                relation.qualification,
+                "{does}: {}. {} {}, {} {}.",
+                unstopped(&relation.qualification),
                 l.t("Run", "Przebieg"),
                 finding.run,
                 l.t("view", "widok"),
-                finding.view,
-                coverage(l, finding.points, finding.of)
+                finding.view
             ))
             .note(DESCRIBED)
-            .draw(ui, style, key, s, &mut out.links);
+            .say(format!(
+                "{} {}.",
+                l.t("That view holds", "Ten widok zawiera"),
+                coverage(l, finding.points, finding.of)
+            ))
+            .note(CALCULATED)
+            .draw(ui, style, l, key, s, &mut out.links);
     }
     if let Some(drawn) = drawn {
-        drawing_figure(ui, style, l, s, drawn);
+        if let Some((at, id)) = drawing_figure(ui, style, l, s, drawn) {
+            out.point = point_page(s, drawn, at).map(|page| (page, id));
+        }
     }
     for said in over_the_limit(l, s) {
-        said.draw(ui, style, key, s, &mut out.links);
+        said.draw(ui, style, l, key, s, &mut out.links);
     }
     look::row::tools(ui, |ui| {
         for view in &s.views {
@@ -454,7 +527,7 @@ pub(super) fn balance(
     });
     Text::new()
         .say(local_checks(l, s))
-        .draw(ui, style, key, s, &mut out.links);
+        .draw(ui, style, l, key, s, &mut out.links);
 }
 
 pub(super) fn limits(
@@ -465,7 +538,7 @@ pub(super) fn limits(
     s: &Summary,
     links: &mut Links,
 ) {
-    let mut draw = |ui: &mut Ui, text: Text| text.draw(ui, style, key, s, links);
+    let mut draw = |ui: &mut Ui, text: Text| text.draw(ui, style, l, key, s, links);
     for (status, step, finding) in &s.older {
         let words = format!("{}.", problems::older_words(l, status, step, finding));
         draw(ui, Text::new().say(words).note(DESCRIBED));
@@ -475,7 +548,10 @@ pub(super) fn limits(
             "No separate confirmation yet.",
             "Brak niezależnego potwierdzenia.",
         );
-        draw(ui, Text::new().lead(none).say(reason.text(l)));
+        draw(
+            ui,
+            Text::new().lead(none).say(reason.text(l)).note(DESCRIBED),
+        );
     }
     let rests = Text::new()
         .say(l.t("It rests on data set", "Opiera się na zbiorze danych"))
@@ -532,17 +608,26 @@ pub(super) fn uses(
             Some(found) => said.link(target, text::document(found)),
             None => said.say(target.as_str()),
         };
-        let mut said = said.join(format!(": {qualification}."));
+        let mut said = said
+            .join(format!(": {}.", unstopped(qualification)))
+            .note(DESCRIBED);
+        // That no record is here is what PULSE found, not what the history file says.
         if record(w, &s.node, target).is_none() {
             said = said.say(l.t("No record of it.", "Brak jego zapisu."));
         }
-        said.note(DESCRIBED).draw(ui, style, key, s, links);
+        said.draw(ui, style, l, key, s, links);
     }
     let words = match named.len() {
         0 => l
             .t(
                 "No record of this project names the claim.",
                 "Żaden zapis tego projektu nie wymienia tezy.",
+            )
+            .to_owned(),
+        1 => l
+            .t(
+                "One record of this project names the claim. It is listed under References.",
+                "Jeden zapis tego projektu wymienia tezę. Jest wymieniony w Odnośnikach.",
             )
             .to_owned(),
         n => format!(
@@ -557,5 +642,5 @@ pub(super) fn uses(
             )
         ),
     };
-    Text::new().say(words).draw(ui, style, key, s, links);
+    Text::new().say(words).draw(ui, style, l, key, s, links);
 }

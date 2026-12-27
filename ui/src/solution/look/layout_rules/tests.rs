@@ -370,9 +370,8 @@ fn more_than(limits: &Limits, found: &[(&'static str, Violation)]) -> Vec<String
     more
 }
 
-/// What the trial claim page still breaks: the four codes in the list of references are links of
-/// 20 points that stand in no sentence (`document/lists.rs`).
-const CLAIM_LIMITS: &Limits = &[("page", Rule::Target, 4)];
+/// The trial claim page breaks no rule.
+const CLAIM_LIMITS: &Limits = &[];
 
 #[test]
 fn the_trial_claim_page_breaks_no_more_than_it_did_in_the_readable_theme() {

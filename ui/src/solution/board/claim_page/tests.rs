@@ -142,7 +142,10 @@ fn claim_name_is_matched_as_a_whole_word() {
 
 /// The window on the claim page, wide enough for the strip to stand on one line.
 fn claim_window() -> Harness<'static, PulseApp> {
-    let w = demo();
+    window_on(demo())
+}
+
+fn window_on(w: Workspace) -> Harness<'static, PulseApp> {
     let key = ClaimKey::new(&w.view.experiments["seed-grid"]);
     let mut app = PulseApp::new(None);
     let studio = &mut app.model.solution;
@@ -199,9 +202,14 @@ fn the_parts_of_the_page_follow_the_mockup_order() {
             "For and against",
             "Limits",
             "Where it is used",
+            "References",
         ]
     );
-    let tops: Vec<_> = parts.iter().map(|part| heading(&h, part).top()).collect();
+    // The references stand beside the text in a window this wide.
+    let tops: Vec<_> = parts[..5]
+        .iter()
+        .map(|part| heading(&h, part).top())
+        .collect();
     assert!(tops.is_sorted(), "{tops:?}");
 }
 
@@ -267,7 +275,7 @@ fn page_of(s: Summary, l: Lang, width: f32) -> Harness<'static, ()> {
         .build_ui(move |ui| {
             let named = mentions(&w, &s.node, &s.alias);
             let drawn = drawing(&w, &key);
-            view::page(ui, l, &w, &key, &s, &named, drawn.as_ref());
+            view::page(ui, l, &w, &key, &s, &named, drawn.as_ref(), |_| {});
         });
     h.run();
     h
@@ -292,7 +300,7 @@ fn the_summary_says_only_what_the_records_hold() {
         text,
         "Summary. PULSE calculates that point S013 is over the limit (+0.34% against 0.2%). \
          Result F-057 disagrees. The only supporting result, F-042, covers 9 of 17 grid points. \
-         The supporting and the disagreeing results use the same input data, so they are not \
+         Each supporting result uses the same input data as a disagreeing one, so they are not \
          separate confirmations."
     );
     let key = ClaimKey::new(&w.view.experiments["synapse-budget"]);
@@ -411,4 +419,180 @@ fn back_from_a_result_returns_to_the_link_in_the_sentence() {
         h.run();
         assert!(link(&h, at).1, "link {at} has not the focus again");
     }
+}
+
+/// The demo holds no record that names the claim, so these are written into it.
+#[test]
+fn records_that_name_the_claim_are_references_with_a_card_and_pages() {
+    let mut w = demo();
+    for n in 0..45 {
+        let id = format!("notes/N-{n:02}.md");
+        let document = pulse::solution::Document {
+            node: "seed".into(),
+            repo: "seed-data".into(),
+            path: id.clone(),
+            id: id.clone(),
+            kind: "markdown".into(),
+            fields: Default::default(),
+            raw: "It rests on C-017.".into(),
+            links: Default::default(),
+            measurement: None,
+        };
+        w.view
+            .documents
+            .insert(format!("demo/seed/seed-data/{id}"), document);
+    }
+    let mut h = window_on(w);
+    let link = egui::accesskit::Role::Link;
+    h.get_by_role_and_label(link, "notes/N-39.md");
+    assert!(h.query_by_role_and_label(link, "notes/N-40.md").is_none());
+    h.get_by_label("1 / 2");
+    h.get_by_role_and_label(link, "notes/N-00.md").focus();
+    h.run_steps(60);
+    h.get_by_role_and_label(link, "Open this page");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(8);
+    h.get_by_label("Next").focus();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    h.get_by_label("2 / 2");
+    h.get_by_role_and_label(link, "notes/N-44.md");
+    assert!(h.query_by_role_and_label(link, "notes/N-00.md").is_none());
+}
+
+#[test]
+fn quick_look_opens_from_a_link_in_a_sentence() {
+    let mut h = claim_window();
+    let link = egui::accesskit::Role::Link;
+    h.query_all_by_role_and_label(link, "F-057")
+        .find(|node| node.rect().left() > 300.0 && node.rect().right() < 2200.0 - 315.0)
+        .expect("the link in the summary")
+        .focus();
+    h.run_steps(60);
+    // The card offers it; then the preview of the result is open beside the page.
+    h.get_by_role_and_label(link, "Quick look").click();
+    h.run_steps(8);
+    assert!(h
+        .query_all_by_role_and_label(link, "Quick look")
+        .next()
+        .is_none());
+    assert!(h.query_all_by_label("Quick look").next().is_some());
+    assert!(h.query_all_by_label_contains("Summary.").next().is_some());
+}
+
+#[test]
+fn back_from_a_result_returns_to_the_row_of_the_table() {
+    let mut h = claim_window();
+    // A row of the table is a link named by its cells.
+    let row = |h: &Harness<'static, PulseApp>| {
+        h.query_all_by_label_contains("F-057 \u{b7} ")
+            .next()
+            .map(|node| node.is_focused())
+    };
+    h.query_all_by_label_contains("F-057 \u{b7} ")
+        .next()
+        .expect("the row")
+        .focus();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    assert!(h.query_all_by_label_contains("Summary.").next().is_none());
+    h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowLeft);
+    h.run();
+    assert_eq!(row(&h), Some(true));
+}
+
+/// The window as the program draws it, on the claim page: the harness alone puts 8 px around a ui.
+/// It is tall, so that the whole page is in sight.
+fn whole_window(width: f32) -> Harness<'static, PulseApp> {
+    let w = demo();
+    let key = ClaimKey::new(&w.view.experiments["seed-grid"]);
+    let mut app = PulseApp::new(None);
+    let studio = &mut app.model.solution;
+    studio.active = true;
+    studio.install(Box::new(w), false);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(width, 3600.0))
+        .with_step_dt(1.0 / 60.0)
+        .with_max_steps(20)
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, app: &mut PulseApp| {
+                let rect = ui.ctx().content_rect();
+                let mut window = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+                window.set_clip_rect(rect);
+                app.draw(&mut window);
+            },
+            app,
+        );
+    testkit::settle(&mut h);
+    let workbench = &mut h.state_mut().model.solution.workbench;
+    workbench.open(Page::Claim(key), None);
+    h.run();
+    h
+}
+
+#[test]
+fn the_claim_page_of_the_window_breaks_no_rule_in_the_readable_theme() {
+    use crate::solution::look::layout_rules::{check, keyboard};
+    crate::theme::with_local(crate::theme::readable(), || {
+        // The mockup's windows, with both side panels open.
+        for width in [1440.0, 1920.0] {
+            let mut h = whole_window(width);
+            // The room of the pages: between the two sides, under the tabs, over the bottom panel.
+            let page = egui::Rect::from_min_max(
+                egui::pos2(364.0, 72.0),
+                egui::pos2(width - 320.0, 3600.0 - 260.0),
+            );
+            let title = heading(&h, &claim_of(&demo(), "seed-grid").statement);
+            assert!(
+                title.left() > page.left() && title.right() < page.right(),
+                "{width}: {title:?}"
+            );
+            let mut found = check(&h, page);
+            found.extend(keyboard(&mut h));
+            let found: Vec<_> = found
+                .iter()
+                .filter(|violation| page.contains(violation.rect.center()))
+                .map(ToString::to_string)
+                .collect();
+            assert!(found.is_empty(), "width {width}\n{}", found.join("\n"));
+        }
+    });
+}
+
+/// With the margin of a document alone, the references have room beside the text at 1920.
+#[test]
+fn the_references_stand_beside_the_text_at_1920() {
+    crate::theme::with_local(crate::theme::readable(), || {
+        for (width, beside) in [(1440.0, false), (1920.0, true)] {
+            let h = whole_window(width);
+            let text = heading(&h, "What it says");
+            let references = heading(&h, "References");
+            assert_eq!(
+                references.left() > text.left() + 700.0,
+                beside,
+                "{width}: {references:?} {text:?}"
+            );
+        }
+    });
+}
+
+/// The drawing is walked with the arrows; Enter opens the page of the point, and back returns to it.
+#[test]
+fn a_point_of_the_drawing_opens_its_page_and_back_returns() {
+    let mut h = claim_window();
+    let name = "Difference from exp(s) at each point";
+    let drawing = egui::accesskit::Role::Slider;
+    h.get_by_role_and_label(drawing, name).focus();
+    h.run();
+    h.key_press(egui::Key::ArrowRight);
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run_steps(8);
+    assert!(h.query_all_by_label_contains("Summary.").next().is_none());
+    h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowLeft);
+    h.run_steps(8);
+    assert!(h.get_by_role_and_label(drawing, name).is_focused());
 }

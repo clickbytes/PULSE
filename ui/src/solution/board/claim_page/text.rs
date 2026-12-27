@@ -17,6 +17,41 @@ pub(super) fn document(key: &str) -> String {
 }
 pub(super) const DATA: &str = "data";
 
+/// What the record a link names is to the claim.
+pub(super) fn hint(l: Lang, s: &Summary, words: &str) -> String {
+    match words.split_once(':') {
+        Some(("f", code)) => {
+            let role = s
+                .findings
+                .iter()
+                .find(|finding| finding.relation.finding == code)
+                .map(|finding| finding.relation.role.as_str());
+            let says = match role {
+                Some("supports") => l.t("Result, supports the claim", "Wynik, wspiera tezę"),
+                Some("challenges") => l.t(
+                    "Result, disagrees with the claim",
+                    "Wynik, nie zgadza się z tezą",
+                ),
+                _ => l.t("Result", "Wynik"),
+            };
+            says.to_owned()
+        }
+        Some(("r", record)) => {
+            let id = record.rsplit('/').next().unwrap_or(record);
+            match s
+                .tests
+                .iter()
+                .any(|(target, _, _)| id.starts_with(target.as_str()))
+            {
+                true => l.t("Record, the claim tests it", "Zapis, teza go sprawdza"),
+                false => l.t("Record of this project", "Zapis tego projektu"),
+            }
+            .to_owned()
+        }
+        _ => l.t("Data set of the claim", "Zbiór danych tezy").to_owned(),
+    }
+}
+
 pub(super) fn target(key: &ClaimKey, s: &Summary, words: &str) -> TreeTarget {
     match words.split_once(':') {
         Some(("f", code)) => TreeTarget::Finding(key.clone(), code.to_owned()),
@@ -107,17 +142,34 @@ impl Text {
         }
     }
 
-    pub fn draw(&self, ui: &mut Ui, style: &Style, key: &ClaimKey, s: &Summary, links: &mut Links) {
-        let pieces: Vec<_> = self
+    pub fn draw(
+        &self,
+        ui: &mut Ui,
+        style: &Style,
+        l: Lang,
+        key: &ClaimKey,
+        s: &Summary,
+        links: &mut Links,
+    ) {
+        let hints: Vec<_> = self
             .0
             .iter()
             .map(|part| match part {
+                Part::Link(_, to) => hint(l, s, to),
+                _ => String::new(),
+            })
+            .collect();
+        let pieces: Vec<_> = self
+            .0
+            .iter()
+            .zip(&hints)
+            .map(|(part, hint)| match part {
                 Part::Strong(words) => Piece::Strong(words),
                 Part::Words(words) => Piece::Text(words),
                 Part::Link(label, to) => Piece::Reference {
                     label,
                     target: to,
-                    hover: "",
+                    hover: hint,
                 },
                 Part::Note(mark) => Piece::Note(mark),
             })

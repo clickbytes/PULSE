@@ -50,6 +50,12 @@ pub(in crate::solution) struct TrustItem<'a> {
     pub acts: bool,
 }
 
+/// Words that the name of a row already says are not said again by a part that lies over it. A row
+/// that takes a click says its parts.
+fn unsaid(item: &TrustItem<'_>, words: &str) -> bool {
+    item.acts || !item.label.contains(words)
+}
+
 pub(in crate::solution) fn trust_item(ui: &mut Ui, item: &TrustItem<'_>) -> Response {
     let width = ui.available_width();
     let indent = SIGN_BOX + GAP;
@@ -122,12 +128,16 @@ pub(in crate::solution) fn trust_item(ui: &mut Ui, item: &TrustItem<'_>) -> Resp
             ui.painter().galley(at.min, value, value_color);
             at
         };
-        say(ui, response.id.with("value"), at, item.value);
+        if unsaid(item, item.value) {
+            say(ui, response.id.with("value"), at, item.value);
+        }
     }
     if let Some(note) = note {
         let at = Rect::from_min_size(pos2(left, bottom + ROW_GAP), note.size());
         ui.painter().galley(at.min, note, theme::TEXT_3());
-        say(ui, response.id.with("note"), at, item.note);
+        if unsaid(item, item.note) {
+            say(ui, response.id.with("note"), at, item.note);
+        }
     }
     if let Some(origin) = &item.badge {
         badge(

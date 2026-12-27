@@ -6,7 +6,7 @@ use super::{
     text::{self, Links, Text, CALCULATED, DESCRIBED},
     *,
 };
-use crate::icons::{self, Icon};
+use crate::icons::Icon;
 use crate::solution::look::{
     self,
     document::{beside_level, document_with_end, section, title, State, Style, Title},
@@ -24,6 +24,8 @@ pub(super) struct Out {
     pub pages: Vec<(Page, egui::Response)>,
     /// The finding picked in the table, which gives no response of its own.
     pub row: Option<String>,
+    /// The page of the point picked in the drawing, and the id of the drawing.
+    pub point: Option<(Page, egui::Id)>,
     pub draft: bool,
 }
 
@@ -50,11 +52,20 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
         || drawing(w, key),
     );
     let drawn = drawn.as_ref().as_ref();
-    let out = page(ui, l, w, key, &s, &named, drawn);
+    let out = page(ui, l, w, key, &s, &named, drawn, |ui| {
+        trust::section(
+            b,
+            ui,
+            &TreeTarget::Claim(key.clone()),
+            trust::Room::Document,
+        );
+    });
     apply(b, ui, &s, out)
 }
 
-/// The whole page from the summary of the claim; what was picked on it comes back.
+/// The whole page from the summary of the claim; what was picked on it comes back. `after` is
+/// drawn in the column of the text, under its last section.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn page(
     ui: &mut Ui,
     l: Lang,
@@ -63,13 +74,20 @@ pub(super) fn page(
     s: &Summary,
     named: &[String],
     drawn: Option<&Drawing>,
+    after: impl FnOnce(&mut Ui),
 ) -> Out {
+    let usual = ui.spacing().item_spacing;
     let (mut out, end) = document_with_end(
         ui,
         &Style::default(),
         |ui| {
             let mut out = Out::default();
             body(ui, l, w, key, s, named, drawn, &mut out);
+            // What is not written as a document keeps the gaps of the window.
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing = usual;
+                after(ui);
+            });
             out
         },
         |ui, style| {
@@ -109,6 +127,9 @@ fn apply(b: &mut Board<'_>, ui: &mut Ui, s: &Summary, out: Out) -> Picked {
             }
         }
     }
+    if let Some(point) = out.point {
+        b.page_out = Some(point);
+    }
     for (page, response) in out.pages {
         if response.clicked() {
             b.page_out = Some((page, response.id));
@@ -135,7 +156,7 @@ fn body(
     header(ui, &style, l, s, out);
     tools(ui, l, w, key, s, out);
     beside_level(ui);
-    summary_text(l, s).draw(ui, &style, key, s, &mut out.links);
+    summary_text(l, s).draw(ui, &style, l, key, s, &mut out.links);
 
     let mut chapter = |ui: &mut Ui,
                        number: &str,
@@ -182,16 +203,50 @@ fn header(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out) {
             l.t("current since step", "obowiązuje od etapu")
         )
     });
-    let (words, ink) = match &s.step {
+    let described = (
+        DESCRIBED,
+        l.t(
+            "Only described: written in the history file",
+            "Tylko opisane: zapisane w pliku historii",
+        ),
+    );
+    let supported = s
+        .findings
+        .iter()
+        .any(|finding| finding.relation.role == "supports");
+    let (words, ink, note) = match &s.step {
+        // The head does not say results support the claim when the page lists none that does.
+        Some(step) if step.status == "Supported" && !supported => (
+            l.t(
+                "The history file calls it supported",
+                "Plik historii nazywa ją wspartą",
+            )
+            .to_owned(),
+            Ink::Muted,
+            Some(described),
+        ),
         Some(step) => (
             versions::status_word(l, &step.status, s.disagrees()).to_owned(),
             status_ink(&step.status, s.disagrees()),
+            Some(described),
         ),
-        None => (
-            l.t("No status written down", "Nie zapisano stanu")
+        None => match s.history {
+            History::Unavailable(_) => (
+                l.t(
+                    "The history file could not be read",
+                    "Nie udało się odczytać pliku historii",
+                )
                 .to_owned(),
-            Ink::Muted,
-        ),
+                Ink::Amber,
+                None,
+            ),
+            _ => (
+                l.t("No status written down", "Nie zapisano stanu")
+                    .to_owned(),
+                Ink::Muted,
+                None,
+            ),
+        },
     };
     let sign = match ink {
         Ink::Rose => Sign::Warning,
@@ -207,6 +262,7 @@ fn header(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out) {
             words: &words,
             ink,
             sign,
+            note,
         }),
     };
     title(ui, style, &head, |ui| {
@@ -227,38 +283,43 @@ fn header(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out) {
     }
 }
 
-/// The quiet actions, under the head.
+/// The quiet actions, under the head: words alone, so that they start where the text starts and
+/// the four of them stand on one line.
 fn tools(ui: &mut Ui, l: Lang, w: &SolutionView, key: &ClaimKey, s: &Summary, out: &mut Out) {
-    let mut actions: Vec<(Icon, String, Page)> = Vec::new();
+    let mut actions: Vec<(String, Page)> = Vec::new();
     if let Some(previous) = s.previous {
         let words = format!(
             "{} {previous}",
             l.t("Compare with version", "Porównaj z wersją")
         );
-        actions.push((Icon::Branch, words, Page::ClaimCompare(key.clone())));
+        actions.push((words, Page::ClaimCompare(key.clone())));
     }
     if let Some(experiment) = key.resolve(w) {
         if s.history != History::Missing {
             let words = l.t("History of this claim", "Historia tej tezy");
             let page = Page::Workspace(PageKind::History, versions::location(experiment));
-            actions.push((Icon::Clock, words.to_owned(), page));
+            actions.push((words.to_owned(), page));
         }
         let words = l.t("Where is this used?", "Gdzie to jest użyte?");
         let page = Page::Workspace(PageKind::Graph, versions::location(experiment));
-        actions.push((icons::Icon::Network, words.to_owned(), page));
+        actions.push((words.to_owned(), page));
     }
     if let Some(page) = versions::consequences(w, key) {
         let words = l.t("What if I narrow the claim?", "Co, jeśli zawężę tezę?");
-        actions.push((Icon::Conflicts, words.to_owned(), page));
+        actions.push((words.to_owned(), page));
     }
+    // A line of buttons is as high as they are; a row takes the height it starts with from
+    // the room around it.
+    let control = std::mem::take(&mut ui.spacing_mut().interact_size.y);
     ui.horizontal_wrapped(|ui| {
-        let gap = Style::px(Style::default().small_gap);
-        ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
-        for (icon, words, page) in actions {
-            let response = look::button_with_icon(ui, icon, &words, ButtonStyle::Plain);
+        let gap = Style::px(theme::space::L());
+        ui.spacing_mut().item_spacing = egui::vec2(gap, Style::px(theme::space::XS()));
+        for (words, page) in actions {
+            let response = look::button(ui, &words, ButtonStyle::Link);
             out.pages.push((page, response));
         }
     });
+    ui.spacing_mut().interact_size.y = control;
 }
 
 /// What the records say about the claim, in sentences. A fact that is missing makes no sentence
@@ -361,8 +422,10 @@ pub(super) fn summary_text(l: Lang, s: &Summary) -> Text {
             text = text
                 .say(l.t("The only supporting result,", "Jedyny wynik za tezą,"))
                 .link(code, text::finding(code))
-                .join(format!(", {} {covers}.", l.t("covers", "obejmuje")))
-                .note(DESCRIBED);
+                .join(",")
+                .note(DESCRIBED)
+                .say(format!("{} {covers}.", l.t("covers", "obejmuje")))
+                .note(CALCULATED);
         }
         _ => {
             let codes = codes(&supports);
@@ -374,7 +437,7 @@ pub(super) fn summary_text(l: Lang, s: &Summary) -> Text {
         }
     }
     if let Some(reason) = s.no_separate {
-        text = text.say(reason.text(l));
+        text = text.say(reason.text(l)).note(DESCRIBED);
     }
     text
 }
