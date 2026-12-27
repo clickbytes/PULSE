@@ -313,7 +313,7 @@ fn a_chosen_row_is_scrolled_into_view_with_its_explanation() {
         h.run();
         h.run();
         let link = h.get_by_label("Open the exact place").rect();
-        let status = h.get_by_label_contains("your files are not changed").rect();
+        let status = h.get_by_label("2 of 2 folders found").rect();
         assert!(link.bottom() <= status.top(), "step {step}: {link:?}");
     }
 }

@@ -117,6 +117,10 @@ pub(in crate::solution) fn item(ui: &mut Ui, item: &Item<'_>, look: Look, room: 
         egui::Role::Label
     };
     response.widget_info(|| WidgetInfo::labeled(role, enabled, item.text));
+    if !item.hint.is_empty() {
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_description(item.hint));
+    }
     match (cut, item.hint.is_empty()) {
         (true, false) => response.on_hover_text(format!("{} · {}", item.text, item.hint)),
         (true, true) => response.on_hover_text(item.text),

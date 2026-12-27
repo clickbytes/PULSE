@@ -365,7 +365,10 @@ fn command_palette_controls_split_and_panels() {
     h.get_by_label("Missing or broken information · 5");
     h.get_by_label("By topic");
     h.get_by_label("2 of 2 folders found");
-    h.get_by_label_contains("Lab checks:");
+    // The lab's checks are said by the tab of their results, not by the status bar.
+    let checks = h.get_by_label("Panel tab · Check results");
+    let said = checks.accesskit_node().description().unwrap_or_default();
+    assert!(said.contains("Lab checks:"), "{said}");
 }
 
 #[test]

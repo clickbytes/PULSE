@@ -474,6 +474,10 @@ pub struct Controls {
     /// A small icon button in the head of a panel or a group of pages, and one in the top bar.
     pub tool: f32,
     pub bar_tool: f32,
+    /// The box that opens the commands, in the top bar.
+    pub command: f32,
+    /// A tab of the bottom panel.
+    pub panel_tab: f32,
 }
 
 impl Default for Controls {
@@ -502,6 +506,8 @@ impl Default for Controls {
             field: 0.0,
             tool: 22.0,
             bar_tool: 26.0,
+            command: 24.0,
+            panel_tab: 35.0,
         }
     }
 }

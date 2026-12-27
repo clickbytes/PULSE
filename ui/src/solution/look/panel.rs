@@ -8,7 +8,10 @@ use eframe::egui::{pos2, vec2, Rect};
 #[cfg(test)]
 mod tests;
 
-pub(in crate::solution) const HEAD: f32 = 35.0;
+/// The height of a row of tabs.
+fn row() -> f32 {
+    theme::with(|t| t.controls.panel_tab)
+}
 const PAD_LEFT: f32 = 14.0;
 const PAD_RIGHT: f32 = 8.0;
 const GAP: f32 = 2.0;
@@ -54,23 +57,24 @@ pub(in crate::solution) fn head<R>(
     } else {
         widths
     };
+    let row_height = row();
     let mut places = Vec::with_capacity(widths.len());
     let (mut x, mut row) = (0.0, 0);
     for tab_width in &widths {
         if x > 0.0 && x + tab_width > room + 0.5 {
             (x, row) = (0.0, row + 1);
         }
-        places.push((x, row as f32 * HEAD));
+        places.push((x, row as f32 * row_height));
         x += tab_width + GAP;
     }
-    let height = HEAD * (row + 1) as f32;
+    let height = row_height * (row + 1) as f32;
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     line_below(ui, rect);
     let mut clicked = None;
     for (index, ((tab, (x, y)), tab_width)) in tabs.iter().zip(places).zip(widths).enumerate() {
         let at = Rect::from_min_size(
             pos2(rect.left() + PAD_LEFT + x, rect.top() + y),
-            vec2(tab_width, HEAD),
+            vec2(tab_width, row_height),
         );
         if show_tab(ui, at, index, tab).clicked() {
             clicked = Some(index);
@@ -78,7 +82,7 @@ pub(in crate::solution) fn head<R>(
     }
     let first = Rect::from_min_max(
         pos2(rect.left() + PAD_LEFT, rect.top()),
-        pos2(rect.right() - PAD_RIGHT, rect.top() + HEAD),
+        pos2(rect.right() - PAD_RIGHT, rect.top() + row_height),
     );
     let (_, out) = at_end(ui, first, "panel-tools", |ui| {
         ui.spacing_mut().item_spacing.x = GAP;
@@ -150,7 +154,12 @@ fn show_tab(ui: &mut Ui, rect: Rect, index: usize, tab: &Tab<'_>) -> Response {
     response
         .widget_info(|| WidgetInfo::selected(egui::Role::Button, enabled, tab.active, tab.name));
     if !tab.hint.is_empty() {
-        response.on_hover_text(tab.hint)
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_description(tab.hint));
+        match cut {
+            true => response.on_hover_text(format!("{} · {}", tab.label, tab.hint)),
+            false => response.on_hover_text(tab.hint),
+        }
     } else if cut {
         response.on_hover_text(tab.label)
     } else {

@@ -220,7 +220,7 @@ fn snapshot_workbench_project_unmapped() {
 fn snapshot_workbench_followups() {
     let mut h = demo();
     palette(&mut h, "Experiments side by side");
-    expect(&mut h, "example");
+    expect(&mut h, "Example · simulated activity");
     capture_workbench(&mut h, "workbench_followups_1440");
 }
 

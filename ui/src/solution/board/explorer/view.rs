@@ -410,11 +410,17 @@ impl State {
         // The rows of the panel touch; each part keeps its own distance from the edges.
         ui.spacing_mut().item_spacing.y = 0.0;
         let (lab, chosen) = stack::head(ui, |ui| {
-            let lab = stack::line(ui, NAME_LINE, |ui| {
+            // Where egui's buttons stand higher, the name is one of them; 0 leaves one low line.
+            let high = crate::theme::with(|t| t.controls.field.min(t.controls.dense));
+            let lab = stack::line(ui, NAME_LINE.max(high), |ui| {
                 let name = egui::RichText::new(lab_title)
                     .font(crate::solution::look::font(NAME, true))
                     .color(crate::theme::TEXT());
-                ui.add(egui::Button::new(name).frame(false))
+                ui.add(
+                    egui::Button::new(name)
+                        .frame(false)
+                        .min_size(egui::vec2(0.0, high)),
+                )
             })
             .accessible_name(l.t("Open lab overview", "Otwórz przegląd laboratorium"));
             // The name is one low line: it is clicked on the least target.

@@ -197,6 +197,7 @@ pub(in crate::solution) fn document<R>(
     let room = ui.available_width();
     let sheet = sheet(style, room);
     let at = ui.cursor().min + vec2(sheet.left, margin);
+    super::breadcrumb::text_starts_at(ui, at.x);
     let mut text = column(ui, at, sheet.text, Style::px(style.gap));
     let inner = add(&mut text);
     let used = text.min_rect().bottom() + margin - ui.cursor().top();
@@ -230,6 +231,7 @@ pub(in crate::solution) fn document_with_end<T, E>(
     let room = ui.available_width();
     let sheet = sheet(style, room);
     let at = ui.cursor().min + vec2(sheet.left, margin);
+    super::breadcrumb::text_starts_at(ui, at.x);
     ui.data_mut(|data| data.remove::<f32>(level_id()));
     let mut main = column(ui, at, sheet.text, Style::px(style.gap));
     let first = text(&mut main);

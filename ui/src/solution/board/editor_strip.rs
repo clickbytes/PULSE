@@ -129,10 +129,15 @@ fn path(b: &Board<'_>, page: Option<&Page>) -> Option<String> {
     (steps.len() > 1).then(|| steps.join(" › "))
 }
 
-pub(super) fn path_line(ui: &mut Ui, b: &Board<'_>, page: Option<&Page>) {
-    if let Some(path) = path(b, page) {
-        breadcrumb::show(ui, &path);
-    }
+/// The path of the page and the page under it.
+pub(super) fn under_path(
+    ui: &mut Ui,
+    b: &mut Board<'_>,
+    page: Option<&Page>,
+    draw: impl FnOnce(&mut Ui, &mut Board<'_>),
+) {
+    let path = path(b, page);
+    breadcrumb::over(ui, path.as_deref(), |ui| draw(ui, b));
 }
 
 /// The head of the second page: its tab, its path and what can be done with the pane.
@@ -161,7 +166,10 @@ pub(super) fn split_head(ui: &mut Ui, b: &Board<'_>, split: &SplitPane) -> Optio
         },
         |_| {},
     );
-    path_line(ui, b, Some(&split.current));
+    // The second page is drawn after its buttons, so its path stands at the margin.
+    if let Some(path) = path(b, Some(&split.current)) {
+        breadcrumb::show(ui, &path, None);
+    }
     let mut action = None;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;

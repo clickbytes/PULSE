@@ -1,5 +1,8 @@
 use eframe::egui;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use pulse_ui::PulseApp;
 use std::{fs, path::Path, time::Duration};
 
@@ -46,12 +49,19 @@ fn workbench(width: f32) -> Window {
     h
 }
 
+/// The tab of the work says that a decision is waited for: its hint and its description.
+fn waits(h: &Window) -> bool {
+    let tab = h.get_by_label("Panel tab · AI at work");
+    let said = tab.accesskit_node().description();
+    said.as_deref() == Some("AI example · 1 awaiting your decision")
+}
+
 #[test]
 fn example_work_panel_opens_followups_and_retains_deferred_results() {
     let mut h = workbench(1440.);
     click(&mut h, "Panel tab · AI at work");
     h.get_by_label("1 needs your decision");
-    h.get_by_label("AI example · 1 awaiting your decision");
+    assert!(waits(&h));
     click(&mut h, "Compare the experiments");
     h.get_by_label("Tab · Experiments side by side");
     h.get_by_label("A · Measure S013 again");
@@ -62,11 +72,9 @@ fn example_work_panel_opens_followups_and_retains_deferred_results() {
     h.run();
     click(&mut h, "Save note and show proposal");
     h.get_by_label("C · Measure the baseline first");
-    assert!(h
-        .query_by_label("AI example · 1 awaiting your decision")
-        .is_none());
+    assert!(!waits(&h));
     click(&mut h, "Show example result for C");
-    h.get_by_label("AI example · 1 awaiting your decision");
+    assert!(waits(&h));
     click(&mut h, "Defer review");
     assert!(h
         .get_by_label("Reason for deferring the review")
@@ -80,9 +88,7 @@ fn example_work_panel_opens_followups_and_retains_deferred_results() {
     h.get_by_label("A · Measure S013 again");
     h.get_by_label("B · Measure the neighbouring points");
     h.get_by_label("C · Measure the baseline first");
-    assert!(h
-        .query_by_label("AI example · 1 awaiting your decision")
-        .is_none());
+    assert!(!waits(&h));
 
     click(&mut h, "Back");
     assert!(h.get_by_label("Compare the experiments").is_focused());
