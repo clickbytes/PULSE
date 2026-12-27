@@ -12,7 +12,7 @@ write one.
 | `plex` | Text family "IBM Plex Sans" and code family "IBM Plex Mono" (in `ui/assets/fonts/dev/`, debug builds only); `y_offset` 0.04, `mono_y_offset` 0.0. |
 | `compact` | Every text size 1 px smaller (body 12, caption 10, title 15); row 25, table row 27, band 27. |
 | `comfortable` | Body 14, the other text sizes 1 px larger; row 32, table row 35. |
-| `readable` | Layout only, no colours or fonts: the heights of controls (28, 36, 44, least 24), the document page (column 712, beside 280) and the panel insets on the spacing scale. Not active by default. |
+| `readable` | The readable theme of the mockup: its grey surfaces and text (violet stays the accent and the selection), neutral record kinds but the conflict, captions 12 at 500, section heads 17, code 12, the heights of controls (28, 36, 44, least 24), the document page (column 712, beside 280) and the panel insets on the spacing scale. Not active by default. |
 | `high-contrast` | Brighter `text_2` (#d8d9e0), `text_3` (#bcbec6, at least 7:1 on every surface), `line` and `line_strong`. |
 
 The fonts that are not bundled (Segoe UI, IBM Plex) only exist in a debug build; a release build

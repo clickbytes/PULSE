@@ -1,12 +1,9 @@
 //! A table of a document: a line above it, under its head and below it, none between columns.
 use super::super::common::fit;
-use super::super::table::{Cell, Column};
+use super::super::table::{lay, widest, Cell, Column, NARROWEST};
 use super::*;
 use eframe::egui::{Galley, Stroke};
 use std::sync::Arc;
-
-/// A column is not cut narrower than this; its words wrap.
-const NARROWEST: f32 = 40.0;
 
 /// Returns the row that was opened.
 pub(in crate::solution) fn table(
@@ -17,18 +14,10 @@ pub(in crate::solution) fn table(
 ) -> Option<usize> {
     let pad = Style::px(style.cell_pad.x);
     let room = ui.available_width();
-    let lay = |ui: &Ui, words: &str, strong: bool, color: Color32, width: f32| -> Arc<Galley> {
-        let mut job = LayoutJob::single_section(
-            paragraph::whole_codes(words).into_owned(),
-            TextFormat {
-                font_id: font(style.caption.size, strong),
-                line_height: Some(Style::px(style.caption.line).round()),
-                color,
-                ..Default::default()
-            },
-        );
-        job.wrap.max_width = width.max(0.0);
-        ui.fonts_mut(|fonts| fonts.layout_job(job))
+    let line_height = Some(Style::px(style.caption.line).round());
+    let lay = |ui: &Ui, words: &str, strong: bool, color: Color32, width: f32| {
+        let font = font(style.caption.size, strong);
+        lay(ui, words, font, line_height, color, width)
     };
     // Every column but the first and the last has its space on the right; the last has it on the
     // left, so that the first words and the last end at the edges of the text.
@@ -37,25 +26,20 @@ pub(in crate::solution) fn table(
         true => (pad, 0.0),
         false => (0.0, pad),
     };
-    let naturals: Vec<f32> = columns
-        .iter()
-        .enumerate()
-        .map(|(at, column)| {
-            let head = lay(ui, column.title, true, theme::TEXT_2(), f32::INFINITY)
-                .size()
-                .x;
-            let widest = rows
-                .iter()
-                .filter_map(|row| row.get(at))
-                .map(|cell| {
-                    lay(ui, cell.words, false, theme::TEXT_2(), f32::INFINITY)
-                        .size()
-                        .x
-                })
-                .fold(head, f32::max);
-            (widest + pad).ceil()
-        })
-        .collect();
+    let one_line = |words: &str, strong| {
+        lay(ui, words, strong, theme::TEXT_2(), f32::INFINITY)
+            .size()
+            .x
+    };
+    let naturals: Vec<f32> = widest(
+        columns,
+        rows,
+        |title| one_line(title, true),
+        |cell| one_line(cell.words, false),
+    )
+    .into_iter()
+    .map(|words| (words + pad).ceil())
+    .collect();
     let total: f32 = naturals.iter().sum();
     let widths = match total < room && total > 0.0 {
         true => naturals.iter().map(|w| w * room / total).collect(),
