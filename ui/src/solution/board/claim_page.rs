@@ -261,11 +261,13 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
                         .map(|sample| sample.value)
                         .fold(f64::NEG_INFINITY, f64::max),
                 },
+                // Only the points over the limit are looked up: this runs in every frame, and
+                // more than once.
                 largest_at: view
-                    .ids
+                    .exceedances
                     .iter()
+                    .filter_map(|at| view.ids.get(*at))
                     .filter_map(|id| Some((id, evaluation.samples.get(id)?)))
-                    .filter(|(_, sample)| sample.exceeds)
                     .max_by(|a, b| a.1.value.abs().total_cmp(&b.1.value.abs()))
                     .map(|(id, _)| id.clone()),
             })
