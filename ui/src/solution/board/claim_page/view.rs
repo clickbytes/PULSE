@@ -266,8 +266,21 @@ fn header(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out) {
         }),
     };
     title(ui, style, &head, |ui| {
+        if let Some(waiting) = &s.waiting {
+            let judge = look::button(ui, l.t("Judge", "Oceń"), ButtonStyle::Primary).on_hover_text(
+                format!(
+                    "{} {}",
+                    l.t(
+                        "A local check waits for your judgement: point",
+                        "Lokalne sprawdzenie czeka na twoją ocenę: punkt"
+                    ),
+                    waiting.sample
+                ),
+            );
+            out.pages.push((Page::Review(waiting.clone()), judge));
+        }
         let draft = l.t("Start a claim draft", "Zacznij szkic tezy");
-        out.draft |= look::button(ui, draft, ButtonStyle::Primary)
+        out.draft |= look::button(ui, draft, ButtonStyle::Outline)
             .on_hover_text(l.t(
                 "Opens the draft form. The published claim is not changed.",
                 "Otwiera formularz szkicu. Opublikowana teza się nie zmienia.",
@@ -286,27 +299,38 @@ fn header(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out) {
 /// The quiet actions, under the head: words alone, so that they start where the text starts and
 /// the four of them stand on one line.
 fn tools(ui: &mut Ui, l: Lang, w: &SolutionView, key: &ClaimKey, s: &Summary, out: &mut Out) {
-    let mut actions: Vec<(String, Page)> = Vec::new();
+    // The words of each action, what the pointer and a screen reader add, and where it leads.
+    let mut actions: Vec<(String, Option<String>, Page)> = Vec::new();
     if let Some(previous) = s.previous {
         let words = format!(
             "{} {previous}",
             l.t("Compare with version", "Porównaj z wersją")
         );
-        actions.push((words, Page::ClaimCompare(key.clone())));
+        actions.push((words, None, Page::ClaimCompare(key.clone())));
     }
     if let Some(experiment) = key.resolve(w) {
         if s.history != History::Missing {
             let words = l.t("History of this claim", "Historia tej tezy");
             let page = Page::Workspace(PageKind::History, versions::location(experiment));
-            actions.push((words.to_owned(), page));
+            let steps = (s.steps > 0).then(|| {
+                format!(
+                    "{} {}",
+                    l.t(
+                        "Steps listed in the history file:",
+                        "Etapy wymienione w pliku historii:"
+                    ),
+                    s.steps
+                )
+            });
+            actions.push((words.to_owned(), steps, page));
         }
         let words = l.t("Where is this used?", "Gdzie to jest użyte?");
         let page = Page::Workspace(PageKind::Graph, versions::location(experiment));
-        actions.push((words.to_owned(), page));
+        actions.push((words.to_owned(), None, page));
     }
     if let Some(page) = versions::consequences(w, key) {
         let words = l.t("What if I narrow the claim?", "Co, jeśli zawężę tezę?");
-        actions.push((words.to_owned(), page));
+        actions.push((words.to_owned(), None, page));
     }
     // A line of buttons is as high as they are; a row takes the height it starts with from
     // the room around it.
@@ -314,8 +338,13 @@ fn tools(ui: &mut Ui, l: Lang, w: &SolutionView, key: &ClaimKey, s: &Summary, ou
     ui.horizontal_wrapped(|ui| {
         let gap = Style::px(theme::space::L());
         ui.spacing_mut().item_spacing = egui::vec2(gap, Style::px(theme::space::XS()));
-        for (words, page) in actions {
-            let response = look::button(ui, &words, ButtonStyle::Link);
+        for (words, hint, page) in actions {
+            let mut response = look::button(ui, &words, ButtonStyle::Link);
+            if let Some(hint) = hint {
+                ui.ctx()
+                    .accesskit_node_builder(response.id, |node| node.set_description(&*hint));
+                response = response.on_hover_text(hint);
+            }
             out.pages.push((page, response));
         }
     });
@@ -439,5 +468,38 @@ pub(super) fn summary_text(l: Lang, s: &Summary) -> Text {
     if let Some(reason) = s.no_separate {
         text = text.say(reason.text(l)).note(DESCRIBED);
     }
-    text
+    text.say(judgement(l, s))
+}
+
+/// Whether anybody has judged this version, from the local check database.
+fn judgement(l: Lang, s: &Summary) -> String {
+    let revision = s.revision;
+    match s.judgements {
+        None => l
+            .t(
+                "No check database is open, so a judgement cannot be shown.",
+                "Nie otwarto bazy sprawdzeń, więc nie można pokazać oceny.",
+            )
+            .to_owned(),
+        Some(0) => match l.0 {
+            false => format!("Nobody has written down a judgement of version {revision}."),
+            true => format!("Nikt nie zapisał oceny wersji {revision}."),
+        },
+        Some(1) => match l.0 {
+            false => format!(
+                "One judgement of version {revision} is written down. It is about one point, not the whole claim."
+            ),
+            true => format!(
+                "Zapisano jedną ocenę wersji {revision}. Dotyczy jednego punktu, a nie całej tezy."
+            ),
+        },
+        Some(count) => match l.0 {
+            false => format!(
+                "Judgements of version {revision} written down: {count}. Each is about one point, not the whole claim."
+            ),
+            true => format!(
+                "Zapisane oceny wersji {revision}: {count}. Każda dotyczy jednego punktu, a nie całej tezy."
+            ),
+        },
+    }
 }

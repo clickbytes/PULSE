@@ -6,7 +6,10 @@ use super::{
     view::Out,
     *,
 };
-use crate::solution::look::document::{notes, references, section, Note, Reference, Style};
+use crate::solution::look::{
+    document::{notes, references, section, Note, Reference, Style},
+    view_pane,
+};
 
 /// A record in the list of references, in words.
 struct Entry {
@@ -37,7 +40,11 @@ fn of_results(l: Lang, s: &Summary) -> impl Iterator<Item = Entry> + '_ {
             None => String::new(),
         };
         Entry {
-            name: format!("{} {}.", l.t("Result, view", "Wynik, widok"), finding.view),
+            name: format!(
+                "{} {}.",
+                l.t("Result from the set of points", "Wynik z zestawu punktów"),
+                sections::quoted(l, &finding.view)
+            ),
             about,
             target: text::finding(&code),
             code,
@@ -139,8 +146,9 @@ pub(super) fn show(
                 out.links.push((text::target(key, s, &entry.target), link));
             }
         }
-        // The fingerprints of the data file and of the sources it was read from.
-        ui.scope(|ui| {
+        // The fingerprints of the data file and of the sources it was read from, on demand.
+        let folded = l.t("Files and fingerprints", "Pliki i odciski");
+        view_pane::show_words_folded(ui, "claim-fingerprints", folded, None, false, |ui| {
             let gap = Style::px(style.small_gap);
             ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
             identifier(ui, "SHA-256", &s.dataset_sha256);
