@@ -63,7 +63,7 @@ def slug(heading):
 
 
 def anchors(text):
-    seen, out = {}, set()
+    seen, out = {}, set(re.findall(r'<a id="([^"]+)"', text))
     for heading in re.findall(r"^#+\s+(.*)$", without_code(text), re.M):
         name = slug(heading)
         again = seen.get(name, 0)

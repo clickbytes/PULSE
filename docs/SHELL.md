@@ -1,6 +1,6 @@
 # The main window: start dialog and docked shell
 
-**Status: plan** · done: S1, S1b, S2, S3; left: S4 and S6 done in part, S5 not done; this window is to be replaced by the one-window work ([#33](https://github.com/ppotepa/PULSE/issues/33)).
+**Status: plan** · done: S1, S1b, S2, S3; left: S4 and S6 done in part, S5 not done; this window is to be replaced by the one-window work ([#33](https://github.com/clickbytes/PULSE/issues/33)).
 
 Written 2026-12-16. Slice 1 (the project list and the start dialog) was reviewed in [REVIEW-SHELL1.md](REVIEW-SHELL1.md). S2 and S3 gave the activity rail, the four-region default layout, the region toggles, and the Explorer with the projects and the records of the open project. After the owner's screenshot of the prototype (16a6e98):
 - the rail has drawn icons, and a breadcrumb strip sits over the dock;

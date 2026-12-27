@@ -24,7 +24,7 @@ class Documents(unittest.TestCase):
         return list(docs.problems(self.root, GROUPS))
 
     def test_documents_in_order_give_no_problem(self):
-        self.write("docs/ONE.md", f"# One\n\n{CURRENT}\n\nSee [two](TWO.md#a-part) and [here](#later).\n\n## Later\n")
+        self.write("docs/ONE.md", f"# One\n\n{CURRENT}\n\nSee [two](TWO.md#a-part), [here](#later) and [there](#old).\n\n<a id=\"old\"></a>\n\n## Later\n")
         self.write("docs/TWO.md", "# Dwa\n\n**Stan: zapis** z 2026-12-15 · nieaktualizowany\n\n## A part\n")
         self.write("docs/PLAN.md", "# Plan\n\n**Status: plan** · done: a; left: b\n")
         self.assertEqual(self.found(), [])

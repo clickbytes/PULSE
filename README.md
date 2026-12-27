@@ -47,7 +47,7 @@ cargo run -p pulse --release -- inbox <repo>
 - **The claim page is a document** made of the records alone. A fact that is not written down makes no sentence, or the page says that it is not written down.
 - **A plain repository** of records opens in a window with a queue, an inspector, evidence and history ([keyboard walkthrough](docs/UI-WALKTHROUGH.md)).
 - **The same repository in the look of the lab window** is in progress and off by default. Set `PULSE_NEW_FRAME=1` to try it.
-- **Two looks.** The window starts in the grey theme "Readable". The violet theme can be chosen on the Setup page (the gear in the lab window), and the choice is kept.
+- **Two looks.** The window starts in the grey theme "Readable". The violet theme can be chosen in Settings (the gear), under "Appearance", and the choice is kept.
 - **Agents** can read and drive the window through the [control channel](docs/CONTROL-CHANNEL.md), which is off by default.
 
 Local sample checks, assessments and handoffs are written to a SQLite database that you choose. PULSE does not publish research or submit work to a network provider. It writes files when you ask: the window state, solution and mapping files, snapshots, draft claims and, with `--control`, a token file, `control.port`, `control.log` and screenshots.

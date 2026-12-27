@@ -6,7 +6,7 @@ How the window is laid out and driven today. The look is in [THEME.md](THEME.md)
 
 ## Two windows
 
-`pulse-ui` has two faces until [#33](https://github.com/ppotepa/PULSE/issues/33) is done:
+`pulse-ui` has two faces until [#33](https://github.com/clickbytes/PULSE/issues/33) is done:
 
 - **The lab window** (workbench), for a lab file: `pulse-ui <lab.solution.json> --map <map.json>`, or Ctrl+Shift+O from a repository.
 - **The repository window**, for a git repository of records: `pulse-ui <repository>`. It is the older docked window ([SHELL.md](SHELL.md), [ARCHITECTURE.md](ARCHITECTURE.md#as-built-iterations-1-to-3)). With `PULSE_NEW_FRAME=1` it is drawn in the frame of the lab window instead, with Records on the left, Queue and History at the bottom and Details on the right.
@@ -47,7 +47,7 @@ Start, Lab overview, Project, Claim, Record, Object details, Finding, Run, Measu
 
 ## Intended, not built
 
-The first specification also asked for the following. None of it is in the window; what is being worked on is in the [issues](https://github.com/ppotepa/PULSE/issues).
+The first specification also asked for the following. None of it is in the window; what is being worked on is in the [issues](https://github.com/clickbytes/PULSE/issues).
 
 - A header with an HQ / lab switcher, connection freshness and voice.
 - LINKZ, a Dev perspective with files and terminal, extensions, widgets, Ctrl+1 to Ctrl+4 for perspectives.

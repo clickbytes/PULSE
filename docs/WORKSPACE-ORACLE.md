@@ -2,15 +2,15 @@
 
 **Status: record** of 2026-12-15 · not updated
 
-Scope: an independent check of `pulse workspace D:/Git --no-status` (Task 3). The oracle is
+Scope: an independent check of `pulse workspace <lab> --no-status` (Task 3). The oracle is
 `tools/oracle_workspace.py` (Python stdlib, `py -3 -B`). It shares no code with the Rust crate.
 No file under `src/` or `tests/` was edited.
 
 ## Method
 
 1. Submodule list: `git config -z --blob HEAD:.gitmodules --get-regexp "^submodule\..*\.path$"` in
-   D:/Git. The name between `submodule.` and `.path` is kept whole, so names with spaces survive.
-2. Pin: `git ls-tree -z HEAD -- <path>` in D:/Git; the entry must have type `commit`.
+   <lab>. The name between `submodule.` and `.path` is kept whole, so names with spaces survive.
+2. Pin: `git ls-tree -z HEAD -- <path>` in <lab>; the entry must have type `commit`.
 3. Checked out: `<path>/.git` exists. HEAD: `git -C <path> rev-parse HEAD`.
 4. Classification, in this order:
    - no `<path>/.git` → `not checked out`
@@ -22,11 +22,11 @@ No file under `src/` or `tests/` was edited.
    - otherwise → `diverged from pin`, `commits_between` null. The oracle also records both
      one-sided counts (`head_only_commits`, `pin_only_commits`) for these rows.
 5. Only local reads are made. Nothing is fetched. Every git call runs as `git -c safe.directory=* -C <dir>`.
-6. Run: `py -3 -B tools/oracle_workspace.py D:/Git` prints `{"rows", "counts", "root"}`.
+6. Run: `py -3 -B tools/oracle_workspace.py <lab>` prints `{"rows", "counts", "root"}`.
    `--compare <file>` compares the four fields (`state`, `commits_between`, `pinned`, `head`) row
    by row and the counts against a saved `pulse workspace` JSON. It exits 1 when anything differs.
 
-Inputs: the D:/Git HEAD at `2da1fce` (`.gitmodules` as committed). `src/workspace.rs` is clean
+Inputs: the <lab> HEAD at `2da1fce` (`.gitmodules` as committed). `src/workspace.rs` is clean
 against `b9ca5f4`. The release binary `target/release/pulse.exe` was last written at 14:51:34
 with uncommitted `src/main.rs`, `src/lib.rs` and new `src/inbox.rs` from another session, which
 do not touch the workspace path. Its output was the same on two runs. The oracle output was the
@@ -83,9 +83,9 @@ zero on both sides.
 
 ## Reproduce
 
-    py -3 -B tools/oracle_workspace.py D:/Git > <scratch>/ws_oracle.json
-    ./target/release/pulse.exe workspace D:/Git --no-status > <scratch>/ws_rust.json
-    py -3 -B tools/oracle_workspace.py D:/Git --compare <scratch>/ws_rust.json
+    py -3 -B tools/oracle_workspace.py <lab> > <scratch>/ws_oracle.json
+    ./target/release/pulse.exe workspace <lab> --no-status > <scratch>/ws_rust.json
+    py -3 -B tools/oracle_workspace.py <lab> --compare <scratch>/ws_rust.json
 
 Expected: `differing_row_count` 0, `counts_differing` empty, `rows_compared` 47 (run on 2026-12-15 in iteration 3; the first run gave 5, see above).
 

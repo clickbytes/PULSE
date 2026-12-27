@@ -1,4 +1,4 @@
-# Recommended implementation boundaries
+# Architecture, as built and as intended
 
 **Status: current** · checked against the code 2026-12-27. The section "As built" describes the program; "Recommended boundaries" is the advice it started from.
 

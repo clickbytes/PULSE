@@ -23,7 +23,7 @@ seconds). Core has no GUI dependency, so the compile graph of `cargo test` is un
 `cargo test -p pulse-ui`: 1 smoke test passes (0.03-0.14 s), no GPU. `cargo clippy -p pulse-ui
 --all-targets -- -D warnings` clean; `cargo fmt -p pulse-ui` applied.
 
-Window: `target/release/pulse-ui.exe D:\Git\origins\half-life-3` stayed running for 6 s (process
+Window: `target/release/pulse-ui.exe <lab>\origins\half-life-3` stayed running for 6 s (process
 present in `tasklist`, empty stdout/stderr), then was killed. Nothing was seen on screen.
 
 ## What failed and how it was fixed
