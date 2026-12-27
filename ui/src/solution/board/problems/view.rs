@@ -184,7 +184,12 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
         if focus {
             state.head = None;
         }
-        heading(ui, l, family, list.len(), focus, family == Family::Record);
+        // Where a row comes from is said once for its list, in its head when there is room. A
+        // mark stands only on the few rows that differ from the rest.
+        let origin = Origins::of(&list);
+        let said = origin.sentence(l);
+        let first = family == Family::Record;
+        let in_head = heading(ui, l, family, list.len(), said, focus, first);
         if total == 0 {
             look::stack::words(ui, |ui| {
                 ui.label(match family {
@@ -203,6 +208,9 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
                 ui.weak(l.t("None for this project", "Brak dla tego projektu"))
             });
         }
+        if let Some(words) = said.filter(|_| !in_head) {
+            look::stack::words(ui, |ui| ui.weak(words));
+        }
         let pager = ("problems", family);
         if let Some(rank) = list
             .iter()
@@ -211,7 +219,8 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
             widgets::show_item(ui, pager, rank);
         }
         for row in &list[widgets::page(ui, l, pager, list.len())] {
-            let moved = ui.push_id(&row.id, |ui| draw_row(b, ui, row, &mut state));
+            let marked = origin == Origins::Few && row.declared;
+            let moved = ui.push_id(&row.id, |ui| draw_row(b, ui, row, marked, &mut state));
             step = step.or(moved.inner.map(|by| (row.id.clone(), by)));
         }
     }
@@ -251,7 +260,16 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui) {
     ui.data_mut(|data| data.insert_temp(key, state));
 }
 
-fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize, focus: bool, first: bool) {
+/// Returns whether `note` stands in the head, at its right end.
+fn heading(
+    ui: &mut Ui,
+    l: Lang,
+    family: Family,
+    count: usize,
+    note: Option<&str>,
+    focus: bool,
+    first: bool,
+) -> bool {
     let (label, hint) = match family {
         Family::Record => (
             l.t(
@@ -299,14 +317,38 @@ fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize, focus: bool, firs
         egui::pos2(right + 18.0, rect.center().y),
         egui::vec2(20.0, 16.0),
     );
-    ui.painter().rect_filled(badge, 8.0, ink.ground());
+    let (ground, words) = if look::quiet() {
+        (theme::LINE(), theme::TEXT_2())
+    } else {
+        (ink.ground(), ink.color())
+    };
+    ui.painter().rect_filled(badge, 8.0, ground);
     ui.painter().text(
         badge.center(),
         egui::Align2::CENTER_CENTER,
         count,
         look::font(10.0, true),
-        ink.color(),
+        words,
     );
+    let mut said = false;
+    if let Some(note) = note {
+        let galley =
+            ui.painter()
+                .layout_no_wrap(note.to_owned(), look::font(12.0, false), theme::TEXT_3());
+        let at = egui::Rect::from_min_size(
+            egui::pos2(
+                rect.right() - 12.0 - galley.size().x,
+                rect.center().y - galley.size().y / 2.0,
+            ),
+            galley.size(),
+        );
+        if at.left() >= badge.right() + 12.0 {
+            ui.painter().galley(at.min, galley, theme::TEXT_3());
+            ui.interact(at, response.id.with("origin"), egui::Sense::hover())
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, note));
+            said = true;
+        }
+    }
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &name));
     look::ring(ui, &response, 0);
     let response = widgets::reveal_focus(response);
@@ -315,10 +357,60 @@ fn heading(ui: &mut Ui, l: Lang, family: Family, count: usize, focus: bool, firs
         response.scroll_to_me(None);
     }
     response.on_hover_text(hint);
+    said
+}
+
+/// How many rows of one list rest on what is only described.
+#[derive(Clone, Copy, PartialEq)]
+enum Origins {
+    None,
+    /// Half of the rows or fewer: each of them carries a mark.
+    Few,
+    Most,
+    All,
+}
+
+impl Origins {
+    fn of(list: &[&Row]) -> Self {
+        match list.iter().filter(|row| row.declared).count() {
+            0 => Self::None,
+            n if n == list.len() => Self::All,
+            n if 2 * n <= list.len() => Self::Few,
+            _ => Self::Most,
+        }
+    }
+
+    /// What is said for the list. It claims nothing about a row that is not only described.
+    fn sentence(self, l: Lang) -> Option<&'static str> {
+        match self {
+            Self::None | Self::Few => None,
+            Self::All => Some(l.t(
+                "All only described, not run by PULSE",
+                "Wszystkie tylko opisane, nieuruchomione przez PULSE",
+            )),
+            Self::Most => Some(l.t(
+                "Some only described, not run by PULSE: a chosen line says which",
+                "Część tylko opisana, nieuruchomiona przez PULSE: mówi to wybrany wiersz",
+            )),
+        }
+    }
+}
+
+fn described_only(l: Lang) -> &'static str {
+    l.t(
+        "Only described: PULSE has not run it.",
+        "Tylko opisane: PULSE tego nie uruchomił.",
+    )
 }
 
 /// Returns how far the arrow keys asked to move from this row.
-fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -> Option<isize> {
+fn draw_row(
+    b: &mut Board<'_>,
+    ui: &mut Ui,
+    row: &Row,
+    marked: bool,
+    state: &mut PanelState,
+) -> Option<isize> {
     let l = b.l;
     let selected = state.chosen.as_ref() == Some(&row.id);
     let (sign, ink) = match row.family {
@@ -346,7 +438,7 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
                             ink,
                             message: &row.title,
                             place: &row.detail,
-                            badge: row.declared.then(|| Badge {
+                            badge: marked.then(|| Badge {
                                 words: l.t("only described", "tylko opisane"),
                                 kind: look::Origin::Declared,
                             }),
@@ -361,6 +453,11 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
             response
         })
         .inner;
+    if row.declared {
+        // A screen reader hears it on the row itself, marked or not.
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_description(described_only(l)));
+    }
     let returned = state.opened.as_ref().is_some_and(|(id, page)| {
         *id == row.id
             && b.restore_utility
@@ -429,6 +526,9 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
         // The row is one line; the chosen one shows the whole sentence.
         if !row.detail.is_empty() {
             ui.weak(&row.detail);
+        }
+        if row.declared {
+            ui.weak(described_only(l));
         }
         ui.horizontal_wrapped(|ui| {
             let label = l.t("Open the exact place", "Otwórz dokładne miejsce");

@@ -317,3 +317,26 @@ fn a_chosen_row_is_scrolled_into_view_with_its_explanation() {
         assert!(link.bottom() <= status.top(), "step {step}: {link:?}");
     }
 }
+
+/// That something is only described is said once for a list, on the chosen row and to a screen
+/// reader, and never as a mark on every line.
+#[test]
+fn only_described_is_said_once_and_on_the_row_it_holds_for() {
+    const ONE: &str = "Only described: PULSE has not run it.";
+    let mut h = seed(1440.);
+    needs_attention(&mut h);
+    assert!(has(&h, "only described, not run by PULSE"));
+    let described = |h: &Window, row: &str| {
+        let node = control(h, row);
+        let said = node.accesskit_node().description();
+        said.as_deref() == Some(ONE)
+    };
+    assert!(described(&h, HYPOTHESIS));
+    assert!(!described(
+        &h,
+        "has one value; repeats are not written down"
+    ));
+    control(&h, HYPOTHESIS).click();
+    h.run();
+    assert!(h.query_by_label(ONE).is_some());
+}
