@@ -37,6 +37,7 @@
     "title": { "size": 17.0 },
     "mono": { "size": 12.0 }
   },
+  "marks": { "quiet": true },
   "controls": {
     "compact": 28.0,
     "control": 36.0,

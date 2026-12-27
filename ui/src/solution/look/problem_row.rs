@@ -79,9 +79,15 @@ pub(in crate::solution) fn problem_row(ui: &mut Ui, row: &ProblemRow<'_>) -> Res
         }
     };
     let place_left = message.right() + GAP;
-    let place_width = (right - place_left).min(width_of(ui, row.place, mono(PLACE)) + 0.5);
+    let place_width = (right - place_left).min(width_of(ui, row.place, record_font(PLACE)) + 0.5);
     if !row.place.is_empty() {
-        let shown = cut(ui, row.place, mono(PLACE), theme::TEXT_3(), place_width);
+        let shown = cut(
+            ui,
+            row.place,
+            record_font(PLACE),
+            theme::TEXT_3(),
+            place_width,
+        );
         whole &= !shown.elided && place_width > 8.0;
         let at = if place_width > 8.0 {
             put(ui, place_left, y, shown)

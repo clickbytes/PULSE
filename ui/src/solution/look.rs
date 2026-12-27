@@ -141,6 +141,47 @@ impl Ink {
     }
 }
 
+/// The theme asks for grey marks and plain record text.
+pub(super) fn quiet() -> bool {
+    theme::with(|theme| theme.marks.quiet)
+}
+
+/// The words of a badge, a state or a caption in `ink`. In quiet marks only a state keeps its
+/// colour: violet is left to links, the selection and the main button.
+pub(super) fn mark_words(ink: Ink) -> Color32 {
+    match ink {
+        Ink::Accent | Ink::Blue if quiet() => theme::TEXT_2(),
+        _ => ink.color(),
+    }
+}
+
+/// The ground and the edge of a badge that says where something comes from.
+pub(super) fn badge_frame(ink: Ink) -> (Color32, Stroke) {
+    if quiet() {
+        (theme::OVERLAY(), Stroke::new(1.0, theme::LINE()))
+    } else {
+        (ink.ground(), ink.edge())
+    }
+}
+
+/// The ground and the edge of a state: in quiet marks its colour stays on the words alone.
+pub(super) fn state_frame(ink: Ink) -> (Color32, Stroke) {
+    if quiet() {
+        (Color32::TRANSPARENT, Stroke::new(1.0, theme::LINE_STRONG()))
+    } else {
+        (ink.ground(), ink.edge())
+    }
+}
+
+/// Record text beside the words of a row: code letters, or ordinary small ones in quiet marks.
+pub(super) fn record_font(size: f32) -> FontId {
+    if quiet() {
+        font(12.0, false)
+    } else {
+        mono(size)
+    }
+}
+
 /// `share` of `ink` over `ground`, as the mockup's `color-mix`.
 pub(super) fn mix(ink: Color32, ground: Color32, share: f32) -> Color32 {
     ground.lerp_to_gamma(ink, share)

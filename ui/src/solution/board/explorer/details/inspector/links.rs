@@ -1,6 +1,5 @@
 //! The links of the Details pane: what kind of link it is, where it leads, and how it is known.
 use super::*;
-use crate::solution::look::Origin;
 
 type Link = (String, TreeTarget, Action);
 
@@ -129,7 +128,6 @@ fn claim(
     let Some(summary) = claim_page::summary(w, tasks, key) else {
         return;
     };
-    let described = l.t("only described", "tylko opisane");
     let mut found = false;
     for (index, relation) in lineage::claim_findings(exp).enumerate() {
         found = true;
@@ -148,7 +146,6 @@ fn claim(
                     *picked = Some((to, Action::Open));
                 }
                 ui.weak(format!("“{}”", relation.qualification));
-                look::origin(ui, Origin::Declared, described);
             });
         });
     }
@@ -162,9 +159,15 @@ fn claim(
                 if !written {
                     ui.weak(l.t("not written down", "nie zapisano"));
                 }
-                look::origin(ui, Origin::Declared, described);
             });
         });
+    }
+    // Said once for the lines above; the earlier version below is not one of them.
+    if found {
+        ui.weak(l.t(
+            "The results and tests above are only described in the history file: PULSE has not run them.",
+            "Wyniki i testy powyżej są tylko opisane w pliku historii: PULSE ich nie uruchomił.",
+        ));
     }
     if let Some(previous) = summary.previous {
         found = true;
