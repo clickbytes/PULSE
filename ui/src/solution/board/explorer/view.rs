@@ -632,7 +632,7 @@ impl State {
             .show_viewport(ui, |ui, viewport| {
                 // The lines of the levels run unbroken from row to row.
                 ui.spacing_mut().item_spacing.y = 0.0;
-                let pitch = crate::solution::look::tall(crate::solution::look::tree::HEIGHT);
+                let pitch = crate::solution::look::tall(crate::solution::look::tree::height());
                 let count = rows.len();
                 // Every row keeps its place although only the rows in view are built.
                 ui.set_height(TREE_TOP + pitch * count as f32 + TREE_BOTTOM);

@@ -425,9 +425,10 @@ impl Default for Shadows {
     }
 }
 
-/// The least heights of what is clicked, in points (decision D49). No part reads them yet: each
-/// default is what the window draws today in that place, and `ui/themes/readable.json` holds the
-/// values of the readable theme.
+/// The least heights of what is clicked, in points (decision D49), read by the parts in `look`.
+/// Each default is what the window draws in that place without a theme of its own, and
+/// `ui/themes/readable.json` holds the values of the readable theme. `compact`, `control` and the
+/// document's parts are still to be read.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Controls {
@@ -440,6 +441,30 @@ pub struct Controls {
     /// The least width and height of anything clicked; its drawing may be smaller. By default
     /// as `sizes.interact_height`.
     pub target: f32,
+    /// A button with a ground, and the room over and under its words.
+    pub button: f32,
+    pub button_pad: f32,
+    /// A button that reads as a link, and the room over and under its words.
+    pub link: f32,
+    pub link_pad: f32,
+    /// A part of a switch between a few words, and of the smaller switch in the head of a panel;
+    /// the room over and under the words; the rim of the switch around its parts, in whole points.
+    pub segment: f32,
+    pub segment_head: f32,
+    pub segment_pad: f32,
+    pub segment_frame: f32,
+    pub segment_head_frame: f32,
+    /// A row of a tree and of the list of problems, and a row of the list of checks, at the
+    /// built-in text size.
+    pub list_row: f32,
+    pub check_row: f32,
+    /// The head of a part that folds, the tab of an open page and the line at the foot.
+    pub pane_head: f32,
+    pub editor_tab: f32,
+    pub status: f32,
+    /// The line under a chosen word. 0: a switch and a second button are violet. Above 0 they are
+    /// grey and the chosen word has this line, so that colour is not the only sign.
+    pub choice_line: f32,
 }
 
 impl Default for Controls {
@@ -449,6 +474,21 @@ impl Default for Controls {
             control: 35.0,
             item: 0.0,
             target: 24.0,
+            button: 31.0,
+            button_pad: 7.0,
+            link: 27.0,
+            link_pad: 5.0,
+            segment: 25.0,
+            segment_head: 21.0,
+            segment_pad: 4.0,
+            segment_frame: 3.0,
+            segment_head_frame: 2.0,
+            list_row: 24.0,
+            check_row: 22.0,
+            pane_head: 22.0,
+            editor_tab: 35.0,
+            status: 22.0,
+            choice_line: 0.0,
         }
     }
 }
@@ -698,8 +738,33 @@ static CURRENT: LazyLock<RwLock<Theme>> = LazyLock::new(|| RwLock::new(Theme::de
 /// Bumped by every `set`; `apply` re-styles a context whose last generation differs.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
+#[cfg(test)]
+thread_local! {
+    static OF_THIS_TEST: std::cell::RefCell<Option<Theme>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `test` with `theme` as the current one on this thread only, so that tests that run at the
+/// same time keep theirs.
+#[cfg(test)]
+pub(crate) fn with_local<R>(theme: Theme, test: impl FnOnce() -> R) -> R {
+    OF_THIS_TEST.set(Some(theme));
+    let out = test();
+    OF_THIS_TEST.set(None);
+    out
+}
+
+/// The built-in theme with the layout of `themes/readable.json`.
+#[cfg(test)]
+pub(crate) fn readable() -> Theme {
+    Theme::from_json(include_str!("../themes/readable.json")).expect("readable.json")
+}
+
 /// Reads the current theme.
 pub fn with<R>(f: impl FnOnce(&Theme) -> R) -> R {
+    #[cfg(test)]
+    if let Some(theme) = OF_THIS_TEST.with_borrow(Clone::clone) {
+        return f(&theme);
+    }
     let guard = CURRENT.read().unwrap_or_else(|e| e.into_inner());
     f(&guard)
 }

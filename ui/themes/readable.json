@@ -1,5 +1,25 @@
 {
-  "controls": { "compact": 28.0, "control": 36.0, "item": 44.0, "target": 24.0 },
+  "controls": {
+    "compact": 28.0,
+    "control": 36.0,
+    "item": 44.0,
+    "target": 24.0,
+    "button": 36.0,
+    "button_pad": 4.0,
+    "link": 28.0,
+    "link_pad": 4.0,
+    "segment": 36.0,
+    "segment_head": 28.0,
+    "segment_pad": 4.0,
+    "segment_frame": 0.0,
+    "segment_head_frame": 0.0,
+    "list_row": 28.0,
+    "check_row": 28.0,
+    "pane_head": 28.0,
+    "editor_tab": 36.0,
+    "status": 24.0,
+    "choice_line": 2.0
+  },
   "stack": {
     "page": 16,
     "wide_page": 24,

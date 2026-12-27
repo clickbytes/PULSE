@@ -1975,12 +1975,12 @@ fn places_rows(panel: Panel) -> bool {
 fn tab_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     egui::ScrollArea::horizontal()
         .id_salt("compact-tabs")
-        .max_height(crate::solution::look::editor_tab::HEIGHT)
+        .max_height(crate::solution::look::editor_tab::height())
         .auto_shrink([false, true])
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 // The row is as tall as a tab from the start, so what comes first sits level with it.
-                ui.set_min_height(crate::solution::look::editor_tab::HEIGHT);
+                ui.set_min_height(crate::solution::look::editor_tab::height());
                 add(ui)
             });
         });

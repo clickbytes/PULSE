@@ -19,7 +19,7 @@ const OPEN_SAMPLE: &str = "Open sample · fine · S013";
 
 /// How often a place above the status line says this; the line repeats what is selected.
 fn above_status(h: &Harness<'_, PulseApp>, label: &str) -> usize {
-    let foot = h.ctx.content_rect().bottom() - status_bar::HEIGHT;
+    let foot = h.ctx.content_rect().bottom() - status_bar::height();
     h.query_all_by_label(label)
         .filter(|node| node.rect().center().y < foot)
         .count()

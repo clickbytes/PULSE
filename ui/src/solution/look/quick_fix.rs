@@ -51,7 +51,8 @@ fn head(ui: &mut Ui, title: &str) {
         theme::TEXT_2(),
         ui.available_width() - left - 10.0,
     );
-    let height = words.size().y.max(GLYPH) + 12.0;
+    let least = theme::with(|t| t.controls.pane_head);
+    let height = (words.size().y.max(GLYPH) + 12.0).max(least);
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     icons::paint(
@@ -88,9 +89,11 @@ pub(in crate::solution) fn item(
     let name = lay(ui, label, font(LABEL, true), room, None);
     let about = lay(ui, effect, font(EFFECT, false), room, Some(EFFECT * 1.4));
     let above = TOP + name.size().y + BETWEEN;
-    let height = above + about.size().y + BOTTOM;
+    // A name and its explanation are a row of two lines.
+    let (two_lines, target) = theme::with(|t| (t.controls.item, t.controls.target));
+    let height = (above + about.size().y + BOTTOM).max(two_lines);
     let (_, rect) = ui.allocate_space(vec2(width, height));
-    let upper = Rect::from_min_size(rect.min, vec2(width, above));
+    let upper = Rect::from_min_size(rect.min, vec2(width, above.max(target)));
     let id = ui.make_persistent_id(("quick-fix", label));
     let sense = if enabled {
         Sense::click()

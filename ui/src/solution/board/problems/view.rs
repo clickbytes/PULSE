@@ -3,7 +3,7 @@ use super::actions::actions_popup;
 use super::*;
 use crate::solution::look::{
     self,
-    problem_row::{problem_row, ProblemRow, HEIGHT},
+    problem_row::{self, problem_row, ProblemRow},
     row_parts::Badge,
     segmented_in_head,
     sign::Sign,
@@ -333,7 +333,10 @@ fn draw_row(b: &mut Board<'_>, ui: &mut Ui, row: &Row, state: &mut PanelState) -
         .horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             let spare = if selected { BUTTON } else { 0.0 };
-            let size = egui::vec2((ui.available_width() - spare).max(120.0), HEIGHT);
+            let size = egui::vec2(
+                (ui.available_width() - spare).max(120.0),
+                problem_row::height(),
+            );
             let down = egui::Layout::top_down(egui::Align::Min);
             let response = ui
                 .allocate_ui_with_layout(size, down, |ui| {

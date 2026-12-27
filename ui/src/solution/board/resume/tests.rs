@@ -139,7 +139,7 @@ fn restarted_window_opens_the_saved_card_and_start_links_back_to_it() {
         .with_size(egui::vec2(1440., 960.))
         .build_ui_state(|ui, a: &mut PulseApp| a.draw(ui), app);
     testkit::settle(&mut h);
-    let foot = h.ctx.content_rect().bottom() - status_bar::HEIGHT;
+    let foot = h.ctx.content_rect().bottom() - status_bar::height();
     // The status line says it too; the page says it once.
     let on_page = h
         .query_all_by_label("Claim C-017, version 2")
@@ -155,7 +155,7 @@ fn restarted_window_opens_the_saved_card_and_start_links_back_to_it() {
     testkit::click(&mut h, "synapse-data · Changed files · 1");
     h.get_by_label("expected.json");
     testkit::click(&mut h, "Continue where you left off · C-017@2");
-    let foot = h.ctx.content_rect().bottom() - status_bar::HEIGHT;
+    let foot = h.ctx.content_rect().bottom() - status_bar::height();
     let on_page = h
         .query_all_by_label("Claim C-017, version 2")
         .filter(|node| node.rect().center().y < foot);
