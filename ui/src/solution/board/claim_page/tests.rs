@@ -162,7 +162,7 @@ fn claim_window() -> Harness<'static, PulseApp> {
 
 /// The node on the page whose words are exactly `words`.
 fn on_page(h: &Harness<'static, PulseApp>, words: &str) -> egui::Rect {
-    let foot = h.ctx.content_rect().bottom() - crate::solution::look::status_bar::HEIGHT;
+    let foot = h.ctx.content_rect().bottom() - crate::solution::look::status_bar::height();
     let found: Vec<_> = h
         .query_all_by_label(words)
         .map(|node| node.rect())
