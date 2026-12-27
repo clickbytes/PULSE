@@ -1,6 +1,9 @@
 use super::*;
 use crate::{solution::testkit, PulseApp};
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use pulse::solution::{Mapping, Workspace};
 use std::path::Path;
 
@@ -301,7 +304,7 @@ fn the_summary_says_only_what_the_records_hold() {
         "Summary. PULSE calculates that point S013 is over the limit (+0.34% against 0.2%). \
          Result F-057 disagrees. The only supporting result, F-042, covers 9 of 17 grid points. \
          Each supporting result uses the same input data as a disagreeing one, so they are not \
-         separate confirmations."
+         separate confirmations. No check database is open, so a judgement cannot be shown."
     );
     let key = ClaimKey::new(&w.view.experiments["synapse-budget"]);
     let none = summary(&w, None, &key).unwrap();
@@ -595,4 +598,89 @@ fn a_point_of_the_drawing_opens_its_page_and_back_returns() {
     h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowLeft);
     h.run_steps(8);
     assert!(h.get_by_role_and_label(drawing, name).is_focused());
+}
+
+/// The three answers about a judgement: no database, none written down, and some.
+#[test]
+fn the_summary_says_whether_anybody_has_judged_this_version() {
+    let w = demo();
+    let mut s = claim_of(&w, "seed-grid");
+    let mut said = |judgements| {
+        s.judgements = judgements;
+        view::summary_text(Lang(false), &s).words()
+    };
+    assert!(said(None).ends_with("No check database is open, so a judgement cannot be shown."));
+    assert!(said(Some(0)).ends_with("Nobody has written down a judgement of version 2."));
+    assert!(said(Some(1)).ends_with("It is about one point, not the whole claim."));
+    assert!(
+        said(Some(3)).contains("Judgements of version 2 written down: 3. Each is about one point")
+    );
+}
+
+/// Without a check that waits, the head fills no button; with one, the filled button is "Judge"
+/// and it leads to the review of that check.
+#[test]
+fn the_filled_button_is_the_judgement_that_waits() {
+    let w = demo();
+    let h = page_of(claim_of(&w, "seed-grid"), Lang(false), 800.);
+    assert!(h.query_by_label("Judge").is_none());
+    let mut s = claim_of(&w, "seed-grid");
+    s.waiting = Some(ReviewKey {
+        node: "seed".into(),
+        task: "task".into(),
+        attempt: "attempt".into(),
+        finding: "finding".into(),
+        sample: "S013".into(),
+    });
+    let h = page_of(s, Lang(false), 800.);
+    h.get_by_label("Judge");
+    h.get_by_label("Start a claim draft");
+}
+
+/// Section 1 tells the current version once, earlier ones in a sentence each, with words of the
+/// file in quotation marks of the page's language; section 4 names the results that share data.
+#[test]
+fn versions_are_told_once_and_file_words_are_quoted() {
+    let w = demo();
+    let h = page_of(claim_of(&w, "seed-grid"), Lang(false), 800.);
+    for words in [
+        "Claim version 2 applies to: \u{201c}entire restricted interval\u{201d}, since step R-023.",
+        "Claim version 1: \u{201c}sampled points\u{201d}, from step R-014.",
+        "disagrees: \u{201c}S013\u{201d}.",
+        "It tests H-03: \u{201c}one observable only\u{201d}.",
+        "F-042 and F-057 use the same input data.",
+    ] {
+        assert!(said(&h, words), "{words}");
+    }
+    assert_eq!(
+        h.query_all_by_label_contains("entire restricted interval")
+            .count(),
+        1
+    );
+    assert!(!said(&h, "Steps listed in the history file"));
+    let h = page_of(claim_of(&w, "seed-grid"), Lang(true), 800.);
+    assert!(said(&h, "\u{201e}entire restricted interval\u{201d}"));
+}
+
+#[test]
+fn the_step_count_is_a_hint_of_the_history_link() {
+    let w = demo();
+    let h = page_of(claim_of(&w, "seed-grid"), Lang(false), 800.);
+    let link = h.get_by_label("History of this claim");
+    let description = link.accesskit_node().description();
+    assert!(description.is_some_and(|words| words.starts_with("Steps listed in the history file:")));
+}
+
+/// The fingerprints wait under a head that the keyboard opens.
+#[test]
+fn files_and_fingerprints_are_folded_until_the_keyboard_opens_them() {
+    let w = demo();
+    let mut h = page_of(claim_of(&w, "seed-grid"), Lang(false), 800.);
+    assert!(h.query_by_label("SHA-256").is_none());
+    h.get_by_label("Files and fingerprints").focus();
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run();
+    h.get_by_label("SHA-256");
+    h.get_by_label("Source revision");
 }

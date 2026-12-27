@@ -1,5 +1,7 @@
 use super::{
     claim_compare::{self as versions, Relation, Step},
+    review_page::ReviewKey,
+    review_queue,
     workbench::{authored_scope, ClaimKey},
     *,
 };
@@ -79,6 +81,11 @@ pub(super) struct Summary {
     /// `None` when no check database is open.
     pub checks: Option<(usize, usize)>,
     pub other_wording: bool,
+    /// Assessments of checks of this revision, as "Who judged it?" reads them; `None` when no
+    /// check database is open.
+    pub judgements: Option<usize>,
+    /// A check of this revision that waits for a judgement.
+    pub waiting: Option<ReviewKey>,
     /// Declared `tests` relations: target, qualification, whether it has a record.
     pub tests: Vec<(String, String, bool)>,
     /// How many steps the history file lists.
@@ -156,14 +163,27 @@ impl Unconfirmed {
     }
 }
 
+/// Whether two results rest on the same input data, as the history file says.
+fn shares(a: &Finding, b: &Finding) -> bool {
+    a.shared_with.as_ref() == Some(&b.run)
+        || b.shared_with.as_ref() == Some(&a.run)
+        || (a.shared_with.is_some() && a.shared_with == b.shared_with)
+}
+
+/// Every two results that share data, at least one of them for the claim.
+fn sharing(findings: &[Finding]) -> Vec<(&Finding, &Finding)> {
+    let supports = |finding: &Finding| finding.relation.role == "supports";
+    findings
+        .iter()
+        .enumerate()
+        .flat_map(|(at, a)| findings[at + 1..].iter().map(move |b| (a, b)))
+        .filter(|(a, b)| (supports(a) || supports(b)) && shares(a, b))
+        .collect()
+}
+
 /// `None` when nothing supports the claim, or two supporting results declare no shared inputs
 /// and not each of them shares inputs with a disagreeing one.
 fn unconfirmed(findings: &[Finding]) -> Option<Unconfirmed> {
-    let shares = |a: &Finding, b: &Finding| {
-        a.shared_with.as_ref() == Some(&b.run)
-            || b.shared_with.as_ref() == Some(&a.run)
-            || (a.shared_with.is_some() && a.shared_with == b.shared_with)
-    };
     let supports: Vec<_> = findings
         .iter()
         .filter(|finding| finding.relation.role == "supports")
@@ -304,6 +324,24 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
                 })
                 .count();
             (current.len(), assessed)
+        }),
+        judgements: tasks.map(|_| {
+            current
+                .iter()
+                .flat_map(|(task, _)| &task.attempts)
+                .filter(|attempt| attempt.assessment.is_some())
+                .count()
+        }),
+        waiting: current.iter().find_map(|(task, _)| {
+            let attempt = review_queue::reviewable(task)?;
+            let finding = attempt.finding.as_ref()?;
+            attempt.assessment.is_none().then(|| ReviewKey {
+                node: experiment.node.clone(),
+                task: task.id.clone(),
+                attempt: attempt.id.clone(),
+                finding: finding.id.clone(),
+                sample: task.target.sample().to_owned(),
+            })
         }),
         other_wording: current
             .iter()

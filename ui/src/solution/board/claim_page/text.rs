@@ -120,10 +120,6 @@ impl Text {
         self
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
     /// The paragraph as it reads, without the marks of the notes.
     #[cfg(test)]
     pub fn words(&self) -> String {

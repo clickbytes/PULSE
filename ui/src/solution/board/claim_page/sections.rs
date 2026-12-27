@@ -18,6 +18,15 @@ fn unstopped(words: &str) -> &str {
     words.strip_suffix('.').unwrap_or(words)
 }
 
+/// Words of a file, as a quotation in the language of the page, without the stop they end with.
+pub(super) fn quoted(l: Lang, words: &str) -> String {
+    let words = unstopped(words);
+    match l.0 {
+        false => format!("\u{201c}{words}\u{201d}"),
+        true => format!("\u{201e}{words}\u{201d}"),
+    }
+}
+
 /// How much of the grid a view holds.
 pub(super) fn coverage(l: Lang, points: usize, of: Option<usize>) -> String {
     match of {
@@ -49,31 +58,43 @@ pub(super) fn says(
     links: &mut Links,
 ) {
     let mut draw = |ui: &mut Ui, text: Text| text.draw(ui, style, l, key, s, links);
-    let exact = format!(
-        "{} “{}”",
-        l.t("The exact words are:", "Dokładne słowa:"),
-        s.statement
-    );
-    draw(ui, Text::new().say(exact));
-    let unread = matches!(s.history, History::Unavailable(_));
-    let scope = match &s.scope {
-        Some(scope) => Text::new()
-            .say(format!(
-                "{} {}.",
-                l.t("It applies to:", "Dotyczy:"),
-                unstopped(scope)
-            ))
-            .note(DESCRIBED),
-        None if unread => Text::new().say(l.t(
-            "The history file, which may say where it applies, could not be read.",
-            "Nie udało się odczytać pliku historii, który może mówić, gdzie obowiązuje.",
-        )),
-        None => Text::new().say(l.t(
-            "Where it applies is not written down separately from the wording above.",
-            "Gdzie obowiązuje, nie zapisano osobno, poza treścią powyżej.",
-        )),
+    // The words end with their own stop inside the marks.
+    let exact = match l.0 {
+        false => format!("The exact words are: \u{201c}{}\u{201d}", s.statement),
+        true => format!(
+            "Dok\u{142}adne s\u{142}owa: \u{201e}{}\u{201d}",
+            s.statement
+        ),
     };
-    draw(ui, scope);
+    draw(ui, Text::new().say(exact));
+    if s.scope.is_none() {
+        let words = match s.history {
+            History::Unavailable(_) => l.t(
+                "The history file, which may say where it applies, could not be read.",
+                "Nie udało się odczytać pliku historii, który może mówić, gdzie obowiązuje.",
+            ),
+            _ => l.t(
+                "Where it applies is not written down separately from the wording above.",
+                "Gdzie obowiązuje, nie zapisano osobno, poza treścią powyżej.",
+            ),
+        };
+        draw(ui, Text::new().say(words));
+    }
+    if let Some(words) = current_version(l, s) {
+        draw(ui, Text::new().say(words).note(DESCRIBED));
+    }
+    for (revision, scope, from) in s.versions.iter().rev() {
+        if *revision == s.revision {
+            continue;
+        }
+        let words = format!(
+            "{} {revision}: {}, {} {from}.",
+            l.t("Claim version", "Wersja tezy"),
+            quoted(l, scope),
+            l.t("from step", "od etapu")
+        );
+        draw(ui, Text::new().say(words).note(DESCRIBED));
+    }
     if let Some(grid) = s.grid {
         let words = format!(
             "{} {} {} {}, {} {}.",
@@ -89,58 +110,48 @@ pub(super) fn says(
         );
         draw(ui, Text::new().say(words));
     }
-    let mut came = Text::new();
-    if let Some(since) = &s.since {
-        came = came.say(format!(
-            "{} {} {} {since}.",
-            l.t("Version", "Wersja"),
-            s.revision,
-            l.t("applies since step", "obowiązuje od etapu")
-        ));
+    if let Some(step) = &s.step {
+        let words = format!(
+            "{} {}: {}",
+            l.t("The history file says at step", "Plik historii na etapie"),
+            step.id,
+            match l.0 {
+                false => format!("\u{201c}{}\u{201d}", step.text),
+                true => format!("\u{201e}{}\u{201d}", step.text),
+            }
+        );
+        draw(ui, Text::new().say(words).note(DESCRIBED));
     }
+}
+
+/// Where the current version applies, since which step and after what, in one sentence.
+fn current_version(l: Lang, s: &Summary) -> Option<String> {
+    if s.scope.is_none() && s.since.is_none() && s.changed_after.is_none() {
+        return None;
+    }
+    let mut words = format!("{} {}", l.t("Claim version", "Wersja tezy"), s.revision);
+    match &s.scope {
+        Some(scope) => words.push_str(&format!(
+            " {} {}",
+            l.t("applies to:", "dotyczy:"),
+            quoted(l, scope)
+        )),
+        None => words.push_str(l.t(" applies", " obowiązuje")),
+    }
+    if let Some(since) = &s.since {
+        words.push_str(&format!(", {} {since}", l.t("since step", "od etapu")));
+    }
+    words.push('.');
     if let Some(step) = &s.changed_after {
-        came = came.say(format!(
-            "{} {step}.",
+        words.push_str(&format!(
+            " {} {step}.",
             l.t(
                 "Changed after a challenged step:",
                 "Zmieniona po etapie z podważeniem:"
             )
         ));
     }
-    if let Some(step) = &s.step {
-        came = came.say(format!(
-            "{} {}: “{}”",
-            l.t("The history file says at step", "Plik historii na etapie"),
-            step.id,
-            step.text
-        ));
-    }
-    if s.steps > 0 {
-        came = came.say(format!(
-            "{} {}.",
-            l.t(
-                "Steps listed in the history file:",
-                "Etapy wymienione w pliku historii:"
-            ),
-            s.steps
-        ));
-    }
-    if !came.is_empty() {
-        draw(ui, came.note(DESCRIBED));
-    }
-    for (revision, scope, from) in s.versions.iter().rev() {
-        let current = match *revision == s.revision {
-            true => l.t(" (current)", " (obecna)"),
-            false => "",
-        };
-        let words = format!(
-            "{} {revision}{current}: {}, {} {from}.",
-            l.t("Claim version", "Wersja tezy"),
-            unstopped(scope),
-            l.t("since step", "od etapu")
-        );
-        draw(ui, Text::new().say(words).note(DESCRIBED));
-    }
+    Some(words)
 }
 
 pub(super) fn tested(
@@ -336,7 +347,13 @@ fn drawing_figure(
     let names: Vec<_> = drawn
         .lines
         .iter()
-        .map(|(view, _)| format!("{} {view}", l.t("View", "Widok")))
+        .map(|(view, values)| {
+            let held = values.iter().filter(|value| !value.is_nan()).count();
+            match l.0 {
+                false => format!("{view}, {held} points"),
+                true => format!("{view}, punktów: {held}"),
+            }
+        })
         .collect();
     let series: Vec<_> = drawn
         .lines
@@ -487,12 +504,15 @@ pub(super) fn balance(
             "challenges" => l.t("disagrees", "się nie zgadza"),
             other => other,
         };
+        let qualified = match unstopped(&relation.qualification) {
+            "" => ".".to_owned(),
+            words => format!(": {}.", quoted(l, words)),
+        };
         Text::new()
             .say(l.t("Result", "Wynik"))
             .link(&relation.finding, text::finding(&relation.finding))
             .say(format!(
-                "{does}: {}. {} {}, {} {}.",
-                unstopped(&relation.qualification),
+                "{does}{qualified} {} {}, {} {}.",
                 l.t("Run", "Przebieg"),
                 finding.run,
                 l.t("view", "widok"),
@@ -543,15 +563,38 @@ pub(super) fn limits(
         let words = format!("{}.", problems::older_words(l, status, step, finding));
         draw(ui, Text::new().say(words).note(DESCRIBED));
     }
-    if let Some(reason) = s.no_separate {
+    if s.no_separate.is_some() {
         let none = l.t(
             "No separate confirmation yet.",
             "Brak niezależnego potwierdzenia.",
         );
-        draw(
-            ui,
-            Text::new().lead(none).say(reason.text(l)).note(DESCRIBED),
-        );
+        let mut said = Text::new().lead(none);
+        let pairs = sharing(&s.findings);
+        for (a, b) in &pairs {
+            let (a, b) = (&a.relation.finding, &b.relation.finding);
+            said = said
+                .link(a, text::finding(a))
+                .say(l.t("and", "i"))
+                .link(b, text::finding(b))
+                .say(l.t(
+                    "use the same input data.",
+                    "korzystają z tych samych danych.",
+                ));
+        }
+        if pairs.is_empty() {
+            for only in s
+                .findings
+                .iter()
+                .filter(|finding| finding.relation.role == "supports")
+            {
+                let code = &only.relation.finding;
+                said = said.link(code, text::finding(code)).say(l.t(
+                    "is the only result that supports it.",
+                    "to jedyny wynik za tezą.",
+                ));
+            }
+        }
+        draw(ui, said.note(DESCRIBED));
     }
     let rests = Text::new()
         .say(l.t("It rests on data set", "Opiera się na zbiorze danych"))
@@ -609,7 +652,10 @@ pub(super) fn uses(
             None => said.say(target.as_str()),
         };
         let mut said = said
-            .join(format!(": {}.", unstopped(qualification)))
+            .join(match unstopped(qualification) {
+                "" => ".".to_owned(),
+                words => format!(": {}.", quoted(l, words)),
+            })
             .note(DESCRIBED);
         // That no record is here is what PULSE found, not what the history file says.
         if record(w, &s.node, target).is_none() {
