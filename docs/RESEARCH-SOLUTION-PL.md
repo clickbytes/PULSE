@@ -1,5 +1,9 @@
 # Rozwiązania badawcze w PULSE
 
+**Stan: aktualny** · sprawdzony z kodem 2026-12-27
+
+Ta strona wystarczy, żeby uruchomić przykład i założyć własne badanie. Pozostałe dokumenty, do których prowadzą linki, opisują szczegóły.
+
 ## Uruchomienie przykładu
 
 Zrzuty z okna Windows pokazują [układ szeroki](examples/solution/wide.png) i [układ wąski](examples/solution/narrow.png).
@@ -13,12 +17,68 @@ cargo run -p pulse-ui -- docs/examples/solution/research.solution.json --map doc
 1. Wybierz **PL / EN**. W grupie „Czas odpowiedzi” są „Opóźnienia” i „Replikacja”. Zaznacz „Całe rozwiązanie”, żeby wyszukiwanie nie zawężało się po wejściu w dokument.
 2. Otwórz Q-0001, przejdź przez wzmiankę do C-0013. Rozwiń próbki. Wybierz A-02, sprawdź medianę 18,4 ms i pokrycie 3/4. Brak A-03 pozostaje widoczny.
 3. Link pod pomiarem prowadzi do drugiego C-0013. Obie karty korzystają z jednej serii. Nazwa „Replikacja” nie potwierdza niezależności próby. „Wstecz” przywraca poprzedni wybór.
-4. W „Konfiguracji” podaj nową ścieżkę zapisu poza źródłami. Włącz **Zachowaj kopie plików**, wybierz **Zapisz nową sesję**, a po zakończeniu zapisu **Otwórz zapis**. Sprawdź oznaczenie historyczne. F5 dla zapisu sprawdza jego wersje. Aby zobaczyć bieżące materiały, ponownie otwórz manifest.
-5. Przy małej szerokości otwórz listę przez „Przeglądaj”. Pochodzenie jest pod dokumentem. W szerokim układzie skróty wersji w prawym panelu można kliknąć, żeby skopiować pełną wartość.
+4. W „Konfiguracji” (zobacz [Gdzie co jest w oknie](#gdzie-co-jest-w-oknie)) podaj nową ścieżkę zapisu poza źródłami. Włącz **Zachowaj kopie plików**, wybierz **Zapisz nową sesję**, a po zakończeniu zapisu **Otwórz zapis**. Sprawdź oznaczenie historyczne. F5 dla zapisu sprawdza jego wersje. Aby zobaczyć bieżące materiały, ponownie otwórz manifest.
+5. Przy małej szerokości otwórz listę przez „Przeglądaj”. Pochodzenie jest w panelu **Szczegóły** (w szerokim oknie po prawej, klawisz F4). Skrócone wersje można tam kliknąć, żeby skopiować pełną wartość.
+
+## Gdzie co jest w oknie
+
+Przy otwartym rozwiązaniu menu **Więcej** (ikona na górnym pasku) zawiera **Weryfikację**, **Sprawy**, **Szkic tezy**, **Konfigurację**, **Odśwież**, **Projekty**, **Przegląd przy starcie** i **PL / EN**. Konfigurację otwiera też ikona ustawień na dole paska ikon. **Sprawy badawcze** wczytuje się z lokalnej bazy w widoku **Weryfikacja**. Panel **Sprawdzenia** na pasku ikon to osobna lista, a nie ten widok.
+
+## Pliki badania
+
+Kreator z następnej części tworzy plik rozwiązania za Ciebie. Można go też napisać ręcznie. Najmniejszy przykład z jednym eksperymentem, na danych z [fixtures/synapse](../fixtures/synapse):
+
+```json
+{
+  "formatVersion": 1,
+  "framework": "research-boilerplate",
+  "labId": "lab-01",
+  "solutionId": "sol-03",
+  "entry": "trial",
+  "repositories": [{ "id": "main", "name": "Moje badanie" }],
+  "nodes": [{
+    "id": "trial", "kind": "research", "name": "Czas odpowiedzi",
+    "bindings": [
+      { "repo": "main", "role": "main", "root": "." },
+      { "repo": "main", "role": "data", "root": "." }
+    ]
+  }],
+  "experiments": [{
+    "id": "speed", "node": "trial", "repo": "main",
+    "manifest": "manifest.json", "dataset": "synapse.csv",
+    "name": "Czasy odpowiedzi a budżet"
+  }]
+}
+```
+
+Plik przypisań mówi, gdzie na tym komputerze leży każde repozytorium. `provider` to `folder` albo `git`.
+
+```json
+{ "main": { "provider": "folder", "path": "fixtures/synapse" } }
+```
+
+Zapisz je jako `moje.solution.json` i `moje.local.json`, potem z katalogu PULSE sprawdź opis i otwórz badanie:
+
+```powershell
+cargo run -p pulse -- solution check moje.solution.json
+cargo run -p pulse-ui -- moje.solution.json --map moje.local.json
+```
+
+| Plik | Do czego służy | Przykład i opis |
+|---|---|---|
+| `manifest.json` obok danych | Kontrakt eksperymentu: teza, reguła (`exp-v1` albo `budget-v1`), próg, widoki i skrót SHA-256 pliku CSV. Plik CSV i kontrakt muszą leżeć w powiązaniu **Dane**. | [przykład](../fixtures/synapse/manifest.json), [kontrakt](EXPERIMENTS.md) |
+| `claims/C-0013.md` w `main` albo `records` | Rekord tezy w Markdown z metadanymi na początku | [przykład](examples/solution/papers/claims/C-0013.md) |
+| `*.samples.json` | Prosta seria: jednostka, próg i próbki | [przykład](examples/solution/measurements/series/a/latency.samples.json) |
+| `<nazwa>.data.json` obok CSV | Opis kolumn i jednostek (`"pulse": "data-v1"`, tylko CSV, w powiązaniu **Dane**) | [opis formatu](DATA-TYPES-PL.md#3-opis-danych) |
+| plik historii | Etapy, wersje zakresu tezy, przebiegi i wyniki | [zasady](EXPERIMENT-HISTORY.md), [radiowęgiel](examples/radiocarbon/README.md) |
+
+**Nazwy słowami.** Wpis w `experiments` może mieć `name` i `summary`, a także `claim` (`revision`, `name`, `summary`), `runs` i `results` (kluczami są identyfikatory z historii) oraz `data`. Pytanie w `lineage.question` też przyjmuje `name` i `summary`. Wszystkie nazwy są opcjonalne. Nazwa to jedna niepusta linia. Przykład: [named.solution.json](examples/experiments/named.solution.json).
+
+**Zakres tezy.** Wersja w `revision_history` pliku historii może mieć `covers`: `points` (tylko sprawdzone punkty) albo `range` (cały przedział). Bez tego pola okno nie zgaduje zakresu ze słów.
 
 ## Własne badanie
 
-Użyj **Ctrl+Shift+O** lub **Research solution…** w oknie projektów. Możesz też przekazać ścieżkę JSON do programu. W „Konfiguracji” da się otworzyć folder bez zapisu, zacząć od szablonu albo wybrać **Edytuj strukturę** przy istniejącym opisie. Edytor JSON pozostaje dostępny.
+Użyj **Ctrl+Shift+O** lub **Research solution…** w oknie projektów. Możesz też przekazać ścieżkę JSON do programu. W „Konfiguracji”, w karcie **Nowe badanie**, da się otworzyć katalog bez zapisu, zacząć od szablonu (**Jedno badanie** albo **Grupa**) albo wybrać **Edytuj strukturę** przy istniejącym opisie. Edytor JSON pozostaje dostępny.
 
 ### Dwa badania i wspólny pomiar
 
@@ -88,7 +148,7 @@ Widżety korzystają ze wspólnej projekcji. W `ui/src/solution/widgets.rs` są 
 
 ## CLI i odtwarzanie
 
-W sekcji „Historia” można zaznaczyć „Potwierdź wizytę przy zapisie”. Opcja wymaga bieżącego odczytu bez braków i ostrzeżeń. PULSE zapamiętuje ścieżkę i skrót zapisu w lokalnym stanie okna dla danego laboratorium i rozwiązania. Przy otwarciu z pliku uwzględnia też jego pełną ścieżkę. Kolejne otwarcia oraz F5 porównują dane z tą wizytą. Zastąpienie lub usunięcie potwierdzonego zapisu powoduje ostrzeżenie. Zwykłe otwarcie pliku i porównanie ręczne nie przesuwają punktu odniesienia.
+W „Konfiguracji”, w karcie **Historia**, można zaznaczyć „Potwierdź wizytę przy zapisie”. Opcja wymaga bieżącego odczytu bez braków i ostrzeżeń. PULSE zapamiętuje ścieżkę i skrót zapisu w lokalnym stanie okna dla danego laboratorium i rozwiązania. Przy otwarciu z pliku uwzględnia też jego pełną ścieżkę. Kolejne otwarcia oraz F5 porównują dane z tą wizytą. Zastąpienie lub usunięcie potwierdzonego zapisu powoduje ostrzeżenie. Zwykłe otwarcie pliku i porównanie ręczne nie przesuwają punktu odniesienia.
 
 Lista wpływu pokazuje zmiany powiązań, dostępności źródła i plików w zakresie badania. Sam ruch gałęzi Git poza obserwowanym katalogiem pozostaje widoczny na liście repozytoriów. Zmiana wejścia wskazuje miejsce do sprawdzenia. Ocena tezy pozostaje osobną decyzją.
 
@@ -113,11 +173,11 @@ PULSE zapisuje i sprawdza kopie plików przed opublikowaniem pliku zapisu. Tworz
 
 Format v1 jest implementacją w PULSE. Nie był uzgadniany z zewnętrznym wydaniem research-boilerplate. Wykorzystuje istniejące serde, serde_json i sha2 oraz generator ID używany przez UI. Nie wymaga usług ani wtyczek. Obowiązuje limit 4 MiB na podgląd pojedynczego dokumentu lub serii. Większe pliki pozostają w spisie. Duże katalogi wymagają pełnego odczytu i weryfikacji, więc warto zawężać `root`.
 
-PL/EN dotyczy widoku rozwiązań. Teksty badań, surowe pola, część diagnostyki i klasyczne okno zachowują język źródłowy. Kolejność iteracji i decyzji wynika z tekstowego pola `date`, najlepiej w ISO 8601. Dowody i korekty historyczne w klasycznym inspektorze zachowują dotychczasową semantykę. W widoku rozwiązania kanał sterowania pozwala wykonać zrzut ekranu. Polecenia sterujące pojedynczym repozytorium pozostają nieaktywne do powrotu do klasycznego okna. Ręczny odbiór obejmuje drugie stanowisko, zmianę mapowania, duże DPI i przejście myszą oraz klawiaturą według [planu](PLAN-RESEARCH-SOLUTION-PL.md).
+PL/EN dotyczy widoku rozwiązań. Teksty badań, surowe pola, część diagnostyki i klasyczne okno repozytorium zachowują język źródłowy. Kolejność iteracji i decyzji wynika z tekstowego pola `date`, najlepiej w ISO 8601. Dowody i korekty historyczne w klasycznym inspektorze zachowują dotychczasową semantykę. W widoku rozwiązania kanał sterowania pozwala wykonać zrzut ekranu. Polecenia sterujące pojedynczym repozytorium pozostają nieaktywne do powrotu do klasycznego okna. Ręczny odbiór obejmuje drugie stanowisko, zmianę mapowania, duże DPI i przejście myszą oraz klawiaturą według [planu](PLAN-RESEARCH-SOLUTION-PL.md).
 
 ## Historia oceny i graf
 
-Przykład tworzy syntetyczny dziennik powiązany z dokładnymi wersjami plików w tym katalogu. Z katalogu PULSE uruchom polecenia w PowerShell. Jeśli plik już istnieje, wybierz nową nazwę w obu miejscach. Generator zapisuje tylko nowy plik JSON w `target`.
+Przykład tworzy syntetyczny dziennik powiązany z dokładnymi wersjami plików w tym katalogu. Z katalogu PULSE uruchom polecenia w PowerShell. Jeśli plik już istnieje, wybierz nową nazwę w obu miejscach. Generator zapisuje tylko nowy plik JSON w katalogu `target` w katalogu PULSE. Ten katalog musi istnieć (przy przekierowanym `CARGO_TARGET_DIR` utwórz go sam).
 
 ```powershell
 cargo run --example review_journal -- demo-review.json
@@ -156,11 +216,11 @@ Otwórz dokument i wybierz próbkę. Użyj **Porównaj dokument**. Wpisz ścież
 
 ## Przekazanie wyniku eksperymentu
 
-Po akceptacji wyniku otwórz **Checks → Local handoffs** i wczytaj historię z tej samej lokalnej bazy. Po włączeniu przekazań wybierz inne badanie, podaj cel i utwórz propozycję. Przed zatwierdzeniem możesz sprawdzić próbkę, regułę, zakres i dokładną treść. Zatwierdzenie i dostarczenie są osobnymi działaniami. Z historii decyzji można [wrócić do próbki](EXPERIMENT-HANDOFF.md), jeśli dane nadal pasują do zapisanej rewizji.
+Po akceptacji wyniku otwórz **Więcej → Weryfikacja**, rozwiń **Przekazania lokalne** i wczytaj historię z tej samej lokalnej bazy. Po włączeniu przekazań wybierz inne badanie, podaj cel i utwórz propozycję. Przed zatwierdzeniem możesz sprawdzić próbkę, regułę, zakres i dokładną treść. Zatwierdzenie i dostarczenie są osobnymi działaniami. Z historii decyzji można [wrócić do próbki](EXPERIMENT-HANDOFF.md), jeśli dane nadal pasują do zapisanej rewizji.
 
 ## Od obserwacji do oceny tezy
 
-1. W **Checks** wczytaj zadania z lokalnej bazy i podaj nazwę osoby podejmującej decyzję. Otwórz **Decyzje redakcyjne** i wczytaj historię z pustym polem numeru wpisu.
+1. W **Więcej → Weryfikacja** wczytaj zadania z lokalnej bazy i podaj nazwę osoby podejmującej decyzję. Otwórz **Decyzje redakcyjne** i wczytaj historię z pustym polem numeru wpisu.
 2. Przy zaakceptowanej obserwacji wybierz **Podgląd powiązania**. Sprawdź treść tezy, jej rewizję, źródło i próbkę. Dla SEED w widoku `fine` próbka `S013` ma wartość +0,34% przy progu 0,2%. Rola **Podważa** wymaga decyzji redaktora i uzasadnienia.
 3. Potwierdź powiązanie. Można je później skorygować lub wycofać. Wczytanie historii do wpisu 1 pokazuje stan po pierwszym zapisie. Po rozwinięciu wpisu przycisk **Otwórz ocenioną próbkę** przywraca pasujący widok.
 4. Historia jest lokalna. Jej numeracja jest osobna dla każdego rozwiązania w bazie. Importowany dziennik ocen ma własną numerację. [Opis komend](EDITORIAL-CLI.md) zawiera też przykład wycofania po utracie dostępu do plików.
@@ -265,7 +325,7 @@ W kreatorze wybierz **Edytuj pulpit**. Przesuwaj widżety w górę lub w dół, 
 
 Wybierz **Sprawy badawcze → Wybierz archiwum** i wskaż sesję z zachowanymi kopiami lub użyj ścieżki z konfiguracji. Otwórz ustalenie z zapisaną obserwacją i wybierz **Sprawdź dane z archiwum**. Sprawdź oddzielnie wersję dokumentu i pomiaru albo kontraktu i CSV. Odtworzenie wymaga obu zgodnych źródeł i dokładnie tej samej próbki. Po zmianie zawartości archiwum uruchom sprawdzenie ponownie.
 
-W katalogu PULSE wskaż bazę i identyfikatory zadania oraz próby z [lokalnej weryfikacji](LOCAL-VERIFICATION.md). Zastąp przykładowe nazwy własnymi. Odtworzenie z archiwum nie wymaga bieżącej kopii źródeł badania.
+W katalogu PULSE wskaż bazę i identyfikatory zadania oraz próby z [lokalnej weryfikacji](LOCAL-VERIFICATION.md). Próba musi mieć zapisane ustalenie (`verify propose`). Zastąp przykładowe nazwy własnymi. Odtworzenie z archiwum nie wymaga bieżącej kopii źródeł badania.
 
 ```powershell
 cargo run -p pulse -- verify evidence checks.db --task task:q --attempt attempt:q --receipt original.json

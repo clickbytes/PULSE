@@ -1,5 +1,7 @@
 # Inventory-only solution comparison
 
+**Status: current** · checked against the code 2026-12-27
+
 The inventory reader collects exact repository revisions and file stamps from
 the current mapped sources. It loads a solution manifest, records unavailable
 repositories and diagnostics, and leaves Markdown, series, experiments and
@@ -46,6 +48,5 @@ fetched by inventory or normal inspection.
 $env:CARGO_PROFILE_TEST_DEBUG = '0'
 $env:CARGO_PROFILE_DEV_DEBUG = '0'
 $env:CARGO_INCREMENTAL = '0'
-$InventoryTarget = Join-Path $env:LOCALAPPDATA 'pulse\pulse-research-build-20261218'
-rtk proxy cargo test --offline -j 3 --target-dir $InventoryTarget --test solution_inventory
+rtk proxy cargo test --offline -j 3 --test solution_inventory
 ```

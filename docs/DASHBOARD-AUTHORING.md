@@ -1,5 +1,7 @@
 # Portable dashboard layout
 
+**Status: current** · checked against the code 2026-12-27
+
 The solution author can stage an ordered dashboard widget selection. The portable manifest stores the selection in its existing `widgets` field. An omitted or empty field uses all widgets in the default order. An explicit list keeps its stored order, including a list containing all six widgets. Opening and applying an unchanged draft leaves the original manifest text in place. [Authoring model](../ui/src/solution/authoring/model/dashboard.rs) · [Manifest](../src/solution/manifest.rs)
 
 Removing a widget keeps the remaining order. Enabling a hidden widget appends it to the end. Move actions shift a visible widget one position, and attempts past either boundary leave the draft unchanged. The portable selection needs at least one widget because an empty vector means default. Reset clears the staged explicit selection and restores default order. Apply validates the complete portable manifest and changes only its widget list. Discard drops the staged layout. [Authoring wizard](SOLUTION-AUTHORING.md)

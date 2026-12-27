@@ -1,5 +1,7 @@
 # Claim drafts
 
+**Status: current** · checked against the code 2026-12-27
+
 The claim draft preview lets an author prepare one Markdown claim for an exact research study. Choose a study, a study-scoped identifier in C-0000 form, a title, statement, quantifier, scope and criterion. Assumptions are optional. A new mapped folder can start with an empty inventory. The preview has status **draft**. It records no assessment, claim revision publication, or evidence role. [Research workflow](RESEARCH-NEXT.md) · [Record parser](../src/record.rs)
 
 The selected study’s main binding supplies the target repository and root. The proposed relative path is its root plus the claims directory and the identifier filename. All record bindings of the same study are checked for a claim with that identifier, including existing malformed Markdown at the candidate path and case variants. Another study can use the same alias if its binding does not project the same existing file into this study. Missing inventory is explicit and disables export. There is no automatic registry update or Git action.
@@ -18,7 +20,7 @@ The operation uses exclusive creation and syncs the output. An interrupted or fa
 
 ## Window
 
-Choose **Draft claim** in a live solution. When starting from a group, choose the intended study. When inspecting a sample, choose **Attach sample** to include its qualified context. The attachment survives navigation and can be removed with **Detach sample**. Switching studies requires a compatible attachment. Edit the fields, choose **Preview claim**, check the proposed study, repository, path, source revision and rendered text. Supply an external path ending with the indicated filename, then choose **Confirm export**.
+Choose **More → Draft claim** in a live solution. When starting from a group, choose the intended study. When inspecting a sample, choose **Attach sample** to include its qualified context. The attachment survives navigation and can be removed with **Detach sample**. Switching studies requires a compatible attachment. Edit the fields, choose **Preview claim**, check the proposed study, repository, path, source revision and rendered text. Supply an external path ending with the indicated filename, then choose **Confirm export**.
 
 Research, Setup and Checks hide the form. Return to Draft claim under the same manifest to resume. Refresh invalidates the preview. A file-backed buffer also distinguishes the manifest location and applied source mappings. See [draft origins](DRAFT-ORIGINS.md) for in-memory previews. Discard requires a second click and removes the saved copy. Historical snapshots do not offer drafting.
 

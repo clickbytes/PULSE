@@ -1,6 +1,8 @@
 # Read-only experiment lineage
 
-The next step for [research workflow gap 3](RESEARCH-GAPS.md) is to show the question, evaluation protocol, exact inputs, and view results together. The original SEED scenario illustrates this with H-03, EXP-03, R-031, R-041, F-042 and F-057. Product identity separates an occurrence from the bytes used by it. Use the prototype to guide navigation and keep its illustrative run, finding and timeline identifiers out of the imported data. [Product](PRODUCT.md) · [Domain](DOMAIN.md) · [SEED](../prototypes/PULSE_SEED.html#desk)
+**Status: current** · checked against the code 2026-12-27
+
+The lineage report shows the question, evaluation protocol, exact inputs, and view results together ([research workflow gap 3](RESEARCH-GAPS.md)). The original SEED scenario illustrates this with H-03, EXP-03, R-031, R-041, F-042 and F-057. Product identity separates an occurrence from the bytes used by it. Use the prototype to guide navigation and keep its illustrative run, finding and timeline identifiers out of the imported data. [Product](PRODUCT.md) · [Domain](DOMAIN.md) · [SEED](../prototypes/PULSE_SEED.html#desk)
 
 The separate [declared history](EXPERIMENT-HISTORY.md) example attaches the existing synthetic history file explicitly. Its milestone and run labels do not come from evaluation of the bundle. This analysis of the original contract and CSV pairs remains independent of that additional source.
 
@@ -28,7 +30,7 @@ The core uses the existing experiment declaration, validated bundle, and receipt
 | ProtocolSummary | Method, unit, threshold, comparison policy, and optional declared grid. Expose the grid already parsed by the rules evaluator as a typed start/step/end record. Show actual view coverage and derived grid stride separately. For nonuniform subsets, report coverage and point count without a nominal step. |
 | ViewSummary | Exact view name, validated bundle row count, coverage, maximum absolute result, exact exceedance count and up to 32 exceeded sample IDs in declared view order, with an explicit truncation flag. The existing typed evaluation still supplies all member IDs and signed sample inputs. A selected point still uses ExperimentSelection. |
 | ViewOverlap | For two views of the same bundle pin, both view denominators and exact shared/left-only/right-only row counts. The query compares stable IDs only after validating the exact dataset pin. It computes the requested pair on demand. Comparing changed pins requires separate historical views. |
-| LineageNote | Optional authored question ID and text, and optional protocol ID, revision label and description. Display the exact solution manifest hash as the note's provenance. Keep this apart from the protocol derived directly from the contract. |
+| LineageNote | Optional authored question ID and text (with an optional short `name` and `summary`), and optional protocol ID, revision label and description. Display the exact solution manifest hash as the note's provenance. Keep this apart from the protocol derived directly from the contract. |
 
 The existing solution declaration accepts one optional field, `experiments[].lineage`. It can contain a `question` object with `id` and `text`, a `protocol` object with `id`, `revision` and `description`, or both. The core validates local IDs, nonempty texts and a nonnegative protocol revision. The manifest pin still distinguishes edits when an author reuses that label. A genuinely linked question document or a real acquisition record can follow when a corpus supports the additional shape. Older solution manifests and receipts omit the field and still work. A manifest that opts in requires a build that recognizes the new field. Contract v1 JSON, CSVs and oracle fixtures stay as supplied.
 
@@ -58,7 +60,7 @@ Reviewed at `92ca957`. A read-only Python calculation parsed the actual fixture 
 ```powershell
 $env:CARGO_PROFILE_TEST_DEBUG = '0'
 $env:CARGO_INCREMENTAL = '0'
-rtk proxy cargo test --offline --target-dir target/solution-build --test solution_lineage --test solution_experiments --test solution_experiment_replay --test rules
+rtk proxy cargo test --offline --test solution_lineage --test solution_experiments --test solution_experiment_replay --test rules
 ```
 
 ## Inspect and reproduce the example

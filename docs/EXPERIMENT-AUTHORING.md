@@ -1,5 +1,7 @@
 # Structured experiment authoring
 
+**Status: current** · checked against the code 2026-12-27
+
 A study author can use the solution wizard to declare an existing rule bundle
 and add an authored question and protocol. The portable manifest stores the
 association. The contract and CSV still supply the evaluated method, claim
@@ -11,7 +13,7 @@ resolve and evaluate the artifacts through existing Folder or Git sources.
 
 ## Study form
 
-Open **Experiments** on the selected research study. The paged list shows the
+In Setup choose **Edit structure** (or a new template), then open **Experiments** on the selected research study. The paged list shows the
 number of declarations and one exact experiment ID per row. **Add experiment**
 opens one staged editor. A group's list shows declarations from its reachable
 studies, with study name and ID on each row. It lists each exact experiment ID
