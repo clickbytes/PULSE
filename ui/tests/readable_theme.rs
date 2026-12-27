@@ -17,10 +17,14 @@ fn use_readable() {
     theme::set(Theme::from_json(&text).unwrap());
 }
 
-/// What a person sees right after the program starts.
+/// The start page, opened from the lab a person works on.
 fn start_at(size: egui::Vec2) {
     use_readable();
-    let mut h = open_lab("named.solution.json", &demo_mapping(), size, "Palette");
+    let mut h = open(&demo_mapping(), size, "Open lab overview");
+    click(&mut h, "Open start page");
+    expect(&mut h, "Since you last looked");
+    // The menu the page was opened from stays over it.
+    press(&mut h, Modifiers::NONE, Key::Escape);
     capture_workbench(&mut h, &format!("readable_start_{}", size.x));
 }
 
