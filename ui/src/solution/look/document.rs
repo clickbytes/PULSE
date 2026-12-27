@@ -15,7 +15,7 @@ pub(in crate::solution) use lists::{notes, references, Note, Reference};
 pub(in crate::solution) use table::table;
 
 #[cfg(test)]
-mod page;
+pub(super) mod page;
 #[cfg(test)]
 mod tests;
 

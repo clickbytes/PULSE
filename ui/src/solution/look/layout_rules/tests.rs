@@ -1,9 +1,11 @@
 //! Every rule both ways: a small broken layout is reported, a correct one is not. Then the rules on
 //! the trial claim page and on the whole workbench.
+use super::super::document::{page::claim, Style};
 use super::*;
 use crate::egui::{vec2, Sense, Ui, UiBuilder, WidgetInfo};
 use crate::{solution::testkit, PulseApp};
 use egui_kittest::Harness;
+use std::collections::BTreeMap;
 
 fn drawn(add: impl FnMut(&mut Ui) + 'static) -> Harness<'static> {
     let mut h = Harness::builder()
@@ -89,13 +91,7 @@ fn a_button_of_another_height_is_reported() {
 
 #[test]
 fn a_tall_button_passes_only_as_a_row_where_the_theme_has_rows() {
-    let controls = theme::Controls {
-        compact: 28.0,
-        control: 36.0,
-        item: 44.0,
-        target: 24.0,
-        ..theme::Theme::default().controls
-    };
+    let controls = theme::readable().controls;
     let judged = |h: &Harness<'_>| {
         let mut found = Vec::new();
         heights(&parts(h), controls, &mut found);
@@ -193,6 +189,44 @@ fn a_part_that_leaves_the_column_or_the_page_is_reported() {
     assert_eq!(rules(&off), [Rule::Outside]);
 }
 
+/// A wide page: a title, a heading beside the text and `words` at `x` under it.
+fn wide_page(x: f32, width: f32) -> Harness<'static> {
+    let mut h = Harness::builder()
+        .with_size(vec2(1500.0, 300.0))
+        .with_context_setup(theme::apply)
+        .with_accessibility_check(false)
+        .build_ui(move |ui| {
+            for (name, place) in [("Title", at(40.0, 20.0, 200.0, 24.0)), ("End", beside())] {
+                put(ui, place, Role::Label, name);
+                let id = ui
+                    .scope_id()
+                    .with((name, place.min.x as i32, place.min.y as i32));
+                ui.ctx()
+                    .accesskit_node_builder(id, |node| node.set_role(Role::Heading));
+            }
+            put(ui, at(x, 100.0, width, 20.0), Role::Label, "Words");
+        });
+    h.run();
+    h
+}
+
+/// Where the heading of the end part stands on a page whose title is at 40.
+fn beside() -> Rect {
+    let of = theme::with(|theme| theme.page);
+    let left = 40.0 + (of.column + of.beside_gap + theme::space::XL()) * scale() + 1.0;
+    at(left, 60.0, 100.0, 24.0)
+}
+
+#[test]
+fn the_end_part_beside_the_text_has_an_edge_and_a_width_of_its_own() {
+    let left = beside().left();
+    assert_eq!(rules(&wide_page(left, 100.0)), []);
+    assert_eq!(rules(&wide_page(left + 12.0, 100.0)), [Rule::Edge]);
+    let of = theme::with(|theme| theme.page);
+    let room = (of.beside - theme::space::XL()) * scale() - 1.0;
+    assert_eq!(rules(&wide_page(left, room + 8.0)), [Rule::Outside]);
+}
+
 #[test]
 fn parts_that_cover_each_other_are_reported() {
     let covered = drawn(|ui| {
@@ -211,6 +245,31 @@ fn parts_that_cover_each_other_are_reported() {
         put(ui, at(30.0, 24.0, 60.0, 18.0), Role::Label, "Words");
     });
     assert_eq!(rules(&row), []);
+}
+
+/// A button below the clip of its place, where `top` of the room outside it has a button too.
+fn under_a_clip(top: f32) -> Harness<'static> {
+    drawn(move |ui| {
+        let shown = at(20.0, 20.0, 200.0, 100.0);
+        let mut place = ui.new_child(UiBuilder::new().max_rect(shown));
+        place.set_clip_rect(shown);
+        button_at(&mut place, 20.0, top, 80.0, control(), "Scrolled");
+        button_at(ui, 20.0, 130.0, 80.0, control(), "Below");
+    })
+}
+
+#[test]
+fn what_a_clip_cuts_off_covers_nothing() {
+    assert_eq!(rules(&under_a_clip(130.0)), []);
+    // Ten points of it are still shown, over the button that reaches into the place.
+    let part = drawn(|ui| {
+        let shown = at(20.0, 20.0, 200.0, 100.0);
+        let mut place = ui.new_child(UiBuilder::new().max_rect(shown));
+        place.set_clip_rect(shown);
+        button_at(&mut place, 20.0, 110.0, 80.0, control(), "Scrolled");
+        button_at(ui, 20.0, 100.0, 80.0, control(), "Above");
+    });
+    assert_eq!(rules(&part), [Rule::Overlap]);
 }
 
 #[test]
@@ -238,12 +297,6 @@ fn a_keyboard_that_goes_back_is_reported() {
     assert_eq!(order([(20.0, 20.0), (200.0, 20.0)]), []);
 }
 
-/// The theme D49 is written for. It is the theme of the whole process: only for ignored tests.
-fn readable() {
-    let file = crate::devtool::profiles_dir().join("readable.json");
-    theme::set(theme::Theme::from_json(&std::fs::read_to_string(file).unwrap()).unwrap());
-}
-
 /// The trial claim page in a room of `width`, high enough that nothing is cut off.
 fn claim_page(width: f32) -> (Harness<'static>, Rect) {
     let size = vec2(width, 2600.0);
@@ -255,30 +308,54 @@ fn claim_page(width: f32) -> (Harness<'static>, Rect) {
             let screen = ui.ctx().content_rect();
             ui.painter().rect_filled(screen, 0.0, theme::PANEL());
             let mut room = ui.new_child(UiBuilder::new().max_rect(screen));
-            trial::claim(&mut room, Style::default());
+            claim(&mut room, Style::default());
         });
     h.run();
     (h, Rect::from_min_size(pos2(0.0, 0.0), size))
 }
 
-#[test]
-#[ignore = "sets the theme of the whole process, and the old claim page breaks rules of D49: \
-            E:/Build/PULSE/readable-theme/uklad/kontrola/violations.md"]
-fn the_trial_claim_page_keeps_the_rules_in_the_readable_theme() {
-    readable();
-    let mut all = Vec::new();
-    // The room of a page in the mockup's windows of 1440 and 1920, and the narrow column.
-    for width in [1076.0, 1556.0, 712.0] {
-        let (mut h, page) = claim_page(width);
-        let mut found = check(&h, page);
-        found.extend(keyboard(&mut h));
-        println!("\n## width {width}: {}", found.len());
-        for violation in &found {
-            println!("- {violation}");
-        }
-        all.extend(found);
+type Limits = [(&'static str, Rule, usize)];
+
+/// The places and rules that are broken more often than `limits` says, each with its violations.
+/// A place and rule that `limits` does not name may not be broken at all.
+fn more_than(limits: &Limits, found: &[(&'static str, Violation)]) -> Vec<String> {
+    let mut count: BTreeMap<(&str, Rule), Vec<String>> = BTreeMap::new();
+    for (at, violation) in found {
+        let said = count.entry((*at, violation.rule)).or_default();
+        said.push(format!("  {violation}"));
     }
-    assert!(all.is_empty(), "{} violations", all.len());
+    let mut more = Vec::new();
+    for ((at, rule), said) in count {
+        let limit = limits
+            .iter()
+            .find(|(place, of, _)| *place == at && *of == rule)
+            .map_or(0, |limit| limit.2);
+        println!("(\"{at}\", Rule::{rule:?}, {}),", said.len());
+        if said.len() > limit {
+            more.push(format!("{at}: {rule:?} {}, at most {limit}", said.len()));
+            more.extend(said);
+        }
+    }
+    more
+}
+
+/// What the trial claim page still breaks: the four codes in the list of references are links of
+/// 20 points that stand in no sentence (`document/lists.rs`).
+const CLAIM_LIMITS: &Limits = &[("page", Rule::Target, 4)];
+
+#[test]
+fn the_trial_claim_page_breaks_no_more_than_it_did_in_the_readable_theme() {
+    theme::with_local(theme::readable(), || {
+        // The room of a page in the mockup's windows of 1440 and 1920, and the narrow column.
+        for width in [1076.0, 1556.0, 712.0] {
+            let (mut h, page) = claim_page(width);
+            let mut found = check(&h, page);
+            found.extend(keyboard(&mut h));
+            let found: Vec<_> = found.into_iter().map(|v| ("page", v)).collect();
+            let more = more_than(CLAIM_LIMITS, &found);
+            assert!(more.is_empty(), "width {width}\n{}", more.join("\n"));
+        }
+    });
 }
 
 /// The workbench of the tests at 1440x900, as `board/workbench/tests.rs` opens it.
@@ -297,16 +374,68 @@ fn workbench() -> Harness<'static, PulseApp> {
     h
 }
 
-#[test]
-#[ignore = "a list, not a gate: the workbench is not yet built from the parts of D49"]
-fn list_what_the_whole_workbench_breaks() {
-    readable();
-    let mut h = workbench();
-    let window = h.ctx.content_rect();
-    let mut found = check(&h, window);
-    found.extend(keyboard(&mut h));
-    for violation in &found {
-        println!("- {violation}");
+/// Where in the window a part stands, told from its corner: the icons at the left, the two sides
+/// and the bottom panel around the pages. A part scrolled out of sight stands in the column it
+/// scrolls in, not in the panel its corner happens to lie under.
+fn place(violation: &Violation) -> &'static str {
+    let (x, y) = (violation.rect.left(), violation.rect.top());
+    let y = if violation.shown { y } else { 100.0 };
+    match () {
+        () if y >= 900.0 - 32.0 => "status",
+        () if y < 44.0 => "top",
+        () if x < 64.0 => "rail",
+        () if x < 364.0 => "left",
+        () if x >= 1120.0 => "right",
+        () if y >= 640.0 => "bottom",
+        () => "pages",
     }
-    println!("total {}", found.len());
+}
+
+/// How many parts of each place break each rule today. Lower a number when a part is fixed; never
+/// raise one to let a change through.
+const LIMITS: &Limits = &[
+    ("bottom", Rule::Target, 3),
+    ("bottom", Rule::Height, 7),
+    ("left", Rule::Target, 5),
+    ("left", Rule::Height, 5),
+    ("left", Rule::Overlap, 6),
+    ("pages", Rule::Target, 2),
+    ("pages", Rule::Height, 9),
+    ("right", Rule::Target, 4),
+    ("right", Rule::Height, 4),
+    ("status", Rule::Height, 1),
+    ("top", Rule::Height, 6),
+];
+
+#[test]
+fn the_whole_workbench_breaks_no_more_than_it_did() {
+    theme::with_local(theme::readable(), || {
+        let mut h = workbench();
+        let window = h.ctx.content_rect();
+        let mut found = check(&h, window);
+        found.extend(keyboard(&mut h));
+        let found: Vec<_> = found.into_iter().map(|v| (place(&v), v)).collect();
+        for (at, violation) in &found {
+            println!("- {at} | {violation}");
+        }
+        let more = more_than(LIMITS, &found);
+        assert!(more.is_empty(), "{}", more.join("\n"));
+    });
+}
+
+/// The workbench as a picture, to judge what the rules say of it.
+#[cfg(feature = "snapshots")]
+#[test]
+#[ignore = "writes a picture for a person to look at"]
+fn picture_of_the_workbench() {
+    let Ok(folder) = std::env::var("PULSE_PICTURES") else {
+        return;
+    };
+    theme::with_local(theme::readable(), || {
+        let mut h = workbench();
+        h.render()
+            .unwrap()
+            .save(format!("{folder}/workbench-1440.png"))
+            .unwrap();
+    });
 }

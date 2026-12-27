@@ -55,7 +55,7 @@ pub(super) const RESIDUALS: [f64; 17] = [
     0.15, 0.11, 0.08,
 ];
 
-pub(super) fn claim(ui: &mut Ui, style: Style) {
+pub(in crate::solution) fn claim(ui: &mut Ui, style: Style) {
     let text = style.text();
     let body = |ui: &mut Ui| {
         let head = Title {
