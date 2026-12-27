@@ -64,7 +64,8 @@
     "bar_tool": 28.0,
     "command": 28.0,
     "panel_tab": 36.0,
-    "status_quiet": 1.0
+    "status_quiet": 1.0,
+    "activity": 80.0
   },
   "stack": {
     "page": 16,

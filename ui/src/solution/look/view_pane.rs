@@ -1,10 +1,10 @@
 //! The head of a part of a panel that folds (`ViewPane.css`).
 use super::{
-    common::{badge, badge_width, counted, one_line, put, BADGE},
+    common::{badge, badge_width, counted, BADGE},
     *,
 };
 use crate::icons::{self, Icon};
-use eframe::egui::{pos2, vec2, Rect};
+use eframe::egui::{pos2, text::LayoutJob, vec2, Rect};
 
 #[cfg(test)]
 mod tests;
@@ -31,8 +31,29 @@ pub(in crate::solution) fn head(
     open: bool,
     first: bool,
 ) -> Response {
-    let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), height()), Sense::click());
+    let width = ui.available_width();
+    let count = counted(count);
+    let count_width = count.map_or(0.0, |count| badge_width(ui, count, COUNT, COUNT_PAD));
+    let room = (width - PAD_LEFT - FOLD - GAP - PAD_RIGHT).max(0.0);
+    // Words that do not fit go onto further rows, and a number that has no room beside the last
+    // row onto a row of its own. Nothing is cut off.
+    let mut job = LayoutJob::single_section(
+        title.to_uppercase(),
+        egui::TextFormat {
+            font_id: font(TITLE, true),
+            extra_letter_spacing: TRACKING,
+            color: theme::TEXT_2(),
+            ..Default::default()
+        },
+    );
+    job.wrap.max_width = room;
+    let words = ui.fonts_mut(|fonts| fonts.layout_job(job));
+    let line = words.rows.first().map_or(0.0, |row| row.size.y);
+    let more = words.size().y - line;
+    let last = words.rows.last().map_or(0.0, |row| row.size.x);
+    let under = count.is_some() && last + GAP + count_width > room;
+    let extra = more + if under { BADGE + GAP } else { 0.0 };
+    let (rect, response) = ui.allocate_exact_size(vec2(width, height() + extra), Sense::click());
     let response = crate::widgets::reveal_focus(response);
     ui.painter().rect_filled(rect, 0.0, theme::OVERLAY());
     if !first {
@@ -42,7 +63,8 @@ pub(in crate::solution) fn head(
             Stroke::new(1.0, theme::LINE()),
         );
     }
-    let middle = rect.center().y;
+    // The sign of folding stands beside the first row.
+    let middle = rect.top() + height() / 2.0;
     let fold = Rect::from_min_size(
         pos2(rect.left() + PAD_LEFT, middle - FOLD / 2.0),
         vec2(FOLD, FOLD),
@@ -53,29 +75,23 @@ pub(in crate::solution) fn head(
         Icon::ChevronRight
     };
     icons::paint(ui, icon, fold, theme::TEXT_3());
-    let count = counted(count);
-    let count_width = count.map_or(0.0, |count| badge_width(ui, count, COUNT, COUNT_PAD));
-    let room =
-        rect.right() - PAD_RIGHT - fold.right() - GAP - count.map_or(0.0, |_| count_width + GAP);
-    let words = one_line(
-        ui,
-        &title.to_uppercase(),
-        font(TITLE, true),
-        theme::TEXT_2(),
-        TRACKING,
-        room,
-    );
-    let cut = words.elided;
-    let after = fold.right() + GAP + words.size().x + GAP;
-    put(ui, fold.right() + GAP, middle, words);
+    let left = fold.right() + GAP;
+    let top = middle - line / 2.0;
+    // A single word wider than the pane is broken; the pointer then reads the title whole.
+    let broken = words.rows.len() > title.split_whitespace().count();
+    ui.painter().galley(pos2(left, top), words, theme::TEXT_2());
     if let Some(count) = count {
-        let at = Rect::from_min_size(pos2(after, middle - BADGE / 2.0), vec2(count_width, BADGE));
+        let at = match under {
+            true => pos2(left, top + line + more + GAP / 2.0),
+            false => pos2(left + last + GAP, top + more + (line - BADGE) / 2.0),
+        };
+        let at = Rect::from_min_size(at, vec2(count_width, BADGE));
         badge(ui, at, count, COUNT, theme::LINE_STRONG(), theme::TEXT());
     }
     ring(ui, &response, 0);
     let enabled = ui.is_enabled();
     response.widget_info(|| WidgetInfo::selected(egui::Role::Button, enabled, open, title));
-    if cut {
+    if broken {
         response.on_hover_text(title)
     } else {
         response

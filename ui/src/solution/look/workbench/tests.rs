@@ -21,8 +21,8 @@ fn the_places_tile_the_window_with_lines_between_them() {
     let (left, right) = (f.left.unwrap(), f.right.unwrap());
     let (center, bottom) = (f.center.unwrap(), f.bottom.unwrap());
     assert_eq!(f.status.height(), STATUS);
-    assert_eq!(f.rail.width(), RAIL - LINE);
-    assert_eq!(left.left(), RAIL);
+    assert_eq!(f.rail.width(), rail_width() - LINE);
+    assert_eq!(left.left(), rail_width());
     assert_eq!(left.width(), 300.0 - LINE);
     assert_eq!(right.width(), 320.0 - LINE);
     assert_eq!(bottom.height(), 230.0 - LINE);
