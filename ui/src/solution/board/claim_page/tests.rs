@@ -198,7 +198,7 @@ fn the_actions_stand_above_the_first_card() {
 #[test]
 fn the_code_of_the_claim_ends_the_head_strip() {
     let h = claim_window();
-    let foot = h.ctx.content_rect().bottom() - crate::solution::look::status_bar::HEIGHT;
+    let foot = h.ctx.content_rect().bottom() - crate::solution::look::status_bar::height();
     let lead = h
         .query_all_by_label("Claim C-017, version 2")
         .map(|node| node.rect())

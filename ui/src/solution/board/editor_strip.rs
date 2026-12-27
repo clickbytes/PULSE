@@ -205,7 +205,7 @@ pub(super) fn quick_look(
         .iter()
         .find_map(|(part, rect)| matches!(part, PartId::Page(_)).then_some(*rect))
         .unwrap_or(screen);
-    let top = pane.top() + editor_tab::HEIGHT + breadcrumb::HEIGHT;
+    let top = pane.top() + editor_tab::height() + breadcrumb::HEIGHT;
     let name = l.t("Quick look", "Szybki podgląd");
     let title = format!("{name}: {}", item.title(l, w));
     let (_, ink) = page_look(w, item);

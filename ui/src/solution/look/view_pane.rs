@@ -9,7 +9,6 @@ use eframe::egui::{pos2, vec2, Rect};
 #[cfg(test)]
 mod tests;
 
-pub(in crate::solution) const HEIGHT: f32 = 22.0;
 const PAD_LEFT: f32 = 4.0;
 const PAD_RIGHT: f32 = 8.0;
 const GAP: f32 = 4.0;
@@ -18,6 +17,11 @@ const TITLE: f32 = 11.0;
 const TRACKING: f32 = 0.5;
 const COUNT: f32 = 10.5;
 const COUNT_PAD: f32 = 5.0;
+
+/// The height of a head.
+fn height() -> f32 {
+    theme::with(|t| t.controls.pane_head)
+}
 
 /// `first` leaves out the line above. The caller owns whether the pane is open.
 pub(in crate::solution) fn head(
@@ -28,7 +32,7 @@ pub(in crate::solution) fn head(
     first: bool,
 ) -> Response {
     let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), HEIGHT), Sense::click());
+        ui.allocate_exact_size(vec2(ui.available_width(), height()), Sense::click());
     let response = crate::widgets::reveal_focus(response);
     ui.painter().rect_filled(rect, 0.0, theme::OVERLAY());
     if !first {
