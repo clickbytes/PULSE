@@ -96,3 +96,27 @@ fn items_take_their_height_from_the_theme_and_keep_apart() {
         });
     }
 }
+
+#[test]
+fn the_words_of_the_bar_are_readable_on_its_ground_and_under_the_pointer() {
+    for (theme, ground, least) in [
+        // Violet, as it was: the hover is under the 4.5 of small text there.
+        (
+            theme::Theme::default(),
+            theme::Theme::default().colors.accent,
+            3.0,
+        ),
+        (theme::readable(), theme::readable().colors.chrome, 4.5),
+    ] {
+        theme::with_local(theme, || {
+            let (bar, words) = inks();
+            assert_eq!(bar, ground.0);
+            let lit = bar.lerp_to_gamma(theme::TEXT(), LIT);
+            for (name, ink, on) in [("rest", words, bar), ("hover", theme::TEXT(), lit)] {
+                let ratio = theme::contrast(ink, on);
+                println!("{name}: {ratio:.2}:1");
+                assert!(ratio >= least, "{name}: {ratio:.2}:1");
+            }
+        });
+    }
+}

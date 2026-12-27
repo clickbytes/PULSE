@@ -437,7 +437,7 @@ fn entry(b: &mut Board<'_>, ui: &mut Ui, line: Line) {
     let l = b.l;
     ui.horizontal_wrapped(|ui| {
         let tag = egui::RichText::new(format!("[{}]", line.tag.title(l)));
-        let font = crate::solution::look::mono(11.0);
+        let font = crate::solution::look::record_font(11.0);
         ui.label(tag.font(font).color(theme::TEXT_3()));
         ui.label(&line.text);
         ui.weak(&line.source);

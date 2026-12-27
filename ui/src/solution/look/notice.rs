@@ -46,8 +46,8 @@ pub(in crate::solution) fn notice_with(
                 } else {
                     Icon::Alert
                 };
-                icons::paint(ui, icon, rect, ink.color());
-                capitals(ui, caption, CAPTION, TRACKING, ink.color());
+                icons::paint(ui, icon, rect, mark_words(ink));
+                capitals(ui, caption, CAPTION, TRACKING, mark_words(ink));
             });
         }
         if !title.is_empty() {

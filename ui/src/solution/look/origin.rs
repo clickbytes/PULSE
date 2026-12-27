@@ -28,7 +28,8 @@ impl Origin {
 pub(in crate::solution) fn origin(ui: &mut Ui, kind: Origin, words: &str) -> Response {
     let ink = kind.ink();
     let width = room(ui) - 2.0 * PAD;
-    let galley = one_line(ui, words, font(SIZE, true), ink.color(), TRACKING, width);
+    let color = mark_words(ink);
+    let galley = one_line(ui, words, font(SIZE, true), color, TRACKING, width);
     let size = vec2(galley.size().x + 2.0 * PAD, HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
     let radius = CornerRadius::same(RADIUS);
@@ -44,8 +45,9 @@ pub(in crate::solution) fn origin(ui: &mut Ui, kind: Origin, words: &str) -> Res
         ui.painter()
             .extend(Shape::dashed_line(&around, ink.edge(), 1.5, 2.0));
     } else {
+        let (ground, edge) = badge_frame(ink);
         ui.painter()
-            .rect(rect, radius, ink.ground(), ink.edge(), StrokeKind::Inside);
+            .rect(rect, radius, ground, edge, StrokeKind::Inside);
     }
     let elided = galley.elided;
     put(ui, rect.left() + PAD, rect.center().y, galley);

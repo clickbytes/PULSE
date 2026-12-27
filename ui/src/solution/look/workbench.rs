@@ -7,6 +7,7 @@ use eframe::egui::{pos2, vec2, Rect};
 mod tests;
 
 pub(in crate::solution) const RAIL: f32 = 64.0;
+#[cfg(test)]
 pub(in crate::solution) const STATUS: f32 = 22.0;
 pub(in crate::solution) const LINE: f32 = 1.0;
 /// The icons as one row, in a narrow window.

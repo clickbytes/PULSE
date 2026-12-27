@@ -158,16 +158,17 @@ pub(super) fn badge_size(words: &egui::Galley) -> egui::Vec2 {
 }
 
 pub(super) fn paint_badge(ui: &Ui, rect: Rect, words: std::sync::Arc<egui::Galley>, ink: Ink) {
+    let (ground, edge) = badge_frame(ink);
     ui.painter().rect(
         rect,
         CornerRadius::same(3),
-        ink.ground(),
-        ink.edge(),
+        ground,
+        edge,
         egui::StrokeKind::Inside,
     );
     let at = pos2(
         rect.left() + BADGE_PAD,
         rect.center().y - words.size().y / 2.0,
     );
-    ui.painter().galley(at, words, ink.color());
+    ui.painter().galley(at, words, mark_words(ink));
 }
