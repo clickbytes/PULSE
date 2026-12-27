@@ -4,16 +4,17 @@ use super::{
     *,
 };
 use pulse::{
-    rules::{Grid, Method},
+    rules::{Grid, Method, SampleInput},
     solution::experiment::{history::HistoryProjection, Experiment},
     verification::Task,
 };
 
+mod end;
 mod sections;
 #[cfg(test)]
 mod tests;
+mod text;
 mod view;
-mod why;
 
 pub(super) use view::show;
 
@@ -40,6 +41,10 @@ pub(super) struct ViewRow {
     pub points: usize,
     pub of: Option<usize>,
     pub over: usize,
+    /// The largest difference PULSE calculates in the view.
+    pub largest: f64,
+    /// The point it is at, when it is over the limit.
+    pub largest_at: Option<String>,
 }
 
 #[derive(Debug)]
@@ -246,6 +251,14 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
                     .unwrap_or(view.coverage.samples),
                 of: view.coverage.grid_points_declared,
                 over: view.exceedances.len(),
+                largest: view.max_abs,
+                largest_at: view
+                    .ids
+                    .iter()
+                    .filter_map(|id| Some((id, evaluation.samples.get(id)?)))
+                    .filter(|(_, sample)| sample.exceeds)
+                    .max_by(|a, b| a.1.value.abs().total_cmp(&b.1.value.abs()))
+                    .map(|(id, _)| id.clone()),
             })
             .collect(),
         over: evaluation
@@ -301,6 +314,57 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
                     relation.qualification.clone(),
                     written,
                 )
+            })
+            .collect(),
+    })
+}
+
+/// The values of every view over the points that have a place along one axis.
+#[derive(Debug)]
+pub(super) struct Drawing {
+    pub xs: Vec<f64>,
+    /// View and its value at each x; `NaN` where the view does not hold the point. The view with
+    /// most points first.
+    pub lines: Vec<(String, Vec<f64>)>,
+    pub over: Vec<bool>,
+}
+
+/// `None` when the points have no such axis. Reads every point of every view: keep the answer.
+pub(super) fn drawing(w: &SolutionView, key: &ClaimKey) -> Option<Drawing> {
+    let e = &key.resolve(w)?.evaluation;
+    if e.method != Method::ExpV1 {
+        return None;
+    }
+    let mut places = e
+        .samples
+        .iter()
+        .map(|(id, sample)| match sample.input {
+            SampleInput::Exponential { s, .. } => Some((id, s)),
+            SampleInput::Budget { .. } => None,
+        })
+        .collect::<Option<Vec<_>>>()
+        .filter(|places| !places.is_empty())?;
+    places.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let mut views: Vec<_> = e.views.iter().collect();
+    views.sort_by_key(|(_, view)| std::cmp::Reverse(view.ids.len()));
+    Some(Drawing {
+        xs: places.iter().map(|(_, s)| *s).collect(),
+        over: places
+            .iter()
+            .map(|(id, _)| e.samples[*id].exceeds)
+            .collect(),
+        lines: views
+            .into_iter()
+            .map(|(name, view)| {
+                let held: std::collections::HashSet<_> = view.ids.iter().collect();
+                let values = places
+                    .iter()
+                    .map(|(id, _)| match held.contains(id) {
+                        true => e.samples[*id].value,
+                        false => f64::NAN,
+                    })
+                    .collect();
+                (name.clone(), values)
             })
             .collect(),
     })

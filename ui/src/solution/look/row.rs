@@ -68,6 +68,7 @@ pub(in crate::solution) fn strip<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R)
 
 /// `.row.strip` with a `Spacer` before its last part: `end` stands at the right edge of the
 /// first line and the rest wraps beside it.
+#[allow(dead_code)] // No page ends a strip so now.
 pub(in crate::solution) fn strip_with_end(
     ui: &mut Ui,
     add: impl FnOnce(&mut Ui),
