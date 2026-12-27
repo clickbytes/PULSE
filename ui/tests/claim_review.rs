@@ -97,7 +97,7 @@ fn coverage_that_pulse_counts_is_not_marked_as_only_described() {
     assert!(
         found
             .iter()
-            .all(|(_, words)| !words.ends_with("grid points.b")),
+            .all(|(_, words)| !words.contains("grid points. [b]")),
         "note b says PULSE did not check these: {found:#?}"
     );
 }
@@ -107,7 +107,7 @@ fn the_table_of_computed_numbers_is_not_marked_as_only_described() {
     let h = claim("seed-grid", |_, _| {});
     let found = said(&h, "Table 1.");
     assert!(!found.is_empty());
-    assert!(found.iter().all(|(_, w)| !w.ends_with('b')), "{found:#?}");
+    assert!(found.iter().all(|(_, w)| !w.contains("[b]")), "{found:#?}");
 }
 
 #[test]
@@ -128,12 +128,24 @@ fn a_point_well_within_a_budget_is_not_the_largest_difference() {
         fs::write(&path, manifest).unwrap();
     });
     assert!(!said(&h, "PULSE finds no point").is_empty());
-    let rows = said(&h, "View all ·");
-    assert!(!rows.is_empty(), "{:#?}", said(&h, "View"));
+    let cells = said(&h, " ms");
+    assert!(cells.iter().any(|(_, w)| w == "-1 ms"), "{cells:#?}");
     assert!(
-        rows.iter().all(|(_, w)| !w.contains("· 4 ms · 0 ms")),
-        "reads as 4 ms against a limit of 0 ms: {rows:#?}"
+        cells.iter().all(|(_, w)| w != "4 ms" && w != "+4 ms"),
+        "reads as 4 ms over a limit of 0 ms: {cells:#?}"
     );
+}
+
+#[test]
+fn a_point_over_its_budget_is_shown_with_its_sign() {
+    // The examples as they are: the large workload takes 4 ms more than its budget.
+    let h = claim("synapse-budget", |_, _| {});
+    let cells = said(&h, " ms");
+    assert!(
+        cells.iter().any(|(_, w)| w.starts_with("+4 ms")),
+        "{cells:#?}"
+    );
+    assert!(!said(&h, "Highest latency minus budget").is_empty());
 }
 
 #[test]
@@ -162,10 +174,10 @@ fn a_scope_that_ends_in_a_full_stop_is_not_given_a_second_one() {
 }
 
 #[test]
-#[ignore = "waits for table rows that open nothing (look/document/table.rs)"]
 fn a_row_that_opens_nothing_is_not_a_link() {
     let h = claim("synapse-budget", |_, _| {});
-    let links: Vec<_> = said(&h, "View all ·")
+    assert!(!said(&h, "View all").is_empty());
+    let links: Vec<_> = said(&h, "View all")
         .into_iter()
         .filter(|(role, _)| *role == Role::Link)
         .collect();

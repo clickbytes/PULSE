@@ -4,6 +4,7 @@ use super::{
     *,
 };
 use pulse::{
+    command::{ExperimentFocus, Location},
     rules::{Grid, Method, SampleInput},
     solution::experiment::{history::HistoryProjection, Experiment},
     verification::Task,
@@ -331,6 +332,8 @@ pub(super) fn summary(w: &SolutionView, tasks: Option<&[Task]>, key: &ClaimKey) 
 #[derive(Debug)]
 pub(super) struct Drawing {
     pub xs: Vec<f64>,
+    /// The point at each x.
+    pub ids: Vec<String>,
     /// View and its value at each x; `NaN` where the view does not hold the point. The view with
     /// most points first.
     pub lines: Vec<(String, Vec<f64>)>,
@@ -357,6 +360,7 @@ pub(super) fn drawing(w: &SolutionView, key: &ClaimKey) -> Option<Drawing> {
     views.sort_by_key(|(_, view)| std::cmp::Reverse(view.ids.len()));
     Some(Drawing {
         xs: places.iter().map(|(_, s)| *s).collect(),
+        ids: places.iter().map(|(id, _)| (*id).clone()).collect(),
         over: places
             .iter()
             .map(|(id, _)| e.samples[*id].exceeds)

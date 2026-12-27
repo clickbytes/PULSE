@@ -578,3 +578,21 @@ fn the_references_stand_beside_the_text_at_1920() {
         }
     });
 }
+
+/// The drawing is walked with the arrows; Enter opens the page of the point, and back returns to it.
+#[test]
+fn a_point_of_the_drawing_opens_its_page_and_back_returns() {
+    let mut h = claim_window();
+    let name = "Difference from exp(s) at each point";
+    let drawing = egui::accesskit::Role::Slider;
+    h.get_by_role_and_label(drawing, name).focus();
+    h.run();
+    h.key_press(egui::Key::ArrowRight);
+    h.run();
+    h.key_press(egui::Key::Enter);
+    h.run_steps(8);
+    assert!(h.query_all_by_label_contains("Summary.").next().is_none());
+    h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowLeft);
+    h.run_steps(8);
+    assert!(h.get_by_role_and_label(drawing, name).is_focused());
+}

@@ -24,6 +24,8 @@ pub(super) struct Out {
     pub pages: Vec<(Page, egui::Response)>,
     /// The finding picked in the table, which gives no response of its own.
     pub row: Option<String>,
+    /// The page of the point picked in the drawing, and the id of the drawing.
+    pub point: Option<(Page, egui::Id)>,
     pub draft: bool,
 }
 
@@ -124,6 +126,9 @@ fn apply(b: &mut Board<'_>, ui: &mut Ui, s: &Summary, out: Out) -> Picked {
                 }
             }
         }
+    }
+    if let Some(point) = out.point {
+        b.page_out = Some(point);
     }
     for (page, response) in out.pages {
         if response.clicked() {

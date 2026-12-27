@@ -7,7 +7,7 @@ use super::{
 };
 use crate::solution::look::{
     self,
-    document::{bare, equation, figure, table, Caption, Figure, Style},
+    document::{bare, equation, figure, table_opening, Caption, Figure, Style},
     table::{Cell, Column},
     ButtonStyle, Ink,
 };
@@ -290,13 +290,23 @@ fn results_table(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out
             ]
         })
         .collect();
-    let picked = figure(ui, style, &of, |ui| table(ui, style, &columns, &cells));
+    let opens = |at: usize| rows[at].finding.is_some();
+    let picked = figure(ui, style, &of, |ui| {
+        table_opening(ui, style, &columns, &cells, opens)
+    });
     if let Some(finding) = picked.and_then(|at| rows[at].finding.clone()) {
         out.row = Some(finding);
     }
 }
 
-fn drawing_figure(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, drawn: &Drawing) {
+/// The drawing, and the point picked in it with the id that takes the focus back.
+fn drawing_figure(
+    ui: &mut Ui,
+    style: &Style,
+    l: Lang,
+    s: &Summary,
+    drawn: &Drawing,
+) -> Option<(usize, egui::Id)> {
     let mut caption = String::new();
     if let [(id, _)] = s.over.as_slice() {
         caption = format!(
@@ -344,7 +354,7 @@ fn drawing_figure(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, drawn: &Draw
         "Różnica od exp(s) w każdym punkcie",
     );
     figure(ui, style, &of, |ui| {
-        bare(
+        let plotted = bare(
             ui,
             &look::Plot {
                 name,
@@ -357,7 +367,29 @@ fn drawing_figure(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, drawn: &Draw
                 chosen: None,
             },
         );
-    });
+        plotted.picked.map(|at| (at, plotted.response.id))
+    })
+}
+
+/// The page of a point, in the widest view that holds it.
+fn point_page(s: &Summary, drawn: &Drawing, at: usize) -> Option<Page> {
+    let view = drawn
+        .lines
+        .iter()
+        .find(|(_, values)| values.get(at).is_some_and(|value| !value.is_nan()))?;
+    Some(Page::Workspace(
+        PageKind::Data,
+        Location {
+            node: s.node.clone(),
+            experiment: Some(ExperimentFocus {
+                id: s.experiment.clone(),
+                view: view.0.clone(),
+                sample: Some(drawn.ids.get(at)?.clone()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    ))
 }
 
 /// Points over the limit, the first three by name.
@@ -476,7 +508,9 @@ pub(super) fn balance(
             .draw(ui, style, l, key, s, &mut out.links);
     }
     if let Some(drawn) = drawn {
-        drawing_figure(ui, style, l, s, drawn);
+        if let Some((at, id)) = drawing_figure(ui, style, l, s, drawn) {
+            out.point = point_page(s, drawn, at).map(|page| (page, id));
+        }
     }
     for said in over_the_limit(l, s) {
         said.draw(ui, style, l, key, s, &mut out.links);
