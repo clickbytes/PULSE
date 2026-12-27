@@ -567,7 +567,7 @@
         "acts": [
           {
             "label": "Find the folder…",
-            "variant": "primary",
+            "variant": "outline",
             "do": [
               { "do": "toast", "text": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files." }
             ]
@@ -591,7 +591,7 @@
         "acts": [
           {
             "label": "Find the folder…",
-            "variant": "primary",
+            "variant": "outline",
             "do": [
               { "do": "toast", "text": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files." }
             ]
@@ -657,7 +657,7 @@
         "acts": [
           {
             "label": "Find the folder…",
-            "variant": "primary",
+            "variant": "outline",
             "do": [
               { "do": "toast", "text": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files." }
             ]
@@ -686,7 +686,7 @@
         "acts": [
           {
             "label": "Find the folder…",
-            "variant": "primary",
+            "variant": "outline",
             "do": [
               { "do": "toast", "text": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files." }
             ]
@@ -715,7 +715,7 @@
         "acts": [
           {
             "label": "Find the folder…",
-            "variant": "primary",
+            "variant": "outline",
             "do": [
               { "do": "toast", "text": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files." }
             ]
@@ -744,7 +744,7 @@
         "acts": [
           {
             "label": "Find the folder…",
-            "variant": "primary",
+            "variant": "outline",
             "do": [
               { "do": "toast", "text": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files." }
             ]
@@ -773,7 +773,7 @@
         "acts": [
           {
             "label": "Find the folder…",
-            "variant": "primary",
+            "variant": "outline",
             "do": [
               { "do": "toast", "text": "Opens a window to choose the folder. PULSE only remembers the place; it does not move or change files." }
             ]

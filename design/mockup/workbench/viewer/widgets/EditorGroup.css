@@ -4,7 +4,9 @@
 .editor-group-tabs { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .editor-group-tabs::-webkit-scrollbar { display: none; }
 .editor-group-tools { padding: 0 var(--space-s); }
-.editor-group-path { flex: none; min-height: 22px; }
+/* the path reserves the room of the scrollbar like the page under it, so that both measure the same width */
+.editor-group-path, .editor-group-page { container: page / inline-size; scrollbar-gutter: stable; }
+.editor-group-path { flex: none; min-height: 22px; overflow: hidden; }
 .editor-group-page { position: relative; flex: 1; min-height: 0; overflow: auto; }
 /* the text of a page is larger than that of a panel */
 .editor-group-page h2 { font-size: var(--type-title-size); line-height: var(--type-title-line); font-weight: var(--type-title-weight); }

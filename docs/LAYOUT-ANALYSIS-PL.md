@@ -76,7 +76,24 @@ W próbie z `taffy` tekst był tylko rysowany. Klikalnych części, fokusu i czy
 2. Okno: pola odstępów i wysokości w motywie, potem rząd z zawijaniem, kolumny stałe i zawijana komórka, każde z własnym testem.
 3. Okno: strona tezy na tych narzędziach, dalej według [THEME-READABLE-PL.md](THEME-READABLE-PL.md), rozdział 6.
 
-## 6. Źródła
+## 6. Stan makiety po poprawkach (26 grudnia 2026)
+
+Wszystkie dziewięć punktów z rozdziału 3 jest wprowadzonych w makiecie. `tools/mockup_measure.py` mierzy narysowane strony według decyzji D49: przed poprawkami zgłaszał 1348 przypadków, teraz 0 (12 stron w trzech rozmiarach okna).
+
+| Punkt | Co zrobiono |
+|---|---|
+| 1 | Pasek stanu ma otwartą rzecz i foldery; liczby i wynik sprawdzeń są w podpowiedziach kart dolnego panelu. Panele boczne nadal są pełne, więc punkt jest zrobiony częściowo |
+| 2 | Od 1200 px szerokości strony odnośniki i uwagi stoją obok tekstu (część `Aside`) |
+| 3, 4 | Wysokości 28, 36 i 44 px; cele co najmniej 24×24, także punkty wykresu i słowa na mapie |
+| 5 | Jeden główny przycisk na stronie: „Continue where you left off”, „Judge”, „Decide the first one” |
+| 6 | Przełączniki i drugie przyciski szare, wybrana część jaśniejsza i podkreślona |
+| 7 | Wykres rysowany w pikselach ekranu: napisy zawsze 12 px, oś od krawędzi tekstu |
+| 8 | Okruszki zaczynają się nad tekstem; przy szerokiej stronie wszystkie dokumenty mają tę samą krawędź |
+| 9 | Pięć stopni pisma (12, 13, 17, 20, 24) i stałe miejsce na pasek przewijania |
+
+Czego nie sprawdzono: czytnika ekranu, prawdziwego przeciągania okna i pracy użytkowników na zadaniach. Wiersze „On this page” w makiecie nadal nie przewijają strony.
+
+## 7. Źródła
 
 - Windows, odstępy: <https://learn.microsoft.com/windows/apps/design/basics/content-basics>
 - VS Code, pasek stanu i panele: <https://code.visualstudio.com/api/ux-guidelines/status-bar>, <https://code.visualstudio.com/api/ux-guidelines/panel>

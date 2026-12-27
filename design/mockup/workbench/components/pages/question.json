@@ -104,14 +104,19 @@
           ]
         },
         {
-          "id": "related",
-          "type": "Section",
-          "props": { "number": "3", "title": "{@w.references_title}" },
+          "type": "Aside",
           "children": [
-            { "type": "References", "props": { "items": "@q.references" }, "on": { "click": [{ "do": "go", "to": "@event.item.opens" }] } }
+            {
+              "id": "related",
+              "type": "Section",
+              "props": { "title": "{@w.references_title}" },
+              "children": [
+                { "type": "References", "props": { "items": "@q.references" }, "on": { "click": [{ "do": "go", "to": "@event.item.opens" }] } }
+              ]
+            },
+            { "type": "Notes", "props": { "items": "@q.notes" } }
           ]
         },
-        { "type": "Notes", "props": { "items": "@q.notes" } },
         {
           "id": "source",
           "type": "Disclosure",

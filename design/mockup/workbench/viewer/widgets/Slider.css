@@ -1,1 +1,2 @@
-input[type=range] { min-width: 115px; max-width: 100%; accent-color: var(--text_2); }
+input[type=range] { min-width: 115px; max-width: 100%; height: var(--control-compact); accent-color: var(--text_2); }
+:is(.document, .editor-group-page) .slider { height: var(--control-control); }

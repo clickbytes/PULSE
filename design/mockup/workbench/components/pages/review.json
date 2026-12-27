@@ -33,7 +33,7 @@
               {
                 "type": "DocumentTitle",
                 "props": { "caption": "{@w.claim}", "title": "{@item.title}", "state": "{@item.state}", "tone": "amber", "icon": "inbox" },
-                  "slots": { "tools": [{ "id": "to_form", "type": "Button", "props": { "label": "{@w.judge}", "variant": "soft" }, "on": { "click": [{ "do": "toggle", "state": "$jump" }] } }] },
+                  "slots": { "tools": [{ "id": "to_form", "type": "Button", "props": { "label": "{@w.judge}", "variant": "outline" }, "on": { "click": [{ "do": "toggle", "state": "$jump" }] } }] },
                 "origin": "computed"
               },
                 {

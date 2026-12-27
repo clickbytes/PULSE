@@ -27,9 +27,14 @@
 .window-left .check-item-text { text-align: left; }
 .window-left .pill { max-width: 100%; line-height: var(--type-small-line); white-space: normal; }
 
+/* what stands under the tree or under the first pane gives up its room first and scrolls: the tree keeps its rows
+   and the first pane its button */
+.window-left :is(.tree, .view-pane) ~ .view-pane:not(.grow, .folded) { flex-shrink: 1000; min-height: calc(var(--control-compact) + 2 * var(--row-list)); }
+
 /* Details */
 .window-right .view-pane-body > * { overflow-wrap: anywhere; }
 .window-right .view-pane-body > b, .window-right .view-pane-body > .row-inline { display: block; margin: var(--space-xs) var(--space-m); }
+.window-right button.token { min-height: var(--control-target); }
 .window-right .token { padding: 2px var(--space-s); border-radius: 3px; letter-spacing: normal; }
 .side-panel.right .hairline { margin: var(--space-xs) 0; }
 .side-panel.right .label { font-size: var(--type-caption-size); font-weight: var(--type-caption-weight); line-height: var(--type-caption-line); letter-spacing: var(--type-caption-spacing); text-transform: var(--type-caption-case); }

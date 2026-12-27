@@ -52,6 +52,7 @@
         {
           "icon": "target",
           "label": "Last page",
+          "atTop": true,
           "text": "Claim C-017 · where it applies · point S013 selected",
           "origin": "simulated",
           "source": "PULSE records no session position; src/solution/startup.rs StartupStatus holds registrations only",
