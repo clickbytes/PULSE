@@ -11,6 +11,7 @@ use eframe::egui::{pos2, text::LayoutJob, vec2, Layout, Rect, TextFormat, UiBuil
 
 mod lists;
 mod table;
+pub(in crate::solution) use super::plot::bare;
 pub(in crate::solution) use lists::{notes, references, Note, Reference};
 pub(in crate::solution) use table::table;
 
@@ -114,7 +115,7 @@ impl Default for Style {
 }
 
 impl Style {
-    pub(super) fn px(value: f32) -> f32 {
+    pub(in crate::solution) fn px(value: f32) -> f32 {
         value * scale()
     }
 
@@ -308,6 +309,8 @@ pub(in crate::solution) struct State<'a> {
 
 pub(in crate::solution) struct Title<'a> {
     pub caption: &'a str,
+    /// Said after the caption on its line, as words of their own.
+    pub after: Option<&'a str>,
     pub title: &'a str,
     pub state: Option<State<'a>>,
 }
@@ -321,14 +324,30 @@ pub(in crate::solution) fn title<R>(
 ) -> R {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, Style::px(style.small_gap));
-        words(
-            ui,
-            head.caption,
-            style.caption,
-            false,
-            theme::TEXT_3(),
-            egui::Role::Label,
-        );
+        // A line of words is as high as its words, not as a control; a row takes the height it
+        // starts with from the room around it.
+        let control = std::mem::take(&mut ui.spacing_mut().interact_size.y);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = Style::px(style.small_gap);
+            for said in std::iter::once(head.caption).chain(head.after) {
+                let kind = font(style.caption.size, false);
+                let natural = ui
+                    .painter()
+                    .layout_no_wrap(said.to_owned(), kind, theme::TEXT_3());
+                if natural.size().x > ui.available_size_before_wrap().x {
+                    ui.end_row();
+                }
+                words(
+                    ui,
+                    said,
+                    style.caption,
+                    false,
+                    theme::TEXT_3(),
+                    egui::Role::Label,
+                );
+            }
+        });
+        ui.spacing_mut().interact_size.y = control;
         words(
             ui,
             head.title,

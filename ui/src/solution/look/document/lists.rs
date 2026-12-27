@@ -1,4 +1,5 @@
 //! The end of a document: its notes (`Notes.css`) and the records it names (`References.css`).
+use super::super::paragraph::linked;
 use super::*;
 use eframe::egui::Stroke;
 
@@ -66,13 +67,14 @@ pub(in crate::solution) fn notes(ui: &mut Ui, style: &Style, items: &[Note<'_>])
     });
 }
 
-/// Returns the target of the reference that was opened.
-pub(in crate::solution) fn references<'a>(
+/// Returns for each item the link on its code, so that the caller can open it and hang a card on
+/// it. An item with an empty `target` has a plain code and gives `None`.
+pub(in crate::solution) fn references(
     ui: &mut Ui,
     style: &Style,
-    items: &[Reference<'a>],
-) -> Option<&'a str> {
-    let mut opened = None;
+    items: &[Reference<'_>],
+) -> Vec<Option<Response>> {
+    let mut links = Vec::with_capacity(items.len());
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, Style::px(style.small_gap));
         let text = style.small_text(false);
@@ -83,11 +85,14 @@ pub(in crate::solution) fn references<'a>(
             .max(0.0)
             .round();
         for item in items {
-            let code = [Piece::Reference {
-                label: item.code,
-                target: item.target,
-                hover: item.name,
-            }];
+            let code = match item.target {
+                "" => [Piece::Text(item.code)],
+                target => [Piece::Reference {
+                    label: item.code,
+                    target,
+                    hover: "",
+                }],
+            };
             let about = [
                 Piece::Strong(item.name),
                 Piece::Text(" "),
@@ -99,7 +104,7 @@ pub(in crate::solution) fn references<'a>(
                 Style::px(style.code_column),
                 |ui| {
                     ui.add_space(drop);
-                    paragraph(ui, &code, &text)
+                    linked(ui, &code, &text).pop().map(|(_, link)| link)
                 },
                 |ui| {
                     ui.add_space(drop);
@@ -110,8 +115,8 @@ pub(in crate::solution) fn references<'a>(
             if used < least {
                 ui.add_space(least - used);
             }
-            opened = opened.or(picked);
+            links.push(picked);
         }
     });
-    opened
+    links
 }

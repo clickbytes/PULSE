@@ -5,8 +5,10 @@ use eframe::egui::Margin;
 #[cfg(test)]
 mod tests;
 
+#[allow(dead_code)] // No page shades a part now.
 const MARGIN: f32 = 12.0;
 
+#[allow(dead_code)]
 pub(in crate::solution) fn show<R>(ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> R {
     ui.add_space(MARGIN);
     let inner = egui::Frame::NONE

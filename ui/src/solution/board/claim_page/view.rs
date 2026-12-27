@@ -1,16 +1,31 @@
+//! The claim page as a document: its head, its summary, the sections and the end part.
 use super::{
-    super::claim_compare::{described, status_ink},
-    super::page_sections::section,
-    sections, why, *,
+    super::claim_compare::status_ink,
+    super::page_sections::section as part,
+    end, sections,
+    text::{self, Links, Text, CALCULATED, DESCRIBED},
+    *,
 };
-use crate::fonts::{sized, Role};
-use crate::icons::Icon;
-use crate::solution::look::{self, ButtonStyle, Ink};
+use crate::icons::{self, Icon};
+use crate::solution::look::{
+    self,
+    document::{beside_level, document_with_end, section, title, State, Style, Title},
+    sign::Sign,
+    ButtonStyle, Ink,
+};
 
 /// The finding picked on the page and the id that restores focus to what picked it.
 pub(super) type Picked = Option<(String, egui::Id)>;
 
-const STATEMENT: f32 = 19.0;
+/// What the drawing of the page collects, handled when the whole page is drawn.
+#[derive(Default)]
+pub(super) struct Out {
+    pub links: Links,
+    pub pages: Vec<(Page, egui::Response)>,
+    /// The finding picked in the table, which gives no response of its own.
+    pub row: Option<String>,
+    pub draft: bool,
+}
 
 /// The claim page. A picked finding is returned with the id that restores focus;
 /// other links go through `page_out`, and a draft through `draft_request`.
@@ -21,118 +36,188 @@ pub(in crate::solution::board) fn show(b: &mut Board<'_>, ui: &mut Ui, key: &Cla
         ui.colored_label(theme::AMBER(), l.t("Claim unavailable", "Teza niedostępna"));
         return None;
     };
-    body(b, ui, key, &s)
+    let ctx = ui.ctx().clone();
+    let named = versions::kept(
+        &ctx,
+        versions::read_of(w),
+        ("mentions", &s.node, &s.alias),
+        || mentions(w, &s.node, &s.alias),
+    );
+    let drawn = versions::kept(
+        &ctx,
+        versions::read_of(w),
+        ("claim-drawing", &s.experiment),
+        || drawing(w, key),
+    );
+    let drawn = drawn.as_ref().as_ref();
+    let out = page(ui, l, w, key, &s, &named, drawn);
+    apply(b, ui, &s, out)
 }
 
-fn body(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) -> Picked {
-    let l = b.l;
-    header(ui, l, s);
-    let mut picked = None;
-    facts(b, ui, key, s, &mut picked);
-    why::show(ui, l, s);
-    why::worth_knowing(ui, l, s);
-    actions(b, ui, key, s);
-    let applies = l.t("Where it applies", "Gdzie obowiązuje");
-    section(ui, applies, Icon::Aim);
-    look::card(ui, Some(Icon::Aim), applies, None, |ui| {
-        sections::scope(ui, l, s)
-    });
-    let tested = l.t("How it is tested", "Jak się ją sprawdza");
-    section(ui, tested, Icon::Check);
-    look::card(ui, Some(Icon::Check), tested, None, |ui| {
-        sections::tested(ui, l, s)
-    });
-    let assumed = l.t("Assumptions", "Założenia");
-    section(ui, assumed, Icon::Conflicts);
-    look::card(ui, Some(Icon::Conflicts), assumed, None, |ui| {
-        ui.weak(l.t(
-            "Not written down: the experiment file has no field for assumptions.",
-            "Nie zapisano: plik eksperymentu nie ma pola na założenia.",
-        ));
-    });
-    let balanced = l.t(
-        "For and against · declared findings",
-        "Za i przeciw · zadeklarowane wyniki",
-    );
-    section(ui, balanced, Icon::Network);
-    look::card(
+/// The whole page from the summary of the claim; what was picked on it comes back.
+pub(super) fn page(
+    ui: &mut Ui,
+    l: Lang,
+    w: &SolutionView,
+    key: &ClaimKey,
+    s: &Summary,
+    named: &[String],
+    drawn: Option<&Drawing>,
+) -> Out {
+    let (mut out, end) = document_with_end(
         ui,
-        Some(Icon::Network),
-        balanced,
-        Some(s.findings.len()),
-        |ui| sections::balance(b, ui, key, s, &mut picked),
+        &Style::default(),
+        |ui| {
+            let mut out = Out::default();
+            body(ui, l, w, key, s, named, drawn, &mut out);
+            out
+        },
+        |ui, style| {
+            let mut out = Out::default();
+            end::show(ui, style, l, w, key, s, named, &mut out);
+            out
+        },
     );
-    let rests = l.t("What it rests on", "Na czym się opiera");
-    section(ui, rests, crate::icons::of(crate::icons::Thing::Data));
-    look::card(
-        ui,
-        Some(crate::icons::of(crate::icons::Thing::Data)),
-        rests,
-        None,
-        |ui| sections::basis(b, ui, s),
-    );
-    let used = l.t("Where it is used", "Gdzie jest użyta");
-    section(ui, used, Icon::Relations);
-    look::card(ui, Some(Icon::Relations), used, None, |ui| {
-        sections::uses(b, ui, s)
+    out.links.extend(end.links);
+    out
+}
+
+fn apply(b: &mut Board<'_>, ui: &mut Ui, s: &Summary, out: Out) -> Picked {
+    let (l, w) = (b.l, b.w);
+    let mut picked = out.row.map(|finding| {
+        let id = ui.memory(|m| m.focused());
+        (finding, id.unwrap_or_else(|| egui::Id::unique(&s.alias)))
     });
-    if !s.versions.is_empty() {
-        let versions = l.t("Versions", "Wersje");
-        section(ui, versions, Icon::History);
-        look::card(ui, Some(Icon::History), versions, None, |ui| {
-            sections::versions(ui, l, s)
-        });
+    for (target, response) in out.links {
+        let mut open = response.clicked();
+        match thing_card::attach(ui, l, w, &response, &target) {
+            Some(thing_card::CardAction::Open) => open = true,
+            Some(thing_card::CardAction::QuickLook) => {
+                b.detail_action = Some((target.clone(), explorer::Action::Peek));
+            }
+            _ => {}
+        }
+        if !open {
+            continue;
+        }
+        match &target {
+            TreeTarget::Finding(_, finding) => picked = Some((finding.clone(), response.id)),
+            other => {
+                if let Some(page) = explorer::open_page(w, other) {
+                    b.page_out = Some((page, response.id));
+                }
+            }
+        }
+    }
+    for (page, response) in out.pages {
+        if response.clicked() {
+            b.page_out = Some((page, response.id));
+        }
+    }
+    if out.draft {
+        b.draft_request = true;
     }
     picked
 }
 
-/// Which claim and since when, its status and its code, then its words as the title.
-fn header(ui: &mut Ui, l: Lang, s: &Summary) {
-    let states = |ui: &mut Ui| {
-        let muted = |words: String| look::text(words, 12.0, false).color(theme::TEXT_3());
-        ui.label(muted(format!(
-            "{} {}, {} {}",
-            l.t("Claim", "Teza"),
-            s.alias,
-            l.t("version", "wersja"),
-            s.revision
-        )));
-        if let Some(since) = &s.since {
-            ui.label(muted(format!(
-                "· {} {since}",
-                l.t("current since step", "obowiązuje od etapu")
-            )));
-        }
-        match &s.step {
-            Some(step) => {
-                let word = versions::status_word(l, &step.status, s.disagrees());
-                look::pill(ui, word, status_ink(&step.status, s.disagrees()));
-                described(ui, l);
-            }
-            None => {
-                let none = l.t("No status written down", "Nie zapisano stanu");
-                look::pill(ui, none, Ink::Muted);
-            }
-        }
-        if let Some(step) = &s.changed_after {
-            let words = format!(
-                "{} {step}",
-                l.t(
-                    "Changed after a challenged step:",
-                    "Zmieniona po etapie z podważeniem:"
-                )
-            );
-            look::pill(ui, &words, Ink::Amber);
-        }
+#[allow(clippy::too_many_arguments)]
+fn body(
+    ui: &mut Ui,
+    l: Lang,
+    w: &SolutionView,
+    key: &ClaimKey,
+    s: &Summary,
+    named: &[String],
+    drawn: Option<&Drawing>,
+    out: &mut Out,
+) {
+    let style = Style::default();
+    header(ui, &style, l, s, out);
+    tools(ui, l, w, key, s, out);
+    beside_level(ui);
+    summary_text(l, s).draw(ui, &style, key, s, &mut out.links);
+
+    let mut chapter = |ui: &mut Ui,
+                       number: &str,
+                       name: &str,
+                       icon: Icon,
+                       add: &mut dyn FnMut(&mut Ui, &mut Out)| {
+        part(ui, name, icon);
+        section(ui, &style, number, name, |ui| add(ui, out));
     };
-    // The code ends the strip at the right, as the mockup's spacer puts it.
-    look::row::strip_with_end(ui, states, |ui| {
-        look::token(ui, &s.alias, Ink::Claim);
+    let says = l.t("What it says", "Co mówi");
+    chapter(ui, "1", says, Icon::Evidence, &mut |ui, out| {
+        sections::says(ui, &style, l, key, s, &mut out.links);
     });
-    let statement = egui::RichText::new(&s.statement)
-        .font(sized(Role::Title, STATEMENT))
-        .color(theme::TEXT());
-    ui.add(egui::Label::new(statement).wrap());
+    let tested = l.t("How it is tested", "Jak się ją sprawdza");
+    chapter(ui, "2", tested, Icon::Check, &mut |ui, out| {
+        sections::tested(ui, &style, l, key, s, &mut out.links);
+    });
+    let balance = l.t("For and against", "Za i przeciw");
+    chapter(ui, "3", balance, Icon::Network, &mut |ui, out| {
+        sections::balance(ui, &style, l, w, key, s, drawn, out);
+    });
+    let limits = l.t("Limits", "Ograniczenia");
+    chapter(ui, "4", limits, Icon::Conflicts, &mut |ui, out| {
+        sections::limits(ui, &style, l, key, s, &mut out.links);
+    });
+    let used = l.t("Where it is used", "Gdzie jest użyta");
+    chapter(ui, "5", used, Icon::Relations, &mut |ui, out| {
+        sections::uses(ui, &style, l, w, key, s, named, &mut out.links);
+    });
+}
+
+/// Which claim and since when, its words as the title, its state and the main action.
+fn header(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out) {
+    let caption = format!(
+        "{} {}, {} {}",
+        l.t("Claim", "Teza"),
+        s.alias,
+        l.t("version", "wersja"),
+        s.revision
+    );
+    let since = s.since.as_ref().map(|step| {
+        format!(
+            "· {} {step}",
+            l.t("current since step", "obowiązuje od etapu")
+        )
+    });
+    let (words, ink) = match &s.step {
+        Some(step) => (
+            versions::status_word(l, &step.status, s.disagrees()).to_owned(),
+            status_ink(&step.status, s.disagrees()),
+        ),
+        None => (
+            l.t("No status written down", "Nie zapisano stanu")
+                .to_owned(),
+            Ink::Muted,
+        ),
+    };
+    let sign = match ink {
+        Ink::Rose => Sign::Warning,
+        Ink::Amber => Sign::Changed,
+        Ink::Green => Sign::Within,
+        _ => Sign::Info,
+    };
+    let head = Title {
+        caption: &caption,
+        after: since.as_deref(),
+        title: &s.statement,
+        state: Some(State {
+            words: &words,
+            ink,
+            sign,
+        }),
+    };
+    title(ui, style, &head, |ui| {
+        let draft = l.t("Start a claim draft", "Zacznij szkic tezy");
+        out.draft |= look::button(ui, draft, ButtonStyle::Primary)
+            .on_hover_text(l.t(
+                "Opens the draft form. The published claim is not changed.",
+                "Otwiera formularz szkicu. Opublikowana teza się nie zmienia.",
+            ))
+            .clicked();
+    });
     if s.other_wording {
         let words = l.t(
             "A local check saved a different wording under this version number",
@@ -142,122 +227,154 @@ fn header(ui: &mut Ui, l: Lang, s: &Summary) {
     }
 }
 
-/// One line of what the records count, each part a way to the thing counted.
-fn facts(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary, picked: &mut Picked) {
-    let l = b.l;
-    let w = b.w;
-    let of_role = |role: &'static str| s.findings.iter().filter(move |f| f.relation.role == role);
-    let mut first = true;
-    let mut part = |ui: &mut Ui, words: &str| {
-        if !std::mem::take(&mut first) {
-            ui.weak("|");
+/// The quiet actions, under the head.
+fn tools(ui: &mut Ui, l: Lang, w: &SolutionView, key: &ClaimKey, s: &Summary, out: &mut Out) {
+    let mut actions: Vec<(Icon, String, Page)> = Vec::new();
+    if let Some(previous) = s.previous {
+        let words = format!(
+            "{} {previous}",
+            l.t("Compare with version", "Porównaj z wersją")
+        );
+        actions.push((Icon::Branch, words, Page::ClaimCompare(key.clone())));
+    }
+    if let Some(experiment) = key.resolve(w) {
+        if s.history != History::Missing {
+            let words = l.t("History of this claim", "Historia tej tezy");
+            let page = Page::Workspace(PageKind::History, versions::location(experiment));
+            actions.push((Icon::Clock, words.to_owned(), page));
         }
-        look::button(ui, words, ButtonStyle::Link)
+        let words = l.t("Where is this used?", "Gdzie to jest użyte?");
+        let page = Page::Workspace(PageKind::Graph, versions::location(experiment));
+        actions.push((icons::Icon::Network, words.to_owned(), page));
+    }
+    if let Some(page) = versions::consequences(w, key) {
+        let words = l.t("What if I narrow the claim?", "Co, jeśli zawężę tezę?");
+        actions.push((Icon::Conflicts, words.to_owned(), page));
+    }
+    ui.horizontal_wrapped(|ui| {
+        let gap = Style::px(Style::default().small_gap);
+        ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
+        for (icon, words, page) in actions {
+            let response = look::button_with_icon(ui, icon, &words, ButtonStyle::Plain);
+            out.pages.push((page, response));
+        }
+    });
+}
+
+/// What the records say about the claim, in sentences. A fact that is missing makes no sentence
+/// or the plain sentence that it is not written down.
+pub(super) fn summary_text(l: Lang, s: &Summary) -> Text {
+    let mut text = Text::new().lead(l.t("Summary.", "Streszczenie."));
+    match &s.history {
+        History::Missing => {
+            text = text.say(l.t(
+                "This experiment has no history file, so no status is written down.",
+                "Ten eksperyment nie ma pliku historii, więc stanu nie zapisano.",
+            ));
+        }
+        History::Unavailable(_) => {
+            text = text.say(l.t(
+                "The history file could not be read.",
+                "Nie udało się odczytać pliku historii.",
+            ));
+        }
+        History::Listed => {}
+    }
+    let limit = figures::limit(s.method, s.threshold);
+    text = match s.over.as_slice() {
+        [] => text.say(l.t(
+            "PULSE finds no point of this data set over the limit.",
+            "PULSE nie znajduje w tym zbiorze punktu ponad granicą.",
+        )),
+        [(id, value)] => {
+            let (value, limit) = figures::against(s.method, *value, s.threshold);
+            text.say(format!(
+                "{} {id} {} ({value} {} {limit}).",
+                l.t("PULSE calculates that point", "PULSE wylicza, że punkt"),
+                l.t("is over the limit", "jest ponad granicą"),
+                l.t("against", "wobec")
+            ))
+        }
+        over => text.say(format!(
+            "{} {limit}: {} {} {}.",
+            l.t(
+                "PULSE calculates points over the limit of",
+                "PULSE wylicza punkty ponad granicą"
+            ),
+            over.len(),
+            l.t("of", "z"),
+            s.rows
+        )),
     };
-    look::row::strip(ui, |ui| {
-        let supports = of_role("supports").count();
-        if let Some(finding) = of_role("supports").next() {
-            let mut words = match supports {
-                1 => l.t("1 result supports it", "1 wynik za").to_owned(),
-                n => format!("{} {n}", l.t("Results that support it:", "Wyniki za:")),
-            };
-            if s.no_separate == Some(Unconfirmed::SameAsDisagreeing) {
-                words.push(' ');
-                words.push_str(l.t(
-                    "(on the same data as the one that disagrees)",
-                    "(na tych samych danych co wynik przeciw)",
+    text = text.note(CALCULATED);
+    let of_role = |role: &str| -> Vec<&Finding> {
+        s.findings
+            .iter()
+            .filter(|finding| finding.relation.role == role)
+            .collect()
+    };
+    let codes = |rows: &[&Finding]| -> Vec<String> {
+        rows.iter()
+            .map(|finding| finding.relation.finding.clone())
+            .collect()
+    };
+    let against = codes(&of_role("challenges"));
+    let against: Vec<&str> = against.iter().map(String::as_str).collect();
+    match against.as_slice() {
+        [] => {}
+        [one] => {
+            text = text
+                .say(l.t("Result", "Wynik"))
+                .link(*one, text::finding(one))
+                .say(l.t("disagrees.", "się nie zgadza."))
+                .note(DESCRIBED);
+        }
+        many => {
+            text = text
+                .say(l.t("Results that disagree:", "Wyniki przeciw:"))
+                .list(many)
+                .note(DESCRIBED);
+        }
+    }
+    let supports = of_role("supports");
+    match supports.as_slice() {
+        [] if !s.findings.is_empty() => {
+            text = text.say(l.t(
+                "No result supports this version.",
+                "Żaden wynik nie wspiera tej wersji.",
+            ));
+        }
+        [] => {
+            if s.history == History::Listed {
+                text = text.say(l.t(
+                    "No findings linked to this revision.",
+                    "Brak wyników powiązanych z tą rewizją.",
                 ));
             }
-            let response = part(ui, &words);
-            if response.clicked() {
-                *picked = Some((finding.relation.finding.clone(), response.id));
-            }
         }
-        let disagrees = of_role("challenges").count();
-        if let Some(finding) = of_role("challenges").next() {
-            let words = match disagrees {
-                1 => l.t("1 disagrees", "1 przeciw").to_owned(),
-                n => format!("{} {n}", l.t("Results that disagree:", "Wyniki przeciw:")),
+        [one] => {
+            let code = &one.relation.finding;
+            let covers = match one.of {
+                Some(_) => sections::coverage(l, one.points, one.of),
+                None => format!("{} {}", l.t("points:", "punkty:"), one.points),
             };
-            let response = part(ui, &words);
-            if response.clicked() {
-                *picked = Some((finding.relation.finding.clone(), response.id));
-            }
+            text = text
+                .say(l.t("The only supporting result,", "Jedyny wynik za tezą,"))
+                .link(code, text::finding(code))
+                .join(format!(", {} {covers}.", l.t("covers", "obejmuje")))
+                .note(DESCRIBED);
         }
-        let support = of_role("supports")
-            .filter_map(|finding| Some((finding.points, finding.of?)))
-            .max();
-        if let Some((points, of)) = support {
-            let words = format!(
-                "{} {points} {} {of} {}",
-                l.t("Support covers", "Wyniki za obejmują"),
-                l.t("of", "z"),
-                l.t("grid points", "punktów siatki")
-            );
-            let response = part(ui, &words);
-            let target = TreeTarget::Dataset(s.experiment.clone());
-            if response.clicked() {
-                if let Some(page) = explorer::open_page(w, &target) {
-                    b.page_out = Some((page, response.id));
-                }
-            }
+        _ => {
+            let codes = codes(&supports);
+            let codes: Vec<&str> = codes.iter().map(String::as_str).collect();
+            text = text
+                .say(l.t("Results that support it:", "Wyniki za:"))
+                .list(&codes)
+                .note(DESCRIBED);
         }
-        if s.steps > 0 {
-            let words = format!("{} {}", l.t("History steps:", "Etapy historii:"), s.steps);
-            let response = part(ui, &words);
-            if response.clicked() {
-                if let Some(experiment) = key.resolve(w) {
-                    let location = versions::location(experiment);
-                    let page = Page::Workspace(PageKind::History, location);
-                    b.page_out = Some((page, response.id));
-                }
-            }
-        }
-    });
-}
-
-fn actions(b: &mut Board<'_>, ui: &mut Ui, key: &ClaimKey, s: &Summary) {
-    let l = b.l;
-    let w = b.w;
-    look::row::tools(ui, |ui| {
-        if let Some(previous) = s.previous {
-            let words = format!(
-                "{} {previous}",
-                l.t("Compare with version", "Porównaj z wersją")
-            );
-            let page = Page::ClaimCompare(key.clone());
-            action(b, ui, Icon::Branch, &words, page);
-        }
-        if let Some(experiment) = key.resolve(w) {
-            if s.history != History::Missing {
-                let words = l.t("History of this claim", "Historia tej tezy");
-                let page = Page::Workspace(PageKind::History, versions::location(experiment));
-                action(b, ui, Icon::Clock, words, page);
-            }
-            let words = l.t("Where is this used?", "Gdzie to jest użyte?");
-            let page = Page::Workspace(PageKind::Graph, versions::location(experiment));
-            action(b, ui, Icon::Network, words, page);
-        }
-        if let Some(page) = versions::consequences(w, key) {
-            let words = l.t("What if I narrow the claim?", "Co, jeśli zawężę tezę?");
-            action(b, ui, Icon::Conflicts, words, page);
-        }
-        let draft = l.t("Start a claim draft", "Zacznij szkic tezy");
-        if look::button(ui, draft, ButtonStyle::Outline)
-            .on_hover_text(l.t(
-                "Opens the draft form. The published claim is not changed.",
-                "Otwiera formularz szkicu. Opublikowana teza się nie zmienia.",
-            ))
-            .clicked()
-        {
-            b.draft_request = true;
-        }
-    });
-}
-
-fn action(b: &mut Board<'_>, ui: &mut Ui, icon: Icon, words: &str, page: Page) {
-    let response = look::button_with_icon(ui, icon, words, ButtonStyle::Soft);
-    if response.clicked() {
-        b.page_out = Some((page, response.id));
     }
+    if let Some(reason) = s.no_separate {
+        text = text.say(reason.text(l));
+    }
+    text
 }

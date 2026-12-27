@@ -12,6 +12,7 @@ pub(in crate::solution) enum Sign {
     NotRun,
     NotApplicable,
     Declared,
+    #[allow(dead_code)] // No page marks an older record with it now.
     Stale,
     Warning,
     Info,

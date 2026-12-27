@@ -1,141 +1,65 @@
-//! The cards under the summary: for and against, scope, the test, the data, uses, versions.
+//! The five numbered sections of the claim page.
 use super::{
-    super::claim_compare::{described, finding_token, link, role_pill},
-    view::Picked,
+    super::claim_compare::role_word,
+    text::{self, Links, Text, CALCULATED, DESCRIBED},
+    view::Out,
     *,
 };
-use crate::solution::look::{self, ButtonStyle, Ink};
+use crate::solution::look::{
+    self,
+    document::{bare, equation, figure, table, Caption, Figure, Style},
+    table::{Cell, Column},
+    ButtonStyle, Ink,
+};
 
-/// A link to a thing that has a card: the card opens from it by hover and keyboard focus.
-fn chip(b: &mut Board<'_>, ui: &mut Ui, label: &str, page: Page, target: TreeTarget) {
-    let response = look::button(ui, label, ButtonStyle::Soft);
-    if response.clicked() {
-        b.page_out = Some((page.clone(), response.id));
-    }
-    match thing_card::attach(ui, b.l, b.w, &response, &target) {
-        Some(thing_card::CardAction::Open) => b.page_out = Some((page, response.id)),
-        Some(thing_card::CardAction::QuickLook) => {
-            b.detail_action = Some((target, explorer::Action::Peek));
-        }
-        _ => {}
-    }
-}
-
-fn coverage(l: Lang, points: usize, of: Option<usize>) -> String {
+/// How much of the grid a view holds.
+pub(super) fn coverage(l: Lang, points: usize, of: Option<usize>) -> String {
     match of {
         Some(of) => format!(
             "{points} {} {of} {}",
             l.t("of", "z"),
             l.t("grid points", "punktów siatki")
         ),
-        None => format!("{} · {points}", l.t("Points", "Punkty")),
+        None => format!("{}: {points}", l.t("points", "punkty")),
     }
 }
 
-pub(super) fn balance(
-    b: &mut Board<'_>,
+/// The largest difference of a view, without a sign: it is a size.
+fn largest(method: Method, value: f64, limit: f64) -> String {
+    figures::against(method, value, limit)
+        .0
+        .trim_start_matches('+')
+        .to_owned()
+}
+
+pub(super) fn says(
     ui: &mut Ui,
+    style: &Style,
+    l: Lang,
     key: &ClaimKey,
     s: &Summary,
-    picked: &mut Picked,
+    links: &mut Links,
 ) {
-    let (l, w) = (b.l, b.w);
-    if s.findings.is_empty() {
-        if let History::Unavailable(reason) = &s.history {
-            let caption = l.t(
-                "Declared history unavailable",
-                "Zadeklarowana historia jest niedostępna",
-            );
-            look::notice(ui, Ink::Amber, caption, reason);
-        } else {
-            ui.weak(l.t(
-                "No findings linked to this revision",
-                "Brak wyników powiązanych z tą rewizją",
-            ));
-        }
-    }
-    for finding in &s.findings {
-        let relation = &finding.relation;
-        ui.push_id((&relation.finding, &relation.role), |ui| {
-            look::row::line(
-                ui,
-                |ui| {
-                    let response = finding_token(ui, &relation.finding, &relation.role);
-                    if response.clicked() {
-                        *picked = Some((relation.finding.clone(), response.id));
-                    }
-                    let target = TreeTarget::Finding(key.clone(), relation.finding.clone());
-                    match thing_card::attach(ui, l, w, &response, &target) {
-                        Some(thing_card::CardAction::Open) => {
-                            *picked = Some((relation.finding.clone(), response.id));
-                        }
-                        Some(thing_card::CardAction::QuickLook) => {
-                            b.detail_action = Some((target, explorer::Action::Peek));
-                        }
-                        _ => {}
-                    }
-                    role_pill(ui, l, &relation.role);
-                    ui.weak(&relation.qualification);
-                    ui.end_row();
-                    ui.weak(format!(
-                        "{} {} · {} {} · {}",
-                        l.t("Run", "Przebieg"),
-                        finding.run,
-                        l.t("view", "widok"),
-                        finding.view,
-                        coverage(l, finding.points, finding.of)
-                    ));
-                },
-                |ui| described(ui, l),
-            );
-        });
-    }
-    match s.checks {
-        None => {
-            ui.weak(l.t(
-                "No local check database is open, so saved checks are not shown.",
-                "Nie otwarto lokalnej bazy sprawdzeń, więc zapisanych sprawdzeń nie widać.",
-            ));
-        }
-        Some((0, _)) => {
-            ui.weak(l.t(
-                "No local check of this version is saved.",
-                "Nie zapisano lokalnego sprawdzenia tej wersji.",
-            ));
-        }
-        Some((points, assessed)) => {
-            ui.weak(format!(
-                "{}: {points}. {}: {assessed}. {}",
-                l.t(
-                    "Points in local checks of this version",
-                    "Punkty w lokalnych sprawdzeniach tej wersji"
-                ),
-                l.t("Assessed by a person", "Ocenione przez człowieka"),
-                l.t(
-                    "An assessment judges one point, not the whole claim.",
-                    "Ocena dotyczy jednego punktu, a nie całej tezy."
-                )
-            ));
-        }
-    }
-}
-
-pub(super) fn scope(ui: &mut Ui, l: Lang, s: &Summary) {
-    match &s.scope {
-        Some(scope) => {
-            let applies = l.t("Applies to", "Dotyczy");
-            look::key_value(ui, applies, scope, |ui| described(ui, l));
-        }
-        None => {
-            ui.weak(l.t(
-                "Not written down separately from the wording above.",
-                "Nie zapisano osobno, poza treścią powyżej.",
-            ));
-        }
-    }
+    let mut draw = |ui: &mut Ui, text: Text| text.draw(ui, style, key, s, links);
+    let exact = format!(
+        "{} “{}”",
+        l.t("The exact words are:", "Dokładne słowa:"),
+        s.statement
+    );
+    draw(ui, Text::new().say(exact));
+    let scope = match &s.scope {
+        Some(scope) => Text::new()
+            .say(format!("{} {scope}.", l.t("It applies to:", "Dotyczy:")))
+            .note(DESCRIBED),
+        None => Text::new().say(l.t(
+            "Where it applies is not written down separately from the wording above.",
+            "Gdzie obowiązuje, nie zapisano osobno, poza treścią powyżej.",
+        )),
+    };
+    draw(ui, scope);
     if let Some(grid) = s.grid {
-        ui.weak(format!(
-            "{} {} {} {}, {} {}",
+        let words = format!(
+            "{} {} {} {}, {} {}.",
             l.t(
                 "The experiment declares a grid from",
                 "Eksperyment deklaruje siatkę od"
@@ -145,141 +69,493 @@ pub(super) fn scope(ui: &mut Ui, l: Lang, s: &Summary) {
             versions::number(grid.end),
             l.t("in steps of", "co"),
             versions::number(grid.step)
+        );
+        draw(ui, Text::new().say(words));
+    }
+    let mut came = Text::new();
+    if let Some(since) = &s.since {
+        came = came.say(format!(
+            "{} {} {} {since}.",
+            l.t("Version", "Wersja"),
+            s.revision,
+            l.t("applies since step", "obowiązuje od etapu")
         ));
+    }
+    if let Some(step) = &s.changed_after {
+        came = came.say(format!(
+            "{} {step}.",
+            l.t(
+                "Changed after a challenged step:",
+                "Zmieniona po etapie z podważeniem:"
+            )
+        ));
+    }
+    if let Some(step) = &s.step {
+        came = came.say(format!(
+            "{} {}: “{}”",
+            l.t("The history file says at step", "Plik historii na etapie"),
+            step.id,
+            step.text
+        ));
+    }
+    if s.steps > 0 {
+        came = came.say(format!(
+            "{} {}.",
+            l.t(
+                "Steps listed in the history file:",
+                "Etapy wymienione w pliku historii:"
+            ),
+            s.steps
+        ));
+    }
+    if !came.is_empty() {
+        draw(ui, came.note(DESCRIBED));
+    }
+    for (revision, scope, from) in s.versions.iter().rev() {
+        let current = match *revision == s.revision {
+            true => l.t(" (current)", " (obecna)"),
+            false => "",
+        };
+        let words = format!(
+            "{} {revision}{current}: {scope}, {} {from}.",
+            l.t("Claim version", "Wersja tezy"),
+            l.t("since step", "od etapu")
+        );
+        draw(ui, Text::new().say(words).note(DESCRIBED));
     }
 }
 
-pub(super) fn tested(ui: &mut Ui, l: Lang, s: &Summary) {
+pub(super) fn tested(
+    ui: &mut Ui,
+    style: &Style,
+    l: Lang,
+    key: &ClaimKey,
+    s: &Summary,
+    links: &mut Links,
+) {
     let rule = versions::criterion(l, s.method, s.threshold);
-    look::row::line(
-        ui,
-        |ui| {
-            ui.label(rule);
-        },
-        |_| {},
-    );
-    ui.weak(format!(
-        "{} {} · {}",
+    Text::new().say(rule).draw(ui, style, key, s, links);
+    equation(ui, style, s.method.formula(), "1");
+    let set = format!(
+        "{} {} {} {}.",
         l.t("Rule", "Reguła"),
         s.method.id(),
-        s.method.formula()
-    ));
-    ui.weak(format!(
-        "{} · {}",
-        l.t("Set in", "Zapisana w"),
+        l.t("is set in", "jest zapisana w"),
         s.contract_file
-    ));
-}
-
-pub(super) fn basis(b: &mut Board<'_>, ui: &mut Ui, s: &Summary) {
-    let l = b.l;
-    let w = b.w;
-    ui.label(format!(
-        "{} {}, {} {}",
-        l.t("Data set", "Zbiór danych"),
-        s.dataset,
-        l.t("version", "wersja"),
-        s.dataset_revision
-    ));
-    ui.weak(format!(
-        "{} · {} {}",
-        s.dataset_file,
-        l.t("rows:", "wiersze:"),
-        s.rows
-    ));
-    identifier(ui, "SHA-256", &s.dataset_sha256);
-    if let Some(revision) = &s.source_revision {
-        identifier(ui, l.t("Source revision", "Wersja źródła"), revision);
-    }
-    let target = TreeTarget::Dataset(s.experiment.clone());
-    if let Some(page) = explorer::open_page(w, &target) {
-        let label = l.t("Open the data set", "Otwórz zbiór danych");
-        chip(b, ui, label, page, target);
-    }
-    for view in &s.views {
-        ui.push_id(&view.name, |ui| {
-            look::row::strip(ui, |ui| {
-                ui.label(format!(
-                    "{} {} · {} · {} {}",
-                    l.t("View", "Widok"),
-                    view.name,
-                    coverage(l, view.points, view.of),
-                    l.t("over the limit:", "ponad granicą:"),
-                    view.over
-                ));
-                let target = TreeTarget::View(s.experiment.clone(), view.name.clone());
-                if let Some(page) = explorer::open_page(w, &target) {
-                    link(
-                        b,
-                        ui,
-                        &format!("{} {}", l.t("Open view", "Otwórz widok"), view.name),
-                        page,
-                    );
-                }
-            });
-        });
-    }
-    ui.weak(l.t(
-        "Within the limit at the points checked does not prove it holds everywhere.",
-        "W granicy w sprawdzonych punktach nie znaczy, że wszędzie.",
-    ));
-}
-
-pub(super) fn uses(b: &mut Board<'_>, ui: &mut Ui, s: &Summary) {
-    let l = b.l;
-    let w = b.w;
-    for (target, qualification, written) in &s.tests {
-        look::row::strip(ui, |ui| {
-            ui.label(format!("{} {target}", l.t("Tests", "Sprawdza")));
-            ui.weak(qualification);
-            if !written {
-                ui.weak(l.t("No record of it", "Brak jego zapisu"));
-            }
-        });
-    }
-    let named = versions::kept(
-        ui.ctx(),
-        versions::read_of(w),
-        ("mentions", &s.node, &s.alias),
-        || mentions(w, &s.node, &s.alias),
     );
-    if named.is_empty() {
-        ui.weak(l.t(
-            "No record of this project names the claim",
-            "Żaden zapis tego projektu nie wymienia tezy",
-        ));
-    }
-    let range = widgets::page(ui, l, "claim-mentions", named.len());
-    for key in &named[range] {
-        let Some(doc) = w.view.documents.get(key) else {
-            continue;
-        };
-        let target = TreeTarget::Document(key.clone());
-        if let Some(page) = explorer::open_page(w, &target) {
-            let label = b.label(doc);
-            ui.push_id(key, |ui| chip(b, ui, &label, page, target));
+    Text::new().say(set).draw(ui, style, key, s, links);
+    let assumed = l.t(
+        "Assumptions are not written down: the experiment file has no field for them.",
+        "Założeń nie zapisano: plik eksperymentu nie ma na nie pola.",
+    );
+    Text::new().say(assumed).draw(ui, style, key, s, links);
+}
+
+/// One row of the table of results, in words.
+struct Row {
+    name: String,
+    points: String,
+    largest: String,
+    limit: String,
+    says: String,
+    ink: Option<Ink>,
+    finding: Option<String>,
+}
+
+fn rows(l: Lang, s: &Summary) -> Vec<Row> {
+    let row = |name: String, view: &ViewRow, says: String, ink, finding| {
+        let mut most = largest(s.method, view.largest, s.threshold);
+        if let Some(at) = &view.largest_at {
+            most = format!("{most} {} {at}", l.t("at", "w"));
         }
+        Row {
+            name,
+            points: match view.of {
+                Some(of) => format!("{} {} {of}", view.points, l.t("of", "z")),
+                None => view.points.to_string(),
+            },
+            largest: most,
+            limit: figures::limit(s.method, s.threshold),
+            says,
+            ink,
+            finding,
+        }
+    };
+    let found = s.findings.iter().filter_map(|finding| {
+        let view = s.views.iter().find(|view| view.name == finding.view)?;
+        let role = finding.relation.role.as_str();
+        let ink = match role {
+            "supports" => Some(Ink::Green),
+            "challenges" => Some(Ink::Rose),
+            _ => None,
+        };
+        let name = format!("{} · {}", finding.relation.finding, finding.view);
+        let says = role_word(l, role).to_owned();
+        let code = finding.relation.finding.clone();
+        Some(row(name, view, says, ink, Some(code)))
+    });
+    let rest = s
+        .views
+        .iter()
+        .filter(|view| !s.findings.iter().any(|finding| finding.view == view.name))
+        .map(|view| {
+            let name = format!("{} {}", l.t("View", "Widok"), view.name);
+            let says = l.t("No result written down", "Nie zapisano wyniku");
+            row(name, view, says.to_owned(), None, None)
+        });
+    found.chain(rest).collect()
+}
+
+fn results_table(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, out: &mut Out) {
+    let rows = rows(l, s);
+    if rows.is_empty() {
+        return;
+    }
+    let caption = match s.findings.is_empty() {
+        false => format!(
+            "{} {} {}",
+            l.t("Results that bear on version", "Wyniki dotyczące wersji"),
+            s.revision,
+            l.t("of the claim.", "tezy.")
+        ),
+        true => l
+            .t(
+                "What each view of the data holds.",
+                "Co zawiera każdy widok danych.",
+            )
+            .to_owned(),
+    };
+    let of = Figure {
+        label: l.t("Table 1.", "Tabela 1."),
+        caption: &caption,
+        note: (!s.findings.is_empty()).then_some(DESCRIBED),
+        place: Caption::Above,
+    };
+    let column = |title, right| Column { title, right };
+    let columns = [
+        column(l.t("Result", "Wynik"), false),
+        column(l.t("Points", "Punkty"), true),
+        column(l.t("Largest difference", "Największa różnica"), true),
+        column(l.t("Limit", "Granica"), true),
+        column(l.t("It says", "Ocena"), false),
+    ];
+    let cells: Vec<Vec<Cell<'_>>> = rows
+        .iter()
+        .map(|row| {
+            let cell = |words, ink| Cell {
+                words,
+                ink,
+                sign: None,
+            };
+            vec![
+                cell(&row.name, None),
+                cell(&row.points, None),
+                cell(&row.largest, None),
+                cell(&row.limit, None),
+                cell(&row.says, row.ink),
+            ]
+        })
+        .collect();
+    let picked = figure(ui, style, &of, |ui| table(ui, style, &columns, &cells));
+    if let Some(finding) = picked.and_then(|at| rows[at].finding.clone()) {
+        out.row = Some(finding);
     }
 }
 
-pub(super) fn versions(ui: &mut Ui, l: Lang, s: &Summary) {
-    for (revision, scope, from) in s.versions.iter().rev() {
-        look::row::line(
-            ui,
-            |ui| {
-                ui.label(format!(
-                    "{} {revision}",
-                    l.t("Claim version", "Wersja tezy")
-                ));
-                ui.weak(format!(
-                    "{scope} · {} {from}",
-                    l.t("since step", "od etapu")
-                ));
-                if *revision == s.revision {
-                    look::pill(ui, l.t("current", "obecna"), Ink::Muted);
-                }
-            },
-            |ui| described(ui, l),
+fn drawing_figure(ui: &mut Ui, style: &Style, l: Lang, s: &Summary, drawn: &Drawing) {
+    let mut caption = String::new();
+    if let [(id, _)] = s.over.as_slice() {
+        caption = format!(
+            "{} {id} {} ",
+            l.t("Point", "Punkt"),
+            l.t("is over the limit.", "jest ponad granicą.")
         );
     }
+    caption.push_str(&format!(
+        "{} {}. {} ±{}. {}: {}.",
+        l.t(
+            "Difference from exp(s) in %, by s. Points shown:",
+            "Różnica od exp(s) w %, według s. Pokazane punkty:"
+        ),
+        drawn.xs.len(),
+        l.t("Dashed lines: the limit", "Linie przerywane: granica"),
+        figures::limit(s.method, s.threshold),
+        l.t("Data", "Dane"),
+        s.dataset
+    ));
+    let of = Figure {
+        label: l.t("Figure 1.", "Rysunek 1."),
+        caption: &caption,
+        note: Some(CALCULATED),
+        place: Caption::Below,
+    };
+    let names: Vec<_> = drawn
+        .lines
+        .iter()
+        .map(|(view, _)| format!("{} {view}", l.t("View", "Widok")))
+        .collect();
+    let series: Vec<_> = drawn
+        .lines
+        .iter()
+        .zip(&names)
+        .map(|((_, values), name)| look::Series { name, values })
+        .collect();
+    let limit = figures::limit(s.method, s.threshold);
+    let limits = [
+        (s.threshold, limit.clone()),
+        (-s.threshold, format!("-{limit}")),
+    ];
+    let name = l.t(
+        "Difference from exp(s) at each point",
+        "Różnica od exp(s) w każdym punkcie",
+    );
+    figure(ui, style, &of, |ui| {
+        bare(
+            ui,
+            &look::Plot {
+                name,
+                xs: &drawn.xs,
+                ticks: &[],
+                bounds: None,
+                series: &series,
+                limits: &limits,
+                over: &drawn.over,
+                chosen: None,
+            },
+        );
+    });
+}
+
+/// Points over the limit, the first three by name.
+fn over_the_limit(l: Lang, s: &Summary) -> Vec<Text> {
+    let mut said: Vec<_> = s
+        .over
+        .iter()
+        .take(3)
+        .map(|(id, value)| {
+            let (value, limit) = figures::against(s.method, *value, s.threshold);
+            let words = format!(
+                "{} {id}: {value}, {} {limit}.",
+                l.t("PULSE calculates point", "PULSE wylicza dla punktu"),
+                l.t("over the limit of", "ponad granicą")
+            );
+            Text::new().say(words).note(CALCULATED)
+        })
+        .collect();
+    if s.over.len() > 3 {
+        let words = format!(
+            "{}: {}.",
+            l.t("More points over the limit", "Więcej punktów ponad granicą"),
+            s.over.len() - 3
+        );
+        said.push(Text::new().say(words).note(CALCULATED));
+    }
+    said
+}
+
+fn local_checks(l: Lang, s: &Summary) -> String {
+    match s.checks {
+        None => l
+            .t(
+                "No local check database is open, so saved checks are not shown.",
+                "Nie otwarto lokalnej bazy sprawdzeń, więc zapisanych sprawdzeń nie widać.",
+            )
+            .to_owned(),
+        Some((0, _)) => l
+            .t(
+                "No local check of this version is saved.",
+                "Nie zapisano lokalnego sprawdzenia tej wersji.",
+            )
+            .to_owned(),
+        Some((points, assessed)) => format!(
+            "{}: {points}. {}: {assessed}. {}",
+            l.t(
+                "Points in local checks of this version",
+                "Punkty w lokalnych sprawdzeniach tej wersji"
+            ),
+            l.t("Assessed by a person", "Ocenione przez człowieka"),
+            l.t(
+                "An assessment judges one point, not the whole claim.",
+                "Ocena dotyczy jednego punktu, a nie całej tezy."
+            )
+        ),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn balance(
+    ui: &mut Ui,
+    style: &Style,
+    l: Lang,
+    w: &SolutionView,
+    key: &ClaimKey,
+    s: &Summary,
+    drawn: Option<&Drawing>,
+    out: &mut Out,
+) {
+    if s.findings.is_empty() {
+        match &s.history {
+            History::Unavailable(reason) => {
+                let caption = l.t(
+                    "Declared history unavailable",
+                    "Zadeklarowana historia jest niedostępna",
+                );
+                look::notice(ui, Ink::Amber, caption, reason);
+            }
+            _ => {
+                let none = l.t(
+                    "No findings linked to this revision",
+                    "Brak wyników powiązanych z tą rewizją",
+                );
+                Text::new()
+                    .say(none)
+                    .draw(ui, style, key, s, &mut out.links);
+            }
+        }
+    }
+    results_table(ui, style, l, s, out);
+    for finding in &s.findings {
+        let relation = &finding.relation;
+        let does = match relation.role.as_str() {
+            "supports" => l.t("supports it", "wspiera tezę"),
+            "challenges" => l.t("disagrees", "się nie zgadza"),
+            other => other,
+        };
+        Text::new()
+            .say(l.t("Result", "Wynik"))
+            .link(&relation.finding, text::finding(&relation.finding))
+            .say(format!(
+                "{does}: {}. {} {}, {} {}, {}.",
+                relation.qualification,
+                l.t("Run", "Przebieg"),
+                finding.run,
+                l.t("view", "widok"),
+                finding.view,
+                coverage(l, finding.points, finding.of)
+            ))
+            .note(DESCRIBED)
+            .draw(ui, style, key, s, &mut out.links);
+    }
+    if let Some(drawn) = drawn {
+        drawing_figure(ui, style, l, s, drawn);
+    }
+    for said in over_the_limit(l, s) {
+        said.draw(ui, style, key, s, &mut out.links);
+    }
+    look::row::tools(ui, |ui| {
+        for view in &s.views {
+            let target = TreeTarget::View(s.experiment.clone(), view.name.clone());
+            if let Some(page) = explorer::open_page(w, &target) {
+                let words = format!("{} {}", l.t("Open view", "Otwórz widok"), view.name);
+                let response = look::button(ui, &words, ButtonStyle::Soft);
+                out.pages.push((page, response));
+            }
+        }
+    });
+    Text::new()
+        .say(local_checks(l, s))
+        .draw(ui, style, key, s, &mut out.links);
+}
+
+pub(super) fn limits(
+    ui: &mut Ui,
+    style: &Style,
+    l: Lang,
+    key: &ClaimKey,
+    s: &Summary,
+    links: &mut Links,
+) {
+    let mut draw = |ui: &mut Ui, text: Text| text.draw(ui, style, key, s, links);
+    for (status, step, finding) in &s.older {
+        let words = format!("{}.", problems::older_words(l, status, step, finding));
+        draw(ui, Text::new().say(words).note(DESCRIBED));
+    }
+    if let Some(reason) = s.no_separate {
+        let none = l.t(
+            "No separate confirmation yet.",
+            "Brak niezależnego potwierdzenia.",
+        );
+        draw(ui, Text::new().lead(none).say(reason.text(l)));
+    }
+    let rests = Text::new()
+        .say(l.t("It rests on data set", "Opiera się na zbiorze danych"))
+        .link(&s.dataset, text::DATA)
+        .join(format!(
+            ", {} {}, {} {}.",
+            l.t("version", "wersja"),
+            s.dataset_revision,
+            l.t("rows:", "wiersze:"),
+            s.rows
+        ));
+    draw(ui, rests);
+    for view in &s.views {
+        let words = format!(
+            "{} {}: {}, {} {}.",
+            l.t("View", "Widok"),
+            view.name,
+            coverage(l, view.points, view.of),
+            l.t("over the limit:", "ponad granicą:"),
+            view.over
+        );
+        draw(ui, Text::new().say(words).note(CALCULATED));
+    }
+    let proves = l.t(
+        "Within the limit at the points checked does not prove it holds everywhere.",
+        "W granicy w sprawdzonych punktach nie znaczy, że wszędzie.",
+    );
+    draw(ui, Text::new().say(proves));
+}
+
+/// The record of this project a declared relation names, when it is written.
+pub(super) fn record<'a>(w: &'a SolutionView, node: &str, id: &str) -> Option<&'a str> {
+    w.view
+        .documents
+        .iter()
+        .find(|(_, doc)| doc.node == node && doc.id == id)
+        .map(|(key, _)| key.as_str())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn uses(
+    ui: &mut Ui,
+    style: &Style,
+    l: Lang,
+    w: &SolutionView,
+    key: &ClaimKey,
+    s: &Summary,
+    named: &[String],
+    links: &mut Links,
+) {
+    for (target, qualification, _) in &s.tests {
+        let said = Text::new().say(l.t("It tests", "Sprawdza"));
+        let said = match record(w, &s.node, target) {
+            Some(found) => said.link(target, text::document(found)),
+            None => said.say(target.as_str()),
+        };
+        let mut said = said.join(format!(": {qualification}."));
+        if record(w, &s.node, target).is_none() {
+            said = said.say(l.t("No record of it.", "Brak jego zapisu."));
+        }
+        said.note(DESCRIBED).draw(ui, style, key, s, links);
+    }
+    let words = match named.len() {
+        0 => l
+            .t(
+                "No record of this project names the claim.",
+                "Żaden zapis tego projektu nie wymienia tezy.",
+            )
+            .to_owned(),
+        n => format!(
+            "{} {n}. {}",
+            l.t(
+                "Records of this project that name the claim:",
+                "Zapisy tego projektu, które wymieniają tezę:"
+            ),
+            l.t(
+                "They are listed under References.",
+                "Są wymienione w Odnośnikach."
+            )
+        ),
+    };
+    Text::new().say(words).draw(ui, style, key, s, links);
 }
