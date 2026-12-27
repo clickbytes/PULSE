@@ -160,6 +160,30 @@ fn claim_window() -> Harness<'static, PulseApp> {
     h
 }
 
+/// The node on the page whose words are exactly `words`.
+fn on_page(h: &Harness<'static, PulseApp>, words: &str) -> egui::Rect {
+    let foot = h.ctx.content_rect().bottom() - crate::solution::look::status_bar::HEIGHT;
+    let found: Vec<_> = h
+        .query_all_by_label(words)
+        .map(|node| node.rect())
+        // Not the status bar, the tree at the left or the Details panel on the right.
+        .filter(|rect| {
+            rect.center().y < foot && rect.left() > 300.0 && rect.right() < 2200.0 - 315.0
+        })
+        .collect();
+    let [rect] = found.as_slice() else {
+        panic!("\"{words}\" once on the page, got {found:?}");
+    };
+    *rect
+}
+
+fn heading(h: &Harness<'static, PulseApp>, words: &str) -> egui::Rect {
+    h.query_all_by_role_and_label(egui::accesskit::Role::Heading, words)
+        .map(|node| node.rect())
+        .next()
+        .unwrap_or_else(|| panic!("heading \"{words}\""))
+}
+
 #[test]
 fn the_parts_of_the_page_follow_the_mockup_order() {
     let h = claim_window();
@@ -170,60 +194,221 @@ fn the_parts_of_the_page_follow_the_mockup_order() {
     assert_eq!(
         parts,
         [
-            "Why it says “Challenged”",
-            "Where it applies",
+            "What it says",
             "How it is tested",
-            "Assumptions",
-            "For and against · declared findings",
-            "What it rests on",
+            "For and against",
+            "Limits",
             "Where it is used",
-            "Versions",
         ]
     );
+    let tops: Vec<_> = parts.iter().map(|part| heading(&h, part).top()).collect();
+    assert!(tops.is_sorted(), "{tops:?}");
 }
 
+/// The main action stands on the line of the state, the quiet ones under it, all above the
+/// summary and the first section.
 #[test]
 fn the_actions_stand_above_the_first_card() {
     let h = claim_window();
-    let action = h.get_by_label("Compare with version 1").rect();
-    let card = h
-        .query_all_by_label("Where it applies")
+    let state = on_page(&h, "Challenged: a result disagrees");
+    let main = on_page(&h, "Start a claim draft");
+    assert!(
+        (main.center().y - state.center().y).abs() < 4.0 && main.left() > state.right(),
+        "{main:?} {state:?}"
+    );
+    let summary = h
+        .query_all_by_label_contains("Summary.")
         .map(|node| node.rect())
-        .filter(|rect| rect.left() >= action.left() - 5.0)
-        .min_by(|a, b| a.top().total_cmp(&b.top()))
-        .expect("the card title");
-    assert!(action.bottom() <= card.top(), "{action:?} {card:?}");
+        .next()
+        .expect("the summary");
+    let first = heading(&h, "What it says");
+    for words in [
+        "Compare with version 1",
+        "History of this claim",
+        "Where is this used?",
+        "What if I narrow the claim?",
+    ] {
+        let action = on_page(&h, words);
+        assert!(
+            action.top() >= main.bottom(),
+            "{words}: {action:?} {main:?}"
+        );
+        assert!(action.bottom() <= summary.top(), "{words}: {action:?}");
+    }
+    assert!(summary.bottom() <= first.top(), "{summary:?} {first:?}");
 }
 
+/// The code of the claim opens the page: the first line of the head, at the left edge of the title.
 #[test]
 fn the_code_of_the_claim_ends_the_head_strip() {
     let h = claim_window();
-    let foot = h.ctx.content_rect().bottom() - crate::solution::look::status_bar::HEIGHT;
-    let lead = h
-        .query_all_by_label("Claim C-017, version 2")
-        .map(|node| node.rect())
-        .find(|rect| rect.center().y < foot)
-        .expect("the start of the strip");
-    let words = &claim_of(&demo(), "seed-grid").statement;
-    let statement = h
-        .query_all_by_label(words)
-        .map(|node| node.rect())
-        .filter(|rect| rect.top() > lead.top() && rect.left() < 2200.0 - 315.0)
-        .min_by(|a, b| a.top().total_cmp(&b.top()))
-        .expect("the statement");
-    let codes: Vec<_> = h
-        .query_all_by_label("C-017")
-        .map(|node| node.rect())
-        // The Details panel on the right is not part of the page.
-        .filter(|rect| rect.left() >= lead.left() && rect.right() < 2200.0 - 315.0)
-        .filter(|rect| rect.center().y > lead.top() - 8.0 && rect.center().y < statement.top())
-        .collect();
-    let [code] = codes.as_slice() else {
-        panic!("one code above the statement, got {codes:?}");
-    };
+    let code = on_page(&h, "Claim C-017, version 2");
+    let since = on_page(&h, "\u{b7} current since step R-023");
+    let title = heading(&h, &claim_of(&demo(), "seed-grid").statement);
+    assert!(code.bottom() <= title.top(), "{code:?} {title:?}");
+    assert!(title.top() - code.bottom() < 24.0, "{code:?} {title:?}");
     assert!(
-        (code.center().y - lead.center().y).abs() < 10.0,
-        "{code:?} is not on the line of {lead:?}"
+        (code.left() - title.left()).abs() < 1.0,
+        "{code:?} {title:?}"
     );
-    assert!(code.left() > lead.right() + 100.0, "{code:?} {lead:?}");
+    assert!(
+        (code.center().y - since.center().y).abs() < 1.0 && since.left() > code.right(),
+        "{code:?} {since:?}"
+    );
+}
+
+/// The page alone, in a room of `width`, for a summary made to say other things.
+fn page_of(s: Summary, l: Lang, width: f32) -> Harness<'static, ()> {
+    let w = demo();
+    let key = ClaimKey::new(&w.view.experiments[&s.experiment]);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(width, 3200.))
+        .with_context_setup(crate::theme::apply)
+        .build_ui(move |ui| {
+            let named = mentions(&w, &s.node, &s.alias);
+            let drawn = drawing(&w, &key);
+            view::page(ui, l, &w, &key, &s, &named, drawn.as_ref());
+        });
+    h.run();
+    h
+}
+
+fn said(h: &Harness<'static, ()>, words: &str) -> bool {
+    h.query_all_by_label_contains(words).next().is_some()
+}
+
+fn inside(h: &Harness<'static, ()>, words: &str, width: f32) {
+    for node in h.query_all_by_label_contains(words) {
+        let rect = node.rect();
+        assert!(rect.right() <= width, "{words}: {rect:?} at {width}");
+    }
+}
+
+#[test]
+fn the_summary_says_only_what_the_records_hold() {
+    let w = demo();
+    let text = view::summary_text(Lang(false), &claim_of(&w, "seed-grid")).words();
+    assert_eq!(
+        text,
+        "Summary. PULSE calculates that point S013 is over the limit (+0.34% against 0.2%). \
+         Result F-057 disagrees. The only supporting result, F-042, covers 9 of 17 grid points. \
+         The supporting and the disagreeing results use the same input data, so they are not \
+         separate confirmations."
+    );
+    let key = ClaimKey::new(&w.view.experiments["synapse-budget"]);
+    let none = summary(&w, None, &key).unwrap();
+    let text = view::summary_text(Lang(false), &none).words();
+    assert!(
+        text.starts_with("Summary. This experiment has no history file, so no status is written"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("Result") && !text.contains("finding"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_claim_without_history_still_has_every_section() {
+    let w = demo();
+    let key = ClaimKey::new(&w.view.experiments["synapse-budget"]);
+    for l in [Lang(false), Lang(true)] {
+        let h = page_of(summary(&w, Some(&[]), &key).unwrap(), l, 800.);
+        for words in [
+            l.t("No status written down", "Nie zapisano stanu"),
+            l.t("What it says", "Co mówi"),
+            l.t("Where it is used", "Gdzie jest użyta"),
+            l.t(
+                "No findings linked to this revision",
+                "Brak wyników powiązanych",
+            ),
+            l.t(
+                "No local check of this version",
+                "Nie zapisano lokalnego sprawdzenia",
+            ),
+        ] {
+            assert!(said(&h, words), "{words}");
+        }
+        assert!(!said(&h, l.t("current since step", "obowiązuje od etapu")));
+    }
+}
+
+#[test]
+fn one_result_alone_reads_as_a_whole_sentence() {
+    let w = demo();
+    let mut s = claim_of(&w, "seed-grid");
+    s.findings.retain(|f| f.relation.role == "supports");
+    s.no_separate = unconfirmed(&s.findings);
+    let text = view::summary_text(Lang(false), &s).words();
+    assert!(!text.contains("disagrees"), "{text}");
+    assert!(
+        text.contains("Only one result speaks for the claim"),
+        "{text}"
+    );
+    let polish = view::summary_text(Lang(true), &s).words();
+    assert!(
+        polish.contains("Jedyny wynik za tezą, F-042, obejmuje"),
+        "{polish}"
+    );
+}
+
+#[test]
+fn several_points_over_the_limit_are_counted_and_three_named() {
+    let w = demo();
+    let mut s = claim_of(&w, "seed-grid");
+    s.over = (1..=5).map(|n| (format!("S00{n}"), 0.5)).collect();
+    let text = view::summary_text(Lang(false), &s).words();
+    assert!(
+        text.contains("PULSE calculates points over the limit of 0.2%: 5 of 17."),
+        "{text}"
+    );
+    let h = page_of(s, Lang(false), 800.);
+    assert!(said(&h, "PULSE calculates point S003"));
+    assert!(!said(&h, "PULSE calculates point S004"));
+    assert!(said(&h, "More points over the limit: 2."));
+}
+
+#[test]
+fn a_long_statement_stays_inside_a_narrow_page() {
+    let w = demo();
+    let mut s = claim_of(&w, "seed-grid");
+    s.statement =
+        "For every input of the declared range the relative error stays small. ".repeat(12);
+    s.scope = Some("the whole declared range, at every measured and unmeasured point ".repeat(6));
+    let h = page_of(s, Lang(false), 420.);
+    for words in [
+        "For every input",
+        "the whole declared range",
+        "Start a claim draft",
+    ] {
+        assert!(said(&h, words), "{words}");
+        inside(&h, words, 420.);
+    }
+}
+
+#[test]
+fn back_from_a_result_returns_to_the_link_in_the_sentence() {
+    let mut h = claim_window();
+    let link = |h: &Harness<'static, PulseApp>, at: usize| {
+        h.query_all_by_role_and_label(egui::accesskit::Role::Link, "F-057")
+            .filter(|node| node.rect().left() > 300.0 && node.rect().right() < 2200.0 - 315.0)
+            .nth(at)
+            .map(|node| (node.rect(), node.is_focused()))
+            .expect("the link")
+    };
+    // The one in the summary, and the one in the list of references.
+    for at in [0, 2] {
+        h.query_all_by_role_and_label(egui::accesskit::Role::Link, "F-057")
+            .filter(|node| node.rect().left() > 300.0 && node.rect().right() < 2200.0 - 315.0)
+            .nth(at)
+            .expect("the link")
+            .focus();
+        h.run();
+        h.key_press(egui::Key::Enter);
+        h.run();
+        assert!(h.query_all_by_label_contains("Summary.").next().is_none());
+        h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowLeft);
+        h.run();
+        assert!(link(&h, at).1, "link {at} has not the focus again");
+    }
 }
