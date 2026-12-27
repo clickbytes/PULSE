@@ -46,16 +46,18 @@ pub(in crate::solution) fn field(
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = GAP;
                 if let Some((mark, meaning)) = mark {
-                    let (rect, response) = ui.allocate_exact_size(vec2(20.0, 24.0), Sense::hover());
-                    ui.painter()
-                        .rect_filled(rect, CornerRadius::same(3), theme::ACCENT_SOFT());
-                    ui.painter().text(
-                        rect.center(),
-                        egui::Align2::CENTER_CENTER,
-                        mark,
+                    let words = ui.painter().layout_no_wrap(
+                        mark.to_owned(),
                         mono(13.0),
                         theme::ACCENT_TEXT(),
                     );
+                    let width = (words.size().x + 8.0).max(20.0);
+                    let (rect, response) =
+                        ui.allocate_exact_size(vec2(width, 24.0), Sense::hover());
+                    ui.painter()
+                        .rect_filled(rect, CornerRadius::same(3), theme::ACCENT_SOFT());
+                    let at = rect.center() - words.size() / 2.0;
+                    ui.painter().galley(at, words, theme::ACCENT_TEXT());
                     response.on_hover_text(meaning);
                 }
                 let edge = if focused {

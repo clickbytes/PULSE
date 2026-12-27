@@ -18,6 +18,7 @@ pub mod theme;
 pub mod themes;
 mod widgets;
 mod worker;
+mod written_path;
 
 use eframe::egui::{self, Key, Modifiers, RichText};
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
@@ -33,6 +34,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use theme::{AMBER, ROSE, TEXT_3};
 use worker::{Done, Job, Kind, Poll, Worker};
+pub use written_path::write_paths_from;
 
 /// The window: dock layout plus the model.
 pub struct PulseApp {
@@ -60,6 +62,8 @@ pub struct PulseApp {
     /// The tab the dock last reported as focused, to notice clicks on tabs.
     last_dock_focus: TabId,
     reopen_research: bool,
+    /// The repository drawn in the frame of the lab window (`solution/repo`); off by default.
+    repo_frame: solution::repo::RepoFrame,
 }
 
 /// How often an idle window asks whether HEAD moved.
@@ -94,7 +98,29 @@ impl PulseApp {
             deferred: Vec::new(),
             last_dock_focus: Tab::Queue.into(),
             reopen_research: false,
+            repo_frame: Default::default(),
         }
+    }
+
+    /// Draws a plain repository in the new frame instead of the dock.
+    pub fn set_repo_frame(&mut self, on: bool) {
+        self.repo_frame.on = on;
+        if on {
+            self.focus_front_record();
+        }
+    }
+
+    /// A record page that came back with the saved state has the keys, as its tab has in the dock.
+    fn focus_front_record(&mut self) {
+        let front = self.repo_frame.front().filter(|t| t.record.is_some());
+        if let Some(tab) = front.cloned() {
+            self.repo_focus(&tab);
+        }
+    }
+
+    /// The tabs in the middle of the new frame.
+    pub fn repo_tabs(&self) -> &[TabId] {
+        self.repo_frame.tabs()
     }
 
     /// Opens the window state from `state_path` (if any): repository, revision, selection,
@@ -146,6 +172,7 @@ impl PulseApp {
         } else {
             repo_path.as_deref()
         });
+        app.repo_frame.on = std::env::var_os("PULSE_NEW_FRAME").is_some_and(|v| v == "1");
         if let Some(prefs) = saved.layout.as_ref().and_then(|v| v.get("solutions")) {
             app.model.solution.restore(prefs);
         }
@@ -199,14 +226,39 @@ impl PulseApp {
                         note = Some((format!("saved window state not used: layout: {e}"), true))
                     }
                 }
+                if let Err(e) = app.repo_frame.restore(layout.get("repo_frame"), &app.model) {
+                    // Said only where the new frame is drawn; the old one does not use it.
+                    if app.repo_frame.on && !note.as_ref().is_some_and(|(_, error)| *error) {
+                        note = Some((e, true));
+                    }
+                }
+                if layout.get("repo_frame").is_none() {
+                    let records: Vec<TabId> = app
+                        .dock
+                        .iter_all_tabs()
+                        .filter(|(_, t)| t.record.is_some())
+                        .map(|(_, t)| t.clone())
+                        .collect();
+                    let active = app
+                        .dock
+                        .find_active_focused()
+                        .map(|(_, t)| t.clone())
+                        .filter(|t| t.record.is_some())
+                        .or_else(|| records.last().cloned());
+                    app.repo_frame.adopt(records, active);
+                }
             }
         }
         // The narrow dock is not serialized; seed its record tabs from the restored wide layout,
         // then carry the saved active tab into both layouts.
         app.sync_narrow_record_tabs();
-        if let Some((_, active)) = app.dock.find_active_focused() {
-            let active = active.clone();
-            app.focus_id(&active);
+        if !app.repo_frame.on {
+            if let Some((_, active)) = app.dock.find_active_focused() {
+                let active = active.clone();
+                app.focus_id(&active);
+            }
+        } else {
+            app.focus_front_record();
         }
         app.model.rescan_projects();
         if let Some((msg, err)) = note {
@@ -259,13 +311,19 @@ impl PulseApp {
         }
         let mut ui = m.ui.clone();
         ui.layout = None;
-        serde_json::json!({
+        let mut state = serde_json::json!({
             "ui": ui.to_value(),
             "queue": val(m.queue.as_ref().map(|(_, a)| a)),
             "inspector": val(m.inspector.as_ref().map(|(_, a)| a)),
             "retro": val(m.retro.as_ref().map(|(_, a)| a)),
             "revisions": serde_json::to_value(&m.revisions).unwrap_or(Value::Null),
-        })
+        });
+        if self.repo_frame.on {
+            state["window"] = self
+                .repo_frame
+                .control_window(m.graph_target.as_deref(), m.help_open);
+        }
+        state
     }
 
     fn control_command(&mut self, cmd: Command) -> control::Outcome {
@@ -280,6 +338,48 @@ impl PulseApp {
             Ok(()) => Ok(serde_json::json!({"applied": true})),
             Err(e) => Err((Kind::Refused, e)),
         }
+    }
+
+    /// `open` and `show` exist only where the new frame is drawn over a repository.
+    fn control_frame(&self) -> Result<(), (control::Kind, String)> {
+        if !self.repo_frame.on {
+            let words = "this needs the new frame";
+            return Err((control::Kind::NotAvailable, words.into()));
+        }
+        if self.model.session.is_none() {
+            return Err((control::Kind::Refused, "no repository is open".into()));
+        }
+        Ok(())
+    }
+
+    fn control_open(&mut self, target: control::Target) -> control::Outcome {
+        use control::Target;
+        self.control_frame()?;
+        match target {
+            Target::Record(id) => {
+                self.model.help_open = false;
+                self.repo_apply(&PanelAction::OpenRecord(id));
+            }
+            Target::Relations(id) => {
+                self.model.help_open = false;
+                self.repo_apply(&PanelAction::ShowRelations(id));
+            }
+            Target::Help => self.model.help_open = true,
+        }
+        Ok(serde_json::json!({"applied": true}))
+    }
+
+    fn control_show(&mut self, panel: control::PanelName) -> control::Outcome {
+        use control::PanelName;
+        self.control_frame()?;
+        let tab = match panel {
+            PanelName::Records => Tab::Explorer,
+            PanelName::Queue => Tab::Queue,
+            PanelName::History => Tab::History,
+            PanelName::Details => Tab::Inspector,
+        };
+        self.repo_focus(&TabId::from(tab));
+        Ok(serde_json::json!({"applied": true}))
     }
 
     /// Answers the requests the control channel has queued. Runs on the UI thread, once a frame.
@@ -305,6 +405,14 @@ impl PulseApp {
                 UiOp::State => self.deferred.push(req),
                 UiOp::Command(cmd) => {
                     let r = self.control_command(cmd);
+                    let _ = req.reply.send(Reply::Done(r));
+                }
+                UiOp::Open(target) => {
+                    let r = self.control_open(target);
+                    let _ = req.reply.send(Reply::Done(r));
+                }
+                UiOp::Show(panel) => {
+                    let r = self.control_show(panel);
                     let _ = req.reply.send(Reply::Done(r));
                 }
                 UiOp::Screenshot => {
@@ -358,6 +466,9 @@ impl PulseApp {
                 "pinned": text(&self.model.projects.pinned),
             });
             l["solutions"] = self.model.solution.saved_value();
+            if let Some(frame) = self.repo_frame.saved_value() {
+                l["repo_frame"] = frame;
+            }
             l
         });
         (ui.to_value(), err)
@@ -436,7 +547,22 @@ impl PulseApp {
             self.model.solution.resume_research();
         }
         if self.model.solution.active {
+            if self.repo_frame.on {
+                self.model.search_open = false;
+                self.model.picker_open = false;
+                solution::repo::over_lab_keys(&ctx, &mut self.model);
+            }
             self.model.solution.draw(ui);
+            // Only ever set with the new face on: the menu keeps its old way otherwise.
+            if self.repo_frame.on && solution::repo::projects_asked(&ctx) {
+                self.model.open_dialog = true;
+                self.model.focus_open = true;
+                self.model.rescan_projects();
+                ctx.request_repaint();
+            }
+            if self.repo_frame.on {
+                solution::repo::over_lab(&ctx, &mut self.model);
+            }
             if let Some(target) = self.model.solution.inspect.take() {
                 let result = self
                     .model
@@ -455,6 +581,10 @@ impl PulseApp {
         }
         let mut out: Vec<Command> = Vec::new();
         self.handle_keys(&ctx, &mut out);
+        if self.repo_frame.on {
+            self.draw_repo(ui, t0, out);
+            return;
+        }
         let narrow_now = ctx.content_rect().width() < NARROW_WIDTH;
         self.apply_requests(Phase::FrameStart, narrow_now);
         self.model.want_outline = self.dock.find_kind(Tab::Explorer).is_some()

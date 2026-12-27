@@ -154,7 +154,7 @@ Owner decisions: Inter stays (O13 confirmed); record ids are neutral text and th
 
 **Tokens are a value, not constants.** All tokens live in `theme::Theme` (colours, the face, size and tracking of each text role in `fonts::Role`, spacing, heights, corners, shadows); its `Default` is the look described above. Code reads them through accessors under the old constant names (`TEXT()`, `space::S()`, `size::ROW()`, `radius::PILL()`), so a changed theme shows on the next frame. A face is a bundled name (`Inter-Regular`, `Inter-Medium`, `JetBrainsMono`) or a path to a `.ttf`/`.otf`; one that cannot be loaded falls back to Inter and says why.
 
-**Layout is part of the theme** (decision D49). Four groups hold it, next to `space` and `sizes`:
+**Layout is part of the theme** (decision D55). Four groups hold it, next to `space` and `sizes`:
 
 | Group | What | Read by |
 |---|---|---|

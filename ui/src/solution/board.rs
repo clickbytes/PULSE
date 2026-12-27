@@ -24,7 +24,7 @@ mod old_results;
 mod page_sections;
 mod pages;
 mod parts_overlay;
-mod problems;
+pub(in crate::solution) mod problems;
 mod project_head;
 mod project_overview;
 mod project_status;
@@ -60,6 +60,17 @@ pub(super) use workbench_navigation::{Page, Workbench};
 use workbench_navigation::{ReturnFocus, SplitPane};
 use workbench_palette::{Action as PaletteAction, Palette};
 
+/// The name of a record in its tab and in the lists.
+fn record_label(w: &SolutionView, d: &Document) -> String {
+    let project = w
+        .manifest
+        .nodes
+        .iter()
+        .find(|n| n.id == d.node)
+        .map_or(d.node.as_str(), |n| n.name.as_str());
+    format!("{} · {project} · {}", d.id, d.repo)
+}
+
 struct Board<'a> {
     w: &'a SolutionView,
     graph: &'a relations::RelationshipIndex,
@@ -86,7 +97,8 @@ struct Board<'a> {
     page_out: Option<(Page, egui::Id)>,
     page_panel: Option<Panel>,
     restore_utility: Option<(Panel, Page)>,
-    resume_target: Option<Page>,
+    start_pages: resume::StartPages,
+    lab_file: Option<String>,
     start_changes: Option<&'a Changes>,
     start_basis: &'a Basis,
     acknowledge_visit: bool,
@@ -153,20 +165,48 @@ fn open_tasks(b: &Board<'_>, ui: &Ui) -> usize {
 }
 
 /// The lab's checks as the files alone answer them, for the status bar.
-pub(super) fn lab_checks(ui: &Ui, w: &SolutionView, l: Lang) -> Option<String> {
-    let made = problems::made(w, None, None, l);
+pub(super) fn lab_checks(
+    ui: &Ui,
+    w: &SolutionView,
+    l: Lang,
+    tasks: Option<&[pulse::verification::Task]>,
+    staleness: Option<&pulse::solution::staleness::Staleness>,
+) -> Option<String> {
+    let made = problems::made(w, tasks, staleness, l);
     let line = review_queue::kept(ui, egui::Id::unique("lab-checks-line"), made, || {
         let scope = w.manifest.scope(&w.manifest.entry);
         let rows = checks_overview::collect(w, None, &scope, None);
-        (!rows.is_empty()).then(|| {
-            format!(
-                "{}: {} · {}",
-                l.t("Lab checks", "Sprawdzenia laboratorium"),
+        // Only a saved check can be out of date: the rows the Checks panel marks.
+        let old = checks_overview::collect(w, tasks, &scope, staleness)
+            .iter()
+            .filter(|row| row.outdated)
+            .count();
+        let mut parts = Vec::new();
+        if !rows.is_empty() {
+            parts.push(format!(
+                "{} · {}",
                 checks_overview::counted_words(l, &rows),
                 l.t(
                     "from the files, not a saved run",
                     "z plików, nie z zapisanego przebiegu"
-                ),
+                )
+            ));
+        }
+        // After the words about the files, which do not hold for it.
+        if old > 0 {
+            parts.push(format!(
+                "{}: {old}",
+                l.t(
+                    "saved checks out of date",
+                    "nieaktualne zapisane sprawdzenia"
+                )
+            ));
+        }
+        (!parts.is_empty()).then(|| {
+            format!(
+                "{}: {}",
+                l.t("Lab checks", "Sprawdzenia laboratorium"),
+                parts.join(" · ")
             )
         })
     });
@@ -194,6 +234,11 @@ fn tab_id(tab: &Page) -> egui::Id {
                 .experiment
                 .as_ref()
                 .and_then(|focus| focus.sample.as_ref())
+        ),
+        Page::Workspace(PageKind::Data, location) if location.experiment.is_some() => format!(
+            "data {} {:?}",
+            location.node,
+            location.experiment.as_ref().map(|focus| &focus.id)
         ),
         other => format!("{other:?}"),
     };
@@ -284,6 +329,18 @@ impl Studio {
         let mut workbench = std::mem::take(&mut self.workbench);
         workbench.reconcile(w, &self.nav);
         self.resume_workbench(w, &mut workbench);
+        // A journal that has just arrived is shown, also when a tab is in front (#40).
+        if self.reviews.take_show() {
+            let hidden = match workbench.segment.page() {
+                Some(page) => !matches!(page, Page::Workspace(PageKind::Review, _)),
+                None => workbench.segment.run().is_some(),
+            };
+            let review = Page::Workspace(PageKind::Review, self.nav.current.clone());
+            if hidden && workbench.open(review, None) {
+                self.nav.forward.clear();
+                self.drawer = false;
+            }
+        }
         let layout_key = format!("{}/{}", w.manifest.lab_id, w.manifest.solution_id);
         let palette_id = ui.make_persistent_id("workbench-palette");
         let mut window = self
@@ -363,7 +420,19 @@ impl Studio {
             }
         }
         let tree_selection = workbench.segment.selection().cloned();
-        let tree_active = explorer::active_target(w, active_tab.as_ref(), &self.nav.current);
+        // A history page is about its experiment's claim, so the tree chooses the claim's row. Only
+        // the tree: saved places and pins keep following the experiment.
+        let history = match active_tab.as_ref() {
+            Some(Page::Workspace(PageKind::History, at)) => at
+                .experiment
+                .as_ref()
+                .and_then(|focus| w.view.experiments.get(&focus.id)),
+            _ => None,
+        };
+        let tree_active = history.map_or_else(
+            || explorer::active_target(w, active_tab.as_ref(), &self.nav.current),
+            |experiment| TreeTarget::Claim(workbench::ClaimKey::new(experiment)),
+        );
         if !palette.is_open()
             && workbench.preview.is_none()
             && state.search_keys(ui, narrow, &mut self.drawer, &mut window)
@@ -408,6 +477,20 @@ impl Studio {
             self.error(e);
         }
         let attention = self.attention.counts();
+        // Each recent page is checked against its sources, so only while Start is on screen.
+        let start_on_screen = [
+            active_tab.as_ref(),
+            workbench.split.as_ref().map(|split| &split.current),
+            workbench.preview.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|page| page.kind() == PageKind::Start);
+        let recent = if start_on_screen {
+            self.recent_pages(w)
+        } else {
+            Vec::new()
+        };
         let mut b = Board {
             graph: self.reviews.graph(w),
             routes: &mut self.routes,
@@ -438,11 +521,25 @@ impl Studio {
                 Some(ReturnFocus::UtilityPanel(panel, page)) => Some((*panel, page.clone())),
                 _ => None,
             },
-            resume_target: self
-                .resume_fallback
-                .is_none()
-                .then(|| workbench.resumable_page(w, &self.nav.current))
-                .flatten(),
+            lab_file: self
+                .opened_from
+                .manifest_path()
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy().into_owned()),
+            start_pages: resume::StartPages {
+                target: self
+                    .resume_fallback
+                    .is_none()
+                    .then(|| workbench.resumable_page(w, &self.nav.current))
+                    .flatten(),
+                recent,
+                open: workbench
+                    .tabs
+                    .iter()
+                    .filter(|page| page.kind() != PageKind::Start)
+                    .cloned()
+                    .collect(),
+            },
             start_changes: self.changes.as_ref(),
             start_basis: &self.basis,
             acknowledge_visit: false,
@@ -470,6 +567,8 @@ impl Studio {
             over: over_limit(&b, ui),
             open_tasks: open_tasks(&b, ui),
             said: Default::default(),
+            queue: 0,
+            work: usize::from(work_demo::waiting(ui, w, &b.scope_node)),
         };
         let mut open_settings = false;
         let mut next_page = None;
@@ -532,25 +631,13 @@ impl Studio {
                 let active = active_tab
                     .as_ref()
                     .is_some_and(|active| active.same_tab(tab));
-                // Two versions of one claim keep the number that tells them apart.
-                let spoken = match tab {
-                    Page::Claim(_) => {
-                        let (claim, _) = editor_strip::spoken(l, &title);
-                        let shared = workbench.tabs.iter().any(|other| {
-                            other != tab
-                                && matches!(other, Page::Claim(_))
-                                && editor_strip::spoken(l, &other.title(l, w)).0 == claim
-                        });
-                        (!shared).then_some(claim)
-                    }
-                    _ => None,
-                };
+                let label = workbench_navigation::tab_label(l, w, &workbench.tabs, tab);
                 let shown = editor_strip::tab(
                     ui,
                     l,
                     tab_id(tab),
                     editor_strip::page_look(w, tab),
-                    spoken.as_deref().unwrap_or(&title),
+                    &label,
                     &name,
                     active,
                 );
@@ -1013,12 +1100,14 @@ impl Studio {
             l,
             counts.changed,
             attention,
-            lab_checks(ui, w, l),
+            lab_checks(ui, w, l, b.tasks.map(|tasks| tasks.all()), b.staleness),
             show_work && work_demo::waiting(ui, w, &b.scope_node),
         );
         let mut utility_page = None;
         let mut split_action = None;
-        let workbench_preview_open = workbench.preview.is_some();
+        // The card in the page is not a dialog; only where it lies over a panel is the panel off.
+        let workbench_preview_open =
+            workbench.preview.is_some() && (narrow || places.center.is_none());
         let render_left = |ui: &mut Ui,
                            b: &mut Board<'_>,
                            query: &mut String,
@@ -1162,6 +1251,9 @@ impl Studio {
         } else {
             center_kind
         };
+        // What was chosen on the quick look, when it stood in the page; and whether a page shows.
+        let mut quick = None;
+        let mut page_shown = false;
         if narrow {
             let size = ui.available_size();
             // The status line stands under the part, one gap further down.
@@ -1240,7 +1332,10 @@ impl Studio {
                             })
                         });
                     } else {
+                        page_shown = true;
+                        let item = workbench.preview.as_ref();
                         editor_strip::under_path(ui, &mut b, page.as_ref(), |ui, b| {
+                            quick = editor_strip::quick_look_in_page(ui, l, w, item);
                             page_sections::primary(ui, |ui| {
                                 content(ui, b, &mut self.lists, &mut self.comparison)
                             });
@@ -1261,6 +1356,11 @@ impl Studio {
             parts.push((PartId::Rail, places.rail));
             if let Some(rect) = places.left {
                 let mut side = region(ui, "left", rect, egui::Vec2::ZERO);
+                let at = if workbench.show_parts {
+                    parts_overlay::room(&mut side, l, PartId::Panel(left_panel))
+                } else {
+                    rect
+                };
                 workbench_layout::panel_controls(
                     &mut side,
                     l,
@@ -1283,7 +1383,7 @@ impl Studio {
                         )
                     })
                 });
-                parts.push((PartId::Panel(left_panel), rect));
+                parts.push((PartId::Panel(left_panel), at));
             }
             if let Some(center) = places.center {
                 let body = center;
@@ -1312,12 +1412,20 @@ impl Studio {
                     window.apply(LayoutCommand::Toggle(Place::Right));
                     ui.ctx().request_repaint();
                 }
+                let show_parts = workbench.show_parts;
+                let mut at = first;
+                page_shown = true;
+                let item = workbench.preview.as_ref();
                 editor_strip::under_path(&mut main, &mut b, page.as_ref(), |ui, b| {
+                    quick = editor_strip::quick_look_in_page(ui, l, w, item);
+                    if show_parts {
+                        at = parts_overlay::room(ui, l, PartId::Page(shown_kind));
+                    }
                     page_sections::primary(ui, |ui| {
                         content(ui, b, &mut self.lists, &mut self.comparison)
                     });
                 });
-                parts.push((PartId::Page(shown_kind), first));
+                parts.push((PartId::Page(shown_kind), at));
                 if let (Some(rect), Some(item)) = (second, &workbench.split) {
                     ui.painter().vline(
                         rect.left() - 0.5,
@@ -1331,6 +1439,11 @@ impl Studio {
             }
             if let Some(rect) = places.right {
                 let mut side = region(ui, "right", rect, egui::Vec2::ZERO);
+                let at = if workbench.show_parts {
+                    parts_overlay::room(&mut side, l, PartId::Panel(right_panel))
+                } else {
+                    rect
+                };
                 workbench_layout::panel_controls(
                     &mut side,
                     l,
@@ -1345,7 +1458,7 @@ impl Studio {
                         look::stack::side(ui, |ui| explorer::pane(&mut b, ui))
                     })
                 });
-                parts.push((PartId::Panel(right_panel), rect));
+                parts.push((PartId::Panel(right_panel), at));
             }
             if let Some(rect) = places.bottom {
                 let mut low = region(ui, "bottom", rect, egui::Vec2::ZERO);
@@ -1362,12 +1475,17 @@ impl Studio {
                         }
                     },
                 );
+                let at = if workbench.show_parts {
+                    parts_overlay::room(&mut low, l, PartId::Panel(bottom_panel))
+                } else {
+                    rect
+                };
                 body(&mut low, places_rows(bottom_panel), |ui| {
                     scroll(ui, "workbench-bottom", |ui| {
                         b.bottom_panel(ui, bottom_panel)
                     })
                 });
-                parts.push((PartId::Panel(bottom_panel), rect));
+                parts.push((PartId::Panel(bottom_panel), at));
             }
         }
         if picks.split {
@@ -1499,16 +1617,27 @@ impl Studio {
             .unwrap_or_else(|| pages::native_page(&current));
         if palette.is_open() {
             if workbench.palette_items.is_empty() {
-                workbench.palette_items = pages::palette_items(w, l, &current, &selected);
-                for section in page_sections::list(ui.ctx()) {
-                    workbench.palette_items.push(workbench_palette::Item {
-                        title: section.title.clone(),
-                        detail: String::new(),
-                        aliases: String::new(),
-                        action: PaletteAction::Part(section.title),
-                        shown: None,
-                    });
+                // The page in front, not `current`: opening a tab does not move that one.
+                let front = active_tab
+                    .clone()
+                    .unwrap_or_else(|| pages::native_page(&current));
+                let here = pages::context(w, &front, &current);
+                workbench.palette_items = pages::palette_items(w, l, &here, &selected);
+                let page = match &front {
+                    Page::Claim(key) => key.resolve(w).map(|experiment| {
+                        let alias = &experiment.evaluation.claim.alias;
+                        format!("{} {alias}", l.t("Claim", "Teza"))
+                    }),
+                    _ => None,
                 }
+                .unwrap_or_else(|| front.title(l, w));
+                workbench.palette_items.extend(workbench_palette::parts(
+                    l,
+                    &page,
+                    page_sections::list(ui.ctx())
+                        .into_iter()
+                        .map(|section| (section.title, section.icon)),
+                ));
                 if can_acknowledge_visit {
                     workbench.palette_items.push(workbench_palette::Item {
                         title: l
@@ -1519,7 +1648,11 @@ impl Studio {
                             .t("Widziałem te zmiany", "I have seen these changes")
                             .into(),
                         action: PaletteAction::SeenChanges,
-                        shown: None,
+                        shown: workbench_palette::command_shown(
+                            &PaletteAction::SeenChanges,
+                            l.t("I have seen these changes", "Widziałem te zmiany"),
+                            l,
+                        ),
                     });
                 }
             }
@@ -1643,7 +1776,15 @@ impl Studio {
             ui.ctx().request_repaint();
         }
         if let Some(item) = &workbench.preview {
-            let chosen = editor_strip::quick_look(ui, l, w, item, &parts);
+            let chosen = match quick {
+                Some(chosen) => chosen,
+                // Chosen after the page was drawn: the card stands in it from the next frame.
+                None if page_shown => {
+                    ui.ctx().request_repaint();
+                    editor_strip::Quick::Stay
+                }
+                None => editor_strip::quick_look_over(ui, l, w, item, &parts),
+            };
             if chosen == editor_strip::Quick::Open {
                 next_page = Some((
                     item.clone(),
@@ -1669,6 +1810,10 @@ impl Studio {
             workbench.show_parts = true;
         }
         if workbench.show_parts {
+            // The bars get no strip: they are too thin to carry one without hiding what is in them.
+            parts.retain(|(part, _)| {
+                !matches!(part, PartId::TopBar | PartId::Rail | PartId::Status)
+            });
             if parts_overlay::show(ui, l, &parts) {
                 workbench.show_parts = false;
             }
@@ -1677,7 +1822,16 @@ impl Studio {
         }
         if let Some(tab) = close_page {
             if page.as_ref().is_some_and(|active| active.same_tab(&tab)) {
-                workbench.step(false);
+                // Back past the earlier places of the same tab; the strip drops it below.
+                while workbench
+                    .segment
+                    .page()
+                    .is_some_and(|shown| shown.same_tab(&tab))
+                {
+                    if !workbench.step(false) {
+                        workbench.leave(&tab);
+                    }
+                }
             } else if active_tab
                 .as_ref()
                 .is_some_and(|active| active.same_tab(&tab))
@@ -1875,10 +2029,10 @@ impl Studio {
 
 /// The sizes of the places (`components/shell/window.json` of the mockup). The sides give way
 /// only when the pages would keep less than `CENTER_LEAST`.
-const LEFT_WIDTH: f32 = 300.;
-const RIGHT_WIDTH: f32 = 320.;
-const BOTTOM_HEIGHT: f32 = 230.;
-const CENTER_LEAST: f32 = 420.;
+pub(super) const LEFT_WIDTH: f32 = 300.;
+pub(super) const RIGHT_WIDTH: f32 = 320.;
+pub(super) const BOTTOM_HEIGHT: f32 = 230.;
+pub(super) const CENTER_LEAST: f32 = 420.;
 
 /// Where the places of the research window stand, for what the layout shows.
 fn frame_of(
@@ -1924,7 +2078,7 @@ fn hidden_bottom(narrow: bool, action: LayoutCommand, window: &workbench_layout:
 }
 
 /// A place of the window: ids of its own, drawn and clipped inside `rect`.
-fn region(ui: &mut Ui, salt: &str, rect: egui::Rect, margin: egui::Vec2) -> Ui {
+pub(super) fn region(ui: &mut Ui, salt: &str, rect: egui::Rect, margin: egui::Vec2) -> Ui {
     let mut child = ui.new_child(
         egui::UiBuilder::new()
             .scope_id(ui.scope_id().with(("place", salt)))
@@ -2025,7 +2179,12 @@ impl Board<'_> {
         if self
             .restore_utility
             .as_ref()
-            .is_some_and(|(source, target)| *source == panel && target.same_tab(&page))
+            .is_some_and(|(source, target)| {
+                // One tab holds every point of a data set, but each point has its own link.
+                *source == panel
+                    && (*target == page
+                        || matches!(page, Page::Sample(..)) && target.same_tab(&page))
+            })
         {
             self.restore_utility = None;
             response.request_focus();
@@ -2064,7 +2223,7 @@ impl Board<'_> {
             .map_or_else(|| id.to_owned(), |n| n.name.clone())
     }
     fn label(&self, d: &Document) -> String {
-        format!("{} · {} · {}", d.id, self.title(&d.node), d.repo)
+        record_label(self.w, d)
     }
     fn row(&mut self, ui: &mut Ui, key: &str) {
         self.document_row(ui, key, false);

@@ -142,44 +142,38 @@ impl Form {
             })
     }
 
-    /// One sentence that says what a click on a button stores.
-    pub fn saves(&self, l: Lang) -> String {
+    /// One sentence that says what a click on a button stores. None while a choice is open: the
+    /// line of what is still needed names it.
+    pub fn saves(&self, l: Lang) -> Option<String> {
+        let (false, Some(meaning), Some(mistake)) =
+            (self.reviewed.is_empty(), self.meaning, self.mistake)
+        else {
+            return None;
+        };
         let looked: Vec<_> = self
             .reviewed
             .iter()
             .map(|material| material_word(l, *material))
             .collect();
-        let looked = match looked.is_empty() {
-            true => l
-                .t("(nothing chosen to look at)", "(nie wybrano, co obejrzano)")
-                .into(),
-            false => looked.join(", "),
+        let looked = looked.join(", ");
+        let found = match mistake {
+            true => l.t("found a mistake", "znaleziono błąd"),
+            false => l.t("found no mistake", "nie znaleziono błędu"),
         };
-        let found = self.mistake.map_or_else(
-            || l.t("(finding not chosen)", "(nie wybrano wyniku)"),
-            |mistake| match mistake {
-                true => l.t("found a mistake", "znaleziono błąd"),
-                false => l.t("found no mistake", "nie znaleziono błędu"),
-            },
-        );
-        if l.0 {
-            let meaning = self.meaning.map_or_else(
-                || "(nie wybrano)".into(),
-                |meaning| format!("„{}”", meaning_word(l, meaning)),
-            );
+        Some(if l.0 {
+            let meaning = format!("„{}”", meaning_word(l, meaning));
             format!(
                 "Kliknięcie przycisku zapisze: znaczenie podpisu {meaning}; obejrzane: {looked}; {found}; a także uzasadnienie, imię i wybrany przycisk."
             )
         } else {
-            let verb = match self.meaning {
-                Some(SignatureMeaning::Reviewed) => "checked",
-                Some(SignatureMeaning::Approved) => "approve",
-                Some(SignatureMeaning::Authored) => "wrote",
-                None => "(what your signature means: not chosen)",
+            let verb = match meaning {
+                SignatureMeaning::Reviewed => "checked",
+                SignatureMeaning::Approved => "approve",
+                SignatureMeaning::Authored => "wrote",
             };
             format!(
                 "Clicking a button saves: you {verb} {looked}, {found}, together with your reason, your name and your choice of button."
             )
-        }
+        })
     }
 }

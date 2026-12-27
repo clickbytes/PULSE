@@ -24,6 +24,15 @@
      "name":"Coarse and fine grid compared",
      "summary":"The same data is checked twice: at every second point and at every point.",
      "claim":{"revision":2,"name":"Follows exp(s) within 0.2%","summary":"On the range from -0.02 to 0.02, the computed values are never more than 0.2% away from exp(s)."},
+     "runs":{
+       "RUN-031":{"name":"Coarse check, every second point","summary":"The check of the coarse view, which holds every second point."},
+       "RUN-041":{"name":"Fine check, every point","summary":"The check of the fine view. It uses the same data as RUN-031."}
+     },
+     "results":{
+       "F-042":{"name":"Coarse points stay within the limit","summary":"The points of the coarse view are within the 0.2% limit. This says nothing about the points between them."},
+       "F-057":{"name":"Fine points: S013 is over the limit","summary":"With every point checked, point S013 is further from exp(s) than the 0.2% limit allows."}
+     },
+     "data":{"name":"Made-up values compared with exp(s)","summary":"Synthetic data: 17 points from s = -0.02 to 0.02, in steps of 0.0025."},
      "history":{
        "format": "seed-history-v1",
        "path": "history.json",

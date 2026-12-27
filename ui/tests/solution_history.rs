@@ -66,7 +66,19 @@ impl Inputs {
         until(&mut h, |h| {
             h.query_by_label("2 of 2 folders found").is_some()
         });
+        close_first_view(&mut h);
         h
+    }
+}
+
+/// A fresh lab opens on its first claim with a Start tab beside it; closing both shows the
+/// experiment card these tests read.
+fn close_first_view(h: &mut Window) {
+    for tab in ["Claim tab · C-017@2", "Tab · Start"] {
+        h.get_by_label(tab);
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+        h.run();
+        assert!(h.query_by_label(tab).is_none());
     }
 }
 

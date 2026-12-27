@@ -63,7 +63,7 @@ fn example_work_panel_opens_followups_and_retains_deferred_results() {
     h.get_by_label("1 needs your decision");
     assert!(waits(&h));
     click(&mut h, "Compare the experiments");
-    h.get_by_label("Tab · Experiments side by side");
+    h.get_by_label("Tab · Follow-ups");
     h.get_by_label("A · Measure S013 again");
     h.get_by_label("B · Measure the neighbouring points");
     click(&mut h, "Write to the AI");

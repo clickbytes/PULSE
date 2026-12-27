@@ -1,0 +1,41 @@
+{
+ "pulse": "data-v1",
+ "name": "curve-of-knowns",
+ "title": "Wood of known age, half-life 5720 years",
+ "path": "curve-of-knowns.csv",
+ "format": "csv",
+ "hash": "sha256:3aa4fe0641df4c0c7fc15abdab9fc4b72df1fa42e65c897eaedb6f0818ad127e",
+ "schema": {
+  "fields": [
+   {
+    "name": "id",
+    "type": "string"
+   },
+   {
+    "name": "age",
+    "type": "integer",
+    "unit": "years",
+    "title": "Known age"
+   },
+   {
+    "name": "s",
+    "type": "number"
+   },
+   {
+    "name": "observed",
+    "type": "number"
+   },
+   {
+    "name": "grid",
+    "type": "string"
+   }
+  ]
+ },
+ "shape": {
+  "kind": "series",
+  "x": "age",
+  "y": [
+   "observed"
+  ]
+ }
+}

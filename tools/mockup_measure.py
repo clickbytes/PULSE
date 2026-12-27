@@ -1,4 +1,4 @@
-"""Measure the drawn mockup pages and list where the layout rules (D49) are broken.
+"""Measure the drawn mockup pages and list where the layout rules (D55) are broken.
 
     python tools/mockup_measure.py [--model design/mockup/workbench] [--browser PATH]
                                    [--json FILE] [--page NAME ...]

@@ -274,6 +274,20 @@ impl Manifest {
                     "claim words need a nonnegative revision and a one-line name or a summary",
                 ));
             }
+            if experiment
+                .runs
+                .values()
+                .chain(experiment.results.values())
+                .chain(&experiment.data)
+                .any(|words| {
+                    words.name.is_none() && words.summary.is_none()
+                        || !worded(&words.name, &words.summary)
+                })
+            {
+                return Err(fail(
+                    "run, result and data set words need a one-line name or a summary",
+                ));
+            }
             if let Some(note) = &experiment.lineage {
                 if note.question.is_none() && note.protocol.is_none() {
                     return Err(fail("lineage needs an authored question or protocol"));

@@ -15,6 +15,16 @@ mod tests;
 
 pub(super) use answers::collect;
 
+/// A measured number to six figures, for a sentence; a whole number stays as it is.
+pub(super) fn figure(value: f64) -> String {
+    if !value.is_finite() || value.fract() == 0.0 {
+        return value.to_string();
+    }
+    format!("{value:.5e}")
+        .parse::<f64>()
+        .map_or_else(|_| value.to_string(), |short| short.to_string())
+}
+
 /// The first answers are the ten counted questions; the rest are about judgement and currency.
 pub(super) const COUNTED: usize = 10;
 
@@ -144,7 +154,12 @@ pub(super) fn answered(answers: &[Answer]) -> usize {
 }
 
 pub(super) fn section(b: &mut Board<'_>, ui: &mut Ui, target: &TreeTarget, room: Room) {
-    if let Some(subject) = subject(b.w, target, b.nav.current.experiment.as_ref()) {
+    // A page of measurements carries its own point; a click on it does not move the lab.
+    let shown = match b.open_page.as_ref() {
+        Some(Page::Workspace(PageKind::Data, at)) => at.experiment.clone(),
+        _ => b.nav.current.experiment.clone(),
+    };
+    if let Some(subject) = subject(b.w, target, shown.as_ref()) {
         draw(b, ui, &subject, room);
     }
 }

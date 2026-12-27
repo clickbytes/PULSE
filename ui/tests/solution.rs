@@ -236,6 +236,13 @@ fn demo(width: f32) -> Harness<'static, PulseApp> {
     }
     panic!("did not load demo")
 }
+/// A lab without experiments opens on its Start tab; closing it shows the overview.
+fn close_start(h: &mut Harness<'static, PulseApp>) {
+    h.get_by_label("Tab · Start");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+    h.run();
+    assert!(h.query_by_label("Tab · Start").is_none());
+}
 #[test]
 fn equal_file_counts_have_separate_disclosures() {
     let mut h = demo(1420.);
@@ -254,6 +261,7 @@ fn equal_file_counts_have_separate_disclosures() {
 #[test]
 fn filtering_keeps_inverse_relationship_counts() {
     let mut h = demo(1420.);
+    close_start(&mut h);
     h.query_all_by_label_contains("C-0013 · Opóźnienia")
         .next()
         .unwrap()
@@ -271,6 +279,7 @@ fn filtering_keeps_inverse_relationship_counts() {
 #[test]
 fn wide_navigation() {
     let mut h = demo(1420.);
+    close_start(&mut h);
     h.get_by_label("Research overview");
     h.query_all_by_label_contains("C-0013 · Opóźnienia")
         .next()
@@ -299,6 +308,7 @@ fn wide_navigation() {
 #[test]
 fn temporary_setup_and_widgets_are_reversible() {
     let mut h = demo(1300.);
+    close_start(&mut h);
     h.get_by_label("Setup").click();
     h.run();
     h.get_by_label("Local copies");
@@ -307,7 +317,9 @@ fn temporary_setup_and_widgets_are_reversible() {
     h.run();
     h.get_by_label("Research overview");
     menu_line::reveal(&mut h, "Projects");
-    h.get_by_label("Projects").click();
+    // Details of the lab has a row of the same name; the menu line is the button.
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Projects")
+        .click();
     h.run();
     h.get_by_label("Research solution…").click();
     h.run();
@@ -316,6 +328,7 @@ fn temporary_setup_and_widgets_are_reversible() {
 #[test]
 fn narrow_drawer() {
     let mut h = demo(560.);
+    close_start(&mut h);
     h.get_by_label("Browse").click();
     h.run();
     // Search and its document list live in Find.

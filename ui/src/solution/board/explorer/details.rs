@@ -44,7 +44,10 @@ pub(in crate::solution::board) fn title(l: Lang, w: &SolutionView, target: &Tree
         }
         TreeTarget::Run(_, run) => run.run.clone(),
         TreeTarget::Dataset(id) => w.view.experiments.get(id).map_or_else(
-            || id.clone(),
+            || {
+                experiment_ref(w, id)
+                    .map_or_else(|| id.clone(), |reference| reference.dataset.clone())
+            },
             |exp| {
                 format!(
                     "{}@{}",
@@ -58,12 +61,7 @@ pub(in crate::solution::board) fn title(l: Lang, w: &SolutionView, target: &Tree
             .get(key)
             .map_or_else(|| key.clone(), |data| data.title.clone()),
         TreeTarget::Binding(_, repo, root) => {
-            let name = w
-                .manifest
-                .repositories
-                .iter()
-                .find(|r| r.id == *repo)
-                .map_or(repo.as_str(), |r| r.name.as_str());
+            let name = files::folder_name(w, repo);
             if root == "." || root.is_empty() {
                 name.to_owned()
             } else {
@@ -130,6 +128,32 @@ impl Details {
     }
 }
 
+/// Says in the window's words that something was not read; what the system or the check said
+/// goes with the technical lines.
+fn not_read(model: &mut Details, l: Lang, reason: Option<&str>, words: (&str, &str)) {
+    let Some(reason) = reason else {
+        return;
+    };
+    if reason == "unmapped" {
+        model.status = Some(l.t("Source is not mapped", "Źródło bez mapowania").into());
+    } else {
+        model.status = Some(l.t(words.0, words.1).into());
+        model.source.push(reason.to_owned());
+    }
+}
+
+const EXPERIMENT_UNREAD: (&str, &str) = (
+    "This experiment cannot be read.",
+    "Nie da się odczytać tego eksperymentu.",
+);
+
+/// The system's own words about a folder that could not be read.
+fn keep_reason(model: &mut Details, availability: SourceStatus<'_>) {
+    if let SourceStatus::Unavailable(Some(reason)) = availability {
+        model.source.push(reason.to_owned());
+    }
+}
+
 fn status(l: Lang, availability: SourceStatus<'_>) -> String {
     match availability {
         SourceStatus::Available => l
@@ -139,10 +163,7 @@ fn status(l: Lang, availability: SourceStatus<'_>) -> String {
             )
             .into(),
         SourceStatus::Unmapped => l.t("Source is not mapped", "Źródło bez mapowania").into(),
-        SourceStatus::Unavailable(reason) => {
-            let label = l.t("Source unavailable", "Źródło niedostępne");
-            reason.map_or_else(|| label.into(), |reason| format!("{label} · {reason}"))
-        }
+        SourceStatus::Unavailable(_) => l.t("Source unavailable", "Źródło niedostępne").into(),
         SourceStatus::UnknownSubroot => l
             .t(
                 "Subfolder availability is unknown",
@@ -186,7 +207,8 @@ fn resolve(l: Lang, w: &SolutionView, target: &TreeTarget) -> Details {
                         model.summary.push(question.text.clone());
                     }
                     if model.status.is_none() {
-                        model.status = w.view.experiment_problems.get(&exp.id).cloned();
+                        let reason = w.view.experiment_problems.get(&exp.id);
+                        not_read(&mut model, l, reason.map(String::as_str), EXPERIMENT_UNREAD);
                     }
                 }
                 for binding in files::bindings(w, id) {
@@ -241,7 +263,11 @@ fn resolve(l: Lang, w: &SolutionView, target: &TreeTarget) -> Details {
                     reason, ..
                 }) = &exp.history
                 {
-                    model.status = Some(reason.clone());
+                    let words = (
+                        "The history file could not be read.",
+                        "Nie udało się odczytać pliku historii.",
+                    );
+                    not_read(&mut model, l, Some(reason), words);
                 }
             }
         }
@@ -260,7 +286,8 @@ fn resolve(l: Lang, w: &SolutionView, target: &TreeTarget) -> Details {
                         protocol.id, protocol.revision, protocol.description
                     ));
                 }
-                model.status = w.view.experiment_problems.get(id).cloned();
+                let reason = w.view.experiment_problems.get(id).map(String::as_str);
+                not_read(&mut model, l, reason, EXPERIMENT_UNREAD);
                 if let Some(projected) = w.view.experiments.get(id) {
                     let evaluation = &projected.evaluation;
                     let unit = match evaluation.method.unit() {
@@ -382,7 +409,10 @@ fn research_details(model: &mut Details, l: Lang, w: &SolutionView, target: &Tre
             if let Some(data) = w.view.declared_data.get(key) {
                 model
                     .summary
-                    .push(format!("{} · {}", l.t("Shape", "Kształt"), data.shape.kind));
+                    .push(crate::solution::board::data_schema::shape_words(
+                        l,
+                        &data.shape.kind,
+                    ));
                 if !data.diagnostics.is_empty() {
                     model.status = Some(format!(
                         "{} · {}",
@@ -450,6 +480,7 @@ fn file_details(model: &mut Details, l: Lang, w: &SolutionView, target: &TreeTar
         TreeTarget::Binding(project, repo, root) => {
             model.source.push(format!("{project} · {repo} / {root}"));
             if let Some(info) = files::binding_info(w, project, repo, root) {
+                keep_reason(model, info.status);
                 model.status = Some(status(l, info.status));
                 model.summary.push(
                     info.roles
@@ -482,11 +513,13 @@ fn file_details(model: &mut Details, l: Lang, w: &SolutionView, target: &TreeTar
         TreeTarget::Directory(project, repo, path) => {
             model.source.push(format!("{project} · {repo} / {path}"));
             if let Some(availability) = files::directory_status(w, project, repo, path) {
+                keep_reason(model, availability);
                 model.status = Some(status(l, availability));
             }
         }
         TreeTarget::File(project, repo, path) => {
             if let Some(file) = files::file_info(w, project, repo, path) {
+                keep_reason(model, file.status);
                 model.status = Some(status(l, file.status));
                 let provider = match file.provider {
                     Provider::Git => "Git",
@@ -657,6 +690,14 @@ fn draw_actions(
         (l.t("Open", "Otwórz"), l.t("Setup", "Konfiguracja"))
     };
     let head = crate::solution::workbench_layout::details_head_drawn(ui.ctx());
+    // A folder that is not there asks to be found; there are no files to show.
+    let lost = matches!(target, TreeTarget::Binding(_, repo, root)
+        if super::binding_availability(w, repo, root) == Some(false));
+    let setup = if lost {
+        l.t("Find the folder…", "Wskaż folder…")
+    } else {
+        setup
+    };
     let shown: Vec<_> = [
         (
             Action::Open,
@@ -688,7 +729,12 @@ fn draw_actions(
     .filter_map(|(action, label, name)| {
         // Outside a folder the tools in the head of the panel stand for these three.
         let in_head = head && matches!(action, Action::Open | Action::Peek | Action::Uses);
-        if in_head && !folder {
+        // Peek stays in the head alone; so does opening a folder that is not there.
+        if in_head && (!folder || action == Action::Peek || (lost && action == Action::Open)) {
+            return None;
+        }
+        // Setup is on the folder and in the window's own menu, not on each file.
+        if action == Action::Setup && matches!(target, TreeTarget::File(..)) {
             return None;
         }
         // A folder keeps its buttons; the tool in the head owns the shared name.
@@ -708,10 +754,13 @@ fn draw_actions(
     }
     ui.horizontal_wrapped(|ui| {
         for (action, label, name, enabled) in shown {
+            let style = if lost && action == Action::Setup {
+                look::ButtonStyle::Primary
+            } else {
+                look::ButtonStyle::Soft
+            };
             let button = ui
-                .add_enabled(enabled, |ui: &mut Ui| {
-                    look::button(ui, label, look::ButtonStyle::Soft)
-                })
+                .add_enabled(enabled, |ui: &mut Ui| look::button(ui, label, style))
                 .accessible_name(name);
             if button.clicked() {
                 invoked = Some((target.clone(), action, button.id));

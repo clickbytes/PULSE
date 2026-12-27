@@ -46,10 +46,71 @@ impl Kind {
 
 pub type Outcome = Result<Value, (Kind, String)>;
 
+// The refusals of `open` and `show`, each written once.
+const UNKNOWN_TARGET: &str = "unknown target";
+const NOT_A_RECORD_ID: &str = "not a record id";
+const UNKNOWN_PANEL: &str = "unknown panel";
+
+/// What `open` can name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    Record(String),
+    Relations(String),
+    Help,
+}
+
+/// What `show` can name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelName {
+    Records,
+    Queue,
+    History,
+    Details,
+}
+
+fn record_id(v: &Value) -> Result<String, &'static str> {
+    v.as_str()
+        .filter(|s| !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_graphic()))
+        .map(String::from)
+        .ok_or(NOT_A_RECORD_ID)
+}
+
+fn parse_target(v: &Value) -> Result<Target, &'static str> {
+    let mut fields = v.as_object().ok_or(UNKNOWN_TARGET)?.iter();
+    let (Some((key, value)), None) = (fields.next(), fields.next()) else {
+        return Err(UNKNOWN_TARGET);
+    };
+    match key.as_str() {
+        "record" => record_id(value).map(Target::Record),
+        "relations" => record_id(value).map(Target::Relations),
+        "page" if value.as_str() == Some("help") => Ok(Target::Help),
+        _ => Err(UNKNOWN_TARGET),
+    }
+}
+
+fn parse_panel(v: &Value) -> Result<PanelName, &'static str> {
+    match v.as_str() {
+        Some("records") => Ok(PanelName::Records),
+        Some("queue") => Ok(PanelName::Queue),
+        Some("history") => Ok(PanelName::History),
+        Some("details") => Ok(PanelName::Details),
+        _ => Err(UNKNOWN_PANEL),
+    }
+}
+
+/// A field that is there stays there, also as `null`.
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(d).map(Some)
+}
+
 /// What the UI thread is asked to do.
 pub enum UiOp {
     State,
     Command(Command),
+    /// A page of the new frame.
+    Open(Target),
+    /// A panel of the new frame.
+    Show(PanelName),
     /// Capture the window; the answer is `Reply::Shot`.
     Screenshot,
 }
@@ -86,6 +147,8 @@ fn op_label(op: &UiOp) -> String {
     match op {
         UiOp::State => "state".into(),
         UiOp::Screenshot => "screenshot".into(),
+        UiOp::Open(_) => "open".into(),
+        UiOp::Show(_) => "show".into(),
         UiOp::Command(c) => {
             let name = serde_json::to_value(c)
                 .ok()
@@ -772,6 +835,10 @@ struct Envelope {
     op: Option<String>,
     command: Option<Command>,
     path: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    target: Option<Value>,
+    #[serde(default, deserialize_with = "present")]
+    panel: Option<Value>,
 }
 
 struct Shared {
@@ -1193,15 +1260,28 @@ fn handle_line(bytes: &[u8], first: bool, auth_failures: &mut usize, sh: &Shared
         return bad("malformed request");
     };
     let Some(op) = env.op.as_deref() else {
+        // The reply these got before `target` and `panel` were listed.
+        if env.target.is_some() || env.panel.is_some() {
+            return bad("malformed request");
+        }
         return bad("no op");
     };
-    let result: Outcome = match (op, env.command, env.path) {
-        ("state", None, None) => ask(sh, UiOp::State),
-        ("command", Some(c), None) => ask(sh, UiOp::Command(c)),
-        ("screenshot", None, Some(p)) => screenshot(sh, &p),
-        ("state" | "command" | "screenshot", _, _) => {
-            return bad("the fields do not fit the op");
-        }
+    let result: Outcome = match (op, env.command, env.path, env.target, env.panel) {
+        ("state", None, None, None, None) => ask(sh, UiOp::State),
+        ("command", Some(c), None, None, None) => ask(sh, UiOp::Command(c)),
+        ("screenshot", None, Some(p), None, None) => screenshot(sh, &p),
+        ("open", None, None, Some(t), None) => match parse_target(&t) {
+            Ok(t) => ask(sh, UiOp::Open(t)),
+            Err(m) => return bad(m),
+        },
+        ("show", None, None, None, Some(p)) => match parse_panel(&p) {
+            Ok(p) => ask(sh, UiOp::Show(p)),
+            Err(m) => return bad(m),
+        },
+        ("open" | "show", ..) => return bad("the fields do not fit the op"),
+        // The reply these got before `target` and `panel` were listed.
+        (_, _, _, t, p) if t.is_some() || p.is_some() => return bad("malformed request"),
+        ("state" | "command" | "screenshot", ..) => return bad("the fields do not fit the op"),
         _ => return bad("unknown op"),
     };
     match result {

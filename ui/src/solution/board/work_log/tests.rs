@@ -1,5 +1,9 @@
 use super::*;
-use crate::solution::board::decisions::tests::{assessed, demo, document, queued};
+use crate::solution::board::decisions::tests::{
+    assessed, demo, document, load_tasks, open_project, panel_window, queued,
+};
+use crate::solution::testkit;
+use pulse::command::Navigate;
 use pulse::solution::{Mapping, Workspace};
 
 const EN: Lang = Lang(false);
@@ -141,4 +145,46 @@ fn opened_documents_appear_once_per_consecutive_visit() {
     assert_eq!(opened.len(), 2);
     assert!(opened[0].source.ends_with("C-0013.md"));
     assert!(opened[0].revision.is_some());
+}
+
+#[test]
+fn an_unchanged_frame_does_not_rebuild_the_log() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut h = panel_window("Log", "No time is shown unless one is recorded");
+    let builds = || BUILDS.with(std::cell::Cell::get);
+    let opened = builds();
+    assert!(opened > 0);
+    h.run_steps(5);
+    assert_eq!(builds(), opened);
+
+    load_tasks(&mut h, folder.path());
+    let read = builds();
+    assert!(read > opened);
+    h.run_steps(5);
+    assert_eq!(builds(), read);
+
+    // A record that is opened is a new line.
+    let studio = &mut h.state_mut().model.solution;
+    let w = studio.workspace.clone().unwrap();
+    let key = document(&w, "papers", "C-0013");
+    studio.nav.apply(&w, Navigate::Document(key)).unwrap();
+    testkit::settle(&mut h);
+    let visited = builds();
+    assert!(visited > read);
+
+    testkit::click(&mut h, "PL / EN");
+    assert!(builds() > visited);
+}
+
+#[test]
+fn opening_another_project_rebuilds_the_log_once() {
+    let mut h = panel_window("Log", "No time is shown unless one is recorded");
+    let builds = || BUILDS.with(std::cell::Cell::get);
+    let opened = builds();
+    assert!(opened > 0);
+
+    open_project(&mut h, "replication");
+    assert_eq!(builds(), opened + 1);
+    h.run_steps(5);
+    assert_eq!(builds(), opened + 1);
 }

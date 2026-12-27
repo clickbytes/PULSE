@@ -122,7 +122,7 @@ pub(super) fn show(
     out: &mut Out,
 ) {
     let title = l.t("References", "Odnośniki");
-    part(ui, title, crate::icons::Icon::Relations);
+    part(ui, title, crate::icons::Icon::File);
     section(ui, style, "", title, |ui| {
         let shown = widgets::page(ui, l, "claim-mentions", named.len());
         let entries = entries(l, w, s, named, shown);

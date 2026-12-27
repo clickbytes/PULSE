@@ -189,7 +189,7 @@ impl Studio {
             if !self.startup.shown {
                 self.review_button(ui, l);
             }
-            if choice(ui, l.t("Projects", "Projekty"), "") {
+            if choice(ui, l.t("Projects", "Projekty"), "") && !super::repo::ask_projects(ui.ctx()) {
                 self.active = false
             }
             if choice(ui, "PL / EN", "") {
@@ -250,7 +250,7 @@ impl Studio {
         ui.separator();
         let items = [
             (
-                l.t("Split editor", "Podziel widok"),
+                l.t("Split the page in two", "Podziel stronę na dwie"),
                 "Ctrl+\\",
                 TopRequest::Split,
             ),

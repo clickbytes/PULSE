@@ -56,6 +56,13 @@ pub struct DataField {
     constraints: Constraints,
 }
 
+impl DataField {
+    /// Whether the description says that every row must give this column a value.
+    pub fn required(&self) -> bool {
+        self.constraints.required
+    }
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Constraints {
     #[serde(default)]

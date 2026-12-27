@@ -1,5 +1,7 @@
 //! Fictional follow-up workflow from the Workbench mockup (O40).
+use super::page_sections::section;
 use super::*;
+use crate::icons::Icon;
 use crate::solution::look::{self, columns::Width, Ink};
 use pulse::command::Location;
 
@@ -118,46 +120,66 @@ pub(super) fn panel(
         .unwrap_or_default();
     // The stack reaches the edges of the panel; what stands in it brings its own inset.
     ui.spacing_mut().item_spacing.y = 0.0;
+    ui.add_space(6.0);
     look::stack::words(ui, |ui| example(ui, l));
-    if waiting(ui, w, &loc.node) {
-        look::stack::words(ui, |ui| {
-            ui.colored_label(
-                theme::AMBER(),
-                l.t("1 needs your decision", "1 wymaga Twojej decyzji"),
-            )
-        });
-    }
-    look::stack::words(ui, |ui| ui.strong(demo.next_step(l)));
-    look::stack::words(ui, |ui| {
-        ui.label(l.t(
-            "A and B · finished above the 0.2% limit",
-            "A i B · zakończone powyżej progu 0,2%",
-        ))
-    });
-    if demo.note.is_some() {
-        look::stack::words(ui, |ui| {
-            ui.label(l.t(
-                "Your note about A and B · saved",
-                "Twoja notatka o A i B · zapisana",
-            ))
-        });
-        if !demo.measured {
-            look::stack::words(ui, |ui| {
-                ui.label(l.t(
-                    "C · planned, starts next",
-                    "C · zaplanowany, ruszy następny",
-                ))
-            });
-        }
-    }
-    if demo.measured {
-        look::stack::words(ui, |ui| {
-            ui.label(l.t("C · example result 0.08%", "C · przykładowy wynik 0,08%"))
-        });
-    }
     let open = look::stack::words(ui, |ui| {
         widgets::reveal_focus(ui.button(l.t("Compare the experiments", "Porównaj eksperymenty")))
     });
+    let ai = l.t("AI", "AI");
+    let needs = waiting(ui, w, &loc.node).then(|| {
+        (
+            l.t("1 needs your decision", "1 wymaga Twojej decyzji"),
+            Ink::Amber,
+        )
+    });
+    entry(ui, l, Icon::History, demo.next_step(l), ai, needs);
+    entry(
+        ui,
+        l,
+        Icon::Check,
+        l.t(
+            "A and B · finished above the 0.2% limit",
+            "A i B · zakończone powyżej progu 0,2%",
+        ),
+        ai,
+        Some((l.t("Over the limit", "Powyżej progu"), Ink::Rose)),
+    );
+    if demo.note.is_some() {
+        entry(
+            ui,
+            l,
+            Icon::Enter,
+            l.t(
+                "Your note about A and B · saved",
+                "Twoja notatka o A i B · zapisana",
+            ),
+            l.t("You", "Ty"),
+            None,
+        );
+        if !demo.measured {
+            entry(
+                ui,
+                l,
+                Icon::Play,
+                l.t(
+                    "C · planned, starts next",
+                    "C · zaplanowany, ruszy następny",
+                ),
+                ai,
+                Some((l.t("Planned", "Zaplanowany"), Ink::Amber)),
+            );
+        }
+    }
+    if demo.measured {
+        entry(
+            ui,
+            l,
+            Icon::Check,
+            l.t("C · example result 0.08%", "C · przykładowy wynik 0,08%"),
+            ai,
+            Some((l.t("Within the limit", "W granicy"), Ink::Green)),
+        );
+    }
     if restore_focus {
         open.request_focus();
         open.scroll_to_me(None);
@@ -176,6 +198,35 @@ pub(super) fn panel(
     })
 }
 
+/// One row of the panel, as the other bottom lists draw theirs: a sign and the words, then who,
+/// the state and the mark of an example at the right.
+fn entry(ui: &mut Ui, l: Lang, icon: Icon, words: &str, who: &str, state: Option<(&str, Ink)>) {
+    look::stack::words(ui, |ui| {
+        // A strip in a row's margins, so that sign, words, name and pills share one middle.
+        let margin = egui::Margin::symmetric(0, 10);
+        egui::Frame::new().inner_margin(margin).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            look::row::strip_with_end(
+                ui,
+                |ui| {
+                    let size = egui::vec2(14.0, 14.0);
+                    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                    crate::icons::paint(ui, icon, rect, crate::theme::TEXT_3());
+                    ui.label(words);
+                },
+                |ui| {
+                    look::pill(ui, l.t("example only", "tylko przykład"), Ink::Amber);
+                    if let Some((state, ink)) = state {
+                        look::pill(ui, state, ink);
+                    }
+                    ui.weak(who);
+                },
+            );
+        });
+        look::hairline(ui);
+    });
+}
+
 pub(super) fn page(ui: &mut Ui, l: Lang, w: &SolutionView, loc: &Location) {
     let id = state_id(w, &loc.node);
     let mut demo = ui
@@ -187,22 +238,29 @@ pub(super) fn page(ui: &mut Ui, l: Lang, w: &SolutionView, loc: &Location) {
 
 fn followups(ui: &mut Ui, l: Lang, demo: &mut Demo) {
     let owner = ui.make_persistent_id("followups");
-    look::page_title(
-        ui,
-        l.t(
-            "Example · simulated activity",
-            "Przykład · działanie symulowane",
-        ),
-        l.t("Experiments side by side", "Eksperymenty obok siebie"),
-        |_| {},
+    let caption = l.t(
+        "Follow-ups to an experiment",
+        "Dalsze kroki po eksperymencie",
     );
-    ui.label(l.t(
+    let title = l.t(
         "Is point S013 really over the limit?",
         "Czy punkt S013 rzeczywiście przekracza próg?",
+    );
+    look::page_title(ui, caption, title, |ui| {
+        let mark = l.t(
+            "Example · simulated activity",
+            "Przykład · działanie symulowane",
+        );
+        look::pill(ui, mark, Ink::Amber);
+    });
+    ui.label(l.t(
+        "A and B used the same reference baseline.",
+        "A i B użyły tej samej linii odniesienia.",
     ));
     let asks = demo.note.is_none();
     if asks {
         let caption = l.t("Waits for you", "Czeka na Ciebie");
+        section(ui, caption, Icon::Alert);
         let question = l.t(
             "What should the AI change before it measures again?",
             "Co AI ma zmienić przed kolejnym pomiarem?",
@@ -215,32 +273,33 @@ fn followups(ui: &mut Ui, l: Lang, demo: &mut Demo) {
             decision(ui, l, demo, owner);
         });
     }
-    if ui.available_width() >= 440. {
-        // Not `ui.columns`: it justifies, and the words get stretched apart.
-        let widths = [Width::Share(1.0), Width::Share(1.0)];
-        look::columns::columns(ui, &widths, 18.0, |ui, column| {
-            measured_pair(ui, l, column == 0);
-        });
-    } else {
-        measured_pair(ui, l, true);
-        measured_pair(ui, l, false);
-    }
-    ui.label(l.t(
-        "A and B used the same reference baseline.",
-        "A i B użyły tej samej linii odniesienia.",
-    ));
-    if let Some((concern, note)) = &demo.note {
-        card(ui, l.t("Your note", "Twoja notatka"), |ui| {
-            ui.weak(concern.label(l));
-            ui.label(note);
-        });
-        experiment_c(ui, l, demo.measured);
-    }
     if let Some(reason) = &demo.deferred {
-        card(ui, l.t("Review deferred", "Ocenę odroczono"), |ui| {
+        let heading = l.t("Review deferred", "Ocenę odroczono");
+        section(ui, heading, Icon::History);
+        look::card(ui, Some(Icon::History), heading, None, |ui| {
             ui.label(reason);
         });
     }
+    if let Some((concern, note)) = &demo.note {
+        let caption = l.t("Your note", "Twoja notatka");
+        section(ui, caption, Icon::Enter);
+        look::notice_with(ui, Ink::Blue, caption, concern.label(l), |ui| {
+            ui.label(note);
+        });
+    }
+    section(ui, l.t("Experiments", "Eksperymenty"), Icon::Flask);
+    let mut widths = vec![Width::Share(1.0); 2];
+    if !asks {
+        widths.push(Width::Share(1.0));
+    }
+    let measured = demo.measured;
+    let room = (ui.available_width() - 18.0 * (widths.len() - 1) as f32) / widths.len() as f32;
+    let level = level(ui, l, room, widths.len());
+    // Not `ui.columns`: it justifies, and the words get stretched apart.
+    look::columns::columns(ui, &widths, 18.0, |ui, column| match column {
+        2 => experiment_c(ui, l, measured, level),
+        _ => measured_pair(ui, l, column == 0, level),
+    });
     if !asks {
         decision(ui, l, demo, owner);
     }
@@ -292,88 +351,222 @@ fn decision(ui: &mut Ui, l: Lang, demo: &mut Demo, owner: egui::Id) {
     }
 }
 
-fn measured_pair(ui: &mut Ui, l: Lang, first: bool) {
-    let (heading, points, largest) = if first {
-        (
-            l.t("A · Measure S013 again", "A · Zmierz ponownie S013"),
-            l.t("S013, three times", "S013, trzy razy"),
-            l.t("0.35%", "0,35%"),
-        )
-    } else {
-        (
-            l.t(
-                "B · Measure the neighbouring points",
-                "B · Zmierz sąsiednie punkty",
-            ),
-            "S012, S013, S014",
-            l.t("0.34%", "0,34%"),
-        )
-    };
-    card(ui, heading, |ui| {
-        look::pill(
-            ui,
-            l.t("planned by the AI", "zaplanowany przez AI"),
-            Ink::Muted,
-        );
-        ui.label(if first {
-            l.t(
-                "One high reading may be chance, so the same point is measured three more times.",
-                "Jeden wysoki odczyt może być przypadkiem, więc ten sam punkt jest mierzony jeszcze trzy razy.",
-            )
-        } else {
-            l.t(
-                "If only S013 is high, its neighbours should fit.",
-                "Jeśli tylko S013 jest wysoki, sąsiednie punkty powinny się mieścić w progu.",
-            )
-        });
-        metric(ui, l.t("Points", "Punkty"), points.into());
-        metric(
-            ui,
-            l.t("Baseline", "Linia odniesienia"),
-            l.t("Previous", "Poprzednia").into(),
-        );
-        metric(ui, l.t("Limit", "Próg"), l.t("0.2%", "0,2%").into());
-        metric(
-            ui,
-            l.t("Largest difference", "Największa różnica"),
-            largest.into(),
-        );
-        look::pill(ui, l.t("Over the limit", "Powyżej progu"), Ink::Rose);
-    });
-}
+const HEAD_PAD_X: f32 = 15.0;
+const HEAD_ICON: f32 = 17.0;
+const HEAD_GAP: f32 = 8.0;
+const HEAD_SIZE: f32 = 13.0;
 
-fn experiment_c(ui: &mut Ui, l: Lang, measured: bool) {
-    card(
-        ui,
+fn headings(l: Lang) -> [&'static str; 3] {
+    [
+        l.t("A · Measure S013 again", "A · Zmierz ponownie S013"),
+        l.t(
+            "B · Measure the neighbouring points",
+            "B · Zmierz sąsiednie punkty",
+        ),
         l.t(
             "C · Measure the baseline first",
             "C · Najpierw zmierz linię odniesienia",
         ),
-        |ui| {
-            ui.label(l.t(
+    ]
+}
+
+/// What the columns share, so that their rows stand level.
+#[derive(Clone, Copy)]
+struct Level {
+    head: f32,
+    words: f32,
+    /// A name and its value fit on one line in every column.
+    beside: bool,
+}
+
+fn level(ui: &Ui, l: Lang, column: f32, columns: usize) -> Level {
+    // Columns this narrow stand under each other, so none has a neighbour to line up with.
+    if column < 160.0 {
+        return Level {
+            head: 30.0,
+            words: 0.0,
+            beside: false,
+        };
+    }
+    let size = |words: &str, font: egui::FontId, room: f32| {
+        let galley = ui
+            .painter()
+            .layout(words.to_owned(), font, crate::theme::TEXT(), room);
+        galley.size()
+    };
+    let room = (column - 2.0 * HEAD_PAD_X - HEAD_ICON - HEAD_GAP).max(0.0);
+    let head = headings(l)[..columns]
+        .iter()
+        .fold(30.0, |most: f32, words| {
+            most.max(size(words, look::font(HEAD_SIZE, true), room).y)
+        });
+    let body = egui::TextStyle::Body.resolve(ui.style());
+    let words = descriptions(l)[..columns]
+        .iter()
+        .fold(0.0, |most: f32, words| {
+            most.max(size(words, body.clone(), column).y)
+        });
+    let one_line = |words: &str| size(words, look::font(13.0, false), f32::INFINITY).x;
+    let longest = [
+        (
+            l.t("Points", "Punkty"),
+            l.t("S013, three times", "S013, trzy razy"),
+        ),
+        (l.t("Baseline", "Linia odniesienia"), unwritten(l)),
+        (
+            l.t("Largest difference", "Największa różnica"),
+            unwritten(l),
+        ),
+    ]
+    .into_iter()
+    .fold(0.0, |most: f32, (name, value)| {
+        most.max(one_line(name) + one_line(value))
+    });
+    // As `key_value` decides it: two gaps and the room it keeps after the value.
+    Level {
+        head,
+        words,
+        beside: longest + 2.0 * 8.0 + 110.0 <= column,
+    }
+}
+
+fn unwritten(l: Lang) -> &'static str {
+    l.t("not written down", "nie zapisano")
+}
+
+fn descriptions(l: Lang) -> [&'static str; 3] {
+    [
+        l.t(
+            "One high reading may be chance, so the same point is measured three more times.",
+            "Jeden wysoki odczyt może być przypadkiem, więc ten sam punkt jest mierzony jeszcze trzy razy.",
+        ),
+        l.t(
+            "If only S013 is high, its neighbours should fit.",
+            "Jeśli tylko S013 jest wysoki, sąsiednie punkty powinny się mieścić w progu.",
+        ),
+        l.t(
             "The example replaces the old baseline. The points and limit stay the same as in B.",
             "Przykład używa nowej linii odniesienia. Punkty i próg są takie same jak w B.",
-        ));
-            metric(ui, l.t("Points", "Punkty"), "S012, S013, S014".into());
-            metric(ui, l.t("Limit", "Próg"), l.t("0.2%", "0,2%").into());
-            if measured {
-                metric(
-                    ui,
-                    l.t("Example result", "Przykładowy wynik"),
-                    l.t("0.08%", "0,08%").into(),
-                );
-                ui.label(l.t(
-                    "Within the limit. A and B still await an assessment.",
-                    "W granicach progu. A i B nadal czekają na ocenę.",
-                ));
-            } else {
-                ui.strong(l.t(
-                    "Proposal for the next measurement",
-                    "Propozycja kolejnego pomiaru",
-                ));
-            }
+        ),
+    ]
+}
+
+fn description(ui: &mut Ui, words: &str, height: f32) {
+    let taken = ui.label(words).rect.height();
+    ui.add_space((height - taken).max(0.0));
+}
+
+/// An experiment as a card whose head is `height` tall whatever its words take.
+fn experiment(ui: &mut Ui, heading: &str, height: f32, add: impl FnOnce(&mut Ui)) {
+    let margin = egui::Margin::symmetric(HEAD_PAD_X as i8, 5);
+    egui::Frame::new().inner_margin(margin).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        ui.set_min_height(height);
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = HEAD_GAP;
+            let size = egui::vec2(HEAD_ICON, HEAD_ICON);
+            let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+            crate::icons::paint(ui, Icon::Flask, rect, crate::theme::ACCENT_TEXT());
+            let words = look::text(heading, HEAD_SIZE, true).color(crate::theme::TEXT());
+            ui.add(egui::Label::new(words).wrap());
+        });
+    });
+    look::hairline(ui);
+    ui.vertical(add);
+}
+
+fn measured_pair(ui: &mut Ui, l: Lang, first: bool, level: Level) {
+    let [a, b, _] = headings(l);
+    let [about_a, about_b, _] = descriptions(l);
+    let (heading, about, points, largest) = if first {
+        (
+            a,
+            about_a,
+            l.t("S013, three times", "S013, trzy razy"),
+            l.t("0.35%", "0,35%"),
+        )
+    } else {
+        (b, about_b, "S012, S013, S014", l.t("0.34%", "0,34%"))
+    };
+    experiment(ui, heading, level.head, |ui| {
+        verdict(ui, l, l.t("Over the limit", "Powyżej progu"), Ink::Rose);
+        description(ui, about, level.words);
+        let previous = l.t("Previous", "Poprzednia");
+        facts(ui, l, level, points, previous);
+        fact(
+            ui,
+            level,
+            l.t("Largest difference", "Największa różnica"),
+            largest,
+        );
+    });
+}
+
+/// The rows every follow-up has before its outcome, in one order.
+fn facts(ui: &mut Ui, l: Lang, level: Level, points: &str, baseline: &str) {
+    fact(ui, level, l.t("Points", "Punkty"), points);
+    fact(ui, level, l.t("Baseline", "Linia odniesienia"), baseline);
+    fact(ui, level, l.t("Limit", "Próg"), l.t("0.2%", "0,2%"));
+}
+
+/// The pill on top of an experiment and who planned it.
+fn verdict(ui: &mut Ui, l: Lang, words: &str, ink: Ink) {
+    ui.horizontal_wrapped(|ui| {
+        look::pill(ui, words, ink);
+        ui.weak(l.t("planned by the AI", "zaplanowany przez AI"));
+    });
+}
+
+fn fact(ui: &mut Ui, level: Level, name: &str, value: &str) {
+    if level.beside {
+        look::key_value(ui, name, value, |_| {});
+        return;
+    }
+    // Under its name in every column, or the rows of the columns drift apart.
+    look::row::line(
+        ui,
+        |ui| {
+            ui.label(name);
+            ui.end_row();
+            ui.label(value);
         },
+        |_| {},
     );
+}
+
+fn experiment_c(ui: &mut Ui, l: Lang, measured: bool, level: Level) {
+    experiment(ui, headings(l)[2], level.head, |ui| {
+        if measured {
+            verdict(ui, l, l.t("Within the limit", "W granicy"), Ink::Green);
+        } else {
+            verdict(ui, l, l.t("Planned", "Zaplanowany"), Ink::Amber);
+        }
+        description(ui, descriptions(l)[2], level.words);
+        facts(ui, l, level, "S012, S013, S014", unwritten(l));
+        if measured {
+            fact(
+                ui,
+                level,
+                l.t("Example result", "Przykładowy wynik"),
+                l.t("0.08%", "0,08%"),
+            );
+            ui.label(l.t(
+                "Within the limit. A and B still await an assessment.",
+                "W granicach progu. A i B nadal czekają na ocenę.",
+            ));
+        } else {
+            fact(
+                ui,
+                level,
+                l.t("Largest difference", "Największa różnica"),
+                unwritten(l),
+            );
+            ui.strong(l.t(
+                "Proposal for the next measurement",
+                "Propozycja kolejnego pomiaru",
+            ));
+        }
+    });
 }
 
 fn edit(ui: &mut Ui, l: Lang, demo: &mut Demo, owner: egui::Id) {

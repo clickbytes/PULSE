@@ -18,6 +18,7 @@ mod look;
 mod navigation;
 mod pins;
 mod records;
+pub(crate) mod repo;
 mod reviews;
 mod routes;
 mod startup;
@@ -83,6 +84,8 @@ pub(crate) struct Preferences {
     visits: std::collections::BTreeMap<String, Visit>,
     layouts: std::collections::BTreeMap<String, SavedEntry<workbench_layout::Layout>>,
     resume: std::collections::BTreeMap<String, SavedEntry<board::SavedResume>>,
+    /// The pages last opened in each lab, the newest first, under the same key as `resume`.
+    recent_pages: std::collections::BTreeMap<String, Vec<SavedEntry<board::SavedResume>>>,
     last_live: Option<LiveLaunch>,
 }
 
@@ -139,6 +142,8 @@ pub(crate) struct Studio {
     global: bool,
     changes: Option<Changes>,
     message: String,
+    /// The tabs the last re-read closed; its own line, so `message` stays as it was.
+    closed_tabs: String,
     failed: bool,
     drawer: bool,
     /// What the top bar asked of the research window, in this frame.
@@ -367,6 +372,7 @@ impl Studio {
             let _ = tx.send(f());
         });
         self.message.clear();
+        self.closed_tabs.clear();
         self.failed = false;
     }
     fn read_workspace(&mut self, read: impl FnOnce() -> Result<Read> + Send + 'static) {
@@ -669,6 +675,22 @@ impl Studio {
                 (Basis::Unavailable, None)
             }
         };
+        // Only the lab that was open, read again from its file, keeps its tabs.
+        let again = was_live
+            && same_origin
+            && !replay
+            && !resume_requested
+            && focus.is_none()
+            && self.opened_from.manifest_path().is_some();
+        let before = self
+            .workspace
+            .clone()
+            .filter(|old| {
+                again
+                    && old.manifest.solution_id == w.manifest.solution_id
+                    && old.manifest.lab_id == w.manifest.lab_id
+            })
+            .map(|old| (old, self.nav.tabs.clone()));
         if let Some(old) = self.workspace.as_ref().filter(|old| {
             was_live
                 && same_origin
@@ -748,7 +770,23 @@ impl Studio {
         self.editor = w.receipt.manifest.clone();
         self.settings = !w.view.unavailable.is_empty();
         self.records_return = None;
-        self.workspace = Some(Arc::from(w));
+        let new: Arc<SolutionView> = Arc::from(w);
+        self.workspace = Some(new.clone());
+        // After the last change of `nav`: `Workbench::reconcile` compares it with the place kept.
+        if let Some((old, records)) = before {
+            let l = widgets::Lang(self.prefs.pl);
+            let closed = self.workbench.reread(&old, &new, &self.nav, &records, l);
+            if !closed.is_empty() {
+                self.closed_tabs = format!(
+                    "{}: {}",
+                    l.t(
+                        "Closed tabs that no longer match the files",
+                        "Zamknięte karty, które nie pasują już do plików",
+                    ),
+                    closed.join("; ")
+                );
+            }
+        }
     }
     pub fn draw(&mut self, ui: &mut Ui) {
         self.poll(ui.ctx());
@@ -781,7 +819,10 @@ impl Studio {
                 {
                     self.inbox.cancel_attachment();
                 }
-                if self.pending.is_some() || !self.message.is_empty() {
+                if self.pending.is_some()
+                    || !self.message.is_empty()
+                    || !self.closed_tabs.is_empty()
+                {
                     egui::Frame::new()
                         .inner_margin(egui::Margin::symmetric(14, 4))
                         .show(ui, |ui| {
@@ -800,6 +841,9 @@ impl Studio {
                                     },
                                     &self.message,
                                 );
+                            }
+                            if !self.closed_tabs.is_empty() {
+                                ui.colored_label(theme::ROSE(), &self.closed_tabs);
                             }
                         });
                 }

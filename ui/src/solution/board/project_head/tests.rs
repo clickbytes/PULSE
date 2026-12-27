@@ -37,7 +37,7 @@ fn page(project: &'static str) -> Harness<'static, Option<Page>> {
 #[test]
 fn the_point_over_its_budget_is_said_in_milliseconds_and_opens_there() {
     let mut h = page("synapse");
-    h.get_by_label("1 point is over the limit");
+    h.get_by_label("What the data says");
     h.get_by_label("Other points within the limit: 2");
     h.get_by_label("synapse.csv · points: 3");
     assert!(h.query_by_label_contains("seed.csv").is_none());
@@ -56,7 +56,10 @@ fn the_seed_project_shows_its_own_data_and_what_waits() {
     let h = page("seed");
     h.get_by_label("seed.csv · points: 17");
     h.get_by_label("Needs your decision");
-    h.get_by_label("C-017, version 2: a result disagrees");
+    // The claim's state is a pill by the page title, not a second one under the claim.
+    assert!(h
+        .query_by_label("C-017, version 2: a result disagrees")
+        .is_none());
     h.get_by_label("Show its files: seed-data");
     assert!(h.query_by_label_contains("synapse.csv").is_none());
 }

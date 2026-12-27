@@ -348,8 +348,17 @@ fn the_links_of_a_claim_say_which_way_each_relation_goes() {
     needs_attention(&mut h);
     activate(&mut h, HYPOTHESIS);
     expect(&mut h, "tests →");
-    for words in ["← supported by", "← disagrees with"] {
-        assert!(has(&h, words), "{words}");
+    // The arrow stands right before its words, on the same line.
+    let arrows: Vec<_> = h.query_all_by_label("←").map(|node| node.rect()).collect();
+    for words in ["supported by", "disagrees with"] {
+        let led = h.query_all_by_label(words).any(|node| {
+            let at = node.rect();
+            arrows.iter().any(|arrow| {
+                (arrow.center().y - at.center().y).abs() < 2.0
+                    && (0.0..12.0).contains(&(at.left() - arrow.right()))
+            })
+        });
+        assert!(led, "{words} {arrows:?}");
     }
     assert!(!has(&h, "is tested by"));
 }

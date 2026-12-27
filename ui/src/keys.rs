@@ -5,6 +5,7 @@ impl PulseApp {
     /// Key bindings of `pulse::command::CATALOG` that the window owns.
     pub(crate) fn handle_keys(&mut self, ctx: &egui::Context, out: &mut Vec<Command>) {
         let record_focus = self.last_dock_focus.record.clone();
+        let repo_face = self.repo_frame.on;
         let m = &mut self.model;
         // While the project dialog is over an open repository, the keys of the panels behind it
         // are not acted on (REVIEW-SHELL1 SH1-5); F1, Ctrl+O and Esc still work.
@@ -57,10 +58,16 @@ impl PulseApp {
             }
         });
         // The DevTool (debug builds only): F12 opens or closes its window, F11 swaps A and B.
+        // In the repository face F12 is "Open selected", so the window takes Ctrl+F12 there.
         if crate::devtool::enabled() {
+            let devtool_key = if repo_face {
+                Modifiers::COMMAND
+            } else {
+                Modifiers::NONE
+            };
             let (window, swap) = ctx.input_mut(|i| {
                 (
-                    i.consume_key(Modifiers::NONE, Key::F12),
+                    i.consume_key(devtool_key, Key::F12),
                     i.consume_key(Modifiers::NONE, Key::F11),
                 )
             });
@@ -71,12 +78,13 @@ impl PulseApp {
                 m.devtool.swap_ab();
             }
         }
-        let overlay_was_open = m.open_dialog || m.picker_open || m.help_open;
+        let overlay_was_open = m.open_dialog || m.picker_open || m.help_open || m.search_open;
         let text_field_has_focus = ctx.text_edit_focused();
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             m.picker_open = false;
             m.help_open = false;
             m.open_dialog = false;
+            m.search_open = false;
             if !overlay_was_open && !text_field_has_focus && m.focus == Tab::Relations {
                 if let Some(id) = m.graph_return.clone() {
                     m.request(PanelAction::FocusRecord(id));
@@ -92,59 +100,12 @@ impl PulseApp {
         // The project dialog (docs/SHELL.md) takes the arrows and Enter, also while its filter
         // field has focus; the panels behind it get no keys.
         if m.session.is_none() || m.open_dialog {
-            // Enter belongs to a focused button (REVIEW-SHELL1 SH1-3); the dialog takes it only
-            // from its two text fields or when nothing has focus.
-            let other_focus = ctx.memory(|mem| mem.focused().is_some())
-                && !m.path_field_focused
-                && !m.filter_field_focused;
-            let typing = m.path_field_focused || m.filter_field_focused;
-            let (down, up, enter, delete) = ctx.input_mut(|i| {
-                (
-                    i.consume_key(Modifiers::NONE, Key::ArrowDown),
-                    i.consume_key(Modifiers::NONE, Key::ArrowUp),
-                    !other_focus && i.consume_key(Modifiers::NONE, Key::Enter),
-                    !typing && !other_focus && i.consume_key(Modifiers::NONE, Key::Delete),
-                )
-            });
-            // Delete removes the selected pinned project from the list (SH1-2).
-            if delete {
-                let pinned = m
-                    .visible_projects()
-                    .get(m.project_sel)
-                    .filter(|e| {
-                        matches!(
-                            e.origin,
-                            pulse::projects::Origin::Pinned | pulse::projects::Origin::Both(_)
-                        )
-                    })
-                    .map(|e| e.path.clone());
-                if let Some(p) = pinned {
-                    m.remove_project(&p);
-                }
-            }
-            let n = m.visible_projects().len();
-            m.project_scroll |= down || up;
-            // An arrow moves from the path field to the list.
-            if (down || up) && m.path_field_focused {
-                m.path_field_focused = false;
-                ctx.memory_mut(|mem| {
-                    if let Some(id) = mem.focused() {
-                        mem.surrender_focus(id);
-                    }
-                });
-            }
-            if down && n > 0 {
-                m.project_sel = (m.project_sel + 1).min(n - 1);
-            }
-            if up {
-                m.project_sel = m.project_sel.saturating_sub(1);
-            }
-            if enter && m.path_field_focused && !m.open_text.trim().is_empty() {
-                let t = m.open_text.clone();
-                m.open_repo(&t);
-            } else if enter {
-                m.open_selected_project();
-            }
+            project_list_keys(ctx, m);
+            return;
+        }
+        // The dialogs of the new face keep Tab and Enter for themselves; no panel key acts behind
+        // them.
+        if repo_face && (m.search_open || m.picker_open) {
             return;
         }
         // Only a text field keeps the keys. Another focused widget (egui moves focus on Tab and
@@ -253,5 +214,62 @@ impl PulseApp {
             let to = (at + cycle).rem_euclid(PANEL_ORDER.len() as i32) as usize;
             self.focus_tab(PANEL_ORDER[to]);
         }
+    }
+}
+
+/// The arrows, Enter and Delete of the project list, also over the research window.
+pub(crate) fn project_list_keys(ctx: &egui::Context, m: &mut Model) {
+    // Enter belongs to a focused button (REVIEW-SHELL1 SH1-3); the dialog takes it only
+    // from its two text fields or when nothing has focus.
+    let other_focus = ctx.memory(|mem| mem.focused().is_some())
+        && !m.path_field_focused
+        && !m.filter_field_focused;
+    let typing = m.path_field_focused || m.filter_field_focused;
+    let (down, up, enter, delete) = ctx.input_mut(|i| {
+        (
+            i.consume_key(Modifiers::NONE, Key::ArrowDown),
+            i.consume_key(Modifiers::NONE, Key::ArrowUp),
+            !other_focus && i.consume_key(Modifiers::NONE, Key::Enter),
+            !typing && !other_focus && i.consume_key(Modifiers::NONE, Key::Delete),
+        )
+    });
+    // Delete removes the selected pinned project from the list (SH1-2).
+    if delete {
+        let pinned = m
+            .visible_projects()
+            .get(m.project_sel)
+            .filter(|e| {
+                matches!(
+                    e.origin,
+                    pulse::projects::Origin::Pinned | pulse::projects::Origin::Both(_)
+                )
+            })
+            .map(|e| e.path.clone());
+        if let Some(p) = pinned {
+            m.remove_project(&p);
+        }
+    }
+    let n = m.visible_projects().len();
+    m.project_scroll |= down || up;
+    // An arrow moves from the path field to the list.
+    if (down || up) && m.path_field_focused {
+        m.path_field_focused = false;
+        ctx.memory_mut(|mem| {
+            if let Some(id) = mem.focused() {
+                mem.surrender_focus(id);
+            }
+        });
+    }
+    if down && n > 0 {
+        m.project_sel = (m.project_sel + 1).min(n - 1);
+    }
+    if up {
+        m.project_sel = m.project_sel.saturating_sub(1);
+    }
+    if enter && m.path_field_focused && !m.open_text.trim().is_empty() {
+        let t = m.open_text.clone();
+        m.open_repo(&t);
+    } else if enter {
+        m.open_selected_project();
     }
 }

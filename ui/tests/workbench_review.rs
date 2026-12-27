@@ -29,10 +29,10 @@ const NO_MISTAKE: &str = "No mistake found";
 const WHY: &str = "Why? (required)";
 const COUNT: &str = "Count this result against the claim";
 const DISMISS: &str = "Do not count this result";
-/// What the mockup's sentence says for each thing not chosen yet.
-const NO_SCOPE: &str = "nothing chosen to look";
-const NO_MEANING: &str = "signature means: not chosen";
-const NO_FINDING: &str = "finding not chosen";
+/// How the line of what is still needed names each thing not chosen yet.
+const NO_SCOPE: &str = "what you looked at";
+const NO_MEANING: &str = "what your signature means";
+const NO_FINDING: &str = "whether you found a mistake";
 
 struct Files {
     dir: TempDir,
@@ -211,6 +211,16 @@ fn open_judgement(files: &Files) -> Window {
     h
 }
 
+/// Whether the line "Still needed before saving" names this.
+fn needed(h: &Window, part: &str) -> bool {
+    h.query_all_by_label_contains("Still needed before saving: ")
+        .any(|line| {
+            line.accesskit_node()
+                .value()
+                .is_some_and(|words| words.contains(part))
+        })
+}
+
 fn disabled(h: &Window, label: &str) -> bool {
     h.query_all_by_label_contains(label)
         .find(is_control)
@@ -223,9 +233,10 @@ fn disabled(h: &Window, label: &str) -> bool {
 fn nothing_is_chosen_for_the_reader() {
     let files = files();
     let h = open_judgement(&files);
-    for text in [NO_SCOPE, NO_MEANING, NO_FINDING, "0.34"] {
-        assert!(has(&h, text), "{text}");
+    for text in [NO_SCOPE, NO_MEANING, NO_FINDING] {
+        assert!(needed(&h, text), "{text}");
     }
+    assert!(has(&h, "0.34"));
     assert!(disabled(&h, COUNT));
     assert!(disabled(&h, DISMISS));
     assert!(!assessed(&files));
@@ -238,20 +249,20 @@ fn the_buttons_stay_off_and_say_what_is_still_missing() {
 
     type_into(&mut h, WHY, REASON);
     assert!(disabled(&h, COUNT), "a reason alone is not enough");
-    assert!(has(&h, NO_SCOPE));
+    assert!(needed(&h, NO_SCOPE));
 
     click(&mut h, RAW);
-    assert!(!has(&h, NO_SCOPE));
+    assert!(!needed(&h, NO_SCOPE));
     assert!(disabled(&h, COUNT));
-    assert!(has(&h, NO_MEANING));
+    assert!(needed(&h, NO_MEANING));
 
     click(&mut h, MEANING);
-    assert!(!has(&h, NO_MEANING));
+    assert!(!needed(&h, NO_MEANING));
     assert!(disabled(&h, COUNT));
-    assert!(has(&h, NO_FINDING));
+    assert!(needed(&h, NO_FINDING));
 
     click(&mut h, NO_MISTAKE);
-    assert!(!has(&h, NO_FINDING));
+    assert!(!needed(&h, NO_FINDING));
     assert!(!disabled(&h, COUNT));
     assert!(!disabled(&h, DISMISS));
 

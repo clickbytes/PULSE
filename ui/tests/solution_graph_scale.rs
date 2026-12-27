@@ -263,6 +263,8 @@ fn open_study(h: &mut Harness<'_, PulseApp>, caption: &str) {
 
 fn exercise(corpus: &Corpus, width: f32) {
     let mut h = corpus.open(width);
+    // A fresh lab opens with a Start tab in front; the journal has to show over it.
+    h.get_by_label("Tab · Start");
     let started = Instant::now();
     press(&mut h, "Setup");
     type_into(&mut h, "Journal file", corpus.journal.to_str().unwrap());

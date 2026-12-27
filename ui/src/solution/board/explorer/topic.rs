@@ -143,6 +143,11 @@ fn project_rows(
         experiment_rows(w, reference, &mut rows);
     }
     unwritten(w, project, experiments, &mut rows);
+    // The CSV of an experiment has its data set row; its description gets no second one.
+    let measured: BTreeSet<String> = experiments
+        .iter()
+        .map(|reference| format!("{}/{}", reference.repo, reference.dataset))
+        .collect();
     let mut bound_series = BTreeSet::new();
     for binding in project
         .bindings
@@ -158,7 +163,8 @@ fn project_rows(
         }
     }
     for key in bound_series {
-        if let Some(schema) = w.view.declared_data.get(key) {
+        let described = w.view.declared_data.get(key);
+        if let Some(schema) = described.filter(|_| !measured.contains(key)) {
             let mut row = Node::new(
                 TreeTarget::DeclaredData(project.id.clone(), key.to_owned()),
                 &schema.title,
@@ -280,6 +286,11 @@ fn experiment_rows(
     rows.entry("experiments").or_default().push(titled(w, row));
 
     let Some(experiment) = w.view.experiments.get(id) else {
+        // The data the lab file lists stay in the tree while they cannot be read.
+        let target = TreeTarget::Dataset(id.clone());
+        let mut row = Node::new(target, &reference.dataset);
+        row.summary = Some(format!("{} / {}", reference.repo, reference.dataset));
+        rows.entry("data").or_default().push(titled(w, row));
         return;
     };
     let evaluation = &experiment.evaluation;
@@ -310,7 +321,7 @@ fn experiment_rows(
         .keys()
         .map(|name| Arc::new(Node::new(TreeTarget::View(id.clone(), name.clone()), name)))
         .collect();
-    rows.entry("data").or_default().push(row);
+    rows.entry("data").or_default().push(titled(w, row));
 
     for (run, target) in lineage::experiment_runs(experiment) {
         let mut row = Node::new(TreeTarget::Run(claim.clone(), target), &run.id);
@@ -318,7 +329,7 @@ fn experiment_rows(
             || run.view.clone(),
             |sample| format!("{} · {sample}", run.view),
         ));
-        rows.entry("runs").or_default().push(row);
+        rows.entry("runs").or_default().push(titled(w, row));
 
         let mut row = Node::new(
             TreeTarget::Finding(claim.clone(), run.finding.clone()),
@@ -336,7 +347,7 @@ fn experiment_rows(
                 .then(|| snippet(&first.qualification))
                 .flatten()
         });
-        rows.entry("findings").or_default().push(row);
+        rows.entry("findings").or_default().push(titled(w, row));
     }
 }
 

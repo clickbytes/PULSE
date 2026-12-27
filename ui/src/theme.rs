@@ -425,7 +425,7 @@ impl Default for Shadows {
     }
 }
 
-/// The least heights of what is clicked, in points (decision D49), read by the parts in `look`.
+/// The least heights of what is clicked, in points (decision D55), read by the parts in `look`.
 /// Each default is what the window draws in that place without a theme of its own, and
 /// `ui/themes/readable.json` holds the values of the readable theme. `compact`, `control` and the
 /// document's parts are still to be read.
@@ -1644,7 +1644,7 @@ mod tests {
         ] {
             gaps.extend([i.left, i.right, i.top, i.bottom].map(|v| (name, f32::from(v))));
         }
-        // `beside_gap` is not here: the gutter between two columns is 48 (D49).
+        // `beside_gap` is not here: the gutter between two columns is 48 (D55).
         let p = t.page;
         gaps.extend([
             ("page.margin", p.margin),

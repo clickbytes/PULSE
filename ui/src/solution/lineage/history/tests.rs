@@ -88,7 +88,7 @@ fn experiment_runs_keep_declared_findings_linked_to_an_earlier_claim_revision() 
             },
             (experiment, None),
         );
-    window.get_by_label("Challenges · C-017@1");
+    window.get_by_label("disagrees with claim C-017, version 1");
     window.get_by_label("Open run · RUN-041").click();
     window.run();
     assert_eq!(window.state().1.as_ref(), Some(&target));

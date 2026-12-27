@@ -12,6 +12,7 @@ pub(in crate::solution) enum Sign {
     NotRun,
     NotApplicable,
     Declared,
+    Stale,
     Warning,
     Info,
 }
@@ -67,6 +68,11 @@ pub(in crate::solution) fn sign(ui: &Ui, rect: Rect, sign: Sign, color: Color32)
             let ring: Vec<_> = arc(0.0, 360.0).map(at).collect();
             painter.extend(Shape::dashed_line(&ring, stroke, 3.2 * scale, 3.0 * scale));
         }
+        Sign::Stale => {
+            circle(8.0);
+            let half: Vec<_> = arc(90.0, 270.0).collect();
+            filled(&half);
+        }
         Sign::Warning => {
             outline(&[(12.0, 3.0), (22.0, 21.0), (2.0, 21.0)]);
             line((12.0, 9.0), (12.0, 14.0));
@@ -102,6 +108,7 @@ mod tests {
                     NotRun,
                     NotApplicable,
                     Declared,
+                    Stale,
                     Warning,
                     Info,
                 ];

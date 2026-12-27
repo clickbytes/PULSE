@@ -17,6 +17,7 @@ pub(super) use tensions::{older_supports, older_words};
 mod tests;
 mod view;
 pub(super) use actions::name_field;
+pub(in crate::solution) use decision::sample_title;
 pub(super) use decision::{document_page, sample_page};
 #[cfg(test)]
 pub(super) use view::Made;

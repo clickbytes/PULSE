@@ -1,4 +1,4 @@
-//! The layout rules of decision D49, checked on drawn parts. Only for tests.
+//! The layout rules of decision D55, checked on drawn parts. Only for tests.
 //!
 //! The counterpart of `tools/mockup_measure.py` for a drawn `egui_kittest::Harness`. The facts
 //! come from the accessibility tree (roles, names, rectangles); the filled button and the signs

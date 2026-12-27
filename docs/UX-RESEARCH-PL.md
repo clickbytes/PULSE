@@ -240,7 +240,7 @@ Sprawdzono kod źródłowy egui 0.38.1 i opisy bibliotek. Niczego nie skompilowa
 | Justowanie, [dzielenie wyrazów](https://github.com/emilk/egui/issues/2179) | justowanie wygląda źle, dzielenia nie ma | nie używać |
 | Cyfry równej szerokości | [brak ustawienia](https://github.com/emilk/egui/pull/8843) | patrz niżej |
 
-**Decyzja D47 zakłada cyfry równej szerokości, a dołączony Inter domyślnie ich nie ma** (nasz pomiar: „1” ma 833 jednostki, „4” 1323). Makieta włącza je w CSS, więc pokazuje coś, czego okno teraz nie potrafi. W kolumnach liczb trzeba wyrównywać do przecinka, dzieląc liczbę na dwie części, albo dobrać czcionkę z takimi cyframi.
+**Decyzja D53 zakłada cyfry równej szerokości, a dołączony Inter domyślnie ich nie ma** (nasz pomiar: „1” ma 833 jednostki, „4” 1323). Makieta włącza je w CSS, więc pokazuje coś, czego okno teraz nie potrafi. W kolumnach liczb trzeba wyrównywać do przecinka, dzieląc liczbę na dwie części, albo dobrać czcionkę z takimi cyframi.
 
 ## 8. Skille: jeden własny, mały
 
@@ -291,7 +291,7 @@ Rozmiar: mały to do około 3 plików, średni to jedna część i strony, któr
 |---|---|---|---|---|
 | 0. Prawdziwe obrazki | Inter i JetBrains Mono w makiecie (sposób jest w `tools/layout_compare.py`); pięć błędnych zdań; nowe zrzuty | Każda następna ocena dotyczy właściwej czcionki i prawdziwej treści | mały | obrazki 1440 i 1920 są w czcionkach programu, a zdania zgadzają się z zapisami |
 | 1. Próba | Strony tezy i pytania w makiecie: wzorzec, pismo, odstępy, schowane panele, jedna uwaga o pochodzeniu. Osobne warianty: rozmiar, krój, tło | Pokazuje cały kierunek najmniejszym kosztem | średni | właściciel odpowiedział na zadania z sekcji 9 i podjął decyzje 1–3 |
-| 2. Zapis zasad | Zmiana D47 i `docs/THEME-READABLE-PL.md`, nowe kontrole, własny skill | Ustalenia nie rozmyją się przy kolejnych stronach | mały | kontrola wykrywa celowo wstawione błędy, a skill nie zgłasza gęstości jako wady |
+| 2. Zapis zasad | Zmiana D53 i `docs/THEME-READABLE-PL.md`, nowe kontrole, własny skill | Ustalenia nie rozmyją się przy kolejnych stronach | mały | kontrola wykrywa celowo wstawione błędy, a skill nie zgłasza gęstości jako wady |
 | 3. Wspólne części | Nagłówek strony, skala sekcji, wiersz jako siatka, `KeyValue` z objaśnieniem, domyślne panele, plakietki | Usuwa powtarzalne błędy na wszystkich ekranach naraz | duży | wszystkie 15 stanów ma obrazki przed i po; strona zajmuje około 60% okna 1440x900 |
 | 4. Odnośniki, tabele, ryciny | Odnośniki w zdaniach, wspólna lista, podpisy, porównanie jako jedna tabela, czytelna mapa | Dowód stoi przy zdaniu, którego dotyczy | duży | od każdej liczby w streszczeniu da się przejść do źródła, a napisy się nie zasłaniają |
 | 5. Okno egui | Akapit z odnośnikami, potem sekcja, tabela, podpis, lista, podgląd. Strony: teza, pytanie, wynik, projekt, reszta | Program dostaje sprawdzony układ | duży | obrazki okna zgadzają się z makietą, klawiatura działa, właściciel przyjął bramkę G2 |
@@ -307,7 +307,7 @@ Etapu 3 nie zaczynamy przed przyjęciem etapu 1. Inaczej ta sama praca może by�
 |---|---|
 | Kolumna 820 px, treść 13/20 (`docs/THEME-READABLE-PL.md`) | Na stronach 600 px i 17/26 do próby. 13/20 zostaje w panelach, listach i tabelach. |
 | Odstępy tylko do 24 px | Dochodzi 32 px między sekcjami. |
-| Neutralne szarości jako domyślne (D47) | Dwa równorzędne tła; domyślne wybiera właściciel. |
+| Neutralne szarości jako domyślne (D53) | Dwa równorzędne tła; domyślne wybiera właściciel. |
 | Główne zalecenie: mniej fioletu (`docs/UI-PHOTOCRAFT-PL.md`) | Ograniczony akcent zostaje, ale najpierw układ. |
 | Bramka G1 na gotowych obrazkach | Obrazki od nowa, z nowym układem dwóch stron. |
 

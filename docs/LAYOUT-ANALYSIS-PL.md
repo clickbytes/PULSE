@@ -78,7 +78,7 @@ W próbie z `taffy` tekst był tylko rysowany. Klikalnych części, fokusu i czy
 
 ## 6. Stan makiety po poprawkach (26 grudnia 2026)
 
-Wszystkie dziewięć punktów z rozdziału 3 jest wprowadzonych w makiecie. `tools/mockup_measure.py` mierzy narysowane strony według decyzji D49: przed poprawkami zgłaszał 1348 przypadków, teraz 0 (12 stron w trzech rozmiarach okna).
+Wszystkie dziewięć punktów z rozdziału 3 jest wprowadzonych w makiecie. `tools/mockup_measure.py` mierzy narysowane strony według decyzji D55: przed poprawkami zgłaszał 1348 przypadków, teraz 0 (12 stron w trzech rozmiarach okna).
 
 | Punkt | Co zrobiono |
 |---|---|

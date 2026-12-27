@@ -90,11 +90,17 @@ fn long_frontmatter_field_wraps_as_document_text_without_tooltip() {
         .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
     h.run();
     h.state_mut().open_record_tab("C-0999");
-    for _ in 0..100 {
+    // By the clock, as `Win::settle` waits: a count of frames runs out on a busy machine.
+    let started = std::time::Instant::now();
+    loop {
         h.run();
         if !h.state().model.is_pending() {
             break;
         }
+        assert!(
+            started.elapsed().as_secs() < 20,
+            "the worker did not answer"
+        );
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
     h.run();

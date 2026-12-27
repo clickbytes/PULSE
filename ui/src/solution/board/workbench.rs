@@ -1,5 +1,8 @@
 use super::*;
-use experiment::{history::HistoryProjection, Experiment};
+use experiment::{
+    history::{ClaimScopeRevision, HistoryProjection, ScopeCover},
+    Experiment,
+};
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub(in crate::solution) struct ClaimKey {
@@ -60,7 +63,8 @@ pub(super) fn details(ui: &mut Ui, l: Lang, w: &SolutionView, target: &TreeTarge
     super::explorer::details(ui, l, w, target, explorer::Surface::Preview);
 }
 
-pub(super) fn authored_scope(experiment: &Experiment) -> Option<&str> {
+/// What the history records of the loaded version of the claim.
+fn authored_revision(experiment: &Experiment) -> Option<&ClaimScopeRevision> {
     let HistoryProjection::Available(record) = experiment.history.as_ref()? else {
         return None;
     };
@@ -68,7 +72,14 @@ pub(super) fn authored_scope(experiment: &Experiment) -> Option<&str> {
         .revision_history
         .iter()
         .find(|entry| entry.revision == experiment.evaluation.claim.revision)
-        .map(|entry| entry.scope.as_str())
+}
+
+pub(super) fn authored_scope(experiment: &Experiment) -> Option<&str> {
+    authored_revision(experiment).map(|entry| entry.scope.as_str())
+}
+
+pub(super) fn authored_cover(experiment: &Experiment) -> Option<ScopeCover> {
+    authored_revision(experiment)?.covers
 }
 
 #[cfg(test)]

@@ -19,7 +19,7 @@ use pulse::{
 mod tests;
 mod view;
 mod wording;
-pub(super) use view::{record, section};
+pub(super) use view::{check_again, record, section};
 pub(super) use wording::{
     again_words, answer, computed, difference, headline, record_line, shown, since,
 };

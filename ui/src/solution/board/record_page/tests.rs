@@ -25,8 +25,13 @@ fn a_declared_result_names_its_sources_its_rule_and_its_limits() {
     let key = ClaimKey::new(&w.view.experiments["seed-grid"]);
     let facts = facts(&w, EN, &key, "F-057").unwrap();
     let names: Vec<_> = facts.sources.iter().map(|source| source.name).collect();
-    assert_eq!(names, ["Method", "Rule", "Data", "Run"]);
-    assert!(facts.sources.iter().all(|source| source.page.is_some()));
+    assert_eq!(names, ["Method", "Rule", "Data", "Run", "Result"]);
+    assert!(facts.sources[..4]
+        .iter()
+        .all(|source| source.page.is_some()));
+    // The last row names the result whose page this is, so it leads nowhere.
+    assert_eq!(facts.sources[4].label, "F-057");
+    assert!(facts.sources[4].page.is_none());
     assert_eq!(facts.sources[3].label, "Run RUN-041 · only described");
     assert!(
         facts

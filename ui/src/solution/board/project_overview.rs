@@ -17,28 +17,44 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
     };
     let l = board.l;
     let title = format!("{} {}", l.t("Project", "Projekt"), project.name);
-    let (challenged, made_up) = standing(board.w, &loc.node);
-    let incomplete = project.bindings.iter().any(|binding| {
-        explorer::binding_availability(board.w, &binding.repo, &binding.root) == Some(false)
-    });
-    look::page_title(ui, "", &title, |ui| {
-        if incomplete {
+    let (challenged, made_up, over) = standing(board.w, &loc.node);
+    let incomplete = missing_folder::folder_missing(board.w, &loc.node);
+    let unreadable = missing_folder::unreadable(board.w, &loc.node);
+    ui.add_space(4.0);
+    look::row::strip(ui, |ui| {
+        let words = look::text(title, 19.0, true).color(theme::TEXT());
+        ui.add(egui::Label::new(words).wrap());
+        if unreadable {
+            let words = l.t(
+                "Cannot be read: a folder is missing",
+                "Nie da się odczytać: brakuje folderu",
+            );
+            look::pill(ui, words, Ink::Amber);
+        } else if incomplete {
             let words = l.t(
                 "Cannot be fully read: a folder is missing",
                 "Nie da się odczytać w całości: brakuje folderu",
             );
             look::pill(ui, words, Ink::Amber);
         }
+        if challenged {
+            let words = l.t("Its claim is challenged", "Jego teza jest podważona");
+            look::pill(ui, words, Ink::Rose);
+        } else if over > 0 {
+            look::pill(ui, &project_head::over_words(l, over), Ink::Rose);
+        }
         if made_up {
             let words = l.t("Made-up test data", "Zmyślone dane testowe");
             look::pill(ui, words, Ink::Amber);
         }
-        if challenged {
-            let words = l.t("Its claim is challenged", "Jego teza jest podważona");
-            look::pill(ui, words, Ink::Rose);
-        }
     });
-    project_status::show(ui, board.l, board.w, board.start_changes, &loc.node);
+    ui.add_space(4.0);
+    if !incomplete {
+        project_status::show(ui, board.l, board.w, board.start_changes, &loc.node);
+    } else if project_status::changed(board.start_changes, &loc.node) {
+        // The notice below says which folder; a count of bindings beside it would say it twice.
+        ui.colored_label(theme::AMBER(), l.t("Changed", "Zmieniony"));
+    }
     if let Some(target) = missing_folder::show(ui, board.l, board.w, &loc.node) {
         board.detail_action = Some((target, explorer::Action::Setup));
     }
@@ -54,10 +70,12 @@ pub(super) fn show(board: &mut Board<'_>, ui: &mut Ui, loc: &Location) {
     }
 }
 
-/// Whether a declared result disagrees with a claim of the project, and whether its data are made up.
-fn standing(w: &SolutionView, project: &str) -> (bool, bool) {
+/// Whether a declared result disagrees with a claim of the project, whether its data are made up,
+/// and how many of its points are over the limit.
+fn standing(w: &SolutionView, project: &str) -> (bool, bool, usize) {
     let mut challenged = false;
     let mut made_up = false;
+    let mut over = 0;
     for experiment in w.view.experiments.values() {
         if experiment.node != project {
             continue;
@@ -65,8 +83,10 @@ fn standing(w: &SolutionView, project: &str) -> (bool, bool) {
         challenged |=
             lineage::claim_findings(experiment).any(|relation| relation.role == "challenges");
         made_up |= start_summary::says_synthetic(experiment);
+        let samples = experiment.evaluation.samples.values();
+        over += samples.filter(|sample| sample.exceeds).count();
     }
-    (challenged, made_up)
+    (challenged, made_up, over)
 }
 
 fn overview(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<(Page, egui::Id)> {
@@ -87,6 +107,10 @@ fn overview(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<(Pa
         let unavailable: BTreeSet<_> = node
             .bindings
             .iter()
+            // A folder that is not there is named by the notice at the top of the page.
+            .filter(|binding| {
+                explorer::binding_availability(w, &binding.repo, &binding.root) != Some(false)
+            })
             .filter_map(|binding| {
                 let reason = w.view.unavailable.get(&binding.repo)?;
                 Some((&binding.repo, &binding.root, reason))
@@ -134,7 +158,8 @@ fn overview(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<(Pa
     );
     for reference in &experiments[range] {
         ui.push_id(&reference.id, |ui| {
-            card(ui, &reference.id, |ui| links.experiment(ui, reference));
+            // No card title: the link to the experiment is its name, said once.
+            links.experiment(ui, reference);
         });
     }
     let experiment_data: BTreeSet<_> = experiments
@@ -172,19 +197,14 @@ fn overview(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str) -> Option<(Pa
             },
         );
     }
-    if !links.records(
+    links.records(
         ui,
         l.t("Decisions", "Decyzje"),
         documents
             .iter()
             .copied()
             .filter(|(_, doc)| doc.kind == "decisions"),
-    ) {
-        ui.weak(l.t(
-            "No decision records in this read",
-            "Brak rekordów decyzji w tym odczycie",
-        ));
-    }
+    );
     links.picked
 }
 
@@ -255,30 +275,6 @@ impl Links<'_> {
         let l = self.l;
         let w = self.w;
         let exp = w.view.experiments.get(&reference.id);
-        let note = reference.lineage.as_ref();
-        if let Some(question) = note.and_then(|note| note.question.as_ref()) {
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(l.t("Research question", "Pytanie badawcze"));
-                self.target(ui, &question.id, TreeTarget::Question(reference.id.clone()));
-            });
-            ui.label(&question.text);
-        }
-        if let Some(exp) = exp {
-            let claim = workbench::ClaimKey::new(exp);
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(PageKind::Claim.title(l));
-                self.page(ui, &claim.label(), Page::Claim(claim));
-            });
-            ui.label(&exp.evaluation.claim.text);
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(PageKind::Formula.title(l));
-                self.page(
-                    ui,
-                    exp.evaluation.method.id(),
-                    Page::Workspace(PageKind::Formula, formula::location(exp)),
-                );
-            });
-        }
         ui.horizontal_wrapped(|ui| {
             ui.weak(l.t("Experiment", "Eksperyment"));
             self.target(
@@ -287,9 +283,6 @@ impl Links<'_> {
                 TreeTarget::Experiment(reference.id.clone()),
             );
         });
-        if let Some(protocol) = note.and_then(|note| note.protocol.as_ref()) {
-            ui.label(&protocol.description);
-        }
         let Some(exp) = exp else {
             look::notice(
                 ui,
@@ -297,28 +290,15 @@ impl Links<'_> {
                 "",
                 l.t("Experiment unavailable", "Eksperyment niedostępny"),
             );
-            if let Some(reason) = w.view.experiment_problems.get(&reference.id) {
-                ui.label(reason);
+            // Where a folder is missing the notice at the top of the page has said why.
+            let reason = w.view.experiment_problems.get(&reference.id);
+            if let Some(reason) =
+                reason.filter(|_| !missing_folder::folder_missing(w, &reference.node))
+            {
+                missing_folder::said_by_system(ui, l, reason);
             }
             return;
         };
-        let data = &exp.evaluation.dataset;
-        ui.horizontal_wrapped(|ui| {
-            ui.weak(l.t("Data", "Dane"));
-            self.target(
-                ui,
-                &format!("{}@{}", data.alias, data.revision),
-                TreeTarget::Dataset(exp.id.clone()),
-            );
-            let source = format!("{}/{}", exp.repo, exp.dataset.path);
-            if let Some(page) =
-                explorer::open_page(w, &TreeTarget::DeclaredData(exp.node.clone(), source))
-            {
-                self.page(ui, l.t("Declared schema", "Zadeklarowany schemat"), page);
-            }
-            ui.weak(&exp.dataset.path);
-        });
-
         match exp.history.as_ref() {
             Some(HistoryProjection::Available(record)) if !record.runs.is_empty() => {
                 let claim = workbench::ClaimKey::new(exp);
@@ -378,12 +358,7 @@ impl Links<'_> {
                 );
                 ui.label(reason);
             }
-            _ => {
-                ui.weak(l.t(
-                    "No declared runs or findings",
-                    "Brak zadeklarowanych przebiegów i wyników",
-                ));
-            }
+            _ => {}
         }
     }
 }
@@ -424,9 +399,10 @@ mod tests {
                 },
                 (example(true), None),
             );
-        h.get_by_label("Q-grid");
-        h.get_by_label("C-017@2");
-        h.get_by_label("exp-v1");
+        // The question, the claim and the data are said by the blocks above this one.
+        h.get_by_label("seed-grid");
+        assert!(h.query_by_label("C-017@2").is_none());
+        assert!(h.query_by_label("exp-v1").is_none());
         h.get_by_label("RUN-041");
         assert!(h.query_by_label("Q-budget").is_none());
         h.get_by_label("F-057").click();
@@ -446,11 +422,12 @@ mod tests {
             .with_size(egui::vec2(850., 1000.))
             .build_ui_state(
                 |ui, w| {
+                    project_head::question(ui, Lang(true), w, "seed", &mut None);
                     overview(ui, Lang(true), w, "seed");
                 },
                 example(false),
             );
-        h.get_by_label("Q-grid");
+        h.get_by_label("Pytanie Q-grid");
         h.get_by_label("Eksperyment niedostępny");
         assert!(h.query_by_label("F-057").is_none());
     }

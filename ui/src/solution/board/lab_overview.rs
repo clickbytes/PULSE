@@ -1,5 +1,5 @@
 use super::*;
-use crate::solution::look::{self, Ink};
+use crate::solution::look;
 use pulse::solution::experiment::history::HistoryProjection;
 use pulse::solution::Kind;
 use std::collections::BTreeMap;
@@ -149,7 +149,7 @@ fn names(ui: &mut Ui, l: Lang, w: &SolutionView) {
 }
 
 /// What waits in a project, and whether its folders are here.
-fn state(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str, decisions: usize, over: usize) {
+fn state(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str, decisions: usize) {
     let folders = w
         .manifest
         .nodes
@@ -168,14 +168,6 @@ fn state(ui: &mut Ui, l: Lang, w: &SolutionView, project: &str, decisions: usize
                     (false, _) => format!("◆ {decisions} things need your decision"),
                 };
                 ui.colored_label(theme::ACCENT_TEXT(), words);
-            }
-            if over > 0 {
-                let words = match (l.0, over) {
-                    (true, _) => format!("▲ Punkty ponad limitem: {over}"),
-                    (false, 1) => "▲ 1 point is over the limit".to_owned(),
-                    (false, _) => format!("▲ {over} points are over the limit"),
-                };
-                look::pill(ui, &words, Ink::Rose);
             }
         },
         |ui| {
@@ -257,13 +249,7 @@ fn summary(
         .filter(|row| row.family == problems::Family::Decision)
         .filter(|row| row.projects.contains(&project.id))
         .count();
-    let over = experiments
-        .iter()
-        .filter_map(|reference| w.view.experiments.get(&reference.id))
-        .flat_map(|experiment| experiment.evaluation.samples.values())
-        .filter(|sample| sample.exceeds)
-        .count();
-    state(ui, l, w, &project.id, decisions, over);
+    state(ui, l, w, &project.id, decisions);
 
     let mut claims = documents
         .iter()

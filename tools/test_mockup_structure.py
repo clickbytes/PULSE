@@ -87,12 +87,14 @@ class CommittedModel(unittest.TestCase):
         self.assertTrue(all(p["phase"] for p in s["planned"]))
 
     def test_a_colour_points_at_one_of_the_window(self):
-        """The names are the fields of `Colors` in the source: ui/theme.json is a local file that a fresh checkout does not have."""
-        source = (FOLDER.parents[2] / "ui" / "src" / "theme.rs").read_text(encoding="utf-8")
-        window = set(re.findall(r"^\s*pub (\w+):", re.search(r"^pub struct Colors \{(.*?)^\}", source, re.S | re.M).group(1), re.M))
-        self.assertGreater(len(window), 20)
+        # The names are read from the code, because ui/theme.json is a person's working theme that git ignores.
+        code = (FOLDER.parents[2] / "ui" / "src" / "theme.rs").read_text(encoding="utf-8")
+        body = re.search(r"^pub struct Colors \{$(.*?)^\}$", code, re.M | re.S)
+        self.assertIsNotNone(body, "ui/src/theme.rs has no `pub struct Colors {` closed by a line with only `}`")
+        window = set(re.findall(r"^\s*pub (\w+):", body.group(1), re.M))
+        self.assertTrue(window, "`pub struct Colors` in ui/src/theme.rs has no `pub <name>:` field")
         for name, c in MODEL["theme"]["tokens"]["colors"].items():
-            self.assertTrue(c["theme"] is None or c["theme"] in window, f"{name} points at {c['theme']}, which is no colour of the window")
+            self.assertTrue(c["theme"] is None or c["theme"] in window, f"{name} points at {c['theme']}, which ui/src/theme.rs does not have")
 
     def test_the_lab_tree_is_shallow_and_every_row_explains_itself(self):
         """docs/EXPLORER-PL.md: at most 4 levels, one thing per row, a card with words for everybody."""

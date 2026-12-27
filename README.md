@@ -19,7 +19,7 @@ Build with a Rust toolchain. Git sources need `git` on PATH. The [folder-only wo
 | [SEED and SYNAPSE](docs/EXPERIMENT-LINEAGE.md) with annotated protocols | `cargo run -p pulse-ui -- docs/examples/experiments/annotated.solution.json --map docs/examples/experiments/local.json` |
 | [Declare an experiment](docs/EXPERIMENT-AUTHORING.md) in a [new study](docs/RESEARCH-SOLUTION-PL.md) | Open Setup → Single research → Add binding. Choose the main repository, set the role to Data and select Apply change. Open Experiments → Add experiment |
 | [Click through a lab with real data](docs/examples/radiocarbon/README.md): radiocarbon dating, 1949 and 2020 | `cargo run -p pulse-ui --release -- docs/examples/radiocarbon/radiocarbon.solution.json --map docs/examples/radiocarbon/local.json` |
-| [Read SEED's synthetic history](docs/EXPERIMENT-HISTORY.md) and inspect RUN-041 | `cargo run -p pulse-ui -- docs/examples/experiments/history.solution.json --map docs/examples/experiments/local.json` |
+| [Read SEED's synthetic history](docs/EXPERIMENT-HISTORY.md) and inspect RUN-041 | `cargo run -p pulse-ui -- docs/examples/experiments/named.solution.json --map docs/examples/experiments/local.json` |
 | Compare the two views of the same SEED dataset | `cargo run -p pulse -- solution lineage docs/examples/experiments/annotated.solution.json --map docs/examples/experiments/local.json --experiment seed-grid --view coarse --against fine` |
 | The window on a research repository | `cargo run -p pulse-ui --release -- <path to your local Git repository>` |
 | The window with the DevTool theme editor (debug build only; Ctrl+K, type `devtool`) | `cargo run -p pulse-ui -- <path to your local Git repository>` |
@@ -28,6 +28,7 @@ Build with a Rust toolchain. Git sources need `git` on PATH. The [folder-only wo
 | A keyboard walkthrough of the window | [docs/UI-WALKTHROUGH.md](docs/UI-WALKTHROUGH.md) |
 | All tests | `cargo test --workspace` |
 | The real window, driven through the control channel | `pwsh -File tools/windows_window.ps1` on Windows; `tools/linux_window.sh` in Docker (header of the script); both also run in CI |
+| All the checks of the workflow on your own computer ([docs/LOCAL-CI.md](docs/LOCAL-CI.md)) | `python tools/ci.py quick` and `python tools/ci.py full` |
 | The Linux test suite in Docker | `tools/linux_test.sh` (header of the script) |
 | The independent oracles | `py -3 -B tools/oracle_real.py`, `py -3 -B tools/oracle_registry.py` |
 

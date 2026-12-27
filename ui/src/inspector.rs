@@ -21,7 +21,7 @@ mod document;
 // transitive), so its rows are not hidden when the same id also appears under DIRECT RELATIONS.
 
 /// Kind directory and title of a record from the Explorer outline, when it is loaded.
-fn outline_item<'a>(m: &'a Model, id: &str) -> Option<(&'a str, &'a str)> {
+pub(crate) fn outline_item<'a>(m: &'a Model, id: &str) -> Option<(&'a str, &'a str)> {
     let (_, Ok(o)) = m.outline.as_ref()? else {
         return None;
     };
@@ -105,7 +105,7 @@ fn header(ui: &mut egui::Ui, i: &Inspector) {
 
 /// The declared links of the record from the Relations answer, when it is for this record at
 /// this revision: (field as shown, other id, its kind).
-fn direct_relations(m: &Model, i: &Inspector) -> Option<Vec<(String, String, String)>> {
+pub(crate) fn direct_relations(m: &Model, i: &Inspector) -> Option<Vec<(String, String, String)>> {
     let (key, ans) = m.graph.as_ref()?;
     let (rev, id) = &m.inspector.as_ref()?.0;
     if key.0 != *rev || key.1 != *id || *id != i.id {
@@ -373,7 +373,7 @@ fn inspector_panel(
 
 /// Markdown as plain text for the Inspector's lead: `[text](target)` becomes `text`, inline
 /// backticks and emphasis markers (`**`, `__`, a `*` hugging a word) are dropped.
-fn plain_text(md: &str) -> String {
+pub(crate) fn plain_text(md: &str) -> String {
     let chars: Vec<char> = md.chars().collect();
     let mut out = String::new();
     let mut i = 0;
@@ -408,7 +408,7 @@ fn plain_text(md: &str) -> String {
 
 /// The first paragraph of a body, without heading lines. A paragraph that ends in a colon
 /// introduces what follows (a list), so the next paragraph is kept with it.
-fn first_paragraph(body: &str) -> Option<String> {
+pub(crate) fn first_paragraph(body: &str) -> Option<String> {
     let text = body
         .lines()
         .filter(|l| !l.trim_start().starts_with('#'))

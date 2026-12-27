@@ -14,7 +14,7 @@ const GAP: f32 = 4.0;
 const PAD_LEFT: f32 = 10.0;
 const PAD_RIGHT: f32 = 8.0;
 /// The height of a button of the bar, and the side of an icon alone (`.button.icon`).
-fn side() -> f32 {
+pub(in crate::solution) fn side() -> f32 {
     theme::with(|t| t.controls.bar_tool)
 }
 const GLYPH: f32 = 17.0;

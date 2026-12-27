@@ -4,7 +4,7 @@ use super::{
     *,
 };
 use crate::solution::workbench_layout::PageKind;
-use pulse::command::Location;
+use pulse::command::{ExperimentFocus, Location};
 use std::{collections::BTreeMap, sync::Weak};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -62,10 +62,11 @@ impl Page {
                 key.sample
             ),
             Self::Run(_, run) => run.run.clone(),
-            Self::Sample(location, _) => location.experiment.as_ref().map_or_else(
-                || PageKind::Data.title(l).into(),
-                |focus| focus.sample.as_deref().unwrap_or(&focus.view).into(),
-            ),
+            Self::Sample(location, _) => location
+                .experiment
+                .as_ref()
+                .and_then(point_or_view)
+                .map_or_else(|| PageKind::Data.title(l).into(), str::to_owned),
             Self::Explorer(target @ TreeTarget::DeclaredData(node, _), _) => {
                 format!(
                     "{} · {}",
@@ -74,15 +75,22 @@ impl Page {
                 )
             }
             Self::Explorer(target, _) => explorer::title(l, w, target),
+            Self::Workspace(
+                PageKind::History,
+                Location {
+                    experiment: Some(focus),
+                    ..
+                },
+            ) if w.view.experiments.contains_key(&focus.id) => {
+                let alias = &w.view.experiments[&focus.id].evaluation.claim.alias;
+                format!("{} {alias}", l.t("History of claim", "Historia tezy"))
+            }
             Self::Workspace(kind, location) => {
                 let id = match kind {
                     PageKind::Formula => {
                         location.experiment.as_ref().map(|focus| focus.id.as_str())
                     }
-                    PageKind::Data => location
-                        .experiment
-                        .as_ref()
-                        .and_then(|e| e.sample.as_deref().or(Some(&e.view))),
+                    PageKind::Data => location.experiment.as_ref().and_then(point_or_view),
                     PageKind::Record => location
                         .document
                         .as_ref()
@@ -148,9 +156,69 @@ impl Page {
                     && a.experiment.as_ref().and_then(|e| e.sample.as_ref())
                         == b.experiment.as_ref().and_then(|e| e.sample.as_ref())
             }
+            (Self::Workspace(PageKind::Data, a), Self::Workspace(PageKind::Data, b)) => {
+                match (&a.experiment, &b.experiment) {
+                    (Some(x), Some(y)) => a.node == b.node && x.id == y.id,
+                    _ => self == other,
+                }
+            }
             _ => self == other,
         }
     }
+}
+
+/// The name of a tab as the tab bar shows it.
+pub(super) fn tab_label(l: Lang, w: &SolutionView, tabs: &[Page], tab: &Page) -> String {
+    let title = tab.title(l, w);
+    if let Page::Finding(key, id) = tab {
+        let target = TreeTarget::Finding(key.clone(), id.clone());
+        // A bare code does not say what kind of thing the tab holds.
+        let name = explorer::naming(w, &target).name.map(str::to_owned);
+        return name.unwrap_or_else(|| format!("{} {title}", l.t("Result", "Wynik")));
+    }
+    if let Page::ClaimCompare(key) = tab {
+        // Two comparisons keep the codes that tell them apart.
+        let shared = tabs
+            .iter()
+            .any(|other| other != tab && matches!(other, Page::ClaimCompare(_)));
+        // The page also counts local checks, which are not known here: only a history that lists
+        // the version just before is sure to name the same pair as the page.
+        let versions = key.resolve(w).and_then(|experiment| {
+            let now = experiment.evaluation.claim.revision;
+            super::claim_compare::declared(experiment)?
+                .revision_history
+                .iter()
+                .any(|entry| entry.revision == now - 1)
+                .then_some((now - 1, now))
+        });
+        if let Some((before, now)) = versions.filter(|_| !shared) {
+            let words = l.t("Compare version", "Porównanie wersji");
+            return format!("{words} {before} {} {now}", l.t("and", "i"));
+        }
+    }
+    if matches!(tab, Page::Claim(_)) {
+        let (claim, _) = super::editor_strip::spoken(l, &title);
+        // Two versions of one claim keep the number that tells them apart.
+        let shared = tabs.iter().any(|other| {
+            other != tab
+                && matches!(other, Page::Claim(_))
+                && super::editor_strip::spoken(l, &other.title(l, w)).0 == claim
+        });
+        if !shared {
+            return claim;
+        }
+    }
+    title
+}
+
+/// The point a page of measurements shows, else its view; an empty name is none.
+fn point_or_view(focus: &ExperimentFocus) -> Option<&str> {
+    focus
+        .sample
+        .as_deref()
+        .filter(|sample| !sample.is_empty())
+        .or(Some(focus.view.as_str()))
+        .filter(|id| !id.is_empty())
 }
 
 #[allow(clippy::large_enum_variant)] // one value per frame; boxing buys nothing
@@ -257,6 +325,8 @@ pub(in crate::solution) struct Workbench {
     pub(super) comparisons: Vec<(Location, comparison::ComparisonPanel)>,
     pub show_parts: bool,
     pub(super) focus: Option<ReturnFocus>,
+    /// The page the window put in front by itself, until a page is opened.
+    unasked: Option<Page>,
 }
 
 #[derive(Clone)]
@@ -319,6 +389,7 @@ impl Workbench {
                 .rev()
                 .filter_map(|visit| visit.page.as_ref())
                 .find(|page| page.kind() != PageKind::Start)
+                .or_else(|| self.tabs.iter().find(|page| page.kind() == PageKind::Claim))
                 .cloned()
                 .or_else(|| Some(super::pages::native_page(current))),
             Some(page) => Some(page.clone()),
@@ -339,11 +410,32 @@ impl Workbench {
         nav: &Navigation,
     ) {
         self.reconcile(w, nav);
+        // Start stays a tab over a restart; the saved page opens in front of it.
+        self.tab(Page::Workspace(
+            PageKind::Start,
+            Location {
+                node: w.manifest.entry.clone(),
+                ..Location::default()
+            },
+        ));
         if let Some(page) = page {
             self.open(page, None);
         }
         self.segment.current.run = run;
         self.segment.current.selection = selection;
+        self.unasked = self.segment.page().cloned();
+    }
+
+    /// The page in front as one to list among the recent ones; none while it is the page the
+    /// window put there by itself.
+    pub(super) fn opened_page(&self, current: &Location) -> Option<Page> {
+        let page = self.segment.page().cloned().unwrap_or_else(|| {
+            self.segment.run().map_or_else(
+                || super::pages::native_page(current),
+                |run| Page::Sample(current.clone(), run.clone()),
+            )
+        });
+        (self.unasked.as_ref() != Some(&page)).then_some(page)
     }
 
     pub fn unavailable_pin(
@@ -395,6 +487,62 @@ impl Workbench {
         }
     }
 
+    /// The page of the tab in front; a run shown by the location itself has a tab too.
+    fn front(&self) -> Option<Page> {
+        self.segment.page().cloned().or_else(|| {
+            let run = self.segment.run()?;
+            let (_, location) = self.position.as_ref()?;
+            Some(Page::Sample(location.clone(), run.clone()))
+        })
+    }
+
+    /// Keeps, after the same lab was read again, the tabs that still name something and the
+    /// one in front. `records` are the record tabs from before; the closed names come back.
+    pub fn reread(
+        &mut self,
+        old: &Arc<SolutionView>,
+        new: &Arc<SolutionView>,
+        nav: &Navigation,
+        records: &[String],
+        l: Lang,
+    ) -> Vec<String> {
+        // A workbench that has not drawn this lab may still hold the tabs of another one.
+        if self.workspace.as_ptr() != Arc::as_ptr(old) {
+            return Vec::new();
+        }
+        let mut closed: Vec<String> = records
+            .iter()
+            .filter(|key| !new.view.documents.contains_key(*key))
+            .filter_map(|key| old.view.documents.get(key))
+            .map(|document| super::record_label(old, document))
+            .collect();
+        let front = self.front();
+        let mut kept = Vec::new();
+        for tab in &self.tabs {
+            match super::resume::reread_page(tab, old, new) {
+                Some(page) => kept.push(page),
+                None => closed.push(tab_label(l, old, &self.tabs, tab)),
+            }
+        }
+        let still = front
+            .as_ref()
+            .and_then(|page| super::resume::reread_page(page, old, new));
+        *self = Self {
+            workspace: Arc::downgrade(new),
+            position: Some((nav.history.len(), nav.current.clone())),
+            tabs: kept,
+            ..Self::default()
+        };
+        match (front, still) {
+            (_, Some(page)) => self.segment.current.page = Some(page),
+            (Some(gone), None) => self.leave(&gone),
+            (None, None) => {}
+        }
+        // Reading again opens nothing, so the page in front is not a newly opened one.
+        self.unasked = self.segment.page().cloned();
+        closed
+    }
+
     pub fn reconcile(&mut self, w: &Arc<SolutionView>, nav: &Navigation) {
         if self.workspace.as_ptr() != Arc::as_ptr(w) {
             *self = Self {
@@ -415,11 +563,38 @@ impl Workbench {
 
     pub(super) fn open(&mut self, mut page: Page, origin: Option<ReturnFocus>) -> bool {
         page.normalize();
+        self.unasked = None;
         self.tab(page.clone());
         self.capture_tree(origin.as_ref());
         let opened = self.segment.open(Some(page), None, origin);
         self.capture_tree(None);
         opened
+    }
+
+    /// The first view of a lab with nothing saved: a Start tab and a claim tab, the claim
+    /// in front. The page in front is set directly, so there is nothing to go back to.
+    pub(super) fn open_first_view(&mut self, start: Location, claim: Option<ClaimKey>) {
+        let mut front = Page::Workspace(PageKind::Start, start);
+        front.normalize();
+        self.tab(front.clone());
+        if let Some(key) = claim {
+            front = Page::Claim(key);
+            self.tab(front.clone());
+        }
+        self.unasked = Some(front.clone());
+        self.segment.current.page = Some(front);
+    }
+
+    /// The page in front was closed and there is nothing to go back to: the last other tab
+    /// comes to the front, else no page. Nothing is added to Back.
+    pub(super) fn leave(&mut self, closed: &Page) {
+        self.segment.current.page = self
+            .tabs
+            .iter()
+            .rev()
+            .find(|tab| !tab.same_tab(closed))
+            .cloned();
+        self.segment.current.run = None;
     }
 
     pub(super) fn capture_tree(&mut self, origin: Option<&ReturnFocus>) {
@@ -461,6 +636,7 @@ impl Workbench {
         if !self.segment.step(forward) {
             return false;
         }
+        self.unasked = None;
         if let Some(page) = self.segment.page().cloned() {
             self.tab(page);
         }

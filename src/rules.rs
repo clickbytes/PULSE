@@ -102,6 +102,10 @@ pub struct Dataset {
     pub alias: String,
     pub revision: i64,
     pub sha256: String,
+    /// The column of the CSV that names each row. It is no part of the pinned identity that is
+    /// written out.
+    #[serde(skip)]
+    pub key: String,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -329,6 +333,7 @@ fn parse_manifest(v: &Value) -> Result<Manifest> {
             alias: identity(v, &["dataset", "alias"])?,
             revision: revision(v, &["dataset", "revision"])?,
             sha256: text(v, &["dataset", "sha256"])?,
+            key: text(v, &["dataset", "key"])?,
         },
         file: text(v, &["dataset", "file"])?,
         key: text(v, &["dataset", "key"])?,

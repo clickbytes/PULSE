@@ -53,6 +53,19 @@ fn solution_document_names_sections_and_copies_the_full_manifest_hash() {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1420., 860.))
         .build_ui_state(|ui, app: &mut PulseApp| app.draw(ui), app);
+    // This lab has no experiment, so a fresh window opens on its Start tab alone; the research
+    // records are the view behind it.
+    for _ in 0..200 {
+        h.step();
+        if h.query_by_label("Tab · Start").is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    h.get_by_label("Tab · Start");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+    h.run();
+    assert!(h.query_by_label("Tab · Start").is_none());
     for _ in 0..200 {
         h.step();
         if h.query_all_by_label_contains("C-0013 · Opóźnienia")

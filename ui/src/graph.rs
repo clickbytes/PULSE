@@ -27,8 +27,8 @@ const R_CENTER: f32 = 26.0;
 // Zoom: what "Fit" may choose, what the buttons may reach, and below which titles are hidden.
 const FIT_MIN: f32 = 0.7;
 const FIT_MAX: f32 = 1.5;
-const ZOOM_MIN: f32 = 0.5;
-const ZOOM_MAX: f32 = 3.0;
+pub(crate) const ZOOM_MIN: f32 = 0.5;
+pub(crate) const ZOOM_MAX: f32 = 3.0;
 const TITLES_FROM: f32 = 0.8;
 /// The strip under the canvas that holds the legend.
 const LEGEND: f32 = 24.0;
@@ -373,6 +373,36 @@ pub fn relations(
         ui.label(egui::RichText::new(header_counts(g)).color(TEXT_3()));
         ui.small_button("?").on_hover_text(HELP);
     });
+    let words = Words {
+        names: "names:",
+        absent: "no record at this revision",
+        color: kind_color,
+        kind: &str::to_owned,
+    };
+    let (canvas, z) = canvas(ui, m, g, &words, LEGEND, out, acts);
+    zoom_buttons(ui, acts, canvas, z);
+    legend(ui, g);
+}
+
+/// What the two faces of the window say and colour differently on the canvas.
+pub(crate) struct Words<'a> {
+    pub names: &'a str,
+    pub absent: &'a str,
+    pub color: fn(&str) -> Color32,
+    /// What the hover text calls a node's kind.
+    pub kind: &'a dyn Fn(&str) -> String,
+}
+
+/// The canvas alone, leaving `reserve` px under it; returns its rectangle and the zoom used.
+pub(crate) fn canvas(
+    ui: &mut egui::Ui,
+    m: &Model,
+    g: &GraphView,
+    words: &Words<'_>,
+    reserve: f32,
+    out: &mut Vec<Command>,
+    acts: &mut Vec<crate::PanelAction>,
+) -> (Rect, f32) {
     // Another record starts fitted again.
     let mut zoom = m.graph_zoom;
     let shown = egui::Id::unique("pulse-graph-shown");
@@ -392,7 +422,7 @@ pub fn relations(
     let size = vec2(max.x - min.x + COL, max.y - min.y + ROW + 20.0);
     // The legend's strip touches the canvas.
     ui.spacing_mut().item_spacing.y = 0.0;
-    let height = (ui.available_height() - LEGEND).max(0.0);
+    let height = (ui.available_height() - reserve).max(0.0);
     let fit = (ui.available_width() / size.x)
         .min(height / size.y)
         .clamp(FIT_MIN, FIT_MAX);
@@ -488,7 +518,7 @@ pub fn relations(
                         crate::fonts::Role::Small,
                         crate::theme::size::SMALL() * z,
                     );
-                    let title = node_title(n);
+                    let title = node_title(n, words.absent);
                     parts.push(text_rect(&p, c + vec2(0.0, nr + 26.0 * z), &title, font));
                 }
                 let whole = parts.iter().skip(1).fold(parts[0], |r, q| r.union(*q));
@@ -558,7 +588,7 @@ pub fn relations(
         }
         for n in &g.nodes {
             let Some(c) = pos(&n.id) else { continue };
-            let color = kind_color(&n.kind);
+            let color = (words.color)(&n.kind);
             let hit =
                 Rect::from_center_size(c + vec2(0.0, 12.0) * z, vec2(COL - 30.0, ROW - 8.0) * z);
             let r = ui
@@ -573,12 +603,12 @@ pub fn relations(
                     format!(
                         "{} \u{b7} {} \u{b7} {}{}",
                         n.id,
-                        n.kind,
+                        (words.kind)(&n.kind),
                         n.title,
                         if links.is_empty() {
                             String::new()
                         } else {
-                            format!("\nnames: {}", links.join(", "))
+                            format!("\n{} {}", words.names, links.join(", "))
                         }
                     )
                 });
@@ -618,7 +648,7 @@ pub fn relations(
                 crate::theme::TEXT(),
             );
             if z >= TITLES_FROM {
-                let title = node_title(n);
+                let title = node_title(n, words.absent);
                 backed_text(
                     &p,
                     c + vec2(0.0, nr + 26.0 * z),
@@ -643,9 +673,7 @@ pub fn relations(
             },
         )
     });
-    let canvas = canvas_out.inner_rect;
-    zoom_buttons(ui, acts, canvas, z);
-    legend(ui, g);
+    (canvas_out.inner_rect, z)
 }
 
 /// The square a node's disc takes with its ring (the ring is 5 zoomed px out and 3 wide).
@@ -654,11 +682,11 @@ fn disc_footprint(c: Pos2, radius: f32, z: f32) -> Rect {
 }
 
 /// The title line under a node.
-fn node_title(n: &pulse::view::GraphNode) -> String {
+fn node_title(n: &pulse::view::GraphNode, absent: &str) -> String {
     if n.present {
         short(&n.title, 28)
     } else {
-        "no record at this revision".into()
+        absent.into()
     }
 }
 

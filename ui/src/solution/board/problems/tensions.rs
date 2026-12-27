@@ -2,7 +2,7 @@
 //! range checked at points only, support older than a disagreement, a change after a failure.
 use super::super::claim_compare as versions;
 use super::*;
-use pulse::solution::experiment::history::{AuthoredHistory, AuthoredRun, Milestone};
+use pulse::solution::experiment::history::{AuthoredHistory, AuthoredRun, Milestone, ScopeCover};
 
 pub(super) fn collect(rows: &mut Vec<Row>, w: &SolutionView, l: Lang) {
     for exp in w.view.experiments.values() {
@@ -112,14 +112,17 @@ fn same_points(
     }
 }
 
-/// A scope written as something other than points, over a declared grid, is a range.
+/// A claim recorded as speaking of a range, over a declared grid, is checked at points only.
+/// Without the record nothing is said.
 fn range(rows: &mut Vec<Row>, w: &SolutionView, exp: &experiment::Experiment, l: Lang) {
+    if workbench::authored_cover(exp) != Some(ScopeCover::Range)
+        || exp.evaluation.declared_grid.is_none()
+    {
+        return;
+    }
     let Some(scope) = workbench::authored_scope(exp) else {
         return;
     };
-    if scope.to_lowercase().contains("point") || exp.evaluation.declared_grid.is_none() {
-        return;
-    }
     let checked = exp.evaluation.samples.len();
     let target = TreeTarget::Claim(workbench::ClaimKey::new(exp));
     let Some(page) = explorer::open_page(w, &target) else {

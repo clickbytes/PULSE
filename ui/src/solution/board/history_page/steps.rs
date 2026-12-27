@@ -17,7 +17,10 @@ pub(super) fn steps(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, picked: &
         )
     );
     section(ui, &title, crate::icons::Icon::History);
-    look::label(ui, &title);
+    ui.weak(l.t(
+        "Pick a step to compare it with the one before.",
+        "Wybierz etap, aby porównać go z poprzednim.",
+    ));
     ui.scope(|ui| {
         widgets::follow_selection(
             ui,
@@ -27,27 +30,34 @@ pub(super) fn steps(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, picked: &
         );
         let range = widgets::page(ui, l, "history-steps", len);
         timeline(ui, |ui| {
+            // Close enough that the last of eight steps stands above the bottom panel.
+            ui.spacing_mut().item_spacing.y = 2.0;
             for i in range {
                 let step = &shown.axis.steps[i];
                 ui.push_id(&step.id, |ui| {
-                    let disagrees = i <= shown.index
-                        && state(&shown.axis, i).is_some_and(|at| !at.disagreeing.is_empty());
-                    let label = format!(
-                        "{} {} · {}",
-                        l.t("Step", "Etap"),
-                        step.id,
-                        versions::status_word(l, &step.status, disagrees)
-                    );
+                    let status = status_at(l, shown, i);
+                    let name = format!("{} {} · {status}", l.t("Step", "Etap"), step.id);
                     let note = format!("“{}”", step.text);
                     let item = TimelineItem {
                         token: &step.id,
-                        title: &label,
+                        title: &status,
                         text: &note,
                         selected: i == shown.index,
                     };
-                    if timeline_item(ui, &item).clicked() {
+                    let response = timeline_item(ui, &item);
+                    // The chip shows the number; the name of the control still says it.
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::Role::Button,
+                            ui.is_enabled(),
+                            item.selected,
+                            &name,
+                        )
+                    });
+                    if response.clicked() {
                         *picked = Some(i);
                     }
+                    ui.spacing_mut().item_spacing.y = 6.0;
                     if i > shown.index {
                         ui.weak(l.t("After the chosen step", "Po wybranym etapie"));
                     } else if i == shown.index {
@@ -57,6 +67,14 @@ pub(super) fn steps(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, picked: &
             }
         });
     });
+}
+
+/// The words of a step's status, said alike by the step and by the line about its change. A step
+/// after the chosen one is worded without what was recorded at it.
+fn status_at(l: Lang, shown: &Shown<'_>, i: usize) -> String {
+    let disagrees =
+        i <= shown.index && state(&shown.axis, i).is_some_and(|at| !at.disagreeing.is_empty());
+    versions::status_word(l, &shown.axis.steps[i].status, disagrees).to_owned()
 }
 
 fn changes(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, i: usize) {
@@ -71,8 +89,8 @@ fn changes(b: &mut Board<'_>, ui: &mut Ui, shown: &Shown<'_>, i: usize) {
             ui.weak(format!(
                 "{}: {} → {}",
                 l.t("State changed", "Zmiana stanu"),
-                versions::status_word(l, &before.status, false),
-                versions::status_word(l, &step.status, false)
+                status_at(l, shown, i - 1),
+                status_at(l, shown, i)
             ));
         }
         Some(_) => {

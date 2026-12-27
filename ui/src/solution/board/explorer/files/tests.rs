@@ -347,3 +347,29 @@ fn large_pinned_inventory_builds_only_bound_paths_and_preserves_directory_order(
     assert_eq!(binding.children[99].children[99].title, "row-99.bin");
     assert!(find(&rows[0], &file("primary", "kept-other/stray.bin")).is_none());
 }
+
+#[test]
+fn files_of_a_folder_stand_in_the_order_of_their_use() {
+    let w = demo("experiments", "history.solution.json");
+    let rows = build(&w);
+    let folder = &rows[0].children[0];
+    let names: Vec<_> = folder
+        .children
+        .iter()
+        .map(|row| row.title.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        ["manifest.json", "seed.csv", "history.json", "expected.json"]
+    );
+    assert!(unused(&w, "seed", "seed-data", "expected.json"));
+    assert!(!unused(&w, "seed", "seed-data", "seed.csv"));
+}
+
+#[test]
+fn a_folder_keeps_its_written_name_unless_it_repeats_the_project() {
+    let w = demo("experiments", "history.solution.json");
+    assert_eq!(bindings(&w, "seed")[0].title, "seed-data");
+    let w = demo("solution", "research.solution.json");
+    assert_eq!(folder_name(&w, "papers"), "Publikacje");
+}

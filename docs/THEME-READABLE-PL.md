@@ -1,6 +1,6 @@
 # Motyw „Czytelny”: zasady i wartości
 
-Stan: specyfikacja z 26 grudnia 2026 dla prac z epiku „Czytelny motyw i wzorzec strony”. Uzasadnienie i porównanie z PhotoCraft: [UI-PHOTOCRAFT-PL.md](UI-PHOTOCRAFT-PL.md). Badanie układu: [UX-RESEARCH-PL.md](UX-RESEARCH-PL.md). Decyzja: D47 w [DECISIONS.md](DECISIONS.md).
+Stan: specyfikacja z 26 grudnia 2026 dla prac z epiku „Czytelny motyw i wzorzec strony”. Uzasadnienie i porównanie z PhotoCraft: [UI-PHOTOCRAFT-PL.md](UI-PHOTOCRAFT-PL.md). Badanie układu: [UX-RESEARCH-PL.md](UX-RESEARCH-PL.md). Decyzja: D53 w [DECISIONS.md](DECISIONS.md).
 
 Zmiana z 26 grudnia 2026, po uwadze właściciela o układzie, odstępach i dokumencie z odniesieniami: strony rekordów są dokumentami, panele otwierają się na żądanie, doszły role pisma do czytania. To propozycja zbudowana w makiecie; czeka na bramkę G1.
 

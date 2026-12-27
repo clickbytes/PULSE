@@ -141,7 +141,11 @@ fn count(l: Lang, subject: &Subject, read: &Read<'_>) -> Answer {
         Subject::Point { sample, .. } => {
             let cells = match e.samples[sample].input {
                 SampleInput::Exponential { s, observed } => {
-                    format!("s = {s}, {} {observed}", l.t("measured", "zmierzono"))
+                    format!(
+                        "s = {s}, {} {}",
+                        l.t("measured", "zmierzono"),
+                        super::figure(observed)
+                    )
                 }
                 SampleInput::Budget {
                     latency_ms,

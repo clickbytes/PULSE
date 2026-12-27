@@ -96,7 +96,7 @@ pub(super) fn journal_row(
     claim: &Endpoint,
     entry: &RecordedAssessment,
     project: Option<&str>,
-) -> Row<'static> {
+) -> Row {
     let target = TreeTarget::Document(claim.key.clone());
     let document = claim.kind == EntityKind::Document;
     let title = if document {

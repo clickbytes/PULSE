@@ -15,6 +15,7 @@ const BOTTOM_LEFT: f32 = 364.0;
 /// Under this line stands the bottom panel and no head of the window.
 const BOTTOM_TOP: f32 = 600.0;
 const INSET: f32 = 12.0;
+const CLAIM_TAB: &str = "Claim tab · C-017@2";
 
 /// The window as the program draws it: the test harness alone puts 8 px around a ui.
 fn whole(ui: &mut egui::Ui, app: &mut PulseApp) {
@@ -72,7 +73,19 @@ fn press(h: &mut Window, modifiers: Modifiers, key: Key) {
 
 /// The demo window with this panel shown in its place.
 fn shown(panel: &str, marker: &str) -> Window {
-    let mut h = demo();
+    show(demo(), panel, marker)
+}
+
+/// Takes away the claim page of the first view, for words that it says too. Start is left.
+fn close_first_claim(h: &mut Window) {
+    expect(h, CLAIM_TAB);
+    h.get_by_label(CLAIM_TAB);
+    press(h, Modifiers::COMMAND, Key::W);
+    assert!(h.query_by_label(CLAIM_TAB).is_none());
+    h.get_by_label("Tab · Start");
+}
+
+fn show(mut h: Window, panel: &str, marker: &str) -> Window {
     press(&mut h, Modifiers::COMMAND, Key::P);
     h.event(egui::Event::Text(format!("Show panel · {panel}")));
     h.run();
@@ -118,8 +131,8 @@ fn what_changed_has_a_head_from_edge_to_edge_and_its_body_stands_in() {
 
 #[test]
 fn checks_has_one_head_from_edge_to_edge_and_its_body_stands_in() {
-    let h = shown("Checks", "All checks");
-    spans_the_left_panel(in_left(&h, "All checks"));
+    let h = shown("Checks", "Results");
+    spans_the_left_panel(in_left(&h, "Results"));
     stands_in(in_left(&h, "Open local checks"), LEFT);
     // A line of the tree runs from edge to edge; its level is inside it (`.check-item`).
     let line = in_left(&h, "View fine · each point against the limit");
@@ -178,6 +191,8 @@ fn ai_at_work_stands_in_from_the_edge() {
 #[test]
 fn check_results_stand_in_from_the_edge() {
     let words = "does not prove it holds everywhere";
-    let h = shown("Check results", words);
+    let mut h = demo();
+    close_first_claim(&mut h);
+    let h = show(h, "Check results", words);
     stands_in(in_bottom(&h, words), BOTTOM_LEFT);
 }

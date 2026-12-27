@@ -27,11 +27,16 @@ fn keyboard_history_restores_the_document_tab_and_survives_reload() {
     let replication = "C-0013 · Replikacja · model";
     for _ in 0..200 {
         h.step();
-        if h.query_all_by_label(paper).next().is_some() {
+        if h.query_all_by_label("Tab · Start").next().is_some() {
             break;
         }
         std::thread::sleep(Duration::from_millis(5));
     }
+    // The window opens with the Start tab; the journey begins in the view under it.
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::W);
+    h.run();
+    assert!(h.query_by_label("Tab · Start").is_none());
     h.query_all_by_label(paper).next().unwrap().click();
     h.run();
     h.get_by_label("Samples · absolute magnitude").click();

@@ -121,7 +121,7 @@ fn button_width(ui: &egui::Ui, text: &str) -> f32 {
 }
 
 /// `text` cut to at most `max_w` points wide, with an ellipsis at the end when it was cut.
-fn fit_text(ui: &egui::Ui, text: &str, font: &egui::FontId, max_w: f32) -> String {
+pub(crate) fn fit_text(ui: &egui::Ui, text: &str, font: &egui::FontId, max_w: f32) -> String {
     let width = |s: &str| {
         ui.painter()
             .layout_no_wrap(s.to_string(), font.clone(), TEXT_3())
@@ -365,26 +365,32 @@ pub fn top_bar(ui: &mut egui::Ui, m: &mut Model, out: &mut Vec<Command>) {
                 out.push(Command::SetFilterText(m.filter_text.clone()));
             }
             if filter.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                let t = m.filter_text.trim();
-                if looks_like_id(t) {
-                    // Rule: the record is selected. If it is among the rows the filter
-                    // shows, the filter text stays (it narrowed the queue to it). If it is not
-                    // in the queue (a claim, say), the text is cleared, so the queue does not
-                    // show "0 shown" next to a record that was found.
-                    let id = t.to_uppercase();
-                    let in_rows = matches!(m.queue_view(),
-                        Some(Ok(q)) if q.rows.iter().any(|r| r.id == id));
-                    out.push(Command::Select(id));
-                    if !in_rows {
-                        out.push(Command::SetFilterText(String::new()));
-                    }
-                } else if !t.is_empty() {
-                    // The text only filters; say why Enter did not select anything.
+                if let Some(t) = enter_filter(m, out) {
                     m.status = format!("not an identifier: {t}");
                     m.status_is_error = false;
                 }
             }
         });
+}
+
+/// Enter in the filter box: an identifier is selected. Other text only filters; it is returned, so
+/// that the caller can say why Enter did not select anything.
+pub(crate) fn enter_filter(m: &mut Model, out: &mut Vec<Command>) -> Option<String> {
+    let t = m.filter_text.trim();
+    if looks_like_id(t) {
+        // Rule: the record is selected. If it is among the rows the filter shows, the filter
+        // text stays (it narrowed the queue to it). If it is not in the queue (a claim, say),
+        // the text is cleared, so the queue does not show "0 shown" next to a found record.
+        let id = t.to_uppercase();
+        let in_rows = matches!(m.queue_view(),
+            Some(Ok(q)) if q.rows.iter().any(|r| r.id == id));
+        out.push(Command::Select(id));
+        if !in_rows {
+            out.push(Command::SetFilterText(String::new()));
+        }
+        return None;
+    }
+    (!t.is_empty()).then(|| t.to_string())
 }
 
 /// Focuses a text field with its whole text selected, so typing replaces it.

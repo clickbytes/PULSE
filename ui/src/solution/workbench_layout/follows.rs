@@ -101,6 +101,7 @@ impl Panel {
             | Self::Results
             | Self::Decisions
             | Self::Log => &[Lab, Project],
+            Self::Queue | Self::History => &[Project],
             Self::Changes | Self::Review => &[Lab],
             Self::Records | Self::Tasks | Self::Work => &[Project],
             Self::Details => &[Lab, Project, Selection],
@@ -148,6 +149,8 @@ impl Panel {
                 "An example of an AI at work. PULSE runs no AI.",
                 "Przykład pracy AI. PULSE nie uruchamia żadnej AI.",
             ),
+            Self::Queue => l.t("Records that wait for work.", "Rekordy czekające na pracę."),
+            Self::History => l.t("How statuses changed.", "Jak zmieniały się statusy."),
             Self::Details => l.t(
                 "Everything about the selected thing. It never changes the page.",
                 "Wszystko o zaznaczonej rzeczy. Nigdy nie zmienia strony.",

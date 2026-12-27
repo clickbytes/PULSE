@@ -22,6 +22,8 @@ pub(super) struct Section {
 
 #[derive(Clone, Default)]
 struct Kept {
+    /// Whether any page was ever drawn: pass 0 alone does not say it.
+    seen: bool,
     pass: u64,
     found: Vec<Section>,
     wanted: Option<String>,
@@ -62,7 +64,8 @@ pub(super) fn primary<R>(ui: &mut Ui, page: impl FnOnce(&mut Ui) -> R) -> R {
     let ctx = ui.ctx().clone();
     let mut kept = read(&ctx);
     let before = std::mem::take(&mut kept.found);
-    let stale = kept.pass + 1 < ctx.cumulative_pass_nr();
+    let stale = !kept.seen || kept.pass + 1 < ctx.cumulative_pass_nr();
+    kept.seen = true;
     kept.pass = ctx.cumulative_pass_nr();
     kept.recording = true;
     write(&ctx, kept);
@@ -70,8 +73,9 @@ pub(super) fn primary<R>(ui: &mut Ui, page: impl FnOnce(&mut Ui) -> R) -> R {
     let mut kept = read(&ctx);
     kept.recording = false;
     kept.wanted = None;
-    // The list was drawn before the page: draw again when the page turned out different.
-    if stale || kept.found != before {
+    // The list was drawn before the page: draw again when the page turned out different, or
+    // when it only now is known to have no parts.
+    if (stale && kept.found.is_empty()) || kept.found != before {
         ctx.request_repaint();
     }
     write(&ctx, kept);
@@ -85,6 +89,17 @@ pub(super) fn list(ctx: &Context) -> Vec<Section> {
         return Vec::new();
     }
     kept.found
+}
+
+/// The headings of the page drawn last, however long ago.
+pub(super) fn last(ctx: &Context) -> Vec<Section> {
+    read(ctx).found
+}
+
+/// Whether a page was drawn in this frame or the last, so that an empty list means no parts.
+pub(super) fn drawn(ctx: &Context) -> bool {
+    let kept = read(ctx);
+    kept.seen && kept.pass + 1 >= ctx.cumulative_pass_nr()
 }
 
 /// Scrolls the page to this heading when it is next drawn.
