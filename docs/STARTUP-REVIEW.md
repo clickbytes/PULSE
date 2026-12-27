@@ -1,10 +1,56 @@
 # Startup review across local solutions
 
-**Status: plan** · done: registered locations, the startup list, the source check and counts from a loaded inbox; left: nothing tracked in an issue; row names and statuses in the window differ from the proposal
+**Status: current** · checked against the code 2026-12-27
+
+Startup review checks the files of the solutions you chose and says which changed since your last confirmed visit, before you open any of them.
+
+## Add a solution
+
+1. Open the solution from its manifest file, with all its sources available.
+2. Choose **More → Setup**. In the **Startup review** card press **Check this solution at startup**.
+3. Read the manifest hash and the folders shown, then press **Include in startup review**. **Cancel registration** leaves the list as it was.
+
+To set the point of comparison, open the **History** card in **Setup**, give a **Snapshot file**, tick **Confirm visit on save** and press **Save new snapshot**. Until then the entry says **First visit**.
+
+## Open the list
+
+The list opens when the window starts with no solution or repository to open and at least one entry. Otherwise choose **More → Startup review**. **Recheck sources** runs the check again. **Return** closes the list.
+
+## What an entry says
+
+Entries are grouped by lab. Each shows the manifest path, the **Confirmed snapshot** if there is one, and one of these:
+
+| Entry | Meaning |
+|---|---|
+| **First visit** | No confirmed visit yet. |
+| **Inventory unchanged** | The file lists match the confirmed visit. |
+| **Inventory changed** | Files, revisions or the manifest bindings differ. |
+| **Some inputs unavailable** | Part of the sources could not be read, or reading them raised warnings. |
+| **Sources unavailable** | The sources could not be read. |
+| **Unavailable** with a reason | The check could not run, for example after the manifest changed or the confirmed snapshot was lost. |
+| **Not checked** | No result yet. |
+
+**Studies to inspect** and **Changed files** count the differences. **Source revisions** shows each source **At visit** and **At check**. **Inventory warnings** lists problems met while reading.
+
+For the entry you have open and whose inbox you have loaded, the row also shows **Loaded inbox** with its counts of decisions, work and blocked items, and **Loaded challenges** since your review point. Otherwise it says **Local work not loaded**.
+
+The buttons on an entry are **Open solution**, **Open confirmed snapshot**, **Show inbox**, **Show challenge review** and **Stop checking** (then **Confirm removal** or **Cancel**). Stopping removes the entry only, not your files.
+
+## What is stored
+
+The window's state file keeps, for each entry, the manifest path, the lab and solution, the manifest hash, the source folders approved at registration, and the path and digest of the confirmed snapshot. It keeps no database path and no check result.
+
+## What it does not do
+
+The check reads file lists only. It does not build documents or graphs, open a database, or confirm a visit. A changed manifest or a redirected folder is reported, not followed. For a Git source it needs a plain `.git` folder at the approved root; open a linked worktree normally instead.
+
+## The first design (2026-12-18)
+
+The text below is a record of the proposal as written then and is not updated; where it differs from the guide above, the guide describes the program.
 
 The Product target is a Research start that shows changes since the last confirmed visit, plus pending work and unavailable inputs. The existing solution board can show a verified source comparison once a workspace is open. An across-solution startup view needs its own explicit list of known locations and provenance for each result. Start with captured source changes and link to the current workspace for local work. [Product](PRODUCT.md) · [UX](UX.md) · [I4](RESEARCH-ITERATION.md)
 
-## What happens today
+### What happens today
 
 | Path | Observed behavior in source |
 |---|---|
@@ -15,14 +61,14 @@ The Product target is a Research start that shows changes since the last confirm
 
 The visit test already restores preferences, changes an input, refreshes twice and sees the same affected study. Replacing the baseline reports it unavailable. Impact tests already verify disjoint roots, role-only changes, path prefix boundaries and repository availability. They establish the per-solution comparison, while the startup user path and its authorization remain open. [Visit test](../ui/src/solution/visits/tests.rs) · [Impact tests](../tests/solution_impact.rs)
 
-## Risks to address at the start screen
+### Risks to address at the start screen
 
 1. **Permission expansion.** Recent paths are convenience locators. A shared solution ID, a path discovered in classic Projects, or a cached map under another manifest gives no permission to scan a new path. Mapping files can change between runs. A directory can be moved or a symlink can retarget. Confirming a source receipt also gives no permission to reopen a verification database.
 2. **Ambiguous baseline.** The current visit key is lab/solution; it contains no live manifest locator or exact mapping association. Two manifest files can legitimately use the same IDs. Launching against one cannot automatically pick the baseline of the other. Existing visits and recents need explicit association rather than an inferred join.
 3. **Availability presented as edits.** When a repository becomes unavailable, `Changes::files` can list all paths from the old inventory. The availability reason already represents the source transition. Counting those paths as deletions would misrepresent an unavailable mapping, inaccessible root or interrupted read. A repository revision can also advance with identical captured file stamps. Keep revision, file and availability summaries distinct.
 4. **Startup workload and staleness.** The current load path constructs a whole workspace, including document previews, relationships and sample projections. Folder loading reads and checks inventories twice. Existing impact measurements show that expanding reasons creates material work even after path-range optimization. Opening many complete workspaces at launch would spend memory and CPU without improving the summary. A check may finish after a row, approval or baseline has changed. [Folder reader](../src/solution/source.rs) · [Impact scale](IMPACT-SCALE.md)
 
-## Proposed first slice
+### Proposed first slice
 
 **Register an explicit startup review location.** On a file-backed live solution, offer **Check this solution at startup** as a separate user choice. Present the opened manifest, its verified lab/solution and the mapping already allowed for those exact manifest bytes. A confirmed live visit supplies the baseline for this exact registration. A registration without a visit can be shown as **First visit**, with no delta count. Old visits remain usable from the existing board. To add one to startup, the user opens the intended live solution and confirms the association with its baseline. Memory-only solutions and historical pins have no live startup watch target.
 
@@ -40,7 +86,7 @@ Open the exact authorized live locator from a row through the normal solution op
 
 **Current inbox counts are optional, local and manual.** Once the operator opens one exact solution, reuse the existing explicit read-only Inbox load. The startup row may show a session-only count tagged with that entry, its checked workspace/store scope and the load status. Clear or mark it stale when the source workspace or store context changes. It may show pending decisions and other work separately. After restart or without a successful load, show **Local work not loaded**. Neither check nor startup tracking records a database path. Do not combine source deltas and inbox counts as “new since visit.” No chronological claim about a challenge, handoff or provider session follows from the receipt. [Explicit inbox read](../ui/src/solution/inbox.rs) · [Inbox limits](RESEARCH-INBOX.md)
 
-## Acceptance tests
+### Acceptance tests
 
 1. Start a fresh persistent window with two explicitly registered solutions and a third recent-only manifest. Mutate one registered input. Verify one changed study, one complete unchanged solution and zero source opens for the recent-only entry. Opening a classic repository directly retains its normal behavior.
 2. Give two live locators the same lab/solution/study IDs. Confirm separate receipts. Assert independent row identity, baseline, mapping and route. Restart, remove one registration and verify the corresponding manifest and receipt remain on disk. A legacy visit with no locator association prompts for explicit registration.
@@ -51,7 +97,7 @@ Open the exact authorized live locator from a row through the normal solution op
 
 D01 and D02 set the research-first local direction. D10 still governs the choice of a representative corpus, D11 the supported inventory scale and backup policy, and D12 any future provider/session signals. The first implementation needs no provider, shared clock, notifications or new storage service. [Decision register](DECISIONS.md) · [Acceptance matrix](ACCEPTANCE.md)
 
-## Core integration
+### Core integration
 
 `Registration::approve(path, workspace, baseline)` validates a complete displayed workspace against an independently loaded inventory. It records the absolute original locator, its canonical target, the exact approved mapping and canonical source roots. The manifest hash is checked before source inventory work. The same manifest bytes found at a different approved file can have different mappings and a different baseline. Use `locator()` for a pure lookup in UI state and `matches(path, workspace)` in a worker to tie a displayed file origin to a registration before calling `with_baseline`. The workspace alone has no live-origin locator. The initial or replacement baseline must match the displayed session, manifest and versions. Its digest covers the exact saved receipt bytes.
 

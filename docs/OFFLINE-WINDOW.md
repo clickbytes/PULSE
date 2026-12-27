@@ -28,6 +28,5 @@ The run of 2026-12-18 was observed at `4110f70` plus the test, Windows 10 IoT En
 $env:CARGO_PROFILE_TEST_DEBUG = '0'
 $env:CARGO_PROFILE_DEV_DEBUG = '0'
 $env:CARGO_INCREMENTAL = '0'
-$build = Join-Path $env:LOCALAPPDATA 'pulse/pulse-research-build-20261218'
-rtk proxy cargo test --offline --target-dir $build -j 3 -p pulse-ui --test solution_offline -- --nocapture --test-threads=1
+rtk proxy cargo test --offline -j 3 -p pulse-ui --test solution_offline -- --nocapture --test-threads=1
 ```

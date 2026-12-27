@@ -1,10 +1,65 @@
 # Research inbox
 
-**Status: plan** · done: the read-only inbox of checks, handoffs and editorial links, in window and [CLI](INBOX-CLI.md); left: imported journal challenges and captured changes as inbox rows
+**Status: current** · checked against the code 2026-12-27
+
+The inbox is one read-only list of what waits in a local verification database for the open solution: checks, handoffs and editorial links. It shows where each item stands and leads to the place where the work is done.
+
+## Open it
+
+1. Open a solution. In the top bar choose **More → Checks**.
+2. Enter the path in **Local SQLite file** and press **Load research inbox**. The button is absent in a historical snapshot.
+3. Later, **More → Inbox** returns to the loaded list. **Reload inbox** reads the database again, for example to see what another person changed.
+
+The command line reads the same list: [INBOX-CLI](INBOX-CLI.md).
+
+## What the list shows
+
+The list covers the study or group you are in. **Whole solution inbox** widens it to the solution. Rows are grouped by study; **Study unavailable** holds rows whose study cannot be resolved. **All statuses** and the four status names filter the list. Long sections are paged.
+
+| Status | Row | Meaning |
+|---|---|---|
+| **Decisions** | **Review finding** | A proposed finding waits for accept or dismiss. |
+| | **Review handoff proposal** | A proposed handoff waits for approval. |
+| | **Review handoff delivery** | An approved handoff waits for delivery. |
+| | **Respond to handoff** | A delivered handoff waits for the recipient. |
+| **Pending work** | **Queued check** | The frozen check has not been run. |
+| | **Observation available** | No finding has been proposed yet. |
+| **Blocked** | **Observation unavailable** | The sample had no value. |
+| | one of the three handoff rows | The handoff cannot proceed; the row gives the reason. |
+| **Recorded context** | **Accepted finding**, **Dismissed finding** | The check has been assessed. |
+| | **Handoff response recorded**, **Handoff withdrawn** | The handoff is closed. |
+| | **Recorded challenge**, **Recorded support**, **Recorded inconclusive link**, **Recorded outside scope** | An active editorial link from a finding to a claim. |
+
+A check shows one row, for its latest attempt. A delivered handoff belongs to the recipient's study, an undelivered one to the sender's. A row can also say **Original inputs unavailable** or **Inputs differ from the frozen source**: the record stays, but the open sources no longer match it.
+
+## Open a row
+
+Selecting a row shows its record. **Back to inbox** returns.
+
+- **Open in checks** reads the database again and opens the record where you can act on it. If the row has changed in the meantime, reload the inbox first.
+- **Open inbox sample** goes to the exact sample. **Exact source unavailable in this view** means there is no match.
+- **Use sample in claim draft**, on an accepted finding with matching inputs, attaches the sample to a [claim draft](CLAIM-DRAFTS.md). You write the claim and its scope.
+- **Compare claim wording**, **Inspect retained inputs** and **Choose archive** read an archived snapshot: [RETAINED-EVIDENCE](RETAINED-EVIDENCE.md), [CLAIM-COMPARISON](CLAIM-COMPARISON.md).
+
+A database made before stores had an identity can be read here, but not acted on until you run `pulse verify migrate`.
+
+**Review challenges** above the list compares the challenges with your review point. **Set review point**, then **Confirm review point**, moves it. A document or sample with links in the loaded inbox offers **Inbox links for claim** and **Inbox links for sample**.
+
+## What is stored
+
+The records are in the SQLite file you name. The inbox reads it and writes nothing to it. The window does not save the database path. A review point is saved in the window's state file: the store identity, the solution, the sequence number and a digest of the events up to it.
+
+## What it does not do
+
+It creates no task, review or transfer. It does not refresh by itself. It does not list imported journal challenges or file changes since a visit. A recorded row does not count as a pending decision.
+
+## The first design (2026-12-18)
+
+The text below is a record of the proposal as written then and is not updated; where it differs from the guide above, the guide describes the program.
 
 The solution overview should answer “What needs my decision?” for the mounted studies. Start with one read-only list on the Research board. Each row says what happened, whether a choice is pending, which exact record establishes it and where to inspect it. Checks, Handoffs, Editorial decisions and Review overlays remain the places that perform work. The inbox opens those surfaces without creating tasks, reviews or transfers. [Product](PRODUCT.md) · [Workspace UX](UX.md) · [Research gap 4](RESEARCH-GAPS.md)
 
-## First slice
+### First slice
 
 Group rows by the mounted research study. Use the existing node scope for study, group and whole-solution views. The receiver of a delivered handoff owns the response row, and its sender remains part of its provenance. Use an explicit **Study unavailable** group on the solution overview when exact scope is verified but the study cannot be resolved. Keep these records out of arbitrary study counts. A historical receipt can still show captured changes and an explicitly loaded journal cut. Local writes stay out of the historical inbox.
 
@@ -12,7 +67,7 @@ Show current local work after the operator explicitly loads a verification datab
 
 Use **Action available**, **Blocked or uncertain**, and **Recorded context** within each study. A pending action opens the exact record in its owning surface. A blocked row retains the exact pin and explains the failed prerequisite. Context shows established facts such as a challenge, completed response or withdrawn link. Only rows with an actual pending decision contribute to the pending-decision count. Show status text, paged lists and keyboard focus at wide and narrow widths. A material change in source state clears pending previews; the owning operation still rechecks its gates when invoked.
 
-## Row rules
+### Row rules
 
 | Source | Current row | Exact destination and qualification |
 |---|---|---|
@@ -29,7 +84,7 @@ Use **Action available**, **Blocked or uncertain**, and **Recorded context** wit
 
 Threshold exceedance is an observation property. Its signed value, unit, threshold policy, view and coverage belong in the detail. The editor supplies the role. A challenge addresses the pinned revision and its stated domain, even if a current claim reuses its alias. [Local verification](LOCAL-VERIFICATION.md) · [Editorial design](EDITORIAL-DESIGN.md) · [Review time](REVIEW-TIME.md)
 
-## Identity, precedence and deduplication
+### Identity, precedence and deduplication
 
 Build rows once per loaded source snapshot. Derive latest verification status and active editorial heads with existing reducers. Keep an immutable row key apart from its current status and exact destination. IDs from different sources remain distinct even when displayed text, aliases or values match.
 
@@ -43,7 +98,7 @@ Build rows once per loaded source snapshot. Derive latest verification status an
 
 Use the persistent store ID when present. Legacy read-only stores have no persistent ID. Give each legacy load an ephemeral identity and discard it on reset or reload. The file path is only a locator. Use exact store, scope, record and phase when restoring a selected destination. Disable navigation if the row has become stale. A challenge and its source check can cross-reference each other while the pending count remains one per actionable occurrence. Distinct actions on the same measurement stay independent. The same alias, series, sample value, route or actor implies no equivalence across sources. Keep journal and editorial cuts independent, with ordering local to each stream.
 
-## Local API and follow-up
+### Local API and follow-up
 
 The first core slice reads tasks, exchange and the latest local editorial projection through `VerificationStore::inbox_snapshot(workspace)` under one SQLite read transaction. The mounted workspace establishes solution scope. A validation failure identifies the affected source. Legacy snapshots explicitly distinguish unsupported handoff or editorial history from those sources being present and empty.
 
@@ -51,13 +106,13 @@ The first core slice reads tasks, exchange and the latest local editorial projec
 
 The board can add captured differences and imported journal rows separately. Use `Navigate::DocumentSample` and `Navigate::Experiment` for exact sources and a record-focused desk for audit detail. An inbox destination performs no write. Back should restore the session’s inbox, filter and page. Existing raw queue documents and dashboard widgets keep their current behavior. This slice needs no public manifest option or notification persistence. [Board](../ui/src/solution/board.rs) · [Pins](../ui/src/solution/pins.rs)
 
-## What “since visit” can mean
+### What “since visit” can mean
 
 The confirmed visit currently stores an immutable receipt reference and digest. It establishes repository, file, binding and source-availability differences against that receipt. It stores no SQLite state or journal cut. Verification and handoff records expose no comparable recording sequence across phases. Editorial and journal sequences belong to different sources and neither cut is recorded in the existing visit. Show **Since confirmed visit** only on captured differences, and **Current local work** or the exact journal/editorial cut on the other sections. Confirmation leaves any pending item actionable. A recorded response can appear in context without a claim that it is recent.
 
 A future opt-in extension could capture an editorial sequence only when confirmation includes the exact mounted store ID and scope. On a matching store it could show events after the confirmed sequence alongside current activity. It would need a validated head or prefix fingerprint to flag divergent backups sharing one ID. An imported journal needs its own validated prefix identity and cut. A digest over currently loaded work can show that the view differs, but supplies no event time or intervening activity. Leave that persistence out of the first slice. Keep DB paths, actor text, reasons and payloads out of preferences. Confirming a visit never accepts, suppresses or acknowledges an inbox item. [Visit implementation](../ui/src/solution/visits.rs) · [Review journal reducer](../src/solution/timeline.rs)
 
-## Acceptance tests
+### Acceptance tests
 
 1. Reopen two studies with a challenge, a reviewed observation, an unavailable source and one unanswered delivery. Show challenge and review in context, the unavailable input with an exact reason and one pending decision under the recipient. Snapshot comparison alone appears before loading local work.
 2. Walk a check through queue, observation, proposed finding and acceptance, then retry. Verify one live task card, explicit decision count, and a route to the earlier accepted occurrence through its recorded relationship/history. Prove a signed threshold exceedance without an editorial link never appears as a challenge.
@@ -68,6 +123,6 @@ A future opt-in extension could capture an editorial sequence only when confirma
 
 The first implementation should show an accurate count, an exact route back to the original evidence and a stable prior-visit comparison in this fixture. A later usability run can measure how many actions it takes to reach the next decision and whether the source cut or stale data is misread. The existing open items supply precedents for status consistency and explicit refresh. [Open items](OPEN-ITEMS.md)
 
-## Start a claim from an accepted finding
+### Start a claim from an accepted finding
 
 Select a recorded check with an accepted finding whose source still matches the loaded workspace. **Use sample in claim draft** reads the store again and checks the exact row, status, store and source before attaching the sample. Leaving the detail cancels the destination. An existing attachment to another sample or a populated draft for another study stays intact. The action carries no editorial role, finding verdict or new wording. Export remains a separate reviewed action. [Draft workflow](CLAIM-DRAFTS.md) · [Window tests](../ui/src/solution/inbox/tests.rs)
